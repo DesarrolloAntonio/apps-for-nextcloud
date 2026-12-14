@@ -13,8 +13,8 @@ import org.koin.core.context.startKoin
  */
 @OptIn(ExperimentalNativeApi::class)
 fun doInitKoin() {
-    // En release, sólo errores: lo mismo que en `NextcloudApplication` (Android). Sin esto los
-    // `logger.d` del código compartido llegaban al log del sistema con el usuario y el servidor.
+    // In release, errors only: same as in `NextcloudApplication` (Android). Without this, the
+    // shared code's `logger.d` calls reached the system log with the user and the server.
     Logger.setMinSeverity(if (Platform.isDebugBinary) Severity.Verbose else Severity.Error)
     startKoin {
         modules(appModule)

@@ -39,22 +39,22 @@ class NotesViewModel(
 
     private val logger = Logger.withTag("NotesViewModel")
 
-    /** Serializa las operaciones del editor: guardar, autoguardar y cambiar de nota. */
+    /** Serializes the editor operations: save, autosave and switching notes. */
     private val editorMutex = Mutex()
 
-    /** Autoguardado por inactividad (COMMON-5). Se reprograma con cada tecla. */
+    /** Autosave after inactivity. It is rescheduled with every keystroke. */
     private var autosaveJob: Job? = null
 
     /**
-     * El estilo de lista se siembra **de entrada**, no se espera a que emita el flujo.
+     * The list style is seeded **up front**, without waiting for the flow to emit.
      *
-     * `getNotesListStyle()` es un `StateFlow` que ya nace con el valor leído del disco, así que
-     * `.value` es correcto desde el primer instante. Arrancar en el `COMPACT` por defecto y dejar
-     * que el colector lo corrigiera un fotograma después tenía un efecto muy visible en el iPhone:
-     * quien tuviera guardado *Sidebar* veía **primero la pantalla Compact** y acto seguido el
-     * cambio a Sidebar. Como cada estilo tiene su propia barra de botones, la barra de navegación
-     * animaba el cambio de ancho — se estiraba y se encogía al entrar en la sección. Notes era la
-     * única que lo hacía porque es la única cuya vista raíz la elige un ajuste persistido.
+     * `getNotesListStyle()` is a `StateFlow` that is born with the value read from disk, so
+     * `.value` is correct from the first instant. Starting on the default `COMPACT` and letting
+     * the collector fix it one frame later had a very visible effect on the iPhone: whoever had
+     * *Sidebar* saved saw **the Compact screen first** and then the switch to Sidebar. Since each
+     * style has its own button bar, the navigation bar animated the width change: it stretched and
+     * shrank when entering the section. Notes was the only one doing it because it is the only one
+     * whose root view is chosen by a persisted setting.
      */
     private val _uiState = MutableStateFlow(
         NotesUiState(listStyle = settingsRepository.getNotesListStyle().value)
@@ -69,18 +69,18 @@ class NotesViewModel(
     private var conflictsJob: Job? = null
 
     /**
-     * Lo que el editor tenía AL ABRIRSE (título, contenido, categoría).
+     * What the editor had WHEN IT WAS OPENED (title, content, category).
      *
-     * QA-A2-01: «¿hay cambios?» se calculaba comparando el búfer con la fila **actual** de Room. Si
-     * mientras la nota está abierta entra un pull con una versión nueva del servidor, esa
-     * comparación convierte el texto viejo del búfer en un «cambio» y, al salir, la app **sube el
-     * texto viejo encima del nuevo** — sin conflicto y sin avisar, porque el `If-Match` viaja con
-     * el etag recién llegado. Comparando contra lo que se abrió, no tocar nada no escribe nada.
+     * "Are there changes?" used to be computed by comparing the buffer with the **current** Room
+     * row. If a pull with a new server version comes in while the note is open, that comparison
+     * turns the old buffer text into a "change" and, on leaving, the app **uploads the old text
+     * on top of the new one**, with no conflict and no warning, because the `If-Match` travels with
+     * the etag that just arrived. Comparing against what was opened, touching nothing writes nothing.
      */
-    private var borradorAlAbrir: Triple<String, String, String>? = null
+    private var draftAtOpen: Triple<String, String, String>? = null
 
-    /** Serializa la resolución de la sesión: [init] y un pull-to-refresh temprano pueden pedirla a
-     *  la vez, y sin esto cada uno registraría su propio juego de observadores de Room. */
+    /** Serializes the session resolution: [init] and an early pull-to-refresh may both ask for it at
+     *  the same time, and without this each one would register its own set of Room observers. */
     private val accountMutex = Mutex()
 
     init {
@@ -98,18 +98,18 @@ class NotesViewModel(
     }
 
     /**
-     * El estilo guardado, **sin esperar a ningún flujo**.
+     * The saved style, **without waiting for any flow**.
      *
-     * Lo necesita el `init` del wrapper de Swift: hasta ahora construía a mano un `NotesUiState` de
-     * maniquí con `COMPACT`, y sólo adoptaba el estado de Kotlin cuando disparaba el observador, un
-     * fotograma después. Como `listStyle` **elige la pantalla**, quien tuviera guardado *Sidebar*
-     * veía primero la Compact —6 botones en la barra— y acto seguido el cambio a Sidebar —3—: la
-     * barra de navegación animaba el cambio de ancho y se veía estirarse y encogerse al entrar.
+     * The Swift wrapper's `init` needs it: until now it built a dummy `NotesUiState` by hand with
+     * `COMPACT`, and only adopted the Kotlin state when the observer fired, one frame later. Since
+     * `listStyle` **chooses the screen**, whoever had *Sidebar* saved saw Compact first (6 buttons
+     * in the bar) and then the switch to Sidebar (3): the navigation bar animated the width change
+     * and was seen stretching and shrinking on entry.
      *
-     * Se expone como método y no leyendo `uiState.value` desde Swift a propósito: sin SKIE, un
-     * `StateFlow` de Kotlin llega a Swift como un protocolo cuyo `value` no tipa, y ese intento
-     * **rompió la compilación de Xcode** (2026-07-30). Un método que devuelve un enum exportado
-     * cruza sin sorpresas.
+     * It is exposed as a method and not by reading `uiState.value` from Swift on purpose: without
+     * SKIE, a Kotlin `StateFlow` reaches Swift as a protocol whose `value` is not typed, and that
+     * attempt **broke the Xcode build**. A method that returns an exported enum crosses without
+     * surprises.
      */
     fun currentListStyle(): NotesListStyle = _uiState.value.listStyle
 
@@ -133,13 +133,12 @@ class NotesViewModel(
     }
 
     /**
-     * La cuenta activa, resolviéndola si aún no la teníamos, y arrancando los observadores de Room
-     * la primera vez.
+     * The active account, resolving it if we did not have it yet, and starting the Room observers
+     * the first time.
      *
-     * Antes esto vivía sólo en el `init`, así que cualquier entrada que llegara antes de que la
-     * sesión estuviera resuelta —el pull-to-refresh nada más abrir— se encontraba `currentAccount`
-     * a null y **volvía sin hacer nada ni decir nada**: el gesto de tirar de la lista no arrancaba
-     * ni el spinner.
+     * This used to live only in `init`, so any input that arrived before the session was resolved
+     * (pull-to-refresh right after opening) found `currentAccount` null and **returned without
+     * doing or saying anything**: the pull gesture did not even start the spinner.
      */
     private suspend fun ensureAccount(): NextcloudAccount? = accountMutex.withLock {
         currentAccount?.let { return@withLock it }
@@ -167,28 +166,29 @@ class NotesViewModel(
                         categories = categories
                     )
                 }
-                cerrarEditorSiLaNotaYaNoExiste(cachedNotes)
+                closeEditorIfNoteNoLongerExists(cachedNotes)
                 applyFilters()
             }
         }
     }
 
     /**
-     * Autopass 2026-10-07 (AND-2, medido en el emulador): la nota abierta se borra en otro sitio
-     * —la web, otro dispositivo— y la sincronización la quita de Room. El editor se quedaba abierto
-     * sobre una nota que ya no existía (al volver de una muerte del proceso, por ejemplo).
+     * The open note is deleted somewhere else (the web, another device) and the sync removes it
+     * from Room. The editor used to stay open over a note that no longer existed (when coming back
+     * from a process death, for example).
      *
-     * Sólo se cierra si no hay nada escrito sin guardar: con cambios, cerrar tiraría el texto; ahí
-     * guardar la vuelve a crear, que es lo menos malo. Tampoco con `isLoading` (es el borrado
-     * propio, que ya cierra el editor él), ni para ids temporales (se reconcilian, no desaparecen).
+     * It only closes if there is nothing typed and unsaved: with changes, closing would throw the
+     * text away; there, saving creates it again, which is the lesser evil. Also not while
+     * `isLoading` (that is our own delete, which already closes the editor), nor for temporary ids
+     * (they are reconciled, they do not disappear).
      */
-    private fun cerrarEditorSiLaNotaYaNoExiste(notas: List<Note>) {
+    private fun closeEditorIfNoteNoLongerExists(notes: List<Note>) {
         val state = _uiState.value
         val id = state.editingNoteId ?: return
         if (!state.isEditing || id <= 0 || state.isLoading) return
-        if (notas.any { it.id == id } || state.hasUnsavedChanges()) return
+        if (notes.any { it.id == id } || state.hasUnsavedChanges()) return
         autosaveJob?.cancel()
-        borradorAlAbrir = null
+        draftAtOpen = null
         _uiState.update {
             it.copy(
                 isEditing = false,
@@ -203,8 +203,8 @@ class NotesViewModel(
     }
 
     private fun observeSyncCounts(account: NextcloudAccount) {
-        // Cancelar antes de re-registrar, igual que observeNotesFromRoom: si algún día se vuelve a
-        // llamar con otra cuenta, dos colectores vivos sobre el mismo estado se pisan.
+        // Cancel before re-registering, like observeNotesFromRoom: if it is ever called again with
+        // another account, two live collectors on the same state overwrite each other.
         pendingCountJob?.cancel()
         pendingCountJob = viewModelScope.launch {
             syncNotesUseCase.observePendingSyncCount(account).collect { count ->
@@ -226,43 +226,42 @@ class NotesViewModel(
     }
 
     /**
-     * Resolve a deferred 412 conflict on a note (offline-first F2). The conflict-resolution UI is
+     * Resolve a deferred 412 conflict on a note. The conflict-resolution UI is
      * still pending, but the capability is wired so a tray can call this with the user's choice.
      */
     fun resolveConflict(noteId: Int, resolution: NoteConflictResolution) {
         val account = currentAccount ?: return
         viewModelScope.launch {
-            // La app se estaba bloqueando a sí misma (2026-08-21). `saveNote` y el autoguardado
-            // corren bajo `editorMutex`; esto **no lo tomaba**, así que resolver un conflicto podía
-            // solaparse con un autoguardado de la MISMA nota: una escritura coge el cerrojo del
-            // fichero en el servidor y la otra se lleva un **423 Locked**. El usuario lo vio como
-            // una nota imposible de resolver durante horas, mientras la web la editaba sin
-            // problema — o sea que el bloqueo no era del servidor, era nuestro.
+            // The app was blocking itself. `saveNote` and the autosave run under `editorMutex`;
+            // this **did not take it**, so resolving a conflict could overlap with an autosave of the
+            // SAME note: one write takes the file lock on the server and the other gets a **423
+            // Locked**. The user saw it as a note impossible to resolve for hours, while the web edited
+            // it without any problem, so the lock was not the server's, it was ours.
             //
-            // Y se cancela el autoguardado pendiente: si no, dos segundos después vuelve a escribir
-            // la nota que se acaba de resolver y puede resucitar el conflicto.
+            // And the pending autosave is cancelled: otherwise two seconds later it writes the note
+            // that was just resolved again and may resurrect the conflict.
             autosaveJob?.cancel()
             _uiState.update { it.copy(resolvingConflictId = noteId, resolveConflictError = null) }
             editorMutex.withLock {
                 resolveNoteConflictUseCase(account, noteId, resolution)
                 .onFailure { error ->
                     logger.e(error) { "Failed to resolve conflict for note $noteId" }
-                    val mensaje = mensajeDeError(
+                    val message = errorMessage(
                         error,
                         "Couldn't resolve the conflict",
-                        esResolucionDeConflicto = true
+                        isConflictResolution = true
                     )
-                    // En los dos sitios: el snackbar para cuando la bandeja ya está cerrada, y el
-                    // campo propio para pintarlo DENTRO de la hoja, que es donde está mirando el
-                    // usuario cuando pulsa uno de los tres botones.
+                    // In both places: the snackbar for when the tray is already closed, and the own
+                    // field to draw it INSIDE the sheet, which is where the user is looking when pressing
+                    // one of the three buttons.
                     _uiState.update {
-                        it.copy(snackbarMessage = mensaje, resolveConflictError = mensaje)
+                        it.copy(snackbarMessage = message, resolveConflictError = message)
                     }
                 }
             }
-            // Pase lo que pase, la fila deja de girar. Si fue bien, el conflicto desaparece solo de
-            // la lista; si fue mal, la fila sigue ahí pero con sus botones otra vez pulsables y el
-            // snackbar contando lo que pasó.
+            // Whatever happens, the row stops spinning. If it went well, the conflict disappears from
+            // the list by itself; if it went wrong, the row is still there but with its buttons
+            // tappable again and the snackbar telling what happened.
             _uiState.update { it.copy(resolvingConflictId = null) }
             // Room observer + conflict flow reflect the resolved state automatically.
         }
@@ -319,10 +318,10 @@ class NotesViewModel(
                         isRefreshing = false,
                         error = if (hasCachedData) null
                             else (error.message ?: "Failed to load notes"),
-                        // QA 2026-08-11: quedarse con la caché está bien; callárselo no. Sin esto,
-                        // tirar de la lista sin red no decía absolutamente nada. Mismo criterio que
-                        // Bookmarks y Deck (snackbar) y que News (banda): avisar sin tapar lo
-                        // cacheado, que es lo que el usuario sigue queriendo leer.
+                        // Keeping the cache is fine; saying nothing about it is not. Without this,
+                        // pulling the list offline said absolutely nothing. Same criterion as
+                        // Bookmarks and Deck (snackbar) and as News (banner): warn without covering
+                        // the cached content, which is what the user still wants to read.
                         snackbarMessage = if (hasCachedData) {
                             "Couldn't sync — showing saved notes"
                         } else {
@@ -375,14 +374,14 @@ class NotesViewModel(
     }
 
     fun selectNote(note: Note?) {
-        // IOS-2: con el editor ABIERTO, esto solo movía `selectedNote`. En el iPad las tres
-        // columnas están vivas a la vez, así que tocar otra fila dejaba la lista marcando B, el
-        // NavigationStack recreado para B y el editor mostrando el texto de A: el usuario creía
-        // estar editando B. (Que además se GUARDARA sobre B ya lo cerró COMMON-6, que ramifica por
-        // `editingNoteId`; esto es lo que quedaba, que la pantalla dijera la verdad.)
+        // With the editor OPEN, this only moved `selectedNote`. On the iPad the three
+        // columns are alive at the same time, so tapping another row left the list marking B, the
+        // NavigationStack recreated for B and the editor showing the text of A: the user believed
+        // they were editing B. (That saving would also write over B is already prevented by branching
+        // on `editingNoteId`; this is what was left: the screen had to tell the truth.)
         //
-        // Editando, cambiar de nota se comporta como en Android: autoguarda y lleva el editor a la
-        // nota nueva. Sin editor abierto, es la selección de lectura de siempre.
+        // While editing, switching notes behaves as on Android: it autosaves and moves the editor to the
+        // new note. Without an open editor, it is the usual read selection.
         val editing = _uiState.value.isEditing
         when {
             !editing -> _uiState.update { it.copy(selectedNote = note) }
@@ -433,47 +432,47 @@ class NotesViewModel(
     }
 
     /**
-     * ¿El buffer del editor tiene cambios sin guardar?
+     * Does the editor buffer have unsaved changes?
      *
-     * Para una nota existente, comparado con lo que hay en [allNotes]. Para una nota nueva, solo si
-     * el usuario ha escrito algo: si no, no hay nada que guardar y además el servidor rechaza las
-     * notas con título y contenido vacíos.
+     * For an existing note, compared with what is in [allNotes]. For a new note, only if
+     * the user has typed something: otherwise there is nothing to save and the server also rejects
+     * notes with empty title and content.
      */
     private fun NotesUiState.hasUnsavedChanges(): Boolean {
         if (!isEditing) return false
-        val origen = borradorAlAbrir
-        return if (origen == null) {
-            // Nota nueva: sólo hay algo que guardar si el usuario escribió.
+        val origin = draftAtOpen
+        return if (origin == null) {
+            // New note: there is only something to save if the user typed.
             editTitle.isNotBlank() || editContent.isNotBlank()
         } else {
-            val (tituloOrigen, contenidoOrigen, categoriaOrigen) = origen
-            editTitle != tituloOrigen ||
-                editContent != contenidoOrigen ||
-                editCategory != categoriaOrigen
+            val (originTitle, originContent, originCategory) = origin
+            editTitle != originTitle ||
+                editContent != originContent ||
+                editCategory != originCategory
         }
     }
 
     /**
-     * AND-3: cambiar de nota AUTOGUARDA el borrador en vez de tirarlo.
+     * Switching notes AUTOSAVES the draft instead of throwing it away.
      *
-     * `startEditing` pisaba editTitle/editContent sin mirar si había una edición en curso, así que
-     * tocar otra nota en la lista descartaba lo escrito sin avisar. Se decidió autoguardar (y no
-     * preguntar) porque el repositorio ya es offline-first —guardar es barato y funciona sin red—,
-     * es lo que hacen Nextcloud Notes y Apple Notes, y en el 3-pane de tablet la lista está siempre
-     * visible: un diálogo por cada cambio de nota sería insufrible.
+     * `startEditing` used to overwrite editTitle/editContent without checking for an edit in progress, so
+     * tapping another note in the list discarded what was typed without warning. It was decided to autosave (and not
+     * ask) because the repository is already offline-first (saving is cheap and works offline),
+     * it is what Nextcloud Notes and Apple Notes do, and in the tablet 3-pane layout the list is always
+     * visible: a dialog on every note switch would be unbearable.
      *
-     * El [editorMutex] serializa esto con el resto de operaciones del editor para que un cambio
-     * rápido de nota no adelante al guardado que acaba de disparar.
+     * The [editorMutex] serializes this with the rest of the editor operations so that a quick
+     * note switch does not overtake the save it just triggered.
      */
     private suspend fun commitDraftIfDirty() {
         val state = _uiState.value
         if (!state.hasUnsavedChanges()) return
         persistDraft(state).onSuccess {
-            // Lo guardado pasa a ser el punto de partida: si no se toca nada más, salir no vuelve
-            // a escribir.
-            borradorAlAbrir = Triple(state.editTitle, state.editContent, state.editCategory)
+            // What was saved becomes the starting point: if nothing else is touched, leaving does not
+            // write again.
+            draftAtOpen = Triple(state.editTitle, state.editContent, state.editCategory)
         }.onFailure { error ->
-            logger.w(error) { "No se pudo autoguardar el borrador al cambiar de nota" }
+            logger.w(error) { "Could not autosave the draft when switching notes" }
             _uiState.update {
                 it.copy(snackbarMessage = "Couldn't save your changes: ${error.message}")
             }
@@ -485,19 +484,19 @@ class NotesViewModel(
         viewModelScope.launch {
             editorMutex.withLock {
                 val state = _uiState.value
-                // Re-entrar en la MISMA nota no debe pisar lo que ya se estaba escribiendo.
+                // Re-entering the SAME note must not overwrite what was already being typed.
                 if (state.isEditing && state.editingNoteId == note.id) {
                     _uiState.update { it.copy(selectedNote = note) }
                     return@withLock
                 }
                 commitDraftIfDirty()
-                borradorAlAbrir = Triple(note.title, note.content, note.category)
+                draftAtOpen = Triple(note.title, note.content, note.category)
                 _uiState.update {
                     it.copy(
                         isEditing = true,
                         selectedNote = note,
-                        // COMMON-6: la identidad de lo que se edita se fija AQUÍ y no vuelve a
-                        // deducirse de selectedNote, que cambia con la selección de la lista.
+                        // The identity of what is being edited is fixed HERE and is not deduced again
+                        // from selectedNote, which changes with the list selection.
                         editingNoteId = note.id,
                         editTitle = note.title,
                         editContent = note.content,
@@ -513,7 +512,7 @@ class NotesViewModel(
         viewModelScope.launch {
             editorMutex.withLock {
                 commitDraftIfDirty()
-                borradorAlAbrir = null
+                draftAtOpen = null
                 _uiState.update {
                     it.copy(
                         isEditing = true,
@@ -544,15 +543,15 @@ class NotesViewModel(
     }
 
     /**
-     * COMMON-5: autoguardar tras [AUTOSAVE_DEBOUNCE_MS] sin escribir.
+     * Autosave after [AUTOSAVE_DEBOUNCE_MS] without typing.
      *
-     * Hasta ahora el borrador solo existía en memoria: si el sistema mataba el proceso —y en
-     * Android lo hace en cuanto la app pasa a segundo plano con poca RAM— se perdía todo lo escrito
-     * desde la última pulsación de «guardar». El autoguardado al cambiar de nota (AND-3) no cubría
-     * ese caso porque nadie cambiaba de nota.
+     * The draft used to exist only in memory: if the system killed the process (and on
+     * Android it does so as soon as the app goes to the background with low RAM) everything typed
+     * since the last "save" press was lost. The autosave when switching notes did not cover
+     * that case because nobody switched notes.
      *
-     * Escribir es barato y funciona sin red: el repositorio es offline-first, así que esto es un
-     * `upsert` local + un push que ya se encola solo.
+     * Writing is cheap and works offline: the repository is offline-first, so this is a
+     * local `upsert` + a push that is queued by itself.
      */
     private fun scheduleAutosave() {
         autosaveJob?.cancel()
@@ -563,26 +562,26 @@ class NotesViewModel(
     }
 
     /**
-     * Un ciclo de autoguardado. Corre bajo [editorMutex].
+     * One autosave cycle. It runs under [editorMutex].
      *
-     * Lo delicado es la nota NUEVA: el primer autoguardado la CREA, y si no adoptamos el id que
-     * devuelve el servidor el siguiente ciclo volvería a crearla, y el siguiente otra vez — una nota
-     * duplicada por cada pausa al escribir. Por eso el resultado se fija en `editingNoteId`, y solo
-     * si el usuario sigue en esa misma nota nueva (si mientras tanto cambió de nota o cerró el
-     * editor, el estado ya no es nuestro y no se toca).
+     * The delicate case is the NEW note: the first autosave CREATES it, and if we do not adopt the id that
+     * the server returns, the next cycle would create it again, and the next one again: a
+     * duplicated note for every typing pause. That is why the result is stored in `editingNoteId`, and only
+     * if the user is still on that same new note (if in the meantime they switched notes or closed the
+     * editor, the state is no longer ours and is not touched).
      */
     private suspend fun autosaveNow() {
         val state = _uiState.value
         if (!state.hasUnsavedChanges()) return
         persistDraft(state).fold(
             onSuccess = { savedNote ->
-                // QA-A2-08: lo guardado pasa a ser el punto de partida, igual que en
-                // `commitDraftIfDirty`. Sin esto el origen se quedaba en la foto de cuando se ABRIÓ
-                // la nota, así que volver a un valor anterior —quitar la categoría y devolverla,
-                // borrar una frase y reescribirla— parecía «sin cambios» y NO se guardaba: el
-                // editor enseñaba una cosa y el servidor tenía otra (medido en el emulador el
-                // 2026-09-12 con la categoría).
-                borradorAlAbrir = Triple(state.editTitle, state.editContent, state.editCategory)
+                // What was saved becomes the starting point, like in
+                // `commitDraftIfDirty`. Without this the origin stayed as the snapshot from when the
+                // note was OPENED, so going back to a previous value (removing the category and putting it back,
+                // deleting a sentence and rewriting it) looked like "no changes" and was NOT saved: the
+                // editor showed one thing and the server had another (seen with the
+                // category).
+                draftAtOpen = Triple(state.editTitle, state.editContent, state.editCategory)
                 if (state.editingNoteId == null) {
                     _uiState.update {
                         if (it.isEditing && it.editingNoteId == null) {
@@ -594,35 +593,35 @@ class NotesViewModel(
                 }
             },
             onFailure = { error ->
-                // En silencio: el autoguardado no debe interrumpir a quien está escribiendo. Lo que
-                // no se pudo escribir sigue en el buffer y se reintenta al siguiente cambio, al
-                // cambiar de nota o al pulsar guardar, que ahí sí avisa.
-                logger.w(error) { "Autoguardado fallido; el borrador sigue en el editor" }
+                // Silently: the autosave must not interrupt the person who is typing. What
+                // could not be written stays in the buffer and is retried on the next change, when
+                // switching notes or when pressing save, which does report it.
+                logger.w(error) { "Autosave failed; the draft stays in the editor" }
             }
         )
     }
 
     /**
-     * IOS-33: salir del editor **guardando**, no descartando.
+     * Leaving the editor **saving**, not discarding.
      *
-     * En el iPhone el editor es una pantalla apilada, y la forma natural de volver es el gesto de
-     * arrastrar desde el borde. Ese gesto descartaba el borrador, así que todo lo escrito se
-     * tiraba a la basura sin preguntar y sin que nada avisara: el usuario volvía a la lista y su
-     * nota estaba como antes. Nadie interpreta «volver atrás» como «descarta lo que he escrito» —
-     * ni Apple Notes ni Nextcloud Notes lo hacen.
+     * On the iPhone the editor is a stacked screen, and the natural way to go back is the gesture of
+     * dragging from the edge. That gesture used to discard the draft, so everything typed was
+     * thrown away without asking and without any warning: the user went back to the list and their
+     * note was as before. Nobody reads "go back" as "discard what I typed",
+     * neither Apple Notes nor Nextcloud Notes does.
      *
-     * **Es la ÚNICA salida del editor** (2026-09-02). Había además un `cancelEditing()` que
-     * vaciaba el búfer sin guardar, colgado del botón «Cancel» de iOS y de la flecha de atrás de
-     * Android; se borró porque con el autoguardado de 2 s no cancelaba nada —lo escrito ya estaba
-     * en Room y en el servidor— y en cambio sí destruía una nota nueva escrita en menos de dos
-     * segundos. Ni Apple Notes ni la web de Nextcloud tienen «Cancelar»: tienen deshacer.
+     * **It is the ONLY way out of the editor.** There used to be a `cancelEditing()` that
+     * emptied the buffer without saving, hooked to the iOS "Cancel" button and to the Android back arrow;
+     * it was removed because with the 2 s autosave it cancelled nothing (what was typed was already
+     * in Room and on the server) and instead it did destroy a new note typed in under two
+     * seconds. Neither Apple Notes nor the Nextcloud web has "Cancel": they have undo.
      */
     fun closeEditorSaving() {
         autosaveJob?.cancel()
         viewModelScope.launch {
             editorMutex.withLock {
                 commitDraftIfDirty()
-                borradorAlAbrir = null
+                draftAtOpen = null
                 _uiState.update {
                     it.copy(
                         isEditing = false,
@@ -633,37 +632,37 @@ class NotesViewModel(
                     )
                 }
             }
-            // Fuera del mutex a posta: es una llamada de red y no debe bloquear al editor.
-            empujarPendientes()
+            // Outside the mutex on purpose: it is a network call and must not block the editor.
+            pushPending()
         }
     }
 
     /**
-     * Sube al servidor lo que haya en la cola, **sin recargar la lista**.
+     * Uploads to the server whatever is in the queue, **without reloading the list**.
      *
-     * El único `push` que había vivía dentro de `loadNotes`, así que todo lo escrito —crear, editar,
-     * borrar— se quedaba en Room hasta que algo volviera a cargar la lista. Medido el 2026-09-02:
-     * borrar una nota desde el editor la dejaba `PENDING_DELETE` indefinidamente estando **online**,
-     * y sólo se iba al hacer pull-to-refresh. No se perdía nada, pero si cierras la app después de
-     * escribir, tu nota no está en el servidor —ni en tus otros dispositivos— hasta la próxima vez
-     * que abras Notes.
+     * The only `push` there was lived inside `loadNotes`, so everything written (create, edit,
+     * delete) stayed in Room until something reloaded the list. Deleting
+     * a note from the editor left it `PENDING_DELETE` indefinitely while **online**,
+     * and it only went away on pull-to-refresh. Nothing was lost, but if you close the app after
+     * writing, your note is not on the server (nor on your other devices) until the next time
+     * you open Notes.
      *
-     * Se llama al **salir del editor** y al **borrar**, no en cada ciclo de autoguardado: subir cada
-     * 2 s mientras se escribe es justo lo que provoca los `423 Locked` del servidor (2026-08-21).
+     * It is called when **leaving the editor** and when **deleting**, not on every autosave cycle: uploading every
+     * 2 s while typing is exactly what causes the server's `423 Locked` errors.
      */
-    private fun empujarPendientes() {
+    private fun pushPending() {
         val account = currentAccount ?: return
         viewModelScope.launch {
             syncNotesUseCase.push(account)
-                .onFailure { logger.d(it) { "No se pudo empujar ahora; queda en la cola" } }
+                .onFailure { logger.d(it) { "Could not push right now; it stays in the queue" } }
         }
     }
 
 
     /**
-     * Escribe el buffer del editor en el repositorio. Es la ÚNICA ruta de escritura del editor: la
-     * usan tanto el botón de guardar como el autoguardado al cambiar de nota, para que las dos se
-     * comporten igual (COMMON-6: ramifica por `editingNoteId`, nunca por `selectedNote`).
+     * Writes the editor buffer to the repository. It is the ONLY write path of the editor: it is
+     * used both by the save button and by the autosave when switching notes, so that the two
+     * behave the same (it branches on `editingNoteId`, never on `selectedNote`).
      */
     private suspend fun persistDraft(state: NotesUiState): Result<Note> {
         val account = currentAccount
@@ -693,10 +692,10 @@ class NotesViewModel(
         viewModelScope.launch {
             editorMutex.withLock {
                 val state = _uiState.value
-                // Sin nada que escribir, «guardar» es cerrar el editor. Importa en la nota NUEVA
-                // vacía: createNote la rechaza ("Note must have a title or content"), así que
-                // pulsar el botón que la propia pantalla ofrecía devolvía un error. iOS ya
-                // deshabilitaba el botón en ese caso; Android no.
+                // With nothing to write, "save" means closing the editor. It matters for the empty NEW
+                // note: createNote rejects it ("Note must have a title or content"), so
+                // pressing the button the screen itself offered returned an error. iOS already
+                // disabled the button in that case; Android did not.
                 if (!state.hasUnsavedChanges()) {
                     _uiState.update {
                         it.copy(
@@ -712,12 +711,12 @@ class NotesViewModel(
                 _uiState.update { it.copy(isLoading = true, isSavingNote = true) }
 
                 persistDraft(state).onSuccess { savedNote ->
-                    borradorAlAbrir = null
-                    // F9 (QA 2026-11-13): un 412 deja la edición guardada en el móvil y la nota en
-                    // CONFLICT (el repositorio devuelve éxito a propósito para no perder el texto), y
-                    // aun así se decía «Note updated». Se mira si ha quedado en conflicto.
-                    val enConflicto = currentAccount?.let { cuenta ->
-                        resolveNoteConflictUseCase.observeConflicts(cuenta).first()
+                    draftAtOpen = null
+                    // A 412 leaves the edit saved on the phone and the note in
+                    // CONFLICT (the repository returns success on purpose so as not to lose the text), and
+                    // even so "Note updated" was shown. We check whether it ended up in conflict.
+                    val inConflict = currentAccount?.let { conflictAccount ->
+                        resolveNoteConflictUseCase.observeConflicts(conflictAccount).first()
                             .any { it.note.id == savedNote.id }
                     } ?: false
                     _uiState.update {
@@ -731,7 +730,7 @@ class NotesViewModel(
                             isLoading = false,
                             isSavingNote = false,
                             snackbarMessage = when {
-                                enConflicto -> NOTA_GUARDADA_EN_CONFLICTO
+                                inConflict -> SAVED_IN_CONFLICT_MESSAGE
                                 state.editingNoteId != null -> "Note updated"
                                 else -> "Note created"
                             }
@@ -740,14 +739,14 @@ class NotesViewModel(
                     // Room observer will pick up the change automatically
                 }.onFailure { error ->
                     logger.e(error) { "Failed to save note" }
-                    // AND-3: isEditing se queda TRUE a propósito. La pantalla usa esa transición
-                    // para decidir si navega atrás, así que en el camino de error el editor sigue
-                    // abierto con lo escrito en vez de perderlo.
+                    // isEditing stays TRUE on purpose. The screen uses that transition
+                    // to decide whether to navigate back, so on the error path the editor stays
+                    // open with what was typed instead of losing it.
                     _uiState.update {
                         it.copy(
                             isLoading = false,
                             isSavingNote = false,
-                            snackbarMessage = mensajeDeError(error, "Couldn't save the note")
+                            snackbarMessage = errorMessage(error, "Couldn't save the note")
                         )
                     }
                 }
@@ -757,15 +756,15 @@ class NotesViewModel(
 
     fun deleteNote(noteId: Int) {
         val account = currentAccount ?: return
-        // Mismo motivo que en resolveConflict: borrar mientras el editor tiene un autoguardado
-        // pendiente sobre ESA nota son dos escrituras a la vez sobre el mismo fichero — una coge el
-        // cerrojo en el servidor y la otra se lleva un 423 Locked — y además el update puede llegar
-        // DESPUÉS del borrado. En la tablet la lista está al lado del editor, así que borrar la nota
-        // que estás escribiendo es un gesto normal, no un caso raro.
+        // Same reason as in resolveConflict: deleting while the editor has a pending autosave
+        // on THAT note means two writes at the same time on the same file (one takes the
+        // lock on the server and the other gets a 423 Locked), and the update may also arrive
+        // AFTER the delete. On the tablet the list is next to the editor, so deleting the note
+        // you are typing in is a normal gesture, not a rare case.
         autosaveJob?.cancel()
         viewModelScope.launch {
             editorMutex.withLock {
-                val editorAbierto = _uiState.value.editingNoteId == noteId
+                val editorOpen = _uiState.value.editingNoteId == noteId
                 _uiState.update { it.copy(isLoading = true, showDeleteDialog = false) }
                 manageNotesUseCase.deleteNote(account, noteId)
                     .onSuccess {
@@ -780,13 +779,13 @@ class NotesViewModel(
                                 isLoading = false,
                                 snackbarMessage = "Note deleted"
                             )
-                            // El editor sólo se cierra si lo borrado es lo que estaba abierto: en la
-                            // tablet se borra desde la lista mientras se edita OTRA nota, y cerrar
-                            // el editor ahí tiraba el borrador ajeno. Y cuando sí se cierra, se
-                            // limpia el buffer entero: dejar editingNoteId/editTitle vivos con
-                            // isEditing=false era un estado imposible del que dependía, por
-                            // accidente, que el autoguardado no resucitara la nota.
-                            if (editorAbierto) {
+                            // The editor only closes if what was deleted is what was open: on the
+                            // tablet you delete from the list while editing ANOTHER note, and closing
+                            // the editor there threw away someone else's draft. And when it does close, the
+                            // whole buffer is cleared: leaving editingNoteId/editTitle alive with
+                            // isEditing=false was an impossible state that, by accident, kept the autosave from
+                            // resurrecting the note.
+                            if (editorOpen) {
                                 base.copy(
                                     isEditing = false,
                                     editingNoteId = null,
@@ -804,62 +803,62 @@ class NotesViewModel(
                         _uiState.update {
                             it.copy(
                                 isLoading = false,
-                                snackbarMessage = mensajeDeError(error, "Couldn't delete the note")
+                                snackbarMessage = errorMessage(error, "Couldn't delete the note")
                             )
                         }
                     }
             }
-            // El borrado es optimista: la fila queda PENDING_DELETE y sin esto se quedaba así hasta
-            // el siguiente pull-to-refresh, con la nota todavía viva en el servidor.
-            empujarPendientes()
+            // The delete is optimistic: the row stays PENDING_DELETE and without this it stayed that way until
+            // the next pull-to-refresh, with the note still alive on the server.
+            pushPending()
         }
     }
 
     /**
-     * Un mensaje que se pueda leer, no el de la excepción.
+     * A message that can be read, not the exception's.
      *
-     * `HttpException` lleva el texto crudo del cliente —«Failed to update note 3413: 423 Locked»—
-     * y eso es lo que le apareció al usuario el 2026-08-21. Un 423 es un bloqueo transitorio del
-     * fichero en el servidor y ya se reintenta solo abajo; si aun así llega aquí, hay que decirlo
-     * en cristiano y dejar claro que su cambio no se ha perdido.
+     * `HttpException` carries the client's raw text ("Failed to update note 3413: 423 Locked")
+     * and that is what the user saw. A 423 is a transient lock of the
+     * file on the server and is already retried below; if it still gets here, it has to be said
+     * in plain words, making clear that their change has not been lost.
      */
-    private fun mensajeDeError(
+    private fun errorMessage(
         error: Throwable,
-        porDefecto: String,
-        esResolucionDeConflicto: Boolean = false
+        fallback: String,
+        isConflictResolution: Boolean = false
     ): String {
-        // Sólo se traducen los códigos que el usuario no puede entender por sí solos. Para todo
-        // lo demás se conserva el mensaje de origen: decir «no se pudo borrar» y tragarse el
-        // motivo que daba el servidor es peor que el problema que se está arreglando.
+        // Only the codes the user cannot understand by themselves are translated. For everything
+        // else the original message is kept: saying "could not delete" and swallowing the
+        // reason the server gave is worse than the problem being fixed.
         return when ((error as? HttpException)?.statusCode) {
-            // Ojo con el matiz: en un guardado normal la nota queda PENDING_UPDATE y el
-            // SyncManager la reintenta solo, así que «se sincronizará» es cierto. Al **resolver un
-            // conflicto** no: la nota se queda en CONFLICT y nadie lo reintenta, o sea que hay que
-            // pedirle al usuario que vuelva a intentarlo. Prometer que se sincroniza sería mentir.
-            423 -> if (esResolucionDeConflicto) {
+            // Mind the nuance: on a normal save the note stays PENDING_UPDATE and the
+            // SyncManager retries it by itself, so "it will sync" is true. When **resolving a
+            // conflict** it is not: the note stays in CONFLICT and nobody retries it, so the user has
+            // to be asked to try again. Promising it will sync would be lying.
+            423 -> if (isConflictResolution) {
                 "The note is locked on the server right now. Nothing was lost — try again in a moment."
             } else {
                 "The note is locked on the server right now. Your change is saved here and will sync."
             }
             412 -> "The note changed on the server. Check the sync conflicts."
-            // 403: no es un problema pasajero ni un choque de versiones — no tienes permiso para
-            // escribir ese fichero (una nota que te han compartido en sólo lectura, por ejemplo).
-            // Reintentar no va a servir nunca, así que hay que decirlo tal cual en vez de soltar el
-            // «403 Forbidden» del servidor. Medido el 2026-09-03 con una nota compartida sólo
-            // lectura: las tres opciones de la bandeja fallaban y el usuario no veía por qué.
+            // 403: it is not a transient problem nor a version clash: you do not have permission to
+            // write that file (a note shared with you as read-only, for example).
+            // Retrying will never help, so it has to be said as it is instead of dumping the
+            // server's "403 Forbidden". Seen with a note shared read-only:
+            // all three options in the tray failed and the user could not see why.
             403 -> "You don't have permission to edit this note — it's shared with you as read-only."
-            else -> error.message ?: porDefecto
+            else -> error.message ?: fallback
         }
     }
 
     /**
-     * Marcar/desmarcar favorito. Corre bajo [editorMutex] **sin cancelar el autoguardado**.
+     * Mark/unmark favorite. Runs under [editorMutex] **without cancelling the autosave**.
      *
-     * `updateNote` en el repositorio lee la fila local, la copia con el campo nuevo y la escribe
-     * entera: dos updates concurrentes sobre la misma nota leen la MISMA fila de partida y el
-     * segundo devuelve el contenido al estado en que estaba — la estrella se comía lo recién
-     * escrito. Tomar el cerrojo los pone en fila. Y no se cancela el autoguardado a posta: encolado
-     * detrás del cerrojo se ejecuta igual, así que la estrella no cuesta el borrador.
+     * `updateNote` in the repository reads the local row, copies it with the new field and writes it
+     * whole: two concurrent updates on the same note read the SAME starting row and the
+     * second returns the content to the state it was in; the star ate what had just been
+     * written. Taking the lock puts them in line. And the autosave is deliberately not cancelled: queued
+     * behind the lock it runs anyway, so the star does not cost the draft.
      */
     fun toggleFavorite(note: Note) {
         val account = currentAccount ?: return
@@ -876,7 +875,7 @@ class NotesViewModel(
                         logger.e(error) { "Failed to toggle favorite" }
                         _uiState.update {
                             it.copy(
-                                snackbarMessage = mensajeDeError(error, "Couldn't update the note")
+                                snackbarMessage = errorMessage(error, "Couldn't update the note")
                             )
                         }
                     }
@@ -897,15 +896,15 @@ class NotesViewModel(
     }
 
     companion object {
-        /** El aviso de [cerrarEditorSiLaNotaYaNoExiste]; la pantalla lo usa para volver a la lista. */
+        /** The notice of [closeEditorIfNoteNoLongerExists]; the screen uses it to go back to the list. */
         const val NOTE_DELETED_ON_SERVER = "This note was deleted on the server"
-        /** F9: guardado en el móvil, pero el servidor tenía otra versión. */
-        const val NOTA_GUARDADA_EN_CONFLICTO = "Saved on this device — it also changed on the server. Resolve the conflict"
+        /** Saved on the phone, but the server had another version. */
+        const val SAVED_IN_CONFLICT_MESSAGE = "Saved on this device — it also changed on the server. Resolve the conflict"
 
         /**
-         * Pausa al escribir que dispara el autoguardado. 2 s es lo que usan Nextcloud Notes y
-         * Google Keep: lo bastante corto para que una muerte del proceso pierda como mucho una
-         * frase, lo bastante largo para no escribir en disco en cada tecla.
+         * Pause in typing that triggers the autosave. 2 s is what Nextcloud Notes and
+         * Google Keep use: short enough that a process death loses at most one
+         * sentence, long enough not to write to disk on every keystroke.
          */
         private const val AUTOSAVE_DEBOUNCE_MS = 2_000L
     }

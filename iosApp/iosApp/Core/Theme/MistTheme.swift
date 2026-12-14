@@ -2,22 +2,20 @@ import SwiftUI
 
 // MARK: - Tokens
 
-/// Dirección visual **«Mist»** del rediseño de iOS — lienzo `Apps iOS Mist.html` de Claude Design
-/// (proyecto `019df306-2420-7818-96ca-738b41118141`, variante `mist` de `ios3.jsx`).
+/// Visual direction **"Mist"** of the iOS redesign, taken from the design canvas (`mist` variant of `ios3.jsx`).
 ///
-/// Pastel y escarcha: lavanda de fondo con tres manchas de color muy abiertas (melocotón arriba a
-/// la izquierda, violeta arriba a la derecha, agua abajo), tarjetas de cristal grueso casi blanco
-/// y radios muy grandes (32-34).
+/// Pastel and frost: a lavender background with three very open colour blobs (peach top left,
+/// violet top right, aqua at the bottom), thick glass cards that are almost white,
+/// and very large corner radii (32-34).
 ///
-/// **El chrome nativo no entra aquí, y es a propósito.** El lienzo dibuja su propia barra de
-/// navegación (`NavBar`/`Toolbar` de `ios4.jsx`) y su propia píldora de búsqueda (`Field`); la app
-/// se queda con `NavigationStack`, `.toolbar` y `.searchable()` de iOS. Por eso el token `nav` del
-/// lienzo NO está transcrito. `fieldBg` sí, pero para chips, segmented y cabeceras — nunca como
-/// fondo de una búsqueda.
+/// **The native chrome is deliberately left out.** The canvas draws its own navigation bar
+/// (`NavBar`/`Toolbar` in `ios4.jsx`) and its own search pill (`Field`); the app keeps iOS's
+/// `NavigationStack`, `.toolbar` and `.searchable()`. That is why the canvas's `nav` token is NOT
+/// transcribed. `fieldBg` is, but for chips, segmented controls and headers, never as the
+/// background of a search field.
 ///
-/// Regla que sostiene la sincronía con el lienzo: **ningún fichero fuera de éste escribe un color
-/// o un radio a pelo.** Un token no se arregla solo en Swift; o cambia también en el lienzo, o no
-/// cambia.
+/// Rule that keeps this in sync with the canvas: **no file outside this one hard-codes a colour
+/// or a radius.** A token is not fixed in Swift alone; it changes in the canvas too, or not at all.
 struct MistScheme {
     let isDark: Bool
 
@@ -26,26 +24,26 @@ struct MistScheme {
     let secondary: Color
     let tertiary: Color
     let separator: Color
-    // `tint` y `onTint` del lienzo NO se transcriben, a propósito (decisión del usuario,
-    // 2026-09-11): **manda el acento que elige el usuario en Ajustes** (`\.appAccent`), y el
-    // violeta de Mist (`#6541D8` / `#B49BFF`) no se usa. Se quitan del struct para que un uso
-    // nuevo no compile, en vez de fiarlo a la memoria. La tinta sobre el acento se calcula con
-    // `Color.mistOnColor`, porque el acento puede ser cualquier color —amarillo incluido—.
+    // The canvas's `tint` and `onTint` are NOT transcribed, on purpose: **the accent the user picks
+    // in Settings wins** (`\.appAccent`), and Mist's violet (`#6541D8` / `#B49BFF`) is not used.
+    // They are left out of the struct so that a new use fails to compile instead of relying on
+    // memory. The ink on top of the accent is computed with `Color.mistOnColor`, because the accent
+    // can be any colour, yellow included.
 
-    /// Fondo de superficies menores: chips apagados, segmented, cabeceras de columna del kanban,
-    /// canal de la barra de progreso. **No** es el fondo de una barra de búsqueda: ésa es nativa.
+    /// Background for minor surfaces: muted chips, segmented controls, kanban column headers,
+    /// the progress bar track. It is **not** the background of a search bar: that one is native.
     let fieldBg: Color
 
-    /// Tinte que va **encima** del material para llegar al blanco al 68 % del diseño: el
-    /// `.ultraThinMaterial` solo no llega, y subirlo a `.regularMaterial` tapa el wash de detrás.
+    /// Tint that goes **on top of** the material to reach the design's 68 % white: plain
+    /// `.ultraThinMaterial` falls short, and `.regularMaterial` hides the wash behind it.
     let cardTint: Color
-    /// Brillo del borde superior (el `inset 0 1px 0` del CSS) y borde de la tarjeta.
+    /// Highlight on the top edge (the CSS `inset 0 1px 0`) and the card border.
     let cardShine: Color
     let cardRim: Color
     let shadows: [MistShadow]
 
-    // Colores de estado. `warn` en claro pasó de `#8F5400` a `#C2410C` el 2026-09-10: el marrón
-    // no funcionaba sobre el cristal claro.
+    // Status colours. In light mode `warn` is `#C2410C`: the brown `#8F5400` did not work on the
+    // light glass.
     let warn: Color
     let warnBg: Color
     let error: Color
@@ -53,25 +51,25 @@ struct MistScheme {
     let ok: Color
     let okBg: Color
 
-    /// Las seis parejas tonales `[fondo, texto]` para etiquetas, avatares e iconos de fila.
+    /// The six tonal `[background, text]` pairs for labels, avatars and row icons.
     let accents: [MistAccent: MistAccentPair]
 
-    /// Manchas del fondo, en orden de pintado.
+    /// Background blobs, in paint order.
     let washes: [MistWash]
 
     func accent(_ a: MistAccent) -> MistAccentPair { accents[a] ?? accents[.lilac]! }
 
-    // Radios y espaciados del lienzo.
+    // Radii and spacing from the canvas.
     static let cardRadius: CGFloat = 34
     static let tileRadius: CGFloat = 32
-    /// Radio de las cajas menores — la fila de «More apps», los grupos de accesos rápidos.
+    /// Radius of the minor boxes: the "More apps" row, the quick-access groups.
     static let smallRadius: CGFloat = 26
     static let tileGap: CGFloat = 12
     static let pad: CGFloat = 16
     static let headPad: CGFloat = 24
 
-    // Geometría de la baldosa de app (`tilePad` / `tileDescMinH` del lienzo). El aire que sobra
-    // bajo una descripción de una línea es intencionado: las dos columnas tienen que casar.
+    // Geometry of the app tile (`tilePad` / `tileDescMinH` in the canvas). The space left under a
+    // one-line description is intentional: the two columns have to line up.
     static let tilePadTop: CGFloat = 18
     static let tilePadSide: CGFloat = 16
     static let tilePadBottom: CGFloat = 16
@@ -127,8 +125,8 @@ struct MistScheme {
         secondary: Color(hex: "EEE8FA").opacity(0.70),
         tertiary: Color(hex: "EEE8FA").opacity(0.32),
         separator: .white.opacity(0.08),
-        // El material ya sale gris claro sobre el lienzo casi negro: tintar con más blanco lo convertía en
-        // losas grises. Se oscurece con el propio lienzo para que el cristal quede apenas sobre el fondo.
+        // The material already comes out light grey on the almost black canvas: tinting with more white turned it into
+        // grey slabs. It is darkened with the canvas itself so the glass sits only slightly above the background.
         fieldBg: .white.opacity(0.04),
         cardTint: Color(hex: "0C0A14").opacity(0.40),
         cardShine: .white.opacity(0.18),
@@ -176,8 +174,8 @@ struct MistShadow {
     let y: CGFloat
 }
 
-/// Una mancha del fondo. `radius` va en fracción del ancho/alto de la pantalla y `fade` es la
-/// parada donde el color ya es transparente, igual que el `radial-gradient` del CSS.
+/// A background blob. `radius` is a fraction of the screen width/height and `fade` is the
+/// stop where the colour is already transparent, like the CSS `radial-gradient`.
 struct MistWash {
     let color: Color
     let center: UnitPoint
@@ -187,33 +185,33 @@ struct MistWash {
 
 // MARK: - Fondo
 
-/// El lavanda con las tres manchas. Va debajo de todo, y es lo que refracta el cristal.
+/// The lavender with the three blobs. It goes under everything and is what the glass refracts.
 struct MistBackground: View {
     @Environment(\.colorScheme) private var colorScheme
 
-    /// Color propio de la pantalla, si lo tiene: el del tablero en el kanban. Ocupa el sitio de la
-    /// mancha violeta —arriba a la derecha— con **su misma intensidad**; las otras dos no cambian.
+    /// The screen's own colour, if it has one: the board's colour in the kanban. It takes the place of the
+    /// violet blob (top right) with **the same intensity**; the other two do not change.
     ///
-    /// Desviación consciente del lienzo (2026-09-11, decisión del usuario): el lienzo pinta el
-    /// tablero sobre el wash normal, y así se perdía el tinte por tablero que tenía la app
-    /// (`BoardTintedBackgroundGradient`). No es un token: los tokens siguen siendo los del lienzo.
+    /// Conscious deviation from the canvas: the canvas paints the board over the normal wash, which lost
+    /// the per-board tint the app had (`BoardTintedBackgroundGradient`). It is not a token: the tokens
+    /// are still the canvas's.
     var tint: Color? = nil
 
-    /// Pinta su trozo de **un único fondo** que abarca todo el `NavigationSplitView`, en vez de uno
-    /// propio. Sin esto, en el iPad cada panel pintaba sus manchas a su tamaño y se veía un corte
-    /// seco en el separador (reportado 2026-09-25). Sólo tiene efecto si hay un `\.mistCanvas`
-    /// puesto (ver `mistSharedCanvas(tint:)`); en el iPhone no lo hay y se comporta como siempre.
+    /// Paints its slice of **a single background** spanning the whole `NavigationSplitView`, instead of
+    /// one of its own. Without this, on iPad each pane painted its blobs at its own size and there was a
+    /// hard cut at the divider. It only has an effect if a `\.mistCanvas` is set (see
+    /// `mistSharedCanvas(tint:)`); on iPhone there is none and it behaves as usual.
     var spansSplitView: Bool = false
 
     @Environment(\.mistCanvas) private var canvas
 
-    /// La mancha que cede su color al `tint`: la violeta, la segunda en orden de pintado.
+    /// The blob that gives up its colour to `tint`: the violet one, second in paint order.
     private static let tintedWashIndex = 1
 
     var body: some View {
         GeometryReader { geo in
             if spansSplitView, let canvas, canvas.frame.width > 0 {
-                // El fondo entero, desplazado para que a este panel le toque su parte.
+                // The whole background, offset so that this pane gets its part.
                 let mine = geo.frame(in: .global)
                 layers(size: canvas.frame.size, tint: canvas.tint)
                     .frame(width: canvas.frame.width, height: canvas.frame.height)
@@ -248,7 +246,7 @@ struct MistBackground: View {
                           y: size.height * w.center.y)
             }
             if !s.isDark {
-                // El velo blanco de arriba: sin él las manchas llegan crudas hasta la barra.
+                // The white veil at the top: without it the blobs reach the bar raw.
                 LinearGradient(
                     stops: [
                         .init(color: .white.opacity(0.30), location: 0),
@@ -262,21 +260,21 @@ struct MistBackground: View {
 
     private func washColor(_ wash: MistWash, index: Int, tint: Color?) -> Color {
         guard let tint, index == Self.tintedWashIndex else { return wash.color }
-        // La opacidad va dentro del color del token; se saca para dársela al tinte.
+        // The opacity is inside the token's colour; it is extracted to give it to the tint.
         return tint.opacity(Double(UIColor(wash.color).cgColor.alpha))
     }
 }
 
-/// El lienzo común de un `NavigationSplitView`: su marco en coordenadas globales y el tinte que
-/// manda en todos los paneles. Ver `MistBackground.spansSplitView`.
+/// The shared canvas of a `NavigationSplitView`: its frame in global coordinates and the tint that
+/// rules in all panes. See `MistBackground.spansSplitView`.
 struct MistCanvas: Equatable {
     var frame: CGRect
     var tint: Color?
 }
 
-/// `false` dentro de un split view (lo pone `mistSharedCanvas`): las sombras de las tarjetas caen
-/// sólo hacia abajo, sin desbordar por los lados. Cada columna recorta lo que pasa del separador, y
-/// la sombra lateral acumulada de las tarjetas dejaba ahí una franja más oscura con corte recto.
+/// `false` inside a split view (set by `mistSharedCanvas`): card shadows fall only downwards,
+/// without spilling over the sides. Each column clips whatever goes past the divider, and the
+/// accumulated side shadow of the cards left a darker strip there with a straight cut.
 private struct MistShadowSideSpillKey: EnvironmentKey {
     static let defaultValue = true
 }
@@ -304,8 +302,8 @@ private struct MistSharedCanvas: ViewModifier {
     func body(content: Content) -> some View {
         content
             .environment(\.mistCanvas, MistCanvas(frame: frame, tint: tint))
-            // Cada columna recorta lo que pasa del separador: una sombra lateral que llegue hasta
-            // ahí se corta en recto. Así las tarjetas sólo proyectan sombra hacia abajo.
+            // Each column clips whatever goes past the divider: a side shadow reaching it would be cut
+            // straight. This way the cards only cast shadow downwards.
             .environment(\.mistShadowSideSpill, false)
             .background {
                 GeometryReader { geo in
@@ -319,14 +317,14 @@ private struct MistSharedCanvas: ViewModifier {
 }
 
 extension View {
-    /// Un solo fondo Mist para todos los paneles de este contenedor (los que lo pidan con
-    /// `MistBackground(spansSplitView: true)`), teñido con `tint`.
+    /// A single Mist background for all the panes of this container (those that ask for it with
+    /// `MistBackground(spansSplitView: true)`), tinted with `tint`.
     func mistSharedCanvas(tint: Color?) -> some View {
         modifier(MistSharedCanvas(tint: tint))
     }
 }
 
-// MARK: - Superficie de cristal
+// MARK: - Glass surface
 
 private struct MistCardSurface: ViewModifier {
     @Environment(\.colorScheme) private var colorScheme
@@ -354,14 +352,14 @@ private struct MistCardSurface: ViewModifier {
     }
 }
 
-/// La tarjeta de Mist: cristal grueso, borde con brillo arriba y sombra larga y suave.
+/// The Mist card: thick glass, a border that shines at the top and a long, soft shadow.
 extension View {
     func mistCard(radius: CGFloat = MistScheme.tileRadius) -> some View {
         modifier(MistCardSurface(radius: radius))
     }
 
-    /// Con `sideSpill` a `false` la sombra se pinta en una capa aparte, recortada al ancho de la
-    /// tarjeta: cae hacia abajo igual, pero no se sale por los lados. Ver `mistShadowSideSpill`.
+    /// With `sideSpill` set to `false` the shadow is painted on a separate layer, clipped to the card
+    /// width: it still falls downwards, but does not spill over the sides. See `mistShadowSideSpill`.
     @ViewBuilder
     fileprivate func mistShadows<S: Shape>(_ shadows: [MistShadow], shape: S, sideSpill: Bool) -> some View {
         if sideSpill {
@@ -373,12 +371,12 @@ extension View {
                         shape.fill(.black)
                             .shadow(color: shadows[i].color, radius: shadows[i].radius, y: shadows[i].y)
                     }
-                    // Quita la forma y deja sólo la sombra: la tarjeta es translúcida y se vería.
+                    // Remove the shape and keep only the shadow: the card is translucent and it would show through.
                     shape.fill(.black).blendMode(.destinationOut)
                 }
                 .compositingGroup()
-                // Se funde en los 8 pt de cada lado: cortada en seco al ancho de la tarjeta, la
-                // sombra dejaba una arista vertical. 8 pt no llegan al separador (el margen es 16).
+                // It fades over the 8 pt on each side: cut dead at the card width, the shadow left a vertical
+                // edge. 8 pt does not reach the divider (the margin is 16).
                 .mask {
                     HStack(spacing: 0) {
                         LinearGradient(colors: [.clear, .black], startPoint: .leading, endPoint: .trailing)
@@ -407,10 +405,10 @@ extension View {
     }
 }
 
-// MARK: - Marca de app
+// MARK: - App mark
 
-/// El `tone: 'soft'` del lienzo: círculo con un degradado muy diluido del color de la app y el
-/// glifo en el tono oscuro. Nada de squircle con gradiente saturado — eso es la dirección Aurora.
+/// The canvas's `tone: 'soft'`: a circle with a very diluted gradient of the app's colour and the
+/// glyph in the dark tone. No squircle with a saturated gradient: that is the Aurora direction.
 struct MistAppMark: View {
     @Environment(\.colorScheme) private var colorScheme
     let palette: MistAppPalette
@@ -437,11 +435,11 @@ struct MistAppMark: View {
     }
 }
 
-/// Los dos colores de cada app en el lienzo, más el tono del glifo en claro.
+/// The two colours of each app in the canvas, plus the glyph tone in light mode.
 struct MistAppPalette {
     let from: Color
     let to: Color
-    /// `to` oscurecido un 16 % (el `color-mix(… 84 %, #000)` del CSS). En oscuro se usa `from`.
+    /// `to` darkened by 16 % (the CSS `color-mix(… 84 %, #000)`). In dark mode `from` is used.
     let glyph: Color
 
     init(from: String, to: String, glyph: String) {
@@ -451,10 +449,10 @@ struct MistAppPalette {
     }
 }
 
-/// Vive aquí y no en `NextcloudApp` para que toda la dirección Mist quepa en un fichero.
+/// It lives here and not in `NextcloudApp` so the whole Mist direction fits in one file.
 ///
-/// Ojo: en el lienzo `APPS4` **intercambió los colores de Deck y Bookmarks** respecto a la primera
-/// versión (`I2_APPS`). Deck pasa a violeta —la familia del propio Mist— y Bookmarks al azul.
+/// Note: in the canvas `APPS4` **swapped the colours of Deck and Bookmarks** compared with the first
+/// version (`I2_APPS`). Deck becomes violet (Mist's own family) and Bookmarks blue.
 extension NextcloudApp {
     var mistPalette: MistAppPalette {
         switch self {
@@ -467,14 +465,14 @@ extension NextcloudApp {
     }
 }
 
-// MARK: - Superficie «hero»
+// MARK: - Hero surface
 
 extension Color {
-    /// Mezcla el color hacia blanco (`amount` > 0) o hacia negro (`amount` < 0).
+    /// Mixes the colour towards white (`amount` > 0) or towards black (`amount` < 0).
     ///
-    /// Sirve para derivar las paradas del degradado del hero a partir del color que le pasa quien
-    /// lo usa, en vez de clavar el violeta del lienzo: News tiñe «Starred» de naranja y Notes
-    /// «Favorites» también, y con un violeta fijo perderían su distinción.
+    /// Used to derive the hero gradient stops from the colour its caller passes in, instead of nailing
+    /// down the canvas violet: News tints "Starred" orange and Notes "Favorites" too, and with a fixed
+    /// violet they would lose their distinction.
     func mistShifted(_ amount: Double) -> Color {
         guard let comps = UIColor(self).cgColor.components, comps.count >= 3 else { return self }
         let target: Double = amount > 0 ? 1 : 0
@@ -487,8 +485,8 @@ extension Color {
     }
 }
 
-/// El fondo de las tarjetas destacadas: degradado del color propio de la sección, filo blanco
-/// arriba y una mancha suave de luz arriba a la derecha. Es el `heroBg` del lienzo, generalizado.
+/// Background of the highlighted cards: a gradient of the section's own colour, a white edge at the
+/// top and a soft patch of light at the top right. It is the canvas's `heroBg`, generalised.
 struct MistHeroSurface: View {
     @Environment(\.mistShadowSideSpill) private var sideSpill
     let tint: Color
@@ -528,36 +526,36 @@ struct MistHeroSurface: View {
 }
 
 extension Color {
-    /// Tinta legible **encima** de este color, con el mismo criterio que el lienzo (`dOn`):
-    /// luminancia > 0.45 → tinta oscura, si no blanco.
+    /// Legible ink **on top of** this colour, with the same criterion as the canvas (`dOn`):
+    /// luminance > 0.45 gives dark ink, otherwise white.
     ///
-    /// Hace falta porque los colores de los tableros de Deck los elige el usuario y van del
-    /// amarillo pálido al morado: un blanco fijo desaparece sobre los claros.
+    /// Needed because the Deck board colours are picked by the user and range from
+    /// pale yellow to purple: a fixed white disappears on the light ones.
     var mistOnColor: Color {
         mistLuminance > 0.45 ? Color(hex: "231917") : .white
     }
 }
 
 extension Color {
-    /// El acento usado como **tinta** (texto y glifos pequeños): igual en claro, aclarado en oscuro.
+    /// The accent used as **ink** (text and small glyphs): the same in light mode, lightened in dark mode.
     ///
-    /// El lienzo usaba en oscuro un violeta claro (`#B49BFF`) precisamente para que leyera sobre el
-    /// cristal oscuro. Al mandar el acento del usuario (2026-09-11) ese tono se pierde, y el azul de
-    /// Nextcloud (`#0082C9`) en un contador «999» sobre fondo oscuro no se leía — medido en el
-    /// simulador. Para superficies (rellenos, láminas) se sigue usando el acento tal cual.
+    /// In dark mode the canvas used a light violet (`#B49BFF`) precisely so it read on the dark glass.
+    /// Since the user's accent wins, that tone is lost, and Nextcloud blue (`#0082C9`) in a "999" counter
+    /// on a dark background was hard to read (measured in the simulator). Surfaces (fills, sheets) still
+    /// use the accent as is.
     ///
-    /// Y al revés en claro: un acento muy luminoso (el amarillo de la paleta, `#FFEB3B`) como texto
-    /// sobre blanco no se lee, así que se oscurece. Medido con el amarillo el 2026-09-11.
+    /// And the other way round in light mode: a very bright accent (the palette's yellow, `#FFEB3B`) as
+    /// text on white is unreadable, so it is darkened.
     func mistInk(dark: Bool) -> Color {
         if dark { return mistShifted(0.40) }
         return mistLuminance > 0.55 ? mistShifted(-0.48) : self
     }
 
-    /// Como `mistInk`, pero para texto **suelto sobre el lienzo** con un color que elige el usuario
-    /// (el de un tablero de Deck): en claro oscurece por pasos hasta luminancia ≤ 0,21, que es
-    /// ≈3,5:1 contra el lavanda del fondo. El umbral de 0,55 de `mistInk` deja pasar verdes medios
-    /// (`#4ECB7F`, luminancia 0,46 → 1,8:1) que no se leían en «Add Card» — medido el 2026-11-23.
-    /// Los colores que ya cumplen (el azul de Nextcloud, 0,20) quedan intactos.
+    /// Like `mistInk`, but for **loose text on the canvas** with a colour the user picks
+    /// (a Deck board's): in light mode it darkens in steps down to luminance <= 0.21, which is
+    /// about 3.5:1 against the lavender background. `mistInk`'s 0.55 threshold lets mid greens through
+    /// (`#4ECB7F`, luminance 0.46, 1.8:1) that were unreadable on "Add Card".
+    /// Colours that already pass (Nextcloud blue, 0.20) stay untouched.
     func mistCanvasInk(dark: Bool) -> Color {
         if dark { return mistInk(dark: true) }
         var ink = self
@@ -569,7 +567,7 @@ extension Color {
         return ink
     }
 
-    /// Luminancia relativa WCAG (0 negro … 1 blanco). La comparten `mistOnColor` y `mistInk`.
+    /// WCAG relative luminance (0 black ... 1 white). Shared by `mistOnColor` and `mistInk`.
     var mistLuminance: Double {
         guard let c = UIColor(self).cgColor.components, c.count >= 3 else { return 0.5 }
         func linear(_ v: CGFloat) -> Double {
@@ -581,18 +579,18 @@ extension Color {
 }
 
 extension Color {
-    /// El acento como **tinte raíz** de la app (`.tint`), que es de donde sacan su color los
-    /// controles nativos: el «Done» y el ⋯ de las barras, los textos de `Menu`, los enlaces.
+    /// The accent as the app's **root tint** (`.tint`), which is where native controls take their
+    /// colour from: the "Done" and the ⋯ in the bars, `Menu` texts, links.
     ///
-    /// Con el acento tal cual, el amarillo de la paleta (`#FFEB3B`) dejaba todos esos controles
-    /// **ilegibles sobre fondo claro** — medido el 2026-09-11; pasaba ya antes del rediseño. Aquí:
-    /// - en **claro**, un acento muy luminoso se oscurece;
-    /// - en **oscuro**, uno muy apagado (el marrón, el gris azulado) se aclara.
-    /// El resto queda **intacto**, incluido el azul de Nextcloud, que es el que ve casi todo el mundo.
+    /// With the accent as is, the palette's yellow (`#FFEB3B`) made all those controls
+    /// **unreadable on a light background**. Here:
+    /// - in **light** mode, a very bright accent is darkened;
+    /// - in **dark** mode, a very dull one (brown, blue-grey) is lightened.
+    /// The rest stays **intact**, Nextcloud blue included, which is the one almost everyone sees.
     ///
-    /// Resuelve según la apariencia en cada momento (`UIColor` dinámico), así que cambiar entre
-    /// claro y oscuro no necesita recalcular nada. Los rellenos que pinta Mist siguen usando el
-    /// acento sin tocar (`\.appAccent`); esto es sólo para lo que el sistema tiñe.
+    /// Resolved according to the current appearance (dynamic `UIColor`), so switching between
+    /// light and dark needs no recomputation. The fills Mist paints still use the untouched accent
+    /// (`\.appAccent`); this is only for what the system tints.
     var mistControlTint: Color {
         let base = self
         return Color(UIColor { traits in

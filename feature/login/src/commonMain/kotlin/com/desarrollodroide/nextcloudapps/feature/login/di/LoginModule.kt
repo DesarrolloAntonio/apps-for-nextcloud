@@ -5,9 +5,9 @@ import org.koin.core.module.dsl.viewModel
 import org.koin.dsl.module
 
 val loginModule = module {
-    // `viewModel`, no `factory`: con `factory` cada rotación creaba una instancia nueva y el
-    // formulario (URL, usuario, contraseña, «remember me») se perdía — ROT-01. Registrado así
-    // queda en el ViewModelStore y sobrevive a que la Activity se recree.
+    // `viewModel`, not `factory`: with `factory` every rotation created a new instance and the
+    // form (URL, username, password, "remember me") was lost. Registered this way it lives in the
+    // ViewModelStore and survives the Activity being recreated.
     viewModel {
         LoginViewModel(
             loginUseCase = get(),

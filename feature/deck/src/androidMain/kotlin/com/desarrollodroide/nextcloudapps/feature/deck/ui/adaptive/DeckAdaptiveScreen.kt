@@ -101,17 +101,17 @@ fun DeckAdaptiveScreen(
     )
     val scope = rememberCoroutineScope()
 
-    // QA-A5-15: la tarjeta abierta, guardada en el Bundle. El `NavHost` interno del panel de
-    // detalle se recrea al cambiar el ancho (girar el teléfono pasa de 840 dp y el tablero se va a
-    // dos paneles), y con él se perdía la tarjeta.
-    var tarjetaAbierta by rememberSaveable { mutableStateOf<Int?>(null) }
+    // The open card, saved in the Bundle. The inner `NavHost` of the detail pane is recreated when
+    // the width changes (rotating the phone goes past 840 dp and the board switches to two panes),
+    // and the card was lost with it.
+    var openedCardId by rememberSaveable { mutableStateOf<Int?>(null) }
 
-    // QA17-06-04: y se cierra al cambiar de tablero. Con los dos paneles a la vista se cambia desde
-    // la barra lateral sin pasar por el atrás —que sí lo limpiaba (QA17-03-05)—, así que el id se
-    // quedaba puesto: al volver al tablero de antes se abría sola aquella tarjeta, y tocarla no hacía
-    // nada porque el id ya era ese (medido en tablet). `null` al principio para no cerrar la tarjeta
-    // que se restaura tras una recreación.
-    var tableroPrevio by rememberSaveable { mutableStateOf<Int?>(null) }
+    // And it is closed when the board changes. With both panes visible the board is changed from
+    // the sidebar without going through Back, which does clear it. The id stayed set, so going back
+    // to the previous board opened that card by itself, and tapping it did nothing because the id
+    // was already that one (seen on a tablet). `null` at the start so the card restored after a
+    // recreation is not closed.
+    var previousBoardId by rememberSaveable { mutableStateOf<Int?>(null) }
 
     // Keyboard guard: panes pre-compose on phones, so a pane-level clear fires
     // while still hidden and the search field grabs focus when the user
@@ -226,14 +226,13 @@ fun DeckAdaptiveScreen(
             AnimatedPane {
                 when (val content = navigator.currentDestination?.contentKey) {
                     is DetailPaneContent.Board -> {
-                        // El tablero seleccionado puede haber desaparecido: lo borró otro
-                        // dispositivo, o su dueño te sacó del compartido. El panel se quedaba con
-                        // el título del tablero muerto y un icono vacío debajo, sin decir nada
-                        // (visto en el emulador el 2026-09-03). Mejor el estado de «elige un
-                        // tablero», que además invita a hacer lo único que se puede hacer.
+                        // The selected board may be gone: deleted from another device, or its owner removed you from
+                        // the share. The pane used to keep the title of the dead board with an empty icon below it and
+                        // no explanation. The "choose a board" state is better, and it invites the only thing the
+                        // user can do.
                         //
-                        // `boards` vacío es «todavía cargando», no «ya no está»: sin esa guarda el
-                        // panel parpadearía al vacío en cada arranque.
+                        // An empty `boards` means "still loading", not "no longer there": without that guard the pane
+                        // would flicker to empty on every start.
                         val sigueExistiendo = uiState.boards.isEmpty() ||
                             uiState.boards.any { it.id == content.boardId }
 
@@ -246,19 +245,19 @@ fun DeckAdaptiveScreen(
                         val boardContentViewModel: BoardContentViewModel = koinInject()
 
                         LaunchedEffect(content.boardId) {
-                            if (tableroPrevio != null && tableroPrevio != content.boardId) {
-                                tarjetaAbierta = null
+                            if (previousBoardId != null && previousBoardId != content.boardId) {
+                                openedCardId = null
                             }
-                            tableroPrevio = content.boardId
+                            previousBoardId = content.boardId
                         }
 
                         BoardDetailPaneContent(
                             boardId = content.boardId,
                             boardContentViewModel = boardContentViewModel,
-                            // QA-A5-15: el id vive aquí, que sobrevive a girar.
-                            openCardId = tarjetaAbierta,
-                            onOpenCard = { tarjetaAbierta = it },
-                            onCloseCard = { tarjetaAbierta = null },
+                            // the id lives here, which survives rotation.
+                            openCardId = openedCardId,
+                            onOpenCard = { openedCardId = it },
+                            onCloseCard = { openedCardId = null },
                             onBackToList = {
                                 scope.launch { navigator.navigateBack() }
                             },

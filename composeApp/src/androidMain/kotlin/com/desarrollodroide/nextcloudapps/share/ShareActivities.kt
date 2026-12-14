@@ -13,15 +13,15 @@ import com.desarrollodroide.nextcloudapps.feature.ui.components.share.SharedText
 import com.desarrollodroide.nextcloudapps.feature.ui.components.share.parseSharedText
 
 /*
- * Lo común de las tres entradas de la hoja de compartir (Bookmarks, Notes, Deck). Cada una es una
- * actividad transparente con su hoja: ver ShareToBookmarksActivity.
+ * What the three entry points of the share sheet (Bookmarks, Notes, Deck) have in common. Each one
+ * is a transparent activity with its sheet: see ShareToBookmarksActivity.
  */
 
 /**
- * Base de las tres: la hoja no sobrevive a irse a segundo plano. Si se quedaba viva (se salía con
- * «inicio» sin guardar ni cancelar), el siguiente «compartir» reutilizaba esa instancia con el
- * `Intent` viejo y la hoja decía «There's nothing to add» (Pixel 6a, 2026-09-29). La hoja de
- * Telegram hace lo mismo: se cierra en cuanto dejas de verla.
+ * Base of the three: the sheet does not survive going to the background. If it stayed alive (the
+ * user left with "home" without saving or cancelling), the next "share" reused that instance with
+ * the old `Intent` and the sheet said "There's nothing to add". Telegram's sheet does the same:
+ * it closes as soon as you stop seeing it.
  */
 abstract class ShareSheetActivity : ComponentActivity() {
     override fun onStop() {
@@ -30,31 +30,31 @@ abstract class ShareSheetActivity : ComponentActivity() {
     }
 }
 
-/** Preferencias de las hojas de compartir: el último destino elegido en cada una. */
+/** Preferences of the share sheets: the last destination chosen in each one. */
 internal const val SHARE_PREFS = "share_targets"
 
-/** Lo compartido en el `Intent` (`EXTRA_TEXT` + `EXTRA_SUBJECT`). */
+/** What was shared in the `Intent` (`EXTRA_TEXT` + `EXTRA_SUBJECT`). */
 internal fun Activity.sharedText(): SharedText? = parseSharedText(
     text = intent.getStringExtra(Intent.EXTRA_TEXT),
     subject = intent.getStringExtra(Intent.EXTRA_SUBJECT)
 )
 
-/** Sin sesión: abre la app para iniciarla y cierra la hoja. */
+/** No session: opens the app so the user can sign in, and closes the sheet. */
 internal fun Activity.openAppAndFinish() {
     startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     finish()
 }
 
-/** Confirma el guardado y vuelve a la app de la que se venía. */
+/** Confirms the save and returns to the app the user came from. */
 internal fun Activity.confirmAndFinish(savedMessage: String, pending: Boolean) {
-    // Sin red: se sube sola en cuanto vuelva, sin tener que abrir la app (ver PendingSyncWorker).
+    // Without network: it uploads by itself as soon as it is back, without opening the app (see PendingSyncWorker).
     if (pending) PendingSyncScheduler.schedule(applicationContext)
     val message = if (pending) "$savedMessage. It will sync when you're back online." else savedMessage
     Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
     finish()
 }
 
-/** Si hay red de verdad ahora mismo: para avisar de «pendiente» al añadir a algo que ya existe. */
+/** Whether there is really network right now: to warn "pending" when adding to something that already exists. */
 internal fun Context.isOnline(): Boolean {
     val connectivity = getSystemService(ConnectivityManager::class.java) ?: return false
     val capabilities = connectivity.getNetworkCapabilities(connectivity.activeNetwork) ?: return false

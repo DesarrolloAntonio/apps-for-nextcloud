@@ -11,7 +11,7 @@ data class FolderDTO(
     // back WITHOUT a `parent_folder` field because the server detached them
     // from their parent during soft-delete. Keeping this required would
     // throw MissingFieldException as soon as the user taps the Trash filter
-    // — see the P0-11 runtime bug log. Downstream mappers should treat a
+    // — this was a runtime bug. Downstream mappers should treat a
     // missing/null parent as root (-1).
     @SerialName("parent_folder")
     val parentFolder: Int? = null,

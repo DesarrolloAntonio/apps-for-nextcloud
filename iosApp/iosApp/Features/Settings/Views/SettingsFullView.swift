@@ -3,11 +3,11 @@ import ComposeApp
 
 /// Full settings view with Appearance, Account, and About sections.
 ///
-/// Repintada con la dirección **Mist** (`Core/Theme/MistTheme.swift` + `MistComponents.swift`).
-/// La estructura es la misma que había: el lienzo proponía partir Appearance en subpantallas y
-/// añadir un interruptor «Blurred bars», y las dos cosas se descartaron — en iOS el desenfoque de
-/// las barras lo da la plataforma, no es un ajuste. La barra de navegación y su botón «Done`
-/// (que pone `HomeView`) son nativos y no se tocan.
+/// Painted with the **Mist** direction (`Core/Theme/MistTheme.swift` + `MistComponents.swift`).
+/// The structure is the same as before: the canvas proposed splitting Appearance into sub-screens and
+/// adding a "Blurred bars" switch, and both were dropped. On iOS the bar blur comes from the
+/// platform, it is not a setting. The navigation bar and its "Done" button
+/// (set by `HomeView`) are native and left alone.
 struct SettingsFullView: View {
     @EnvironmentObject private var authManager: AuthManager
     @EnvironmentObject private var themeManager: ThemeManager
@@ -35,8 +35,8 @@ struct SettingsFullView: View {
 
                 MistGroupLabel("About")
                 aboutGroup
-                // La guía de marca de Nextcloud pide dejar claro que no es su app; hasta ahora el
-                // aviso sólo estaba en la ficha de la tienda. Mismo texto que Android.
+                // Nextcloud's brand guidelines ask to make clear this is not their app; the notice
+                // used to be only in the store listing. Same text as Android.
                 MistGroupFooter("Apps for Nextcloud is an independent app, not affiliated with or "
                     + "endorsed by Nextcloud GmbH. Nextcloud is a trademark of Nextcloud GmbH.")
             }
@@ -53,7 +53,7 @@ struct SettingsFullView: View {
                 logout()
             }
         } message: {
-            // F36: mismo aviso que Android (COMMON-7) cuando hay cambios sin subir.
+            // Same notice as Android when there are changes not yet uploaded.
             if authManager.pendingOfflineChanges > 0 {
                 let n = authManager.pendingOfflineChanges
                 Text(n == 1
@@ -136,9 +136,9 @@ struct SettingsFullView: View {
 
     // MARK: - Share
 
-    /// Qué destinos ofrece la extensión de compartir. En iOS la app tiene una sola entrada en la
-    /// hoja del sistema, así que esto filtra lo que sale dentro de ella (en Android apaga cada
-    /// entrada de la hoja).
+    /// Which destinations the share extension offers. On iOS the app has a single entry in the
+    /// system sheet, so this filters what appears inside it (on Android it turns off each
+    /// sheet entry).
     private var shareGroup: some View {
         MistGroup {
             ForEach(Array(ShareStore.Target.allCases.enumerated()), id: \.element) { index, target in
@@ -209,8 +209,8 @@ struct SettingsFullView: View {
                 MistChip("DEBUG", accent: .gold)
                 #endif
             }
-            // ABS-01: Ajustes no enlazaba la política de privacidad ni la ayuda. Las mismas URL
-            // que el login (`AppLinks`, en core/model).
+            // Settings did not link the privacy policy or the help. The same URLs
+            // as the login (`AppLinks`, in core/model).
             if AppLinks.shared.hasPrivacyPolicy, let url = URL(string: AppLinks.shared.PRIVACY_POLICY) {
                 MistRow(title: "Privacy Policy",
                         systemImage: "hand.raised.fill",
@@ -229,7 +229,7 @@ struct SettingsFullView: View {
                     MistDisclosure()
                 }
             }
-            // Report a problem: el mismo `mailto:` que Android (`AppLinks.reportProblemMailto`).
+            // Report a problem: the same `mailto:` as Android (`AppLinks.reportProblemMailto`).
             if AppLinks.shared.hasSupportEmail, let url = URL(string: reportProblemMailto) {
                 MistRow(title: "Report a problem",
                         subtitle: "Opens an email with your app and device version",
@@ -278,12 +278,12 @@ struct SettingsFullView: View {
         return username.isEmpty ? "Logged In" : username
     }
 
-    /// El servidor **sin el esquema**, igual que en Android (`AccountCard`).
+    /// The server **without the scheme**, as on Android (`AccountCard`).
     ///
-    /// Antes se pintaba la URL entera con `.truncationMode(.middle)`, y en un iPhone eso daba
-    /// `https://nube....ple.ts.net:8086`: se comía justo el host, que es lo único que el usuario
-    /// reconoce, para dejar sitio a un `https://` que no aporta nada. Quitando el esquema cabe
-    /// entera (visto en simulador el 2026-08-14).
+    /// The whole URL used to be drawn with `.truncationMode(.middle)`, and on an iPhone that gave
+    /// `https://cloud....ple.ts.net:8086`: it ate exactly the host, the only thing the user
+    /// recognises, to make room for an `https://` that adds nothing. Without the scheme it fits
+    /// whole.
     private var sessionServerUrl: String {
         let url = KoinIOSHelperKt.koinHelper.getSessionInfo().baseUrl
         guard !url.isEmpty else { return "Connected to Nextcloud" }
@@ -295,9 +295,9 @@ struct SettingsFullView: View {
 
 // MARK: - Theme Option Button
 
-/// Los tres modos de tema. El lienzo no tiene un control así —su Appearance son filas con
-/// interruptor—, de modo que se viste con lo que sí define: `fieldBg` + `cardRim` apagado, `tint`
-/// encendido, y el radio grande de la familia.
+/// The three theme modes. The canvas has no such control (its Appearance is rows with a
+/// switch), so it is dressed with what it does define: `fieldBg` + muted `cardRim`, `tint`
+/// on, and the family's large radius.
 struct ThemeOptionButton: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.appAccent) private var accent

@@ -44,12 +44,11 @@ import com.desarrollodroide.nextcloudapps.feature.ui.components.ExpressiveShape
 import com.desarrollodroide.nextcloudapps.feature.ui.components.MorphingShape
 
 /**
- * Baldosa de la rejilla de Home, en la línea de Material 3 Expressive.
+ * Tile of the Home grid, in the style of Material 3 Expressive.
  *
- * Sustituye a la tarjeta de 140dp: ya no hay contenedor: el color vive en la forma del icono
- * y el texto va suelto sobre el fondo. Lo característico es que **al pulsar la forma cambia**
- * ([restShape] → [pressShape]) además de encoger; esa es toda la respuesta táctil, así que la
- * baldosa va sin ripple a propósito.
+ * There is no container: the colour lives in the icon shape and the text sits loose on the
+ * background. What defines it is that **the shape changes on press** ([restShape] → [pressShape])
+ * besides shrinking; that is the whole touch response, so the tile deliberately has no ripple.
  */
 @Composable
 fun AppTile(
@@ -62,7 +61,7 @@ fun AppTile(
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
     badgeCount: Int? = null,
-    /** Qué significa [badgeCount] en voz alta ("3 tarjetas pendientes"), que el número solo no dice nada. */
+    /** What [badgeCount] means when read aloud ("3 pending cards"); the bare number says nothing. */
     badgeContentDescription: String? = null,
     badgeLabel: String? = null,
     dimmed: Boolean = false,
@@ -71,8 +70,8 @@ fun AppTile(
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
 
-    // Muelle con rebote: es el equivalente al cubic-bezier(.34,1.56,.36,1) del lienzo, que
-    // se pasa de largo y vuelve. Un `tween` lineal mata el gesto entero.
+    // Springy bounce: the equivalent of the design's cubic-bezier(.34,1.56,.36,1), which
+    // overshoots and comes back. A linear `tween` kills the whole gesture.
     val morph by animateFloatAsState(
         targetValue = if (pressed) 1f else 0f,
         animationSpec = spring(dampingRatio = 0.5f, stiffness = Spring.StiffnessMediumLow),
@@ -122,8 +121,8 @@ fun AppTile(
                 )
             }
 
-            // Contador y "SOON" comparten sitio y borde: el borde del color del fondo es lo
-            // que los hace leer como recortados sobre la forma en vez de pegados encima.
+            // The counter and "SOON" share the spot and the border: a border in the background colour
+            // is what makes them read as cut out of the shape instead of stuck on top.
             when {
                 badgeCount != null -> TileBadge(
                     text = if (badgeCount > 99) "99+" else badgeCount.toString(),
@@ -183,8 +182,8 @@ private fun TileBadge(
             .background(container)
             .border(2.dp, MaterialTheme.colorScheme.surface, CircleShape)
             .padding(horizontal = 7.dp)
-            // El contador ya lo anuncia el contentDescription de la baldosa; leerlo otra vez
-            // suelto ("3") no dice nada.
+            // The badge count is already announced by the tile's contentDescription; reading it again
+            // on its own ("3") says nothing.
             .clearAndSetSemantics { },
         contentAlignment = Alignment.Center,
     ) {

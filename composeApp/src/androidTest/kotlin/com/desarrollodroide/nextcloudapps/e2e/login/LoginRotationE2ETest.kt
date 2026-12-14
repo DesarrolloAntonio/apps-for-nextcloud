@@ -14,31 +14,28 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * `ROT-01` — girar el teléfono en el **login** no puede borrar el formulario.
+ * Rotating the phone on the **login** screen must not wipe the form.
  *
- * ## Por qué existe
+ * ## Why it exists
  *
- * Lo reportó el usuario («apunta el tema de las rotaciones, sobre todo la pantalla de login en
- * teléfono»). Reproducido en el emulador el 2026-08-19: se escribía el servidor, se giraba, y el
- * campo volvía al *placeholder*. El mecanismo eran tres piezas a la vez:
+ * It was reproduced on the emulator: the server was typed, the phone was rotated, and the field
+ * went back to its *placeholder*. The mechanism was three pieces at once:
  *
- * 1. el manifest no declara `configChanges`, así que al girar **se recrea la Activity**;
- * 2. `LoginViewModel` estaba registrado como `factory`, o sea instancia nueva en cada petición;
- * 3. la pantalla lo pedía con `koinInject()` y no con `koinViewModel()`, así que **no colgaba del
- *    `ViewModelStore`** y moría con la Activity.
+ * 1. the manifest declares no `configChanges`, so rotating **recreates the Activity**;
+ * 2. `LoginViewModel` was registered as `factory`, i.e. a new instance on every request;
+ * 3. the screen requested it with `koinInject()` and not `koinViewModel()`, so it **did not hang
+ *    from the `ViewModelStore`** and died with the Activity.
  *
- * Todo el formulario vive en el ViewModel (`loginFormState`, `manualLoginState`), de modo que se
- * perdían URL, usuario, contraseña y «remember me» — y con ellos el `pollingJob` de un login web a
- * medias. El arreglo es registrar el ViewModel con `viewModel { }` y pedirlo con `koinViewModel()`.
+ * The whole form lives in the ViewModel (`loginFormState`, `manualLoginState`), so the URL, user,
+ * password and "remember me" were lost, and with them the `pollingJob` of a half-done web login.
+ * The fix is to register the ViewModel with `viewModel { }` and request it with `koinViewModel()`.
  *
- * ## El oráculo
+ * ## The oracle
  *
- * Se compara el texto del campo **antes y después** de girar, no contra una constante: lo que
- * importa es que sobreviva lo que el usuario escribió. Y la rotación se comprueba de verdad — un
- * `settings put system user_rotation` que no llega a rotar deja el test en verde sin haber probado
- * nada, que es exactamente como este fallo se había estado escapando.
- *
- * Filas `ROT-01` y `ROT-03` del plan de test.
+ * The field text is compared **before and after** rotating, not against a constant: what matters is
+ * that what the user typed survives. And the rotation is really checked: a
+ * `settings put system user_rotation` that does not actually rotate leaves the test green without
+ * proving anything, which is exactly how this failure had been slipping through.
  */
 @RunWith(AndroidJUnit4::class)
 @LargeTest
@@ -57,7 +54,7 @@ class LoginRotationE2ETest : BaseE2ETest() {
         device.unfreezeRotation()
     }
 
-    /** El primer `EditText` de la pantalla; en el login es siempre el de la URL del servidor. */
+    /** The first `EditText` on the screen; on the login it is always the server URL one. */
     private fun serverField(): UiObject2? =
         device.wait(Until.findObject(By.clazz(EDIT_TEXT)), TIMEOUT)
 
@@ -65,67 +62,67 @@ class LoginRotationE2ETest : BaseE2ETest() {
         val before = device.displayWidth
         device.setOrientationLeft()
         device.waitForIdle(TIMEOUT)
-        // Sin esta comprobación el test valdría poco: si el emulador ignora la rotación, todo
-        // «sobrevive» porque no ha pasado nada. Se exige que el ancho cambie de verdad.
+        // Without this check the test would be worth little: if the emulator ignores the rotation,
+        // everything "survives" because nothing happened. The width must really change.
         assertNotEquals(
-            "La pantalla no llegó a girar (ancho $before antes y después), así que el test no " +
-                "ha probado nada",
+            "The screen never rotated (width $before before and after), so the test " +
+                "proved nothing",
             before.toLong(),
             device.displayWidth.toLong()
         )
     }
 
     @Test
-    fun login_alGirar_conservaLaUrlDelServidor() {
+    fun login_onRotation_keepsTheServerUrl() {
         launchAppLoggedOut()
 
         val field = serverField()
-        assertNotNull("No aparece el campo de servidor en el login", field)
+        assertNotNull("The server field does not show up on the login", field)
         field!!.text = SERVER
         waitFor(1_000)
-        assertEquals("El campo no llegó a aceptar el texto", SERVER, serverField()?.text)
+        assertEquals("The field never accepted the text", SERVER, serverField()?.text)
 
         rotateToLandscape()
         takeScreenshot("rot01_login_landscape")
 
         assertEquals(
-            "ROT-01: al girar se perdió la URL escrita. El LoginViewModel no está sobreviviendo " +
-                "a que se recree la Activity (¿vuelve a ser `factory` + `koinInject()`?)",
+            "On rotation the typed URL was lost. LoginViewModel is not surviving " +
+                "the Activity being recreated (is it `factory` + `koinInject()` again?)",
             SERVER,
             serverField()?.text
         )
     }
 
     @Test
-    fun login_alGirar_conservaLaHojaDeCredenciales() {
+    fun login_onRotation_keepsTheCredentialsSheet() {
         launchAppLoggedOut()
 
         serverField()?.text = SERVER
         waitFor(500)
 
         val openSheet = device.wait(Until.findObject(By.text("Login with Credentials")), TIMEOUT)
-        assertNotNull("No se ve la entrada a la hoja de credenciales", openSheet)
+        assertNotNull("The entry to the credentials sheet is not visible", openSheet)
         openSheet!!.click()
         waitFor(1_500)
 
-        // Dentro de la hoja el primer EditText es el usuario. La contraseña no se comprueba: el
-        // campo la enmascara y su `text` son puntos, así que no distinguiría «se conservó» de
-        // «se rellenó otra cosa del mismo largo».
+        // Inside the sheet the first EditText is the user name. The password is not checked: the
+        // field masks it and its `text` is dots, so it could not tell "it was kept" from "something
+        // else of the same length was filled in".
         val username = device.wait(Until.findObject(By.clazz(EDIT_TEXT)), TIMEOUT)
-        assertNotNull("No aparecen los campos de la hoja de credenciales", username)
+        assertNotNull("The credentials sheet fields do not show up", username)
         username!!.text = USER
         waitFor(500)
 
         rotateToLandscape()
-        takeScreenshot("rot01_credenciales_landscape")
+        takeScreenshot("rot01_credentials_landscape")
 
         assertNotNull(
-            "ROT-01: al girar se cerró la hoja de credenciales (vive en `manualLoginState`, " +
-                "dentro del ViewModel)",
+            "On rotation the credentials sheet closed (it lives in `manualLoginState`, " +
+                "inside the ViewModel)",
             device.wait(Until.findObject(By.text("Remember username and server")), TIMEOUT)
         )
         assertEquals(
-            "ROT-01: al girar se perdió el usuario escrito",
+            "On rotation the typed user name was lost",
             USER,
             device.findObject(By.clazz(EDIT_TEXT))?.text
         )

@@ -66,15 +66,15 @@ fun BoardTabsContent(
     onDeleteStack: (Stack) -> Unit,
     cardMenuActions: CardMenuActions? = null,
     onLoadStackImages: ((stackId: Int) -> Unit)? = null,
-    /** Lo que hay escrito en el buscador del tablero, para no confundir «sin resultados» con «sin columnas». */
+    /** What is typed in the board search, to tell "no results" from "no columns". */
     searchQuery: String = "",
-    /** Hueco al final de cada columna, para que la barra flotante no tape la última tarjeta. */
+    /** Gap at the end of each column, so the floating bar does not cover the last card. */
     bottomPadding: Dp = 0.dp
 ) {
     val boardColor = remember(board.color) { ColorUtils.parseColorString(board.color) }
-    // Crear/renombrar/borrar columnas es estructura del tablero: pide `manage`, no basta `edit`.
-    // En un tablero compartido donde sólo tienes `edit` el servidor las rechaza con 403, así que
-    // no se ofrecen. Las tarjetas sí van con `edit` y no se tocan aquí.
+    // Creating/renaming/deleting columns is board structure: it needs `manage`, `edit` is not enough.
+    // On a shared board where you only have `edit` the server rejects them with 403, so they are
+    // not offered. Cards do work with `edit` and are not touched here.
     val canManage = board.permissions.manage
 
     if (stacks.isEmpty()) {
@@ -88,7 +88,7 @@ fun BoardTabsContent(
 
     // Track visible stacks for image loading. Keyed on board.id so the set
     // resets when switching boards (this composable is reused) instead of
-    // accumulating stale stack ids from previous boards (A11).
+    // accumulating stale stack ids from previous boards.
     val visibleStackIds = remember(board.id) { mutableStateListOf<Int>() }
 
     // Load images for visible stacks
@@ -108,7 +108,7 @@ fun BoardTabsContent(
     var cardsByStack by remember(stacks) {
         mutableStateOf(
             stacks.associate { stack ->
-                stack.id to stack.cards.sortedWith(cardBoardOrder) // F26
+                stack.id to stack.cards.sortedWith(cardBoardOrder)
             }
         )
     }
@@ -116,7 +116,7 @@ fun BoardTabsContent(
     // Update local state when stacks change from outside
     LaunchedEffect(stacks) {
         cardsByStack = stacks.associate { stack ->
-            stack.id to stack.cards.sortedWith(cardBoardOrder) // F26
+            stack.id to stack.cards.sortedWith(cardBoardOrder)
         }
     }
 
@@ -135,10 +135,10 @@ fun BoardTabsContent(
         }
     }
 
-    // Arrastrar columnas por la cabecera sólo con `manage` (sin él el servidor da 403) y sólo si
-    // caben al menos dos a la vez. En el teléfono cada columna ocupa la pantalla: arrastrarla hacia
-    // la derecha disparaba el autoscroll y acababa al final del tablero (Pixel 6a, 2026-10-08). Ahí
-    // se reordena con ⋮ → «Reorder lists», como en el iPhone.
+    // Dragging columns by the header only with `manage` (without it the server returns 403) and
+    // only if at least two fit at once. On a phone each column fills the screen: dragging it to the
+    // right triggered autoscroll and ended at the end of the board. There columns are reordered
+    // with ⋮ → "Reorder lists", like on the iPhone.
     val canDragColumns = canManage && with(density) {
         containerWidthPx.toDp() >= actualColumnWidth * 2
     }

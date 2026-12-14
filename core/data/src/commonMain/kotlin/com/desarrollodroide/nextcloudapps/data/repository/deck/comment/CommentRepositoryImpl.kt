@@ -58,8 +58,8 @@ class CommentRepositoryImpl(
             commentDao.getVisibleCommentsByCardId(cardId).toDomainWithReplyTo()
         }.recoverCatching { e ->
             logger.w(e) { "Failed to get comments from server, using cached data" }
-            // F31: la caché sólo sustituye al servidor si tiene algo. Vacía, devolverla como éxito
-            // era decir «no hay comentarios» de una tarjeta que no se ha podido consultar.
+            // The cache only replaces the server if it has something. Returned empty as a success, it
+            // would say "no comments" for a card that could not be queried.
             val cached = commentDao.getVisibleCommentsByCardId(cardId)
             if (cached.isEmpty()) throw e
             cached.toDomainWithReplyTo()
@@ -91,8 +91,8 @@ class CommentRepositoryImpl(
 
             comment
         }.recoverCatching { e ->
-            // QA-A5-10: 403/401 = el servidor lo ha rechazado; encolarlo deja un comentario
-            // pendiente eterno que nunca va a subir.
+            // 403/401 = the server rejected it; queueing it would leave a comment pending forever that
+            // will never upload.
             if (e.isAuthorizationFailure()) throw e
             logger.w(e) { "Failed to create comment online, creating offline" }
 
@@ -180,9 +180,8 @@ class CommentRepositoryImpl(
             // Delete from local database
             commentDao.deleteCommentById(commentId)
         }.recoverCatching { e ->
-            // QA-A5-10: el ⋮ ofrece la papelera en TODOS los comentarios, también los ajenos. Con
-            // el 403 tratado como «sin red», el comentario de otro desaparecía en local y el
-            // drenaje fallaba para siempre.
+            // The ⋮ menu offers the trash on ALL comments, other people's too. With the 403 treated as
+            // "offline", someone else's comment vanished locally and the drain failed forever.
             if (e.isAuthorizationFailure()) throw e
             logger.w(e) { "Failed to delete comment online, marking for deletion locally" }
 

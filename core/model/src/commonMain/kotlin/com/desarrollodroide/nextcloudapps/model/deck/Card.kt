@@ -30,16 +30,16 @@ data class Card(
     @SerialName("ETag")
     val etag: String? = null,
     /**
-     * Lo que el servidor sabe del enlace que lleva la tarjeta, tal cual lo manda (JSON en crudo).
+     * What the server knows about the link the card carries, exactly as it sends it (raw JSON).
      *
-     * Deck resuelve por su cuenta las tarjetas cuyo título es una URL y devuelve aquí un
-     * `{"richObjectType":"open-graph","richObject":{…}}` con el título de verdad de la página, su
-     * descripción y su miniatura. **Es lo que hace que en la web se vea «GitHub - …/OmniRoute» y no
-     * la URL pelada**: la web no guarda un título transformado, lo resuelve al pintar.
+     * Deck resolves on its own the cards whose title is a URL and returns here an
+     * `{"richObjectType":"open-graph","richObject":{…}}` with the page's real title, description and
+     * thumbnail. **This is what makes the web show "GitHub - …/OmniRoute" and not the bare URL**: the
+     * web does not store a transformed title, it resolves it when drawing.
      *
-     * Llegaba bien por la red desde siempre (`CardDTO.referenceData`, con su serializador a medida
-     * porque el objeto reventaba el parseo) pero el mapper lo tiraba, así que ninguna pantalla
-     * podía usarlo. Para leerlo, [cardReferenceOf].
+     * It always arrived over the network (`CardDTO.referenceData`, with a custom serializer because the
+     * object broke parsing) but the mapper dropped it, so no screen could use it. To read it, use
+     * [cardReferenceOf].
      */
     val referenceData: String? = null
 )
@@ -63,7 +63,7 @@ data class CreateCardRequest(
 /**
  * A partial update of a card. Every field defaults to [Patch.Unchanged]; `CardRepositoryImpl`
  * fills the unchanged ones from the **cached card** before calling the API, because Deck's card
- * `PUT` is a full replace and resets anything we omit (see [Patch] / `CARD-PUT-001`).
+ * `PUT` is a full replace and resets anything we omit (see [Patch]).
  *
  * `type` and `owner` are deliberately not modelled: the repository always supplies the card's
  * current type and the session's username.

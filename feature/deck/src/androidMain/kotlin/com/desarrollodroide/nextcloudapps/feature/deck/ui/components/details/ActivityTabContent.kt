@@ -57,29 +57,27 @@ import com.desarrollodroide.nextcloudapps.model.deck.Activity
 @Composable
 fun ActivityTabContent(
     /**
-     * Lo que va ENCIMA del contenido de la pestaña —cabecera, acción principal y las propias
-     * pestañas— pintado DENTRO del scroll de ésta.
+     * What goes ABOVE the tab content (header, main action and the tabs themselves), drawn INSIDE
+     * this tab's scroll.
      *
-     * No es un capricho de estructura: si la cabecera vive fuera, se queda clavada y sólo se
-     * desplaza el trozo de abajo, que en un móvil es una ventanita. Metiéndola aquí, la página
-     * se desplaza entera y la cabecera se va hacia arriba, como en el lienzo. Cada pestaña tiene
-     * su propio scroll, así que cada una tiene que pintarla.
+     * This is deliberate: if the header lives outside, it stays pinned and only the part below
+     * scrolls, which on a phone is a small window. Drawn in here, the whole page scrolls and the
+     * header moves up with it. Each tab has its own scroll, so each one has to draw it.
      */
     header: @Composable () -> Unit = {},
     /**
-     * El scroll de la pestaña, desde fuera: así cada pestaña conserva su posición al cambiar a otra
-     * y volver (antes se creaba aquí y volvía arriba del todo; autopass 2026-10-07).
+     * The tab's scroll state, hoisted: each tab keeps its position when you switch to another
+     * and back.
      */
     listState: androidx.compose.foundation.lazy.LazyListState =
         androidx.compose.foundation.lazy.rememberLazyListState(),
     activities: List<Activity>,
     isLoading: Boolean,
-    /** F45: la carga falló; vacío no significa «no hay». */
+    /** Loading failed; an empty list does not mean "there is none". */
     loadFailed: Boolean = false
 ) {
-    // Una sola lista con la cabecera de primero. Los estados —cargando, sin actividad— van
-    // dentro y no en un `return` temprano: saliendo antes, la pantalla se quedaba sin cabecera,
-    // sin pestañas y sin flecha de volver.
+    // A single list with the header first. The states (loading, no activity) go inside it rather
+    // than in an early `return`: returning early left the screen without header, tabs and back arrow.
     LazyColumn(modifier = Modifier.fillMaxSize(), state = listState) {
         item { header() }
 
@@ -167,16 +165,14 @@ private fun EmptyActivityState(loadFailed: Boolean = false) {
 }
 
 /**
- * Una entrada de la línea de tiempo: la forma de trébol con el icono de lo que pasó, la línea que
- * la une con la siguiente, y al lado lo que se hizo y cuándo.
+ * One timeline entry: the clover shape with the icon of what happened, the line joining it to the
+ * next one, and beside it what was done and when.
  *
- * Era una **tarjeta por entrada** con avatar redondo, la frase del servidor, el usuario, la hora y
- * —otra vez— el nombre de la tarjeta en la que ya estamos: seis actividades eran seis cajas
- * apiladas repitiendo «DETAIL_370893». El lienzo (*04 — Card*) lo dibuja como una línea de tiempo,
- * que es lo que es: una cosa detrás de otra.
+ * It is drawn as a timeline (one thing after another), not as a card per entry that repeated the
+ * name of the card we are already in.
  *
- * El icono sale de lo que dice la frase, no de un campo del servidor: la API manda `icon` como URL
- * y `type` como «deck» a secas, así que ninguno de los dos distingue comentar de mover.
+ * The icon comes from the sentence text, not from a server field: the API sends `icon` as a URL
+ * and `type` as plain "deck", so neither tells a comment from a move.
  */
 @Composable
 private fun ActivityItem(
@@ -184,12 +180,12 @@ private fun ActivityItem(
     isLast: Boolean,
     modifier: Modifier = Modifier
 ) {
-    val cuando = remember(activity.datetime) { DateUtils.formatRelativeTime(activity.datetime) }
+    val whenText = remember(activity.datetime) { DateUtils.formatRelativeTime(activity.datetime) }
     val icono = remember(activity.subject) { activityIcon(activity.subject) }
 
-    // `IntrinsicSize.Min` para que la columna de la izquierda sepa lo que mide el texto de la
-    // derecha: sin ello el `weight(1f)` de la línea vale cero —no hay alto que repartir— y la
-    // línea de tiempo se queda en una fila de iconos sueltos.
+    // `IntrinsicSize.Min` so the left column knows the height of the text on the right: without it
+    // the `weight(1f)` of the line is zero (there is no height to share) and the timeline
+    // collapses into a row of loose icons.
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -232,17 +228,16 @@ private fun ActivityItem(
                 .weight(1f)
                 .padding(start = 16.dp, top = 6.dp, bottom = if (isLast) 0.dp else 20.dp)
         ) {
-            // La frase del servidor ya nombra a quien lo hizo («You have…», «<usuario> has…»),
-            // así que la línea aparte con el usuario sobraba. Y el nombre de la tarjeta también:
-            // estamos DENTRO de ella.
+            // The server sentence already names who did it ("You have…", "<user> has…"), so a separate
+            // user line is redundant. So is the card name: we are INSIDE the card.
             Text(
                 text = remember(activity.subject) { trimCardContext(activity.subject) },
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurface
             )
-            if (cuando.isNotBlank()) {
+            if (whenText.isNotBlank()) {
                 Text(
-                    text = cuando,
+                    text = whenText,
                     modifier = Modifier.padding(top = 2.dp),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -253,11 +248,11 @@ private fun ActivityItem(
 }
 
 /**
- * Quita de la frase el «… in list X on board Y» del final.
+ * Removes the trailing "… in list X on board Y" from the sentence.
  *
- * El servidor manda la actividad pensada para un muro global, donde hace falta decir de qué
- * tablero habla. Aquí ya estamos DENTRO de esa tarjeta, así que las seis entradas repetían la
- * misma coletilla y el texto se iba a tres líneas para decir lo mismo.
+ * The server sends the activity written for a global feed, where the board has to be named.
+ * Here we are already INSIDE the card, so every entry repeated the same suffix and the text
+ * wrapped to three lines to say the same thing.
  */
 private fun trimCardContext(subject: String): String =
     subject
@@ -265,7 +260,7 @@ private fun trimCardContext(subject: String): String =
         .replace(Regex("\\s+on board .+$"), "")
         .trim()
 
-/** Qué icono le toca a una actividad, deducido de su propia frase. */
+/** Which icon an activity gets, deduced from its own sentence. */
 private fun activityIcon(subject: String): ImageVector {
     val s = subject.lowercase()
     return when {

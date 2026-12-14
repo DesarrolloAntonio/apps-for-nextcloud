@@ -52,12 +52,12 @@ import com.desarrollodroide.nextcloudapps.feature.ui.components.MorphingShape
 import com.desarrollodroide.nextcloudapps.model.deck.Board
 
 /**
- * Formas expresivas que se reparten los tableros, y a la que morfea cada una al pulsar.
+ * Expressive shapes shared among the boards, and the one each morphs into on press.
  *
- * El lienzo de Claude Design le asigna una forma a mano a cada tablero; aquí se elige por el `id`,
- * que es estable, para que un tablero conserve SU forma entre sesiones y entre dispositivos.
- * `absoluteValue` no vale con `Int.MIN_VALUE`, y los tableros creados sin red llevan id negativo
- * (`Board.createLocal`), así que se usa el resto en positivo.
+ * The design assigns a shape by hand to each board; here it is chosen from the `id`, which is
+ * stable, so a board keeps ITS shape across sessions and devices. `absoluteValue` fails with
+ * `Int.MIN_VALUE`, and boards created offline have a negative id (`Board.createLocal`), so the
+ * remainder is taken as a positive number.
  */
 private val BOARD_SHAPES = listOf(
     ExpressiveShape.Clover to ExpressiveShape.Squircle,
@@ -74,21 +74,20 @@ private fun shapesFor(boardId: Int): Pair<ExpressiveShape, ExpressiveShape> =
     BOARD_SHAPES[((boardId % BOARD_SHAPES.size) + BOARD_SHAPES.size) % BOARD_SHAPES.size]
 
 /**
- * Qué color de contenido va encima de [background].
+ * Which content color goes on top of [background].
  *
- * El color del tablero lo elige el usuario en Nextcloud y puede ser cualquier hex —incluido un
- * amarillo sobre el que el blanco no se lee—, así que se decide por luminancia en vez de fijar uno.
+ * The board color is chosen by the user in Nextcloud and can be any hex, including a yellow on
+ * which white is unreadable, so it is decided by luminance instead of fixing one.
  */
 private fun contentColorOn(background: Color): Color =
     if (background.luminance() > 0.45f) Color(0xFF231917) else Color.White
 
 /**
- * Fila de tablero, rediseño Material 3 Expressive del lienzo de Claude Design (*02 — Deck Boards*).
+ * Board row, Material 3 Expressive design (*Deck Boards*).
  *
- * Deja de ser una `Card` con un icono tintado: ahora el color del tablero **llena** una forma
- * expresiva, que es lo que hace la lista reconocible de un vistazo (el color lo pone el usuario en
- * Nextcloud, y aquí por fin se ve). Al pulsar, la forma morfea a su pareja y el radio de la fila se
- * expande de 28 a 48dp.
+ * It is not a `Card` with a tinted icon: the board color **fills** an expressive shape, which makes
+ * the list recognizable at a glance (the user sets the color in Nextcloud, and here it is finally
+ * visible). On press the shape morphs into its pair and the row radius grows from 28 to 48dp.
  */
 @Composable
 fun BoardCard(
@@ -118,9 +117,9 @@ fun BoardCard(
         targetValue = when {
             isSelected -> MaterialTheme.colorScheme.primaryContainer
             pressed -> MaterialTheme.colorScheme.surfaceContainerHighest
-            // `surfaceContainerLow` es lo que pide el lienzo, pero en la paleta terracota clara
-            // eso es #FFF1ED sobre un fondo #FFF8F6: medido en el emulador, las filas
-            // desaparecían. Un escalón más arriba las separa sin oscurecer el modo oscuro.
+            // `surfaceContainerLow` is the design's choice, but in the light terracotta palette that is
+            // #FFF1ED on a #FFF8F6 background: on the emulator the rows disappeared. One step higher
+            // separates them without darkening dark mode.
             else -> MaterialTheme.colorScheme.surfaceContainer
         },
         label = "boardRowBackground",
@@ -143,8 +142,8 @@ fun BoardCard(
             modifier = Modifier
                 .size(52.dp)
                 .clip(MorphingShape(restShape, pressShape, morph))
-                // Archivado no cambia de forma ni de color, sólo se apaga: sigue siendo el mismo
-                // tablero y hay que reconocerlo al restaurarlo.
+                // Archived does not change shape or color, it just fades: it is still the same board and
+                // must be recognizable when restored.
                 .background(if (isArchived) boardColor.copy(alpha = 0.45f) else boardColor),
             contentAlignment = Alignment.Center,
         ) {
@@ -165,7 +164,7 @@ fun BoardCard(
                 lineHeight = 22.sp,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = if (isArchived) 0.7f else 1f),
-                // El título de un tablero es el contenido: envuelve a dos líneas, no se recorta.
+                // A board title is the content: it wraps to two lines and is not cut.
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -197,8 +196,8 @@ fun BoardCard(
 
                 if (hasPendingSync) {
                     Spacer(modifier = Modifier.width(8.dp))
-                    // El lienzo pinta un número aquí; la app sólo sabe SI hay cambios pendientes,
-                    // no cuántos (`hasPendingSync` es un booleano), así que va sin cifra.
+                    // The design shows a number here; the app only knows WHETHER there are pending changes, not
+                    // how many (`hasPendingSync` is a boolean), so it has no count.
                     Row(
                         modifier = Modifier
                             .clip(RoundedCornerShape(50))

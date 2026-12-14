@@ -65,12 +65,12 @@ fun BoardWorkspaceContent(
     onLoadStackImages: (Int) -> Unit,
     topPadding: androidx.compose.ui.unit.Dp = 0.dp,
     /**
-     * Hueco al final de las columnas para la barra flotante de abajo.
+     * Room at the end of the columns for the floating bar at the bottom.
      *
-     * Va como `contentPadding` de la lista y NO como margen del contenedor: la barra flota, así
-     * que las tarjetas tienen que **pasar por debajo** de ella. Con margen se quedaba un rectángulo
-     * muerto del color del fondo entre la última tarjeta y la barra, y la barra dejaba de leerse
-     * como flotante para parecer una barra de sistema acoplada abajo.
+     * It goes as the list `contentPadding` and NOT as a container margin: the bar floats, so the
+     * cards have to **pass under** it. With a margin a dead rectangle of background color was left
+     * between the last card and the bar, and the bar stopped reading as floating and looked like a
+     * system bar docked at the bottom.
      */
     bottomPadding: androidx.compose.ui.unit.Dp = 0.dp,
     searchQuery: String = ""
@@ -81,12 +81,12 @@ fun BoardWorkspaceContent(
             .padding(top = topPadding)
     ) {
     when {
-        // AND-745: el indicador de carga se mostraba SOLO con `board == null`, y esa condición
-        // dura un suspiro: `loadBoard` pone el tablero a null y lo repone de la caché local en el
-        // mismo respiro, así que al cambiar de tablero no se veía actividad ninguna. Lo que tarda
-        // no es el tablero, son sus tarjetas — que es justo lo que dice `isLoading`
-        // (= `!stacksReady`). Volver a un tablero ya cargado sigue siendo instantáneo: ahí
-        // `stacksReady` ya es true y esta rama ni se pisa.
+        // The loading indicator used to show ONLY with `board == null`, and that condition lasts a
+        // blink: `loadBoard` sets the board to null and restores it from the local cache right away,
+        // so when switching boards no activity was visible. What takes time is not the board but its
+        // cards, which is exactly what `isLoading` says (= `!stacksReady`). Going back to an already
+        // loaded board is still instant: `stacksReady` is already true there and this branch is
+        // skipped.
         isLoading -> {
             Box(
                 modifier = Modifier.fillMaxSize(),

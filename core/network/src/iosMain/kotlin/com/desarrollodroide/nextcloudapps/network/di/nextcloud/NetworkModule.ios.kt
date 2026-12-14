@@ -56,7 +56,7 @@ actual fun createPlatformHttpClient(json: Json): HttpClient {
             // NSURLSession honours HTTP response caching by default (shared NSURLCache) —
             // Android's engine does not. A cached `/folder` or `/folder/-1/hash` response makes
             // pull-to-refresh a no-op on iOS: the hash gate reads its own stale cache and skips
-            // the sync (bug found 2026-07-16). API responses must always be fresh — the app has
+            // the sync. API responses must always be fresh — the app has
             // its own change detection. Bypass the URL cache at both levels; Swift-side image
             // loading (`/core/preview`) uses its own URLSession and keeps its cache.
             configureRequest {

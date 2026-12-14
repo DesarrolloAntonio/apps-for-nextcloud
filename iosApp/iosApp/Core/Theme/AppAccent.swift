@@ -1,27 +1,26 @@
 import SwiftUI
 
-/// IOS-63 — el color de acento, accesible sin arrastrar el `ThemeManager` hasta cada vista.
+/// The accent colour, accessible without dragging the `ThemeManager` into every view.
 ///
-/// Fuera de News todo llevaba `Color.nextcloudBlue` a mano, así que el selector de Ajustes no se
-/// notaba en ningún sitio. Se resuelve **por el entorno** y no por `ThemeManager.shared` a
-/// propósito: una lectura estática daría el color correcto pero no invalidaría las vistas ya
-/// pintadas, y cambiar el acento en Ajustes no repintaría nada hasta salir y volver a entrar.
-/// (Ese fallo estaba vivo en `FolderRowView` y `FeedRowView`, que leían del singleton — y encima
-/// de una instancia distinta a la `@StateObject` de la App.)
+/// Outside News everything used a hand-written `Color.nextcloudBlue`, so the picker in Settings
+/// changed nothing visible. It is resolved **through the environment** and not through
+/// `ThemeManager.shared` on purpose: a static read would give the right colour but would not
+/// invalidate views already drawn, and changing the accent in Settings would repaint nothing until
+/// you left and re-entered the screen.
 ///
-/// Dos vías, según lo que necesite el sitio:
-/// - **`ShapeStyle`**, que es el caso normal: `.foregroundStyle(.tint)`. El `.tint(...)` va puesto
-///   una sola vez en la raíz, así que no hace falta declarar nada en la vista.
-/// - **un `Color` de verdad** (opacidades, degradados, ternarios, parámetros por defecto):
+/// Two ways, depending on what the call site needs:
+/// - **`ShapeStyle`**, the normal case: `.foregroundStyle(.tint)`. The `.tint(...)` is set once at
+///   the root, so nothing needs to be declared in the view.
+/// - **a real `Color`** (opacities, gradients, ternaries, default parameters):
 ///   `@Environment(\.appAccent) private var accent`.
 private struct AppAccentKey: EnvironmentKey {
-    /// El azul de marca: exactamente lo que se pintaba antes de que esto existiera, para que una
-    /// vista que se quede fuera del entorno no cambie de aspecto.
+    /// The brand blue: exactly what was drawn before this existed, so a view left outside the
+    /// environment does not change appearance.
     static let defaultValue: Color = AppColors.nextcloudBlue
 }
 
 extension EnvironmentValues {
-    /// Color de acento elegido por el usuario en Ajustes.
+    /// Accent colour chosen by the user in Settings.
     var appAccent: Color {
         get { self[AppAccentKey.self] }
         set { self[AppAccentKey.self] = newValue }

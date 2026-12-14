@@ -16,7 +16,7 @@ fun AddStackDialog(
     var title by rememberSaveable { mutableStateOf("") }
     
     AlertDialog(
-        // `imePadding`: sin esto los botones se van DEBAJO del teclado (`BM-A3`).
+        // `imePadding`: without it the buttons end up BEHIND the keyboard.
         modifier = Modifier.imePadding(),
         onDismissRequest = onDismiss,
         title = { Text("Add List") },
@@ -26,8 +26,8 @@ fun AddStackDialog(
                 onValueChange = { title = it },
                 label = { Text("List Title") },
                 modifier = Modifier.fillMaxWidth(),
-                // QA-A13-08: sin esto el Intro METE UN SALTO DE LÍNEA en el título, y la columna
-                // se crea con él. Los diálogos de renombrar ya lo tenían; los de crear, no.
+                // Without this, Enter ADDS A NEWLINE to the title and the column is created with it. The
+                // rename dialogs already handled it; the create ones did not.
                 singleLine = true
             )
         },

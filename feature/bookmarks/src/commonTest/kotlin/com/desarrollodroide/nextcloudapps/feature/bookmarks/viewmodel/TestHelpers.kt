@@ -73,7 +73,7 @@ fun testFolder(
     id: Int = 1,
     title: String = "Test Folder",
     parentFolder: Int = -1,
-    /** AND-22: `null` = carpeta propia (el servidor no la anota); otro uid = compartida contigo. */
+    /** `null` = own folder (the server does not annotate it); another uid = shared with you. */
     userId: String? = null,
     children: List<Folder>? = null
 ) = Folder(
@@ -90,7 +90,7 @@ fun testFolder(
 
 class FakeBookmarksRepository : BookmarksRepository {
 
-    /** Veces que se llamó a [emptyTrash] (el purgado bulk server-side). */
+    /** Times [emptyTrash] was called (the bulk server-side purge). */
     var emptyTrashCalls = 0
     var emptyTrashResult: Result<Unit> = Result.success(Unit)
     override suspend fun emptyTrash(account: NextcloudAccount): Result<Unit> {
@@ -115,7 +115,7 @@ class FakeBookmarksRepository : BookmarksRepository {
     /** Result returned by [getSharedWithMeFolders]. Defaults to empty list. */
     var sharedWithMeFoldersResult: Result<List<Folder>> = Result.success(emptyList())
 
-    /** Comparticiones por carpeta, para [getFolderShares]. Sin entrada = sin comparticiones. */
+    /** Shares per folder, for [getFolderShares]. No entry = no shares. */
     var folderSharesById: Map<Int, List<Share>> = emptyMap()
 
     /** Result returned by [getDeletedBookmarks]. Defaults to empty list. */
@@ -142,9 +142,9 @@ class FakeBookmarksRepository : BookmarksRepository {
     val getBookmarksCalls = mutableListOf<String>() // track sortBy param
     val createBookmarkCalls = mutableListOf<String>() // track url
     val createBookmarkFolders = mutableListOf<List<Int>>()
-    /** El título que llega al repositorio en cada `createBookmark` (`null` = que lo ponga el servidor). */
+    /** The title that reaches the repository on each `createBookmark` (`null` = let the server set it). */
     val createBookmarkTitles = mutableListOf<String?>()
-    /** Si está puesto, `createBookmark` no contesta hasta que se complete: una red lenta. */
+    /** If set, `createBookmark` does not answer until it completes: a slow network. */
     var createBookmarkGate: kotlinx.coroutines.CompletableDeferred<Unit>? = null
     val deleteBookmarkCalls = mutableListOf<Int>()
     val clickBookmarkCalls = mutableListOf<String>()
@@ -163,7 +163,7 @@ class FakeBookmarksRepository : BookmarksRepository {
     var getDeletedFoldersCalls = 0
     var performInitialSyncCalls = 0
     var clearLocalCacheCalls = 0
-    /** COMMON-27: el último `limit` que pidió el ViewModel. */
+    /** The last `limit` the ViewModel asked for. */
     var lastRequestedLimit: Int? = null
 
     override suspend fun getBookmarks(
@@ -174,10 +174,10 @@ class FakeBookmarksRepository : BookmarksRepository {
         untagged: Boolean?, duplicated: Boolean?, rootOnly: Boolean
     ): Result<List<Bookmark>> {
         getBookmarksCalls.add(sortBy)
-        // Una red lenta: la petición no vuelve hasta que el test lo diga.
+        // A slow network: the request does not return until the test says so.
         getBookmarksGate?.await()
-        // COMMON-27: el servidor nunca devuelve más de `limit`. Respetarlo es lo que permite
-        // probar el sondeo de «hay más» (se piden limit+1 y se mira si vienen limit+1).
+        // The server never returns more than `limit`. Respecting that is what allows testing the
+        // "there is more" probe (limit+1 is requested and we check whether limit+1 come back).
         lastRequestedLimit = limit
         getBookmarksPages?.let { pages -> return Result.success(pages.getOrElse(page) { emptyList() }) }
         return getBookmarksResult.map { it.take(limit) }
@@ -228,18 +228,18 @@ class FakeBookmarksRepository : BookmarksRepository {
         root: Int,
         layers: Int?
     ): Result<List<Folder>> {
-        // Solo la consulta de la RAÍZ redefine el árbol completo, igual que en el repositorio real.
+        // Only the ROOT query redefines the whole tree, as in the real repository.
         if (root == -1) getFolderHierarchyResult.getOrNull()?.let { foldersFlow.value = it }
         return getFolderHierarchyResult
     }
     override suspend fun getFolder(account: NextcloudAccount, folderId: Int) = Result.success(testFolder())
     override suspend fun createFolder(account: NextcloudAccount, title: String, parentFolder: Int) = Result.success(testFolder())
     override suspend fun updateFolder(account: NextcloudAccount, folderId: Int, request: UpdateFolderRequest) = Result.success(testFolder())
-    /** COMMON-25: ids de carpeta cuyo borrado rechaza el servidor, para probar los lotes a medias. */
+    /** Folder ids whose deletion the server rejects, to test half-done batches. */
     val deleteFolderFailsFor = mutableSetOf<Int>()
     override suspend fun deleteFolder(account: NextcloudAccount, folderId: Int): Result<Unit> =
         if (folderId in deleteFolderFailsFor) {
-            Result.failure(IllegalStateException("No tienes permiso sobre esa carpeta"))
+            Result.failure(IllegalStateException("You do not have permission on that folder"))
         } else {
             Result.success(Unit)
         }
@@ -270,7 +270,7 @@ class FakeBookmarksRepository : BookmarksRepository {
 
     private var persistedRootHash: String? = null
 
-    /** COMMON-4: hashes sellados. Sellar tras un paginado incompleto congela la pérdida. */
+    /** Sealed hashes. Sealing after an incomplete paged fetch freezes the loss. */
     val setPersistedRootHashCalls = mutableListOf<String>()
 
     override suspend fun getPersistedRootHash(account: NextcloudAccount): String? = persistedRootHash
@@ -301,10 +301,11 @@ class FakeBookmarksRepository : BookmarksRepository {
         set(value) { observeBookmarksFlow.value = value }
     override fun observeBookmarks(account: NextcloudAccount, folder: Int): Flow<List<Bookmark>> = observeBookmarksFlow
     /**
-     * DATA-9: el árbol de carpetas es Room-SOT, así que el fake tiene que comportarse como Room y
-     * no como un stub vacío. La jerarquía que devuelve la red se persiste y el flujo re-emite —es
-     * lo que hace `BookmarksRepositoryImpl.getFolderHierarchy` con su `upsertFolders`—; con
-     * `flowOf(emptyList())` el ViewModel nunca vería nada y los tests medían un vacío falso.
+     * The folder tree is Room-sourced, so the fake has to behave like Room and not like an empty
+     * stub. The hierarchy returned by the network is persisted and the flow re-emits — which is what
+     * `BookmarksRepositoryImpl.getFolderHierarchy` does with its `upsertFolders`. With
+     * `flowOf(emptyList())` the ViewModel would never see anything and the tests would measure a
+     * false empty state.
      */
     val foldersFlow = MutableStateFlow<List<Folder>>(emptyList())
 

@@ -51,13 +51,13 @@ final class OfflineBlockingProtocol: URLProtocol {
 
 // MARK: - Slow Network URLProtocol
 
-/// Red lenta simulada (`--simulate-slow-network`): retrasa cada petición `delay` segundos y luego la
-/// hace de verdad. Es el sustituto de Network Link Conditioner —que es un ajuste del sistema— para
-/// comprobar que los indicadores de carga aguantan hasta que llegan los datos (IOS-19).
+/// Simulated slow network (`--simulate-slow-network`): delays each request by `delay` seconds and then
+/// performs it for real. It replaces Network Link Conditioner (a system setting) to check
+/// that the loading indicators hold until the data arrives.
 final class SlowNetworkProtocol: URLProtocol {
     static var delay: TimeInterval = 4
 
-    /// Sesión interna sin este protocolo: la petición real no vuelve a pasar por aquí.
+    /// Internal session without this protocol: the real request does not go through here again.
     private static let passthrough = URLSession(configuration: .default)
     private var innerTask: URLSessionDataTask?
     private var cancelled = false
@@ -117,7 +117,7 @@ enum OfflineSimulation {
     /// Launch argument for explicit online mode.
     static let onlineArgument = "--simulate-online"
 
-    /// Red lenta: cada petición tarda `SlowNetworkProtocol.delay` s más. Ver `SlowNetworkProtocol`.
+    /// Slow network: each request takes `SlowNetworkProtocol.delay` s longer. See `SlowNetworkProtocol`.
     static var isSlow = false
     static let slowArgument = "--simulate-slow-network"
 

@@ -58,7 +58,7 @@ class ManageCardsUseCase(
 
         
         // Only the patched fields travel. CardRepositoryImpl fills everything else from the cached
-        // card, because Deck's card PUT is a full replace (CARD-PUT-001).
+        // card, because Deck's card PUT is a full replace.
         val request = UpdateCardRequest(
             title = title,
             description = description,

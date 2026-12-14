@@ -162,13 +162,12 @@ fun BoardListContent(
             }
         }
 
-        // Buscar algo que no está NO es «no tienes tableros».
+        // Searching for something that is not there is NOT "you have no boards".
         //
-        // La barra de búsqueda vivía dentro del `LazyColumn` de la rama de abajo, así que en cuanto
-        // el filtro se quedaba a cero desaparecía **con la lista**: te quedabas con «No boards yet
-        // — Create your first board» en una cuenta con 20 tableros y **sin forma de borrar el
-        // término** (medido en el emulador el 2026-09-03). Aquí la barra se pinta aparte, para que
-        // siempre se pueda deshacer la búsqueda.
+        // The search bar used to live inside the `LazyColumn` of the branch below, so as soon as the
+        // filter matched nothing it disappeared **with the list**: you were left with "No boards yet
+        // - Create your first board" on an account with 20 boards and **no way to clear the term**.
+        // Here the bar is drawn separately, so the search can always be undone.
         filteredBoards.isEmpty() && searchQuery.isNotBlank() -> {
             Column(
                 modifier = Modifier
@@ -268,7 +267,7 @@ fun BoardListContent(
                         }
                     }
 
-                    // Banner de Upcoming: la entrada más destacada de la pantalla, en `primary`.
+                    // Upcoming banner: the most prominent entry of the screen, in `primary`.
                     item {
                         Row(
                             modifier = Modifier
@@ -329,9 +328,9 @@ fun BoardListContent(
                         items = activeBoards,
                         key = { _, b -> b.id }
                     ) { index, board ->
-                        // El lienzo separa las filas en vez de encadenarlas: cada tablero es su
-                        // propia pastilla, porque ahora cada una lleva SU color y encadenarlas
-                        // hacía una tira de colores sin junta.
+                        // The canvas design separates the rows instead of chaining them: each board is its own
+                        // pill, because each one now carries ITS color and chaining them made a seamless strip of
+                        // colors.
                         Column(
                             modifier = Modifier.padding(bottom = 6.dp)
                         ) {
@@ -347,7 +346,7 @@ fun BoardListContent(
                         }
                     }
 
-                    // Sección de archivados: sólo existe si hay alguno, y va plegada.
+                    // Archived section: only exists if there are archived boards, and it starts collapsed.
                     if (archivedBoards.isNotEmpty()) {
                         item {
                             Row(
@@ -438,7 +437,7 @@ private fun BoardListSearchBar(
     modifier: Modifier = Modifier
 ) {
     val focusManager = LocalFocusManager.current
-    // AND-749: sin esto, este campo se lleva el foco al entrar en el pane y abre el teclado solo.
+    // Without this, this field takes focus on entering the pane and opens the keyboard by itself.
     FocusSink()
     TextField(
         value = searchQuery,

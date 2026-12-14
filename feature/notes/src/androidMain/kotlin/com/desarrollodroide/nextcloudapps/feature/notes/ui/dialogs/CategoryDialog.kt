@@ -22,7 +22,7 @@ fun CategoryDialog(
     var newCategory by remember { mutableStateOf(currentCategory) }
 
     AlertDialog(
-        // `imePadding`: sin esto los botones se van DEBAJO del teclado (`BM-A3`).
+        // `imePadding`: without it the buttons go UNDER the keyboard.
         modifier = Modifier.imePadding(),
         onDismissRequest = onDismiss,
         icon = {
@@ -35,8 +35,8 @@ fun CategoryDialog(
             Text("Set category")
         },
         text = {
-            // Con el teclado abierto y varias categorías, el campo de abajo se salía del diálogo.
-            // El `LazyRow` de los chips es horizontal, así que no choca con este scroll vertical.
+            // With the keyboard open and several categories, the field at the bottom spilled out of the dialog.
+            // The chips' `LazyRow` is horizontal, so it does not clash with this vertical scroll.
             Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                 // Existing categories as chips
                 if (existingCategories.isNotEmpty()) {

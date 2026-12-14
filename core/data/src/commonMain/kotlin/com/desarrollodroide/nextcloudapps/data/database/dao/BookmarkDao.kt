@@ -47,7 +47,7 @@ interface BookmarkDao {
     @Query("DELETE FROM bookmarks")
     suspend fun deleteAll()
 
-    // ── Offline-first sync (F3) ──
+    // ── Offline-first sync ──
 
     /** All bookmarks with a pending mutation queued for the sync drain. */
     @Query(
@@ -62,7 +62,7 @@ interface BookmarkDao {
     )
     fun observePendingSyncCount(accountId: String): Flow<Int>
 
-    /** F22: ids de los marcadores visibles que aún no han subido (para su etiqueta «Pending»). */
+    /** Ids of the visible bookmarks that have not been uploaded yet (for their "Pending" label). */
     @Query(
         "SELECT id FROM bookmarks WHERE accountId = :accountId AND " +
             "syncStatus IN ('PENDING_CREATE', 'PENDING_UPDATE')"
@@ -82,7 +82,7 @@ interface BookmarkDao {
     /**
      * Mark a pushed bookmark SYNCED (bookmarks carry no If-Match etag).
      *
-     * QA17-07-02: `pendingFields` se limpia aquí; ya subió, así que lo apuntado deja de valer.
+     * `pendingFields` is cleared here: it has been uploaded, so what was recorded no longer applies.
      */
     @Query(
         "UPDATE bookmarks SET syncStatus = 'SYNCED', pendingFields = NULL " +

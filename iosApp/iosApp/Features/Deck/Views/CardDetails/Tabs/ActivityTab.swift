@@ -4,7 +4,7 @@ import ComposeApp
 struct ActivityTab: View {
     let activities: [ComposeApp.Activity]
     let isLoading: Bool
-    /// F31: vacía porque no se pudo cargar, no porque no haya.
+    /// Empty because it could not be loaded, not because there is nothing.
     var loadFailed: Bool = false
 
     var body: some View {
@@ -70,8 +70,8 @@ struct ActivityRow: View {
         }
     }
 
-    /// Mismo caso que en los comentarios: el servidor manda UTC y cortar la cadena pierde la hora
-    /// y erra el día de madrugada.
+    /// Same case as in the comments: the server sends UTC and cutting the string loses the time
+    /// and gets the day wrong in the early hours.
     private func formatDate(_ dateString: String) -> String {
         DateUtils.formatDateTime(dateString)
     }

@@ -9,7 +9,7 @@ import ComposeApp
 class NotesViewModelWrapper: ObservableObject {
     @Published private(set) var uiState: NotesUiState
     @Published var searchQuery: String = ""
-    /// IOS-30: lo último que este campo mandó hacia arriba, para no tragarse su propio eco.
+    /// The last value this field sent up, so it does not swallow its own echo.
     private var lastSentSearchQuery: String = ""
 
     private let viewModel: NotesViewModel
@@ -21,24 +21,24 @@ class NotesViewModelWrapper: ObservableObject {
     var allNotes: [Note] { Array(uiState.allNotes) }
     var categories: [String] { Array(uiState.categories) }
     var selectedNote: Note? { uiState.selectedNote }
-    /// Aún no ha subido: su fila lleva la marca «Pending», como los tableros de Deck.
+    /// Not uploaded yet: its row carries the "Pending" mark, like the Deck boards.
     func isPending(_ note: Note) -> Bool { uiState.pendingNoteIds.contains(KotlinInt(int: note.id)) }
-    /// En conflicto: su fila lleva «Conflict», como en Android (F9).
+    /// In conflict: its row carries "Conflict", as on Android.
     func hasConflict(_ note: Note) -> Bool { uiState.conflicts.contains { $0.note.id == note.id } }
     var selectedCategory: String? { uiState.selectedCategory }
     var showFavoritesOnly: Bool { uiState.showFavoritesOnly }
     var isLoading: Bool { uiState.isLoading }
-    /// Guardando la nota abierta. Aparte de `isLoading`, que también cubre recargas de la lista.
+    /// Saving the open note. Separate from `isLoading`, which also covers list reloads.
     var isSavingNote: Bool { uiState.isSavingNote }
     var isEditing: Bool { uiState.isEditing }
     var editTitle: String { uiState.editTitle }
     var editContent: String { uiState.editContent }
-    /// IOS-30: identidad de lo que se está editando; el editor se resincroniza cuando cambia.
+    /// Identity of what is being edited; the editor resyncs when it changes.
     var editingNoteId: Int32? { uiState.editingNoteId?.int32Value }
     var editCategory: String { uiState.editCategory }
-    // A12/N14: settable + @Published so a view can bind `.errorAlert(error:)` and
-    // the framework can clear it on dismiss (mirrors News/Bookmarks). A computed
-    // get-only property could not back a Binding, so Notes errors were swallowed.
+    // Settable + @Published so a view can bind `.errorAlert(error:)` and the framework can clear it on
+    // dismiss (mirrors News/Bookmarks). A computed get-only property could not back a Binding, so Notes
+    // errors were swallowed.
     @Published var error: String?
     var snackbarMessage: String? { uiState.snackbarMessage }
     var showDeleteDialog: Bool { uiState.showDeleteDialog }
@@ -57,34 +57,33 @@ class NotesViewModelWrapper: ObservableObject {
     /// Total counts for sidebar badges.
     var allNotesCount: Int { allNotes.count }
     var favoritesCount: Int { allNotes.filter { $0.favorite }.count }
-    /// Notas sin categoría. Android tenía su fila «Uncategorized» desde siempre y iOS no, así que
-    /// en el iPhone-Sidebar y en el iPad no había forma de llegar a esas notas salvo por «All
-    /// notes» (paridad arreglada el 2026-09-02).
+    /// Notes without a category. Android always had its "Uncategorized" row and iOS did not, so on the
+    /// iPhone sidebar and on iPad there was no way to reach those notes except through "All notes".
     var uncategorizedCount: Int { allNotes.filter { $0.category.isEmpty }.count }
     func countForCategory(_ category: String) -> Int {
         allNotes.filter { $0.category == category }.count
     }
 
-    /// Offline-first (F2): queued pending sync changes + deferred-412 conflicts.
+    /// Offline-first: queued pending sync changes + deferred-412 conflicts.
     var pendingSyncCount: Int { Int(uiState.pendingSyncCount) }
     var conflictCount: Int { Int(uiState.conflictCount) }
-    /// Con las dos versiones de cada nota: la bandeja las enseña para no elegir a ciegas.
+    /// With both versions of each note: the tray shows them so the user does not choose blind.
     var conflicts: [NoteConflict] { Array(uiState.conflicts) }
-    /// Error de la última resolución, para pintarlo DENTRO de la hoja (F38).
+    /// Error of the last resolution, to draw it INSIDE the sheet.
     var resolveConflictError: String? { uiState.resolveConflictError }
 
     /// Phone list style (Compact chips vs Sidebar categories), persisted in the shared VM.
-    /// Se guarda aparte de `uiState` A PROPÓSITO: el cambio tiene que ser **síncrono** para poder
-    /// envolverlo en `withAnimation`. Leyéndolo de `uiState`, el valor nuevo llegaba por el
-    /// observador del `StateFlow` dentro de un `Task` posterior, o sea ya fuera de la transacción
-    /// de animación, y la barra de botones pasaba de 1 a 3 de golpe. Ver `toggleListStyle()`.
+    /// Kept apart from `uiState` ON PURPOSE: the change has to be **synchronous** so it can be wrapped
+    /// in `withAnimation`. Read from `uiState`, the new value arrived through the `StateFlow` observer
+    /// inside a later `Task`, that is, already outside the animation transaction, and the button bar went
+    /// from 1 to 3 at once. See `toggleListStyle()`.
     @Published private(set) var listStyle: NotesListStyle
 
     // MARK: - Init
 
     init() {
-        // Se coge el ViewModel ANTES de armar el estado: hace falta para sembrar `listStyle` con el
-        // valor guardado. Ver `NotesViewModel.currentListStyle()` para el porqué.
+        // Grab the ViewModel BEFORE building the state: it is needed to seed `listStyle` with the saved
+        // value. See `NotesViewModel.currentListStyle()` for the reason.
         let notesViewModel = KoinHelper.shared.getNotesViewModel()
 
         let initialState = NotesUiState(
@@ -102,9 +101,8 @@ class NotesViewModelWrapper: ObservableObject {
             sortBy: .lastModified,
             viewMode: .list,
             isEditing: false,
-            // COMMON-6: id de la nota en edición, independiente de selectedNote. Los valores por
-            // defecto de Kotlin no cruzan a Obj-C, así que este init hay que mantenerlo a mano
-            // cada vez que NotesUiState gana un campo.
+            // Id of the note being edited, independent of selectedNote. Kotlin default values do not cross to
+            // Obj-C, so this init has to be kept by hand every time NotesUiState gains a field.
             editingNoteId: nil,
             editTitle: "",
             editContent: "",
@@ -116,13 +114,12 @@ class NotesViewModelWrapper: ObservableObject {
             pendingNoteIds: [],
             conflictCount: 0,
             conflicts: [],
-            // Qué conflicto se está resolviendo. Nadie en iOS lo lee todavía —la bandeja de aquí no
-            // enseña spinner por fila—, pero el init de Obj-C exige todos los campos.
+            // Which conflict is being resolved. Nothing on iOS reads it yet (the tray here has no per-row
+            // spinner), but the Obj-C init requires every field.
             resolvingConflictId: nil,
             resolveConflictError: nil,
-            // El estilo guardado, no el de por defecto. Si aquí se pone `.compact` a ciegas, el
-            // primer fotograma pinta la pantalla equivocada y la barra de botones se estira y se
-            // encoge al entrar en la sección.
+            // The saved style, not the default one. If `.compact` is set blindly here, the first frame draws the
+            // wrong screen and the button bar stretches and shrinks on entering the section.
             listStyle: notesViewModel.currentListStyle()
         )
         self.uiState = initialState
@@ -136,17 +133,16 @@ class NotesViewModelWrapper: ObservableObject {
         uiStateCancellable = wrapper.watch { [weak self] state in
             Task { @MainActor in
                 self?.uiState = state
-                // IOS-30: NO reescribir el campo de búsqueda con el eco de lo que acabamos de
-                // mandar. Subía al ViewModel de Kotlin y volvía con retardo: escribiendo rápido,
-                // el eco de "abc" llegaba cuando ya habías tecleado "abcd" y te comía la letra.
-                // Sólo se adopta si de verdad viene un valor distinto del que este campo envió.
+                // Do NOT rewrite the search field with the echo of what we just sent. It went up to the Kotlin
+                // ViewModel and came back late: when typing fast, the echo of "abc" arrived after you had typed
+                // "abcd" and ate the letter. Only adopt a value that really differs from the one this field sent.
                 if state.searchQuery != self?.lastSentSearchQuery {
                     self?.searchQuery = state.searchQuery
                     self?.lastSentSearchQuery = state.searchQuery
                 }
                 self?.error = state.error
-                // Normalmente ya coincide, porque `toggleListStyle()` lo cambia en el acto. Esto
-                // sólo cubre que el estilo cambie por otra vía (otra pantalla, o el arranque).
+                // Normally it already matches, because `toggleListStyle()` changes it immediately. This only covers
+                // the style changing through another path (another screen, or startup).
                 if state.listStyle != self?.listStyle {
                     self?.listStyle = state.listStyle
                 }
@@ -162,7 +158,7 @@ class NotesViewModelWrapper: ObservableObject {
 
     func refresh() async {
         viewModel.loadNotes()
-        // IOS-19: esperar a que termine de verdad, no medio segundo a ciegas.
+        // Wait for it to really finish, not half a second blindly.
         await awaitLoadingFinished { [weak self] in self?.isLoading ?? false }
     }
 
@@ -189,7 +185,7 @@ class NotesViewModelWrapper: ObservableObject {
     }
 
     func updateSearchQuery(_ query: String) {
-        // IOS-30: se apunta lo que se manda para reconocer el eco cuando vuelva.
+        // Remember what is sent so the echo can be recognised when it comes back.
         lastSentSearchQuery = query
         viewModel.updateSearchQuery(query: query)
     }
@@ -217,9 +213,9 @@ class NotesViewModelWrapper: ObservableObject {
     /// updates `listStyle`, which re-routes NotesPhoneRootView.
     func toggleListStyle() {
         let next: NotesListStyle = (listStyle == .compact) ? .sidebar : .compact
-        // Primero en local y dentro de la animación, para que la barra de botones anime el paso de
-        // 1 a 3 (o al revés) en vez de saltar. Kotlin sólo persiste; su eco llega después y ya
-        // coincide, así que el observador no lo vuelve a tocar.
+        // Locally first and inside the animation, so the button bar animates the change from 1 to 3 (or
+        // back) instead of jumping. Kotlin only persists; its echo arrives later and already matches, so the
+        // observer does not touch it again.
         withAnimation(.snappy) { listStyle = next }
         viewModel.setNotesListStyle(style: next)
     }
@@ -250,9 +246,8 @@ class NotesViewModelWrapper: ObservableObject {
         viewModel.saveNote()
     }
 
-    /// IOS-33: salir del editor guardando. Es lo que hace el gesto de volver atrás y, desde
-    /// 2026-09-02, la única salida: el botón «Cancel» y el `cancelEditing()` que lo respaldaba se
-    /// borraron porque con el autoguardado ya no cancelaban nada (el texto estaba en el servidor).
+    /// Leave the editor, saving. This is what the back gesture does and the only way out: there is no
+    /// "Cancel" button, since with autosave it would cancel nothing (the text is already on the server).
     func closeEditorSaving() {
         viewModel.closeEditorSaving()
     }

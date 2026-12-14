@@ -70,26 +70,25 @@ interface NewsRepository {
 
     suspend fun markAllItemsRead(account: NextcloudAccount, newestItemId: Long): Result<Unit>
 
-    /** Marca leídos exactamente [itemIds] — el alcance es la lista, no un corte por id (QA-A4-01). */
+    /** Marks as read exactly [itemIds]: the scope is the list, not a cut by id. */
     suspend fun markItemsRead(account: NextcloudAccount, itemIds: List<Long>): Result<Unit>
 
     /**
-     * Un artículo **entero** —con su cuerpo sin recortar— desde Room (QA-A13-04).
+     * A **whole** article (with its untrimmed body) from Room.
      *
-     * Las listas de toda la cuenta traen el cuerpo recortado para no meter 50 MB en memoria; el
-     * detalle necesita el texto completo, y lo pide por id.
+     * The account-wide lists carry a trimmed body so as not to put 50 MB in memory; the detail needs
+     * the full text, and asks for it by id.
      */
     suspend fun getFullItem(account: NextcloudAccount, itemId: Long): NewsItem?
 
     /**
-     * Baja los artículos **más antiguos** que el más viejo que ya hay en Room, por páginas, hasta
-     * una página corta. Devuelve cuántos guardó.
+     * Downloads the articles **older** than the oldest one already in Room, page by page, until a
+     * short page. Returns how many it saved.
      *
-     * QA17-02-06: si la primera sincronización se cortaba a medias (sin red, app cerrada), los
-     * feeds ya estaban guardados, así que nunca se repetía, y el pull delta sólo trae lo modificado
-     * después del artículo más nuevo: la cuenta se quedaba para siempre con lo que llegó (400 de
-     * 4.653 artículos, medido). Con la bajada completa, la primera página ya viene vacía: una
-     * petición por sync.
+     * If the first sync was cut short (no network, app closed), the feeds were already stored, so it
+     * never repeated, and the delta pull only brings what was modified after the newest article: the
+     * account stayed forever with whatever arrived (400 of 4,653 articles, measured). With the full
+     * download, the first page comes back empty: one request per sync.
      */
     suspend fun fetchOlderItems(account: NextcloudAccount): Result<Int> = Result.success(0)
 

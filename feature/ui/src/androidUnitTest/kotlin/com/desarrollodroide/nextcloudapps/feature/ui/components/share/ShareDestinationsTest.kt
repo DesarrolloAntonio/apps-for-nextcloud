@@ -4,7 +4,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
-/** Ids de los atajos de Direct Share y el título de una página compartida («Add to …» en core/domain). */
+/** Direct Share shortcut ids and the title of a shared page ("Add to …" lives in core/domain). */
 class ShareDestinationsTest {
 
     @Test
@@ -52,7 +52,7 @@ class ShareDestinationsTest {
 
     @Test
     fun given_onlyTitleTagOnSeveralLines_itIsCollapsed() {
-        assertEquals("Café — día 1", extractHtmlTitle("<TITLE>\n  Caf&#233; &#x2014;\n día 1 </TITLE>"))
+        assertEquals("Café — day 1", extractHtmlTitle("<TITLE>\n  Caf&#233; &#x2014;\n day 1 </TITLE>"))
     }
 
     @Test

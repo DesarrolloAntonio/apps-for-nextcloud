@@ -1,36 +1,35 @@
 package com.desarrollodroide.nextcloudapps.model
 
 /**
- * Enlaces externos de la app (política de privacidad, ayuda).
+ * External links of the app (privacy policy, help).
  *
- * **Por qué existe y por qué están vacíos.** Los botones *Privacy Policy* y *Help* de la pantalla
- * de login llevaban un `onClick = { /* TODO */ }`: se pintaban, se pulsaban y no hacían **nada**,
- * en las dos plataformas (`ABS-04`; verificado a mano en un Pixel 6a el 2026-08-14 — la pantalla ni
- * se inmutaba). Es la primera pantalla que ve un usuario nuevo, y Play Store **exige** una política
- * de privacidad accesible.
+ * **Why it exists and why the values may be empty.** The *Privacy Policy* and *Help* buttons on the
+ * login screen used to have an empty `onClick` (a TODO): they were drawn, they could be tapped,
+ * and they did **nothing**, on both platforms. This is the first screen a new user sees, and the
+ * Play Store **requires** an accessible privacy policy.
  *
- * La regla: **una cadena vacía significa "no hay enlace", y entonces el botón no se pinta**. Mejor
- * que no esté a que esté y engañe. Android y iOS leen de este mismo sitio ([hasPrivacyPolicy] /
- * [hasHelp]), en el login y en Ajustes → About.
+ * The rule: **an empty string means "no link", and then the button is not drawn**. Better to have
+ * no button than a button that misleads. Android and iOS read from this same place
+ * ([hasPrivacyPolicy] / [hasHelp]), on the login screen and in Settings → About.
  *
- * Publicadas el 2026-09-29 con GitHub Pages desde el repo público
- * `DesarrolloAntonio/nextcloudapps-support`. Para cambiar el texto se edita ese repo, no la app.
+ * Published with GitHub Pages from the public repo `DesarrolloAntonio/nextcloudapps-support`.
+ * To change the text, edit that repo, not the app.
  */
 object AppLinks {
 
     /**
-     * URL de la política de privacidad. Vacía = no hay enlace; ver KDoc.
+     * URL of the privacy policy. Empty = no link; see the KDoc above.
      *
-     * `val` y no `const val` a posta: un `const val` dentro de un `object` no se exporta de forma
-     * fiable como propiedad de instancia al framework de Obj-C, y `LoginView.swift` lo lee por
-     * `AppLinks.shared`. Con `val` normal el acceso desde Swift está garantizado.
+     * It is a `val` and not a `const val` on purpose: a `const val` inside an `object` is not reliably
+     * exported as an instance property to the Obj-C framework, and `LoginView.swift` reads it through
+     * `AppLinks.shared`. With a plain `val` the access from Swift is guaranteed.
      */
     val PRIVACY_POLICY: String = "https://nextcloudapps.desarrollodroide.es/privacy/"
 
-    /** URL de la ayuda / soporte. Vacía = no hay enlace; ver [PRIVACY_POLICY]. */
+    /** URL of the help / support page. Empty = no link; see [PRIVACY_POLICY]. */
     val HELP: String = "https://nextcloudapps.desarrollodroide.es/help/"
 
-    /** Correo de soporte, el mismo que la sección *Contact* de la ayuda. Vacío = sin fila. */
+    /** Support email, the same as the *Contact* section of the help. Empty = no row. */
     val SUPPORT_EMAIL: String = "nextcloudapps@desarrollodroide.es"
 
     val hasPrivacyPolicy: Boolean get() = PRIVACY_POLICY.isNotBlank()
@@ -40,11 +39,11 @@ object AppLinks {
     val hasSupportEmail: Boolean get() = SUPPORT_EMAIL.isNotBlank()
 
     /**
-     * El `mailto:` de *Report a problem* (Ajustes → About), igual en Android y en iOS.
+     * The `mailto:` of *Report a problem* (Settings → About), the same on Android and iOS.
      *
-     * Lleva la versión, el sistema y el dispositivo para no tener que preguntarlos. **Nunca** el
-     * servidor ni el usuario: la política de privacidad dice que el desarrollador no recibe nada, y
-     * el usuario ve el correo entero antes de enviarlo.
+     * It carries the version, the OS and the device so nobody has to ask for them. **Never** the
+     * server or the user: the privacy policy says the developer receives nothing, and the user sees
+     * the whole email before sending it.
      */
     fun reportProblemMailto(appVersion: String, os: String, device: String): String {
         val subject = "Apps for Nextcloud — problem report"
@@ -60,7 +59,7 @@ object AppLinks {
         return "mailto:$SUPPORT_EMAIL?subject=${percentEncode(subject)}&body=${percentEncode(body)}"
     }
 
-    /** RFC 3986: todo lo que no sea *unreserved* va en `%XX` sobre UTF-8 (también el espacio). */
+    /** RFC 3986: everything that is not *unreserved* goes as `%XX` over UTF-8 (the space too). */
     internal fun percentEncode(text: String): String = buildString {
         for (byte in text.encodeToByteArray()) {
             val c = byte.toInt() and 0xFF

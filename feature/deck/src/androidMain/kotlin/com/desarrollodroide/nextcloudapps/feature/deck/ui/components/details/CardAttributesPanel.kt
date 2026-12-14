@@ -42,18 +42,17 @@ import com.desarrollodroide.nextcloudapps.feature.ui.components.MorphingShape
 import com.desarrollodroide.nextcloudapps.feature.ui.components.asShape
 
 /**
- * El panel de atributos de la tarjeta, del lienzo de Claude Design (*04 — Card*): **un solo**
- * contenedor con una fila por atributo.
+ * The card attribute panel: **a single** container with one row per attribute.
  *
- * Antes cada atributo traía su propia `Card` con cabecera de icono + título en negrita, cuerpo y
- * 16dp de separación con la siguiente: cuatro cajas —etiquetas, asignados, fechas, color— para lo
- * que es un bloque de propiedades. Una fecha sin poner costaba ~110dp de pantalla para decir
- * «+ Add due date», y el color se llevaba una rejilla de once círculos siempre desplegada. En
- * filas, cada atributo ocupa una línea y se edita en un diálogo.
+ * Each attribute used to have its own `Card` with an icon + bold title header, a body and 16dp
+ * of spacing to the next: four boxes (labels, assignees, dates, colour) for what is really one
+ * block of properties. An unset date cost ~110dp of screen to say "+ Add due date", and the
+ * colour took a grid of eleven circles always expanded. As rows, each attribute takes one line
+ * and is edited in a dialog.
  *
- * Y lo que **no tiene valor no ocupa una fila**: se va al montón de chips del final
- * ([CardAttributeChip]). Una fila entera —icono de 44dp, título en versalitas y «No start date»
- * en gris— para decir que algo está vacío gasta lo mismo que para decir algo.
+ * And an attribute that **has no value does not get a row**: it goes to the pile of chips at
+ * the end ([CardAttributeChip]). A whole row (44dp icon, small-caps title and a grey "No start
+ * date") costs as much to say something is empty as to say something.
  */
 @Composable
 fun CardAttributesPanel(
@@ -71,33 +70,32 @@ fun CardAttributesPanel(
 }
 
 /**
- * Una fila del panel: el icono, el nombre del atributo en versalitas, su valor debajo y el lápiz
- * a la derecha.
+ * A panel row: the icon, the attribute name in small caps, its value below and the pencil on
+ * the right.
  *
- * El lápiz es sólo la señal de que se puede tocar: **la fila entera** es el objetivo. Con un
- * `IconButton` el área de toque eran 40dp al borde de la pantalla; así son los 300 y pico de la
- * fila, y de paso no hay que separar el texto del botón.
+ * The pencil is only the signal that it can be tapped: **the whole row** is the target. With an
+ * `IconButton` the touch area was 40dp at the screen edge; this way it is the full 300-odd dp
+ * of the row, and the text does not need to be separated from the button.
  *
- * Todos los iconos van del **mismo tono** (`secondaryContainer`). Cada atributo tuvo el suyo
- * —rosa, cielo, coral, salvia, lila—, y con cuatro o cinco filas seguidas el panel parecía un
- * muestrario: el color prometía un significado que no tenía. Quien identifica el atributo es el
- * icono; el color se reserva para lo que sí lo usa —las etiquetas, el color de la tarjeta—.
+ * All icons use the **same tone** (`secondaryContainer`). Each attribute once had its own
+ * (pink, sky, coral, sage, lilac), and with four or five rows in a row the panel looked like a
+ * colour sampler: the colour promised a meaning it did not have. The icon identifies the
+ * attribute; colour is reserved for what actually uses it (labels, card colour).
  *
- * La **forma sí cambia** por atributo, como en el lienzo. No es la misma discusión que el color:
- * el color significa algo en otra parte de esta pantalla —las etiquetas, el color de la tarjeta—,
- * así que teñir el icono prometía un vínculo que no existía; la forma no codifica nada más aquí,
- * y da una segunda pista para reconocer la fila de un vistazo. Y morfea al pulsar, como las filas
- * de Ajustes y las tarjetas del tablero.
+ * The **shape does change** per attribute. It is not the same question as colour: colour means
+ * something elsewhere on this screen, so tinting the icon promised a link that did not exist;
+ * shape encodes nothing else here and gives a second cue to recognise the row at a glance. It
+ * also morphs on press, like the Settings rows and the board cards.
  *
- * [onEdit] a `null` deja la fila como información pura, sin lápiz ni pulsación — que es lo que
- * queda en una tarjeta archivada.
+ * [onEdit] set to `null` leaves the row as plain information, with no pencil and no press
+ * handling, which is what an archived card gets.
  */
 @Composable
 fun CardAttributeRow(
     icon: ImageVector,
     label: String,
     modifier: Modifier = Modifier,
-    /** Identificador para los E2E; sin él la fila sólo se puede buscar por su texto. */
+    /** Identifier for E2E tests; without it the row can only be found by its text. */
     testTag: String? = null,
     restShape: ExpressiveShape = ExpressiveShape.Cookie,
     pressShape: ExpressiveShape = ExpressiveShape.Clover,
@@ -174,10 +172,10 @@ fun CardAttributeRow(
 }
 
 /**
- * El título del montón de acciones: «ADD TO CARD».
+ * The title of the action pile: "ADD TO CARD".
  *
- * Sin él los chips quedaban colgando debajo de las filas sin decir de qué van; con él se lee que
- * ahí está lo que la tarjeta **todavía no tiene**.
+ * Without it the chips hung under the rows without saying what they are for; with it, it reads
+ * as what the card **does not have yet**.
  */
 @Composable
 fun CardAttributeActionsLabel(modifier: Modifier = Modifier) {
@@ -190,15 +188,15 @@ fun CardAttributeActionsLabel(modifier: Modifier = Modifier) {
 }
 
 /**
- * Un atributo **sin valor**: un botón de contorno con un **+** y lo que va a añadir.
+ * An attribute **without a value**: an outlined button with a **+** and what it will add.
  *
- * Es la mitad de alto que una fila y va en línea con los demás vacíos, así que una tarjeta recién
- * creada —sin fecha, sin inicio, sin color— cuesta una línea de botones en vez de tres filas
- * diciendo «No due date», «No start date», «None».
+ * It is half the height of a row and sits inline with the other empty ones, so a freshly
+ * created card (no date, no start, no colour) costs one line of buttons instead of three rows
+ * saying "No due date", "No start date", "None".
  *
- * Llevaba el icono del propio atributo y el texto en gris, y así se leía como una etiqueta de algo
- * que ya está puesto. Con el **+** delante, el texto en primario y el contorno fuerte se lee como
- * lo que es: **una acción**. Es lo que pide el lienzo revisado (*04 — Card*).
+ * It used to carry the attribute's own icon and grey text, which read like a label for
+ * something already set. With the **+** first, primary text and a strong outline it reads as
+ * what it is: **an action**.
  */
 @Composable
 fun CardAttributeChip(

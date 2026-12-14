@@ -9,23 +9,23 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 
 /**
- * Absorbe el foco inicial del pane para que no se lo lleve un campo de texto.
+ * Absorbs the pane's initial focus so a text field does not take it.
  *
- * AND-749 / AND-678 / AND-50. Cuando el scaffold adaptativo engancha un pane, el sistema pide el
- * foco al `ComposeView` y éste se lo da al primer objetivo enfocable que encuentra. Si ese objetivo
- * es el `TextField` del buscador —que vive arriba del todo, en la barra— Compose abre el teclado
- * solo por entrar en la pantalla.
+ * When the adaptive scaffold attaches a pane, the system asks the `ComposeView` for focus and it
+ * gives it to the first focusable target it finds. If that target is the search `TextField` —
+ * which lives at the very top, in the bar — Compose opens the keyboard just because the screen
+ * was entered.
  *
- * `ClearFocusOnEntry` no evitaba eso: lo DESHACÍA. Dejaba que el campo tomase el foco y escondía el
- * teclado cinco veces en 500 ms, que es exactamente el «sale el teclado y se quita rápidamente» del
- * informe. En un móvil lento (Galaxy A32) se ve; en el emulador no se reproducía.
+ * Clearing the focus on entry does not avoid that: it UNDOES it. It lets the field take focus and
+ * hides the keyboard five times in 500 ms, which is exactly the "the keyboard pops up and quickly
+ * disappears" symptom. On a slow phone it is visible; on the emulator it did not reproduce.
  *
- * Confirmado empíricamente el 2026-07-31: quitando la barra de búsqueda de Bookmarks el teclado
- * dejó de salir. Esto pone un objetivo enfocable ANTES del campo para que la captura automática
- * caiga ahí, sin quitar el buscador. Tocar el campo sigue enfocándolo con normalidad.
+ * Removing the Bookmarks search bar made the keyboard stop appearing. This puts a focusable target
+ * BEFORE the field so the automatic capture lands there, without removing the search. Tapping the
+ * field still focuses it normally.
  *
- * Colócalo como PRIMER hijo del contenido del pane (dentro del `topBar`, antes de la barra).
- * Mide 1 dp y se oculta a accesibilidad: no es un control, es un pararrayos.
+ * Place it as the FIRST child of the pane content (inside the `topBar`, before the bar). It is
+ * 1 dp and hidden from accessibility: it is not a control, it is a lightning rod.
  */
 @Composable
 fun FocusSink(modifier: Modifier = Modifier) {

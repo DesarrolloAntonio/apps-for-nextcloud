@@ -13,16 +13,16 @@ interface BookmarksSyncManagerContract {
     suspend fun pushPending(account: NextcloudAccount): Result<Int>
 
     /**
-     * Motivos de los envíos que el servidor RECHAZÓ en el último push, para que la UI pueda
-     * contarlo. `pushPending` devuelve cuántos elementos subieron, y hasta ahora los que fallaban
-     * solo dejaban un `logger.e`: el usuario veía «todo bien» mientras su carpeta se quedaba en la
-     * cola reintentándose para siempre. Vacía = el push fue limpio.
+     * Reasons for the submissions the server REJECTED in the last push, so the UI can report them.
+     * `pushPending` returns how many items were uploaded, and until now the ones that failed only
+     * left a `logger.e`: the user saw "all good" while their folder stayed in the queue retrying
+     * forever. Empty = the push was clean.
      */
     val lastPushErrors: List<String>
     suspend fun pullUpdates(account: NextcloudAccount): Result<Unit>
     suspend fun performFullSync(account: NextcloudAccount): Result<Unit>
     fun observePendingSyncCount(account: NextcloudAccount): Flow<Int>
-    /** F22 (QA 2026-11-13): qué marcadores esperan a subir, para marcarlos en la lista como Notes. */
+    /** Which bookmarks are waiting to be uploaded, to mark them in the list as Notes does. */
     fun observePendingBookmarkIds(account: NextcloudAccount): Flow<Set<Int>> =
         kotlinx.coroutines.flow.flowOf(emptySet())
 }

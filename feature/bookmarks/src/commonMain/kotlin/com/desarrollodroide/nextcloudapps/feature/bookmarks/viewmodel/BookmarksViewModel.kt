@@ -90,8 +90,8 @@ class BookmarksViewModel(
                 // Expose the logged-in username so the UI can tell own folders from ones shared
                 // WITH me (foreign folders get a limited action set — no Share/Move/Rename/Delete).
                 _uiState.update { it.copy(currentUserId = account.username) }
-                // Qué carpetas ajenas puedo tocar de verdad. Va aquí y no en `loadFolders` porque
-                // no depende del árbol: se guarda la raíz compartida y las hijas heredan.
+                // Which foreign folders I can actually edit. It goes here and not in `loadFolders` because
+                // it doesn't depend on the tree: only the shared root is stored and its children inherit.
                 loadSharedFolderPermissions()
                 // Seed the change-detection baseline from disk (persisted per account). This is what
                 // lets a reopen of an unchanged account skip the /bookmark download entirely — without
@@ -102,9 +102,8 @@ class BookmarksViewModel(
                 //    current view's filter (applyBookmarksFilter). Optimistic offline writes surface
                 //    here automatically, exactly like Notes/News.
                 observeBookmarksFromRoom(account)
-                // 1b. DATA-9: y Room es también la fuente del ÁRBOL de carpetas, de forma
-                //     permanente. Antes se sembraba una vez y se congelaba en cuanto navegabas
-                //     dentro de una carpeta.
+                // 1b. Room is also the permanent source of the folder TREE. It used to be seeded
+                //     once and frozen as soon as you navigated into a folder.
                 observeFoldersFromRoom(account)
                 // 2. Seed folders/tags from the cache immediately (those still load via network below).
                 loadCachedData(account)
@@ -145,9 +144,9 @@ class BookmarksViewModel(
      */
     private suspend fun loadCachedData(account: NextcloudAccount) {
         try {
-            // DATA-9: `folders` ya NO se siembra aquí — lo lleva [observeFoldersFromRoom], que se
-            // queda escuchando. Lo que sí se siembra de una vez es `currentFolderChildren`, que es
-            // la lista de la pantalla actual y tiene dueños distintos según el filtro.
+            // `folders` is NOT seeded here: [observeFoldersFromRoom] owns it and keeps listening.
+            // What is seeded once is `currentFolderChildren`, the list of the current screen, which
+            // has different owners depending on the filter.
             val cachedFolders = manageFoldersUseCase.observeFolders(account)
                 .firstOrNull() ?: emptyList()
             val cachedTags = manageTagsUseCase.observeTags(account)
@@ -168,22 +167,22 @@ class BookmarksViewModel(
     }
 
     /**
-     * DATA-9: el árbol de carpetas sigue a Room de forma PERMANENTE.
+     * The folder tree follows Room PERMANENTLY.
      *
-     * Antes `uiState.folders` se sembraba una sola vez en el arranque (`firstOrNull()`) y luego solo
-     * se reescribía desde `loadFolders()`, que además **solo lo toca estando en la raíz**
-     * (`rootId == -1`). Dos consecuencias, las dos vistas en device:
+     * `uiState.folders` used to be seeded once at startup (`firstOrNull()`) and then only rewritten
+     * from `loadFolders()`, which **only touches it while at the root** (`rootId == -1`). Two
+     * consequences:
      *
-     *  - Estando dentro de una carpeta el árbol nunca se repoblaba, así que el selector de
-     *    «Move to folder» —que lee justo este campo— **solo ofrecía «Root folder»**. Mover un
-     *    bookmark a otra carpeta era imposible salvo a la raíz.
-     *  - Sin red, la escritura optimista que el repositorio SÍ hace en Room no llegaba nunca a la
-     *    pantalla: salía el snackbar de éxito, la barra lateral no cambiaba, el usuario repetía la
-     *    operación y encolaba duplicados.
+     *  - Inside a folder the tree was never repopulated, so the "Move to folder" picker (which reads
+     *    this field) **only offered "Root folder"**. Moving a bookmark to another folder was
+     *    impossible except to the root.
+     *  - Offline, the optimistic write the repository DOES make in Room never reached the screen:
+     *    the success snackbar showed, the sidebar did not change, the user repeated the operation
+     *    and queued duplicates.
      *
-     * Con el colector, cualquier cosa que toque Room —el refresco de red, que hace upsert, o una
-     * creación/renombrado/borrado offline— se ve en el acto. `loadFolders()` deja de escribir este
-     * campo: sigue existiendo para pedir la jerarquía al servidor, pero quien la pinta es Room.
+     * With the collector, anything that touches Room (the network refresh, which upserts, or an
+     * offline create/rename/delete) shows up immediately. `loadFolders()` no longer writes this
+     * field: it still exists to ask the server for the hierarchy, but Room is what paints it.
      */
     private fun observeFoldersFromRoom(account: NextcloudAccount) {
         observeFoldersJob?.cancel()
@@ -303,31 +302,30 @@ class BookmarksViewModel(
      * [applyBookmarksFilter]. Never writes the fetched list into `uiState.bookmarks` directly.
      */
     private fun refreshRoomBackedBookmarks(account: NextcloudAccount) {
-        // QA-20, segunda parte (2026-08-20). Este sync es de CUENTA ENTERA: da igual desde qué
-        // vista se pida, baja lo mismo. Cancelar el que ya estaba corriendo para empezar otro
-        // idéntico no adelanta nada — y con una descarga grande y una red lenta, **nunca termina
-        // ninguno**: `loadBookmarks()` se llama desde ~20 sitios y cada llamada mataba a la
-        // anterior.
+        // This sync covers the WHOLE ACCOUNT: it downloads the same thing whichever view asks for
+        // it. Cancelling the one already running to start an identical one gains nothing, and with
+        // a big download on a slow network **none of them ever finishes**: `loadBookmarks()` is
+        // called from ~20 places and each call used to kill the previous one.
         //
-        // Medido en el emulador: **68 peticiones a `/bookmark` y UNA sola respuesta completa**,
-        // mientras `/folder` (pequeño) contestaba siempre. El usuario ve «Couldn't sync — showing
-        // saved bookmarks» para siempre y su marcador recién creado no aparece.
+        // Measured on the emulator: **68 requests to `/bookmark` and only ONE complete response**,
+        // while `/folder` (small) always answered. The user kept seeing "Couldn't sync — showing
+        // saved bookmarks" and the bookmark they had just created never appeared.
         //
-        // Así que si ya hay uno en marcha, se le deja acabar.
+        // So if one is already running, let it finish.
         if (loadBookmarksJob?.isActive == true) {
-            logger.d { "Ya hay un sync completo en marcha: no se relanza" }
+            logger.d { "A full sync is already running: not starting another" }
             return
         }
         loadBookmarksJob?.cancel()
-        // QA-20 (2026-08-13): `cancel()` es necesario —protege de la race de `loadBookmarks`, que se
-        // llama desde ~20 sitios— pero deja un cabo suelto: **una corrutina cancelada no ejecuta
-        // ninguna de sus salidas**, y todas las salidas de aquí abajo son las que apagan
-        // `isLoading`. Con la caché vacía y dos cargas pisándose, `isLoading` se quedaba en `true`
-        // para siempre: spinner eterno, sin respuesta y sin excepción, porque no fallaba nada.
+        // `cancel()` is needed (it protects against the `loadBookmarks` race, since it is called
+        // from ~20 places) but it leaves a loose end: **a cancelled coroutine runs none of its
+        // exits**, and the exits below are what turn `isLoading` off. With an empty cache and two
+        // loads stepping on each other, `isLoading` stayed `true` forever: endless spinner, no
+        // response and no exception, because nothing failed.
         //
-        // Se arregla apagando el loader al COMPLETAR (pase lo que pase), no en cada `return@launch`.
-        // `LAZY` + arrancar a mano garantiza que `loadBookmarksJob` ya está asignado cuando el
-        // cuerpo empieza, así que la comparación de abajo es fiable.
+        // The fix is to turn the loader off on COMPLETION (whatever happens), not on every
+        // `return@launch`. `LAZY` plus a manual start guarantees `loadBookmarksJob` is already
+        // assigned when the body starts, so the comparison below is reliable.
         val job = viewModelScope.launch(start = CoroutineStart.LAZY) {
             // Only show the full-screen loader when we have nothing to show yet.
             val hasCache = allBookmarks.isNotEmpty() || _uiState.value.bookmarks.isNotEmpty()
@@ -351,8 +349,8 @@ class BookmarksViewModel(
             var page = 0
             var errorMessage: String? = null
             var errored = false
-            // COMMON-4: la única señal de que el recorrido llegó al FINAL es una página corta.
-            // Salir por agotar `maxPages` significa que quedaban bookmarks sin descargar.
+            // The only sign that the walk reached the END is a short page. Leaving because
+            // `maxPages` ran out means there were bookmarks left to download.
             var reachedEnd = false
             while (page < maxPages) {
                 val result = getBookmarksUseCase(account = account, page = page, limit = pageSize)
@@ -380,26 +378,25 @@ class BookmarksViewModel(
                 }
                 if (hasData) {
                     logger.d { "Network failed, keeping ${allBookmarks.size} cached bookmarks" }
-                    // QA 2026-08-11: guardar la caché está bien, callárselo no. El usuario acaba
-                    // de tirar de la lista para refrescar y no se enteraba de que había fallado.
-                    // El snackbar avisa sin quitar de en medio lo cacheado, que es justo lo que
-                    // sigue queriendo ver. (Deck ya lo hacía así; News ahora lleva una banda.)
+                    // Keeping the cache is fine, staying silent about it is not. The user has just
+                    // pulled the list to refresh and would not know it failed. The snackbar warns
+                    // without removing the cached items, which is what they still want to see.
                     showSnackbar("Couldn't sync — showing saved bookmarks")
                 }
                 return@launch
             }
 
-            // COMMON-4: si el bucle salió por el tope de páginas y no por una página corta, el
-            // recorrido está INCOMPLETO. Podar con esa lista borraría de Room todo lo que hay más
-            // allá del tope (>10k bookmarks), y sellar el hash haría que el siguiente arranque se
-            // saltara la descarga por "no ha cambiado nada": la pérdida quedaría congelada.
+            // If the loop ended because of the page cap and not because of a short page, the walk
+            // is INCOMPLETE. Pruning with that list would delete from Room everything beyond the
+            // cap (>10k bookmarks), and sealing the hash would make the next start skip the
+            // download because "nothing changed": the loss would be frozen in place.
             //
-            // `pruneBookmarksNotIn` ya documenta esta precondición ("callers MUST pass the id set
-            // from a full, successful paged fetch"); simplemente no se estaba comprobando.
+            // `pruneBookmarksNotIn` already documents this precondition ("callers MUST pass the id
+            // set from a full, successful paged fetch"); it just wasn't being checked.
             if (!reachedEnd) {
                 logger.w {
-                    "Paginado incompleto: se alcanzó el tope de $maxPages páginas. " +
-                        "No se poda ni se sella el hash para no perder lo que falta por descargar."
+                    "Incomplete pagination: the page cap of $maxPages pages was reached. " +
+                        "Not pruning and not sealing the hash, so what is still missing is not lost."
                 }
                 applyBookmarkCounts(pagedBookmarks)
                 _uiState.update { it.copy(isLoading = false, error = null) }
@@ -423,12 +420,12 @@ class BookmarksViewModel(
         }
 
         loadBookmarksJob = job
-        // Red de seguridad de QA-20: `invokeOnCompletion` corre SIEMPRE — final normal, error y
-        // también **cancelación**, que es el caso que dejaba el spinner colgado.
+        // Safety net: `invokeOnCompletion` ALWAYS runs: normal end, error and also
+        // **cancellation**, which is the case that left the spinner hanging.
         //
-        // El guard importa: si a este job lo canceló otro más nuevo, mandar el estado le toca a ESE
-        // (que acaba de poner `isLoading = true` a propósito). Sin el guard, el job moribundo
-        // apagaría el loader de la carga que sí está en marcha.
+        // The guard matters: if a newer job cancelled this one, sending the state is THAT job's
+        // business (it has just set `isLoading = true` on purpose). Without the guard, the dying
+        // job would turn off the loader of the load that is actually running.
         job.invokeOnCompletion {
             if (loadBookmarksJob === job) {
                 _uiState.update { it.copy(isLoading = false) }
@@ -448,22 +445,22 @@ class BookmarksViewModel(
 
             val result = when (_uiState.value.activeFilter) {
                 BookmarkFilter.SHARED_WITH_YOU -> {
-                    // Las carpetas compartidas se pintan como tarjetas; la lista de marcadores se
-                    // queda vacía a propósito — se entra en una carpeta para ver lo que tiene.
+                    // Shared folders are painted as cards; the bookmark list stays empty on
+                    // purpose — you enter a folder to see what it holds.
                     //
-                    // QA-A13-10: la carga va AQUÍ, no en un `loadSharedFolders()` suelto. Suelta,
-                    // corría fuera de `isLoading`, así que esta rama devolvía «lista vacía» al
-                    // instante, `isLoading` pasaba a false y la pantalla enseñaba **«Nothing shared
-                    // yet»** durante los ~30 s que tardaba en traerse las carpetas (medido con la
-                    // cuenta B: 21 carpetas compartidas). El usuario leía que no tenía nada.
-                    cargarCarpetasCompartidas(account)
+                    // The load goes HERE, not in a loose `loadSharedFolders()`. On its own it ran
+                    // outside `isLoading`, so this branch returned an "empty list" at once,
+                    // `isLoading` went to false and the screen showed **"Nothing shared yet"** for the
+                    // ~30 s it took to fetch the folders (measured with 21 shared folders). The user
+                    // read that as having nothing.
+                    fetchSharedFolders(account)
                     Result.success(emptyList())
                 }
-                // COMMON-27: se piden SERVER_FILTER_LIMIT + 1 a propósito. Estos tres filtros los
-                // calcula el servidor y no se pueden paginar como la lista principal, así que
-                // había un tope duro de 100 y **nadie lo decía**: con 350 archivados veías 100 y
-                // te quedabas convencido de que eso era todo. Pidiendo uno de más sabemos si hay
-                // más y podemos avisar en vez de mentir por omisión.
+                // SERVER_FILTER_LIMIT + 1 is requested on purpose. The server computes these three
+                // filters and they can't be paginated like the main list, so there was a hard cap of
+                // 100 and **nobody said so**: with 350 archived you saw 100 and assumed that was all
+                // of them. Asking for one extra tells us whether there are more, so we can say so
+                // instead of lying by omission.
                 BookmarkFilter.ARCHIVED -> getBookmarksUseCase.getArchivedBookmarks(
                     account = account,
                     limit = SERVER_FILTER_LIMIT + 1
@@ -486,11 +483,11 @@ class BookmarksViewModel(
 
             result.fold(
                 onSuccess = { bookmarks ->
-                    // COMMON-27: si vino el elemento de más, hay más de los que caben.
+                    // If the extra element came back, there are more than fit.
                     val truncated = bookmarks.size > SERVER_FILTER_LIMIT
                     val shown = if (truncated) bookmarks.take(SERVER_FILTER_LIMIT) else bookmarks
-                    marcadoresDeRed = shown
-                    _uiState.update { it.copy(bookmarks = buscarEn(shown), isLoading = false) }
+                    networkBookmarks = shown
+                    _uiState.update { it.copy(bookmarks = applyLocalSearch(shown), isLoading = false) }
                     if (truncated) {
                         showSnackbar("Showing the first $SERVER_FILTER_LIMIT — there are more")
                     }
@@ -531,7 +528,7 @@ class BookmarksViewModel(
                 loadBookmarksJob?.join()
                 // If the user had queued changes and some are STILL pending after a manual drain,
                 // tell them — otherwise a failed push (e.g. a 429 rate-limit) looks like "nothing
-                // happened" (reported 2026-07-16). push() logs per-item failures but returns the
+                // happened". push() logs per-item failures but returns the
                 // success count, so we read the residual count instead.
                 if (pendingBefore > 0) {
                     val stillPending = syncPendingBookmarksUseCase
@@ -580,12 +577,13 @@ class BookmarksViewModel(
     // region Folders
 
     /**
-     * Cuenta lo que el servidor RECHAZÓ al drenar la cola.
+     * Counts what the server REJECTED when draining the queue.
      *
-     * `push()` devuelve cuántos elementos subieron y los que fallan solo dejaban un `logger.e`. El
-     * caso que lo destapó: una subcarpeta creada dentro de una carpeta compartida por otro usuario
-     * — la API responde 400 «Could not find parent folder», el reintento en cada arranque nunca va
-     * a funcionar, y el usuario se queda con una carpeta que solo existe en su móvil sin saberlo.
+     * `push()` returns how many items were uploaded, and the ones that failed only left a
+     * `logger.e`. The case that exposed it: a subfolder created inside a folder shared by another
+     * user. The API answers 400 "Could not find parent folder", the retry on every start will
+     * never work, and the user ends up with a folder that only exists on their phone without
+     * knowing.
      */
     private fun surfacePushErrors() {
         val errors = syncPendingBookmarksUseCase.lastPushErrors
@@ -604,19 +602,18 @@ class BookmarksViewModel(
             manageFoldersUseCase.getFolderHierarchy(account, root = rootId).fold(
                 onSuccess = { folders ->
                     _uiState.update { state ->
-                        // DATA-9: el árbol de la barra lateral ya NO se escribe aquí. La respuesta
-                        // de red se ha guardado en Room y [observeFoldersFromRoom] la pinta; hacerlo
-                        // también desde aquí volvería a dejar `folders` congelado en cuanto se
-                        // navega dentro de una carpeta (`rootId != -1`), que es el bug original.
+                        // The sidebar tree is NOT written here any more. The network response has
+                        // been saved in Room and [observeFoldersFromRoom] paints it; writing it from
+                        // here too would leave `folders` frozen again as soon as you navigate into a
+                        // folder (`rootId != -1`), which was the original bug.
                         val next = state
-                        // `currentFolderChildren` es un campo SOBRECARGADO: bajo TRASH it
+                        // `currentFolderChildren` is an OVERLOADED field: under TRASH it
                         // holds the deleted folders and under SHARED_WITH_YOU the shared ones
                         // (see loadDeletedFolders / loadSharedFolders). Writing the LIVE
                         // hierarchy into it while one of those filters is active is how a
                         // destructive action could end up aimed at folders that were never in
                         // the trash — both "Empty trash" and the per-row "delete permanently"
                         // act on whatever this list contains. Never clobber it from here.
-                        // (O5/COMMON-1, auditoría 2026-07-27.)
                         val filterOwnsTheList = next.activeFilter == BookmarkFilter.TRASH ||
                             next.activeFilter == BookmarkFilter.SHARED_WITH_YOU
                         if (filterOwnsTheList) next else next.copy(currentFolderChildren = folders)
@@ -630,17 +627,17 @@ class BookmarksViewModel(
     }
 
     /**
-     * AND-750: saltar a una carpeta desde la BARRA LATERAL, sin apilarla en el camino de vuelta.
+     * Jumps to a folder from the SIDEBAR, without stacking it on the way back.
      *
-     * [navigateToFolder] modela un descenso: empuja la carpeta actual a `folderStack` para que
-     * atrás vuelva a la padre. Desde la barra lateral eso es mentira — el árbol de allí muestra
-     * rutas absolutas, así que tocar una carpeta es un SALTO, no un descenso. En tablet, donde la
-     * barra y la lista conviven, cambiar de carpeta A → B → C dejaba `[A, B]` apilado y el atrás
-     * recorría el historial de visitas en vez de la jerarquía real. En el teléfono no se notaba:
-     * allí la barra lateral es la raíz, `selectedFolder` es null y la pila ya salía vacía.
+     * [navigateToFolder] models a descent: it pushes the current folder onto `folderStack` so that
+     * back returns to the parent. From the sidebar that is wrong: the tree there shows absolute
+     * paths, so tapping a folder is a JUMP, not a descent. On a tablet, where the sidebar and the
+     * list coexist, going from folder A to B to C left `[A, B]` stacked and back walked the visit
+     * history instead of the real hierarchy. On a phone it went unnoticed: there the sidebar is
+     * the root, `selectedFolder` is null and the stack already came out empty.
      *
-     * Se deja como función aparte en lugar de un parámetro con default a propósito: los defaults de
-     * Kotlin no cruzan a Obj-C, y `navigateToFolder(folder:)` lo llama Swift en tres sitios.
+     * It is a separate function and not a parameter with a default on purpose: Kotlin defaults
+     * don't cross to Obj-C, and Swift calls `navigateToFolder(folder:)` in three places.
      */
     fun jumpToFolder(folder: Folder) {
         _uiState.update { it.copy(selectedFolder = null, folderStack = emptyList()) }
@@ -665,9 +662,9 @@ class BookmarksViewModel(
                 folderEntryFilter = entryFilter,
                 selectedTags = emptySet(),
                 searchQuery = "",
-                // QA17-06-05: la selección múltiple es de la carpeta que se deja atrás. Sin limpiarla,
-                // la barra seguía contando marcadores que ya no se ven —y mover o borrar en lote
-                // actuaba sobre ellos— (medido en tablet, donde la barra lateral y la lista conviven).
+                // Multi-selection belongs to the folder being left behind. Without clearing it,
+                // the bar kept counting bookmarks that are no longer visible, and a bulk move or
+                // delete would act on them (seen on tablet, where sidebar and list coexist).
                 selectedBookmarks = emptySet(),
                 isBulkMode = false,
                 // Clear previous folder's contents so the user isn't shown
@@ -738,9 +735,9 @@ class BookmarksViewModel(
                 folderStack = emptyList(),
                 folderEntryFilter = null,
                 activeFilter = BookmarkFilter.ALL,
-                // QA17-06-05: la selección múltiple es de la vista que se deja atrás. Sin limpiarla,
-                // la barra seguía contando marcadores que ya no se ven —y mover o borrar en lote
-                // actuaba sobre ellos— (medido en tablet, donde la barra lateral y la lista conviven).
+                // Multi-selection belongs to the view being left behind. Without clearing it,
+                // the bar kept counting bookmarks that are no longer visible, and a bulk move or
+                // delete would act on them (seen on tablet, where sidebar and list coexist).
                 selectedBookmarks = emptySet(),
                 isBulkMode = false
             )
@@ -755,15 +752,15 @@ class BookmarksViewModel(
         val account = currentAccount ?: return
         loadFolderChildrenJob?.cancel()
         loadFolderChildrenJob = viewModelScope.launch {
-            cargarCarpetasCompartidas(account)
+            fetchSharedFolders(account)
         }
     }
 
     /**
-     * Trae las carpetas que otros han compartido conmigo. **Suspende**: quien la llama decide si
-     * eso ocurre dentro de un `isLoading` (QA-A13-10) o en su propia corrutina.
+     * Fetches the folders others have shared with me. **Suspends**: the caller decides whether
+     * that happens inside an `isLoading` or in its own coroutine.
      */
-    private suspend fun cargarCarpetasCompartidas(account: NextcloudAccount) {
+    private suspend fun fetchSharedFolders(account: NextcloudAccount) {
         getBookmarksUseCase.getSharedWithMeFolders(account).fold(
             onSuccess = { folders ->
                 _uiState.update { it.copy(currentFolderChildren = folders.distinctById()) }
@@ -943,15 +940,15 @@ class BookmarksViewModel(
     // Folder selection (bulk)
 
     /**
-     * AND-22: en modo selección no se pueden marcar carpetas de otro.
+     * In selection mode, folders owned by someone else cannot be ticked.
      *
-     * Una carpeta compartida CONTIGO no es tuya: el servidor rechaza borrarla o moverla. Pero el
-     * modo selección dejaba marcarla igual, así que metías cinco carpetas en la selección, dabas a
-     * borrar, y dos fallaban — con la mitad del lote hecho y sin manera de saber cuál era cuál. El
-     * menú de la fila ya ocultaba esas acciones para las carpetas ajenas; la casilla se había
-     * quedado fuera de esa regla.
+     * A folder shared WITH you is not yours: the server refuses to delete or move it. But
+     * selection mode used to let you tick it anyway, so you put five folders in the selection,
+     * tapped delete, and two failed, with half the batch done and no way to tell which was which.
+     * The row menu already hid those actions for foreign folders; the checkbox had been left out
+     * of that rule.
      *
-     * Deseleccionar SIEMPRE se permite: si algo ya está en la selección, quitarlo no puede fallar.
+     * Deselecting is ALWAYS allowed: if something is already selected, removing it cannot fail.
      */
     fun toggleFolderSelection(folderId: Int) {
         _uiState.update { state ->
@@ -963,7 +960,7 @@ class BookmarksViewModel(
                 )
             }
             if (!state.canManageFolder(folderId)) {
-                logger.d { "Carpeta $folderId es de otro usuario y sin permiso de escritura: fuera del lote" }
+                logger.d { "Folder $folderId belongs to another user and is not writable: left out of the batch" }
                 return@update state
             }
             val newSelection = state.selectedFolders + folderId
@@ -975,23 +972,23 @@ class BookmarksViewModel(
     }
 
     /**
-     * ¿Se puede **gestionar** esta carpeta (renombrar, mover, borrar, compartir)?
+     * Can this folder be **managed** (rename, move, delete, share)?
      *
-     * Ser el dueño no es la única forma. Nextcloud comparte cada carpeta con un `canWrite` propio,
-     * y en la web una carpeta compartida **con escritura** se toca igual que una tuya. La app
-     * comparaba `folder.userId` con el nombre de la sesión y punto, así que dejaba en *sólo
-     * lectura* carpetas que el servidor sí permitía tocar. [writableSharedFolders] trae la
-     * respuesta del servidor; ver [loadSharedFolderPermissions].
+     * Being the owner is not the only way. Nextcloud shares each folder with its own `canWrite`,
+     * and on the web a shared folder **with write access** can be edited just like your own. The
+     * app used to compare `folder.userId` with the session username and nothing else, so it left
+     * folders as *read only* that the server did allow you to edit. [writableSharedFolders] holds
+     * the server's answer; see [loadSharedFolderPermissions].
      *
-     * `userId == null` es una carpeta propia que el servidor no anota. Y si la carpeta no aparece
-     * en el árbol no se bloquea: no saber de quién es no es saber que es ajena.
+     * `userId == null` is an own folder that the server doesn't annotate. And if the folder is not
+     * in the tree it is not blocked: not knowing whose it is does not mean it is someone else's.
      */
     private fun BookmarksUiState.canManageFolder(folderId: Int): Boolean {
         val folder = findFolder(folderId) ?: return true
         if (folder.userId == null || folder.userId == currentUserId) return true
-        // El permiso se concede sobre la RAÍZ del subárbol compartido, así que para una hija hay
-        // que subir. Se guarda sólo la raíz a posta: así el permiso no depende de que el árbol ya
-        // estuviera cargado cuando llegó la respuesta del servidor.
+        // The permission is granted on the ROOT of the shared subtree, so for a child we have to
+        // walk up. Only the root is stored, on purpose: that way the permission doesn't depend on
+        // the tree having been loaded when the server's answer arrived.
         var current: Folder? = folder
         val visited = mutableSetOf<Int>()
         while (current != null && visited.add(current.id)) {
@@ -1013,45 +1010,43 @@ class BookmarksViewModel(
     }
 
     /**
-     * Pregunta al servidor por cuáles de las carpetas compartidas CONMIGO puedo escribir.
+     * Asks the server which of the folders shared WITH me I can write to.
      *
-     * `GET /folder/shared` da los ids; `GET /folder/{id}/shares` da, para cada uno, la compartición
-     * en la que yo soy el participante, con su `canWrite`. El permiso se hereda hacia abajo: la
-     * compartición se hace sobre la raíz del subárbol; las hijas heredan al subir por el árbol
-     * en [canManageFolder].
+     * `GET /folder/shared` gives the ids; `GET /folder/{id}/shares` gives, for each one, the share
+     * in which I am the participant, with its `canWrite`. The permission is inherited downwards:
+     * the share is made on the root of the subtree, and children inherit it by walking up the tree
+     * in [canManageFolder].
      *
-     * Si esto falla se deja el conjunto como está: quedarse sin respuesta no es lo mismo que
-     * recibir un «no», y bloquear por no haber podido preguntar es el fallo que se está arreglando.
+     * If this fails the set is left as it is: getting no answer is not the same as getting a
+     * "no", and blocking because we couldn't ask is the failure being fixed here.
      */
     private fun loadSharedFolderPermissions() {
         val account = currentAccount ?: return
         viewModelScope.launch {
             val me = _uiState.value.currentUserId ?: return@launch
-            // Sólo los IDS. Pedir el detalle de cada carpeta era una petición en serie por carpeta
-            // (~1,4 s en el emulador): con cinco compartidas, el menú se pasaba casi diez segundos
-            // enseñando «sólo lectura» antes de corregirse. Para decidir permisos no hace falta el
-            // detalle. (Medido el 2026-08-20; era por lo que fallaba el test de `canWrite`.)
+            // Only the IDs. Asking for the detail of each folder was one serial request per folder
+            // (~1.4 s on the emulator): with five shared folders the menu spent almost ten seconds
+            // showing "read only" before correcting itself. Deciding permissions doesn't need the
+            // detail.
             val sharedIds = getBookmarksUseCase.getSharedWithMeFolderIds(account).getOrElse {
-                logger.w(it) { "No se pudieron leer las carpetas compartidas conmigo" }
+                logger.w(it) { "Could not read the folders shared with me" }
                 return@launch
             }
-            // En PARALELO a posta. Una llamada por carpeta compartida, en serie, tardaba ~1 s
-            // cada una: con cinco carpetas el menú se pasaba cinco segundos enseñando «sólo
-            // lectura» antes de corregirse. Son independientes entre sí, así que no hay razón
-            // para encadenarlas. (Medido en el emulador el 2026-08-20: era la razón por la que
-            // el test de `canWrite` fallaba aunque el arreglo estuviera bien.)
+            // In PARALLEL, on purpose. One call per shared folder, in series, took ~1 s each: with
+            // five folders the menu spent five seconds showing "read only" before correcting
+            // itself. They are independent of each other, so there is no reason to chain them.
             val writableRoots = sharedIds.map { id ->
                 async {
-                    val puedeEscribir = manageSharesUseCase.getFolderShares(account, id)
+                    val canWrite = manageSharesUseCase.getFolderShares(account, id)
                         .getOrElse { emptyList() }
                         .any { it.participant == me && it.canWrite }
-                    id.takeIf { puedeEscribir }
+                    id.takeIf { canWrite }
                 }
             }.awaitAll().filterNotNull().toSet()
 
             logger.d {
-                "Permisos de carpetas compartidas: yo=$me, compartidas conmigo=" +
-                    "$sharedIds, con escritura=$writableRoots"
+                "Shared folder permissions: me=$me, shared with me=" +
+                    "$sharedIds, writable=$writableRoots"
             }
             _uiState.update { it.copy(writableSharedFolders = writableRoots) }
         }
@@ -1062,12 +1057,12 @@ class BookmarksViewModel(
         _uiState.update { it.copy(selectedFolders = emptySet(), isFolderSelectionMode = false) }
     }
 
-    // COMMON-25: un lote informa de lo que FALLÓ, no sólo de lo que salió bien.
+    // A batch reports what FAILED, not only what went well.
     //
-    // Con `onFailure = { }` y un mensaje que sólo contaba aciertos, seleccionar cinco y que el
-    // servidor rechazara dos se anunciaba como «3 borrados» — cierto y engañoso a la vez: los otros
-    // dos seguían ahí y el usuario no tenía forma de saberlo. Pasa de verdad con contenido de otro
-    // usuario en carpetas compartidas. Mismo formato que `moveSelectedFolders`.
+    // With `onFailure = { }` and a message that only counted successes, selecting five and having
+    // the server reject two was announced as "3 deleted": true and misleading at once, since the
+    // other two were still there and the user had no way to know. It really happens with another
+    // user's content in shared folders. Same format as `moveSelectedFolders`.
     fun deleteSelectedFolders() {
         val account = currentAccount ?: return
         val selected = _uiState.value.selectedFolders.toList()
@@ -1079,7 +1074,7 @@ class BookmarksViewModel(
                     .onSuccess { successCount++ }
                     .onFailure { e ->
                         lastError = e.message
-                        logger.w(e) { "No se pudo borrar la carpeta $folderId" }
+                        logger.w(e) { "Could not delete folder $folderId" }
                     }
             }
             clearFolderSelection()
@@ -1109,7 +1104,7 @@ class BookmarksViewModel(
             loadFolderChildren(_uiState.value.selectedFolder?.id ?: -1)
             val failed = selected.size - successCount
             // Surface failures — e.g. folders inside a folder SHARED WITH you belong to the
-            // owner's tree and the server refuses to move them out (reported 2026-07-16).
+            // owner's tree and the server refuses to move them out.
             showSnackbar(
                 if (failed == 0) countOf(successCount, "folder") + " moved"
                 else "$successCount moved, $failed failed" + (lastError?.let { ": $it" } ?: "")
@@ -1307,9 +1302,9 @@ class BookmarksViewModel(
         val folders: List<Int> = when {
             folderIdOverride == null ->
                 _uiState.value.selectedFolder?.let { listOf(it.id) } ?: emptyList()
-            // Sólo -1 es la raíz («No folder»). Cualquier otro negativo es una carpeta creada sin
-            // red (id temporal): antes `< 0` la tomaba por raíz y el marcador acababa fuera de la
-            // carpeta (autopass 2026-10-07).
+            // Only -1 is the root ("No folder"). Any other negative is a folder created offline
+            // (temporary id): `< 0` used to take it for the root and the bookmark ended up outside
+            // the folder.
             folderIdOverride == ROOT_FOLDER_ID -> emptyList()
             else -> listOf(folderIdOverride)
         }
@@ -1358,11 +1353,11 @@ class BookmarksViewModel(
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true) }
 
-            // QA17-05-01: sólo viaja lo que el usuario cambió respecto a lo que el diálogo abrió.
-            // Antes se mandaba TODO, con los valores de cuando se abrió el diálogo, y lo que la web
-            // u otro dispositivo había escrito entretanto se perdía sin aviso (medido: cambiar el
-            // título borró la descripción escrita en el servidor). El PUT de Bookmarks admite campos
-            // sueltos: lo que no se manda, el servidor lo deja como está.
+            // Only what the user changed relative to what the dialog opened with is sent. It used
+            // to send EVERYTHING, with the values from when the dialog opened, and whatever the web
+            // or another device had written meanwhile was lost silently (changing the title wiped
+            // the description written on the server). The Bookmarks PUT accepts individual fields:
+            // whatever is not sent, the server leaves as it is.
             manageBookmarksUseCase.updateBookmark(
                 account = account,
                 bookmarkId = bookmark.id,
@@ -1428,26 +1423,27 @@ class BookmarksViewModel(
     }
 
     /**
-     * MUEVE un bookmark a [targetFolderId]: lo añade al destino y lo quita de sus carpetas actuales.
+     * MOVES a bookmark to [targetFolderId]: adds it to the target and removes it from its current
+     * folders.
      *
-     * COMMON-2: antes solo hacía el "añadir". En Bookmarks un marcador puede pertenecer a VARIAS
-     * carpetas, así que añadir no es mover: el bookmark se quedaba también en el origen y el usuario
-     * veía un duplicado, con el agravante de que la UI decía "Bookmark moved".
+     * It used to only do the "add". In Bookmarks a bookmark can belong to SEVERAL folders, so
+     * adding is not moving: the bookmark also stayed in the source and the user saw a duplicate,
+     * while the UI said "Bookmark moved".
      *
-     * El orden importa: primero añadir y solo después quitar. Si se quitase antes y fallara el
-     * añadido, el bookmark se quedaría sin carpeta. Si falla el quitado, acaba en las dos —
-     * molesto pero no destructivo— y se avisa.
+     * Order matters: add first and remove only afterwards. If it were removed first and the add
+     * failed, the bookmark would be left without a folder. If the removal fails, it ends up in
+     * both, which is annoying but not destructive, and the user is told.
      */
     fun moveBookmarkToFolder(bookmark: Bookmark, targetFolderId: Int) {
         val account = currentAccount ?: return
         viewModelScope.launch {
-            // F13 (QA 2026-11-13): quitar un marcador de una carpeta lo deja en la PAPELERA del
-            // servidor (medido: aparece en /bookmark/deleted aunque siga vivo en el destino), así que
-            // cada «mover» llenaba la papelera de copias. Cambiar sus carpetas de una vez con un
-            // PUT `folders` lo mueve sin entrada en la papelera. Si eso falla (p. ej. una carpeta
-            // compartida que el PUT no acepta) se sigue con añadir + quitar, como antes.
-            val movido = manageBookmarksUseCase.updateBookmark(account, bookmark.id, folders = listOf(targetFolderId))
-            if (movido.isSuccess) {
+            // Removing a bookmark from a folder puts it in the server's TRASH (it shows up in
+            // /bookmark/deleted even though it is still alive in the target), so every "move" filled
+            // the trash with copies. Changing its folders in one go with a PUT `folders` moves it
+            // without a trash entry. If that fails (e.g. a shared folder the PUT doesn't accept) we
+            // carry on with add + remove, as before.
+            val moved = manageBookmarksUseCase.updateBookmark(account, bookmark.id, folders = listOf(targetFolderId))
+            if (moved.isSuccess) {
                 loadBookmarks()
                 showSnackbar("Bookmark moved")
                 return@launch
@@ -1468,9 +1464,9 @@ class BookmarksViewModel(
     }
 
     /**
-     * Quita [bookmark] de todas sus carpetas menos [keepFolderId]. Devuelve cuántas fallaron.
-     * La raíz (-1) también cuenta: si no, mover un bookmark de raíz a una carpeta lo dejaría
-     * visible en "No folder" además de en el destino.
+     * Removes [bookmark] from all its folders except [keepFolderId]. Returns how many failed.
+     * The root (-1) counts too: otherwise moving a bookmark from the root to a folder would leave
+     * it visible in "No folder" as well as in the target.
      */
     private suspend fun removeFromOtherFolders(
         account: NextcloudAccount,
@@ -1483,7 +1479,7 @@ class BookmarksViewModel(
             manageBookmarksUseCase.removeBookmarkFromFolder(account, bookmark.id, sourceId)
                 .onFailure { e ->
                     failed++
-                    logger.w(e) { "No se pudo quitar el bookmark ${bookmark.id} de la carpeta $sourceId" }
+                    logger.w(e) { "Could not remove bookmark ${bookmark.id} from folder $sourceId" }
                 }
         }
         return failed
@@ -1608,19 +1604,20 @@ class BookmarksViewModel(
                 .onSuccess { return null }
                 .onFailure { lastError = it }
         }
-        // KNOWN GAP — purgar un bookmark que YA está en la papelera no funciona hoy.
+        // KNOWN GAP: purging a bookmark that is ALREADY in the trash does not work today.
         //
-        // `GET /bookmark/deleted` no devuelve los `folders` de un bookmark borrado, así que para
-        // cualquier cosa de la papelera el bucle de arriba solo llega a probar raíz (-1), y el
-        // servidor la rechaza porque el bookmark ya no está en raíz. Verificado en device
-        // 2026-07-27: `DELETE /folder/-1/bookmarks/8?hardDelete=true` → 400 Bad request. Ese es el
-        // motivo de que "Empty trash" purgue las carpetas y deje TODOS los bookmarks.
+        // `GET /bookmark/deleted` does not return the `folders` of a deleted bookmark, so for
+        // anything in the trash the loop above only gets to try the root (-1), and the server
+        // rejects it because the bookmark is no longer in the root. Verified on a device:
+        // `DELETE /folder/-1/bookmarks/8?hardDelete=true` gives 400 Bad request. That is why
+        // "Empty trash" purges the folders and leaves ALL the bookmarks.
         //
-        // Se probó `DELETE /bookmark/{id}` como último recurso (KtorBookmarksApi.kt:159, hoy sin
-        // llamadores): responde **200 OK pero NO purga** — tras refrescar contra el servidor el
-        // bookmark sigue en la papelera. Se revirtió a propósito: un 200 mentiroso convertiría este
-        // fallo visible en un no-op silencioso y "Empty trash" diría que ha vaciado sin hacerlo.
-        // Falta averiguar qué endpoint espera realmente la API (los docs no cubren la papelera).
+        // `DELETE /bookmark/{id}` was tried as a last resort (KtorBookmarksApi.kt:159, currently
+        // without callers): it answers **200 OK but does NOT purge**; after refreshing against the
+        // server the bookmark is still in the trash. It was reverted on purpose: a lying 200 would
+        // turn this visible failure into a silent no-op and "Empty trash" would claim to have
+        // emptied it without doing so. What is missing is finding out which endpoint the API
+        // really expects (the docs don't cover the trash).
         return lastError ?: IllegalStateException("No folder candidates to delete from")
     }
 
@@ -1641,24 +1638,23 @@ class BookmarksViewModel(
     /**
      * Empty the trash: permanently deletes every bookmark and folder in it. Irreversible.
      *
-     * Una sola llamada al servidor (`DELETE /folder/deleted`), que es exactamente lo que hace el
-     * cliente web de Nextcloud Bookmarks en su acción `EMPTY_TRASHBIN`.
+     * A single call to the server (`DELETE /folder/deleted`), which is exactly what the Nextcloud
+     * Bookmarks web client does in its `EMPTY_TRASHBIN` action.
      *
-     * O5/COMMON-1 (auditoría 2026-07-27) — por qué NO se itera en el cliente:
-     *  1. Antes esto recorría `_uiState.value.bookmarks` y `currentFolderChildren`, dos campos
-     *     sobrecargados que, según qué se hubiera cargado por última vez, podían contener
-     *     elementos VIVOS: "vaciar la papelera" llegaba a **destruir carpetas que nunca estuvieron
-     *     borradas**. Delegando en el servidor, el cliente ya no elige el objetivo y esa clase de
-     *     fallo desaparece entera.
-     *  2. Cierra el truncado histórico (P1-45): se vacía la papelera COMPLETA, no solo lo que la UI
-     *     tuviera cargado.
-     *  3. El purgado item a item de un bookmark en papelera **no funciona**: `GET /bookmark/deleted`
-     *     no devuelve sus `folders`, así que `DELETE /folder/{id}/bookmarks/{id}?hardDelete=true`
-     *     no tiene padre válido al que apuntar y el servidor responde 400 (verificado en device
-     *     2026-07-27; ver el KNOWN GAP en [tryHardDeleteBookmark]).
+     * Why it does NOT iterate on the client:
+     *  1. It used to walk `_uiState.value.bookmarks` and `currentFolderChildren`, two overloaded
+     *     fields that, depending on what had been loaded last, could contain LIVE items: "empty
+     *     trash" could end up **destroying folders that were never deleted**. By delegating to the
+     *     server, the client no longer chooses the target and that whole class of failure is gone.
+     *  2. It fixes the old truncation: the COMPLETE trash is emptied, not just what the UI had
+     *     loaded.
+     *  3. Purging a trashed bookmark item by item **does not work**: `GET /bookmark/deleted`
+     *     does not return its `folders`, so `DELETE /folder/{id}/bookmarks/{id}?hardDelete=true`
+     *     has no valid parent to point at and the server answers 400 (verified on a device; see
+     *     the KNOWN GAP in [tryHardDeleteBookmark]).
      *
-     * No pasa por [scheduleTrashRefresh]: la llamada ya ha terminado, así que el refresco es
-     * inmediato en vez de esperar al debounce.
+     * It does not go through [scheduleTrashRefresh]: the call has already finished, so the refresh
+     * is immediate instead of waiting for the debounce.
      */
     fun emptyTrash() {
         val account = currentAccount ?: return
@@ -1668,30 +1664,30 @@ class BookmarksViewModel(
             val error = manageBookmarksUseCase.emptyTrash(account)
                 .onFailure { logger.w(it) { "emptyTrash failed" } }
                 .exceptionOrNull()
-            // Refresca en ambos casos: si el servidor falló a medias, la UI debe reflejar lo que
-            // realmente quedó en la papelera, no lo que había antes de intentarlo.
+            // Refresh in both cases: if the server failed halfway, the UI must reflect what really
+            // remained in the trash, not what was there before trying.
             loadBookmarks()
             loadDeletedFolders()
             loadFolders()
 
             if (error != null) {
-                // Que termine antes la recarga: sin red falla también y su «Couldn't sync —
-                // showing saved bookmarks» llegaba DESPUÉS y tapaba este aviso (autopass 2026-10-07).
+                // Let the reload finish first: offline it fails too, and its "Couldn't sync —
+                // showing saved bookmarks" arrived AFTER and covered this message.
                 loadBookmarksJob?.join()
                 showSnackbar("Failed to empty trash: ${error.message}")
                 return@launch
             }
 
-            // NO dar por bueno el 200: verificar que la papelera quedó vacía DE VERDAD.
+            // Do NOT trust the 200: verify that the trash is REALLY empty.
             //
-            // Verificado contra un NAS real el 2026-07-27: `DELETE /folder/deleted` responde
-            // 200 OK y **no purga nada** — los items siguen ahí al releer. Lo mismo con
-            // `DELETE /bookmark/{id}` y con el propio botón "Vaciar la papelera" de la web de
-            // Nextcloud, así que es una limitación del servidor, no del cliente (el aviso de la
-            // web dice que el borrado real ocurre "después de dos meses", vía cron).
+            // Verified against a real server: `DELETE /folder/deleted` answers 200 OK and
+            // **purges nothing**; the items are still there when read again. The same happens with
+            // `DELETE /bookmark/{id}` and with the "Empty trash" button of the Nextcloud web UI
+            // itself, so it is a server limitation, not a client one (the web notice says the real
+            // deletion happens "after two months", via cron).
             //
-            // Sin esta comprobación la app diría "Trash emptied" y el usuario volvería a ver
-            // todo intacto al refrescar, que es exactamente la confusión que provoca la web.
+            // Without this check the app would say "Trash emptied" and the user would see
+            // everything intact on refresh, which is exactly the confusion the web causes.
             val leftovers = getBookmarksUseCase.getDeletedBookmarks(account).getOrNull()?.size ?: 0
             if (leftovers > 0) {
                 showSnackbar("The server kept $leftovers item(s) in the trash")
@@ -1720,28 +1716,28 @@ class BookmarksViewModel(
         if (_uiState.value.activeFilter in ROOM_SOT_FILTERS) {
             applyBookmarksFilter()
         } else {
-            // Los filtros que vienen de red (Trash, Duplicated, Broken links, Shared with you,
-            // Archived, Untagged) **sí** enseñan el buscador —comprobado en el teléfono el
-            // 2026-09-02, escribiendo dentro de *Trash*—, y hasta ahora escribir en él no hacía
-            // absolutamente nada: `applyBookmarksFilter` se auto-descarta para ellos. Un control a
-            // la vista que no responde es peor que no tenerlo. Se filtra sobre lo ya descargado.
-            _uiState.update { it.copy(bookmarks = buscarEn(marcadoresDeRed)) }
+            // The filters that come from the network (Trash, Duplicated, Broken links, Shared with
+            // you, Archived, Untagged) **do** show the search box, and until now typing in it did
+            // absolutely nothing: `applyBookmarksFilter` discards itself for them. A visible
+            // control that doesn't respond is worse than not having one. It filters what has
+            // already been downloaded.
+            _uiState.update { it.copy(bookmarks = applyLocalSearch(networkBookmarks)) }
         }
     }
 
     /**
-     * La lista que trajo el servidor para un filtro de red, sin el término de búsqueda aplicado.
+     * The list the server returned for a network filter, without the search term applied.
      *
-     * Hace falta guardarla aparte porque `uiState.bookmarks` ES la lista ya filtrada: sin el
-     * original, borrar una letra del buscador no podría devolver los que había quitado.
+     * It has to be kept apart because `uiState.bookmarks` IS the already filtered list: without
+     * the original, deleting a letter in the search box could not bring back the ones it removed.
      */
-    private var marcadoresDeRed: List<Bookmark> = emptyList()
+    private var networkBookmarks: List<Bookmark> = emptyList()
 
-    /** El mismo criterio que la búsqueda local de [applyBookmarksFilter]: título o URL. */
-    private fun buscarEn(lista: List<Bookmark>): List<Bookmark> {
+    /** The same criterion as the local search in [applyBookmarksFilter]: title or URL. */
+    private fun applyLocalSearch(items: List<Bookmark>): List<Bookmark> {
         val query = _uiState.value.searchQuery
-        if (query.isBlank()) return lista
-        return lista.filter {
+        if (query.isBlank()) return items
+        return items.filter {
             it.title.contains(query, ignoreCase = true) || it.url.contains(query, ignoreCase = true)
         }
     }
@@ -1760,15 +1756,15 @@ class BookmarksViewModel(
     }
 
     /**
-     * Entrar en UNA etiqueta desde la barra lateral: **sustituye** la selección, no la acumula.
+     * Enters ONE tag from the sidebar: it **replaces** the selection, it does not accumulate it.
      *
-     * La fila de la barra lateral llamaba a [toggleTag] y navegaba, y como `toggleTag` es un toggle
-     * sobre un `Set` que nadie limpia, entrar en cuatro etiquetas seguidas dejaba las cuatro
-     * encendidas y filtrando a la vez (reportado con captura el 2026-08-10). Los **chips** de
-     * dentro de la lista sí son multi-selección de verdad y siguen usando [toggleTag].
+     * The sidebar row used to call [toggleTag] and navigate, and since `toggleTag` is a toggle
+     * over a `Set` that nobody clears, entering four tags in a row left all four on and
+     * filtering at once. The **chips** inside the list really are multi-select and still use
+     * [toggleTag].
      *
-     * Limpia el contexto de carpeta por el mismo motivo que [selectFilter]: al entrar por una
-     * etiqueta no se está dentro de ninguna carpeta.
+     * It clears the folder context for the same reason as [selectFilter]: entering through a tag
+     * means you are not inside any folder.
      */
     fun selectTag(tag: String) {
         _uiState.update {
@@ -1776,16 +1772,16 @@ class BookmarksViewModel(
                 selectedTags = setOf(tag),
                 selectedFolder = null,
                 folderStack = emptyList(),
-                // QA17-06-05: la selección múltiple es de la vista que se deja atrás. Sin limpiarla,
-                // la barra seguía contando marcadores que ya no se ven —y mover o borrar en lote
-                // actuaba sobre ellos— (medido en tablet, donde la barra lateral y la lista conviven).
+                // Multi-selection belongs to the view being left behind. Without clearing it,
+                // the bar kept counting bookmarks that are no longer visible, and a bulk move or
+                // delete would act on them (seen on tablet, where sidebar and list coexist).
                 selectedBookmarks = emptySet(),
                 isBulkMode = false,
-                // Vuelta a ALL, igual que [navigateToFolder]. Sin esto, tocar una etiqueta estando
-                // en «Trash» o «Archived» dejaba el filtro puesto y la etiqueta se aplicaba ENCIMA:
-                // salían los borrados de esa etiqueta, y en iOS ni se veía qué pasaba porque los
-                // chips sólo se pintan con el filtro en ALL. Un filtro invisible es peor que uno
-                // molesto.
+                // Back to ALL, like [navigateToFolder]. Without this, tapping a tag while in
+                // "Trash" or "Archived" left the filter on and the tag was applied ON TOP of it:
+                // the deleted items of that tag showed up, and on iOS you couldn't even see what
+                // was happening because the chips are only drawn with the filter on ALL. An
+                // invisible filter is worse than an annoying one.
                 activeFilter = BookmarkFilter.ALL,
                 folderEntryFilter = null,
                 searchQuery = ""
@@ -1803,9 +1799,9 @@ class BookmarksViewModel(
                 folderEntryFilter = null,
                 selectedTags = emptySet(),
                 searchQuery = "",
-                // QA17-06-05: la selección múltiple es de la vista que se deja atrás. Sin limpiarla,
-                // la barra seguía contando marcadores que ya no se ven —y mover o borrar en lote
-                // actuaba sobre ellos— (medido en tablet, donde la barra lateral y la lista conviven).
+                // Multi-selection belongs to the view being left behind. Without clearing it,
+                // the bar kept counting bookmarks that are no longer visible, and a bulk move or
+                // delete would act on them (seen on tablet, where sidebar and list coexist).
                 selectedBookmarks = emptySet(),
                 isBulkMode = false,
                 // Clear lists to avoid showing the previous filter's items mid-transition.
@@ -1908,7 +1904,7 @@ class BookmarksViewModel(
         val selected = _uiState.value.selectedBookmarks.toList()
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true) }
-            // COMMON-25: ver la nota en `deleteSelectedFolders`.
+            // See the note in `deleteSelectedFolders`.
             var successCount = 0
             var lastError: String? = null
             selected.forEach { bookmarkId ->
@@ -1916,7 +1912,7 @@ class BookmarksViewModel(
                     onSuccess = { successCount++ },
                     onFailure = { e ->
                         lastError = e.message
-                        logger.w(e) { "No se pudo borrar el bookmark $bookmarkId" }
+                        logger.w(e) { "Could not delete bookmark $bookmarkId" }
                     }
                 )
             }
@@ -1930,12 +1926,12 @@ class BookmarksViewModel(
         }
     }
 
-    /** Versión masiva de [moveBookmarkToFolder]. Mismas reglas: añadir primero, quitar después. */
+    /** Bulk version of [moveBookmarkToFolder]. Same rules: add first, remove afterwards. */
     fun moveSelectedToFolder(targetFolderId: Int) {
         val account = currentAccount ?: return
         val selected = _uiState.value.selectedBookmarks.toList()
-        // Se necesita el bookmark completo, no solo el id: sus `folders` son el origen del que hay
-        // que sacarlo. Los que no estén en el estado se omiten en vez de moverse a medias.
+        // The full bookmark is needed, not just the id: its `folders` are the source it has to be
+        // taken out of. Those not in the state are skipped instead of being half moved.
         val byId = _uiState.value.bookmarks.associateBy { it.id }
         viewModelScope.launch {
             var moved = 0
@@ -1952,12 +1948,12 @@ class BookmarksViewModel(
                         moved++
                         leftBehind += removeFromOtherFolders(account, bookmark, targetFolderId)
                     },
-                    // COMMON-2: antes esto era `onFailure = { }` y el mensaje decía siempre
-                    // "N bookmarks moved" contando solo los éxitos, así que un fallo total se
-                    // anunciaba como "0 bookmarks moved" y pasaba por normal.
+                    // This used to be `onFailure = { }` and the message always said
+                    // "N bookmarks moved" counting only the successes, so a total failure was
+                    // announced as "0 bookmarks moved" and passed as normal.
                     onFailure = { e ->
                         failed++
-                        logger.w(e) { "No se pudo mover el bookmark $bookmarkId" }
+                        logger.w(e) { "Could not move bookmark $bookmarkId" }
                     }
                 )
             }
@@ -1977,7 +1973,7 @@ class BookmarksViewModel(
         val account = currentAccount ?: return
         val selected = _uiState.value.selectedBookmarks.toList()
         viewModelScope.launch {
-            // COMMON-25: ver la nota en `deleteSelectedFolders`.
+            // See the note in `deleteSelectedFolders`.
             var successCount = 0
             var lastError: String? = null
             selected.forEach { bookmarkId ->
@@ -1985,7 +1981,7 @@ class BookmarksViewModel(
                     onSuccess = { successCount++ },
                     onFailure = { e ->
                         lastError = e.message
-                        logger.w(e) { "No se pudieron añadir las etiquetas al bookmark $bookmarkId" }
+                        logger.w(e) { "Could not add the tags to bookmark $bookmarkId" }
                     }
                 )
             }
@@ -2016,13 +2012,13 @@ class BookmarksViewModel(
 
     companion object {
         /**
-         * COMMON-27: cuántos se enseñan en los filtros que calcula el servidor (Archived,
-         * Duplicated, Broken links). No se pueden paginar como la lista principal, así que hay un
-         * tope — pero cuando se alcanza, se dice.
+         * How many are shown in the filters the server computes (Archived, Duplicated, Broken
+         * links). They can't be paginated like the main list, so there is a cap, but when it is
+         * reached, the user is told.
          */
         private const val SERVER_FILTER_LIMIT = 100
 
-        /** La carpeta raíz de Bookmarks («No folder»). Los ids temporales son otros negativos. */
+        /** The Bookmarks root folder ("No folder"). Temporary ids are other negative numbers. */
         private const val ROOT_FOLDER_ID = -1
 
         /**

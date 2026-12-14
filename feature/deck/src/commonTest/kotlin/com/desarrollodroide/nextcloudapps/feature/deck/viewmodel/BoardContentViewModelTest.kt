@@ -107,26 +107,26 @@ class BoardContentViewModelTest {
         }
     }
 
-    // MARK: - Buscador dentro del tablero
+    // MARK: - Search inside the board
 
-    /** Siembra un tablero con dos columnas y arranca el ViewModel ya cargado. */
+    /** Seeds a board with two columns and starts the ViewModel already loaded. */
     private fun givenBoardWithStacks(): BoardContentViewModel {
         val account = testAccount()
         authRepo.currentSession = account
         authRepo.setSessionState(account)
-        boardRepo.boardById = testBoard(id = 1, title = "Tablero")
+        boardRepo.boardById = testBoard(id = 1, title = "Board")
         stackRepo.stacksFlow.value = listOf(
             testStack(
-                id = 10, title = "Por hacer", boardId = 1,
+                id = 10, title = "To do", boardId = 1,
                 cards = listOf(
-                    testCard(id = 1, title = "Comprar pan", stackId = 10),
-                    testCard(id = 2, title = "Llamar al fontanero", stackId = 10)
+                    testCard(id = 1, title = "Buy bread", stackId = 10),
+                    testCard(id = 2, title = "Call the plumber", stackId = 10)
                 )
             ),
             testStack(
-                id = 11, title = "Facturas", boardId = 1, order = 1,
+                id = 11, title = "Invoices", boardId = 1, order = 1,
                 cards = listOf(
-                    testCard(id = 3, title = "Revisar algo", description = "incluye el pan de molde", stackId = 11)
+                    testCard(id = 3, title = "Check something", description = "includes the sliced bread", stackId = 11)
                 )
             )
         )
@@ -134,10 +134,10 @@ class BoardContentViewModelTest {
     }
 
     @Test
-    fun `reordenar columnas con el buscador puesto NO manda un orden a medias`() = runTest {
-        // QA-A5-11: el tablero enseña un subconjunto cuando hay búsqueda, y reordenar ese
-        // subconjunto numerándolo 0..n-1 dejaba a las columnas escondidas con sus números viejos:
-        // el orden que llegaba al servidor no era ni el de antes ni el que el usuario había dejado.
+    fun `reordering columns with the search active does NOT send a half-computed order`() = runTest {
+        // With a search active the board shows a subset, and reordering that subset by numbering
+        // it 0..n-1 left the hidden columns with their old numbers: the order that reached the
+        // server was neither the previous one nor the one the user had set.
         val viewModel = givenBoardWithStacks()
 
         runWithSubscription(viewModel) {
@@ -146,14 +146,14 @@ class BoardContentViewModelTest {
 
             viewModel.reorderStacks(soloUna)
 
-            assertTrue(stackRepo.updateStackCalls.isEmpty(), "no se manda un orden calculado a medias")
+            assertTrue(stackRepo.updateStackCalls.isEmpty(), "a half-computed order is not sent")
             assertEquals("Clear the search to reorder lists", viewModel.uiState.value.error)
         }
     }
 
     @Test
-    fun `reordenar el tablero entero sí se manda`() = runTest {
-        // La pareja negativa: el guard no puede cargarse el reordenado normal.
+    fun `reordering the whole board does get sent`() = runTest {
+        // The negative pair: the guard must not break the normal reorder.
         val viewModel = givenBoardWithStacks()
 
         runWithSubscription(viewModel) {
@@ -165,16 +165,16 @@ class BoardContentViewModelTest {
             assertEquals(
                 listOf<Pair<Int, Int?>>(11 to 0, 10 to 1),
                 stackRepo.updateStackCalls.toList(),
-                "cada columna con su posición nueva"
+                "each column with its new position"
             )
         }
     }
 
     @Test
-    fun `reordenar columnas escribe el orden entero en local antes de subirlo`() = runTest {
-        // Tablet, 2026-10-08: al soltar una columna volvía un instante a su sitio y luego saltaba
-        // al bueno. Cada PUT guardaba su respuesta por separado y la pantalla pasaba por órdenes
-        // intermedios. El orden nuevo tiene que estar en local, entero, antes del primer PUT.
+    fun `reordering columns writes the whole order locally before uploading`() = runTest {
+        // On tablet, dropping a column made it briefly return to its old place and then jump to
+        // the right one. Each PUT saved its response separately and the screen went through
+        // intermediate orders. The new order must be in local storage, whole, before the first PUT.
         val viewModel = givenBoardWithStacks()
 
         runWithSubscription(viewModel) {
@@ -184,19 +184,19 @@ class BoardContentViewModelTest {
             viewModel.reorderStacks(alReves)
 
             assertEquals(listOf(1 to alReves.map { it.id }), stackRepo.applyLocalOrderCalls.toList())
-            assertEquals(0, stackRepo.updateCallsWhenLocalOrderApplied, "el orden local va ANTES de los PUT")
+            assertEquals(0, stackRepo.updateCallsWhenLocalOrderApplied, "the local order goes BEFORE the PUTs")
         }
     }
 
     @Test
-    fun `reordenar deja todas las columnas numeradas 0 a n-1 aunque el servidor tuviera empates`() = runTest {
-        // Tableros reales con `order` repetidos o con huecos (0, 0, 999): sólo se subían las
-        // columnas que cambiaban de posición y las demás se quedaban con su número viejo, que
-        // podía empatar con el de la que acababa de llegar. Se sube toda la que no coincida.
+    fun `reordering numbers all columns 0 to n-1 even if the server had ties`() = runTest {
+        // Real boards have repeated or gapped `order` values (0, 0, 999): only the columns that
+        // changed position used to be uploaded and the others kept their old number, which could
+        // tie with the one that had just arrived. Every column that does not match is uploaded.
         val account = testAccount()
         authRepo.currentSession = account
         authRepo.setSessionState(account)
-        boardRepo.boardById = testBoard(id = 1, title = "Tablero")
+        boardRepo.boardById = testBoard(id = 1, title = "Board")
         stackRepo.stacksFlow.value = listOf(
             testStack(id = 10, title = "A", boardId = 1, order = 0),
             testStack(id = 11, title = "B", boardId = 1, order = 0),
@@ -207,23 +207,23 @@ class BoardContentViewModelTest {
         runWithSubscription(viewModel) {
             viewModel.loadBoard(1)
             val stacks = viewModel.uiState.value.allStacks
-            val nuevo = listOf(stacks.first { it.id == 11 }, stacks.first { it.id == 10 }, stacks.first { it.id == 12 })
+            val reordered = listOf(stacks.first { it.id == 11 }, stacks.first { it.id == 10 }, stacks.first { it.id == 12 })
 
-            viewModel.reorderStacks(nuevo)
+            viewModel.reorderStacks(reordered)
 
             assertEquals(
                 setOf<Pair<Int, Int?>>(10 to 1, 12 to 2),
                 stackRepo.updateStackCalls.toSet(),
-                "B ya tenía 0; A pasa a 1 y C, que estaba en 999, a 2"
+                "B already had 0; A becomes 1 and C, which was at 999, becomes 2"
             )
         }
     }
 
     @Test
-    fun `COMMON-20 reordenar columnas sin permiso de manage avisa`() = runTest {
-        // Autopass 2026-10-07: en el NAS, la cuenta sin `manage` recibe 403 «Permission denied» al
-        // mover una columna. En el emulador no se puede sintetizar el arrastre de la hoja «Reorder
-        // lists», así que el aviso se prueba aquí con el 403 que da el servidor de verdad.
+    fun `reordering columns without manage permission warns`() = runTest {
+        // On the server, an account without `manage` gets 403 "Permission denied" when moving a
+        // column. The drag in the "Reorder lists" sheet cannot be synthesized in an emulator, so
+        // the warning is tested here with the 403 the real server returns.
         val viewModel = givenBoardWithStacks()
         stackRepo.updateStackResult = Result.failure(
             com.desarrollodroide.nextcloudapps.model.HttpException(403, "Permission denied")
@@ -235,57 +235,57 @@ class BoardContentViewModelTest {
 
             assertTrue(
                 viewModel.uiState.value.error?.startsWith("2 list(s) couldn't be reordered") == true,
-                "sin aviso: ${viewModel.uiState.value.error}"
+                "no warning: ${viewModel.uiState.value.error}"
             )
         }
     }
 
     @Test
-    fun `buscar deja solo las tarjetas que coinciden`() = runTest {
+    fun `search keeps only the matching cards`() = runTest {
         val viewModel = givenBoardWithStacks()
 
         runWithSubscription(viewModel) {
             viewModel.loadBoard(1)
-            viewModel.updateBoardSearchQuery("pan")
+            viewModel.updateBoardSearchQuery("bread")
 
             val stacks = viewModel.uiState.value.stacks
-            // "Comprar pan" por título y "Revisar algo" por descripción; "Llamar al fontanero" no.
+            // "Buy bread" by title and "Check something" by description; "Call the plumber" does not match.
             assertEquals(listOf(1, 3), stacks.flatMap { it.cards }.map { it.id }.sorted())
         }
     }
 
     @Test
-    fun `si coincide el titulo de la columna se enseña entera`() = runTest {
+    fun `if the column title matches the whole column is shown`() = runTest {
         val viewModel = givenBoardWithStacks()
 
         runWithSubscription(viewModel) {
             viewModel.loadBoard(1)
-            viewModel.updateBoardSearchQuery("factura")
+            viewModel.updateBoardSearchQuery("invoice")
 
             val stacks = viewModel.uiState.value.stacks
             assertEquals(1, stacks.size)
-            assertEquals("Facturas", stacks[0].title)
-            // Has encontrado la lista: no tiene sentido esconderle las tarjetas.
+            assertEquals("Invoices", stacks[0].title)
+            // You found the list: hiding its cards would make no sense.
             assertEquals(1, stacks[0].cards.size)
         }
     }
 
     @Test
-    fun `una columna sin coincidencias desaparece`() = runTest {
+    fun `a column without matches disappears`() = runTest {
         val viewModel = givenBoardWithStacks()
 
         runWithSubscription(viewModel) {
             viewModel.loadBoard(1)
-            viewModel.updateBoardSearchQuery("fontanero")
+            viewModel.updateBoardSearchQuery("plumber")
 
             val stacks = viewModel.uiState.value.stacks
-            assertEquals(listOf("Por hacer"), stacks.map { it.title })
+            assertEquals(listOf("To do"), stacks.map { it.title })
         }
     }
 
     @Test
-    fun `sin texto no se filtra nada`() = runTest {
-        // La pareja: el estado normal del tablero no puede cambiar por existir el buscador.
+    fun `with no text nothing is filtered`() = runTest {
+        // The pair: the normal state of the board must not change just because the search exists.
         val viewModel = givenBoardWithStacks()
 
         runWithSubscription(viewModel) {
@@ -300,12 +300,12 @@ class BoardContentViewModelTest {
     }
 
     @Test
-    fun `limpiar filtros tambien limpia la busqueda`() = runTest {
+    fun `clearing filters also clears the search`() = runTest {
         val viewModel = givenBoardWithStacks()
 
         runWithSubscription(viewModel) {
             viewModel.loadBoard(1)
-            viewModel.updateBoardSearchQuery("pan")
+            viewModel.updateBoardSearchQuery("bread")
             assertEquals(2, viewModel.uiState.value.stacks.sumOf { it.cards.size })
 
             viewModel.clearAllFilters()
@@ -326,38 +326,38 @@ class BoardContentViewModelTest {
         }
     }
 
-    // MARK: - Título de la tarjeta (F5, QA 2026-11-13)
+    // MARK: - Card title
 
     @Test
-    fun `un salto de linea en el titulo no llega al servidor`() = runTest {
+    fun `a line break in the title does not reach the server`() = runTest {
         val viewModel = givenBoardWithStacks()
         runWithSubscription(viewModel) {
             viewModel.loadBoard(1)
-            viewModel.updateCardTitle(testCard(id = 1, title = "Comprar pan", stackId = 10), "Comprar pan y leche\n")
+            viewModel.updateCardTitle(testCard(id = 1, title = "Buy bread", stackId = 10), "Buy bread and milk\n")
         }
         advanceUntilIdle()
 
-        val enviado = cardRepo.updateCardRequests.single().title
-        assertEquals(Patch.Set("Comprar pan y leche"), enviado)
+        val sent = cardRepo.updateCardRequests.single().title
+        assertEquals(Patch.Set("Buy bread and milk"), sent)
     }
 
     @Test
-    fun `un titulo normal se manda tal cual`() = runTest {
-        // La pareja: el saneado no puede tocar un título sin saltos.
+    fun `a normal title is sent as is`() = runTest {
+        // The pair: the sanitizing must not touch a title without line breaks.
         val viewModel = givenBoardWithStacks()
         runWithSubscription(viewModel) {
             viewModel.loadBoard(1)
-            viewModel.updateCardTitle(testCard(id = 1, title = "Comprar pan", stackId = 10), "Comprar  pan y leche")
+            viewModel.updateCardTitle(testCard(id = 1, title = "Buy bread", stackId = 10), "Buy  bread and milk")
         }
         advanceUntilIdle()
 
-        assertEquals(Patch.Set("Comprar  pan y leche"), cardRepo.updateCardRequests.single().title)
+        assertEquals(Patch.Set("Buy  bread and milk"), cardRepo.updateCardRequests.single().title)
     }
 
-    // MARK: - Archivadas (F32, QA 2026-11-13)
+    // MARK: - Archived cards
 
     @Test
-    fun `si no se pueden traer las archivadas se dice`() = runTest {
+    fun `if the archived cards cannot be fetched it says so`() = runTest {
         val viewModel = givenBoardWithStacks()
         stackRepo.fetchArchivedCardsResult = Result.failure(Exception("offline"))
         runWithSubscription(viewModel) {
@@ -368,7 +368,7 @@ class BoardContentViewModelTest {
     }
 
     @Test
-    fun `si llegan las archivadas no hay aviso`() = runTest {
+    fun `if the archived cards arrive there is no warning`() = runTest {
         val viewModel = givenBoardWithStacks()
         runWithSubscription(viewModel) {
             viewModel.loadBoard(1)
@@ -424,54 +424,54 @@ class BoardContentViewModelTest {
         }
     }
 
-    // MARK: - Cambiar de tablero sin pasar por «Board not found»
+    // MARK: - Switching boards without going through "Board not found"
 
     /**
-     * Lo que `BoardWorkspaceContent` pinta como «Board not found»: ni cargando, ni tablero, y la
-     * carga ya dada por terminada. Si esa rama cambia, esto tiene que cambiar con ella.
+     * What `BoardWorkspaceContent` draws as "Board not found": not loading, no board, and the
+     * load already finished. If that branch changes, this has to change with it.
      */
-    private fun BoardUiState.pintaBoardNotFound() = !isLoading && board == null && initialLoadComplete
+    private fun BoardUiState.showsBoardNotFound() = !isLoading && board == null && initialLoadComplete
 
-    /** Carga el tablero 1 (con tarjetas) y deja apuntado cada estado que emita el ViewModel. */
+    /** Loads board 1 (with cards) and records every state the ViewModel emits. */
     private fun TestScope.givenBoardLoadedAndRecording(): Pair<BoardContentViewModel, MutableList<BoardUiState>> {
-        Dispatchers.setMain(MainInmediatoDePrueba(testScheduler))
+        Dispatchers.setMain(TestMainImmediate(testScheduler))
         val viewModel = givenBoardWithStacks()
-        val vistos = mutableListOf<BoardUiState>()
+        val seen = mutableListOf<BoardUiState>()
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
-            viewModel.uiState.collect { vistos += it }
+            viewModel.uiState.collect { seen += it }
         }
         viewModel.loadBoard(1)
         advanceUntilIdle()
-        assertEquals(1, viewModel.uiState.value.board?.id, "precondición: el tablero 1 está cargado")
-        vistos.clear()
-        return viewModel to vistos
+        assertEquals(1, viewModel.uiState.value.board?.id, "precondition: board 1 is loaded")
+        seen.clear()
+        return viewModel to seen
     }
 
     @Test
-    fun `cambiar de tablero nunca pasa por Board not found`() = runTest {
-        // Tablet, vídeo de promoción (2026-11-19): al tocar otro tablero, el panel de la derecha
-        // enseñaba «Board not found» un fotograma, luego el spinner, luego el tablero.
-        // `loadBoard` pone `initialLoadComplete = false` y `board = null`, pero el primero llegaba
-        // a `uiState` un salto más tarde (por `loadingState`): durante ese salto se veía el
-        // tablero ya a null con el `initialLoadComplete = true` del tablero anterior.
-        val (viewModel, vistos) = givenBoardLoadedAndRecording()
-        boardRepo.boardById = testBoard(id = 2, title = "Otro tablero")
+    fun `switching boards never goes through Board not found`() = runTest {
+        // On tablet, tapping another board made the right-hand panel show "Board not found" for
+        // one frame, then the spinner, then the board. `loadBoard` sets `initialLoadComplete =
+        // false` and `board = null`, but the former reached `uiState` one hop later (through
+        // `loadingState`): during that hop the board was already null with the previous board's
+        // `initialLoadComplete = true`.
+        val (viewModel, seen) = givenBoardLoadedAndRecording()
+        boardRepo.boardById = testBoard(id = 2, title = "Another board")
 
         viewModel.loadBoard(2)
         advanceUntilIdle()
 
-        assertEquals(2, viewModel.uiState.value.board?.id, "acaba en el tablero nuevo")
-        val rotos = vistos.filter { it.pintaBoardNotFound() }
+        assertEquals(2, viewModel.uiState.value.board?.id, "it ends on the new board")
+        val broken = seen.filter { it.showsBoardNotFound() }
         assertTrue(
-            rotos.isEmpty(),
-            "ningún estado intermedio puede pintar «Board not found»; vistos: " +
-                vistos.map { "board=${it.board?.id} initial=${it.initialLoadComplete} loading=${it.isLoading}" }
+            broken.isEmpty(),
+            "no intermediate state may draw \"Board not found\"; seen: " +
+                seen.map { "board=${it.board?.id} initial=${it.initialLoadComplete} loading=${it.isLoading}" }
         )
     }
 
     @Test
-    fun `un tablero que no existe sigue acabando en Board not found`() = runTest {
-        // La pareja negativa: el arreglo no puede esconder el caso de verdad.
+    fun `a board that does not exist still ends on Board not found`() = runTest {
+        // The negative pair: the fix must not hide the real case.
         val (viewModel, _) = givenBoardLoadedAndRecording()
         boardRepo.boardById = null
         stackRepo.getStacksResult = Result.failure(Exception("404"))
@@ -479,7 +479,7 @@ class BoardContentViewModelTest {
         viewModel.loadBoard(99)
         advanceUntilIdle()
 
-        assertTrue(viewModel.uiState.value.pintaBoardNotFound(), "sin tablero, la carga terminada dice «not found»")
+        assertTrue(viewModel.uiState.value.showsBoardNotFound(), "with no board, a finished load says \"not found\"")
     }
 
     // MARK: - Filters
@@ -722,19 +722,19 @@ class BoardContentViewModelTest {
 }
 
 /**
- * Hace lo mismo que `Dispatchers.Main.immediate` en el hilo principal: lo que se reanuda desde ese
- * hilo corre en el sitio, y lo que sí se despacha va a la cola, como un `Handler.post`.
+ * Does the same as `Dispatchers.Main.immediate` on the main thread: whatever resumes from that
+ * thread runs in place, and whatever is dispatched goes to the queue, like a `Handler.post`.
  *
- * Hace falta para ver el «Board not found» de un fotograma. `combine` hace `yield()` después de
- * cada valor, y con `Main.immediate` ese `yield()` se va al Handler: el `combine` anidado
- * (`loadingState`) se queda atrás mientras `_board` llega directo. Con `UnconfinedTestDispatcher`
- * el `yield()` no cede, todo se propaga entero antes de la siguiente escritura y el estado a medias
- * no se ve nunca — el test pasaría con el fallo dentro.
+ * It is needed to see the one-frame "Board not found". `combine` calls `yield()` after every
+ * value, and with `Main.immediate` that `yield()` goes to the Handler: the nested `combine`
+ * (`loadingState`) lags behind while `_board` arrives directly. With `UnconfinedTestDispatcher`
+ * the `yield()` does not suspend, everything propagates whole before the next write and the
+ * half-way state is never seen, so the test would pass with the bug inside.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
-private class MainInmediatoDePrueba(scheduler: TestCoroutineScheduler) : MainCoroutineDispatcher() {
-    private val cola = StandardTestDispatcher(scheduler)
+private class TestMainImmediate(scheduler: TestCoroutineScheduler) : MainCoroutineDispatcher() {
+    private val queue = StandardTestDispatcher(scheduler)
     override val immediate: MainCoroutineDispatcher get() = this
     override fun isDispatchNeeded(context: CoroutineContext): Boolean = false
-    override fun dispatch(context: CoroutineContext, block: Runnable) = cola.dispatch(context, block)
+    override fun dispatch(context: CoroutineContext, block: Runnable) = queue.dispatch(context, block)
 }

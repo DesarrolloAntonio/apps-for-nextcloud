@@ -9,26 +9,26 @@ import java.util.Properties
  * (composeApp/build.gradle.kts) writes into the TEST APK from `e2e.properties`. An instrumentation
  * argument with the same key (lowercase) still wins — that is how the LAN URL is overridden.
  *
- * ## Las tres cuentas
+ * ## The three accounts
  *
- * La app es de **una sola sesión** (`AuthRepositoryImpl` guarda una `NextcloudAccount` bajo
- * `nextcloud_session_secure`, sin lista ni selector), así que dueño y destinatario de una carpeta
- * compartida **no caben en el mismo device**. Los tests de shares emparejan devices: la cuenta [A]
- * en uno y la [B] en otro.
+ * The app is **single-session** (`AuthRepositoryImpl` stores one `NextcloudAccount` under
+ * `nextcloud_session_secure`, with no list or picker), so the owner and the recipient of a shared
+ * folder **cannot be on the same device**. The sharing tests pair devices: account [A] on one and
+ * [B] on the other.
  *
- *  - [A] — dueña. Crea las carpetas y las comparte. Es la de siempre; los tests que no van de
- *    compartir usan sólo ésta.
- *  - [B] — destinataria. Tiene que ver en «Shared with you» lo que A le comparta.
- *  - [C] — ajena. **No** se le comparte nada: es el control negativo. Sin ella, «B ve la carpeta»
- *    pasaría exactamente igual con un bug que se la enseñara a todo el mundo.
+ *  - [A]: the owner. Creates the folders and shares them. It is the usual one; tests that are not
+ *    about sharing only use this one.
+ *  - [B]: the recipient. Must see in «Shared with you» whatever A shares with it.
+ *  - [C]: an outsider. Nothing is shared with it: it is the negative control. Without it, «B sees
+ *    the folder» would pass just the same with a bug that showed it to everybody.
  *
- * [B] y [C] son opcionales. Si faltan en `e2e.properties`, [hasSharingAccounts] es `false` y los
- * tests de compartir deben saltarse (`Assume.assumeTrue(...)`) en vez de fallar, para que el resto
- * de la suite siga corriendo en una máquina con una sola cuenta configurada.
+ * [B] and [C] are optional. If they are missing from `e2e.properties`, [hasSharingAccounts] is
+ * `false` and the sharing tests must skip (`Assume.assumeTrue(...)`) instead of failing, so the
+ * rest of the suite keeps running on a machine with a single configured account.
  */
 object E2ETestConfig {
 
-    /** Una cuenta de test. La contraseña es siempre un **app-password**, nunca la de la cuenta. */
+    /** A test account. The password is always an **app password**, never the account's own. */
     data class Account(
         val username: String,
         val appPassword: String
@@ -36,17 +36,18 @@ object E2ETestConfig {
         val isConfigured: Boolean get() = username.isNotBlank() && appPassword.isNotBlank()
 
         /**
-         * El mismo id que escribe un login real (`AuthRepositoryImpl`: hash de `servidor_usuario`).
-         * Antes era `usuario@servidor`, que ningún usuario tiene (qa-campaign R11). Room no lo usa —
-         * deriva su propia clave `usuario@servidor` —, pero la sesión debe ser la de un usuario real.
+         * The same id a real login writes (`AuthRepositoryImpl`: hash of `server_user`). Room does
+         * not use it (it derives its own `user@server` key), but the session must look like that of
+         * a real user.
          */
         fun accountId(serverUrl: String): String = "${serverUrl}_$username".hashCode().toString()
 
         /**
-         * JSON de `NextcloudAccount` para inyectar en el almacén seguro, campo a campo como el de un
-         * login real: `displayName` = usuario (así lo devuelve el servidor para las cuentas de test),
-         * `avatarUrl` con la misma forma, `isActive` sin escribir (un login real lo deja en `false`).
-         * Diferencia que queda: el login real guarda también `email`; ninguna pantalla lo pinta.
+         * `NextcloudAccount` JSON to inject into the secure store, field by field like a real login:
+         * `displayName` = username (that is what the server returns for the test accounts),
+         * `avatarUrl` with the same shape, `isActive` left unwritten (a real login leaves it
+         * `false`). The one remaining difference: a real login also stores `email`; no screen
+         * draws it.
          */
         fun toAccountJson(serverUrl: String): String = """
             {
@@ -62,45 +63,45 @@ object E2ETestConfig {
 
     val serverUrl: String by lazy { getArgument("e2e_server_url") }
 
-    /** Cuenta **A** — dueña. La de siempre. */
+    /** Account **A**: the owner. The usual one. */
     val accountA: Account by lazy {
         Account(getArgument("e2e_username"), getArgument("e2e_app_password"))
     }
 
-    /** Cuenta **B** — destinataria de los shares. */
+    /** Account **B**: the recipient of the shares. */
     val accountB: Account by lazy {
         Account(getArgument("e2e_b_username"), getArgument("e2e_b_app_password"))
     }
 
-    /** Cuenta **C** — control negativo: no se le comparte nada. */
+    /** Account **C**: negative control, nothing is shared with it. */
     val accountC: Account by lazy {
         Account(getArgument("e2e_c_username"), getArgument("e2e_c_app_password"))
     }
 
-    // Alias de compatibilidad: las suites existentes (Deck, BookmarksTrash) usan estos.
+    // Compatibility aliases: the existing suites (Deck, BookmarksTrash) use these.
     val username: String get() = accountA.username
     val appPassword: String get() = accountA.appPassword
 
     val isConfigured: Boolean by lazy { serverUrl.isNotBlank() && accountA.isConfigured }
 
     /**
-     * `true` cuando hay al menos dueña + destinataria, que es el mínimo para probar compartir.
-     * Sin [accountC] se pueden hacer los positivos, pero **los negativos quedan sin cubrir** y hay
-     * que anotarlo en el log — no darlos por buenos.
+     * `true` when there are at least an owner and a recipient, the minimum to test sharing.
+     * Without [accountC] the positive tests can run, but **the negative ones stay uncovered** and
+     * that must be noted in the log, not taken as passed.
      */
     val hasSharingAccounts: Boolean by lazy {
         isConfigured && accountB.isConfigured
     }
 
-    /** `true` cuando además hay control negativo. */
+    /** `true` when there is also a negative control. */
     val hasNegativeControlAccount: Boolean by lazy {
         hasSharingAccounts && accountC.isConfigured
     }
 
     /**
-     * El argumento del runner si viene; si no, el asset generado (`e2e_username` → `E2E_USERNAME`).
-     * Las credenciales ya no viajan como argumentos: llegarían al device como `am instrument -e`,
-     * legibles en la línea de órdenes.
+     * The runner argument if present; otherwise the generated asset (`e2e_username` → `E2E_USERNAME`).
+     * Credentials no longer travel as arguments: they would reach the device as `am instrument -e`,
+     * readable on the command line.
      */
     private fun getArgument(key: String): String =
         InstrumentationRegistry.getArguments().getString(key)?.takeIf { it.isNotBlank() }
@@ -108,7 +109,7 @@ object E2ETestConfig {
 
     private const val CREDENTIALS_ASSET = "e2e_credentials.properties"
 
-    /** Vacío si el APK de test se construyó sin `e2e.properties`: entonces [isConfigured] es `false`. */
+    /** Empty if the test APK was built without `e2e.properties`: then [isConfigured] is `false`. */
     private val generated: Properties by lazy {
         Properties().apply {
             runCatching {
@@ -119,7 +120,7 @@ object E2ETestConfig {
 
     /**
      * Generates the JSON representation of a NextcloudAccount for injection.
-     * Por defecto la cuenta A, que es lo que asumían las suites anteriores.
+     * Defaults to account A, which is what the earlier suites assumed.
      */
     fun generateAccountJson(account: Account = accountA): String = account.toAccountJson(serverUrl)
 }

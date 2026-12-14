@@ -47,8 +47,8 @@ struct DeckSplitView: View {
             detailContent
         }
         .navigationSplitViewStyle(.balanced)
-        // Un solo fondo para la barra lateral y el tablero, teñido con el color del tablero
-        // abierto: con uno por panel se veía un corte seco en el separador.
+        // A single background for the sidebar and the board, tinted with the colour of the open
+        // board: with one per pane there was a hard cut at the divider.
         .mistSharedCanvas(tint: showUpcomingCards ? nil : selectedBoard.map { Color(hex: $0.color) })
         // Auto-select the first board so the detail pane isn't empty on iPad.
         .onChange(of: viewModel.isLoading) { _, isLoading in
@@ -86,7 +86,7 @@ struct DeckSplitView: View {
             }
             .id("\(board.id)-\(workspaceRefreshId)") // Force recreation when board changes or refresh requested
         } else {
-            // Mismo fondo que el resto: sin él, el panel se quedaba en el blanco del sistema.
+            // Same background as the rest: without it, the panel stayed system white.
             Group {
                 if viewModel.isLoading {
                     AppLoadingView(message: AppStrings.loadingBoards)

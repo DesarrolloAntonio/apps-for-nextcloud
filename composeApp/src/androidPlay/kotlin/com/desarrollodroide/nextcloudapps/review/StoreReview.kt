@@ -8,8 +8,8 @@ import kotlin.coroutines.resumeWithException
 import kotlinx.coroutines.suspendCancellableCoroutine
 
 /**
- * El diálogo de valoración de Google Play (Play Core). Sólo en la variante `play`: la `fdroid` tiene
- * la misma API sin hacer nada, para no llevar código propietario.
+ * The Google Play review dialog (Play Core). Only in the `play` flavor: `fdroid` has the same API
+ * doing nothing, so it carries no proprietary code.
  */
 internal object StoreReview {
 
@@ -19,13 +19,13 @@ internal object StoreReview {
             val info = manager.requestReviewFlow().await()
             manager.launchReviewFlow(activity, info).await()
         } catch (e: Exception) {
-            // Sin Play Store, sin red o con la cuota de Google agotada: no pasa nada, no se insiste.
+            // No Play Store, no network or Google's quota exhausted: no harm done, no insisting.
         }
     }
 
     /**
-     * El `Task` de Play como `suspend`. Sin la librería `review-ktx` ni `kotlinx-coroutines-play-services`
-     * para dos llamadas.
+     * The Play `Task` as a `suspend` function. Without the `review-ktx` library or
+     * `kotlinx-coroutines-play-services` for two calls.
      */
     private suspend fun <T> Task<T>.await(): T = suspendCancellableCoroutine { cont ->
         addOnCompleteListener { task ->

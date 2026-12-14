@@ -1,24 +1,24 @@
 import ComposeApp
 import Foundation
 
-/// La parte de la app de la extensión de compartir (ver `ShareShared/ShareStore.swift`).
+/// The app side of the share extension (see `ShareShared/ShareStore.swift`).
 ///
-/// - `importQueue`: lo que se guardó desde la hoja pasa a Room por los mismos casos de uso que la
-///   app (`ImportSharedItemsUseCase`), y desde ahí lo sube la cola offline de siempre.
-/// - `refreshDestinations`: deja en el App Group los tableros, notas y carpetas de la caché para la
-///   próxima vez que se abra la hoja, que no tiene red ni Room.
+/// - `importQueue`: what was saved from the sheet goes into Room through the same use cases as the
+///   app (`ImportSharedItemsUseCase`), and from there the usual offline queue uploads it.
+/// - `refreshDestinations`: leaves the cached boards, notes and folders in the App Group for the
+///   next time the sheet opens, since it has no network or Room.
 ///
-/// Lo llama `PendingSyncCoordinator`: al volver a primer plano (importar → subir → refrescar) y al
-/// irse a segundo plano (refrescar: es justo cuando el usuario va a compartir desde otra app).
+/// Called by `PendingSyncCoordinator`: when returning to the foreground (import, upload, refresh) and when
+/// going to the background (refresh: that is exactly when the user is about to share from another app).
 enum ShareExtensionBridge {
 
-    /// Un import a la vez: `syncNow` y la tarea de segundo plano lo llaman los dos, y una app que
-    /// se suspende a mitad y vuelve a primer plano lanzaría otro sobre la misma cola → la tarjeta o
-    /// el «Add to note» duplicados (el mismo fallo que `InFlightCreates` en Kotlin).
+    /// One import at a time: `syncNow` and the background task both call it, and an app that
+    /// is suspended midway and returns to the foreground would launch another on the same queue, giving a
+    /// duplicated card or "Add to note" (the same fault as `InFlightCreates` in Kotlin).
     @MainActor private static var importing = false
 
-    /// Elemento a elemento, quitando cada uno de la cola en cuanto Room lo tiene: si la app muere a
-    /// mitad, lo ya importado no se vuelve a importar al abrirla.
+    /// Item by item, removing each from the queue as soon as Room has it: if the app dies
+    /// midway, what was already imported is not imported again on the next launch.
     @MainActor
     static func importQueue() async {
         guard !importing else { return }
@@ -32,11 +32,11 @@ enum ShareExtensionBridge {
                 ShareStore.removeFromQueue(ids: Set(done))
                 imported += done.count
             } catch {
-                debugLog("📤 [Share] Fallo al importar \(item.id): \(error)")
+                debugLog("📤 [Share] Failed to import \(item.id): \(error)")
             }
         }
         if imported > 0 {
-            debugLog("📤 [Share] Importados \(imported) elementos de la extensión")
+            debugLog("📤 [Share] Imported \(imported) items from the extension")
         }
     }
 
@@ -45,11 +45,11 @@ enum ShareExtensionBridge {
             let json = try await KoinIOSHelperKt.koinHelper.exportShareDestinations()
             ShareStore.writeDestinations(json: json)
         } catch {
-            debugLog("📤 [Share] Fallo al exportar los destinos: \(error)")
+            debugLog("📤 [Share] Failed to export the destinations: \(error)")
         }
     }
 
-    /// Al cerrar sesión: la hoja no puede seguir ofreciendo los tableros de la cuenta anterior.
+    /// On sign-out: the sheet cannot keep offering the boards of the previous account.
     static func clearDestinations() {
         ShareStore.writeDestinations(json: nil)
     }

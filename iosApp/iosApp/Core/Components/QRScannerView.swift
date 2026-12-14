@@ -1,13 +1,13 @@
 import SwiftUI
 import AVFoundation
 
-/// Lector de códigos QR a pantalla completa.
+/// Full-screen QR code scanner.
 ///
-/// Gemelo de `QrLoginScanner.android.kt`: allí CameraX + ZXing, aquí `AVCaptureMetadataOutput`,
-/// que ya descodifica el QR por su cuenta y no necesita ninguna librería.
+/// Twin of `QrLoginScanner.android.kt`: CameraX + ZXing there, `AVCaptureMetadataOutput` here, which
+/// already decodes the QR by itself and needs no library.
 ///
-/// `onScanned` se llama **una sola vez**. El código se queda delante de la cámara mucho después de
-/// haberlo leído, y sin el pestillo saldrían treinta lecturas por segundo.
+/// `onScanned` is called **only once**. The code stays in front of the camera long after it has
+/// been read, and without the latch there would be thirty reads per second.
 struct QRScannerView: View {
     let onScanned: (String) -> Void
     let onDismiss: () -> Void
@@ -30,7 +30,7 @@ struct QRScannerView: View {
             case .denied:
                 permissionDeniedMessage
             case .undetermined:
-                // El diálogo del sistema está encima; no hace falta pintar nada.
+                // The system dialog is on top; nothing needs to be drawn.
                 EmptyView()
             }
 
@@ -92,7 +92,7 @@ struct QRScannerView: View {
     }
 }
 
-// MARK: - Vista previa de la cámara
+// MARK: - Camera preview
 
 private struct CameraPreview: UIViewControllerRepresentable {
     let onScanned: (String) -> Void
@@ -110,9 +110,9 @@ private struct CameraPreview: UIViewControllerRepresentable {
     }
 }
 
-/// La sesión de captura vive en un `UIViewController` y no en la `View` de SwiftUI: la capa de
-/// vista previa necesita seguir al `bounds` de una vista de UIKit, y arrancar/parar tiene que
-/// engancharse al ciclo de vida real de la pantalla.
+/// The capture session lives in a `UIViewController` and not in the SwiftUI `View`: the preview
+/// layer must follow the `bounds` of a UIKit view, and starting/stopping has to hook into the real
+/// lifecycle of the screen.
 final class ScannerViewController: UIViewController, AVCaptureMetadataOutputObjectsDelegate {
 
     var onScanned: ((String) -> Void)?
@@ -121,8 +121,8 @@ final class ScannerViewController: UIViewController, AVCaptureMetadataOutputObje
     private var previewLayer: AVCaptureVideoPreviewLayer?
     private var alreadyScanned = false
 
-    /// `startRunning()` bloquea. En el hilo principal congela la interfaz medio segundo largo, y
-    /// además iOS avisa por consola de que no se hace ahí.
+    /// `startRunning()` blocks. On the main thread it freezes the UI for a good half second, and iOS
+    /// also warns in the console that it must not be done there.
     private let sessionQueue = DispatchQueue(label: "qr-scanner-session")
 
     override func viewDidLoad() {
@@ -162,7 +162,7 @@ final class ScannerViewController: UIViewController, AVCaptureMetadataOutputObje
             let input = try? AVCaptureDeviceInput(device: device),
             session.canAddInput(input)
         else {
-            debugLog("🍎 [QRScanner] No hay cámara trasera disponible")
+            debugLog("🍎 [QRScanner] No back camera available")
             return
         }
 
@@ -176,8 +176,9 @@ final class ScannerViewController: UIViewController, AVCaptureMetadataOutputObje
         }
         session.addOutput(output)
         output.setMetadataObjectsDelegate(self, queue: .main)
-        // El tipo se asigna DESPUÉS de añadir la salida a la sesión: antes, `availableMetadataObjectTypes`
-        // viene vacío y asignar `.qr` revienta con una excepción de Objective-C.
+        // The type is assigned AFTER adding the output to the session: before that,
+        // `availableMetadataObjectTypes` is empty and assigning `.qr` crashes with an Objective-C
+        // exception.
         output.metadataObjectTypes = [.qr]
 
         session.commitConfiguration()

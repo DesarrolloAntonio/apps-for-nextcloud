@@ -265,8 +265,8 @@ class BoardE2ETest : BaseE2ETest() {
 
         // The clone is now in archived section - must expand it to see
         // First, expand the "Archived" section
-        // La sección de archivados vive al FINAL de la lista de tableros, y con 31 tableros
-        // en la cuenta de pruebas nunca cabía en pantalla.
+        // The archived section lives at the END of the board list, and with 31 boards in the test
+        // account it never fit on screen.
         val archivedSection = findScrolling(By.textContains("Archived"))
         if (archivedSection != null) {
             archivedSection.click()

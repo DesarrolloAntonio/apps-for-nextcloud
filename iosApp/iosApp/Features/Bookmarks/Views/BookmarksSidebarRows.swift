@@ -30,12 +30,13 @@ struct BookmarksSidebarFolderRow: View {
     var isSelectionMode: Bool = false
     var isChecked: Bool = false
     var onToggleSelection: () -> Void = {}
-    /// ¿Se puede gestionar? Ser el dueño no basta: una carpeta compartida CON escritura también
-    /// se toca (lo dice `canWrite` del servidor). Si es `false`, sólo *Details* — y se explica.
+    /// Can it be managed? Being the owner is not enough: a folder shared WITH write access can also
+    /// be changed (the server's `canWrite` says so). If it is `false`, only *Details* is offered, and
+    /// the menu explains why.
     var canManage: Bool = true
-    /// Quién la comparte, para poder decirlo en el menú en vez de quitar las opciones sin más.
+    /// Who shares it, so the menu can say so instead of silently removing the options.
     var sharedByDisplayName: String? = nil
-    /// La separa de la fila de arriba. Ver el `overlay` de abajo.
+    /// Separates it from the row above. See the `overlay` below.
     var showsTopSeparator: Bool = true
 
     var body: some View {
@@ -46,8 +47,8 @@ struct BookmarksSidebarFolderRow: View {
                     Image(systemName: isChecked ? "checkmark.circle.fill" : "circle")
                         .foregroundStyle(isChecked ? accent : s.secondary)
                 }
-                // En Mist la carpeta va en el color de la sección, no en gris: es lo que
-                // distingue una carpeta de verdad del «No folder» punteado que la precede.
+                // In Mist the folder takes the section's colour, not grey: that is what tells a real folder
+                // apart from the dotted "No folder" that precedes it.
                 Image(systemName: "folder.fill")
                     .font(.system(size: 22))
                     .foregroundStyle(isSelected ? accent : accent.opacity(0.85))
@@ -64,7 +65,7 @@ struct BookmarksSidebarFolderRow: View {
                         .foregroundStyle(s.tertiary)
                 }
                 // Trailing expand/collapse — a leading chevron shifts the row's content and
-                // makes top-level folders LOOK nested (decisión final 2026-07-16).
+                // makes top-level folders LOOK nested.
                 if let isExpanded {
                     Button(action: onToggleExpand) {
                             Image(systemName: isExpanded ? "chevron.down" : "chevron.right")
@@ -98,8 +99,8 @@ struct BookmarksSidebarFolderRow: View {
             .background(isSelected ? accent.opacity(0.10) : .clear)
             .contentShape(Rectangle())
             .overlay(alignment: .top) {
-                // Hairline ARRIBA: dentro del grupo la primera fila es siempre «No folder», así
-                // que todas las carpetas la llevan y ninguna línea toca el borde redondeado.
+                // Hairline on TOP: inside the group the first row is always "No folder", so every folder has
+                // one and no line touches the rounded edge.
                 if showsTopSeparator {
                     Rectangle()
                         .fill(s.separator)
@@ -118,8 +119,8 @@ struct BookmarksSidebarFolderRow: View {
     /// Shared action list — shown both in the visible ⋮ menu and on long-press.
     @ViewBuilder
     private var folderActions: some View {
-        // Cuando faltan acciones hay que DECIR por qué: antes desaparecían cinco entradas sin
-        // explicación y parecía que la app estuviera rota.
+        // When actions are missing, say WHY: five entries used to vanish with no explanation and the
+        // app seemed broken.
         if !canManage {
             SwiftUI.Label(
                 sharedByDisplayName.map { "Shared by \($0) · read-only" } ?? "Shared with you · read-only",
@@ -161,13 +162,13 @@ struct BookmarksSidebarFolderTree: View {
     @ObservedObject var viewModel: BookmarksViewModelWrapper
     let onNavigate: () -> Void
     let onRenameFolder: (Folder) -> Void
-    /// IOS-14: el borrado lo confirma quien monta la barra lateral; aquí sólo se pide.
+    /// Deleting is confirmed by whoever builds the sidebar; here it is only requested.
     let onDeleteFolder: (Folder) -> Void
     let onFolderDetails: (Folder) -> Void
     let onMoveFolder: (Folder) -> Void
     let onShareFolder: (Folder) -> Void
 
-    /// El padre ya era gestionable: el permiso de una carpeta compartida baja a sus hijas.
+    /// The parent was already manageable: the permission of a shared folder carries down to its children.
     var inheritedWrite: Bool = false
 
     var body: some View {
@@ -231,7 +232,7 @@ struct BookmarksSidebarTagRow: View {
     let tag: String
     let isSelected: Bool
     let count: Int?
-    /// La separa de la fila de arriba. Ver `MistGlyphRow`.
+    /// Separates it from the row above. See `MistGlyphRow`.
     var showsTopSeparator: Bool = true
     let onToggle: () -> Void
     let onRename: () -> Void
@@ -260,8 +261,8 @@ struct BookmarksSidebarTagRow: View {
             }
             .accessibilityIdentifier("bm_tag_delete")
         }
-        // El identificador lleva el NOMBRE de la etiqueta porque es lo que la distingue —
-        // no hay id numérico— y además no se traduce.
+        // The identifier carries the tag's NAME because that is what tells it apart (there is no
+        // numeric id), and it isn't translated either.
         .accessibilityIdentifier("bm_tag_row_\(tag)")
     }
 }

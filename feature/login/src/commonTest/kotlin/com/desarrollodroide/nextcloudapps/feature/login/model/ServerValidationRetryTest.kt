@@ -6,9 +6,9 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
- * QA-A1-02 (2026-09-11): validar la URL sin red dejaba Connect apagado aunque volviera la red. Los
- * fallos que dependen de la red o de un estado pasajero del servidor dejan reintentar; los que no
- * van a cambiar por insistir, no.
+ * Validating the URL without a network used to leave Connect disabled even after the network came
+ * back. Failures that depend on the network or on a transient server state allow a retry; the
+ * ones that will not change by insisting do not.
  */
 class ServerValidationRetryTest {
 

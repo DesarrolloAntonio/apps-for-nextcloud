@@ -17,19 +17,19 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 
 /**
- * Botón flotante de "crear", abajo a la derecha. Gemelo Android del `AppFAB` de iOS.
+ * Floating "create" button, bottom right. The Android twin of iOS's `AppFAB`.
  *
- * AND-51: la acción de crear vivía como un `FilledIconButton` más dentro del `TopAppBar`, donde se
- * confundía con las de sincronizar / filtrar / menú y encima quedaba en la zona peor alcanzable con
- * el pulgar. En Android lo idiomático es un FAB, así que se saca de la barra. **Sólo Android**: en
- * iOS el "+" se queda arriba, que es lo idiomático allí (decisión del usuario, 2026-07-31).
+ * The create action used to be one more `FilledIconButton` inside the `TopAppBar`, where it was
+ * confused with sync / filter / menu and was also in the hardest zone to reach with the thumb. On
+ * Android the idiomatic choice is a FAB, so it is taken out of the bar. **Android only**: on iOS
+ * the "+" stays at the top, which is idiomatic there.
  *
- * Va en el hueco `floatingActionButton` del `Scaffold`, que ya se encarga de la posición y de los
- * insets. Ojo con lo que hay debajo: el contenido tiene que reservar sitio o el FAB tapa el último
- * elemento de la lista — pásale `bottomPadding` al contenido, no al `Scaffold`.
+ * It goes in the `floatingActionButton` slot of the `Scaffold`, which already handles position and
+ * insets. Mind what is below: the content must reserve space or the FAB covers the last list
+ * item — pass `bottomPadding` to the content, not to the `Scaffold`.
  *
- * @param menu si se pasa, el FAB abre este menú en vez de invocar [onClick] — es el caso de News y
- *   Bookmarks, donde "+" ofrece dos cosas (feed/carpeta, marcador/carpeta).
+ * @param menu if given, the FAB opens this menu instead of invoking [onClick] — the case of News
+ *   and Bookmarks, where "+" offers two things (feed/folder, bookmark/folder).
  */
 @Composable
 fun AppCreateFab(
@@ -50,8 +50,8 @@ fun AppCreateFab(
         ) {
             Icon(imageVector = icon, contentDescription = null)
         }
-        // El menú se ancla al Box del FAB, así que se despliega desde la esquina y no desde la
-        // barra superior, que es donde estaba antes.
+        // The menu is anchored to the FAB's Box, so it unfolds from the corner and not from the top
+        // bar.
         menu?.invoke(expanded) { expanded = false }
     }
 }

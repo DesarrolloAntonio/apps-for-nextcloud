@@ -50,23 +50,23 @@ class NewsSyncManagerTest {
         )
     }
 
-    // ==================== DATA-32: favoritos por identidad ====================
+    // ==================== Starred by identity ====================
 
     private fun starredDto(id: Long) = NewsItemResponseDTO(items = listOf()).let { _ ->
         NewsItemDTO(id = id, guid = "g$id", guidHash = "h$id", feedId = 1, starred = true)
     }
 
-    /** El servidor dice tener [starredCount] favoritos y devuelve [serverIds] al pedir la lista. */
+    /** The server claims to have [starredCount] starred items and returns [serverIds] when the list is requested. */
     private fun givenServerStarred(serverIds: List<Long>, starredCount: Int = serverIds.size) {
-        // Sin lastModified el pull se corta antes de reconciliar nada.
+        // Without lastModified the pull stops before reconciling anything.
         fakeItemDao.maxLastModified = 1_000L
         fakeNewsApi.feedsResponse = NewsFeedResponseDTO(feeds = emptyList(), starredCount = starredCount)
         fakeNewsApi.starredItemsResponse = NewsItemResponseDTO(items = serverIds.map { starredDto(it) })
     }
 
     @Test
-    fun `DATA-32 solo pierde la estrella lo que el servidor ya no tiene`() = runTest {
-        // El usuario quitó el favorito al 7 desde la web. Los otros dos siguen siendo suyos.
+    fun `only what the server no longer has loses its star`() = runTest {
+        // The user removed the star from 7 on the web. The other two are still theirs.
         fakeItemDao.localStarredIds = listOf(7L, 8L, 9L)
         givenServerStarred(listOf(8L, 9L))
 
@@ -76,10 +76,10 @@ class NewsSyncManagerTest {
     }
 
     @Test
-    fun `DATA-32 no des-favoritea por antiguedad`() = runTest {
-        // Mismo desajuste de conteo (3 local vs 2 servidor) pero el que sobra es el MÁS NUEVO.
-        // La versión vieja recortaba por fecha y se llevaba por delante el 1, que es de los buenos.
-        fakeItemDao.localStarredIds = listOf(1L, 2L, 99L) // getStarredSyncedItemIds va de más antiguo a más nuevo
+    fun `does not un-star by age`() = runTest {
+        // Same count mismatch (3 local vs 2 server) but the extra one is the NEWEST. The old version trimmed
+        // by date and took 1 out, which is one of the good ones.
+        fakeItemDao.localStarredIds = listOf(1L, 2L, 99L) // getStarredSyncedItemIds goes from oldest to newest
         givenServerStarred(listOf(1L, 2L))
 
         syncManager.pullUpdates(testAccountId)
@@ -88,20 +88,20 @@ class NewsSyncManagerTest {
     }
 
     @Test
-    fun `DATA-32 si la lista de favoritos no se puede leer no se toca nada`() = runTest {
+    fun `if the starred list cannot be read nothing is touched`() = runTest {
         fakeItemDao.localStarredIds = listOf(1L, 2L, 3L)
         fakeItemDao.maxLastModified = 1_000L
         fakeNewsApi.feedsResponse = NewsFeedResponseDTO(feeds = emptyList(), starredCount = 1)
-        fakeNewsApi.starredItemsResponse = null // la petición revienta
+        fakeNewsApi.starredItemsResponse = null // the request blows up
 
         syncManager.pullUpdates(testAccountId)
 
-        assertTrue(fakeItemDao.unstarred.isEmpty(), "sin datos no se puede decidir; los favoritos son del usuario")
+        assertTrue(fakeItemDao.unstarred.isEmpty(), "with no data it cannot be decided; the stars belong to the user")
     }
 
     @Test
-    fun `DATA-32 una respuesta parcial no vacia la lista de favoritos`() = runTest {
-        // El servidor dice 5 pero sólo manda 2: paginación, corte, lo que sea. Fiarse borraría 3.
+    fun `a partial response does not empty the starred list`() = runTest {
+        // The server says 5 but only sends 2: pagination, a cut, whatever. Trusting it would delete 3.
         fakeItemDao.localStarredIds = listOf(1L, 2L, 3L, 4L, 5L, 6L)
         givenServerStarred(serverIds = listOf(1L, 2L), starredCount = 5)
 
@@ -111,42 +111,42 @@ class NewsSyncManagerTest {
     }
 
     @Test
-    fun `DATA-32 si los conteos cuadran ni se pregunta`() = runTest {
+    fun `if the counts match it is not even asked`() = runTest {
         fakeItemDao.localStarredIds = listOf(1L, 2L)
         givenServerStarred(listOf(1L, 2L))
 
         syncManager.pullUpdates(testAccountId)
 
-        assertEquals(expected = 0, actual = fakeNewsApi.getStarredItemsCalls, "una petición de más en cada pull")
+        assertEquals(expected = 0, actual = fakeNewsApi.getStarredItemsCalls, "one request too many on every pull")
         assertTrue(fakeItemDao.unstarred.isEmpty())
     }
 
     // ==================== Push Tests ====================
 
     @Test
-    fun `el push no pisa un cambio hecho mientras subia`() = runTest {
-        // DATA-15: entre leer los pendientes, llamar al servidor y marcar SYNCED hay una ventana.
-        // Si el usuario vuelve a tocar el artículo ahí dentro, el marcado a ciegas se llevaba su
-        // cambio nuevo por delante: nunca subía y al siguiente pull el servidor lo revertía.
+    fun `the push does not overwrite a change made while uploading`() = runTest {
+        // Between reading the pending rows, calling the server and marking SYNCED there is a window. If
+        // the user touches the article again inside it, the blind mark took their new change with it:
+        // it never uploaded and on the next pull the server reverted it.
         fakeItemDao.pendingSyncItems = listOf(
             createTestItemEntity(id = 1).copy(readSyncStatus = NewsReadSyncStatus.PENDING_READ)
         )
 
         syncManager.pushPendingChanges(testAccountId)
 
-        // Se marca con guardia, no a ciegas: sólo pasa a SYNCED si sigue en PENDING_READ.
+        // It is marked with a guard, not blindly: it only becomes SYNCED if it is still in PENDING_READ.
         assertTrue(
             fakeItemDao.syncedGuarded.any { (ids, expected) ->
                 ids == listOf(1L) && expected == NewsReadSyncStatus.PENDING_READ
             },
-            "el marcado a SYNCED tiene que ir condicionado al estado que se subió"
+            "marking SYNCED has to be conditional on the state that was uploaded"
         )
     }
 
     @Test
-    fun `DATA-31 un articulo con leido Y estrella pendientes sube las dos cosas`() = runTest {
-        // El caso normal de un lector de RSS: le das a la estrella y lo lees. Con una sola columna
-        // `syncStatus`, el segundo gesto machacaba al primero y la estrella no subía jamás.
+    fun `an article with read AND star pending uploads both`() = runTest {
+        // The normal case for an RSS reader: you star it and read it. With a single `syncStatus` column,
+        // the second gesture overwrote the first and the star never uploaded.
         fakeItemDao.pendingSyncItems = listOf(
             createTestItemEntity(
                 id = 1,
@@ -159,13 +159,13 @@ class NewsSyncManagerTest {
 
         assertTrue(result.isSuccess)
         assertEquals(expected = listOf(1L), actual = fakeNewsApi.markedReadIds)
-        assertEquals(expected = listOf(1L), actual = fakeNewsApi.markedStarredIds, "la estrella no se subía")
+        assertEquals(expected = listOf(1L), actual = fakeNewsApi.markedStarredIds, "the star was not uploaded")
     }
 
     @Test
-    fun `DATA-31 subir el leido no marca sincronizada la estrella pendiente`() = runTest {
-        // La pareja negativa: cada eje se marca SYNCED por su cuenta. Si el push del favorito
-        // fallara, no puede quedar dado por bueno porque el del leído sí funcionó.
+    fun `uploading the read state does not mark the pending star as synced`() = runTest {
+        // The negative pair: each axis is marked SYNCED on its own. If the push of the star failed, it
+        // cannot be counted as good because the read one worked.
         fakeItemDao.pendingSyncItems = listOf(
             createTestItemEntity(
                 id = 1,
@@ -178,25 +178,25 @@ class NewsSyncManagerTest {
 
         assertTrue(
             fakeItemDao.syncedGuarded.any { (ids, expected) -> ids == listOf(1L) && expected == NewsReadSyncStatus.PENDING_READ },
-            "falta el compare-and-set del eje de lectura"
+            "the compare-and-set of the read axis is missing"
         )
         assertTrue(
             fakeItemDao.syncedGuarded.any { (ids, expected) -> ids == listOf(1L) && expected == NewsStarSyncStatus.PENDING_STAR },
-            "falta el compare-and-set del eje de favoritos"
+            "the compare-and-set of the starred axis is missing"
         )
     }
 
     @Test
-    fun `DATA-65 lo que entra en la cola mientras se sube tambien se sube`() = runTest {
-        // El caso del usuario: marcas como leído un feed grande (tarda) y cambias de feed. Los
-        // artículos que se marcan mientras la petición vuela entran DESPUÉS de la foto de
-        // pendientes, y el intento de subirlos se encuentra el cerrojo cogido y se va sin hacer
-        // nada. Antes se quedaban ahí para siempre y el botón de sincronizar no se apagaba.
+    fun `what enters the queue while uploading is also uploaded`() = runTest {
+        // The user's case: you mark a large feed as read (it takes a while) and switch feed. The articles
+        // marked while the request is in flight come in AFTER the snapshot of pending rows, and the
+        // attempt to upload them finds the lock taken and leaves without doing anything. Before, they
+        // stayed there forever and the sync button never turned off.
         fakeItemDao.pendingSyncItems = listOf(
             createTestItemEntity(id = 1, readSyncStatus = NewsReadSyncStatus.PENDING_READ)
         )
-        // Cuando el servidor acepta la primera tanda, aparece la segunda: es lo que hace la
-        // marca-como-leído que seguía corriendo por detrás.
+        // When the server accepts the first batch, the second one appears: that is what the
+        // mark-as-read still running in the background does.
         fakeNewsApi.onMarkRead = {
             if (fakeItemDao.pendingSyncItems.none { it.id == 2L }) {
                 fakeItemDao.pendingSyncItems = fakeItemDao.pendingSyncItems +
@@ -206,24 +206,24 @@ class NewsSyncManagerTest {
 
         val result = syncManager.pushPendingChanges(testAccountId)
 
-        assertEquals(2, result.getOrNull(), "la fila que llegó tarde también cuenta")
-        assertEquals(listOf(1L, 2L), fakeNewsApi.markedReadIds, "la segunda tanda no llegó a subir")
+        assertEquals(2, result.getOrNull(), "the row that arrived late also counts")
+        assertEquals(listOf(1L, 2L), fakeNewsApi.markedReadIds, "the second batch never got uploaded")
         assertTrue(
             fakeItemDao.getPendingSyncItems(testAccountId).isEmpty(),
-            "queda cola pendiente: el botón de sincronizar se quedaría encendido"
+            "pending queue remains: the sync button would stay lit"
         )
     }
 
     @Test
-    fun `DATA-65 el drenado no gira sin fin si una fila no llega a marcarse`() = runTest {
-        // La red de seguridad. Si el compare-and-set de DATA-15 deja la fila pendiente —el usuario
-        // la tocó mientras volaba la petición—, esa fila sale en cada foto. Sin tope, el bucle no
-        // termina nunca y el push se queda colgado con el cerrojo cogido.
+    fun `the drain does not spin forever if a row never gets marked`() = runTest {
+        // The safety net. If the compare-and-set leaves the row pending —the user touched it while the
+        // request was in flight—, that row shows up in every snapshot. Without a cap, the loop never
+        // ends and the push hangs holding the lock.
         fakeItemDao.pendingSyncItems = listOf(
             createTestItemEntity(id = 1, readSyncStatus = NewsReadSyncStatus.PENDING_READ)
         )
-        // El usuario la vuelve a tocar mientras vuela la petición, así que el compare-and-set no
-        // aplica y la fila se queda pendiente vuelta tras vuelta.
+        // The user touches it again while the request is in flight, so the compare-and-set does not
+        // apply and the row stays pending round after round.
         fakeItemDao.casNeverApplies = true
 
         val result = syncManager.pushPendingChanges(testAccountId)
@@ -232,7 +232,7 @@ class NewsSyncManagerTest {
         assertEquals(
             NewsSyncManager.MAX_PUSH_ROUNDS,
             fakeNewsApi.markReadCalls,
-            "tiene que parar en el tope, ni antes ni después"
+            "it has to stop at the cap, neither before nor after"
         )
     }
 
@@ -315,13 +315,13 @@ class NewsSyncManagerTest {
         assertEquals(4, result.getOrNull())
     }
 
-    // ==================== AND-727: el toque del usuario no se rinde ====================
+    // ==================== The user's tap does not give up ====================
 
     @Test
-    fun pushPendingChanges_waitForInFlight_esperaAlPushEnVuelo() = runTest {
-        // Con el push de fondo dentro del API, un segundo push sin la bandera se rinde en el acto
-        // (`tryLock`) y devuelve success(0): el usuario tocaba el botón y no subía nada, así que la
-        // cola seguía llena y el botón se quedaba visible. Con `waitForInFlight` hace cola.
+    fun pushPendingChanges_waitForInFlight_waitsForTheInFlightPush() = runTest {
+        // With the background push inside the API, a second push without the flag gives up at once
+        // (`tryLock`) and returns success(0): the user tapped the button and nothing uploaded, so the
+        // queue stayed full and the button stayed visible. With `waitForInFlight` it waits in line.
         fakeItemDao.pendingSyncItems = listOf(
             createTestItemEntity(id = 1, readSyncStatus = NewsReadSyncStatus.PENDING_READ)
         )
@@ -335,7 +335,7 @@ class NewsSyncManagerTest {
         runCurrent()
         assertTrue(
             givesUp.isCompleted,
-            "el push de fondo se encuentra el cerrojo y vuelve sin hacer nada"
+            "the background push finds the lock and returns without doing anything"
         )
         assertEquals(0, givesUp.await().getOrNull())
 
@@ -343,7 +343,7 @@ class NewsSyncManagerTest {
         runCurrent()
         assertFalse(
             waits.isCompleted,
-            "el push del usuario tiene que esperar su turno, no rendirse"
+            "the user's push has to wait its turn, not give up"
         )
 
         fakeNewsApi.markReadGate = null
@@ -351,7 +351,7 @@ class NewsSyncManagerTest {
         advanceUntilIdle()
 
         assertTrue(inFlight.await().isSuccess)
-        assertTrue(waits.await().isSuccess, "y al final se ejecuta de verdad")
+        assertTrue(waits.await().isSuccess, "and in the end it really runs")
     }
 
     @Test
@@ -543,13 +543,13 @@ class FakeNewsApi : NewsApi {
     override suspend fun moveFeed(feedId: Long, folderId: Long?) {}
     override suspend fun renameFeed(feedId: Long, feedTitle: String) {}
     override suspend fun markFeedRead(feedId: Long, newestItemId: Long) {}
-    /** DATA-32: la lista real de favoritos del servidor (`type = 2`). `null` = la petición falla. */
+    /** The real starred list of the server (`type = 2`). `null` = the request fails. */
     var starredItemsResponse: NewsItemResponseDTO? = NewsItemResponseDTO(items = emptyList())
     var getStarredItemsCalls = 0
     override suspend fun getItems(batchSize: Int, offset: Long, type: Int, id: Long, getRead: Boolean, oldestFirst: Boolean): NewsItemResponseDTO {
         if (type != 2) return NewsItemResponseDTO(items = emptyList())
         getStarredItemsCalls++
-        return starredItemsResponse ?: throw Exception("El servidor no responde")
+        return starredItemsResponse ?: throw Exception("The server does not respond")
     }
     override suspend fun getUpdatedItems(lastModified: Long, type: Int, id: Long): NewsItemResponseDTO {
         getUpdatedItemsCallCount++
@@ -557,10 +557,10 @@ class FakeNewsApi : NewsApi {
     }
     override suspend fun markItemRead(itemId: Long) {}
     override suspend fun markItemUnread(itemId: Long) {}
-    /** DATA-65: gancho para simular que llega más cola mientras el push está subiendo. */
+    /** Hook to simulate more queue arriving while the push is uploading. */
     var onMarkRead: (() -> Unit)? = null
 
-    /** AND-727: deja el push **dentro** del API hasta que el test abra la puerta. */
+    /** Keeps the push **inside** the API until the test opens the gate. */
     var markReadGate: CompletableDeferred<Unit>? = null
     var markReadCalls = 0
     override suspend fun markMultipleItemsRead(itemIds: List<Long>) {
@@ -611,15 +611,15 @@ class FakeNewsItemDao : NewsItemDao {
     override suspend fun updateMultipleStarredStatus(itemIds: List<Long>, starred: Boolean, syncStatus: NewsStarSyncStatus) {}
 
     /**
-     * DATA-15: compare-and-set. Sólo pasa a SYNCED si la fila **sigue** en el estado que se subió;
-     * si el usuario la tocó mientras volaba la petición, se queda pendiente. El fake tiene que
-     * modelarlo o los tests no verían la diferencia.
+     * Compare-and-set. It only becomes SYNCED if the row **is still** in the state that was
+     * uploaded; if the user touched it while the request was in flight, it stays pending. The fake
+     * has to model it or the tests would not see the difference.
      *
-     * DATA-31: y cada eje con su columna, para que subir el «leído» no toque la estrella pendiente.
+     * Each axis has its own column, so uploading "read" does not touch the pending star.
      */
     val syncedGuarded = mutableListOf<Pair<List<Long>, Enum<*>>>()
 
-    /** DATA-65: el compare-and-set no llega a aplicar nunca (el usuario toca la fila a la vez). */
+    /** The compare-and-set never gets to apply (the user touches the row at the same time). */
     var casNeverApplies = false
 
     override suspend fun markReadSyncedIfUnchanged(
@@ -633,8 +633,8 @@ class FakeNewsItemDao : NewsItemDao {
             pendingSyncItems.firstOrNull { it.id == id }?.readSyncStatus == expected
         }
         syncStatusUpdatedIds.addAll(affected)
-        // DATA-65: la fila deja de estar pendiente de verdad. Sin esto, `getPendingSyncItems`
-        // seguiría devolviéndola y el drenado no podría distinguir «queda cola» de «no queda».
+        // The row is no longer really pending. Without this, `getPendingSyncItems` would keep
+        // returning it and the drain could not tell "queue remains" from "no queue".
         pendingSyncItems = pendingSyncItems.map {
             if (it.id in affected) it.copy(readSyncStatus = newStatus) else it
         }
@@ -670,16 +670,16 @@ class FakeNewsItemDao : NewsItemDao {
     override suspend fun getUnreadCountByFeed(accountId: String): List<FeedUnreadCount> = emptyList()
     override suspend fun getUnreadSyncedItemIds(accountId: String, feedId: Long): List<Long> = emptyList()
     override suspend fun markItemsAsRead(itemIds: List<Long>) {}
-    /** QA-A4-01: ids marcados con alcance exacto. */
-    val leidosPorId = mutableListOf<Long>()
-    override suspend fun marcarLeidosPendientes(
+    /** Ids marked with an exact scope. */
+    val readByExactIds = mutableListOf<Long>()
+    override suspend fun markPendingRead(
         accountId: String,
         itemIds: List<Long>,
         syncStatus: NewsReadSyncStatus
     ) {
-        leidosPorId += itemIds
+        readByExactIds += itemIds
     }
-    /** DATA-32: favoritos SYNCED que tiene el móvil, y a cuáles se les acabó quitando la estrella. */
+    /** SYNCED starred items the phone has, and which ones ended up losing their star. */
     var localStarredIds = listOf<Long>()
     val unstarred = mutableListOf<Long>()
     override suspend fun getSyncedStarredCount(accountId: String): Int = localStarredIds.size
@@ -690,7 +690,7 @@ class FakeNewsItemDao : NewsItemDao {
 }
 
 class FakeNewsFeedDao : NewsFeedDao {
-    /** DATA-33: los feeds de una carpeta borrada se mueven a la raíz, no se quedan huérfanos. */
+    /** The feeds of a deleted folder are moved to the root, they do not stay orphaned. */
     val movedToRoot = mutableListOf<Long>()
     override suspend fun moveFeedsToRoot(accountId: String, folderId: Long) {
         movedToRoot.add(folderId)

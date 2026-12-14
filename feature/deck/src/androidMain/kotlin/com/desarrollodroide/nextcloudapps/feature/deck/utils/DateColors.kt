@@ -3,8 +3,8 @@ package com.desarrollodroide.nextcloudapps.feature.deck.utils
 import androidx.compose.ui.graphics.Color
 
 /**
- * La parte de [DateUtils] que pinta. Va aparte porque `DateUtils` lo usan los ViewModels, que son
- * commonMain, y esto devuelve `Color` — Compose, y por tanto androidMain.
+ * The part of [DateUtils] that paints. It is separate because `DateUtils` is used by the
+ * ViewModels, which are commonMain, and this returns `Color`: Compose, and therefore androidMain.
  */
 object DateColors {
 

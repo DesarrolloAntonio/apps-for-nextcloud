@@ -31,7 +31,7 @@ import kotlinx.coroutines.flow.map
 import kotlin.time.Clock
 import kotlin.time.ExperimentalTime
 
-/** Cuántas peticiones por carpeta se lanzan a la vez al traer las compartidas (QA-A13-10). */
+/** How many requests per folder run at once when fetching the shared ones. */
 private const val PETICIONES_EN_PARALELO = 6
 
 class BookmarksRepositoryImpl(
@@ -50,8 +50,8 @@ class BookmarksRepositoryImpl(
     /**
      * Always-negative temporary ids for optimistic creates. Seeded from the clock and decremented
      * per create, kept inside Int range so the `id < 0` "not on the server" sentinel can never
-     * overflow — and NEVER -1, which is the root-folder sentinel in the `folders` CSV (gotcha
-     * Bookmarks). Shared across bookmarks and (later) folders so no temp id is ever ambiguous.
+     * overflow — and NEVER -1, which is the root-folder sentinel in the `folders` CSV. Shared across
+     * bookmarks and (later) folders so no temp id is ever ambiguous.
      */
     @OptIn(ExperimentalTime::class)
     private var nextTempId: Int =
@@ -81,7 +81,7 @@ class BookmarksRepositoryImpl(
             .toSet()
 
     /**
-     * Tag names the SERVER still reports but that a pending local tag op (F3.3) has already rewritten
+     * Tag names the SERVER still reports but that a pending local tag op has already rewritten
      * in the bookmark `tags` CSVs. A tag rename/delete edits bookmark rows in place WITHOUT marking
      * them PENDING (the server fans the change out on its own), so [protectedIds] alone can't shield
      * them: a pull landing before the tag push drains would revert the optimistic CSV edit. Skip any
@@ -205,8 +205,8 @@ class BookmarksRepositoryImpl(
             accountId = id,
             syncStatus = BookmarksSyncStatus.PENDING_CREATE
         )
-        // La marca va desde ANTES de insertar la fila hasta que tiene su id real: en ese hueco el
-        // drenaje de la cola la tomaría por pendiente y la subiría otra vez (ver InFlightCreates).
+        // The mark is set BEFORE inserting the row and kept until it has its real id: in that gap the
+        // queue drain would take it for pending and upload it again (see InFlightCreates).
         return InFlightCreates.track(InFlightCreates.BOOKMARKS, tempId) {
             createBookmarkOnline(id, tempId, optimistic, url, title, description, tags, targetFolders)
         }
@@ -244,12 +244,11 @@ class BookmarksRepositoryImpl(
             logger.d { "✅ Bookmark synced: $tempId → ${real.id}" }
             Result.success(real)
         } catch (e: Exception) {
-            // QA17-08-03: lo que el servidor RECHAZA no se encola. Dentro de una carpeta que otro
-            // comparte en sólo lectura el POST vuelve 400 «Could not add bookmark», y dejarlo
-            // pendiente ponía en la lista un marcador que no existe y que se reintenta para siempre
-            // (medido en el device). Es la misma regla que DATA-5 en Deck.
-            if (e.rechazoDelServidor()) {
-                logger.w(e) { "El servidor rechazó la creación del marcador; no se encola" }
+            // What the server REJECTS is not queued. Inside a folder that someone else shares read-only, the
+            // POST returns 400 "Could not add bookmark", and leaving it pending put a bookmark in the list
+            // that does not exist and is retried forever (seen on a device). Same rule as for Deck.
+            if (e.isServerRejection()) {
+                logger.w(e) { "The server rejected the bookmark creation; not queued" }
                 bookmarkDao.deleteBookmark(tempId, id)
                 return Result.failure(e)
             }
@@ -259,12 +258,12 @@ class BookmarksRepositoryImpl(
     }
 
     /**
-     * Un 4xx es «el servidor dice que no», y reintentarlo no lo va a arreglar. 408 y 429 sí son
-     * temporales, así que ésos se siguen encolando.
+     * A 4xx means "the server says no", and retrying will not fix it. 408 and 429 are temporary,
+     * so those are still queued.
      */
-    private fun Throwable.rechazoDelServidor(): Boolean {
+    private fun Throwable.isServerRejection(): Boolean {
         val http = this as? HttpException ?: return false
-        // 401 tampoco: es la sesión, no el marcador (QA17-07b-10, ver `isAuthorizationFailure`).
+        // Neither is 401: it is the session, not the bookmark (see `isAuthorizationFailure`).
         if (http.statusCode == 401 || http.statusCode == 408 || http.statusCode == 429) return false
         return http.statusCode in 400..499
     }
@@ -313,12 +312,12 @@ class BookmarksRepositoryImpl(
         } else {
             BookmarksSyncStatus.PENDING_UPDATE
         }
-        // QA17-07-02: se apunta QUÉ cambió el usuario. El PUT de Bookmarks es parcial, así que al
-        // drenar se manda sólo eso; mandar la fila entera borraba en el servidor lo que se hubiera
-        // escrito desde la web mientras no había red (medido).
-        // Una fila que ya estaba pendiente desde una versión anterior no sabe qué tocó: se sigue
-        // mandando entera (`null`) hasta que suba.
-        val camposTocados = if (
+        // Record WHAT the user changed. The Bookmarks PUT is partial, so when draining only that is
+        // sent; sending the whole row erased on the server whatever had been written from the web while
+        // there was no network (measured).
+        // A row that was already pending from an earlier version does not know what it touched: it keeps
+        // being sent in full (`null`) until it uploads.
+        val touchedFields = if (
             existing.syncStatus == BookmarksSyncStatus.PENDING_UPDATE && existing.pendingFields == null
         ) {
             null
@@ -332,7 +331,7 @@ class BookmarksRepositoryImpl(
             } + existing.pendingFields?.split(",")?.filter { it.isNotBlank() }.orEmpty()
         }
         val updated = existing.copy(
-            pendingFields = camposTocados?.joinToString(","),
+            pendingFields = touchedFields?.joinToString(","),
             url = request.url ?: existing.url,
             title = request.title ?: existing.title,
             description = request.description ?: existing.description,
@@ -349,8 +348,8 @@ class BookmarksRepositoryImpl(
         }
 
         return try {
-            // QA17-07b-03: todo lo pendiente, no sólo lo de ahora (ver `peticionConLoPendiente`).
-            bookmarksApi.updateBookmark(bookmarkId, updated.peticionConLoPendiente().toDTO())
+            // Everything pending, not only what is happening now (see `pendingUpdateRequest`).
+            bookmarksApi.updateBookmark(bookmarkId, updated.pendingUpdateRequest().toDTO())
             bookmarkDao.markBookmarkAsSynced(bookmarkId, id)
             Result.success(bookmarkDao.getBookmarkById(bookmarkId, id)?.toDomain() ?: updated.toDomain())
         } catch (e: Exception) {
@@ -372,16 +371,15 @@ class BookmarksRepositoryImpl(
         }
 
         val existing = bookmarkDao.getBookmarkById(bookmarkId, id)
-        // DATA-17: sin la fila en caché no se puede borrar bien, y decir que sí es peor que fallar.
+        // Without the row in the cache it cannot be deleted properly, and saying yes is worse than failing.
         //
-        // El borrado real es un «quitarlo de todas sus carpetas» (el servidor lo interpreta como
-        // papelera), y las carpetas se leen del CSV de la fila local. Si la fila no está en caché,
-        // el código caía a `listOf(-1)` —la raíz— y quitaba el marcador de una carpeta en la que
-        // probablemente no estaba: el servidor no hacía nada, la operación devolvía **éxito**, y el
-        // marcador seguía existiendo. El usuario lo veía desaparecer de la lista y volver al
-        // refrescar, sin ninguna explicación.
+        // The real delete is a "remove it from all its folders" (the server interprets it as trash), and
+        // the folders are read from the CSV of the local row. If the row is not in the cache, the code
+        // fell back to `listOf(-1)` —the root— and removed the bookmark from a folder it was probably not
+        // in: the server did nothing, the operation returned **success**, and the bookmark still existed.
+        // The user saw it disappear from the list and come back on refresh, with no explanation.
         if (existing == null) {
-            logger.w { "No se puede borrar el bookmark $bookmarkId: no está en la caché local" }
+            logger.w { "Cannot delete bookmark $bookmarkId: it is not in the local cache" }
             return Result.failure(
                 IllegalStateException(
                     "Can't delete this bookmark right now — it isn't in the local cache. " +
@@ -412,12 +410,12 @@ class BookmarksRepositoryImpl(
             bookmarkDao.deleteBookmark(bookmarkId, id) // all detached → hard-delete the local row
             Result.success(Unit)
         } catch (e: Exception) {
-            if (e.rechazoDelServidor()) {
-                // Autopass 2026-10-07: un marcador de una carpeta ajena de sólo lectura da 400 «Not
-                // found» al quitarlo de ella. Eso no es «sin red»: no se encola, vuelve a la lista y
-                // se dice que no se ha podido (antes: «1 bookmark deleted» y PENDING_DELETE eterno).
+            if (e.isServerRejection()) {
+                // A bookmark in someone else's read-only folder returns 400 "Not found" when removed from it.
+                // That is not "offline": it is not queued, it goes back to the list and the user is told it
+                // could not be done (before: "1 bookmark deleted" and a PENDING_DELETE forever).
                 bookmarkDao.upsertBookmark(existing)
-                logger.w(e) { "El servidor rechaza borrar el bookmark $bookmarkId" }
+                logger.w(e) { "The server refuses to delete bookmark $bookmarkId" }
                 return Result.failure(e)
             }
             // Stay soft-deleted (hidden); the SyncManager retries the detaches later.
@@ -491,21 +489,19 @@ class BookmarksRepositoryImpl(
                     val flattened = folders.flattenToEntities(accId)
                     bookmarkFolderDao.upsertFolders(flattened.filter { it.id !in protected })
 
-                    // DATA-8: las carpetas tampoco podaban (los bookmarks sí, desde F3). Una
-                    // carpeta borrada desde la web se quedaba en el sidebar para siempre, con su
-                    // contador, y al tocarla salía vacía.
+                    // Folders were not pruned either (bookmarks were). A folder deleted from the web stayed in the
+                    // sidebar forever, with its counter, and was empty when tapped.
                     //
-                    // Solo se poda el árbol COMPLETO: con `layers` la respuesta viene truncada en
-                    // profundidad, así que las carpetas hondas no aparecerían en `flattened` y
-                    // podarlas las borraría estando vivas. Y solo filas SYNCED, para no tirar
-                    // creaciones/renombrados/borrados hechos sin red.
+                    // Only the FULL tree is pruned: with `layers` the response is truncated in depth, so deep
+                    // folders would not appear in `flattened` and pruning would delete them while alive. And only
+                    // SYNCED rows, so creations/renames/deletes made offline are not thrown away.
                     if (layers == null) {
                         val serverIds = flattened.map { it.id }.toHashSet()
                         val stale = bookmarkFolderDao.getSyncedFolderIds(accId)
                             .filterNot { it in serverIds }
                         if (stale.isNotEmpty()) {
                             bookmarkFolderDao.deleteFoldersByIds(accId, stale)
-                            logger.d { "Podadas ${stale.size} carpeta(s) que ya no están en el servidor: $stale" }
+                            logger.d { "Pruned ${stale.size} folder(s) that are no longer on the server: $stale" }
                         }
                     }
                 } catch (e: Exception) {
@@ -540,9 +536,9 @@ class BookmarksRepositoryImpl(
     ): Result<Folder> {
         val id = accountId(account)
         val tempId = allocateTempId()
-        // F1 (QA 2026-11-13): marcada ANTES de insertar y hasta reconciliar. Sin la marca, el drenaje
-        // de la cola veía la fila PENDING_CREATE mientras este POST salía y la subía otra vez: cada
-        // carpeta creada con red acababa duplicada en el servidor. Mismo arreglo que notas y marcadores.
+        // Marked BEFORE inserting and until reconciled. Without the mark, the queue drain saw the
+        // PENDING_CREATE row while this POST was going out and uploaded it again: every folder created
+        // online ended up duplicated on the server. Same fix as notes and bookmarks.
         return InFlightCreates.track(InFlightCreates.BOOKMARK_FOLDERS, tempId) {
             // Optimistic: insert a placeholder with a temporary negative id so it shows up at once.
             val optimistic = BookmarkFolderEntity(
@@ -774,7 +770,7 @@ class BookmarksRepositoryImpl(
         }
     }
 
-    // Root-hash persistence (Option A change-detection). Keyed per account so the change-detection
+    // Root-hash persistence (change detection). Keyed per account so the change-detection
     // baseline survives ViewModel recreation — reopening an unchanged account can then skip the whole
     // /bookmark download. Mirrors Deck's KEY_BOARDS_SYNC_NOT_MODIFIED pattern (multiplatform-settings),
     // no Room migration involved.
@@ -872,19 +868,18 @@ class BookmarksRepositoryImpl(
         return try {
             bookmarksApi.renameTag(originalName, RenameTagRequest(name = newTag).toDTO())
 
-            // El servidor responde `{"status":"success"}` AUNQUE no haya renombrado nada.
+            // The server answers `{"status":"success"}` EVEN IF it renamed nothing.
             //
-            // Caso real: los bookmarks que llevan el tag pertenecen a OTRO usuario y solo se ven a
-            // través de una carpeta compartida. `PUT /tag/{old}` busca en los bookmarks de quien
-            // llama, no encuentra ninguno, no hace nada… y contesta que fue bien. La escritura
-            // optimista se quedaba en Room como SYNCED y `reconcileTagCache` la revertía más tarde
-            // sin decir nada: el usuario renombraba, veía el cambio, y al rato volvía el nombre
-            // viejo. Es el mismo patrón que el vaciado de papelera de COMMON-1, y la respuesta es
-            // la misma: no fiarse del «success», releer y comprobar.
+            // Real case: the bookmarks that carry the tag belong to ANOTHER user and are only seen through a
+            // shared folder. `PUT /tag/{old}` looks in the caller's bookmarks, finds none, does nothing… and
+            // answers that it went fine. The optimistic write stayed in Room as SYNCED and `reconcileTagCache`
+            // reverted it later without saying anything: the user renamed, saw the change, and a while later
+            // the old name came back. It is the same pattern as emptying the trash: do not trust the
+            // "success", re-read and check.
             val serverTags = runCatching { bookmarksApi.getTags() }.getOrNull()
             if (serverTags != null && newTag !in serverTags) {
-                logger.w { "El servidor aceptó el rename '$originalName'→'$newTag' pero no lo aplicó" }
-                // Deshacer la escritura optimista para no dejar la pantalla mintiendo.
+                logger.w { "The server accepted the rename '$originalName'→'$newTag' but did not apply it" }
+                // Undo the optimistic write so the screen does not lie.
                 bookmarkTagDao.renamePendingTag(
                     newTag,
                     id,
@@ -1144,10 +1139,10 @@ class BookmarksRepositoryImpl(
         bookmarkDao.deleteAll()
         bookmarkFolderDao.deleteAll()
         bookmarkTagDao.deleteAll()
-        // COMMON-8: el hash raíz vive en Settings, no en Room, así que sin esto sobrevivía al
-        // logout. Con la caché vacía y el hash de la sesión anterior intacto, el gate de
-        // change-detection decide que "no ha cambiado nada" y no repuebla: bookmarks vacíos.
-        // Se barre por prefijo porque hay una clave por cuenta.
+        // The root hash lives in Settings, not Room, so without this it survived logout. With an empty
+        // cache and the previous session's hash intact, the change-detection gate decides "nothing has
+        // changed" and does not repopulate: empty bookmarks.
+        // Swept by prefix because there is one key per account.
         val stale = settings.keys.filter { it.startsWith("bookmarks_root_hash_") }
         stale.forEach { settings.remove(it) }
         logger.d { "Cleared ${stale.size} persisted root hash(es)" }
@@ -1171,10 +1166,9 @@ class BookmarksRepositoryImpl(
                 return Result.success(emptyList())
             }
 
-            // QA-A13-10: en paralelo, no en serie. `/folder/shared` sólo da ids, así que hay una
-            // petición por carpeta; medido contra el NAS con la cuenta B —21 carpetas— eran ~1,45 s
-            // cada una, **30 segundos** mirando una pantalla que además decía «Nothing shared yet».
-            // De 6 en 6 para no abrir 21 conexiones a la vez.
+            // In parallel, not in series. `/folder/shared` only returns ids, so there is one request per
+            // folder; with a test account —21 folders— each took ~1.45 s, **30 seconds** looking at a screen
+            // that also said "Nothing shared yet". Six at a time so as not to open 21 connections at once.
             val folders = coroutineScope {
                 folderIds.chunked(PETICIONES_EN_PARALELO).flatMap { tanda ->
                     tanda.map { folderId ->

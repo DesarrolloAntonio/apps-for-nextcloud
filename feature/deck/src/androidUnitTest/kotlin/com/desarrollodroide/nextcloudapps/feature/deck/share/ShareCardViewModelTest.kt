@@ -35,11 +35,11 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- * La hoja «Add to Deck» que se abre al compartir desde otra app.
+ * The "Add to Deck" sheet that opens when sharing from another app.
  *
- * Vive en `androidUnitTest` y no en `commonTest` porque [ShareCardViewModel] es de `androidMain`:
- * iOS comparte con su propia extensión, y en commonMain sólo va lo que usa iOS. Los fakes son los
- * de `commonTest` del módulo, que este source set ve.
+ * It lives in `androidUnitTest` and not in `commonTest` because [ShareCardViewModel] is in
+ * `androidMain`: iOS shares with its own extension, and commonMain only holds what iOS uses. The
+ * fakes are the module's `commonTest` ones, which this source set can see.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class ShareCardViewModelTest {
@@ -49,10 +49,10 @@ class ShareCardViewModelTest {
     private lateinit var stackRepo: FakeStackRepository
     private lateinit var cardRepo: FakeCardRepository
 
-    /** Lo que se ha pedido recordar como destino para la próxima vez. */
+    /** What was asked to be remembered as the destination for next time. */
     private val remembered = mutableListOf<Pair<Int, Int>>()
 
-    private val sharedLink: SharedText = parseSharedText("Mira esto https://example.com/articulo", "Un artículo")!!
+    private val sharedLink: SharedText = parseSharedText("Check this out https://example.com/article", "An article")!!
 
     @BeforeTest
     fun setup() {
@@ -62,8 +62,8 @@ class ShareCardViewModelTest {
         stackRepo = FakeStackRepository()
         cardRepo = FakeCardRepository()
         remembered.clear()
-        boardRepo.boardsFlow.value = listOf(testBoard(id = 1, title = "Trabajo"))
-        stackRepo.stacksFlow.value = listOf(testStack(id = 10, title = "Por hacer", boardId = 1, order = 0))
+        boardRepo.boardsFlow.value = listOf(testBoard(id = 1, title = "Work"))
+        stackRepo.stacksFlow.value = listOf(testStack(id = 10, title = "To do", boardId = 1, order = 0))
     }
 
     @AfterTest
@@ -91,17 +91,17 @@ class ShareCardViewModelTest {
 
     private fun ShareCardViewModel.ready() = assertIs<ShareCardState.Ready>(state.value)
 
-    // MARK: - Arranque
+    // MARK: - Startup
 
     @Test
-    fun `sin nada compartido no hay nada que guardar`() = runTest {
+    fun `with nothing shared there is nothing to save`() = runTest {
         val viewModel = createViewModel(shared = null)
 
         assertIs<ShareCardState.NothingToSave>(viewModel.state.value)
     }
 
     @Test
-    fun `sin sesion pide entrar y guardar no crea nada`() = runTest {
+    fun `without a session it asks to sign in and saving creates nothing`() = runTest {
         authRepo.setSessionState(null)
         val viewModel = createViewModel()
 
@@ -112,25 +112,25 @@ class ShareCardViewModelTest {
     }
 
     @Test
-    fun `el titulo sale del asunto y la descripcion es lo compartido`() = runTest {
+    fun `the title comes from the subject and the description is what was shared`() = runTest {
         val ready = createViewModel().ready()
 
-        assertEquals("Un artículo", ready.title)
-        assertEquals("Mira esto https://example.com/articulo", ready.description)
+        assertEquals("An article", ready.title)
+        assertEquals("Check this out https://example.com/article", ready.description)
     }
 
     @Test
-    fun `solo se ofrecen los tableros donde se pueden crear tarjetas`() = runTest {
-        // En un tablero de sólo lectura el servidor rechaza la tarjeta: ni se ofrece.
-        val ajeno = Owner("otra", "otra", "Otra")
+    fun `only boards where cards can be created are offered`() = runTest {
+        // On a read-only board the server rejects the card, so the board is not even offered.
+        val other = Owner("other", "other", "Other")
         boardRepo.boardsFlow.value = listOf(
-            testBoard(id = 1, title = "Mío"),
-            testBoard(id = 2, title = "Ajeno de solo lectura")
-                .copy(owner = ajeno, permissions = Permissions(read = true)),
-            testBoard(id = 3, title = "Ajeno editable")
-                .copy(owner = ajeno, permissions = Permissions(read = true, edit = true)),
-            // El dueño siempre puede, aunque el permiso no venga marcado.
-            testBoard(id = 4, title = "Mío sin permiso marcado").copy(permissions = Permissions(read = true))
+            testBoard(id = 1, title = "Mine"),
+            testBoard(id = 2, title = "Others read-only")
+                .copy(owner = other, permissions = Permissions(read = true)),
+            testBoard(id = 3, title = "Others editable")
+                .copy(owner = other, permissions = Permissions(read = true, edit = true)),
+            // The owner always can, even if the permission is not flagged.
+            testBoard(id = 4, title = "Mine without permission flag").copy(permissions = Permissions(read = true))
         )
 
         val ready = createViewModel().ready()
@@ -139,8 +139,8 @@ class ShareCardViewModelTest {
     }
 
     @Test
-    fun `abre en el tablero y la lista de la ultima vez`() = runTest {
-        boardRepo.boardsFlow.value = listOf(testBoard(id = 1), testBoard(id = 3, title = "Casa"))
+    fun `opens on the board and list of the last time`() = runTest {
+        boardRepo.boardsFlow.value = listOf(testBoard(id = 1), testBoard(id = 3, title = "Home"))
         stackRepo.stacksFlow.value = listOf(
             testStack(id = 10, boardId = 3, order = 0),
             testStack(id = 11, boardId = 3, order = 1)
@@ -153,7 +153,7 @@ class ShareCardViewModelTest {
     }
 
     @Test
-    fun `si el destino de la ultima vez ya no esta abre el primero`() = runTest {
+    fun `if the last destination is gone it opens the first one`() = runTest {
         stackRepo.stacksFlow.value = listOf(
             testStack(id = 10, order = 0),
             testStack(id = 11, order = 1)
@@ -166,11 +166,11 @@ class ShareCardViewModelTest {
     }
 
     @Test
-    fun `las listas borradas no se ofrecen y el resto va por orden`() = runTest {
+    fun `deleted lists are not offered and the rest are in order`() = runTest {
         stackRepo.stacksFlow.value = listOf(
-            testStack(id = 12, title = "Hecho", order = 2),
-            testStack(id = 10, title = "Por hacer", order = 0),
-            testStack(id = 11, title = "Borrada", order = 1).copy(deletedAt = 1_700_000_000)
+            testStack(id = 12, title = "Done", order = 2),
+            testStack(id = 10, title = "To do", order = 0),
+            testStack(id = 11, title = "Deleted", order = 1).copy(deletedAt = 1_700_000_000)
         )
 
         val ready = createViewModel().ready()
@@ -178,66 +178,66 @@ class ShareCardViewModelTest {
         assertEquals(listOf(10, 12), ready.stacks.map { it.id })
     }
 
-    // MARK: - Título de la página
+    // MARK: - Page title
 
     @Test
-    fun `con solo una URL el titulo de la pagina sustituye a la URL`() = runTest {
+    fun `with only a URL the page title replaces the URL`() = runTest {
         val fetched = mutableListOf<String>()
         val viewModel = createViewModel(
-            shared = parseSharedText("https://example.com/articulo", null),
-            fetchTitle = { url -> fetched += url; "Título de la página" }
+            shared = parseSharedText("https://example.com/article", null),
+            fetchTitle = { url -> fetched += url; "Page title" }
         )
 
-        assertEquals(listOf("https://example.com/articulo"), fetched)
-        assertEquals("Título de la página", viewModel.ready().title)
+        assertEquals(listOf("https://example.com/article"), fetched)
+        assertEquals("Page title", viewModel.ready().title)
     }
 
     @Test
-    fun `si el usuario ya ha tocado el titulo el de la web no lo pisa`() = runTest {
+    fun `if the user already touched the title the web one does not overwrite it`() = runTest {
         val gate = CompletableDeferred<Unit>()
         val viewModel = createViewModel(
-            shared = parseSharedText("https://example.com/articulo", null),
-            fetchTitle = { gate.await(); "Título de la página" }
+            shared = parseSharedText("https://example.com/article", null),
+            fetchTitle = { gate.await(); "Page title" }
         )
 
-        viewModel.onTitleChange("El mío")
+        viewModel.onTitleChange("My own title")
         gate.complete(Unit)
 
-        assertEquals("El mío", viewModel.ready().title)
+        assertEquals("My own title", viewModel.ready().title)
     }
 
     @Test
-    fun `con asunto no se busca el titulo en la web`() = runTest {
+    fun `with a subject the title is not looked up on the web`() = runTest {
         val fetched = mutableListOf<String>()
 
         val viewModel = createViewModel(fetchTitle = { url -> fetched += url; "Web" })
 
         assertTrue(fetched.isEmpty())
-        assertEquals("Un artículo", viewModel.ready().title)
+        assertEquals("An article", viewModel.ready().title)
     }
 
-    // MARK: - Guardar
+    // MARK: - Save
 
     @Test
-    fun `guardar crea la tarjeta en el destino elegido y lo recuerda`() = runTest {
+    fun `save creates the card in the chosen destination and remembers it`() = runTest {
         val viewModel = createViewModel()
-        viewModel.onTitleChange("  Leer luego  ")
-        viewModel.onDescriptionChange("  https://example.com/articulo  ")
+        viewModel.onTitleChange("  Read later  ")
+        viewModel.onDescriptionChange("  https://example.com/article  ")
 
         viewModel.save()
 
         val (boardId, stackId, request) = cardRepo.createCardCalls.single()
         assertEquals(1, boardId)
         assertEquals(10, stackId)
-        assertEquals("Leer luego", request.title)
-        assertEquals("https://example.com/articulo", request.description)
+        assertEquals("Read later", request.title)
+        assertEquals("https://example.com/article", request.description)
         assertEquals(listOf(1 to 10), remembered)
         assertEquals(
             ShareCardState.Saved(
                 boardId = 1,
                 stackId = 10,
-                boardTitle = "Trabajo",
-                stackTitle = "Por hacer",
+                boardTitle = "Work",
+                stackTitle = "To do",
                 pending = false
             ),
             viewModel.state.value
@@ -245,7 +245,7 @@ class ShareCardViewModelTest {
     }
 
     @Test
-    fun `una descripcion en blanco se manda como null`() = runTest {
+    fun `a blank description is sent as null`() = runTest {
         val viewModel = createViewModel()
         viewModel.onDescriptionChange("   ")
 
@@ -255,8 +255,8 @@ class ShareCardViewModelTest {
     }
 
     @Test
-    fun `una tarjeta que vuelve con id negativo queda pendiente`() = runTest {
-        // Id temporal negativo = sigue en la cola, sin subir.
+    fun `a card that comes back with a negative id stays pending`() = runTest {
+        // Negative temporary id = still in the queue, not uploaded.
         cardRepo.createCardResult = Result.success(testCard(id = -5))
         val viewModel = createViewModel()
 
@@ -266,7 +266,7 @@ class ShareCardViewModelTest {
     }
 
     @Test
-    fun `un titulo vacio no llega al servidor y se ve el error`() = runTest {
+    fun `an empty title does not reach the server and the error is shown`() = runTest {
         val viewModel = createViewModel()
         viewModel.onTitleChange("   ")
 
@@ -280,20 +280,20 @@ class ShareCardViewModelTest {
     }
 
     @Test
-    fun `si falla se ve el error la hoja sigue abierta y no se recuerda el destino`() = runTest {
-        cardRepo.createCardResult = Result.failure(IllegalStateException("Sin permiso en este tablero"))
+    fun `on failure the error is shown the sheet stays open and the destination is not remembered`() = runTest {
+        cardRepo.createCardResult = Result.failure(IllegalStateException("No permission on this board"))
         val viewModel = createViewModel()
 
         viewModel.save()
 
         val ready = viewModel.ready()
-        assertEquals("Sin permiso en este tablero", ready.error)
+        assertEquals("No permission on this board", ready.error)
         assertFalse(ready.isSaving)
-        assertTrue(remembered.isEmpty(), "sólo se recuerda un destino que ha funcionado")
+        assertTrue(remembered.isEmpty(), "only a destination that worked is remembered")
     }
 
     @Test
-    fun `dos toques seguidos en guardar crean una sola tarjeta`() = runTest {
+    fun `two quick taps on save create a single card`() = runTest {
         val gate = CompletableDeferred<Unit>()
         cardRepo.createCardGate = gate
         val viewModel = createViewModel()
@@ -309,35 +309,35 @@ class ShareCardViewModelTest {
     }
 
     @Test
-    fun `antes de guardar una emision nueva de tableros actualiza la hoja sin perder lo escrito`() = runTest {
+    fun `before saving a new boards emission updates the sheet without losing what was typed`() = runTest {
         val viewModel = createViewModel()
-        viewModel.onTitleChange("Lo escrito")
+        viewModel.onTitleChange("What was typed")
 
-        boardRepo.boardsFlow.value = boardRepo.boardsFlow.value + testBoard(id = 5, title = "Nuevo")
+        boardRepo.boardsFlow.value = boardRepo.boardsFlow.value + testBoard(id = 5, title = "New")
 
         val ready = viewModel.ready()
         assertEquals(listOf(1, 5), ready.boards.map { it.id })
-        assertEquals("Lo escrito", ready.title)
+        assertEquals("What was typed", ready.title)
     }
 
     @Test
-    fun `guardada una emision tardia de tableros no la devuelve a Ready`() = runTest {
-        // La pareja del anterior. Volver a Ready cancelaba el cierre de la hoja, que se quedaba
-        // abierta con todo por hacer (ver ShareNoteViewModel).
+    fun `once saved a late boards emission does not send it back to Ready`() = runTest {
+        // The pair of the previous one. Going back to Ready cancelled the closing of the sheet,
+        // which stayed open with nothing left to do (see ShareNoteViewModel).
         val viewModel = createViewModel()
         viewModel.save()
         assertIs<ShareCardState.Saved>(viewModel.state.value)
 
-        boardRepo.boardsFlow.value = boardRepo.boardsFlow.value + testBoard(id = 5, title = "Nuevo")
+        boardRepo.boardsFlow.value = boardRepo.boardsFlow.value + testBoard(id = 5, title = "New")
 
         assertIs<ShareCardState.Saved>(viewModel.state.value)
     }
 
-    // MARK: - Cambiar de destino
+    // MARK: - Changing destination
 
     @Test
-    fun `cambiar de tablero pide las listas del nuevo`() = runTest {
-        boardRepo.boardsFlow.value = listOf(testBoard(id = 1), testBoard(id = 3, title = "Casa"))
+    fun `changing board requests the lists of the new one`() = runTest {
+        boardRepo.boardsFlow.value = listOf(testBoard(id = 1), testBoard(id = 3, title = "Home"))
         val viewModel = createViewModel()
 
         viewModel.onBoardSelected(3)
@@ -347,15 +347,15 @@ class ShareCardViewModelTest {
     }
 
     @Test
-    fun `al elegir otra lista se ofrecen sus tarjetas y se marca la primera`() = runTest {
+    fun `choosing another list offers its cards and selects the first one`() = runTest {
         stackRepo.stacksFlow.value = listOf(
-            testStack(id = 10, order = 0, cards = listOf(testCard(id = 1, title = "De la 10", stackId = 10))),
+            testStack(id = 10, order = 0, cards = listOf(testCard(id = 1, title = "From list 10", stackId = 10))),
             testStack(
                 id = 11,
                 order = 1,
                 cards = listOf(
-                    testCard(id = 22, title = "Segunda", stackId = 11, order = 1),
-                    testCard(id = 21, title = "Primera", stackId = 11, order = 0)
+                    testCard(id = 22, title = "Second", stackId = 11, order = 1),
+                    testCard(id = 21, title = "First", stackId = 11, order = 0)
                 )
             )
         )
@@ -368,17 +368,17 @@ class ShareCardViewModelTest {
         assertEquals(21, ready.selectedCardId)
     }
 
-    // MARK: - «Add to card»
+    // MARK: - "Add to card"
 
     @Test
-    fun `las tarjetas archivadas o borradas no se ofrecen para anadir`() = runTest {
+    fun `archived or deleted cards are not offered for adding`() = runTest {
         stackRepo.stacksFlow.value = listOf(
             testStack(
                 id = 10,
                 cards = listOf(
-                    testCard(id = 1, title = "Viva"),
-                    testCard(id = 2, title = "Archivada", archived = true),
-                    testCard(id = 3, title = "Borrada").copy(deletedAt = 1_700_000_000)
+                    testCard(id = 1, title = "Alive"),
+                    testCard(id = 2, title = "Archived", archived = true),
+                    testCard(id = 3, title = "Deleted").copy(deletedAt = 1_700_000_000)
                 )
             )
         )
@@ -389,14 +389,14 @@ class ShareCardViewModelTest {
     }
 
     @Test
-    fun `anadir a una tarjeta solo manda la descripcion con lo compartido al final`() = runTest {
-        // CARD-PUT-001: el PUT de Deck es un reemplazo total. Sólo viaja la descripción; el resto
-        // lo rellena el repositorio desde la caché. Mandar más (o menos) borraría campos.
+    fun `adding to a card only sends the description with the shared text at the end`() = runTest {
+        // The Deck PUT is a full replacement. Only the description travels; the rest is filled in
+        // by the repository from the cache. Sending more (or less) would erase fields.
         stackRepo.stacksFlow.value = listOf(
             testStack(
                 id = 10,
-                title = "Por hacer",
-                cards = listOf(testCard(id = 7, title = "Lecturas", description = "Notas previas"))
+                title = "To do",
+                cards = listOf(testCard(id = 7, title = "Readings", description = "Previous notes"))
             )
         )
         val viewModel = createViewModel()
@@ -404,21 +404,21 @@ class ShareCardViewModelTest {
 
         viewModel.save()
 
-        assertTrue(cardRepo.createCardCalls.isEmpty(), "«Add to card» no crea ninguna tarjeta")
+        assertTrue(cardRepo.createCardCalls.isEmpty(), "\"Add to card\" does not create any card")
         assertEquals(Triple(1, 10, 7), cardRepo.updateCardTargets.single())
         assertEquals(
-            UpdateCardRequest(description = Patch.Set("Notas previas\n\nMira esto https://example.com/articulo")),
+            UpdateCardRequest(description = Patch.Set("Previous notes\n\nCheck this out https://example.com/article")),
             cardRepo.updateCardRequests.single()
         )
         assertEquals(listOf(1 to 10), remembered)
         val saved = assertIs<ShareCardState.Saved>(viewModel.state.value)
-        assertEquals("Lecturas", saved.cardTitle)
+        assertEquals("Readings", saved.cardTitle)
         assertFalse(saved.pending)
     }
 
     @Test
-    fun `sin red lo anadido a una tarjeta queda pendiente`() = runTest {
-        // La actualización no cambia el id, así que sin `isOnline` no habría forma de saberlo.
+    fun `without network what was added to a card stays pending`() = runTest {
+        // The update does not change the id, so without `isOnline` there would be no way to know.
         stackRepo.stacksFlow.value = listOf(testStack(id = 10, cards = listOf(testCard(id = 7))))
         val viewModel = createViewModel(isOnline = { false })
         viewModel.onAppendingChange(true)
@@ -429,8 +429,8 @@ class ShareCardViewModelTest {
     }
 
     @Test
-    fun `si falla anadir a la tarjeta se ve el error y no se recuerda el destino`() = runTest {
-        cardRepo.updateCardResult = Result.failure(IllegalStateException("La tarjeta ya no existe"))
+    fun `if adding to the card fails the error is shown and the destination is not remembered`() = runTest {
+        cardRepo.updateCardResult = Result.failure(IllegalStateException("The card no longer exists"))
         stackRepo.stacksFlow.value = listOf(testStack(id = 10, cards = listOf(testCard(id = 7))))
         val viewModel = createViewModel()
         viewModel.onAppendingChange(true)
@@ -438,7 +438,7 @@ class ShareCardViewModelTest {
         viewModel.save()
 
         val ready = viewModel.ready()
-        assertEquals("La tarjeta ya no existe", ready.error)
+        assertEquals("The card no longer exists", ready.error)
         assertFalse(ready.isSaving)
         assertTrue(remembered.isEmpty())
     }

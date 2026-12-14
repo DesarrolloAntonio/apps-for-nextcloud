@@ -8,9 +8,9 @@ import kotlinx.coroutines.flow.map
 class GetUpcomingCardsUseCase(
     private val cardRepository: CardRepository
 ) {
-    // COMMON-14: `observeVisibleCards` en vez de `observeAllCards`. Una tarjeta borrada sin
-    // cobertura sigue en la tabla hasta que el servidor confirme, y aquí se listaba igual: la
-    // borrabas, seguía en «Próximas», y al tocarla abrías algo que ya no existe.
+    // `observeVisibleCards` instead of `observeAllCards`. A card deleted offline stays in the table
+    // until the server confirms, and it was listed here all the same: you deleted it, it stayed in
+    // "Upcoming", and tapping it opened something that no longer exists.
     fun observeUpcomingCards(): Flow<List<Card>> {
         return cardRepository.observeVisibleCards()
             .map { cards ->

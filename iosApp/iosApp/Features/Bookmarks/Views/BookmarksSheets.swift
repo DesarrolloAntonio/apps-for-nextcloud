@@ -13,7 +13,7 @@ struct CreateBookmarkSheet: View {
 
     let folders: [Folder]
     /// When non-nil the sheet is opened from a folder's "+" — the folder picker is hidden
-    /// and the bookmark is always created in this folder (item 3).
+    /// and the bookmark is always created in this folder.
     let lockedFolder: Folder?
     /// When true the sheet is opened from the "No folder" list's "+" — picker hidden,
     /// the bookmark is always created in root.
@@ -62,7 +62,7 @@ struct CreateBookmarkSheet: View {
                         .autocapitalization(.none)
                 }
 
-                // Item 3: hide the picker when the destination is implicit (opened from
+                // Hide the picker when the destination is implicit (opened from
                 // a folder's "+"). Show it only for the general top-bar "+".
                 if lockToRoot {
                     Section("Folder") {
@@ -450,8 +450,8 @@ struct BulkMoveFolderSheet: View {
     let allFolders: [Folder]
     let excludedIds: Set<Int32>
     var currentUserId: String? = nil
-    /// Titulo de la hoja. Parametrizado porque la misma hoja sirve para mover carpetas
-    /// seleccionadas y para mover UN marcador («Move to folder», paridad con Android).
+    /// Sheet title. Parameterised because the same sheet serves to move selected folders
+    /// and to move ONE bookmark ("Move to folder", parity with Android).
     var title: String = "Move selected folders"
     let onMove: (Int32) -> Void
 

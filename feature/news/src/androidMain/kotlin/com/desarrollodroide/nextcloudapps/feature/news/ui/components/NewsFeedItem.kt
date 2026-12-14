@@ -65,8 +65,8 @@ fun NewsFeedItem(
     onClick: () -> Unit,
     searchResultCount: Int? = null,
     position: ListGroupPosition = ListGroupPosition.Single,
-    // Mismo patrón que [NewsFolderItem]: el ⋮ sólo sale si hay algo cableado, así que los
-    // llamantes viejos (y las previews) siguen igual.
+    // Same pattern as [NewsFolderItem]: the ⋮ only shows if something is wired to it, so old
+    // callers (and the previews) stay the same.
     onRename: (() -> Unit)? = null,
     onMove: (() -> Unit)? = null,
     onDelete: (() -> Unit)? = null,
@@ -229,15 +229,15 @@ fun NewsFolderItem(
     isExpanded: Boolean,
     onFolderClick: () -> Unit,
     /**
-     * QA-A4-06: **abrir** la carpeta —ver todos sus artículos juntos—. El tap sólo pliega y
-     * despliega, así que sin esto `SelectFolder` y `MarkFolderRead` estaban muertos en Android: no
-     * había forma de llegar a los artículos de una carpeta. Y los ajustes ya prometían el gesto:
+     * **Open** the folder, to see all its articles together. A tap only collapses and expands, so
+     * without this `SelectFolder` and `MarkFolderRead` were dead on Android: there was no way to reach
+     * a folder's articles. The settings already promised the gesture:
      * «Long press to view all its articles».
      */
     onFolderLongClick: (() -> Unit)? = null,
     /**
-     * QA-A4-07: el ajuste «Expand folder by tapping» se guardaba y **nadie lo leía**, así que
-     * *Chevron only* no hacía nada. Aquí decide qué hace el toque en la fila.
+     * The «Expand folder by tapping» setting was saved but **nobody read it**, so
+     * *Chevron only* did nothing. Here it decides what a tap on the row does.
      */
     tapBehavior: FolderTapBehavior = FolderTapBehavior.ENTIRE_ROW,
     onFeedClick: (NewsFeed) -> Unit,
@@ -250,8 +250,8 @@ fun NewsFolderItem(
     onFeedMove: ((NewsFeed) -> Unit)? = null,
     onFeedDelete: ((NewsFeed) -> Unit)? = null,
     /**
-     * F27 (QA 2026-11-13): en la primera sincronización las carpetas llegan antes que sus feeds y
-     * cada una decía «0 feeds» un momento. Mientras tanto no se afirma el número.
+     * On the first sync the folders arrive before their feeds, and each one briefly said «0 feeds».
+     * While that lasts, the count is not stated.
      */
     countStillLoading: Boolean = false,
     modifier: Modifier = Modifier
@@ -284,8 +284,8 @@ fun NewsFolderItem(
             modifier = Modifier
                 .fillMaxWidth()
                 .combinedClickable(
-                    // *Entire row*: el toque pliega y la pulsación larga abre.
-                    // *Chevron only*: el toque abre y de plegar se encarga el chevrón.
+                    // *Entire row*: a tap collapses and a long press opens.
+                    // *Chevron only*: a tap opens and the chevron handles collapsing.
                     onClick = if (tapBehavior == FolderTapBehavior.CHEVRON_ONLY) {
                         { onFolderLongClick?.invoke() ?: Unit }
                     } else {

@@ -34,13 +34,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 /**
- * Estilo único para los menús de los "tres puntos" (overflow) de toda la app.
+ * A single style for the "three dots" (overflow) menus across the app.
  *
- * El diseño sale de Deck (`CardOptionsMenu` / `BoardDropdownMenu` /
- * `BoardDisplayOptionsMenu`), que era el único con identidad propia mientras
- * Notes, Bookmarks y News usaban el `DropdownMenu` de serie. Vive aquí para que
- * no vuelva a divergir: contenedor de 16.dp de radio, ancho mínimo de 280.dp y
- * cada acción con su icono dentro de un chip de color al 10 %.
+ * The design comes from Deck (`CardOptionsMenu` / `BoardDropdownMenu` /
+ * `BoardDisplayOptionsMenu`), which was the only one with its own identity while
+ * Notes, Bookmarks and News used the stock `DropdownMenu`. It lives here so it
+ * does not diverge again: a 16.dp-radius container, 280.dp minimum width and
+ * each action with its icon inside a chip tinted at 10 %.
  */
 object AppMenuAccent {
     val Blue = Color(0xFF2196F3)
@@ -56,10 +56,10 @@ private val MenuCornerRadius = 16.dp
 private val MenuMinWidth = 280.dp
 
 /**
- * Contenedor del menú. Sustituye a `DropdownMenu` en los overflow menus.
+ * Menu container. Replaces `DropdownMenu` in the overflow menus.
  *
- * Envuelve en un `MaterialTheme` propio porque el popup toma su forma de
- * `shapes.extraSmall`, que no se puede redondear sólo con un `Modifier`.
+ * It wraps in its own `MaterialTheme` because the popup takes its shape from
+ * `shapes.extraSmall`, which cannot be rounded with a `Modifier` alone.
  */
 @Composable
 fun AppDropdownMenu(
@@ -81,13 +81,12 @@ fun AppDropdownMenu(
             offset = offset,
             modifier = modifier
                 .widthIn(min = minWidth)
-                // Un `DropdownMenu` se dibuja en su PROPIO `Popup`, y un Popup tiene su propia
-                // raíz de composición: la propiedad `testTagsAsResourceId` que `MainActivity` pone
-                // en el Box de la app **no llega hasta aquí**. Resultado: los `testTag` de las
-                // entradas existían, se veían en pantalla, y UiAutomator no encontraba ni uno —
-                // todos los `By.res` fallaban a la vez, igual que si faltara la propiedad global.
-                // Pasó el 2026-08-14 con el menú de tarjeta de Deck. Se repite aquí, y con esto
-                // vale para todos los menús de la app.
+                // A `DropdownMenu` is drawn in its OWN `Popup`, and a Popup has its own composition
+                // root: the `testTagsAsResourceId` property that `MainActivity` sets on the app's
+                // Box **does not reach here**. Result: the entries' `testTag`s exist and are on
+                // screen, yet UiAutomator finds none of them — every `By.res` fails at once, as if
+                // the global property were missing. It is repeated here, which covers every menu in
+                // the app.
                 .exposeTestTags()
                 .background(
                     color = MaterialTheme.colorScheme.surface,
@@ -101,12 +100,12 @@ fun AppDropdownMenu(
 }
 
 /**
- * Una acción del menú: texto a 15.sp + icono en un chip cuadrado de color.
+ * A menu action: 15.sp text + icon in a square colored chip.
  *
- * @param accent color del icono; el chip usa ese mismo color al 10 %.
- * @param isDestructive pinta el texto en `error` y lo pone en medium.
- * @param badge etiqueta pequeña a la derecha (p. ej. "Permanent").
- * @param trailing control a la derecha (un `Switch` en los menús de opciones).
+ * @param accent color of the icon; the chip uses the same color at 10 %.
+ * @param isDestructive draws the text in `error` and sets it to medium weight.
+ * @param badge small label on the right (e.g. "Permanent").
+ * @param trailing control on the right (a `Switch` in the options menus).
  */
 @Composable
 fun AppDropdownMenuItem(
@@ -168,9 +167,8 @@ fun AppDropdownMenuItem(
 }
 
 /**
- * Item de un menú de selección única (ordenar por…): el chip lleva un check y sólo
- * aparece en la opción activa. Cuando no lo está reserva el hueco para que los
- * textos no bailen.
+ * Item of a single-choice menu (sort by…): the chip carries a check and only shows on the
+ * active option. When it is not active it reserves the space so the texts do not shift.
  */
 @Composable
 fun AppDropdownMenuSelectableItem(
@@ -204,7 +202,7 @@ fun AppDropdownMenuSelectableItem(
     )
 }
 
-/** El chip de icono, expuesto para los items que no encajan en `AppDropdownMenuItem`. */
+/** The icon chip, exposed for items that do not fit `AppDropdownMenuItem`. */
 @Composable
 fun AppMenuIcon(
     icon: ImageVector,
@@ -227,7 +225,7 @@ fun AppMenuIcon(
     }
 }
 
-/** Separador entre grupos de acciones. */
+/** Separator between groups of actions. */
 @Composable
 fun AppDropdownMenuDivider(modifier: Modifier = Modifier) {
     HorizontalDivider(
@@ -236,7 +234,7 @@ fun AppDropdownMenuDivider(modifier: Modifier = Modifier) {
     )
 }
 
-/** Cabecera opcional: el nombre de aquello sobre lo que actúa el menú. */
+/** Optional header: the name of what the menu acts on. */
 @Composable
 fun AppDropdownMenuHeader(
     text: String,

@@ -1,19 +1,19 @@
 import SwiftUI
 
-/// Una fila de propiedad de la tarjeta: icono + nombre a la izquierda, valor a la derecha.
+/// A card property row: icon + name on the left, value on the right.
 ///
-/// Sustituye a la caja que tenía cada atributo (etiquetas, personas, fechas, color). Aquellas
-/// ocupaban ~110 pt **aunque estuvieran vacías**, así que media pantalla la llenaban cinco cajas
-/// que no decían nada y la descripción — lo único que de verdad se lee — caía por debajo del
-/// pliegue. Una fila ocupa 46 pt y enseña el valor puesto, sin abrir nada.
+/// It replaces the box each attribute used to have (labels, people, dates, colour). Those
+/// took ~110 pt **even when empty**, so five boxes that said nothing filled half the screen
+/// and the description, the only thing that is actually read, fell below the
+/// fold. A row takes 46 pt and shows the value that is set, without opening anything.
 ///
-/// La fila es sólo maquetación: quien la usa decide si la envuelve en un `Menu`, un `Button` o
-/// nada. Así el mismo aspecto sirve para las etiquetas (menú de selección múltiple), para las
-/// fechas (hoja con el calendario) y para el color (popover con la paleta).
+/// The row is layout only: whoever uses it decides whether to wrap it in a `Menu`, a `Button` or
+/// nothing. That way the same look serves labels (multi-select menu), dates
+/// (calendar sheet) and colour (popover with the palette).
 struct CardPropertyRow<Value: View>: View {
     let icon: String
     let title: String
-    /// El acento del icono. Por defecto gris: el color se reserva para el valor.
+    /// The icon accent. Grey by default: colour is reserved for the value.
     var iconTint: Color = .secondary
     var showsChevron: Bool = true
     @ViewBuilder var value: Value
@@ -47,7 +47,7 @@ struct CardPropertyRow<Value: View>: View {
     }
 }
 
-/// El «sin valor» de una fila. Gris y en cursiva: se distingue de un valor puesto de un vistazo.
+/// The "no value" state of a row. Grey and italic: it is told apart from a set value at a glance.
 struct CardPropertyPlaceholder: View {
     let text: String
 
@@ -59,7 +59,7 @@ struct CardPropertyPlaceholder: View {
     }
 }
 
-/// El contenedor de las filas: un único bloque redondeado, como una `List` agrupada de iOS.
+/// The rows container: a single rounded block, like a grouped iOS `List`.
 struct CardPropertyGroup<Content: View>: View {
     @ViewBuilder let content: Content
 
@@ -72,7 +72,7 @@ struct CardPropertyGroup<Content: View>: View {
     }
 }
 
-/// Separador entre filas, sangrado hasta el texto como manda iOS.
+/// Separator between rows, indented to the text as iOS does it.
 struct CardPropertyDivider: View {
     var body: some View {
         Divider()
@@ -81,7 +81,7 @@ struct CardPropertyDivider: View {
 }
 
 extension View {
-    /// Métrica única de las filas: 46 pt de alto mínimo, el objetivo táctil de iOS con holgura.
+    /// Single row metric: 46 pt minimum height, the iOS touch target with room to spare.
     func cardPropertyRowPadding() -> some View {
         self
             .padding(.horizontal, 14)

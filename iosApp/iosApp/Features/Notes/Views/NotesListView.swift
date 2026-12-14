@@ -11,20 +11,20 @@ struct NotesListView: View {
     var showChips: Bool = true
     /// Set on the Compact entry screen only → renders a "switch to Sidebar" toolbar button.
     var onToggleStyle: (() -> Void)? = nil
-    /// Título cuando no hay filtro. En el iPhone la lista **es** la sección, así que «Notes»; en el
-    /// iPad la barra lateral ya se llama «Notes» y repetirlo en el panel de al lado queda raro.
+    /// Title when there is no filter. On iPhone the list **is** the section, so "Notes"; on iPad the
+    /// sidebar is already called "Notes" and repeating it in the next pane looks odd.
     var rootTitle: String = "Notes"
-    /// El iPad ya pinta el ⚠️ de conflictos en la barra lateral, y esta lista vive en el panel de
-    /// al lado: sin esto salían **dos** avisos idénticos a la vez (visto por el usuario 2026-08-21).
+    /// The iPad already shows the conflicts ⚠️ in the sidebar, and this list lives in the next pane:
+    /// without this, two identical warnings appeared at once.
     var showConflictsButton: Bool = true
-    /// ¿Título grande? Sí en el iPhone; no en el panel de detalle del iPad, igual que Bookmarks.
+    /// Large title? Yes on iPhone; no in the iPad detail pane, same as Bookmarks.
     var usesLargeTitle: Bool = true
     @State private var pushEditor: Bool = false
     @State private var showConflicts: Bool = false
 
     var body: some View {
-        // Los chips van dentro del scroll de la lista (`header`), no encima: así scrollea toda la
-        // pantalla y el título grande sube a la barra, como en Bookmarks.
+        // The chips go inside the list's scroll (`header`), not above it: this way the whole screen
+        // scrolls and the large title moves up into the bar, as in Bookmarks.
         NotesListPane(
             viewModel: viewModel,
             showsSelection: false,
@@ -35,8 +35,8 @@ struct NotesListView: View {
                     .padding(.top, 12)
             }
         }
-        // El mismo degradado teñido que News: `AppBackgroundGradient()` en modo oscuro es casi
-        // negro y las filas se perdían dentro.
+        // The same tinted gradient as News: `AppBackgroundGradient()` in dark mode is almost black and
+        // the rows got lost in it.
         .background { MistBackground(spansSplitView: true) }
         .navigationTitle(navigationTitle)
         .navigationBarTitleDisplayMode(usesLargeTitle ? .large : .inline)
@@ -49,13 +49,12 @@ struct NotesListView: View {
             NoteEditorView(viewModel: viewModel)
         }
         .onChange(of: viewModel.selectedNote?.id) { oldId, newId in
-            // iPad: elegir una categoría, «Favorites» o «All notes» en la barra lateral con una
-            // nota abierta. El ViewModel suelta `selectedNote` pero deja `isEditing`, así que el
-            // editor se quedaba encima con el texto de la nota y el título «New note» (iPad A16,
-            // 2026-10-07). Cambiar de filtro es volver a la lista: se desapila el editor y el
-            // `onChange(of: pushEditor)` de abajo guarda y limpia. Vale también para el visor
-            // (sin editar), que se quedaba en blanco. En una nota nueva `selectedNote` ya era
-            // `nil`, así que no entra.
+            // iPad: picking a category, "Favorites" or "All notes" in the sidebar while a note is open. The
+            // ViewModel drops `selectedNote` but keeps `isEditing`, so the editor stayed on top with the
+            // note's text and the title "New note". Changing filter means going back to the list: the editor
+            // is popped and the `onChange(of: pushEditor)` below saves and cleans up. It also applies to the
+            // viewer (not editing), which used to go blank. For a new note `selectedNote` was already `nil`,
+            // so it doesn't enter.
             if oldId != nil && newId == nil && pushEditor
                 && (!viewModel.isEditing || viewModel.editingNoteId != nil) {
                 pushEditor = false
@@ -79,9 +78,8 @@ struct NotesListView: View {
             // avoids a re-push loop (selectNote(nil) would otherwise re-fire while
             // isEditing was still true).
             if !isPushed {
-                // IOS-33: volver atrás GUARDA. Antes llamaba a `cancelEditing()` y el gesto de
-                // arrastrar desde el borde —la forma normal de volver en el iPhone— tiraba a la
-                // basura todo lo escrito, sin preguntar y sin avisar.
+                // Going back SAVES. It used to call `cancelEditing()`, and the edge-drag gesture (the normal way
+                // back on iPhone) threw away everything typed, without asking or warning.
                 if viewModel.isEditing { viewModel.closeEditorSaving() }
                 viewModel.selectNote(nil)
             }
@@ -94,8 +92,8 @@ struct NotesListView: View {
 
     private var navigationTitle: String {
         if viewModel.showFavoritesOnly { return "Favorites" }
-        // "" es el centinela de «sin categoría»: sin este caso el título salía vacío al entrar
-        // desde la fila «Uncategorized» de la barra lateral. Android ya lo distinguía.
+        // "" is the sentinel for "no category": without this case the title was empty when coming
+        // from the "Uncategorized" sidebar row. Android already told them apart.
         if let cat = viewModel.selectedCategory { return cat.isEmpty ? "Uncategorized" : cat }
         return rootTitle
     }
@@ -133,11 +131,10 @@ struct NotesListView: View {
                     }
                 }
 
-                // Las notas sin categoría necesitan su propio filtro también aquí: la barra
-                // lateral ya tenía su fila, pero el estilo Compact es el que trae el teléfono por
-                // defecto y sólo se llegaba a ellas por «All».
+                // Uncategorized notes need their own filter here too: the sidebar already had its row, but the
+                // Compact style is the phone's default and they were only reachable through "All".
                 if viewModel.uncategorizedCount > 0 {
-                    // "" es el centinela de «sin categoría»; nil es «todas».
+                    // "" is the sentinel for "no category"; nil means "all".
                     categoryChip(label: "Uncategorized", isSelected: viewModel.selectedCategory == "") {
                         viewModel.selectCategory("")
                     }
@@ -201,7 +198,7 @@ struct NotesListView: View {
                 .accessibilityLabel("Switch to sidebar view")
             }
 
-            // Offline-first (F2): global sync + conflict indicators on the home toolbar,
+            // Offline-first: global sync + conflict indicators on the home toolbar,
             // matching iOS News and the Android Notes home.
             if viewModel.pendingSyncCount > 0 {
                 Button {
@@ -262,20 +259,20 @@ struct NotesListView: View {
     }
 }
 
-/// Resolution tray for notes parked in a deferred 412 conflict (offline-first F2).
+/// Resolution tray for notes parked in a deferred 412 conflict (offline-first).
 /// Each note was edited both on the server and on this device; the local edit is
 /// preserved and the server's version stashed until the user picks per note.
 /// "Keep both" is the safe, non-destructive default.
 struct NoteConflictSheetView: View {
     @ObservedObject var viewModel: NotesViewModelWrapper
     @Binding var isPresented: Bool
-    /// Nota que se está resolviendo ahora mismo, para enseñar el indicador y no dejar pulsar dos veces.
-    @State private var resolviendo: Int32? = nil
-    /// F40 (QA 2026-11-13): «Keep mine» borra la versión del servidor y no se puede deshacer; Android
-    /// lo confirma antes, iOS lo hacía al primer toque.
-    @State private var confirmarMia: Int32? = nil
-    /// «Keep server» tira lo que escribiste en este dispositivo: también se confirma (como en Android).
-    @State private var confirmarServidor: Int32? = nil
+    /// Note being resolved right now, to show the indicator and prevent a double tap.
+    @State private var resolving: Int32? = nil
+    /// "Keep mine" deletes the server's version and can't be undone; Android confirms first, so iOS
+    /// does too.
+    @State private var confirmKeepMine: Int32? = nil
+    /// "Keep server" discards what you wrote on this device: it is confirmed too (as on Android).
+    @State private var confirmKeepServer: Int32? = nil
 
     var body: some View {
         NavigationStack {
@@ -286,8 +283,8 @@ struct NoteConflictSheetView: View {
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                 }
-                // F38 (QA 2026-11-13): si resolver fallaba, el aviso iba al snackbar de la lista, que
-                // queda DEBAJO de esta hoja: el usuario no veía nada.
+                // If resolving failed, the message went to the list's snackbar, which sits BELOW this sheet: the
+                // user saw nothing.
                 if let error = viewModel.resolveConflictError {
                     Section {
                         Label(error, systemImage: "exclamationmark.triangle.fill")
@@ -295,32 +292,31 @@ struct NoteConflictSheetView: View {
                             .font(.subheadline)
                     }
                 }
-                ForEach(viewModel.conflicts, id: \.id) { conflicto in
-                    Section(conflicto.title.isEmpty ? "Untitled note" : conflicto.title) {
-                        // Las DOS versiones. Antes sólo se veía el título, así que elegir cuál
-                        // conservar era elegir a ciegas en la única acción de la app que puede
-                        // destruir texto (2026-09-02).
-                        ConflictVersion(label: "Yours", body: conflicto.localContent)
-                        ConflictVersion(label: "Server", body: conflicto.remoteContent)
+                ForEach(viewModel.conflicts, id: \.id) { conflict in
+                    Section(conflict.title.isEmpty ? "Untitled note" : conflict.title) {
+                        // BOTH versions. With only the title, choosing which one to keep was a blind choice in the only
+                        // action of the app that can destroy text.
+                        ConflictVersion(label: "Yours", body: conflict.localContent)
+                        ConflictVersion(label: "Server", body: conflict.remoteContent)
 
-                        // Resolver un conflicto es una llamada de red y puede tardar. Sin señal
-                        // alguna, el usuario pulsa «Keep mine» y no sabe si ha hecho algo: se
-                        // queda mirando 20-30 s hasta que aparece un aviso (reportado 2026-08-21).
-                        if resolviendo == conflicto.id {
+                        // Resolving a conflict is a network call and can take a while. With no signal, the user taps
+                        // "Keep mine" and can't tell whether anything happened: they stare at the screen for 20-30 s
+                        // until a message shows up.
+                        if resolving == conflict.id {
                             HStack(spacing: 8) {
                                 ProgressView()
                                 Text("Resolving…").foregroundStyle(.secondary)
                             }
                         } else {
                             Button("Keep mine") {
-                                confirmarMia = conflicto.id
+                                confirmKeepMine = conflict.id
                             }
                             Button("Keep server") {
-                                confirmarServidor = conflicto.id
+                                confirmKeepServer = conflict.id
                             }
                             Button("Keep both") {
-                                resolviendo = conflicto.id
-                                viewModel.resolveConflict(noteId: conflicto.id, resolution: .keepBoth)
+                                resolving = conflict.id
+                                viewModel.resolveConflict(noteId: conflict.id, resolution: .keepBoth)
                             }
                         }
                     }
@@ -330,31 +326,31 @@ struct NoteConflictSheetView: View {
             .navigationBarTitleDisplayMode(.inline)
             .confirmationDialog(
                 "Keeping yours deletes the server version. This can't be undone.",
-                isPresented: Binding(get: { confirmarMia != nil }, set: { if !$0 { confirmarMia = nil } }),
+                isPresented: Binding(get: { confirmKeepMine != nil }, set: { if !$0 { confirmKeepMine = nil } }),
                 titleVisibility: .visible
             ) {
                 Button("Delete server version", role: .destructive) {
-                    if let id = confirmarMia {
-                        resolviendo = id
+                    if let id = confirmKeepMine {
+                        resolving = id
                         viewModel.resolveConflict(noteId: id, resolution: .keepLocal)
                     }
-                    confirmarMia = nil
+                    confirmKeepMine = nil
                 }
-                Button("Cancel", role: .cancel) { confirmarMia = nil }
+                Button("Cancel", role: .cancel) { confirmKeepMine = nil }
             }
             .confirmationDialog(
                 "Keeping the server version deletes yours. This can't be undone.",
-                isPresented: Binding(get: { confirmarServidor != nil }, set: { if !$0 { confirmarServidor = nil } }),
+                isPresented: Binding(get: { confirmKeepServer != nil }, set: { if !$0 { confirmKeepServer = nil } }),
                 titleVisibility: .visible
             ) {
                 Button("Delete mine", role: .destructive) {
-                    if let id = confirmarServidor {
-                        resolviendo = id
+                    if let id = confirmKeepServer {
+                        resolving = id
                         viewModel.resolveConflict(noteId: id, resolution: .keepRemote)
                     }
-                    confirmarServidor = nil
+                    confirmKeepServer = nil
                 }
-                Button("Cancel", role: .cancel) { confirmarServidor = nil }
+                Button("Cancel", role: .cancel) { confirmKeepServer = nil }
             }
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
@@ -364,16 +360,16 @@ struct NoteConflictSheetView: View {
             .onChange(of: viewModel.conflictCount) { _, count in
                 if count == 0 { isPresented = false }
             }
-            .onChange(of: viewModel.snackbarMessage) { _, mensaje in
-                // Si la resolución falló, el aviso llega por el snackbar y la nota sigue en la
-                // lista: hay que devolver los botones en vez de dejar el spinner girando.
-                if mensaje != nil { resolviendo = nil }
+            .onChange(of: viewModel.snackbarMessage) { _, message in
+                // If the resolution failed, the message arrives through the snackbar and the note stays in the
+                // list: the buttons must come back instead of leaving the spinner spinning.
+                if message != nil { resolving = nil }
             }
         }
     }
 }
 
-/// Un vistazo a una de las dos versiones en conflicto. Recortado: aquí se decide, no se lee.
+/// A glimpse of one of the two conflicting versions. Truncated: it is for deciding, not reading.
 private struct ConflictVersion: View {
     let label: String
     let body_: String

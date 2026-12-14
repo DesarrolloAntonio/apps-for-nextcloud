@@ -53,19 +53,20 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
 /*
- * Piezas comunes de las hojas de compartir («Save to Bookmarks», «Save to Notes», «Add to Deck»):
- * salen encima de la app desde la que se comparte, se elige el destino como en Telegram se elige el
- * chat, y al guardar se vuelve donde se estaba. Sólo Android: iOS lo hará con su extensión.
+ * Common pieces of the share sheets ("Save to Bookmarks", "Save to Notes", "Add to Deck"): they
+ * appear on top of the app the content is shared from, the destination is chosen the way a chat is
+ * chosen in Telegram, and after saving the user returns to where they were. Android only: iOS does
+ * it with its extension.
  */
 
 /**
- * La hoja: cabecera con icono y título, y el contenido de cada destino debajo.
+ * The sheet: a header with icon and title, and the content of each destination below.
  *
- * No es un `ModalBottomSheet`: ése abre su propia ventana, y en una actividad transparente esa
- * ventana pintaba la barra de estado como una franja negra encima de la app de la que se venía
- * (visto en el Pixel 6a, 2026-09-29). Dibujada en la ventana de la actividad —que es
- * transparente y de borde a borde— se ve la app de debajo con el velo, como una hoja normal.
- * Tocar el velo cierra; «atrás» cierra la actividad, que es lo mismo.
+ * It is not a `ModalBottomSheet`: that opens its own window, and in a transparent activity that
+ * window painted the status bar as a black strip over the app the user came from. Drawn in the
+ * activity's own window — which is transparent and edge to edge — the app below shows through the
+ * scrim, like a normal sheet. Tapping the scrim closes it; "back" closes the activity, which is
+ * the same.
  */
 @Composable
 fun ShareSheet(
@@ -99,11 +100,11 @@ fun ShareSheet(
             Surface(
                 modifier = Modifier
                     .fillMaxWidth()
-                    // Con «Add to card» hay tres listas y el teclado: la hoja puede llegar arriba
-                    // del todo, pero no meterse debajo de la barra de estado.
+                    // With "Add to card" there are three lists and the keyboard: the sheet may reach
+                    // the very top, but must not go under the status bar.
                     .statusBarsPadding()
                     .imePadding()
-                    // Que un toque dentro de la hoja no llegue al velo y la cierre.
+                    // So a tap inside the sheet does not reach the scrim and close it.
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
@@ -142,8 +143,9 @@ fun ShareSheet(
 }
 
 /**
- * «New card · Add to card»: crear algo nuevo con lo compartido o añadirlo al final de algo que ya
- * existe, como hacen las apps oficiales de Deck y Notes («Add to card», «Append to note»).
+ * "New card · Add to card": create something new with what was shared, or append it to the end of
+ * something that already exists, as the official Deck and Notes apps do ("Add to card", "Append
+ * to note").
  */
 @Composable
 fun ShareModeSwitch(newLabel: String, appendLabel: String, appending: Boolean, onAppendingChange: (Boolean) -> Unit) {
@@ -161,7 +163,7 @@ fun ShareModeSwitch(newLabel: String, appendLabel: String, appending: Boolean, o
     }
 }
 
-/** Mientras se carga la sesión o se está cerrando tras guardar. */
+/** While the session loads or while closing after saving. */
 @Composable
 fun ShareLoading() {
     Box(
@@ -170,7 +172,7 @@ fun ShareLoading() {
     ) { CircularProgressIndicator() }
 }
 
-/** Un aviso con «Close» y, si hace falta, una acción (p. ej. «Open app» sin sesión). */
+/** A notice with "Close" and, if needed, an action (e.g. "Open app" without a session). */
 @Composable
 fun ShareMessage(text: String, action: String? = null, onAction: () -> Unit = {}, onDismiss: () -> Unit) {
     Text(text, style = MaterialTheme.typography.bodyLarge)
@@ -184,7 +186,7 @@ fun ShareMessage(text: String, action: String? = null, onAction: () -> Unit = {}
     }
 }
 
-/** Rótulo pequeño encima de cada lista («Folder», «Board»…). */
+/** Small label above each list ("Folder", "Board"…). */
 @Composable
 fun ShareSectionLabel(text: String) {
     Text(
@@ -196,8 +198,8 @@ fun ShareSectionLabel(text: String) {
 }
 
 /**
- * Una opción elegible (carpeta, categoría, tablero, lista). `depth` la sangra para enseñar un
- * árbol; `iconTint` deja pintar el icono con un color propio (el del tablero, por ejemplo).
+ * A selectable option (folder, category, board, list). `depth` indents it to show a tree;
+ * `iconTint` lets the icon be drawn in its own color (the board's, for example).
  */
 @Composable
 fun SharePickerRow(
@@ -239,7 +241,7 @@ fun SharePickerRow(
     }
 }
 
-/** El error (si lo hay) y los botones «Cancel» / «Save». */
+/** The error (if any) and the "Cancel" / "Save" buttons. */
 @Composable
 fun ShareActions(
     error: String?,

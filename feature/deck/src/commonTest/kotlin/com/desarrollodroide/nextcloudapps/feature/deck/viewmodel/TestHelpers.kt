@@ -168,7 +168,7 @@ class FakeBoardRepository : BoardRepository {
     var cloneBoardResult: Result<Board> = Result.success(testBoard())
     var fetchBoardsResult: Result<List<Board>> = Result.success(emptyList())
     var refreshBoardResult: Result<Boolean> = Result.success(true)
-    /** Si está puesto, `refreshBoard` no contesta hasta que se complete: una red lenta o caída. */
+    /** If set, `refreshBoard` does not answer until it is completed: a slow or dead network. */
     var refreshBoardGate: CompletableDeferred<Unit>? = null
     var shareBoardResult: Result<Unit> = Result.success(Unit)
     var activityResult: Result<List<Activity>> = Result.success(emptyList())
@@ -212,10 +212,10 @@ class FakeBoardRepository : BoardRepository {
     override suspend fun replacePendingBoard(oldId: Int, newBoard: Board) {}
     override suspend fun markBoardAsSynced(boardId: Int) {}
 
-    /** QA-A5-01 */
-    val borradosDeshechos = mutableListOf<Int>()
+    /** Boards whose pending delete was undone. */
+    val undoneBoardDeletes = mutableListOf<Int>()
     override suspend fun undoPendingBoardDelete(boardId: Int) {
-        borradosDeshechos += boardId
+        undoneBoardDeletes += boardId
     }
     override suspend fun deletePendingBoard(boardId: Int) {}
     override suspend fun getPendingCreateBoardsCount() = 0
@@ -253,7 +253,7 @@ class FakeBoardRepository : BoardRepository {
 
 class FakeStackRepository : StackRepository {
 
-    /** COMMON-8: contador del barrido de ETag de stacks que hace el logout. */
+    /** Counter of the stacks ETag sweep done by logout. */
     var clearAllStacksEtagsCalls = 0
     override suspend fun clearAllStacksEtags() { clearAllStacksEtagsCalls++ }
     val stacksFlow = MutableStateFlow<List<Stack>>(emptyList())
@@ -263,7 +263,7 @@ class FakeStackRepository : StackRepository {
     var updateStackResult: Result<Stack> = Result.success(testStack())
 
     override fun observeStacks(boardId: Int): Flow<List<Stack>> = stacksFlow
-    /** Tableros pedidos a `getStacks`, en orden (F11). */
+    /** Boards requested from `getStacks`, in order. */
     val getStacksCalls = mutableListOf<Int>()
     override suspend fun getStacks(account: NextcloudAccount, boardId: Int): Result<List<Stack>> {
         getStacksCalls.add(boardId)
@@ -271,16 +271,16 @@ class FakeStackRepository : StackRepository {
     }
     override suspend fun refreshStacks(account: NextcloudAccount, boardId: Int) = Result.success(Unit)
     override suspend fun createStack(account: NextcloudAccount, boardId: Int, title: String, order: Int) = createStackResult
-    /** QA-A5-11: (stackId, order) de cada `updateStack`. */
+    /** (stackId, order) of each `updateStack`. */
     val updateStackCalls = mutableListOf<Pair<Int, Int?>>()
     override suspend fun updateStack(account: NextcloudAccount, boardId: Int, stackId: Int, request: UpdateStackRequest): Result<Stack> {
         updateStackCalls += stackId to request.order
         return updateStackResult
     }
     override suspend fun deleteStack(account: NextcloudAccount, boardId: Int, stackId: Int) = deleteStackResult
-    /** Orden escrito en local de una vez, antes de subir nada: (boardId, ids en orden). */
+    /** Order written locally in one go, before uploading anything: (boardId, ids in order). */
     val applyLocalOrderCalls = mutableListOf<Pair<Int, List<Int>>>()
-    /** Cuántos `updateStack` había ya cuando se escribió el orden local. */
+    /** How many `updateStack` calls there already were when the local order was written. */
     var updateCallsWhenLocalOrderApplied = -1
     override suspend fun applyLocalOrder(boardId: Int, orderedStackIds: List<Int>) {
         applyLocalOrderCalls += boardId to orderedStackIds
@@ -305,10 +305,10 @@ class FakeStackRepository : StackRepository {
     override fun observeAllPendingDeleteStacks() = flowOf(emptyList<Stack>())
     override suspend fun markStackAsSynced(stackId: Int) {}
 
-    /** QA-A5-02 */
-    val borradosDeListaDeshechos = mutableListOf<Int>()
+    /** Stacks whose pending delete was undone. */
+    val undoneStackDeletes = mutableListOf<Int>()
     override suspend fun undoPendingStackDelete(stackId: Int) {
-        borradosDeListaDeshechos += stackId
+        undoneStackDeletes += stackId
     }
     override suspend fun replacePendingStack(oldId: Int, newStack: Stack) {}
     override suspend fun deletePendingStack(stackId: Int) {}
@@ -317,7 +317,7 @@ class FakeStackRepository : StackRepository {
     var fetchArchivedCardsResult: Result<Unit> = Result.success(Unit)
     override suspend fun fetchArchivedCards(boardId: Int) = fetchArchivedCardsResult
     override suspend fun getStackIdForCard(cardId: Int) = 10
-    /** DATA-20: sin stacks locales sembrados no hay gemelo posible, así que la sync crea siempre. */
+    /** Without seeded local stacks there is no possible twin, so the sync always creates. */
     override suspend fun getLocalStackIds(boardId: Int): Set<Int> = emptySet()
 
 }
@@ -345,9 +345,9 @@ class FakeCardRepository : CardRepository {
 
     override suspend fun getCard(account: NextcloudAccount, boardId: Int, stackId: Int, cardId: Int) =
         Result.success(allCardsFlow.value.firstOrNull { it.id == cardId } ?: testCard(id = cardId))
-    /** Cada `createCard`: (boardId, stackId, request). Lo que se manda, no lo que se contesta. */
+    /** Each `createCard`: (boardId, stackId, request). What is sent, not what is answered. */
     val createCardCalls = mutableListOf<Triple<Int, Int, CreateCardRequest>>()
-    /** Si está puesto, `createCard` no contesta hasta que se complete: una red lenta. */
+    /** If set, `createCard` does not answer until it is completed: a slow network. */
     var createCardGate: CompletableDeferred<Unit>? = null
     override suspend fun createCard(account: NextcloudAccount, boardId: Int, stackId: Int, request: CreateCardRequest): Result<Card> {
         createCardCalls.add(Triple(boardId, stackId, request))
@@ -356,7 +356,7 @@ class FakeCardRepository : CardRepository {
     }
     override suspend fun cloneCard(account: NextcloudAccount, targetBoardId: Int, targetStackId: Int, cardId: Int) = createCardResult
     val updateCardRequests = mutableListOf<UpdateCardRequest>()
-    /** (boardId, stackId, cardId) de cada `updateCard`, en el mismo orden que [updateCardRequests]. */
+    /** (boardId, stackId, cardId) of each `updateCard`, in the same order as [updateCardRequests]. */
     val updateCardTargets = mutableListOf<Triple<Int, Int, Int>>()
     override suspend fun updateCard(account: NextcloudAccount, boardId: Int, stackId: Int, cardId: Int, request: UpdateCardRequest): Result<Card> {
         updateCardRequests.add(request)
@@ -435,7 +435,7 @@ class FakeSyncManager : SyncManager {
     var syncResult: Result<Int> = Result.success(0)
     private val _pendingCount = MutableStateFlow(0)
 
-    /** DATA-2: cuántas operaciones quedan pendientes DESPUÉS del drenaje. */
+    /** How many operations are still pending AFTER the drain. */
     fun setPendingCount(value: Int) { _pendingCount.value = value }
     private val _pendingItems = MutableStateFlow<List<PendingSyncOperation>>(emptyList())
 
@@ -518,7 +518,6 @@ class MinimalFakeNewsRepository : NewsRepository {
     override suspend fun markMultipleItemsUnstarred(account: NextcloudAccount, itemIds: List<Long>) = Result.success(Unit)
     override suspend fun markAllItemsRead(account: NextcloudAccount, newestItemId: Long) = Result.success(Unit)
 
-    /** QA-A4-01 */
     override suspend fun markItemsRead(account: NextcloudAccount, itemIds: List<Long>): Result<Unit> =
         Result.success(Unit)
     override suspend fun getFullItem(account: NextcloudAccount, itemId: Long) = null

@@ -69,36 +69,35 @@ fun BoardWorkspacePaneContent(
     viewModel: BoardContentViewModel,
     onCardClick: (Int) -> Unit,
     onBackClick: (() -> Unit)? = null,
-    /** Detalles del tablero (pestañas de etiquetas y compartir). `null` = no se ofrece. */
+    /** Board details (labels and sharing tabs). `null` = not offered. */
     onBoardDetailsClick: (() -> Unit)? = null
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val pendingSyncCount by viewModel.pendingSyncCount.collectAsStateWithLifecycle()
-    val isRefreshing by viewModel.isRefreshing.collectAsStateWithLifecycle() // AND-754
+    val isRefreshing by viewModel.isRefreshing.collectAsStateWithLifecycle()
     val pendingSyncItems by viewModel.pendingSyncItems.collectAsStateWithLifecycle()
     val sessionUseCase: SessionUseCase = koinInject()
     val sessionInfo = remember { sessionUseCase.currentSessionInfo() }
     val authHeader = sessionUseCase.currentSessionInfo()?.authHeader.orEmpty()
 
-    // QA17-06b-01: girar cerraba el diálogo y se llevaba lo tecleado. Lo mismo que en Bookmarks
-    // (QA17-05-02): los interruptores y los **ids** se guardan con `rememberSaveable`; la tarjeta o
-    // la lista se resuelven del estado, que no es `Parcelable`.
+    // Rotating used to close the dialog and lose what was typed. As in Bookmarks: the switches and
+    // the **ids** are saved with `rememberSaveable`; the card or the list are resolved from the
+    // state, which is not `Parcelable`.
     var showAddStackDialog by rememberSaveable { mutableStateOf(false) }
     var selectedStackId by rememberSaveable { mutableStateOf<Int?>(null) }
     var showAddCardDialog by rememberSaveable { mutableStateOf(false) }
     var showFilterPanel by rememberSaveable { mutableStateOf(false) }
-    // Buscador dentro del tablero: barra M3 nativa abajo, SIEMPRE visible, filtrando
-    // en vivo — el mismo trato que en iOS, donde `.searchable` a pelo se coloca abajo
-    // en el iPhone. La consulta vuelve al ViewModel (`updateBoardSearchQuery`), así que
-    // Android e iOS comparten otra vez el filtrado y se ve cómo el tablero se estrecha
-    // mientras escribes.
+    // In-board search: native M3 bar at the bottom, ALWAYS visible, filtering live, the same
+    // treatment as on iOS, where a bare `.searchable` is placed at the bottom on the iPhone. The
+    // query goes back to the ViewModel (`updateBoardSearchQuery`), so Android and iOS share the
+    // filtering again and the board visibly narrows as you type.
     val searchFieldState = rememberTextFieldState()
     LaunchedEffect(searchFieldState) {
         snapshotFlow { searchFieldState.text.toString() }
             .collect { viewModel.updateBoardSearchQuery(it) }
     }
-    // El ViewModel es único para todos los tableros: sin esto el filtro viaja al
-    // siguiente tablero que abras (el mismo tropiezo que ya está anotado en iOS).
+    // The ViewModel is shared by all boards: without this the filter carries over to the next
+    // board you open.
     DisposableEffect(boardId) {
         onDispose { viewModel.clearBoardSearch() }
     }
@@ -107,19 +106,20 @@ fun BoardWorkspacePaneContent(
     var moveCopyCardId by rememberSaveable { mutableStateOf<Int?>(null) }
     var renamingStackId by rememberSaveable { mutableStateOf<Int?>(null) }
     var deletingStackId by rememberSaveable { mutableStateOf<Int?>(null) }
-    // Borrar una tarjeta desde el tablero llamaba a `deleteCard` **a pelo**, sin preguntar —
-    // mientras la MISMA acción en «Upcoming cards» sí confirmaba (`UpcomingCardsPaneContent`).
-    // La lista y el tablero también preguntan. Aquí faltaba.
+    // Deleting a card from the board used to call `deleteCard` straight away, without asking,
+    // while the SAME action in "Upcoming cards" did confirm (`UpcomingCardsPaneContent`). The list
+    // and the board also ask. It was missing here.
     var deletingCardId by rememberSaveable { mutableStateOf<Int?>(null) }
     var showPendingSyncSheet by rememberSaveable { mutableStateOf(false) }
-    // El buscador ya no vive fijo abajo: lo abre la lupa de la barra de acciones. Si hay algo
-    // escrito se queda a la vista pase lo que pase, o no habría forma de deshacer el filtro.
+    // The search no longer lives pinned at the bottom: the magnifier in the action bar opens it. If
+    // something is typed it stays visible no matter what, or there would be no way to clear the
+    // filter.
     var showSearchField by rememberSaveable { mutableStateOf(false) }
     var showReorderStacksSheet by rememberSaveable { mutableStateOf(false) }
 
-    val listaPorId: (Int?) -> Stack? = { id -> id?.let { buscado -> uiState.stacks.find { it.id == buscado } } }
-    val tarjetaPorId: (Int?) -> Card? = { id ->
-        id?.let { buscada -> uiState.stacks.firstNotNullOfOrNull { pila -> pila.cards.find { it.id == buscada } } }
+    val stackById: (Int?) -> Stack? = { id -> id?.let { wanted -> uiState.stacks.find { it.id == wanted } } }
+    val cardById: (Int?) -> Card? = { id ->
+        id?.let { wanted -> uiState.stacks.firstNotNullOfOrNull { stack -> stack.cards.find { it.id == wanted } } }
     }
 
     // Card menu actions implementation
@@ -170,8 +170,7 @@ fun BoardWorkspacePaneContent(
     // Show error message when it changes
     LaunchedEffect(uiState.error) {
         uiState.error?.let { errorMessage ->
-            // COMMON-9: un tablero nunca descargado y sin red no es un tablero vacío; se dice y se
-            // ofrece reintentar (autopass 2026-10-07).
+            // A board never downloaded and offline is not an empty board; say so and offer to retry.
             if (errorMessage == BoardContentViewModel.BOARD_NOT_DOWNLOADED) {
                 val result = snackbarHostState.showSnackbar(
                     message = errorMessage,
@@ -188,9 +187,9 @@ fun BoardWorkspacePaneContent(
                 message = errorMessage,
                 duration = SnackbarDuration.Long
             )
-            // F48 (QA 2026-11-13): sin limpiarlo, el mismo fallo repetido (p. ej. «Show archived»
-            // sin red, dos veces) dejaba `error` con el mismo valor, el efecto no se relanzaba y el
-            // segundo fallo no decía nada.
+            // Without clearing it, the same repeated failure (e.g. "Show archived" offline, twice) left
+            // `error` with the same value, the effect did not relaunch and the second failure said
+            // nothing.
             viewModel.clearError()
         }
     }
@@ -214,10 +213,10 @@ fun BoardWorkspacePaneContent(
 
     val backdropBlur = rememberBackdropBlurState()
 
-    // El tablero es el panel de DETALLE de un list-detail scaffold, así que lo que manda es el
-    // ancho del panel y no el de la ventana: en una tablet con la lista al lado, el panel puede
-    // ser estrecho aunque la pantalla sea enorme. Por encima de 840dp caben las acciones arriba
-    // y la barra flotante sobra.
+    // The board is the DETAIL pane of a list-detail scaffold, so what matters is the pane width and
+    // not the window width: on a tablet with the list beside it the pane can be narrow even if
+    // the screen is huge. Above 840dp the actions fit at the top and the floating bar is not
+    // needed.
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
     val widePane = maxWidth >= 840.dp
     Surface(
@@ -241,9 +240,9 @@ fun BoardWorkspacePaneContent(
             },
             topBar = {
                 BackdropBlurTopBar(state = backdropBlur) {
-                // AND-754: la barra de progreso va SUPERPUESTA en un Box, no apilada en un Column:
-                // así aparecer y desaparecer no cambia la altura del topBar y el tablero no pega un
-                // salto de 4dp cada vez que se refresca.
+                // The progress bar is OVERLAID in a Box, not stacked in a Column: that way appearing and
+                // disappearing does not change the top bar height and the board does not jump 4dp on every
+                // refresh.
                 Column {
                 Box {
                 TopAppBar(
@@ -273,16 +272,16 @@ fun BoardWorkspacePaneContent(
                         }
                     },
                     actions = {
-                        // Del lienzo: quién está en el tablero, sin tener que abrir los detalles.
+                        // From the canvas design: who is on the board, without opening the details.
                         BoardMemberAvatars(
                             names = board?.users.orEmpty().map { it.displayname?.takeIf(String::isNotBlank) ?: it.uid },
                             uids = board?.users.orEmpty().map { it.uid },
                             modifier = Modifier.padding(end = 4.dp)
                         )
 
-                        // Pending sync button (conditional). Con los dos paneles a la vista (sin «atrás»)
-                        // ya lo pinta la lista de tableros, con lo pendiente de toda la cuenta: aquí
-                        // salía el segundo igual (tablet, 2026-10-08).
+                        // Pending sync button (conditional). With both panes visible (no "back") the board list
+                        // already draws it, with the pending count of the whole account: a second one would show
+                        // here.
                         if (pendingSyncCount > 0 && onBackClick != null) {
                             BadgedBox(
                                 badge = {
@@ -310,9 +309,9 @@ fun BoardWorkspacePaneContent(
                         }
 
                         // Add stack button (first action for easy access).
-                        // Crear una columna pide `manage`, no basta con `edit`: en un tablero
-                        // compartido sin ese permiso el servidor devuelve 403, así que el botón
-                        // no se enseña en vez de ofrecer algo que va a fallar.
+                        // Creating a column needs `manage`, `edit` is not enough: on a shared board without that
+                        // permission the server returns 403, so the button is hidden instead of offering something
+                        // that will fail.
                         if (widePane && board?.permissions?.manage == true) {
                             FilledIconButton(
                                 onClick = { showAddStackDialog = true },
@@ -328,7 +327,7 @@ fun BoardWorkspacePaneContent(
                             }
                         }
 
-                        // Filter icon with badge (reactive via uiState — M11)
+                        // Filter icon with badge (reactive via uiState)
                         val activeFiltersCount = uiState.activeFiltersCount
                         if (widePane) {
                         if (onBoardDetailsClick != null) {
@@ -382,7 +381,7 @@ fun BoardWorkspacePaneContent(
                             onReorderStacks = if (board?.permissions?.manage == true) {
                                 { showReorderStacksSheet = true }
                             } else null,
-                            onRefresh = { viewModel.refresh() } // AND-754
+                            onRefresh = { viewModel.refresh() }
                         )
                         }
                     },
@@ -400,15 +399,14 @@ fun BoardWorkspacePaneContent(
                 }
                 }
 
-                // Material define la search bar como «un campo persistente y prominente ARRIBA»,
-                // y para pantallas grandes manda `DockedSearchBar` en vez de `SearchBar`: la
-                // expansión a pantalla completa no tiene sentido en un panel ancho. Además así
-                // el panel del tablero se lee igual que el de la lista, que ya tenía su buscador
-                // arriba — antes había dos buscadores en la misma pantalla, uno arriba a la
-                // izquierda y otro abajo a la derecha.
+                // Material defines the search bar as "a persistent and prominent field AT THE TOP", and for
+                // large screens it calls for `DockedSearchBar` instead of `SearchBar`: the full-screen
+                // expansion makes no sense in a wide pane. This also makes the board pane read like the list
+                // pane, which already had its search at the top (there used to be two search fields on the
+                // same screen, one top left and another bottom right).
                 //
-                // En móvil se queda abajo a propósito: allí manda el alcance del pulgar, y es lo
-                // mismo que hace iOS con `.searchable` en el iPhone.
+                // On mobile it stays at the bottom on purpose: thumb reach rules there, and it is what iOS
+                // does with `.searchable` on the iPhone.
                 if (widePane) {
                     BoardDockedSearch(
                         state = searchFieldState,
@@ -420,24 +418,23 @@ fun BoardWorkspacePaneContent(
                 }
             },
             bottomBar = {
-                // `safeDrawing` de abajo cubre de una vez la barra de gestos y el teclado;
-                // poner `navigationBarsPadding()` + `imePadding()` los suma y con el teclado
-                // abierto la barra queda flotando.
+                // The `safeDrawing` below covers the gesture bar and the keyboard at once; adding
+                // `navigationBarsPadding()` + `imePadding()` sums them and with the keyboard open the bar
+                // floats.
                 Column(
                     modifier = Modifier.windowInsetsPadding(
                         WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)
                     )
                 ) {
-                    // Con texto escrito el buscador se queda a la vista pase lo que pase: si no,
-                    // no habría forma de deshacer el filtro.
+                    // With text typed the search stays visible no matter what: otherwise there would be no way
+                    // to clear the filter.
                     val searchOpen = showSearchField || searchFieldState.text.isNotEmpty()
-                    // En panel ancho el buscador NO va aquí abajo: sube al top bar como
-                    // `DockedSearchBar` (ver más arriba). Abajo se queda sólo en móvil.
+                    // In a wide pane the search does NOT go down here: it goes up to the top bar as a
+                    // `DockedSearchBar` (see above). Down here it stays only on mobile.
                     AnimatedVisibility(
                         visible = !widePane && searchOpen,
-                        // Entra creciendo desde abajo y se va por donde vino, así que se lee como
-                        // que sale de la propia barra de acciones y no como una barra que
-                        // aparece de la nada encima.
+                        // It enters growing from the bottom and leaves the way it came, so it reads as coming out of
+                        // the action bar itself and not as a bar appearing out of nowhere on top.
                         enter = expandVertically(
                             animationSpec = spring(
                                 dampingRatio = Spring.DampingRatioLowBouncy,
@@ -493,10 +490,9 @@ fun BoardWorkspacePaneContent(
                     // param) so the Haze source still extends behind the
                     // top bar to give it real content to blur.
                     .padding(top = if (backdropBlur.isSupported) 0.dp else topInset)
-                    // Sin margen abajo A PROPÓSITO: la barra de acciones FLOTA y las tarjetas
-                    // tienen que pasar por debajo. El hueco para que la última tarjeta pueda
-                    // subir por encima de ella va como `contentPadding` de cada columna
-                    // (`bottomPadding`), no como margen del contenedor.
+                    // No bottom margin ON PURPOSE: the action bar FLOATS and the cards have to pass under it. The
+                    // room for the last card to scroll above it goes as the `contentPadding` of each column
+                    // (`bottomPadding`), not as a container margin.
                     .backdropBlurSource(backdropBlur)
             ) {
                 BoardWorkspaceContent(
@@ -546,9 +542,8 @@ fun BoardWorkspacePaneContent(
                     }
                 )
 
-                // 749/678/AND-50: con un campo de texto siempre presente, el pane le
-                // regala el foco inicial y el teclado sale solo al entrar al tablero.
-                // Este sumidero de 1 dp se lo queda antes.
+                // With an always-present text field, the pane gives it the initial focus and the keyboard
+                // pops up on entering the board. This 1 dp sink takes the focus first.
                 FocusSink()
 
                 // Filter panel bottom sheet
@@ -588,7 +583,7 @@ fun BoardWorkspacePaneContent(
     // Sheets
     ReorderStacksSheet(
         isVisible = showReorderStacksSheet,
-        // QA-A5-11: el tablero entero, no lo que deje ver la búsqueda.
+        // The whole board, not just what the search lets you see.
         stacks = uiState.allStacks,
         onDismiss = { showReorderStacksSheet = false },
         onReorderStacks = { reorderedStacks ->
@@ -607,7 +602,7 @@ fun BoardWorkspacePaneContent(
         )
     }
 
-    listaPorId(selectedStackId)?.takeIf { showAddCardDialog }?.let { stack ->
+    stackById(selectedStackId)?.takeIf { showAddCardDialog }?.let { stack ->
         AddCardDialog(
             stackTitle = stack.title,
             onDismiss = {
@@ -622,7 +617,7 @@ fun BoardWorkspacePaneContent(
         )
     }
 
-    tarjetaPorId(editingCardId)?.let { card ->
+    cardById(editingCardId)?.let { card ->
         EditCardTitleDialog(
             currentTitle = card.title,
             onDismiss = {
@@ -636,7 +631,7 @@ fun BoardWorkspacePaneContent(
     }
 
     // Move/Copy card dialog
-    tarjetaPorId(moveCopyCardId)?.let { card ->
+    cardById(moveCopyCardId)?.let { card ->
         val availableBoards by viewModel.getAvailableBoards()
             .collectAsStateWithLifecycle(initialValue = emptyList())
 
@@ -672,7 +667,7 @@ fun BoardWorkspacePaneContent(
     }
 
     // Rename stack dialog
-    listaPorId(renamingStackId)?.let { stack ->
+    stackById(renamingStackId)?.let { stack ->
         RenameStackDialog(
             currentTitle = stack.title,
             onDismiss = {
@@ -686,7 +681,7 @@ fun BoardWorkspacePaneContent(
     }
 
     // Delete stack confirmation dialog
-    listaPorId(deletingStackId)?.let { stack ->
+    stackById(deletingStackId)?.let { stack ->
         DeleteStackConfirmationDialog(
             stackTitle = stack.title,
             onDismiss = {
@@ -699,8 +694,8 @@ fun BoardWorkspacePaneContent(
         )
     }
 
-    // Delete card confirmation dialog — mismo texto que en «Upcoming cards».
-    tarjetaPorId(deletingCardId)?.let { card ->
+    // Delete card confirmation dialog, same text as in "Upcoming cards".
+    cardById(deletingCardId)?.let { card ->
         AlertDialog(
             onDismissRequest = { deletingCardId = null },
             title = { Text("Delete card") },
@@ -724,17 +719,16 @@ fun BoardWorkspacePaneContent(
 }
 
 /**
- * La barra de búsqueda del tablero: pegada abajo y siempre visible, como el
- * `.searchable` nativo de iOS en el iPhone.
+ * The board search bar: attached at the bottom and always visible, like the native iOS
+ * `.searchable` on the iPhone.
  *
- * Usa el campo del componente de búsqueda de Material 3 —`SearchBarDefaults.InputField`—
- * y no el `SearchBar` entero a propósito: `SearchBar` se expande a una superficie de
- * sugerencias que taparía justo lo que aquí queremos ver, el tablero estrechándose
- * mientras escribes. Por eso `expanded = false` y `onExpandedChange` vacío: se queda
- * en su forma de píldora y sólo recoge texto.
+ * It uses the Material 3 search field (`SearchBarDefaults.InputField`) and not the whole
+ * `SearchBar` on purpose: `SearchBar` expands into a suggestions surface that would cover exactly
+ * what we want to see here, the board narrowing as you type. That is why `expanded = false` and
+ * `onExpandedChange` is empty: it stays in its pill shape and only collects text.
  *
- * Abajo y no arriba porque es donde llega el pulgar, y porque el tablero se desplaza
- * en horizontal: una barra atada al scroll vertical aquí no serviría de nada.
+ * At the bottom and not at the top because that is where the thumb reaches, and because the board
+ * scrolls horizontally: a bar tied to the vertical scroll would be of no use here.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -742,9 +736,9 @@ private fun BoardDockedSearch(
     state: TextFieldState,
     modifier: Modifier = Modifier
 ) {
-    // `expanded` fijo a false y contenido vacío: el buscador filtra el tablero EN VIVO, no
-    // despliega una lista de sugerencias. Lo que se quiere del componente es su forma acoplada
-    // y su ancho contenido, no el panel de resultados.
+    // `expanded` fixed to false and empty content: the search filters the board LIVE, it does not
+    // open a list of suggestions. What we want from the component is its docked shape and its
+    // contained width, not the results panel.
     DockedSearchBar(
         inputField = {
             SearchBarDefaults.InputField(
@@ -784,8 +778,8 @@ private fun BoardSearchInputBar(
     state: TextFieldState,
     modifier: Modifier = Modifier,
     /**
-     * Qué hacer con la X además de vaciar el campo. En móvil cierra el buscador; en panel ancho
-     * es `null`, porque allí el buscador está siempre puesto y no hay nada que cerrar.
+     * What to do with the X besides clearing the field. On mobile it closes the search; in a wide
+     * pane it is `null`, because the search is always shown there and there is nothing to close.
      */
     onClose: (() -> Unit)? = null
 ) {
@@ -794,10 +788,10 @@ private fun BoardSearchInputBar(
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 8.dp)
     ) {
-        // El `InputField` de M3 viene con el contenedor TRANSPARENTE porque, dentro de
-        // un `SearchBar`, la superficie la pone el padre. Suelto se veía plano sobre el
-        // fondo, así que aquí se le pone la misma envoltura que le pondría el `SearchBar`:
-        // su forma y su color de contenedor, ni inventados ni a ojo.
+        // The M3 `InputField` comes with a TRANSPARENT container because, inside a `SearchBar`, the
+        // surface is supplied by the parent. On its own it looked flat against the background, so it
+        // gets the same wrapper the `SearchBar` would give it: its shape and container color, neither
+        // invented nor eyeballed.
         Surface(
             shape = SearchBarDefaults.inputFieldShape,
             color = SearchBarDefaults.colors().containerColor,

@@ -24,21 +24,21 @@ struct FolderRowView: View {
     var onRenameFeed: ((NewsFeed) -> Void)?
     var onMoveFeed: ((NewsFeed) -> Void)?
 
-    /// IOS-63: antes leía `ThemeManager.shared`, que además de no ser la instancia `@StateObject`
-    /// de la App es una lectura estática: daba el color bueno pero no repintaba al cambiarlo.
+    /// It used to read `ThemeManager.shared`, which is not the app's `@StateObject` instance and
+    /// is a static read: it gave the right colour but did not redraw when it changed.
     @Environment(\.appAccent) private var accentColor
 
-    /// La separa de la fila de arriba dentro del grupo de cristal.
+    /// Separates it from the row above inside the glass group.
     var showsTopSeparator: Bool = true
 
     @Environment(\.colorScheme) private var colorScheme
 
-    /// La carpeta del lienzo (`V4News`, grupo «Folders»): glifo, nombre con «N feeds» debajo, cifra
-    /// tonal y un chevron **a la derecha** que gira al desplegar. Los feeds de dentro van debajo,
-    /// sangrados, en la misma tarjeta.
+    /// The canvas folder (`V4News`, "Folders" group): glyph, name with "N feeds" below, tonal
+    /// figure and a chevron **on the right** that rotates when expanding. The feeds inside go below,
+    /// indented, in the same card.
     ///
-    /// Se deja de usar `DisclosureGroup`: pintaba su propio chevron y su propio sangrado, y no
-    /// había forma de que casara con el resto del grupo de cristal.
+    /// `DisclosureGroup` is no longer used: it drew its own chevron and its own indentation, and
+    /// there was no way to make it match the rest of the glass group.
     var body: some View {
         VStack(spacing: 0) {
             folderRow
@@ -56,7 +56,7 @@ struct FolderRowView: View {
         }
     }
 
-    // MARK: - Fila de la carpeta
+    // MARK: - Folder row
 
     private var folderRow: some View {
         let s = MistScheme.current(colorScheme)
@@ -92,17 +92,17 @@ struct FolderRowView: View {
         .background(isSelected ? accentColor.opacity(0.12) : .clear)
         .contentShape(Rectangle())
         .onTapGesture {
-            // Los dos comportamientos del ajuste «Folder tap»:
-            //  - fila entera → despliega;
-            //  - sólo chevron → la fila abre los artículos de la carpeta y despliega el chevron.
+            // The two behaviours of the "Folder tap" setting:
+            //  - whole row -> expands;
+            //  - chevron only -> the row opens the folder's articles and the chevron expands it.
             switch folderTapBehavior {
             case .entireRow: withAnimation(.easeInOut(duration: 0.2)) { isExpanded.toggle() }
             case .chevronOnly: onFolderTap()
             }
         }
-        // Antes, en modo «fila entera», abrir los artículos era una pulsación larga que no se veía
-        // en ningún sitio. Ahora la pulsación larga es el menú nativo, y «Open articles» es su
-        // primera entrada: la misma acción, pero se descubre.
+        // In "whole row" mode, opening the articles used to be a long press that was not visible
+        // anywhere. Now the long press is the native menu, and "Open articles" is its first
+        // entry: the same action, but discoverable.
         .contextMenu {
             Button { onFolderTap() } label: {
                 SwiftUI.Label("Open articles", systemImage: "list.bullet.rectangle")
@@ -127,7 +127,7 @@ struct FolderRowView: View {
             .foregroundStyle(MistScheme.current(colorScheme).tertiary)
             .rotationEffect(.degrees(isExpanded ? 90 : 0))
             .animation(.easeInOut(duration: 0.2), value: isExpanded)
-            // 36 pt de diana: a 14 pt de glifo era imposible acertar con el dedo.
+            // 36 pt target: with a 14 pt glyph it was impossible to hit with a finger.
             .frame(width: 36, height: 36)
             .contentShape(Rectangle())
             .onTapGesture {
@@ -135,7 +135,7 @@ struct FolderRowView: View {
             }
     }
 
-    // MARK: - Feed de dentro de la carpeta
+    // MARK: - Feed inside the folder
 
     private func nestedFeedRow(feed: NewsFeed, isSelected: Bool) -> some View {
         let s = MistScheme.current(colorScheme)
@@ -161,7 +161,7 @@ struct FolderRowView: View {
                     .fixedSize()
             }
 
-            // El ⋯ en el sitio del chevron, igual que en `FeedRowView`.
+            // The ⋯ in the chevron's place, like in `FeedRowView`.
             if onDeleteFeed != nil || onRenameFeed != nil || onMoveFeed != nil {
                 MistMoreMenu { nestedFeedActions(feed) }
             }

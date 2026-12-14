@@ -47,7 +47,7 @@ class CardRepositoryImpl(
     private suspend fun saveCardLabelRelations(card: Card, boardId: Int) {
         card.labels?.let { labels ->
             try {
-                // M6: delete + re-insert in one transaction so a mid-way failure
+                // Delete + re-insert in one transaction so a mid-way failure
                 // can't leave the card with no labels in cache. IGNORE on the
                 // label insert avoids CASCADE deletes when it already exists.
                 labelDao.replaceCardLabelRelations(
@@ -111,8 +111,8 @@ class CardRepositoryImpl(
             assignedUsers = null,
             attachments = null
         )
-        // La marca va desde ANTES de insertar la fila hasta que tiene su id real: en ese hueco el
-        // drenaje de la cola la tomaría por pendiente y la subiría otra vez (ver InFlightCreates).
+        // The mark is set BEFORE inserting the row and kept until it has its real id: in that gap the
+        // queue drain would take it for pending and upload it again (see InFlightCreates).
         return InFlightCreates.track(InFlightCreates.DECK, optimisticCard.id) {
             createCardOnline(boardId, stackId, request, optimisticCard)
         }
@@ -153,12 +153,12 @@ class CardRepositoryImpl(
             logger.d { "✅ Card synced: ${optimisticCard.id} → ${domainCard.id}" }
             Result.success(domainCard)
         } catch (e: Exception) {
-            // QA-A5-09: un 403/401 no es estar sin red. En un tablero compartido de sólo lectura
-            // esto fingía éxito —la tarjeta se quedaba en pantalla como `PENDING_CREATE`— y la cola
-            // la reintentaba para siempre contra un servidor que siempre iba a decir que no. Se
-            // tira la tarjeta optimista y se devuelve el fallo, que es lo que ha pasado.
+            // A 403/401 is not being offline. On a read-only shared board this used to pretend success
+            // —the card stayed on screen as `PENDING_CREATE`— and the queue retried it forever against a
+            // server that would always say no. The optimistic card is thrown away and the failure is
+            // returned, which is what happened.
             if (e.isAuthorizationFailure()) {
-                logger.w(e) { "El servidor rechaza crear la tarjeta en el tablero $boardId" }
+                logger.w(e) { "The server refuses to create the card on board $boardId" }
                 cardDao.deleteCardById(optimisticCard.id)
                 return Result.failure(e)
             }
@@ -242,9 +242,9 @@ class CardRepositoryImpl(
             assignedUserDao.insertAssignedUser(user.toEntity(SyncStatus.SYNCED))
         }
         var finalCard = serverClone
-        // DATA-4 (autopass 2026-10-07, medido contra el NAS): el clon de Deck tampoco copia `color`
-        // ni `startdate`. Se leen de la tarjeta de origen en Room —sigue ahí también cuando esto lo
-        // drena la cola— y se reponen en el mismo PUT que la fecha de vencimiento.
+        // The Deck clone does not copy `color` or `startdate` either. They are read from the source card
+        // in Room —it is still there when the queue drains this too— and restored in the same PUT as the
+        // due date.
         val origen = cardDao.getCardById(op.sourceCardId)
         val color = serverClone.color ?: origen?.color
         val startdate = serverClone.startdate ?: origen?.startdate
@@ -264,10 +264,9 @@ class CardRepositoryImpl(
                 duedate = op.restoreDuedate ?: serverClone.duedate,
                 archived = null,
                 done = null,
-                // DATA-4 / CARD-PUT-001: el PUT de Deck es un REEMPLAZO TOTAL, así que todo campo
-                // omitido se RESETEA en el servidor. Este call site esquiva el merge point de
-                // updateCard() y ya se acordaba de title/description/type/owner, pero no de color
-                // ni startdate: restaurar la fecha del clon borraba su color y su fecha de inicio.
+                // Deck's PUT is a FULL REPLACE, so any omitted field is RESET on the server. This call site
+                // bypasses the merge point of updateCard() and already remembered title/description/type/owner,
+                // but not color or startdate: restoring the clone's date erased its color and start date.
                 color = color,
                 startdate = startdate
             )
@@ -300,7 +299,7 @@ class CardRepositoryImpl(
         cardId: Int,
         request: UpdateCardRequest
     ): Result<Card> {
-        // CARD-PUT-001: Deck's card PUT is a FULL REPLACE, not a patch. `CardService::update`
+        // Deck's card PUT is a FULL REPLACE, not a patch. `CardService::update`
         // unconditionally sets title/stackId/type/order/duedate/startdate/color/description, and
         // does `if ($done !== null) setDone(..) else setDone(null)`. Only `deletedAt` and
         // `archived` are guarded. Because we serialise with explicitNulls=false, every field we
@@ -312,63 +311,62 @@ class CardRepositoryImpl(
                 IllegalStateException("Cannot update card $cardId: it is not in the local cache")
             )
         val cached = cachedEntity.toDomain()
-        // QA17-07b-04: lo que la cola aún no ha subido de esta tarjeta. Va ENCIMA de la copia del
-        // servidor; si no, marcarla hecha en cuanto volvía la red mandaba el título del servidor y
-        // se perdía el que se había cambiado sin red (medido). `null` = pendiente desde una versión
-        // anterior, que no apuntaba los campos: se manda la copia local, como antes.
-        val pendientes: Set<String>? = if (cachedEntity.syncStatus == SyncStatus.PENDING_UPDATE) {
+        // What the queue has not uploaded yet for this card. It goes ON TOP of the server copy;
+        // otherwise, marking it done as soon as the network came back sent the server's title and the
+        // one changed offline was lost (measured). `null` = pending from an earlier version, which did not
+        // record the fields: the local copy is sent, as before.
+        val pendingSet: Set<String>? = if (cachedEntity.syncStatus == SyncStatus.PENDING_UPDATE) {
             cachedEntity.pendingFields?.split(",")?.filter { it.isNotBlank() }?.toSet()
         } else {
             emptySet()
         }
-        fun <T> pendienteOServidor(campo: String, servidor: T, local: T): T =
-            if (pendientes == null || campo in pendientes) local else servidor
+        fun <T> pendingOrServer(fieldName: String, serverValue: T, local: T): T =
+            if (pendingSet == null || fieldName in pendingSet) local else serverValue
 
         return try {
-            exigeQueEsteEnElServidor(cardId)
-            // QA17-03-01: la base del merge es la tarjeta **tal como está en el servidor ahora**, no
-            // la copia local. Con la copia local, cambiar sólo el título reenviaba la descripción
-            // de hace un rato y borraba en silencio lo que otro dispositivo o la web habían escrito
-            // entretanto (medido: la descripción editada en la web volvió a la vieja). Si el GET
-            // falla, se sigue con la copia local: sin red, el PUT también fallará y se encola.
+            requireOnServer(cardId)
+            // The base of the merge is the card **as it is on the server now**, not the local copy. With the
+            // local copy, changing only the title resent the description from a while ago and silently
+            // erased what another device or the web had written in the meantime (measured: a description
+            // edited on the web went back to the old one). If the GET fails, it goes on with the local copy:
+            // with no network the PUT will fail too and it is queued.
             val current = try {
                 deckApi.getCard(boardId = boardId, stackId = stackId, cardId = cardId).toDomain()
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
-                logger.w(e) { "No se pudo leer la card $cardId antes de guardarla; se usa la copia local" }
+                logger.w(e) { "Could not read card $cardId before saving it; using the local copy" }
                 cached
             }
             val card = deckApi.updateCard(
                 boardId = boardId,
                 stackId = stackId,
                 cardId = cardId,
-                title = request.title.orElse(pendienteOServidor("title", current.title, cached.title)),
+                title = request.title.orElse(pendingOrServer("title", current.title, cached.title)),
                 description = request.description.orElse(
-                    pendienteOServidor("description", current.description, cached.description)
+                    pendingOrServer("description", current.description, cached.description)
                 ),
                 type = current.type,
-                // DATA-26: el dueño es el de la CARD, no el de la sesión.
+                // The owner is the CARD's, not the session's.
                 //
-                // El PUT es full-replace (ver CARD-PUT-001 arriba), así que mandar
-                // `account.username` reescribía el `owner` en el servidor: bastaba con editarle el
-                // título a una tarjeta de un compañero en un tablero compartido para figurar como
-                // su autor. Y no se recupera: el original se ha perdido. Aquí solo se reenvía lo
-                // que ya había.
+                // The PUT is a full replace (see the note above), so sending `account.username` rewrote the
+                // `owner` on the server: just editing the title of a colleague's card on a shared board was
+                // enough to appear as its author. And it cannot be recovered: the original is lost. Here only
+                // what was already there is resent.
                 owner = current.owner,
-                order = request.order.orElse(pendienteOServidor("order", current.order, cached.order)),
-                duedate = request.duedate.orElse(pendienteOServidor("duedate", current.duedate, cached.duedate)),
-                done = request.done.orElse(pendienteOServidor("done", current.done, cached.done)),
-                color = request.color.orElse(pendienteOServidor("color", current.color, cached.color)),
+                order = request.order.orElse(pendingOrServer("order", current.order, cached.order)),
+                duedate = request.duedate.orElse(pendingOrServer("duedate", current.duedate, cached.duedate)),
+                done = request.done.orElse(pendingOrServer("done", current.done, cached.done)),
+                color = request.color.orElse(pendingOrServer("color", current.color, cached.color)),
                 startdate = request.startdate.orElse(
-                    pendienteOServidor("startdate", current.startdate, cached.startdate)
+                    pendingOrServer("startdate", current.startdate, cached.startdate)
                 ),
                 // Guarded server-side, so omitting it preserves it. Never auto-fill: sending
-                // archived=true for an already-archived card makes the server throw. Un archivado
-                // pendiente sí se manda, pero sólo si el servidor aún no lo tiene.
+                // archived=true for an already-archived card makes the server throw. A pending archive
+                // is sent, but only if the server does not have it yet.
                 archived = request.archived.orNull()
                     ?: cached.archived.takeIf {
-                        pendienteOServidor("archived", false, true) && it != current.archived
+                        pendingOrServer("archived", false, true) && it != current.archived
                     }
             )
 
@@ -381,15 +379,14 @@ class CardRepositoryImpl(
 
             Result.success(domainCard)
         } catch (e: Exception) {
-            // DATA-5: no todo fallo es "estoy sin red".
+            // Not every failure means "I am offline".
             //
-            // Antes, CUALQUIER excepción —incluido un 403 por haber perdido el permiso de
-            // escritura en un tablero compartido, o un 400 por payload inválido— escribía la fila
-            // como PENDING_UPDATE y devolvía Result.success: la app decía "guardado" y mostraba el
-            // badge de pendiente. Encolar algo que el servidor RECHAZA no lo va a arreglar, solo
-            // difiere el problema y hace creer al usuario que su texto está a salvo.
+            // Before, ANY exception —including a 403 for having lost write permission on a shared board, or
+            // a 400 for an invalid payload— wrote the row as PENDING_UPDATE and returned Result.success: the
+            // app said "saved" and showed the pending badge. Queueing something the server REJECTS will not
+            // fix it, it only defers the problem and makes the user believe their text is safe.
             if (e.isServerRejection()) {
-                logger.w(e) { "El servidor rechazó la actualización de la card $cardId; no se encola" }
+                logger.w(e) { "The server rejected the update of card $cardId; not queued" }
                 return Result.failure(e)
             }
 
@@ -407,10 +404,10 @@ class CardRepositoryImpl(
                 }
                 // Same merge semantics as the online path: apply the patches on top of the cached
                 // row, leave everything else untouched. `type` is never patched.
-                // QA17-07-01: y se apunta QUÉ se tocó. El PUT de Deck reemplaza la tarjeta entera,
-                // así que al drenar hay que reenviar lo demás tal y como esté en el servidor; si no,
-                // esta edición pisa lo que se haya cambiado desde otro sitio mientras no había red.
-                val camposTocados = buildSet {
+                // And record WHAT was touched. Deck's PUT replaces the whole card, so when draining the rest
+                // has to be resent as it is on the server; otherwise this edit overwrites what was changed
+                // elsewhere while there was no network.
+                val touchedFields = buildSet {
                     if (request.title is Patch.Set) add("title")
                     if (request.description is Patch.Set) add("description")
                     if (request.order is Patch.Set) add("order")
@@ -421,7 +418,7 @@ class CardRepositoryImpl(
                     if (request.startdate is Patch.Set) add("startdate")
                 } + existingCard.pendingFields?.split(",")?.filter { it.isNotBlank() }.orEmpty()
                 val updatedCard = existingCard.copy(
-                    pendingFields = camposTocados.joinToString(","),
+                    pendingFields = touchedFields.joinToString(","),
                     title = request.title.orElse(existingCard.title),
                     description = request.description.orElse(existingCard.description),
                     order = request.order.orElse(existingCard.order),
@@ -448,11 +445,10 @@ class CardRepositoryImpl(
         stackId: Int,
         cardId: Int
     ): Result<Unit> {
-        // QA17-07b-07: una tarjeta creada sin red que aún no ha subido no existe en el servidor. Se
-        // borra aquí y ya, como hacen Notes y Bookmarks. Antes se mandaba el DELETE con el id
-        // temporal, el servidor contestaba 403 y —desde QA17-08-01, que no encola los rechazos— la
-        // app decía «Failed to delete card: 403», la tarjeta se quedaba y el siguiente drenaje la
-        // subía (medido).
+        // A card created offline that has not been uploaded yet does not exist on the server. It is
+        // deleted here and that is it, as Notes and Bookmarks do. Before, the DELETE was sent with the
+        // temporary id, the server answered 403 and —since rejections are not queued— the app said
+        // "Failed to delete card: 403", the card stayed and the next drain uploaded it (measured).
         if (cardId < 0) {
             cardDao.deleteCardById(cardId)
             pendingCloneOpDao.deleteByTempCardId(cardId)
@@ -485,13 +481,12 @@ class CardRepositoryImpl(
             logger.d { "✅ Card $cardId deleted on server and locally" }
             Result.success(Unit)
         } catch (e: Exception) {
-            // QA17-08-01: un rechazo del servidor NO es «estoy sin red». En un tablero compartido de
-            // sólo lectura el 403 dejaba la tarjeta escondida del móvil y PENDING_DELETE para
-            // siempre, sin decir nada, mientras en el servidor seguía ahí (medido en el device). Es
-            // la misma regla que DATA-5 en crear y actualizar: lo que el servidor rechaza no se
-            // encola, se deshace y se cuenta.
+            // A server rejection is NOT "I am offline". On a read-only shared board the 403 left the card
+            // hidden on the phone and PENDING_DELETE forever, saying nothing, while it was still on the
+            // server (seen on a device). Same rule as for create and update: what the server rejects is not
+            // queued, it is undone and reported.
             if (card != null && e.isServerRejection()) {
-                logger.w(e) { "El servidor rechazó el borrado de la card $cardId; no se encola" }
+                logger.w(e) { "The server rejected deleting card $cardId; not queued" }
                 cardDao.updateCard(card)
                 return Result.failure(e)
             }
@@ -547,7 +542,7 @@ class CardRepositoryImpl(
         }
 
         return try {
-            exigeQueEsteEnElServidor(cardId)
+            requireOnServer(cardId)
             val cards = deckApi.reorderCard(
                 boardId = boardId,
                 stackId = stackId,
@@ -559,22 +554,20 @@ class CardRepositoryImpl(
             // Server responded: update Room with authoritative data
             val domainCards = cards.map { it.toDomain() }
             domainCards.forEach { card ->
-                // DATA-3: mismo anti-clobber que en saveCardsWithRelationsInTransaction. El
-                // reorder devuelve TODAS las cards del stack, no solo la movida, así que sin este
-                // guard una edición offline de cualquier OTRA tarjeta del mismo stack se perdía
-                // por el simple hecho de arrastrar una card. `Card.toEntity()` fuerza SYNCED.
+                // Same anti-clobber as in saveCardsWithRelationsInTransaction. The reorder returns ALL the
+                // cards of the stack, not just the moved one, so without this guard an offline edit of any OTHER
+                // card in the same stack was lost just by dragging a card. `Card.toEntity()` forces SYNCED.
                 val existing = cardDao.getCardById(card.id)
                 if (existing != null && existing.syncStatus != SyncStatus.SYNCED &&
                     card.id != cardId
                 ) {
-                    logger.d { "⏭️ Card ${card.id} pendiente de sync; no se pisa al reordenar" }
+                    logger.d { "⏭️ Card ${card.id} pending sync; not overwriting on reorder" }
                 } else if (card.id == cardId && existingCard?.syncStatus == SyncStatus.PENDING_UPDATE) {
-                    // QA17-07b-05: la movida traía una edición hecha sin red que la cola aún no
-                    // había subido. El reorder sólo sube la posición, así que pisarla con la copia
-                    // del servidor tiraba esa edición (medido: mover la tarjeta al volver la red
-                    // devolvía el título viejo). Se queda con la posición del servidor y con lo
-                    // pendiente, y sigue en cola para que el drenaje lo suba.
-                    cardDao.updateCard(card.toEntity().conLoPendienteDe(existingCard))
+                    // The moved card carried an offline edit that the queue had not uploaded yet. The reorder only
+                    // uploads the position, so overwriting it with the server copy threw that edit away (measured:
+                    // moving the card when the network came back returned the old title). It keeps the server's
+                    // position and what is pending, and stays queued so the drain uploads it.
+                    cardDao.updateCard(card.toEntity().withPendingFieldsFrom(existingCard))
                 } else {
                     cardDao.updateCard(card.toEntity())
                 }
@@ -584,11 +577,11 @@ class CardRepositoryImpl(
 
             Result.success(domainCards)
         } catch (e: Exception) {
-            // QA-A5-09: idem. Mover o reordenar una tarjeta donde no tienes permiso dejaba el
-            // cambio en local y `PENDING_UPDATE` para siempre; el tablero se veía distinto de como
-            // está en el servidor y la cola nunca drenaba.
+            // Same here. Moving or reordering a card where you have no permission left the change local and
+            // `PENDING_UPDATE` forever; the board looked different from the server and the queue never
+            // drained.
             if (e.isAuthorizationFailure()) {
-                logger.w(e) { "El servidor rechaza mover la tarjeta $cardId" }
+                logger.w(e) { "The server refuses to move card $cardId" }
                 return Result.failure(e)
             }
             logger.w(e) { "Failed to reorder card on server, saved locally as pending" }
@@ -603,22 +596,22 @@ class CardRepositoryImpl(
     }
 
     /**
-     * QA17-07b-05: esta fila (recién llegada del servidor) con los campos que [local] tiene
-     * pendientes de subir, y todavía en cola. `pendingFields` nulo = fila de una versión anterior:
-     * se conserva todo lo local salvo la posición.
+     * This row (just arrived from the server) with the fields [local] has pending upload, and still
+     * queued. A null `pendingFields` = a row from an earlier version: everything local is kept except
+     * the position.
      */
-    private fun CardEntity.conLoPendienteDe(local: CardEntity): CardEntity {
-        val pendientes = local.pendingFields?.split(",")?.filter { it.isNotBlank() }?.toSet()
-        fun <T> campo(nombre: String, servidor: T, suyo: T): T =
-            if (pendientes == null || nombre in pendientes) suyo else servidor
+    private fun CardEntity.withPendingFieldsFrom(local: CardEntity): CardEntity {
+        val pendingSet = local.pendingFields?.split(",")?.filter { it.isNotBlank() }?.toSet()
+        fun <T> fieldOf(name: String, serverValue: T, theirs: T): T =
+            if (pendingSet == null || name in pendingSet) theirs else serverValue
         return copy(
-            title = campo("title", title, local.title),
-            description = campo("description", description, local.description),
-            duedate = campo("duedate", duedate, local.duedate),
-            archived = campo("archived", archived, local.archived),
-            done = campo("done", done, local.done),
-            color = campo("color", color, local.color),
-            startdate = campo("startdate", startdate, local.startdate),
+            title = fieldOf("title", title, local.title),
+            description = fieldOf("description", description, local.description),
+            duedate = fieldOf("duedate", duedate, local.duedate),
+            archived = fieldOf("archived", archived, local.archived),
+            done = fieldOf("done", done, local.done),
+            color = fieldOf("color", color, local.color),
+            startdate = fieldOf("startdate", startdate, local.startdate),
             pendingFields = local.pendingFields,
             syncStatus = SyncStatus.PENDING_UPDATE
         )
@@ -633,7 +626,7 @@ class CardRepositoryImpl(
         userId: String
     ): Result<AssignedUser> {
         return try {
-            exigeQueEsteEnElServidor(cardId)
+            requireOnServer(cardId)
             val userDto = deckApi.assignUser(
                 boardId = boardId,
                 stackId = stackId,
@@ -647,11 +640,11 @@ class CardRepositoryImpl(
 
             Result.success(user)
         } catch (e: Exception) {
-            // DATA-5, como en updateCard. Un 400 («ya está asignado», «no es del tablero») no se
-            // arregla reintentando: encolado, se quedaba en «Pending Sync» fallando en cada Sync. Así
-            // nació la asignación duplicada de la card 818 (2026-09-11).
+            // Same as in updateCard. A 400 ("already assigned", "not on the board") is not fixed by
+            // retrying: queued, it stayed in "Pending Sync" and failed on every sync. That is how a
+            // duplicate assignment came about.
             if (e.isServerRejection()) {
-                logger.w(e) { "El servidor rechazó asignar $userId a la card $cardId; no se encola" }
+                logger.w(e) { "The server rejected assigning $userId to card $cardId; not queued" }
                 return Result.failure(e)
             }
             logger.w(e) { "Failed to assign user online, creating offline" }
@@ -689,7 +682,7 @@ class CardRepositoryImpl(
         userId: String
     ): Result<Unit> {
         return try {
-            exigeQueEsteEnElServidor(cardId)
+            requireOnServer(cardId)
             deckApi.unassignUser(
                 boardId = boardId,
                 stackId = stackId,
@@ -702,9 +695,9 @@ class CardRepositoryImpl(
 
             Result.success(Unit)
         } catch (e: Exception) {
-            // DATA-5: lo mismo al quitarla — un 4xx encolado fallaría en cada Sync.
+            // The same when removing it — a queued 4xx would fail on every sync.
             if (e.isServerRejection()) {
-                logger.w(e) { "El servidor rechazó quitar a $userId de la card $cardId; no se encola" }
+                logger.w(e) { "The server rejected removing $userId from card $cardId; not queued" }
                 return Result.failure(e)
             }
             logger.w(e) { "Failed to unassign user online, marking for deletion locally" }
@@ -733,7 +726,7 @@ class CardRepositoryImpl(
         labelId: Int
     ): Result<Unit> {
         return try {
-            exigeQueEsteEnElServidor(cardId)
+            requireOnServer(cardId)
             deckApi.assignLabel(
                 boardId = boardId,
                 stackId = stackId,
@@ -744,17 +737,17 @@ class CardRepositoryImpl(
             labelDao.insertCardLabelCrossRef(CardLabelCrossRef(cardId, labelId, SyncStatus.SYNCED))
             Result.success(Unit)
         } catch (e: Exception) {
-            // 401/403 no es estar sin red: el servidor ha dicho que no (tablero compartido de sólo
-            // lectura). Encolarlo sería reintentarlo para siempre contra la misma negativa.
+            // 401/403 is not being offline: the server said no (read-only shared board). Queueing it would
+            // be retrying it forever against the same refusal.
             if (e.isAuthorizationFailure()) {
                 logger.w(e) { "Server rejected the label for card $cardId; not queueing" }
                 return Result.failure(e)
             }
             logger.w(e) { "Queueing label $labelId for card $cardId (offline)" }
-            val enCola = labelDao.getCardLabelCrossRef(cardId, labelId)
-            if (enCola?.syncStatus == SyncStatus.PENDING_DELETE) {
-                // La tenía el servidor, la quitó sin red y la vuelve a poner: se queda como estaba
-                // y no hay nada que mandar.
+            val queuedRow = labelDao.getCardLabelCrossRef(cardId, labelId)
+            if (queuedRow?.syncStatus == SyncStatus.PENDING_DELETE) {
+                // The server had it, it was removed offline and put back again: it stays as it was
+                // and there is nothing to send.
                 labelDao.updateCardLabelSyncStatus(cardId, labelId, SyncStatus.SYNCED)
             } else {
                 labelDao.insertCardLabelCrossRef(
@@ -773,7 +766,7 @@ class CardRepositoryImpl(
         labelId: Int
     ): Result<Unit> {
         return try {
-            exigeQueEsteEnElServidor(cardId)
+            requireOnServer(cardId)
             deckApi.removeLabel(
                 boardId = boardId,
                 stackId = stackId,
@@ -789,11 +782,11 @@ class CardRepositoryImpl(
                 return Result.failure(e)
             }
             logger.w(e) { "Queueing label $labelId removal for card $cardId (offline)" }
-            val enCola = labelDao.getCardLabelCrossRef(cardId, labelId)
-            when (enCola?.syncStatus) {
-                // La puso sin red y la quita antes de sincronizar: el servidor nunca la vio.
+            val queuedRow = labelDao.getCardLabelCrossRef(cardId, labelId)
+            when (queuedRow?.syncStatus) {
+                // It was added offline and removed before syncing: the server never saw it.
                 SyncStatus.PENDING_CREATE -> labelDao.deleteCardLabel(cardId, labelId)
-                // No está en local, así que tampoco hay nada que quitar en el servidor.
+                // It is not local, so there is nothing to remove on the server either.
                 null -> Unit
                 else -> labelDao.updateCardLabelSyncStatus(cardId, labelId, SyncStatus.PENDING_DELETE)
             }
@@ -848,19 +841,18 @@ class CardRepositoryImpl(
     }
     
     override suspend fun replacePendingCard(oldId: Int, newCard: Card) {
-        // DATA-19: primero el padre nuevo, luego re-apuntar los hijos, y sólo entonces borrar el
-        // viejo. El orden importa: los comentarios cuelgan de `cardId` con `onDelete = CASCADE`,
-        // así que borrar la card temporal antes **se llevaba los comentarios escritos sin
-        // conexión** — y justo al sincronizar, que es cuando el usuario cree que ya están a salvo.
-        // Es el mismo orden que arreglaron DATA-10/11 en `replacePendingBoard`/`Stack`.
+        // First the new parent, then re-point the children, and only then delete the old one. The order
+        // matters: comments hang from `cardId` with `onDelete = CASCADE`, so deleting the temporary
+        // card first **took the comments written offline with it** — right when syncing, which is when
+        // the user thinks they are safe. Same order as `replacePendingBoard`/`Stack`.
         cardDao.insertCard(newCard.toEntity())
         if (newCard.id != oldId) {
             commentDao.reassignCardId(oldId, newCard.id)
-            // QA17-07-04: y las etiquetas, por lo mismo. Colgaban del `cardId` temporal y el CASCADE
-            // se las llevaba al borrarlo: la etiqueta puesta sin red desaparecía del móvil y no
-            // llegaba nunca al servidor (medido en el device).
+            // And the labels, for the same reason. They hung from the temporary `cardId` and the CASCADE took
+            // them when it was deleted: a label added offline vanished from the phone and never reached the
+            // server (seen on a device).
             labelDao.reassignCardId(oldId, newCard.id)
-            // QA17-07b-09: y las asignaciones, por lo mismo.
+            // And the assignments, for the same reason.
             assignedUserDao.reassignCardId(oldId, newCard.id)
         }
         cardDao.deleteCardById(oldId)
@@ -881,7 +873,7 @@ class CardRepositoryImpl(
     override suspend fun markCardAsSynced(cardId: Int) {
         val card = cardDao.getCardById(cardId)
         if (card != null) {
-            // QA17-07-01: ya subió, así que lo apuntado deja de valer.
+            // It has been uploaded, so what was recorded no longer applies.
             cardDao.updateCard(card.copy(syncStatus = SyncStatus.SYNCED, pendingFields = null))
         }
     }
@@ -890,23 +882,25 @@ class CardRepositoryImpl(
         cardDao.deleteCardById(cardId)
     }
 
-    override suspend fun encolarCampos(cardId: Int, campos: Set<String>) {
+    override suspend fun enqueueFields(cardId: Int, fields: Set<String>) {
         val card = cardDao.getCardById(cardId) ?: return
-        val todos = campos + card.pendingFields?.split(",")?.filter { it.isNotBlank() }.orEmpty()
-        cardDao.updateCard(card.copy(syncStatus = SyncStatus.PENDING_UPDATE, pendingFields = todos.joinToString(",")))
+        val allFields = fields + card.pendingFields?.split(",")?.filter { it.isNotBlank() }.orEmpty()
+        cardDao.updateCard(
+            card.copy(syncStatus = SyncStatus.PENDING_UPDATE, pendingFields = allFields.joinToString(","))
+        )
     }
 
     /**
-     * QA17-07b-08: una tarjeta con id temporal aún no existe en el servidor. Cualquier llamada con
-     * ese id vuelve con un 403, que desde DATA-5 se toma por un rechazo: renombrarla, moverla,
-     * etiquetarla o asignarla con red, antes de que drenase, se negaba con «403 Forbidden» y lo
-     * hecho se tiraba (medido). Esto hace que esas operaciones tomen su camino sin red —guardar
-     * aquí y encolar—, que es lo que son: el drenaje las sube detrás de la tarjeta.
+     * A card with a temporary id does not exist on the server yet. Any call with that id returns a
+     * 403, which is taken for a rejection: renaming, moving, labelling or assigning it online, before
+     * it drained, was refused with "403 Forbidden" and what was done was thrown away (measured). This
+     * makes those operations take their offline path —save here and queue—, which is what they are:
+     * the drain uploads them behind the card.
      */
-    private class TarjetaSinSubir(cardId: Int) : Exception("Card $cardId isn't on the server yet")
+    private class CardNotUploaded(cardId: Int) : Exception("Card $cardId isn't on the server yet")
 
-    private fun exigeQueEsteEnElServidor(cardId: Int) {
-        if (cardId < 0) throw TarjetaSinSubir(cardId)
+    private fun requireOnServer(cardId: Int) {
+        if (cardId < 0) throw CardNotUploaded(cardId)
     }
     
     override suspend fun getBoardIdForStack(stackId: Int): Int {
@@ -960,34 +954,34 @@ class CardRepositoryImpl(
     }
 
     /**
-     * Las tarjetas visibles **con sus asignados**.
+     * The visible cards **with their assignees**.
      *
-     * QA-A5-04: esto mapeaba la fila a secas, así que toda tarjeta de *Upcoming* llegaba con
-     * `assignedUsers` vacío: el ⋮ ofrecía siempre «Assign to me» —también en las que ya tienes, y
-     * volver a asignarte devuelve 400— y nunca «Unassign myself». Se excluyen los `PENDING_DELETE`,
-     * igual que hace el tablero.
+     * This used to map the bare row, so every card in *Upcoming* arrived with empty `assignedUsers`:
+     * the ⋮ menu always offered "Assign to me" —also on ones you already have, and assigning yourself
+     * again returns 400— and never "Unassign myself". `PENDING_DELETE` rows are excluded, as on the
+     * board.
      */
     override fun observeVisibleCards(): kotlinx.coroutines.flow.Flow<List<Card>> {
-        // Combinado con `assigned_users`: Room sólo reemite una consulta cuando cambia una tabla que
-        // lee, y la de tarjetas no lee los asignados. Antes se leían de una vez por emisión y tras
-        // «Assign to me» la lista de Upcoming seguía ofreciendo «Assign to me» (autopass 2026-10-07).
+        // Combined with `assigned_users`: Room only re-emits a query when a table it reads changes, and
+        // the cards one does not read the assignees. Before, they were read once per emission and after
+        // "Assign to me" the Upcoming list kept offering "Assign to me".
         return kotlinx.coroutines.flow.combine(
             cardDao.observeVisibleCards(),
             assignedUserDao.observeVisibleAssignedUsers()
-        ) { cards, asignados ->
-            val porTarjeta = asignados.groupBy { it.cardId }
+        ) { cards, assigned ->
+            val byCard = assigned.groupBy { it.cardId }
             cards.map { entity ->
                 val card = entity.toDomain()
-                card.copy(assignedUsers = porTarjeta[card.id].orEmpty().map { it.toDomain() })
+                card.copy(assignedUsers = byCard[card.id].orEmpty().map { it.toDomain() })
             }
         }
     }
 
     override suspend fun getVisibleCards(): List<Card> {
-        return cardDao.getVisibleCards().map { it.toDomain().conAsignados() }
+        return cardDao.getVisibleCards().map { it.toDomain().withAssignees() }
     }
 
-    private suspend fun Card.conAsignados(): Card = copy(
+    private suspend fun Card.withAssignees(): Card = copy(
         assignedUsers = assignedUserDao.getVisibleAssignedUsersForCard(id).map { it.toDomain() }
     )
 
@@ -1027,21 +1021,21 @@ class CardRepositoryImpl(
         assignedUserDao.deleteAssignedUserWithStatus(cardId, participantUid, SyncStatus.PENDING_CREATE)
     }
 
-    // ---- Etiquetas de tarjeta en cola (QA-A13-05) ----
+    // ---- Card labels in the queue ----
 
     override suspend fun getPendingLabelAssignments(): List<PendingCardLabel> =
-        labelDao.getCardLabelsBySyncStatus(SyncStatus.PENDING_CREATE).map { it.aPendiente() }
+        labelDao.getCardLabelsBySyncStatus(SyncStatus.PENDING_CREATE).map { it.toPending() }
 
     override suspend fun getPendingLabelRemovals(): List<PendingCardLabel> =
-        labelDao.getCardLabelsBySyncStatus(SyncStatus.PENDING_DELETE).map { it.aPendiente() }
+        labelDao.getCardLabelsBySyncStatus(SyncStatus.PENDING_DELETE).map { it.toPending() }
 
     override fun observePendingLabelAssignments(): kotlinx.coroutines.flow.Flow<List<PendingCardLabel>> =
         labelDao.observeCardLabelsBySyncStatus(SyncStatus.PENDING_CREATE)
-            .map { refs -> refs.map { it.aPendiente() } }
+            .map { refs -> refs.map { it.toPending() } }
 
     override fun observePendingLabelRemovals(): kotlinx.coroutines.flow.Flow<List<PendingCardLabel>> =
         labelDao.observeCardLabelsBySyncStatus(SyncStatus.PENDING_DELETE)
-            .map { refs -> refs.map { it.aPendiente() } }
+            .map { refs -> refs.map { it.toPending() } }
 
     override suspend fun markCardLabelAsSynced(cardId: Int, labelId: Int) {
         labelDao.updateCardLabelSyncStatus(cardId, labelId, SyncStatus.SYNCED)
@@ -1051,8 +1045,8 @@ class CardRepositoryImpl(
         labelDao.deleteCardLabel(cardId, labelId)
     }
 
-    /** Los títulos son para la hoja de «Pending Sync»; si la fila ya no está, el id sirve igual. */
-    private suspend fun CardLabelCrossRef.aPendiente(): PendingCardLabel = PendingCardLabel(
+    /** The titles are for the "Pending Sync" sheet; if the row is gone, the id works just the same. */
+    private suspend fun CardLabelCrossRef.toPending(): PendingCardLabel = PendingCardLabel(
         cardId = cardId,
         labelId = labelId,
         cardTitle = cardDao.getCardById(cardId)?.title ?: "Card #$cardId",
@@ -1062,17 +1056,17 @@ class CardRepositoryImpl(
 }
 
 /**
- * ¿El servidor RECHAZÓ la petición, en vez de no haber podido llegar a él?
+ * Did the server REJECT the request, as opposed to not having been reachable?
  *
- * DATA-5. Un rechazo del cliente (4xx) no se arregla reintentando: encolarlo como cambio pendiente
- * solo sirve para decirle al usuario "guardado" sobre algo que nunca se va a guardar. Se excluyen
- * el 408 y el 429, que sí son transitorios y merecen la cola offline igual que un fallo de red.
+ * A client rejection (4xx) is not fixed by retrying: queueing it as a pending change only serves
+ * to tell the user "saved" about something that will never be saved. 408 and 429 are excluded:
+ * they are transient and deserve the offline queue just like a network failure.
  *
- * Los 5xx también se encolan: el servidor está mal en ese momento, pero la petición era válida.
+ * 5xx are also queued: the server is unwell at that moment, but the request was valid.
  */
 private fun Throwable.isServerRejection(): Boolean {
     val http = this as? HttpException ?: return false
-    // 401 tampoco: es la sesión, no la tarjeta (QA17-07b-10, ver `isAuthorizationFailure`).
+    // Neither is 401: it is the session, not the card (see `isAuthorizationFailure`).
     if (http.statusCode == 401 || http.statusCode == 408 || http.statusCode == 429) return false
     return http.statusCode in 400..499
 }

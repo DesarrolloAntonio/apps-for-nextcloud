@@ -13,13 +13,13 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * QA17-06b-01 — girar con un diálogo de Deck abierto.
+ * Rotating the screen with a Deck dialog open.
  *
- * Girar recrea la Activity (el manifest no declara `configChanges`). Medido en tablet el 2026-09-24:
- * el diálogo de «Add card» se cerraba y el título escrito se perdía. Es el mismo agujero que
- * QA17-05-02 en Bookmarks: los interruptores y los campos de texto vivían en `remember` a secas.
+ * Rotating recreates the Activity (the manifest does not declare `configChanges`). On a tablet
+ * the «Add card» dialog used to close and the typed title was lost. It is the same hole as in
+ * Bookmarks: the switches and text fields lived in a plain `remember`.
  *
- * No guarda nada: el test cancela el diálogo. Sólo lee el tablero `stack_tests` de las suites.
+ * It saves nothing: the test cancels the dialog. It only reads the suites' `stack_tests` board.
  */
 @RunWith(AndroidJUnit4::class)
 @LargeTest
@@ -29,52 +29,52 @@ class DeckDialogRotationE2ETest : BaseE2ETest() {
         const val TIMEOUT = 10_000L
         const val ROTATION_SETTLE = 3_000L
         const val TEST_BOARD = "stack_tests"
-        const val ESCRITO = "E2E_RotaLista"
+        const val TYPED = "E2E_RotateList"
     }
 
     @Before
-    fun abrirElTablero() {
+    fun openTheBoard() {
         launchAppAuthenticated()
         dismissCompatDialog()
         device.wait(Until.findObject(By.textContains("Deck")), TIMEOUT)?.click()
         waitFor(3_000)
-        val tablero = findBoardScrolling(TEST_BOARD)
-            ?: throw AssertionError("No se encuentra el tablero $TEST_BOARD")
-        tablero.click()
+        val board = findBoardScrolling(TEST_BOARD)
+            ?: throw AssertionError("Board $TEST_BOARD not found")
+        board.click()
         waitFor(3_000)
     }
 
     @After
-    fun volverAVertical() {
+    fun backToPortrait() {
         device.setOrientationNatural()
         device.unfreezeRotation()
     }
 
     @Test
-    fun girarConElDialogoDeListaAbiertoNoSeLlevaLoEscrito() {
-        val boton = device.wait(Until.findObject(By.res("board_action_add_stack")), TIMEOUT)
+    fun rotatingWithTheStackDialogOpenKeepsWhatWasTyped() {
+        val button = device.wait(Until.findObject(By.res("board_action_add_stack")), TIMEOUT)
             ?: device.findObject(By.desc("Add stack"))
-            ?: throw AssertionError("No se encuentra el botón de añadir lista")
-        boton.click()
+            ?: throw AssertionError("The add stack button was not found")
+        button.click()
         waitFor(1_000)
 
-        val campo = device.wait(Until.findObject(By.clazz("android.widget.EditText")), TIMEOUT)
-            ?: throw AssertionError("No se encuentra el campo de la lista")
-        campo.text = ESCRITO
+        val field = device.wait(Until.findObject(By.clazz("android.widget.EditText")), TIMEOUT)
+            ?: throw AssertionError("The stack field was not found")
+        field.text = TYPED
         waitFor(500)
-        assertEquals("El campo no recogió lo escrito", ESCRITO, campo.text)
+        assertEquals("The field did not take what was typed", TYPED, field.text)
 
-        // R9: comprobar que la pantalla GIRÓ de verdad. Sin esto, un `setOrientation*` que no
-        // prende deja el test en verde con y sin el arreglo (me pasó: la primera versión de este
-        // test pasaba igual con `remember` a secas).
-        val antes = device.displayRotation
+        // Check that the screen REALLY rotated. Without this, a `setOrientation*` that does not
+        // take effect leaves the test green with and without the fix (the first version of this
+        // test passed just the same with a plain `remember`).
+        val before = device.displayRotation
         device.setOrientationLeft()
         waitFor(ROTATION_SETTLE)
-        assertNotEquals("La pantalla no llegó a girar", antes, device.displayRotation)
+        assertNotEquals("The screen never rotated", before, device.displayRotation)
 
-        val campoTrasGirar = device.findObject(By.clazz("android.widget.EditText"))
-        assertNotNull("El diálogo se cerró al girar", campoTrasGirar)
-        assertEquals("Lo escrito se perdió al girar", ESCRITO, campoTrasGirar.text)
+        val fieldAfterRotating = device.findObject(By.clazz("android.widget.EditText"))
+        assertNotNull("The dialog closed on rotation", fieldAfterRotating)
+        assertEquals("What was typed was lost on rotation", TYPED, fieldAfterRotating.text)
 
         device.findObject(By.text("Cancel"))?.click()
         waitFor(500)

@@ -13,7 +13,7 @@ import com.desarrollodroide.nextcloudapps.model.bookmarks.BookmarksSyncStatus
 import com.desarrollodroide.nextcloudapps.model.bookmarks.CreateBookmarkRequest
 import com.desarrollodroide.nextcloudapps.model.bookmarks.CreateFolderRequest
 import com.desarrollodroide.nextcloudapps.model.bookmarks.RenameTagRequest
-import com.desarrollodroide.nextcloudapps.data.repository.bookmarks.peticionConLoPendiente
+import com.desarrollodroide.nextcloudapps.data.repository.bookmarks.pendingUpdateRequest
 import com.desarrollodroide.nextcloudapps.model.bookmarks.UpdateFolderRequest
 import com.desarrollodroide.nextcloudapps.network.api.bookmarks.BookmarksApi
 import com.desarrollodroide.nextcloudapps.model.HttpException
@@ -44,7 +44,7 @@ import kotlinx.coroutines.sync.Mutex
  * Owns no coroutine scope; the caller (ViewModel/UseCase) decides when to sync. `tryLock`
  * deduplicates concurrent runs — critical for CREATE, where a double push = a duplicate.
  *
- * Scope note (F3.3): bookmarks + folders + tags are drained here. Tags have no CREATE (they exist
+ * Scope note: bookmarks + folders + tags are drained here. Tags have no CREATE (they exist
  * by being assigned to a bookmark), so only RENAME (PENDING_UPDATE, carrying the original name in
  * `pendingOldName`) and DELETE (PENDING_DELETE) replay — after bookmarks, so an offline-created
  * bookmark carrying the tag reaches the server before the rename/delete fires.
@@ -110,8 +110,8 @@ class BookmarksSyncManager(
         if (pending.isEmpty()) return 0
         var synced = 0
 
-        // La que el repositorio está creando ahora mismo no es nuestra (ver InFlightCreates): crear
-        // una carpeta con red la duplicaba en el servidor, 2 de 2 veces (QA 2026-11-13, F1).
+        // The one the repository is creating right now is not ours (see InFlightCreates): creating
+        // a folder online duplicated it on the server, 2 out of 2 times.
         pending.filter {
             it.syncStatus == BookmarksSyncStatus.PENDING_CREATE &&
                 !InFlightCreates.isInFlight(InFlightCreates.BOOKMARK_FOLDERS, it.id)
@@ -129,12 +129,11 @@ class BookmarksSyncManager(
                     synced++
                 }
             } catch (e: Exception) {
-                // Un rechazo del servidor aquí es DETERMINISTA: el caso real que lo destapó es
-                // crear una subcarpeta dentro de una carpeta COMPARTIDA por otro usuario — la API
-                // responde 400 «Could not find parent folder» porque busca el padre en el árbol de
-                // quien llama. Reintentarlo en cada arranque no lo va a arreglar nunca, así que lo
-                // mínimo es que deje de ser invisible: el usuario tiene una carpeta que solo existe
-                // en su móvil y nadie se lo había dicho.
+                // A server rejection here is DETERMINISTIC: the real case that exposed it is creating a
+                // subfolder inside a folder SHARED by another user — the API answers 400 "Could not find parent
+                // folder" because it looks for the parent in the caller's tree. Retrying on every launch will
+                // never fix it, so the least that can be done is to stop it being invisible: the user has a
+                // folder that only exists on their phone and nobody had told them.
                 logger.e(e) { "Failed to push created folder ${folder.id}" }
                 _lastPushErrors += "Couldn't create the folder \"${folder.title}\" on the server: ${e.message}"
             }
@@ -200,17 +199,16 @@ class BookmarksSyncManager(
         if (pending.isEmpty()) return 0
         var synced = 0
 
-        // CREATE: temp-id rows. Se POSTean siempre: el servidor de Bookmarks no duplica por URL —un
-        // POST con una URL que ya tiene ACTUALIZA ese marcador (título y descripción del POST,
-        // carpetas sumadas; medido contra el NAS el 2026-09-21)—, así que reintentar un POST cuya
-        // respuesta se perdió es idempotente.
+        // CREATE: temp-id rows. They are always POSTed: the Bookmarks server does not duplicate by URL —a
+        // POST with a URL it already has UPDATES that bookmark (title and description from the POST,
+        // folders added; measured)—, so retrying a POST whose response was lost is idempotent.
         //
-        // QA17-07b-06: antes se «adoptaba» el marcador del servidor con la misma URL en vez de
-        // POSTear. Si esa URL la había añadido otro desde la web mientras no había red, lo creado
-        // aquí —título, descripción, etiquetas, carpeta— no se subía nunca y el siguiente refresco
-        // lo borraba del móvil (medido).
+        // Before, the server bookmark with the same URL was "adopted" instead of POSTing. If that URL had
+        // been added by someone else from the web while there was no network, what was created here
+        // —title, description, tags, folder— was never uploaded and the next refresh deleted it from the
+        // phone (measured).
         val creates = pending.filter {
-            // La que el repositorio está subiendo ahora mismo no es nuestra (ver InFlightCreates).
+            // The one the repository is uploading right now is not ours (see InFlightCreates).
             it.syncStatus == BookmarksSyncStatus.PENDING_CREATE &&
                 !InFlightCreates.isInFlight(InFlightCreates.BOOKMARKS, it.id)
         }
@@ -241,15 +239,15 @@ class BookmarksSyncManager(
             }
         }
 
-        // UPDATE: sólo los campos que el usuario tocó sin red.
+        // UPDATE: only the fields the user touched offline.
         //
-        // QA17-07-02: antes se mandaba la fila entera («blind push, last-write-wins local») y, como el
-        // PUT de Bookmarks es parcial, eso **borraba** en el servidor lo que se hubiera escrito desde
-        // la web mientras tanto: editar el título sin red dejaba la descripción vacía (medido). Lo que
-        // se encoló con una versión anterior no trae `pendingFields` y se manda entero, como antes.
+        // Before, the whole row was sent ("blind push, last-write-wins local") and, since the Bookmarks
+        // PUT is partial, that **erased** on the server whatever had been written from the web in the
+        // meantime: editing the title offline left the description empty (measured). What was queued
+        // by an earlier version carries no `pendingFields` and is sent in full, as before.
         pending.filter { it.syncStatus == BookmarksSyncStatus.PENDING_UPDATE }.forEach { bm ->
             try {
-                bookmarksApi.updateBookmark(bm.id, bm.peticionConLoPendiente().toDTO())
+                bookmarksApi.updateBookmark(bm.id, bm.pendingUpdateRequest().toDTO())
                 bookmarkDao.markBookmarkAsSynced(bm.id, id)
                 synced++
             } catch (e: Exception) {
@@ -274,8 +272,8 @@ class BookmarksSyncManager(
             } catch (e: Exception) {
                 val http = e as? HttpException
                 if (http != null && http.statusCode in 400..499 && http.statusCode !in setOf(401, 408, 429)) {
-                    // Rechazo determinista (p. ej. carpeta ajena de sólo lectura → 400): reintentarlo
-                    // no lo arregla. Sale de la cola y el marcador vuelve (autopass 2026-10-07).
+                    // A deterministic rejection (e.g. someone else's read-only folder → 400): retrying does not fix
+                    // it. It leaves the queue and the bookmark comes back.
                     bookmarkDao.upsertBookmark(bm.copy(syncStatus = BookmarksSyncStatus.SYNCED))
                     _lastPushErrors += "Couldn't delete \"${bm.title}\": the server refused it (${http.statusCode})"
                 }
@@ -285,7 +283,7 @@ class BookmarksSyncManager(
         return synced
     }
 
-    // -------------------- Tags (F3.3) --------------------
+    // -------------------- Tags --------------------
 
     /**
      * Drain offline tag mutations. No CREATE (a tag exists by being on a bookmark). RENAME sends
@@ -338,28 +336,27 @@ class BookmarksSyncManager(
     }
 
     /**
-     * Todos los marcadores del servidor, **por páginas**.
+     * All the bookmarks on the server, **by pages**.
      *
-     * QA-A3-01: esto pedía `limit = 1000` de una vez y el servidor contesta **HTTP 500 con
-     * cualquier `limit` por encima de 500** (comprobado contra el NAS el 2026-09-11/12: 500 → 200,
-     * 501 → 500). O sea que el pull de Bookmarks fallaba SIEMPRE y la deduplicación al crear se
-     * quedaba sin lista de gemelos —y se apagaba en silencio, porque su `catch` devuelve una lista
-     * vacía—, así que un marcador creado sin red podía duplicarse.
+     * This asked for `limit = 1000` at once and the server answers **HTTP 500 with any `limit` above
+     * 500** (checked: 500 → 200, 501 → 500). So the Bookmarks pull ALWAYS failed and the deduplication
+     * on create was left without a list of twins —and silently switched off, because its `catch`
+     * returns an empty list—, so a bookmark created offline could be duplicated.
      */
-    private suspend fun todosLosMarcadoresDelServidor(): List<Bookmark> {
-        val porPagina = 500
-        val todos = mutableListOf<Bookmark>()
-        var pagina = 0
+    private suspend fun fetchAllServerBookmarks(): List<Bookmark> {
+        val pageSize = 500
+        val all = mutableListOf<Bookmark>()
+        var pageIndex = 0
         while (true) {
-            val lote = bookmarksApi.getBookmarks(page = pagina, limit = porPagina)
+            val batch = bookmarksApi.getBookmarks(page = pageIndex, limit = pageSize)
                 .data?.map { it.toDomain() } ?: emptyList()
-            todos += lote
-            // Página corta = última. Y un tope por si el servidor ignorase `page` y devolviera
-            // siempre lo mismo: mejor una lista incompleta que un bucle infinito.
-            if (lote.size < porPagina || pagina >= 40) break
-            pagina++
+            all += batch
+            // A short page = the last one. And a cap in case the server ignored `page` and always
+            // returned the same thing: better an incomplete list than an infinite loop.
+            if (batch.size < pageSize || pageIndex >= 40) break
+            pageIndex++
         }
-        return todos
+        return all
     }
 
     // ==================== Pull ====================
@@ -367,13 +364,13 @@ class BookmarksSyncManager(
     override suspend fun pullUpdates(account: NextcloudAccount): Result<Unit> {
         val id = accountId(account)
         return try {
-            val server = todosLosMarcadoresDelServidor()
+            val server = fetchAllServerBookmarks()
             // Anti-clobber: never overwrite a row with unsynced local changes (PENDING_*).
             val protected = bookmarkDao.getAllBookmarks(id)
                 .filter { it.syncStatus != BookmarksSyncStatus.SYNCED }
                 .map { it.id }
                 .toSet()
-            // Also protect bookmarks carrying a tag whose rename/delete is still pending (F3.3): the
+            // Also protect bookmarks carrying a tag whose rename/delete is still pending: the
             // CSV was rewritten optimistically on a row that stays SYNCED, so a blind pull would
             // revert it. The server still reports the tag by its pre-rename name (pendingOldName).
             val dirtyTags = bookmarkTagDao.getPendingTags(id).mapNotNull { row ->

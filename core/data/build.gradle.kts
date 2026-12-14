@@ -5,8 +5,8 @@ plugins {
 }
 
 kotlin {
-    // Room KMP pide un `expect object …DatabaseConstructor` por base de datos, y las clases
-    // expect/actual siguen en Beta: Kotlin avisaba en cada una. Es el patrón que documenta Room.
+    // Room KMP needs an `expect object …DatabaseConstructor` per database, and expect/actual classes are
+    // still Beta: Kotlin warned on each one. This is the pattern Room documents.
     compilerOptions {
         freeCompilerArgs.add("-Xexpect-actual-classes")
     }
@@ -37,7 +37,7 @@ kotlin {
             implementation(libs.multiplatform.settings.test)
         }
         androidInstrumentedTest.dependencies {
-            // MigrationTestHelper: los .json de `schemas` se prueban de verdad, no a ojo.
+            // MigrationTestHelper: the .json files in `schemas` are actually tested, not eyeballed.
             implementation(libs.androidx.room.testing)
             implementation(libs.androidx.test.junit)
             implementation(libs.androidx.test.runner)

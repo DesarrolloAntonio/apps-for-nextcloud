@@ -15,20 +15,19 @@ let cardColorPalette: [String] = [
     "000000"  // Black
 ]
 
-/// El color de la tarjeta (Deck 1.18.0+), como una fila con la muestra puesta.
+/// The card's colour (Deck 1.18.0+), as a row showing the swatch.
 ///
-/// Antes eran once círculos de 40 pt en una rejilla siempre desplegada: el atributo menos
-/// importante de la tarjeta se llevaba el trozo más grande de la pantalla. Ahora la fila enseña el
-/// color elegido y la paleta se abre en un popover.
+/// It used to be eleven 40 pt circles in a grid that was always open: the least important attribute
+/// of the card took the biggest piece of the screen. Now the row shows the chosen colour and the
+/// palette opens in a popover.
 ///
-/// `onColorChange(nil)` quita el color. En el lado compartido eso es `Patch.Set(null)`, que el
-/// repositorio distingue de «no toques el color» — ver CARD-PUT-001.
+/// `onColorChange(nil)` removes the colour. On the shared side that is `Patch.Set(null)`, which the
+/// repository tells apart from "don't touch the colour".
 struct CardColorRow: View {
     let color: String?
     let isArchived: Bool
     let onColorChange: (String?) -> Void
-    /// Sin color, píldora «Add color» (como Android y como la fila «Color»; el lienzo dice
-    /// «colour», en británico). La paleta es la misma.
+    /// Without a colour, an "Add color" pill (as on Android and the "Color" row). Same palette.
     var asPill: Bool = false
 
     @State private var showPalette = false
@@ -118,8 +117,8 @@ struct CardColorRow: View {
                     }
                 }
                 .overlay {
-                    // La muestra «sin color» ya lleva su icono: dos símbolos encima del mismo
-                    // círculo no se leen. Ahí la selección la marca sólo el borde.
+                    // The "no colour" swatch already carries its icon: two symbols on the same circle are hard to
+                    // read. There the selection is marked only by the border.
                     if isSelected && systemImage == nil {
                         Image(systemName: "checkmark")
                             .font(.system(size: 16, weight: .bold))

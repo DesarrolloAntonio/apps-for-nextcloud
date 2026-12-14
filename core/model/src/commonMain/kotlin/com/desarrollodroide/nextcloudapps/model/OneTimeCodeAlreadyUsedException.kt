@@ -1,12 +1,12 @@
 package com.desarrollodroide.nextcloudapps.model
 
 /**
- * El código de un solo uso de un QR `nc://onetime-login/` ya no vale: se gastó o caducó.
+ * The one-time code of an `nc://onetime-login/` QR is no longer valid: it was used or it expired.
  *
- * Tiene tipo propio porque la UI dice algo muy concreto («genera otro y vuelve a escanear»), y
- * distinguirlo por el texto del mensaje se rompe a la primera que alguien lo reescriba.
+ * It has its own type because the UI says something very specific ("generate another one and scan
+ * again"), and telling it apart by the message text breaks as soon as someone rewords it.
  *
- * En el servidor esto sale como un **403** del endpoint `getapppassword-onetime`, que ahí NO
- * significa 2FA sino «esta sesión no viene de un token de un solo uso».
+ * On the server this comes back as a **403** from the `getapppassword-onetime` endpoint, which here
+ * does NOT mean 2FA but "this session does not come from a one-time token".
  */
 class OneTimeCodeAlreadyUsedException : Exception("One-time login code already used or expired")

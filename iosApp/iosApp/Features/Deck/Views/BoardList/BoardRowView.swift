@@ -10,11 +10,11 @@ struct BoardRowView: View {
     var isSelected: Bool = false
     var onMenuAction: ((BoardMenuAction) -> Void)?
 
-    /// La separa de la fila de arriba dentro del grupo de cristal.
+    /// Separates it from the row above inside the glass group.
     var showsTopSeparator: Bool = true
-    /// ¿Chevron al final? En el iPhone la fila lleva a otra pantalla y lo pide; en el split del
-    /// iPad no lleva a ningún sitio —la selección se ve en el panel de al lado— y ahí sólo roba
-    /// ancho al nombre del tablero, que se truncaba.
+    /// Chevron at the end? On iPhone the row leads to another screen and asks for it; in the iPad split it
+    /// leads nowhere (the selection is shown in the adjacent pane) and there it only steals width from the board
+    /// name, which got truncated.
     var showsDisclosure: Bool = true
 
     @Environment(\.colorScheme) private var colorScheme
@@ -23,8 +23,8 @@ struct BoardRowView: View {
         let s = MistScheme.current(colorScheme)
         let boardColor = Color(hex: board.color)
         return HStack(spacing: 13) {
-            // El color del tablero pasa de ser el tinte del glifo a ser la LÁMINA: en el lienzo
-            // cada tablero se reconoce por su cuadrado de color, no por un icono teñido.
+            // The board color goes from being the glyph's tint to being the SHEET: in the design each board is
+            // recognised by its colored square, not by a tinted icon.
             Image(systemName: isArchived ? "archivebox.fill" : "rectangle.split.3x3.fill")
                 .font(.system(size: 18, weight: .medium))
                 .foregroundStyle(boardColor.mistOnColor)
@@ -48,8 +48,8 @@ struct BoardRowView: View {
                         .foregroundStyle(s.secondary)
 
                     if hasPendingSync {
-                        // El chip dorado del lienzo: «esto tiene cambios sin subir». Antes era un
-                        // iconito rojo de nube tachada pegado al título, que se leía como error.
+                        // The gold chip from the design: "this has changes not uploaded yet". It used to be a small red
+                        // crossed-out cloud icon next to the title, which read as an error.
                         MistChip("Pending", accent: .gold)
                     }
 
@@ -128,8 +128,8 @@ struct BoardRowView: View {
         .padding(.trailing, 14)
         .padding(.vertical, 11)
         .frame(minHeight: 58)
-        // Sin tarjeta propia: la fila vive dentro de un `MistGroup`. La selección se marca con una
-        // lámina del color del tablero, no con un borde de 2 pt.
+        // No card of its own: the row lives inside a `MistGroup`. The selection is marked with a sheet of the
+        // board color, not with a 2 pt border.
         .background(isSelected ? boardColor.opacity(0.14) : .clear)
         .contentShape(Rectangle())
         .overlay(alignment: .top) {

@@ -4,12 +4,12 @@ import SwiftUI
 /// and AsyncImage for images
 struct HTMLContentView: View {
     let html: String
-    /// URLs que la cabecera ya está pintando y que hay que quitar del cuerpo.
+    /// URLs that the header is already drawing and that must be removed from the body.
     ///
-    /// Es una **lista**, no una URL: el servidor inyecta preferentemente la `enclosure` y sólo cae a
-    /// `media:thumbnail`, mientras que el cliente prefiere el `thumbnail` para la cabecera. Si el
-    /// artículo trae las dos y no coinciden, comparar contra una sola no casaba y salían apiladas
-    /// —cabecera (thumbnail) + imagen inyectada (enclosure)—.
+    /// It is a **list**, not a single URL: the server injects the `enclosure` preferentially and only falls back
+    /// to `media:thumbnail`, while the client prefers the `thumbnail` for the header. If the article carries both
+    /// and they differ, comparing against only one did not match and they showed up stacked: header
+    /// (thumbnail) + injected image (enclosure).
     var featuredImageURLs: [String] = []
 
     /// Parsed content segments (text blocks and images)
@@ -97,13 +97,13 @@ struct NativeHTMLText: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
-        // Aquí es donde de verdad hace falta: es el render por defecto del cuerpo de una nota y
-        // del detalle de News. El `.textSelection` del `Text` plano de NoteEditorView sólo aplica
-        // al modo "View source", que casi nadie abre.
+        // This is where it is really needed: it is the default render of a note body and of the News detail. The
+        // `.textSelection` of the plain `Text` in NoteEditorView only applies to the "View source" mode, which
+        // almost nobody opens.
         .textSelection(.enabled)
-        // F3 (QA 2026-11-13): la clave era sólo el esquema de color, así que si el HTML cambiaba —el
-        // detalle de News pinta primero el cuerpo recortado de la lista y luego llega el entero— se
-        // seguía viendo el primer parseo: el artículo se quedaba en su primera frase.
+        // The key used to be only the color scheme, so if the HTML changed (the News detail first draws the
+        // truncated body from the list and then the full one arrives) the first parse stayed on screen: the article
+        // stayed on its first sentence.
         .task(id: "\(colorScheme)|\(html.hashValue)") {
             attributedString = await parseHTML(html, isDarkMode: colorScheme == .dark)
             isLoading = false

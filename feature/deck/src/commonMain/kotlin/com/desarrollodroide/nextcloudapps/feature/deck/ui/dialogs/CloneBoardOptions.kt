@@ -1,10 +1,9 @@
 package com.desarrollodroide.nextcloudapps.feature.deck.ui.dialogs
 
 /**
- * Opciones de clonado de un tablero. Sin Compose: la construye `BoardsListViewModel`, que es
- * commonMain. Vivía dentro de `CloneBoardDialog.kt`, y al bajar el diálogo a androidMain se llevaba
- * el modelo con él. Regla: en commonMain va sólo lo que usa iOS y lo que eso arrastra; el resto,
- * a androidMain.
+ * Clone options of a board. No Compose: `BoardsListViewModel` builds it, and that is commonMain.
+ * Rule: commonMain holds only what iOS uses and what that pulls in; everything else goes to
+ * androidMain.
  */
 data class CloneBoardOptions(
     val cloneCards: Boolean = true,

@@ -8,17 +8,17 @@ import kotlinx.coroutines.withContext
 import kotlin.coroutines.resume
 
 actual suspend fun clearWebViewSession() {
-    // CookieManager y WebStorage tocan el WebView, que es UI: hay que estar en el hilo principal.
+    // CookieManager and WebStorage touch the WebView, which is UI: they must run on the main thread.
     withContext(Dispatchers.Main) {
         val cookies = CookieManager.getInstance()
-        // Se espera al callback: removeAllCookies es asíncrono y sin esto el logout podría terminar
-        // (y una nueva pantalla de login abrirse) con las cookies todavía en disco.
+        // Wait for the callback: removeAllCookies is asynchronous, and without waiting the logout could
+        // finish (and a new login screen open) while the cookies are still on disk.
         suspendCancellableCoroutine { cont ->
             cookies.removeAllCookies { cont.resume(Unit) }
         }
         cookies.flush()
-        // localStorage/sessionStorage del dominio de Nextcloud: la página de login los usa y
-        // sobreviven a las cookies.
+        // localStorage/sessionStorage of the Nextcloud domain: the login page uses them and they
+        // survive cookie removal.
         WebStorage.getInstance().deleteAllData()
     }
 }

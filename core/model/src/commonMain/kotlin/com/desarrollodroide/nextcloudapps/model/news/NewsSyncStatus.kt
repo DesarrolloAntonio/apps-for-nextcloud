@@ -1,26 +1,26 @@
 package com.desarrollodroide.nextcloudapps.model.news
 
 /**
- * DATA-31: un artículo tiene **dos** estados pendientes independientes, no uno.
+ * An article has **two** independent pending states, not one.
  *
- * Antes había un solo enum `NewsSyncStatus` con los cinco valores y una sola columna en Room. Marcar
- * como leído un artículo al que acababas de dar la estrella ponía la fila en `PENDING_READ` y
- * **machacaba el `PENDING_STAR`**: la estrella no se subía jamás, y al siguiente pull el servidor la
- * quitaba de la pantalla. Pasaba también al revés. No es un caso raro: leer y marcar favorito es la
- * combinación normal de un lector de RSS.
+ * There used to be a single `NewsSyncStatus` enum with all five values and a single Room column.
+ * Marking as read an article you had just starred set the row to `PENDING_READ` and
+ * **overwrote `PENDING_STAR`**: the star was never uploaded, and on the next pull the server
+ * removed it from the screen. The reverse happened too. It is not a rare case: reading and starring
+ * is the normal combination in an RSS reader.
  *
- * Dos ejes, dos enums, dos columnas. Así el tipo ya ni siquiera deja representar el estado imposible
- * de «pendiente de leído Y de favorito en el mismo hueco».
+ * Two axes, two enums, two columns. That way the type does not even allow the impossible state of
+ * "pending read AND pending starred in the same slot".
  */
 
-/** Eje leído / no leído. */
+/** Read / unread axis. */
 enum class NewsReadSyncStatus {
     SYNCED,
     PENDING_READ,
     PENDING_UNREAD
 }
 
-/** Eje favorito / no favorito. */
+/** Starred / not starred axis. */
 enum class NewsStarSyncStatus {
     SYNCED,
     PENDING_STAR,

@@ -16,8 +16,8 @@ import SwiftUI
 struct AppFAB: View {
     let icon: String
     let accessibilityLabel: String
-    /// IOS-63: `nil` significa «el acento del tema». Es opcional y no un valor por defecto porque
-    /// un valor por defecto se evalúa fuera de la vista y ahí no se puede leer el entorno.
+    /// `nil` means "the theme accent". It is optional and not a default value because
+    /// a default value is evaluated outside the view, where the environment cannot be read.
     var tint: Color? = nil
     let action: () -> Void
 

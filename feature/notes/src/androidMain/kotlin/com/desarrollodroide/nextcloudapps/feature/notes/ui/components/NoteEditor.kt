@@ -47,15 +47,15 @@ fun NoteEditor(
     content: String,
     category: String,
     /**
-     * Cuándo se tocó por última vez, en segundos Unix. `0` en una nota nueva, que aún no se ha
-     * modificado nunca — entonces no se pinta nada.
+     * When it was last touched, in Unix seconds. `0` on a new note, which has never been
+     * modified, in which case nothing is drawn.
      */
     modified: Long = 0,
     isFavorite: Boolean = false,
     isNewNote: Boolean = false,
     /**
-     * La nota está compartida contigo **sin permiso de escritura**. No se ofrece editarla: el
-     * servidor rechaza el `PUT` y antes eso acababa en un conflicto fantasma (QA-A2-04).
+     * The note is shared with you **without write permission**. Editing it is not offered: the
+     * server rejects the `PUT` and that used to end in a phantom conflict.
      */
     readOnly: Boolean = false,
     onTitleChange: (String) -> Unit,
@@ -63,17 +63,17 @@ fun NoteEditor(
     onCategoryClick: () -> Unit,
     onSave: () -> Unit,
     /**
-     * Salir del editor. **Guarda**, no descarta.
+     * Leaving the editor. It **saves**, it does not discard.
      *
-     * Antes esto se llamaba `onCancel` y la flecha de atrás llamaba a `cancelEditing()`. Con el
-     * autoguardado de 2 s eso no era "cancelar" sino un borrado parcial: lo tecleado en los últimos
-     * dos segundos se iba, y una nota NUEVA escrita en menos de dos segundos **desaparecía entera**,
-     * sin aviso (medido en tablet el 2026-09-02: la nota no existía ni en Room ni en el servidor).
-     * Encima era incoherente con el propio Android — el gesto de atrás del sistema lo captura el
-     * scaffold y NO pasaba por aquí, así que el gesto conservaba y la flecha borraba.
+     * This used to be called `onCancel` and the back arrow called `cancelEditing()`. With the
+     * 2 s autosave that was not "cancelling" but a partial delete: what was typed in the last
+     * two seconds was lost, and a NEW note written in under two seconds **vanished entirely**,
+     * with no warning (on a tablet the note existed neither in Room nor on the server).
+     * It was also inconsistent with Android itself: the system back gesture is captured by the
+     * scaffold and did NOT go through here, so the gesture kept and the arrow deleted.
      *
-     * iOS ya salía guardando desde IOS-33. Ahora las dos plataformas hacen lo mismo, que es además
-     * lo que hacen Apple Notes y la web de Nextcloud: no hay "cancelar", hay deshacer.
+     * iOS already left by saving. Now both platforms do the same, which is also what
+     * Apple Notes and the Nextcloud web do: there is no "cancel", there is undo.
      */
     onClose: () -> Unit,
     onToggleFavorite: (() -> Unit)? = null,
@@ -82,59 +82,59 @@ fun NoteEditor(
      *  (tablet 3-pane), where there is nothing to navigate back from. */
     showBackButton: Boolean = true
 ) {
-    // Una nota EXISTENTE se abre para leerla, no para ver su código fuente: es lo que hacen iOS
-    // (`NoteEditorView.viewerContent`) y la web. Una nota nueva se abre en edición, obviamente.
+    // An EXISTING note opens for reading, not to show its source: that is what iOS does
+    // (`NoteEditorView.viewerContent`) and the web. A new note opens in edit mode, obviously.
     //
-    // `remember { isNewNote }` congela el valor de la PRIMERA composición a propósito: `isNewNote`
-    // se vuelve false en cuanto el autoguardado crea la nota, y sin congelarlo el editor saltaría
-    // a modo lectura a mitad de escribir.
+    // `remember { isNewNote }` freezes the value of the FIRST composition on purpose: `isNewNote`
+    // becomes false as soon as the autosave creates the note, and without freezing it the editor
+    // would jump to reading mode in the middle of typing.
     val startedAsNewNote = remember { isNewNote }
     var isPreviewMode by remember { mutableStateOf(!startedAsNewNote) }
     if (readOnly && !isPreviewMode) isPreviewMode = true
 
-    // El cuerpo se edita como `TextFieldValue` y no como `String` porque la barra de markdown
-    // necesita saber **dónde está el cursor**: antes hacía `onContentChange(content + markdown)`, o
-    // sea que editando a mitad de una nota y pulsando «negrita» los `**text**` se iban al final del
-    // documento. iOS ya lo hacía bien (por eso su `MarkdownTextView` es un `UITextView`).
+    // The body is edited as a `TextFieldValue` and not as a `String` because the markdown toolbar
+    // needs to know **where the cursor is**: it used to do `onContentChange(content + markdown)`, so
+    // editing in the middle of a note and pressing "bold" sent the `**text**` to the end of the
+    // document. iOS already did it right (that is why its `MarkdownTextView` is a `UITextView`).
     var contentField by remember { mutableStateOf(TextFieldValue(content)) }
-    var escribiendo by remember { mutableStateOf(false) }
-    // Realineado cuando el texto cambia desde FUERA (cambiar de nota, restaurar tras matar el
-    // proceso, resolver un conflicto) **y sólo mientras nadie está escribiendo**.
+    var isTyping by remember { mutableStateOf(false) }
+    // Realigned when the text changes from OUTSIDE (switching notes, restoring after the process
+    // was killed, resolving a conflict) **and only while nobody is typing**.
     //
-    // QA-A2-02: el estado del ViewModel llega con retraso —una actualización asíncrona por tecla—,
-    // así que en una ráfaga este efecto se disparaba con un valor VIEJO y reponía el campo con él:
-    // se perdían y se desordenaban caracteres. Medido en el emulador: «RAPIDO0123456789» acababa
-    // en «RAPDO034679…1I». Con el foco puesto manda el campo, que es lo que dice la guía de Compose
-    // para estado hospedado de forma asíncrona; sin foco manda quien traiga el texto de fuera.
-    LaunchedEffect(content, escribiendo) {
-        if (!escribiendo && content != contentField.text) {
+    // The ViewModel state arrives late (one asynchronous update per key),
+    // so in a burst this effect fired with an OLD value and reset the field with it:
+    // characters were lost and reordered. Seen on the emulator: "RAPIDO0123456789" ended up
+    // as "RAPDO034679…1I". With focus the field wins, which is what the Compose guide says
+    // for asynchronously hoisted state; without focus whoever brings the text from outside wins.
+    LaunchedEffect(content, isTyping) {
+        if (!isTyping && content != contentField.text) {
             val caret = contentField.selection.start.coerceIn(0, content.length)
             contentField = TextFieldValue(content, TextRange(caret))
         }
     }
-    fun setContent(nuevo: TextFieldValue) {
-        val cambioElTexto = nuevo.text != contentField.text
-        contentField = nuevo
-        if (cambioElTexto) onContentChange(nuevo.text)
+    fun setContent(newValue: TextFieldValue) {
+        val textChanged = newValue.text != contentField.text
+        contentField = newValue
+        if (textChanged) onContentChange(newValue.text)
     }
 
-    // El "+" que crea la nota está en OTRO panel. En la tablet el cambio ocurre lejos de donde has
-    // pulsado, y "Edit Note" → "New Note" son dos textos casi idénticos: pasa desapercibido. Dos
-    // avisos, y a propósito no sólo de color (WCAG 1.4.1: el color no puede ser el único canal).
+    // The "+" that creates the note is in ANOTHER pane. On a tablet the change happens far from where you
+    // tapped, and "Edit Note" → "New Note" are two almost identical texts: it goes unnoticed. Two
+    // cues, and on purpose not only color (WCAG 1.4.1: color cannot be the only channel).
     val titleFocusRequester = remember { FocusRequester() }
-    // El cursor en el Título: movimiento, y justo donde vas a escribir.
-    // Se probó además un tinte de acento en el rótulo "New Note" y **no se apreciaba**: el color
-    // necesita SUPERFICIE, y ahí son ~150 px de texto vistos de reojo. Sustituido por la entrada
-    // animada de abajo — la visión periférica detecta movimiento, no matices de color.
+    // The cursor in the Title: movement, and right where you are going to type.
+    // An accent tint on the "New Note" label was also tried and **was not noticeable**: color
+    // needs SURFACE, and there it is ~150 px of text seen out of the corner of the eye. Replaced by the
+    // animated entry below: peripheral vision detects movement, not color nuances.
     val enter = remember { Animatable(1f) }
     val keyboard = LocalSoftwareKeyboardController.current
     LaunchedEffect(isNewNote) {
         if (isNewNote) {
-            // Un solo `requestFocus()` NO basta en el teléfono: el panel del editor entra animado y
-            // en el primer fotograma el campo todavía no está adjunto, así que la petición lanza,
-            // el `runCatching` se la tragaba y te quedabas con una nota nueva sin cursor ni teclado
-            // (medido: `dumpsys input_method` → `mInputShown=false`). En la tablet colaba de milagro
-            // porque los dos paneles ya están compuestos. Se reintenta hasta que agarra.
+            // A single `requestFocus()` is NOT enough on the phone: the editor pane enters animated and
+            // on the first frame the field is not attached yet, so the request fires,
+            // the `runCatching` swallowed it and you were left with a new note without cursor or keyboard
+            // (seen: `dumpsys input_method` → `mInputShown=false`). On the tablet it worked by luck
+            // because both panes are already composed. It retries until it grabs.
             var gotFocus = false
             repeat(20) {
                 if (!gotFocus) {
@@ -146,13 +146,13 @@ fun NoteEditor(
             enter.snapTo(0f)
             enter.animateTo(1f, animationSpec = tween(durationMillis = 260))
         } else {
-            // Esta rama NO es decorativa: sin ella el editor se queda EN BLANCO.
-            // `isNewNote` puede pasar a false a mitad de la animación (cambias de categoría en la
-            // tablet: `selectCategory` deja `selectedNote = null` un instante —isNewNote true, la
-            // animación arranca en alpha 0— y acto seguido AND-752 selecciona la primera nota).
-            // Al cambiar la key, la corrutina se CANCELA donde esté, y `enter` se queda congelado
-            // cerca de 0: el panel entero, que va con `alpha = enter.value`, es invisible aunque
-            // sus botones respondan. Reponer el alpha al salir del modo "nota nueva".
+            // This branch is NOT decorative: without it the editor stays BLANK.
+            // `isNewNote` can become false in the middle of the animation (you change category on the
+            // tablet: `selectCategory` leaves `selectedNote = null` for an instant (isNewNote true, the
+            // animation starts at alpha 0) and right after the first note gets selected).
+            // When the key changes, the coroutine is CANCELLED wherever it is, and `enter` stays frozen
+            // near 0: the whole panel, which uses `alpha = enter.value`, is invisible even though
+            // its buttons respond. Reset the alpha when leaving "new note" mode.
             enter.snapTo(1f)
         }
     }
@@ -166,13 +166,13 @@ fun NoteEditor(
             topBar = {
                 TopAppBar(
                     title = {
-                        // AND-753: "Edit Note" era un rótulo de MODO, no de contenido, y encima
-                        // mentía por omisión: toda nota abierta es editable, así que no distinguía
-                        // nada. El título de la nota está justo debajo en un TextField enorme, y la
-                        // categoría, en su chip — repetir cualquiera de los dos aquí sobra.
-                        // Se deja vacío para una nota existente (como Keep o Apple Notes), y así
-                        // "New Note" pasa de ser una de dos etiquetas casi iguales a la ÚNICA que
-                        // aparece: es lo que hace que se note que acabas de crear algo.
+                        // "Edit Note" was a MODE label, not a content label, and it also
+                        // lied by omission: every open note is editable, so it distinguished
+                        // nothing. The note title is right below in a huge TextField, and the
+                        // category in its chip, so repeating either of them here is redundant.
+                        // It is left empty for an existing note (like Keep or Apple Notes), and so
+                        // "New Note" goes from being one of two almost equal labels to the ONLY one that
+                        // appears: that is what makes it noticeable that you just created something.
                         if (isNewNote) Text("New Note")
                     },
                     colors = TopAppBarDefaults.topAppBarColors(
@@ -190,8 +190,8 @@ fun NoteEditor(
                             ) {
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                    // Era "Cancel", y encima mentía: con el autoguardado no
-                                    // cancelaba nada, sólo tiraba los últimos 2 s.
+                                    // It was "Cancel", and it also lied: with the autosave it did not
+                                    // cancel anything, it only threw away the last 2 s.
                                     contentDescription = "Back"
                                 )
                             }
@@ -199,7 +199,7 @@ fun NoteEditor(
                     },
                     actions = {
                         if (readOnly) {
-                            // En vez del lápiz, decir por qué no lo hay.
+                            // Instead of the pencil, say why it is not there.
                             AssistChip(
                                 onClick = { },
                                 enabled = false,
@@ -244,8 +244,8 @@ fun NoteEditor(
                                 )
                             }
                         }
-                        // Sin permiso de escritura tampoco se puede borrar: el servidor responde
-                        // 403 y la nota se quedaría en `PENDING_DELETE` escondida para siempre.
+                        // Without write permission the note cannot be deleted either: the server answers
+                        // 403 and the note would stay hidden in `PENDING_DELETE` forever.
                         if (onDelete != null && !readOnly) {
                             FilledIconButton(
                                 onClick = onDelete,
@@ -260,15 +260,15 @@ fun NoteEditor(
                                 )
                             }
                         }
-                        // F21 (QA 2026-11-13): en lectura el ✓ no tenía nada que guardar; atrás ya
-                        // guarda y cierra. Sólo se enseña editando.
+                        // In reading mode the ✓ had nothing to save; back already
+                        // saves and closes. It is only shown while editing.
                         if (!readOnly && !isPreviewMode) FilledIconButton(
                             onClick = onSave,
-                            // Nextcloud Notes deriva el título de la primera línea, así que exigir
-                            // título aparte bloquearía guardar una nota con sólo cuerpo. Sólo se
-                            // bloquea cuando no hay NADA que guardar, que es además lo que el
-                            // servidor rechaza ("Note must have a title or content"). Paridad con
-                            // iOS, que ya lo deshabilitaba (NoteEditorView).
+                            // Nextcloud Notes derives the title from the first line, so requiring
+                            // a separate title would block saving a note with only a body. It is only
+                            // blocked when there is NOTHING to save, which is also what the
+                            // server rejects ("Note must have a title or content"). Parity with
+                            // iOS, which already disabled it (NoteEditorView).
                             enabled = title.isNotBlank() || content.isNotBlank(),
                             colors = IconButtonDefaults.filledIconButtonColors(
                                 containerColor = MaterialTheme.colorScheme.surfaceVariant,
@@ -289,25 +289,24 @@ fun NoteEditor(
                 .fillMaxSize()
                 .padding(paddingValues)
                 .graphicsLayer {
-                    // Entrada del contenido al crear una nota. El "+" vive en OTRO panel, así que
-                    // sin esto el cambio ocurre fuera de donde estás mirando y no te enteras.
-                    // Respeta el ANIMATOR_DURATION_SCALE del sistema: con animaciones desactivadas
-                    // es instantáneo y queda el cursor como único aviso, que es lo correcto.
+                    // Content entry when creating a note. The "+" lives in ANOTHER pane, so
+                    // without this the change happens outside where you are looking and you do not notice.
+                    // It respects the system ANIMATOR_DURATION_SCALE: with animations disabled
+                    // it is instant and the cursor remains the only cue, which is correct.
                     alpha = enter.value
                     translationY = (1f - enter.value) * 24.dp.toPx()
                 }
         ) {
-            // AND-749 ("también se abre el teclado al entrar al detalle"): el campo Título es el
-            // primer enfocable del pane, así que la captura automática lo elegía y abría el
-            // teclado sólo por abrir una nota. El sink se lo lleva.
+            // The Title field is the first focusable of the pane, so the automatic capture picked it
+            // and opened the keyboard just by opening a note. The sink takes it.
             //
-            // Pero SÓLO al abrir una nota existente. En una nota nueva el teclado es justo lo que
-            // se quiere, y el sink se comía el foco que pedía `titleFocusRequester`: en el teléfono
-            // creabas una nota y te quedabas sin cursor y sin teclado (`mInputShown=false`, medido
-            // el 2026-09-02). El comentario viejo decía que "no estorba a la nota nueva"; estorbaba.
+            // But ONLY when opening an existing note. On a new note the keyboard is exactly what
+            // is wanted, and the sink ate the focus requested by `titleFocusRequester`: on the phone you
+            // created a note and were left without cursor and keyboard (`mInputShown=false`).
+            // The old comment said it "does not get in the way of the new note"; it did.
             if (!startedAsNewNote) FocusSink()
-            // En LECTURA el título se pinta como un título, no como un campo de formulario con
-            // su recuadro: ese recuadro era el resto de cuando el editor no tenía modo lectura.
+            // In READING mode the title is drawn as a title, not as a form field with
+            // its outline: that outline was left over from when the editor had no reading mode.
             if (isPreviewMode) {
                 Text(
                     text = title.ifBlank { "Untitled" },
@@ -317,13 +316,13 @@ fun NoteEditor(
                         .fillMaxWidth()
                         .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp)
                 )
-                // La fecha estaba en la lista y se perdía justo al abrir la nota, que es cuando
-                // uno se pregunta si lo que lee es de esta semana o de hace un año. Va aquí, como
-                // en el lienzo (*11 — Note*).
-                val cuando = formatRelativeTime(modified)
-                if (cuando.isNotBlank()) {
+                // The date was in the list and was lost right when opening the note, which is when
+                // one wonders whether what is being read is from this week or from a year ago. It goes here, as
+                // in the design (*11 — Note*).
+                val modifiedAgo = formatRelativeTime(modified)
+                if (modifiedAgo.isNotBlank()) {
                     Text(
-                        text = "Modified $cuando",
+                        text = "Modified $modifiedAgo",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp)
@@ -354,8 +353,8 @@ fun NoteEditor(
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f),
                     unfocusedBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.1f),
-                    // Con el color de Material, «Title» en negrita parecía un título ya escrito
-                    // (prueba interna de Play, 2026-11-11). El mismo tono que el login.
+                    // With the Material color, a bold "Title" looked like an already written title.
+                    // The same tone as the login.
                     focusedPlaceholderColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
                     unfocusedPlaceholderColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
                 ),
@@ -388,8 +387,8 @@ fun NoteEditor(
 
             if (isPreviewMode) {
                 // Preview mode - rendered Markdown.
-                // SelectionContainer: en Compose un `Text` no se puede seleccionar si no lo
-                // envuelve uno. Sin esto, la nota en modo lectura no se podía ni copiar.
+                // SelectionContainer: in Compose a `Text` cannot be selected unless one
+                // wraps it. Without this, the note in reading mode could not even be copied.
                 SelectionContainer {
                 Column(
                     modifier = Modifier
@@ -398,19 +397,19 @@ fun NoteEditor(
                         .padding(horizontal = 16.dp)
                 ) {
                     if (content.isNotEmpty()) {
-                        // F15 (QA 2026-11-13): las casillas `- [ ]` eran dibujo; la web de Notes las
-                        // marca con un toque. Marcar edita el contenido y el autoguardado lo sube.
-                        val tipografia = noteMarkdownTypography()
+                        // The `- [ ]` checkboxes were just a drawing; the Notes web marks them
+                        // with a tap. Ticking edits the content and the autosave uploads it.
+                        val typography = noteMarkdownTypography()
                         TaskListMarkdown(
                             content = content,
                             modifier = Modifier.fillMaxWidth(),
                             onToggleTask = if (readOnly) null else onContentChange,
-                            renderMarkdown = { c, m -> Markdown(content = c, typography = tipografia, modifier = m) }
+                            renderMarkdown = { c, m -> Markdown(content = c, typography = typography, modifier = m) }
                         )
                     } else {
                         Text(
-                            // F21 (QA 2026-11-13): «Nothing to preview» sonaba a modo de vista previa
-                            // roto; lo que pasa es que la nota está vacía.
+                            // "Nothing to preview" sounded like a broken preview mode;
+                            // what is happening is that the note is empty.
                             text = "This note is empty",
                             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
                             style = MaterialTheme.typography.bodyLarge
@@ -440,8 +439,8 @@ fun NoteEditor(
                         .fillMaxWidth()
                         .weight(1f)
                         .padding(horizontal = 16.dp)
-                        // Con el foco puesto manda el campo: ver el comentario de `escribiendo`.
-                        .onFocusChanged { escribiendo = it.isFocused },
+                        // With focus the field wins: see the comment on `isTyping`.
+                        .onFocusChanged { isTyping = it.isFocused },
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f),
                         unfocusedBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.1f),
@@ -459,48 +458,48 @@ fun NoteEditor(
 }
 
 /**
- * Lo que hace cada botón de la barra de markdown.
+ * What each button of the markdown toolbar does.
  *
- * Se modela como dato en vez de como un `String` a concatenar porque la inserción depende del
- * cursor y de la selección: no es lo mismo envolver («negrita» sobre texto seleccionado) que
- * marcar la línea entera («lista», «cita», «tarea»).
+ * It is modeled as data instead of a `String` to concatenate because the insertion depends on the
+ * cursor and the selection: it is not the same to wrap ("bold" on selected text) as to
+ * mark the whole line ("list", "quote", "task").
  */
 internal sealed interface MarkdownAction {
-    /** Envuelve la selección, o inserta [placeholder] ya seleccionado si no hay nada elegido. */
+    /** Wraps the selection, or inserts [placeholder] already selected if nothing is chosen. */
     data class Wrap(val prefix: String, val suffix: String, val placeholder: String) : MarkdownAction
 
-    /** Antepone [prefix] a la línea donde está el cursor (encabezado, lista, cita, tarea). */
+    /** Prepends [prefix] to the line where the cursor is (heading, list, quote, task). */
     data class LinePrefix(val prefix: String) : MarkdownAction
 }
 
 /**
- * Aplica una acción de la barra **en el cursor**.
+ * Applies a toolbar action **at the cursor**.
  *
- * Antes esto era `onContentChange(content + markdown)`: editando a mitad de una nota, pulsar
- * «negrita» escribía `**text**` al FINAL del documento. Ahora envuelve lo seleccionado —y si no hay
- * selección, deja el texto de relleno seleccionado para que lo sustituyas escribiendo, igual que
- * hace el `MarkdownTextView` de iOS.
+ * This used to be `onContentChange(content + markdown)`: editing in the middle of a note, pressing
+ * "bold" wrote `**text**` at the END of the document. Now it wraps the selection and, if there is no
+ * selection, leaves the placeholder text selected so you replace it by typing, just as
+ * the iOS `MarkdownTextView` does.
  */
-internal fun applyMarkdown(valor: TextFieldValue, action: MarkdownAction): TextFieldValue {
-    val texto = valor.text
+internal fun applyMarkdown(value: TextFieldValue, action: MarkdownAction): TextFieldValue {
+    val source = value.text
     return when (action) {
         is MarkdownAction.Wrap -> {
-            val ini = valor.selection.min
-            val fin = valor.selection.max
-            val seleccionado = texto.substring(ini, fin)
-            val cuerpo = seleccionado.ifEmpty { action.placeholder }
-            val nuevo = texto.substring(0, ini) + action.prefix + cuerpo + action.suffix +
-                texto.substring(fin)
-            val inicioCuerpo = ini + action.prefix.length
-            TextFieldValue(nuevo, TextRange(inicioCuerpo, inicioCuerpo + cuerpo.length))
+            val start = value.selection.min
+            val end = value.selection.max
+            val selected = source.substring(start, end)
+            val body = selected.ifEmpty { action.placeholder }
+            val result = source.substring(0, start) + action.prefix + body + action.suffix +
+                source.substring(end)
+            val bodyStart = start + action.prefix.length
+            TextFieldValue(result, TextRange(bodyStart, bodyStart + body.length))
         }
         is MarkdownAction.LinePrefix -> {
-            val cursor = valor.selection.min
-            // Principio de la línea del cursor. `lastIndexOf` mira hacia atrás desde `cursor - 1`
-            // para que estando ya al principio de una línea no salte a la anterior.
-            val inicioLinea = if (cursor == 0) 0 else texto.lastIndexOf('\n', cursor - 1) + 1
-            val nuevo = texto.substring(0, inicioLinea) + action.prefix + texto.substring(inicioLinea)
-            TextFieldValue(nuevo, TextRange(cursor + action.prefix.length))
+            val cursor = value.selection.min
+            // Start of the cursor's line. `lastIndexOf` looks backwards from `cursor - 1`
+            // so that when already at the start of a line it does not jump to the previous one.
+            val lineStart = if (cursor == 0) 0 else source.lastIndexOf('\n', cursor - 1) + 1
+            val result = source.substring(0, lineStart) + action.prefix + source.substring(lineStart)
+            TextFieldValue(result, TextRange(cursor + action.prefix.length))
         }
     }
 }
@@ -591,8 +590,8 @@ private fun MarkdownToolbarButton(
 @Composable
 fun NoteEditorNewEmptyPreview() {
     MaterialTheme {
-        // El ✓ tiene que salir APAGADO: sin título ni cuerpo no hay nada que guardar, y el
-        // servidor rechaza la nota ("Note must have a title or content").
+        // The ✓ has to come out OFF: without title or body there is nothing to save, and the
+        // server rejects the note ("Note must have a title or content").
         NoteEditor(
             title = "",
             content = "",
@@ -612,9 +611,9 @@ fun NoteEditorNewEmptyPreview() {
 fun NoteEditorExistingPreview() {
     MaterialTheme {
         NoteEditor(
-            title = "Reunión del lunes",
-            content = "# Puntos\n\n- Repasar el backlog\n- Cerrar QA-20\n",
-            category = "Trabajo",
+            title = "Monday meeting",
+            content = "# Points\n\n- Review the backlog\n- Close the release\n",
+            category = "Work",
             isFavorite = true,
             isNewNote = false,
             onTitleChange = {},
@@ -629,12 +628,12 @@ fun NoteEditorExistingPreview() {
 }
 
 /**
- * Tamaños de los encabezados de una nota en modo lectura.
+ * Sizes of the headings of a note in reading mode.
  *
- * La librería pone por defecto `h1`–`h3` en los estilos *display* de Material (57, 45 y 36 sp):
- * pensados para titulares de pantalla, no para el texto de una nota, donde un `# Título` se comía
- * media pantalla del móvil (visto al hacer las capturas de Play, 2026-10-22). Aquí van de 24 a 16 sp,
- * como mucho un poco más grandes que el cuerpo (16 sp), en negrita para que se sigan distinguiendo.
+ * The library sets `h1`–`h3` by default to the Material *display* styles (57, 45 and 36 sp):
+ * meant for screen headlines, not for the text of a note, where a `# Title` ate
+ * half the phone screen. Here they go from 24 to 16 sp,
+ * a little bigger than the body at most (16 sp), in bold so they can still be told apart.
  */
 @Composable
 private fun noteMarkdownTypography() = with(MaterialTheme.typography) {

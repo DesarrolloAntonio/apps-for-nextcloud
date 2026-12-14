@@ -10,16 +10,16 @@ import androidx.core.content.pm.ShortcutManagerCompat
 import androidx.core.graphics.drawable.IconCompat
 
 /*
- * Las tres entradas de la hoja de compartir del sistema y sus atajos de Direct Share.
+ * The three entries of the system share sheet and their Direct Share shortcuts.
  *
- * Vive aquí, en feature/ui, porque la tocan dos módulos que no se ven entre sí: las actividades de
- * composeApp (publican el atajo al guardar) y Ajustes (enciende y apaga cada entrada). Por eso las
- * actividades se nombran por su clase en texto y no por `::class`.
+ * It lives here, in feature/ui, because two modules that cannot see each other touch it: the
+ * composeApp activities (they publish the shortcut when saving) and Settings (it turns each entry
+ * on and off). That is why the activities are named by their class as text and not by `::class`.
  */
 
 /**
- * Un destino de la hoja de compartir. [category] tiene que coincidir con la del `share-target` de
- * `res/xml/shortcuts.xml` de composeApp: es lo que une el atajo con su actividad.
+ * A destination of the share sheet. [category] has to match the one in the `share-target` of
+ * composeApp's `res/xml/shortcuts.xml`: it is what links the shortcut to its activity.
  */
 enum class ShareTarget(val key: String, val label: String, val activityClass: String, val category: String) {
     BOOKMARKS(
@@ -47,8 +47,8 @@ private const val MAIN_ACTIVITY = "com.desarrollodroide.nextcloudapps.MainActivi
 private fun ShareTarget.component(context: Context) = ComponentName(context.packageName, activityClass)
 
 /**
- * Si la entrada sale en la hoja de compartir. Se apaga deshabilitando la actividad: el sistema deja
- * de ofrecerla (y sus atajos con ella) sin tocar el manifiesto.
+ * Whether the entry shows in the share sheet. It is turned off by disabling the activity: the
+ * system stops offering it (and its shortcuts with it) without touching the manifest.
  */
 fun ShareTarget.isEnabled(context: Context): Boolean =
     when (context.packageManager.getComponentEnabledSetting(component(context))) {
@@ -71,11 +71,12 @@ fun ShareTarget.setEnabled(context: Context, enabled: Boolean) {
 }
 
 /**
- * Publica el atajo de Direct Share del último destino usado en [target] («Deck · Inbox › To do»
- * arriba del todo en la hoja del sistema) y quita el anterior de ese mismo destino: uno por
- * entrada, así que nunca hay más de tres.
+ * Publishes the Direct Share shortcut for the last destination used in [target] ("Deck · Inbox ›
+ * To do" at the very top of the system sheet) and removes the previous one for that same target:
+ * one per entry, so there are never more than three.
  *
- * El atajo no guarda nada él solo: abre la misma hoja con ese destino ya marcado.
+ * The shortcut saves nothing by itself: it opens the same sheet with that destination already
+ * selected.
  */
 fun publishShareShortcut(
     context: Context,
@@ -96,16 +97,16 @@ fun publishShareShortcut(
         .setLongLabel(longLabel.ifBlank { target.label })
         .setIcon(IconCompat.createWithResource(context, icon))
         .setCategories(setOf(target.category))
-        // Obligatorio aunque la hoja de compartir no lo use (abre la actividad del `share-target`
-        // con lo compartido). Lo usa el lanzador, que también enseña los atajos dinámicos al
-        // mantener pulsado el icono: ahí no hay nada compartido, así que abre la app.
+        // Mandatory even though the share sheet does not use it (it opens the `share-target`
+        // activity with the shared content). The launcher uses it, since it also shows dynamic
+        // shortcuts on long-press of the icon: nothing is shared there, so it opens the app.
         .setIntent(Intent(Intent.ACTION_MAIN).setClassName(context, MAIN_ACTIVITY))
         .setLongLived(true)
         .build()
     runCatching { ShortcutManagerCompat.pushDynamicShortcut(context, shortcut) }
 }
 
-/** Quita los atajos de [target], o todos si es `null` (al cerrar sesión o desde Ajustes). */
+/** Removes the shortcuts of [target], or all of them if `null` (on logout or from Settings). */
 fun removeShareShortcuts(context: Context, target: ShareTarget? = null) {
     val ids = ShortcutManagerCompat.getDynamicShortcuts(context)
         .map { it.id }
@@ -113,14 +114,14 @@ fun removeShareShortcuts(context: Context, target: ShareTarget? = null) {
     if (ids.isNotEmpty()) ShortcutManagerCompat.removeLongLivedShortcuts(context, ids)
 }
 
-/** Quita un atajo cuyo destino ya no existe (tablero archivado, carpeta borrada). */
+/** Removes a shortcut whose destination no longer exists (archived board, deleted folder). */
 fun removeShareShortcut(context: Context, id: String) {
     ShortcutManagerCompat.removeLongLivedShortcuts(context, listOf(id))
 }
 
 /**
- * El destino del atajo de Direct Share con el que se ha abierto la hoja, si viene de uno y es de
- * [target]. `null` si se ha elegido la app normal en la hoja de compartir.
+ * The destination of the Direct Share shortcut the sheet was opened with, if it comes from one and
+ * belongs to [target]. `null` if the regular app was chosen in the share sheet.
  */
 fun Intent.shareShortcutDestination(target: ShareTarget): String? =
     getStringExtra(ShortcutManagerCompat.EXTRA_SHORTCUT_ID)

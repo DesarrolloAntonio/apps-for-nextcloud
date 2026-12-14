@@ -171,26 +171,25 @@ class NewsViewModelTest {
 
     @Test
     fun `the open article keeps its full body when a global list re-emits its cut row`() = runTest {
-        // QA17-02-03: desde Starred, Unread, All o una búsqueda las listas traen el cuerpo cortado
-        // a 500 caracteres. El artículo abierto se completaba con el cuerpo entero, pero la
-        // siguiente emisión de la lista lo pisaba con la fila cortada: 20.676 caracteres en Room y
-        // tres líneas en pantalla (medido en el emulador).
+        // From Starred, Unread, All or a search the lists carry the body cut to 500 characters. The open
+        // article was completed with the full body, but the next emission of the list overwrote it with
+        // the cut row: 20,676 characters in Room and three lines on screen.
         setupSession()
-        val completo = testNewsItem(id = 10, unread = false, starred = true, body = "x".repeat(2_000))
-        val cortado = completo.copy(body = "x".repeat(500))
-        newsRepo.fullItems[10] = completo
-        newsRepo.itemsFlow.value = listOf(cortado)
+        val full = testNewsItem(id = 10, unread = false, starred = true, body = "x".repeat(2_000))
+        val truncated = full.copy(body = "x".repeat(500))
+        newsRepo.fullItems[10] = full
+        newsRepo.itemsFlow.value = listOf(truncated)
         val viewModel = createViewModel()
         viewModel.onAction(NewsUiAction.UpdateFilter(NewsFilter.STARRED))
-        viewModel.onAction(NewsUiAction.SelectItem(cortado))
+        viewModel.onAction(NewsUiAction.SelectItem(truncated))
         advanceUntilIdle()
 
-        newsRepo.itemsFlow.value = listOf(cortado.copy(starred = false)) // p. ej. quitar la estrella
+        newsRepo.itemsFlow.value = listOf(truncated.copy(starred = false)) // e.g. remove the star
 
         advanceUntilIdle()
         val abierto = viewModel.uiState.value.selectedItem
         assertEquals(2_000, abierto?.body?.length)
-        // La pareja: lo que sí cambia en la lista (leído, estrella) tiene que seguir llegando.
+        // The pair: what does change in the list (read, star) must keep arriving.
         assertFalse(abierto!!.starred)
     }
 
@@ -308,8 +307,8 @@ class NewsViewModelTest {
 
     @Test
     fun `starring the open article updates it even if Room does not re-emit it`() = runTest {
-        // Desde Unread el artículo abierto sale de la consulta al marcarse leído: la estrella sólo
-        // puede llegar a `selectedItem` desde el propio toggle.
+        // From Unread the open article leaves the query when marked read: the star can only reach
+        // `selectedItem` from the toggle itself.
         setupSession()
         val viewModel = createViewModel()
         viewModel.onAction(NewsUiAction.SelectItem(testNewsItem(id = 7, unread = false, starred = false)))
@@ -324,33 +323,33 @@ class NewsViewModelTest {
 
     @Test
     fun `a star or read change is pushed to the server shortly after - in one batch`() = runTest {
-        // F4 (QA 2026-11-13): leído y destacado sólo quedaban en Room hasta la siguiente
-        // sincronización; el otro dispositivo no veía la estrella (más de 30 s, medido).
+        // Read and starred used to stay only in Room until the next sync; the other device did not see
+        // the star (30 s or more).
         setupSession()
         val viewModel = createViewModel()
         advanceUntilIdle()
-        val antes = syncManager.pushPendingCalls.size
+        val before = syncManager.pushPendingCalls.size
 
         viewModel.onAction(NewsUiAction.ToggleItemStarred(itemId = 7, isCurrentlyStarred = false))
         viewModel.onAction(NewsUiAction.ToggleItemRead(itemId = 8, isCurrentlyRead = false))
         viewModel.onAction(NewsUiAction.ToggleItemRead(itemId = 9, isCurrentlyRead = false))
         advanceUntilIdle()
 
-        assertEquals(antes + 1, syncManager.pushPendingCalls.size, "una subida para la ráfaga entera")
+        assertEquals(before + 1, syncManager.pushPendingCalls.size, "one upload for the whole burst")
     }
 
     @Test
     fun `nothing is pushed before the batching delay has passed`() = runTest {
-        // La pareja: sin espera, cada artículo leído bajando por la lista sería una petición.
+        // The pair: without waiting, every article read while scrolling down would be a request.
         setupSession()
         val viewModel = createViewModel()
         advanceUntilIdle()
-        val antes = syncManager.pushPendingCalls.size
+        val before = syncManager.pushPendingCalls.size
 
         viewModel.onAction(NewsUiAction.ToggleItemStarred(itemId = 7, isCurrentlyStarred = false))
         advanceTimeBy(500)
 
-        assertEquals(antes, syncManager.pushPendingCalls.size)
+        assertEquals(before, syncManager.pushPendingCalls.size)
     }
 
     @Test
@@ -407,7 +406,7 @@ class NewsViewModelTest {
 
     @Test
     fun `markFolderRead marks only that folder and never the whole account`() = runTest {
-        // IOS-9: la rama de carpeta caía en markAllRead, que corta por id sobre TODA la cuenta.
+        // The folder branch fell back to markAllRead, which cuts by id over the WHOLE account.
         setupSession()
         val viewModel = createViewModel()
 
@@ -417,41 +416,40 @@ class NewsViewModelTest {
         assertTrue(newsRepo.markAllItemsReadCalls.isEmpty())
     }
 
-    // MARK: - MarkItemsRead (QA-A4-01)
+    // MARK: - MarkItemsRead
 
     @Test
-    fun `marcar leidos en Starred toca SOLO esos articulos - nunca la cuenta entera`() = runTest {
-        // QA-A4-01. En *Starred* (y con una búsqueda puesta) no hay feed ni carpeta, así que la
-        // pantalla caía en `MarkAllRead`, que es `unread = 1 AND id <= :newest` sobre TODA la
-        // cuenta —mientras el diálogo prometía «every article in "Starred"»—. No se puede deshacer.
+    fun `mark read in Starred touches ONLY those articles - never the whole account`() = runTest {
+        // In *Starred* (and with a search set) there is no feed or folder, so the screen fell back to
+        // `MarkAllRead`, which is `unread = 1 AND id <= :newest` over the WHOLE account, while the dialog
+        // promised "every article in "Starred"". It cannot be undone.
         setupSession()
         val viewModel = createViewModel()
 
         viewModel.onAction(NewsUiAction.MarkItemsRead(listOf(11L, 12L, 13L)))
 
-        assertEquals(listOf(11L, 12L, 13L), newsRepo.marcadosPorId)
-        assertTrue(newsRepo.markAllItemsReadCalls.isEmpty(), "la cuenta entera no se toca")
+        assertEquals(listOf(11L, 12L, 13L), newsRepo.markedByIds)
+        assertTrue(newsRepo.markAllItemsReadCalls.isEmpty(), "the whole account is not touched")
     }
 
     @Test
-    fun `sin articulos que marcar no se llama a nadie`() = runTest {
-        // La pareja negativa: una lista vacía no debe convertirse en «márcalo todo».
+    fun `with no articles to mark nobody is called`() = runTest {
+        // The negative pair: an empty list must not turn into "mark everything".
         setupSession()
         val viewModel = createViewModel()
 
         viewModel.onAction(NewsUiAction.MarkItemsRead(emptyList()))
 
-        assertTrue(newsRepo.marcadosPorId.isEmpty())
+        assertTrue(newsRepo.markedByIds.isEmpty())
         assertTrue(newsRepo.markAllItemsReadCalls.isEmpty())
     }
 
-    // MARK: - Filtro ALL global (QA-A4-05)
+    // MARK: - Global ALL filter
 
     @Test
-    fun `con la lista abierta - el filtro All ensena articulos`() = runTest {
-        // QA-A4-05: sin feed ni carpeta, «All» caía en la rama de «no hay nada que observar» y la
-        // lista se quedaba VACÍA: la pantalla decía «No articles yet» con «2001 unread» en la
-        // cabecera (medido en el emulador el 2026-09-12).
+    fun `with the list open - the All filter shows articles`() = runTest {
+        // With no feed or folder, "All" fell into the "nothing to observe" branch and the list stayed
+        // EMPTY: the screen said "No articles yet" with "2001 unread" in the header.
         setupSession()
         newsRepo.itemsFlow.value = listOf(testNewsItem(id = 10, title = "Article", unread = true))
         val viewModel = createViewModel()
@@ -459,14 +457,14 @@ class NewsViewModelTest {
         viewModel.onAction(NewsUiAction.SetArticlesPaneVisible(true))
         viewModel.onAction(NewsUiAction.UpdateFilter(NewsFilter.ALL))
 
-        assertTrue(viewModel.uiState.value.items.isNotEmpty(), "con la lista abierta hay artículos")
+        assertTrue(viewModel.uiState.value.items.isNotEmpty(), "with the list open there are articles")
     }
 
     @Test
-    fun `en la pantalla de feeds - All no carga la cuenta entera`() = runTest {
-        // La pareja negativa: la pantalla de entrada sólo enseña feeds, y cargar todos los
-        // artículos —con su cuerpo— para no pintarlos es tirar memoria (el aviso S10: 9.470
-        // artículos y ~50 MB de cuerpos en la cuenta real).
+    fun `on the feeds screen - All does not load the whole account`() = runTest {
+        // The negative pair: the entry screen only shows feeds, and loading every article (with its body)
+        // just to not draw them wastes memory (thousands of articles and tens of MB of bodies on a big
+        // account).
         setupSession()
         newsRepo.itemsFlow.value = listOf(testNewsItem(id = 10, title = "Article", unread = true))
         val viewModel = createViewModel()
@@ -477,12 +475,12 @@ class NewsViewModelTest {
         assertTrue(viewModel.uiState.value.items.isEmpty())
     }
 
-    // MARK: - Avisos (QA-A13-03)
+    // MARK: - Warnings
 
     @Test
-    fun `el aviso no repite el prefijo que ya trae la excepcion`() = runTest {
-        // Medido en el emulador: al añadir un feed con una URL que no existe salía
-        // «Failed to create feed: Failed to create feed: 404 Not Found».
+    fun `the warning does not repeat the prefix the exception already carries`() = runTest {
+        // Adding a feed with a URL that does not exist used to show
+        // "Failed to create feed: Failed to create feed: 404 Not Found".
         setupSession()
         newsRepo.createFeedResult = Result.failure(IllegalStateException("Failed to create feed: 404 Not Found"))
         val viewModel = createViewModel()
@@ -493,8 +491,8 @@ class NewsViewModelTest {
     }
 
     @Test
-    fun `si la excepcion no trae el prefijo - se le pone`() = runTest {
-        // La pareja negativa: quitar el prefijo a secas dejaría avisos sin contexto («404»).
+    fun `if the exception has no prefix - one is added`() = runTest {
+        // The negative pair: just stripping the prefix would leave warnings without context ("404").
         setupSession()
         newsRepo.createFeedResult = Result.failure(IllegalStateException("404 Not Found"))
         val viewModel = createViewModel()
@@ -604,7 +602,7 @@ class NewsViewModelTest {
     // MARK: - MoveFeed
 
     @Test
-    fun `moveFeed manda el feed a la carpeta pedida`() = runTest {
+    fun `moveFeed sends the feed to the requested folder`() = runTest {
         setupSession()
         val viewModel = createViewModel()
 
@@ -615,9 +613,9 @@ class NewsViewModelTest {
     }
 
     @Test
-    fun `moveFeed con folderId null lo saca a la raiz`() = runTest {
-        // La pareja del anterior: sin esto, «se mueve» pasaría igual con un código que ignorase el
-        // null y dejase el feed donde estaba.
+    fun `moveFeed with null folderId moves it to the root`() = runTest {
+        // The pair of the previous one: without this, "it moves" would pass even with code that ignored
+        // null and left the feed where it was.
         setupSession()
         val viewModel = createViewModel()
 
@@ -728,8 +726,8 @@ class NewsViewModelTest {
         val viewModel = createViewModel()
 
         viewModel.onAction(NewsUiAction.SyncPendingChanges)
-        // AND-759: el indicador se queda un mínimo visible, así que hay que dejar correr
-        // el reloj virtual; si no, `isSyncing` sigue en true al llegar aquí.
+        // The indicator stays visible for a minimum, so the virtual clock has to run; otherwise
+        // `isSyncing` is still true when we get here.
         advanceUntilIdle()
 
         assertFalse(viewModel.uiState.value.isSyncing)
@@ -765,8 +763,8 @@ class NewsViewModelTest {
 
     @Test
     fun `refresh with articles already stored completes a first sync that was cut`() = runTest {
-        // QA17-02-06: con feeds guardados la primera sincronización no se repetía nunca, y si se
-        // había cortado la cuenta se quedaba con lo que llegó (400 de 4.653 artículos, medido).
+        // With stored feeds the first sync was never repeated, and if it had been cut the account kept
+        // whatever arrived (400 of 4,653 articles).
         setupSession()
         newsRepo.feedsFlow.value = listOf(testNewsFeed(id = 1))
         newsRepo.itemsFlow.value = listOf(testNewsItem(id = 10))
@@ -882,10 +880,10 @@ class NewsViewModelTest {
         assertNotNull(viewModel.uiState.value)
     }
 
-    // ── COMMON-31: «ocultar carpetas vacías» tiene que sobrevivir al reinicio ──
+    // ── "hide empty folders" has to survive a restart ──
 
     @Test
-    fun `COMMON-31 activar ocultar carpetas vacias lo persiste`() = runTest {
+    fun `enabling hide empty folders persists it`() = runTest {
         setupSession()
         val viewModel = createViewModel()
         advanceUntilIdle()
@@ -899,9 +897,9 @@ class NewsViewModelTest {
     }
 
     @Test
-    fun `COMMON-31 al arrancar se lee lo que estaba guardado`() = runTest {
-        // La otra mitad: sin esto, guardarlo no serviría de nada porque al abrir la app
-        // se volvía a construir el ajuste con el valor por defecto.
+    fun `on start the saved value is read back`() = runTest {
+        // The other half: without this, saving would be useless because on opening the app the setting
+        // was rebuilt with the default value.
         setupSession()
         prefsRepo.setHideEmptyFolders(true)
 
@@ -910,19 +908,19 @@ class NewsViewModelTest {
 
         assertTrue(
             viewModel.uiState.value.settings.hideEmptyFolders,
-            "el ajuste guardado tiene que aparecer ya activado al arrancar"
+            "the saved setting must already be on at start"
         )
     }
 
-    // MARK: - AND-727 · el botón de sync se quedaba visible
+    // MARK: - the sync button stayed visible
 
     @Test
-    fun `AND-727 el indicador sigue girando mientras quede un push en vuelo`() = runTest {
-        // La tarjeta: «marcas como leídos un feed grande y cambias a otro mientras sincroniza, se
-        // queda el botón sync visible». Cambiar de feed lanza un push silencioso; cambiar OTRA VEZ
-        // lanza un segundo que se encuentra el cerrojo cogido y vuelve en el acto sin subir nada.
-        // Con `isSyncing` de booleano, ese segundo camino apagaba el indicador de los dos: rueda
-        // parada, cola llena y el botón plantado en pantalla.
+    fun `the indicator keeps spinning while a push is in flight`() = runTest {
+        // The report: "you mark a big feed as read and switch to another while it syncs, the sync button
+        // stays visible". Switching feed launches a silent push; switching AGAIN launches a second one
+        // that finds the lock taken and returns at once without uploading anything. With a boolean
+        // `isSyncing`, that second path switched the indicator off for both: spinner stopped, queue full
+        // and the button stuck on screen.
         setupSession()
         val viewModel = createViewModel()
         advanceUntilIdle()
@@ -932,29 +930,29 @@ class NewsViewModelTest {
 
         viewModel.onAction(NewsUiAction.SelectFeed(testNewsFeed(id = 2, title = "Feed 2")))
         advanceUntilIdle()
-        assertTrue(viewModel.uiState.value.isSyncing, "el push silencioso debería estar en vuelo")
+        assertTrue(viewModel.uiState.value.isSyncing, "the silent push should be in flight")
 
-        // Segundo cambio de feed a mitad: este se rinde y termina enseguida.
+        // Second feed switch midway: this one gives up and finishes quickly.
         viewModel.onAction(NewsUiAction.SelectFeed(testNewsFeed(id = 3, title = "Feed 3")))
         advanceUntilIdle()
         assertTrue(
             viewModel.uiState.value.isSyncing,
-            "el que se rinde no puede apagar el indicador: el primero sigue subiendo"
+            "the one that gives up must not switch the indicator off: the first is still uploading"
         )
 
-        // Se abre la puerta: ahora sí termina el que quedaba y el indicador se apaga.
+        // The gate opens: now the remaining push finishes and the indicator switches off.
         gate.complete(Unit)
         advanceUntilIdle()
         assertFalse(
             viewModel.uiState.value.isSyncing,
-            "al terminar todos los pushes el indicador tiene que apagarse"
+            "when all pushes finish the indicator must switch off"
         )
     }
 
     @Test
-    fun `AND-727 el toque del usuario espera al push de fondo en vez de rendirse`() = runTest {
-        // El contrapunto del anterior: sin `waitForInFlight`, el `tryLock` del SyncManager devolvía
-        // `success(0)` en el acto y el toque no subía nada. Con la bandera, el toque hace cola.
+    fun `the user tap waits for the background push instead of giving up`() = runTest {
+        // The counterpart of the previous one: without `waitForInFlight`, the SyncManager `tryLock` returned
+        // `success(0)` at once and the tap uploaded nothing. With the flag, the tap queues up.
         setupSession()
         val viewModel = createViewModel()
         advanceUntilIdle()
@@ -969,22 +967,22 @@ class NewsViewModelTest {
         assertEquals(
             listOf(false, true),
             syncManager.pushPendingWaitFlags,
-            "el push de fondo puede rendirse; el del usuario tiene que esperar"
+            "the background push may give up; the user one has to wait"
         )
     }
 
-    // MARK: - Filtro «solo sin leer»
+    // MARK: - "Unread only" filter
 
     /**
-     * QA iPad 2026-08-13 (Antonio): con el filtro «solo sin leer», al volver del detalle de un
-     * artículo la lista se iba al principio.
+     * With the "unread only" filter, coming back from an article's detail used to send the list to the
+     * top.
      *
-     * La causa está aquí, no en el scroll: el artículo se marca como leído al abrirlo y la consulta
-     * de Room —que sólo devuelve lo no leído— reemitía sin él, así que **la lista encogía bajo el
-     * dedo**. Ahora se repone en memoria, marcado como leído.
+     * The cause is here, not in the scroll: the article is marked read when opened and the Room query
+     * (which only returns unread items) re-emitted without it, so **the list shrank under the finger**.
+     * Now it is restored in memory, marked as read.
      */
     @Test
-    fun `con el filtro sin leer - un articulo que se lee sigue en la lista`() = runTest {
+    fun `with the unread filter - an article that gets read stays in the list`() = runTest {
         setupSession()
         val viewModel = createViewModel()
         newsRepo.unreadItemsFlow.value = listOf(
@@ -994,9 +992,9 @@ class NewsViewModelTest {
 
         viewModel.onAction(NewsUiAction.UpdateFilter(NewsFilter.UNREAD))
         advanceUntilIdle()
-        assertEquals(2, viewModel.uiState.value.items.size, "de partida se ven los dos sin leer")
+        assertEquals(2, viewModel.uiState.value.items.size, "at the start both unread ones are visible")
 
-        // Abrir el artículo 1 lo marca como leído: la consulta de no-leídos deja de devolverlo.
+        // Opening article 1 marks it as read: the unread query stops returning it.
         newsRepo.unreadItemsFlow.value = listOf(testNewsItem(id = 2, unread = true))
         advanceUntilIdle()
 
@@ -1004,17 +1002,17 @@ class NewsViewModelTest {
         assertEquals(
             listOf(2L, 1L),
             items.map { it.id },
-            "el que se acaba de leer sigue en su sitio, y en su orden por fecha"
+            "the one just read stays in place, in date order"
         )
-        assertEquals(false, items.first { it.id == 1L }.unread, "y se ve como leído, no como nuevo")
+        assertEquals(false, items.first { it.id == 1L }.unread, "and it shows as read, not as new")
     }
 
     /**
-     * La pareja: sin esto, «que no se caiga de la lista» lo cumpliría igual una lista que no suelta
-     * nada nunca. Lo repuesto dura la sesión de lectura, no más.
+     * The negative pair: without this, "it must not drop out of the list" would also be met by a list
+     * that never lets go of anything. What was restored lasts for the reading session, no longer.
      */
     @Test
-    fun `al refrescar - los articulos ya leidos se sueltan`() = runTest {
+    fun `on refresh - already read articles are dropped`() = runTest {
         setupSession()
         val viewModel = createViewModel()
         newsRepo.unreadItemsFlow.value = listOf(
@@ -1025,7 +1023,7 @@ class NewsViewModelTest {
         advanceUntilIdle()
         newsRepo.unreadItemsFlow.value = listOf(testNewsItem(id = 2, unread = true))
         advanceUntilIdle()
-        assertEquals(2, viewModel.uiState.value.items.size, "sigue repuesto antes de refrescar")
+        assertEquals(2, viewModel.uiState.value.items.size, "still restored before refreshing")
 
         viewModel.onAction(NewsUiAction.Refresh)
         advanceUntilIdle()
@@ -1033,7 +1031,7 @@ class NewsViewModelTest {
         assertEquals(
             listOf(2L),
             viewModel.uiState.value.items.map { it.id },
-            "tras refrescar sólo queda lo que de verdad está sin leer"
+            "after refreshing only what is really unread remains"
         )
     }
 }

@@ -20,9 +20,9 @@ fun FolderDetailsDialog(
     onDismiss: () -> Unit
 ) {
     AlertDialog(
-        // Un `Dialog` abre su propia raíz de composición, así que el
-        // `testTagsAsResourceId` de MainActivity no llega: sin esto los testTag de
-        // dentro son invisibles para UiAutomator aunque se vean en pantalla.
+        // A `Dialog` opens its own composition root, so MainActivity's `testTagsAsResourceId`
+        // does not reach it: without this, the test tags inside are invisible to UiAutomator even
+        // though they are on screen.
         modifier = Modifier.exposeTestTags(),
         onDismissRequest = onDismiss,
         icon = {

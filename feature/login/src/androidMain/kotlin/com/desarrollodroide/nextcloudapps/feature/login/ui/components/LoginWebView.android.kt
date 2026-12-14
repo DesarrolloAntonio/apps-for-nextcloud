@@ -20,7 +20,7 @@ fun LoginWebView(
     onPageStarted: (String) -> Unit = {},
     onPageFinished: (String) -> Unit = {},
     onError: (String) -> Unit = {},
-    /** Cambiarlo recarga la página: es el «Try again» del error (QA-A1-12). */
+    /** Changing it reloads the page: it is the "Try again" of the error. */
     reloadSignal: Int = 0
 ) {
     var lastReload by remember { mutableIntStateOf(reloadSignal) }
@@ -55,8 +55,8 @@ fun LoginWebView(
                         error: android.webkit.WebResourceError?
                     ) {
                         super.onReceivedError(view, request, error)
-                        // Sólo el fallo de LA página: un favicon o un script que no cargan no
-                        // significan que el login esté roto.
+                        // Only a failure of THE page itself: a favicon or a script that does not load
+                        // does not mean the login is broken.
                         if (request?.isForMainFrame != true) return
                         error?.description?.toString()?.let { onError(it) }
                     }

@@ -7,22 +7,23 @@ import java.net.URL
 import java.util.Base64
 
 /**
- * Cliente mínimo de la API REST de Deck **para preparar y limpiar** los tests, no para probar.
+ * Minimal client for the Deck REST API, **to set up and clean up** the tests, not to test.
  *
- * ## Por qué existe
+ * ## Why it exists
  *
- * Las suites de tarjetas compartían las columnas de un tablero sembrado (`card_tests` → `stack1`,
- * `filter_tests` → `main`). Un test que caía a mitad dejaba sus tarjetas ahí, y la suite siguiente
- * tropezaba con ellas: «Add card» bajaba por debajo de la barra, `By.textContains` acertaba la
- * tarjeta equivocada, el color de «Active Simple» se quedaba puesto… `CardE2ETest` daba 7, 0 y 6
- * de 8 sobre el MISMO build (2026-10-09).
+ * The card suites used to share the columns of a seeded board (`card_tests` → `stack1`,
+ * `filter_tests` → `main`). A test that failed halfway left its cards there, and the next suite
+ * tripped over them: «Add card» scrolled below the bar, `By.textContains` matched the wrong card,
+ * the color of «Active Simple» stayed set... `CardE2ETest` gave 7, 0 and 6 passes out of 8 on the
+ * SAME build.
  *
- * Ahora cada test se crea **su propia columna** `QA_E2E_<Suite>_<n>` en el tablero sembrado, la
- * rellena por API si necesita tarjetas de partida, trabaja sólo dentro de ella y la borra al acabar
- * (ver [BaseE2ETest.createOwnColumns]). Borrar la columna se lleva sus tarjetas, pase lo que pase en
- * el test. Y al empezar se barren las `QA_E2E_*` que dejara una pasada abortada.
+ * Now each test creates **its own column** `QA_E2E_<Suite>_<n>` in the seeded board, fills it
+ * through the API if it needs starting cards, works only inside it and deletes it when done (see
+ * [BaseE2ETest.createOwnColumns]). Deleting the column takes its cards with it, whatever happens
+ * in the test. And at the start any `QA_E2E_*` columns left by an aborted run are swept.
  *
- * Sólo toca lo que lleva el prefijo [PREFIX]. Credenciales de [E2ETestConfig]: nunca se imprimen.
+ * It only touches what carries the [PREFIX] prefix. Credentials come from [E2ETestConfig] and are
+ * never printed.
  */
 object DeckTestApi {
 
@@ -36,16 +37,16 @@ object DeckTestApi {
     }
 
     /**
-     * Una petición con plazo **duro** de 30 s (además de los `timeout` de la conexión): si el túnel
-     * hasta el NAS deja una lectura TLS colgada, el test falla con un error en vez de quedarse
-     * esperando para siempre y llevarse la pasada entera. Si no vuelve a tiempo se corta la conexión
-     * y se reintenta.
+     * A request with a **hard** 30 s deadline (on top of the connection timeouts): if the tunnel to
+     * the server leaves a TLS read hanging, the test fails with an error instead of waiting forever
+     * and taking the whole run with it. If it does not return in time the connection is cut and the
+     * request is retried.
      */
     private fun request(method: String, path: String, body: JSONObject? = null): String {
-        var ultimo: Exception? = null
-        repeat(3) { intento ->
+        var lastError: Exception? = null
+        repeat(3) { attempt ->
             var conn: HttpURLConnection? = null
-            val futuro = pool.submit<String> {
+            val future = pool.submit<String> {
                 val c = (URL(base + path).openConnection() as HttpURLConnection).also { conn = it }
                 c.requestMethod = method
                 val a = E2ETestConfig.accountA
@@ -53,8 +54,8 @@ object DeckTestApi {
                 c.setRequestProperty("Authorization", "Basic " + Base64.getEncoder().encodeToString(raw.toByteArray()))
                 c.setRequestProperty("OCS-APIRequest", "true")
                 c.setRequestProperty("Accept", "application/json")
-                // Sin reutilizar sockets: uno del pool que el túnel dejó medio muerto es el
-                // sospechoso de la lectura colgada.
+                // Do not reuse sockets: a pooled one that the tunnel left half dead is the suspect
+                // for the hanging read.
                 c.setRequestProperty("Connection", "close")
                 c.connectTimeout = 15_000
                 c.readTimeout = 15_000
@@ -65,28 +66,28 @@ object DeckTestApi {
                 }
                 val code = c.responseCode
                 if (code !in 200..299) {
-                    // Sin el cuerpo: podría llevar datos de la cuenta. El código basta.
+                    // Without the body: it could carry account data. The code is enough.
                     c.errorStream?.close()
                     throw IllegalStateException("Deck API $method $path → HTTP $code")
                 }
                 c.inputStream.bufferedReader().use { it.readText() }
             }
             try {
-                return futuro.get(30, java.util.concurrent.TimeUnit.SECONDS)
+                return future.get(30, java.util.concurrent.TimeUnit.SECONDS)
             } catch (e: Exception) {
-                futuro.cancel(true)
+                future.cancel(true)
                 runCatching { conn?.disconnect() }
-                ultimo = (e as? java.util.concurrent.ExecutionException)?.cause as? Exception ?: e
-                // Un respiro: justo tras `goOnline()` el túnel hasta el NAS tarda en rehacerse.
-                if (intento < 2) Thread.sleep(2_000)
+                lastError = (e as? java.util.concurrent.ExecutionException)?.cause as? Exception ?: e
+                // A short pause: right after `goOnline()` the tunnel to the server takes a while to come back.
+                if (attempt < 2) Thread.sleep(2_000)
             }
         }
-        throw ultimo!!
+        throw lastError!!
     }
 
-    // ==================== TABLEROS Y COLUMNAS ====================
+    // ==================== BOARDS AND COLUMNS ====================
 
-    /** Id del tablero vivo (no borrado) con ese título exacto. */
+    /** Id of the live (not deleted) board with exactly that title. */
     fun boardId(title: String): Int {
         val boards = JSONArray(request("GET", "/boards"))
         for (i in 0 until boards.length()) {
@@ -95,10 +96,10 @@ object DeckTestApi {
                 return b.getInt("id")
             }
         }
-        throw AssertionError("No existe el tablero sembrado «$title» en el servidor (ver E2E_SERVER_SETUP.md)")
+        throw AssertionError("The seeded board «$title» does not exist on the server (see E2E_SERVER_SETUP.md)")
     }
 
-    /** Columnas vivas del tablero: título → id. */
+    /** Live columns of the board: title → id. */
     fun stacks(boardId: Int): Map<String, Int> {
         val arr = JSONArray(request("GET", "/boards/$boardId/stacks"))
         return (0 until arr.length()).map { arr.getJSONObject(it) }
@@ -106,12 +107,12 @@ object DeckTestApi {
     }
 
     /**
-     * Crea una columna. [order] negativo para que salga **la primera** del tablero: la app las
-     * ordena por `order` ascendente y las sembradas van en 0 y 999, así que en el teléfono la
-     * columna propia es la que está en pantalla nada más abrir el tablero.
+     * Creates a column. Use a negative [order] so it comes out **first** on the board: the app sorts
+     * them by ascending `order` and the seeded ones are at 0 and 999, so on a phone the test's own
+     * column is the one on screen as soon as the board opens.
      */
     fun createStack(boardId: Int, title: String, order: Int): Int {
-        require(title.startsWith(PREFIX)) { "Sólo se crean columnas $PREFIX*" }
+        require(title.startsWith(PREFIX)) { "Only $PREFIX* columns may be created" }
         val json = JSONObject(request("POST", "/boards/$boardId/stacks", JSONObject().put("title", title).put("order", order)))
         return json.getInt("id")
     }
@@ -120,7 +121,7 @@ object DeckTestApi {
         request("DELETE", "/boards/$boardId/stacks/$stackId")
     }
 
-    /** Borra las columnas `QA_E2E_*` que haya en el tablero (restos de pasadas abortadas). */
+    /** Deletes the `QA_E2E_*` columns on the board (leftovers from aborted runs). */
     fun deleteLeftoverStacks(boardId: Int): Int {
         var n = 0
         stacks(boardId).filterKeys { it.startsWith(PREFIX) }.values.forEach { id ->
@@ -129,9 +130,9 @@ object DeckTestApi {
         return n
     }
 
-    // ==================== TARJETAS (fixture de partida) ====================
+    // ==================== CARDS (starting fixture) ====================
 
-    /** Crea una tarjeta y devuelve su id. [duedate] en ISO-8601, o null. */
+    /** Creates a card and returns its id. [duedate] is ISO-8601, or null. */
     fun createCard(boardId: Int, stackId: Int, title: String, order: Int = 0, duedate: String? = null): Int {
         val body = JSONObject().put("title", title).put("type", "plain").put("order", order)
         if (duedate != null) body.put("duedate", duedate)
@@ -144,7 +145,7 @@ object DeckTestApi {
             val l = labels.getJSONObject(i)
             if (l.getString("title") == labelTitle) return l.getInt("id")
         }
-        throw AssertionError("El tablero $boardId no tiene la etiqueta «$labelTitle»")
+        throw AssertionError("Board $boardId has no label «$labelTitle»")
     }
 
     fun assignLabel(boardId: Int, stackId: Int, cardId: Int, labelId: Int) {
@@ -155,7 +156,7 @@ object DeckTestApi {
         request("PUT", "/boards/$boardId/stacks/$stackId/cards/$cardId/assignUser", JSONObject().put("userId", userId))
     }
 
-    /** Marca hecha. El PUT de Deck es de reemplazo total: se manda el título y lo demás vacío. */
+    /** Marks the card done. The Deck PUT replaces everything: the title is sent and the rest empty. */
     fun markDone(boardId: Int, stackId: Int, cardId: Int, title: String, doneIso: String = "2026-02-04T10:34:12+00:00") {
         val body = JSONObject()
             .put("title", title).put("type", "plain").put("order", 0)
@@ -168,7 +169,7 @@ object DeckTestApi {
         request("PUT", "/boards/$boardId/stacks/$stackId/cards/$cardId/archive")
     }
 
-    /** Títulos de las tarjetas (no archivadas) de una columna, tal como los tiene el servidor. */
+    /** Titles of the (non-archived) cards in a column, as the server has them. */
     fun cardTitles(boardId: Int, stackId: Int): List<String> {
         val s = JSONObject(request("GET", "/boards/$boardId/stacks/$stackId"))
         val cards = s.optJSONArray("cards") ?: return emptyList()

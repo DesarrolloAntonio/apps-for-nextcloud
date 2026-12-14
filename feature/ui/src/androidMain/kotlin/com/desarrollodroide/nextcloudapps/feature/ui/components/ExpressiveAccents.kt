@@ -8,17 +8,17 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 
 /**
- * Familias de acento del lienzo de Claude Design (`m3.jsx`, `ACCENTS_L`/`ACCENTS_D`).
+ * Accent families from the design canvas.
  *
- * No salen del `ColorScheme`: son de marca y fijas. El esquema solo tiene tres familias
- * tonales (primary/secondary/tertiary) y la rejilla de Home necesita cinco baldosas que se
- * distingan entre sí — derivarlas del esquema es lo que hacía que Notes y "More apps"
- * acabaran las dos en gris. En claro el par es (fondo claro, tinta oscura) y en oscuro se
- * invierte, que es lo que mantiene el contraste sin recalcular nada.
+ * They do not come from the `ColorScheme`: they are brand colors and fixed. The scheme only has
+ * three tonal families (primary/secondary/tertiary) and the Home grid needs five tiles that can be
+ * told apart — deriving them from the scheme made Notes and "More apps" both end up grey. In
+ * light mode the pair is (light background, dark ink) and in dark mode it is inverted, which keeps
+ * the contrast without recomputing anything.
  *
- * Ojo: al ser fijas **no** siguen al color dinámico ni a la semilla que el usuario elija en
- * Ajustes. Es deliberado —el diseño las fija— pero es la razón de que las baldosas no
- * cambien de color cuando sí lo hace el resto de la app.
+ * Note: being fixed, they do **not** follow dynamic color or the seed the user picks in Settings.
+ * That is deliberate — the design fixes them — but it is why the tiles do not change color when
+ * the rest of the app does.
  */
 enum class ExpressiveAccent {
     Coral,
@@ -29,7 +29,7 @@ enum class ExpressiveAccent {
     Rose,
 }
 
-/** Par contenedor / contenido de una familia de acento. */
+/** Container / content pair of an accent family. */
 @Immutable
 data class AccentColors(
     val container: Color,
@@ -37,11 +37,11 @@ data class AccentColors(
 )
 
 /**
- * Resuelve el acento contra el tema actual.
+ * Resolves the accent against the current theme.
  *
- * Mira la luminancia de `surface` en vez de `isSystemInDarkTheme()` a propósito: la app
- * tiene su propio `ThemeMode` (AUTO/LIGHT/DARK) en Ajustes, así que preguntarle al sistema
- * daría el par equivocado en cuanto el usuario fuerza uno de los dos.
+ * It looks at the luminance of `surface` instead of `isSystemInDarkTheme()` on purpose: the app
+ * has its own `ThemeMode` (AUTO/LIGHT/DARK) in Settings, so asking the system would give the
+ * wrong pair as soon as the user forces one of the two.
  */
 @Composable
 @ReadOnlyComposable

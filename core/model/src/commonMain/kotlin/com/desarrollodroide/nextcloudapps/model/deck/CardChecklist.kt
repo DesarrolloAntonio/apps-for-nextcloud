@@ -1,11 +1,11 @@
 package com.desarrollodroide.nextcloudapps.model.deck
 
 /**
- * Progreso de la lista de tareas que hay dentro de la descripción de una card.
+ * Progress of the task list inside a card's description.
  *
- * La web de Deck enseña «3/5» en la tarjeta cuando su descripción tiene casillas markdown, y la app
- * no lo hacía: tenías que abrir la card para saber por dónde ibas. Esto vive en `core/model` porque
- * lo necesitan las dos plataformas y es lo único que el framework de iOS exporta.
+ * The Deck web UI shows "3/5" on the card when its description has markdown checkboxes, and the app
+ * did not: you had to open the card to see how far along you were. This lives in `core/model`
+ * because both platforms need it and it is the only module the iOS framework exports.
  */
 data class ChecklistProgress(
     val done: Int,
@@ -15,15 +15,15 @@ data class ChecklistProgress(
 }
 
 /**
- * Cuenta las casillas markdown de un texto: `- [ ]` sin marcar, `- [x]` marcada.
+ * Counts the markdown checkboxes in a text: `- [ ]` unchecked, `- [x]` checked.
  *
- * Acepta las variantes que de hecho escribe la gente y que el propio Deck acepta: viñeta con `-`,
- * `*` o `+`, sangría por delante, `[X]` en mayúscula, y espacios de más entre la viñeta y el
- * corchete. Lo que NO cuenta es un `[ ]` suelto en mitad de una frase, porque eso no es una casilla
- * sino texto: tiene que estar al principio de la línea y detrás de una viñeta.
+ * It accepts the variants people actually write and that Deck itself accepts: a `-`, `*` or `+`
+ * bullet, leading indentation, an uppercase `[X]`, and extra spaces between the bullet and the
+ * bracket. It does NOT count a loose `[ ]` in the middle of a sentence, because that is text, not a
+ * checkbox: it has to be at the start of the line, after a bullet.
  *
- * @return `null` si no hay ninguna casilla — así quien lo llama distingue «no es una lista de
- *   tareas» de «una lista con 0 hechas», que en pantalla son cosas distintas.
+ * @return `null` if there is no checkbox, so the caller can tell "not a task list" from "a list
+ *   with 0 done", which are different things on screen.
  */
 fun checklistProgressOf(description: String?): ChecklistProgress? {
     if (description.isNullOrBlank()) return null
@@ -33,7 +33,7 @@ fun checklistProgressOf(description: String?): ChecklistProgress? {
     for (rawLine in description.lineSequence()) {
         val line = rawLine.trimStart()
         if (line.length < 5) continue
-        // Viñeta + al menos un espacio + '['
+        // Bullet + at least one space + '['
         val bullet = line[0]
         if (bullet != '-' && bullet != '*' && bullet != '+') continue
         val afterBullet = line.drop(1)
@@ -50,9 +50,9 @@ fun checklistProgressOf(description: String?): ChecklistProgress? {
 }
 
 /**
- * Una línea de la descripción que **es** una casilla, con el número de línea para poder tocarla.
+ * A line of the description that **is** a checkbox, with its line number so it can be toggled.
  *
- * @param lineIndex el índice en `content.split("\n")` — el que hay que pasarle a [toggleTaskAt].
+ * @param lineIndex the index in `content.split("\n")`, the one to pass to [toggleTaskAt].
  */
 data class ChecklistLine(
     val lineIndex: Int,
@@ -61,18 +61,18 @@ data class ChecklistLine(
 )
 
 /**
- * `- [ ] texto` / `* [x] texto`, con sangría delante y espacios de más permitidos, igual que
- * [checklistProgressOf]. Los grupos se capturan enteros para poder reescribir la línea **sin
- * tocarle el formato** al usuario.
+ * `- [ ] text` / `* [x] text`, with leading indentation and extra spaces allowed, the same as
+ * [checklistProgressOf]. The groups are captured whole so the line can be rewritten **without
+ * touching the user's formatting**.
  */
 private val TASK_LINE = Regex("""^(\s*)([-*+])(\s+)\[([ xX])](\s?)(.*)$""")
 
 /**
- * Las casillas de [content], en orden.
+ * The checkboxes of [content], in order.
  *
- * Existe para que iOS pueda pintar las líneas de tarea por su cuenta —con su gesto— y mandar el
- * resto del texto al renderer de markdown, que es el mismo reparto que hace Android en
- * `TaskListMarkdown`. Desde Swift: `CardChecklistKt.checklistLinesOf(content:)`.
+ * It exists so that iOS can draw the task lines on its own (with its own gesture) and send the
+ * rest of the text to the markdown renderer, which is the same split Android makes in
+ * `TaskListMarkdown`. From Swift: `CardChecklistKt.checklistLinesOf(content:)`.
  */
 fun checklistLinesOf(content: String?): List<ChecklistLine> {
     if (content.isNullOrEmpty()) return emptyList()
@@ -87,11 +87,11 @@ fun checklistLinesOf(content: String?): List<ChecklistLine> {
 }
 
 /**
- * Marca/desmarca la línea [lineIndex] y devuelve la descripción entera reescrita.
+ * Checks/unchecks the line [lineIndex] and returns the whole description rewritten.
  *
- * Toca SÓLO esa línea, y dentro de ella sólo el carácter de dentro de los corchetes: la descripción
- * es texto libre y puede llevar tablas, código o enlaces que no nos toca reinterpretar. Se conservan
- * la sangría, la viñeta y los espacios tal cual estaban.
+ * It touches ONLY that line, and within it only the character inside the brackets: the description
+ * is free text and may contain tables, code or links that we should not reinterpret. The
+ * indentation, the bullet and the spaces are kept as they were.
  */
 fun toggleTaskAt(content: String, lineIndex: Int): String {
     val lines = content.split("\n").toMutableList()

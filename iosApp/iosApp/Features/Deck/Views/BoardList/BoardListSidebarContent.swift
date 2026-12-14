@@ -17,7 +17,7 @@ struct BoardListSidebarContent: View {
     @Binding var boardForDetails: Board?
     /// State for pending sync sheet
     @State private var showPendingSyncSheet = false
-    /// F41: tablero pendiente de confirmar su borrado.
+    /// Board waiting for its deletion to be confirmed.
     @State private var boardToDelete: Board?
     /// Optional callback to dismiss and return to Home (for iPad)
     var onDismiss: (() -> Void)?
@@ -27,9 +27,10 @@ struct BoardListSidebarContent: View {
     var body: some View {
         listContent
             .scrollIndicators(.hidden)
-            // iPad (señal: el padre pasa `onDismiss`, ver `showsDisclosure`): sin fondo propio. La barra
-            // lateral del sistema es de cristal y el tablero pasa por debajo al hacer scroll en
-            // horizontal; un fondo opaco aquí lo tapaba y cortaba las columnas en seco contra la barra.
+            // iPad (signal: the parent passes `onDismiss`, see `showsDisclosure`): no background of its
+            // own. The system sidebar is glass and the board passes underneath when scrolling
+            // horizontally; an opaque background here covered it and cut the columns off sharply
+            // against the sidebar.
             .background { if onDismiss == nil { MistBackground(spansSplitView: true) } }
             .refreshable {
                 await viewModel.refresh(selectedBoardId: selectedBoard?.id)
@@ -105,7 +106,7 @@ struct BoardListSidebarContent: View {
     // MARK: - List Sections
 
     private var upcomingCardsSection: some View {
-        // El hero del lienzo, con el mismo componente que usan Bookmarks, News y Notes.
+        // The design's hero, using the same component as Bookmarks, News and Notes.
         AppHeroFilterCard(
             title: "Upcoming cards",
             subtitle: "View all upcoming cards",
@@ -116,7 +117,7 @@ struct BoardListSidebarContent: View {
         ) {
             showUpcomingCards = true
         }
-        // Gemelo de `deck_upcoming_entry` en Compose.
+        // Twin of `deck_upcoming_entry` in Compose.
         .accessibilityIdentifier("deck_upcoming_entry")
     }
 
@@ -138,8 +139,8 @@ struct BoardListSidebarContent: View {
     private var archivedBoardsSection: some View {
         if !archivedBoards.isEmpty {
             MistGroupLabel("Archived (\(archivedBoards.count))") {
-                // El lienzo cambia el `DisclosureGroup` por un «Show/Hide» en la cabecera: el
-                // archivo es una nota al pie, no otro grupo con el mismo peso que «Boards».
+                // The design swaps the `DisclosureGroup` for a "Show/Hide" in the header: the archive
+                // is a footnote, not another group with the same weight as "Boards".
                 Button {
                     withAnimation(.easeInOut(duration: 0.2)) { showArchived.toggle() }
                 } label: {
@@ -178,10 +179,10 @@ struct BoardListSidebarContent: View {
                 handleMenuAction(action, for: board)
             },
             showsTopSeparator: showsTopSeparator,
-            // NO se puede usar `isPadLayout(horizontalSizeClass)`: dentro de la barra lateral de
-            // un `NavigationSplitView` el iPad reporta `.compact` (lo dice el comentario del
-            // `toolbarContent` de aquí abajo, que ya tropezó con esto). La señal buena es la misma
-            // que usa ese toolbar: en el iPad el padre pasa `onDismiss`.
+            // `isPadLayout(horizontalSizeClass)` CANNOT be used: inside the sidebar of a
+            // `NavigationSplitView` the iPad reports `.compact` (see the comment on `toolbarContent`
+            // below, which already ran into this). The reliable signal is the one that toolbar uses:
+            // on the iPad the parent passes `onDismiss`.
             showsDisclosure: onDismiss == nil
         )
     }
@@ -209,9 +210,9 @@ struct BoardListSidebarContent: View {
     }
 
     private var emptyStateView: some View {
-        // Buscar algo que no está NO es «no tienes tableros»: enseñar «Create your first board» en
-        // una cuenta con 20 tableros es mentira. Aquí la barra de `.searchable` no desaparece —el
-        // sistema la mantiene—, así que basta con cambiar el texto.
+        // Searching for something that is not there is NOT "you have no boards": showing "Create your
+        // first board" on an account with 20 boards is a lie. Here the `.searchable` bar does not
+        // disappear (the system keeps it), so it is enough to change the text.
         if searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             return AnyView(
                 AppEmptyStateView.noBoards {
@@ -312,7 +313,7 @@ struct BoardListSidebarContent: View {
         case .unarchive:
             viewModel.unarchiveBoard(boardId: board.id)
         case .delete:
-            // F41 (QA 2026-11-13): se borraba al primer toque, sin confirmar (Android pregunta).
+            // It used to delete on the first tap, without confirming (Android asks).
             boardToDelete = board
         }
     }

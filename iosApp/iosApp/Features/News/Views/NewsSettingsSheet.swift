@@ -186,9 +186,9 @@ enum FolderTapBehavior: String, CaseIterable, Identifiable {
 /// Settings sheet for News app configuration
 /// Now uses shared ViewModel settings instead of @AppStorage
 ///
-/// Vestida con **Mist** como los Ajustes de la app (`SettingsFullView`): grupos de cristal con
-/// filas de icono en vez del `Form` agrupado gris, que chocaba con ellos. La barra y su «Done» son
-/// nativos y no se tocan.
+/// Styled with **Mist** like the app's Settings (`SettingsFullView`): glass groups with icon rows
+/// instead of the grey grouped `Form`, which clashed with them. The bar and its "Done" are native
+/// and left alone.
 struct NewsSettingsSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
@@ -261,7 +261,8 @@ struct NewsSettingsSheet: View {
                         }
                         .pickerStyle(.menu)
                         .labelsHidden()
-                        // Que el valor no parta en dos líneas («Mark / as read»): si falta sitio, cede el título.
+                        // Keep the value from wrapping onto two lines ("Mark / as read"): if space is
+                        // short, the title gives way.
                         .fixedSize()
                     }
 

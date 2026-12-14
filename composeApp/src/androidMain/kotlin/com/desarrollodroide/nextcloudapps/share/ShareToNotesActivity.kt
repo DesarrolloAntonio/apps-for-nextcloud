@@ -24,12 +24,12 @@ import com.desarrollodroide.nextcloudapps.feature.ui.components.share.shareShort
 import com.desarrollodroide.nextcloudapps.theme.AppTheme
 import org.koin.android.ext.android.get
 
-/** «Save to Notes» en la hoja de compartir. Ver ShareToBookmarksActivity. */
+/** "Save to Notes" in the share sheet. See ShareToBookmarksActivity. */
 class ShareToNotesActivity : ShareSheetActivity() {
 
     private val prefs by lazy { getSharedPreferences(SHARE_PREFS, Context.MODE_PRIVATE) }
 
-    /** Categoría del atajo de Direct Share, si se ha entrado por uno («» = sin categoría). */
+    /** Category of the Direct Share shortcut, if it was entered through one ("" = no category). */
     private val fromShortcut by lazy { intent.shareShortcutDestination(ShareTarget.NOTES) }
 
     private val viewModel: ShareNoteViewModel by viewModels {
@@ -57,7 +57,7 @@ class ShareToNotesActivity : ShareSheetActivity() {
                 val state by viewModel.state.collectAsState()
                 LaunchedEffect(state) {
                     val ready = state as? ShareNoteState.Ready
-                    // La categoría del atajo ya no tiene notas (se vació o se renombró): fuera el atajo.
+                    // The shortcut's category has no notes any more (emptied or renamed): drop the shortcut.
                     val shortcut = fromShortcut
                     if (ready != null && !shortcut.isNullOrEmpty() && ready.categories.isNotEmpty() &&
                         shortcut !in ready.categories

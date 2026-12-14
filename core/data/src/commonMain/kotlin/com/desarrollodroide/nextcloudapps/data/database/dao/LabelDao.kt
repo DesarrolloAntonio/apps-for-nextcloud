@@ -39,8 +39,8 @@ interface LabelDao {
     suspend fun getLabelsForCard(cardId: Int): List<LabelEntity>
 
     /**
-     * Las etiquetas de la tarjeta TAL Y COMO las ve el usuario: la que ha quitado sin red sigue en
-     * la tabla —hace falta para mandar el DELETE cuando vuelva— pero no se pinta (QA-A13-05).
+     * The labels of the card AS the user sees them: one removed offline is still in the table (it is
+     * needed to send the DELETE when the connection is back) but it is not drawn.
      */
     @Query("""
         SELECT labels.* FROM labels
@@ -50,7 +50,7 @@ interface LabelDao {
     """)
     suspend fun getVisibleLabelsForCard(cardId: Int): List<LabelEntity>
 
-    // C4 fix: @Upsert (UPDATE in place) instead of @Insert(REPLACE) (DELETE +
+    // @Upsert (UPDATE in place) instead of @Insert(REPLACE) (DELETE +
     // INSERT). REPLACE cascade-deleted card_label_cross_ref rows (FK onDelete
     // CASCADE), wiping card-label assignments on every board sync.
     @Upsert
@@ -63,7 +63,7 @@ interface LabelDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertLabelIfNotExists(label: LabelEntity)
 
-    // C4 fix: @Upsert instead of @Insert(REPLACE) — see insertLabel above.
+    // @Upsert instead of @Insert(REPLACE) — see insertLabel above.
     // This is the hot path: board sync re-inserts all labels every pass.
     @Upsert
     suspend fun insertLabels(labels: List<LabelEntity>)
@@ -81,11 +81,10 @@ interface LabelDao {
     suspend fun deleteLabelById(labelId: Int)
 
     /**
-     * QA17-07-04: lleva las relaciones de una card temporal a su id real.
+     * Moves the relations of a temporary card to its real id.
      *
-     * Las filas cuelgan de `cardId` con `onDelete = CASCADE`, así que borrar la card temporal al
-     * reconciliar se llevaba por delante las etiquetas puestas sin red. Es lo mismo que hace
-     * `CommentDao.reassignCardId` desde DATA-19.
+     * The rows hang from `cardId` with `onDelete = CASCADE`, so deleting the temporary card on
+     * reconcile took the labels set offline with it. Same as `CommentDao.reassignCardId`.
      */
     @Query("UPDATE OR REPLACE card_label_cross_ref SET cardId = :newId WHERE cardId = :oldId")
     suspend fun reassignCardId(oldId: Int, newId: Int)
@@ -97,9 +96,9 @@ interface LabelDao {
     suspend fun insertCardLabelCrossRef(crossRef: CardLabelCrossRef)
 
     /**
-     * Para volcar lo que dice el servidor SIN pisar lo que está en cola: si la fila ya existe se
-     * deja como está, que puede ser `PENDING_DELETE`. Con REPLACE, refrescar el tablero deshacía
-     * en silencio la etiqueta que el usuario acababa de quitar sin red.
+     * To dump what the server says WITHOUT overwriting what is queued: if the row already exists it is
+     * left as it is, which may be `PENDING_DELETE`. With REPLACE, refreshing the board silently undid
+     * the label the user had just removed offline.
      */
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertCardLabelCrossRefIfAbsent(crossRef: CardLabelCrossRef)
@@ -117,8 +116,8 @@ interface LabelDao {
     fun observeCardLabelsBySyncStatus(syncStatus: SyncStatus): Flow<List<CardLabelCrossRef>>
 
     /**
-     * Poda las etiquetas que el servidor ya no tiene dejando en pie las que están en cola. La
-     * pareja de [deleteCardLabelsByCardId], que se lleva también lo pendiente.
+     * Prunes the labels the server no longer has, keeping the queued ones. The counterpart of
+     * [deleteCardLabelsByCardId], which also removes what is pending.
      */
     @Query("DELETE FROM card_label_cross_ref WHERE cardId = :cardId AND syncStatus = :syncStatus")
     suspend fun deleteSyncedCardLabelsForCard(cardId: Int, syncStatus: SyncStatus = SyncStatus.SYNCED)
@@ -127,7 +126,7 @@ interface LabelDao {
     suspend fun deleteCardLabelsByCardId(cardId: Int)
 
     /**
-     * Atomically replaces a card's label relations (M6): the delete and the
+     * Atomically replaces a card's label relations: the delete and the
      * re-inserts run in ONE transaction, so a failure mid-way can no longer
      * leave the card with zero labels in cache.
      */
@@ -137,8 +136,8 @@ interface LabelDao {
         labels: List<LabelEntity>,
         refs: List<CardLabelCrossRef>
     ) {
-        // QA-A13-05: sólo se poda lo SYNCED y se inserta con IGNORE, así que lo que el usuario
-        // tiene en cola sobrevive a un refresco del tablero.
+        // Only SYNCED rows are pruned and inserts use IGNORE, so what the user has queued survives a
+        // board refresh.
         deleteSyncedCardLabelsForCard(cardId)
         labels.forEach { insertLabelIfNotExists(it) }
         refs.forEach { insertCardLabelCrossRefIfAbsent(it) }

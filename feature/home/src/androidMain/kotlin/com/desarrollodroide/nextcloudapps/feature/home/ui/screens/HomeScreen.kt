@@ -46,11 +46,11 @@ import com.desarrollodroide.nextcloudapps.feature.ui.components.asShape
 import com.desarrollodroide.nextcloudapps.feature.ui.components.colors
 
 /**
- * Cómo se pinta cada baldosa: acento, forma en reposo y forma al pulsar.
+ * How each tile is drawn: accent, resting shape and pressed shape.
  *
- * Vive aquí y no en [NextcloudApp] porque son decisiones del lienzo de Claude Design, no del
- * modelo — y porque "More apps" es una baldosa que no se corresponde con ninguna app del
- * enum, sino que resume todas las que están por venir.
+ * It lives here and not in [NextcloudApp] because these are design decisions, not model ones,
+ * and because "More apps" is a tile that matches no app of the enum: it sums up all the
+ * upcoming ones.
  */
 private data class HomeTile(
     val key: String,
@@ -64,7 +64,7 @@ private data class HomeTile(
     val badgeLabel: String? = null,
     val dimmed: Boolean = false,
 ) {
-    /** `home_tile_deck`, `home_tile_more`… — los que ya usan los tests de UI. */
+    /** `home_tile_deck`, `home_tile_more`… — the ones the UI tests already use. */
     val testTag: String get() = app?.testTag ?: "home_tile_$key"
 }
 
@@ -73,8 +73,8 @@ private val HOME_TILES = listOf(
         key = "deck",
         label = "Deck",
         description = "Kanban project management",
-        // El diseño cambia el icono: un tablero kanban dice qué es Deck mucho mejor que el
-        // cuadrado genérico de Dashboard que había antes.
+        // The design changes the icon: a kanban board says what Deck is much better than the
+        // generic Dashboard square.
         icon = Icons.Filled.ViewKanban,
         accent = ExpressiveAccent.Coral,
         restShape = ExpressiveShape.Clover,
@@ -125,14 +125,11 @@ private val HOME_TILES = listOf(
 )
 
 /**
- * Lanzador de la suite. Rediseño Material 3 Expressive del lienzo de Claude Design
- * ("Nextcloud apps Android", pantalla *01 — Home*).
+ * The suite launcher. Material 3 Expressive design.
  *
- * Cambia el planteamiento respecto a la versión de tarjetas: fuera el `LargeTopAppBar` que
- * colapsaba y fuera los contenedores de 140dp. Ahora todo —la fila de iconos, el saludo y la
- * rejilla— es un único bloque que hace scroll a la vez, y el color se concentra en la forma
- * del icono en lugar de pintar una tarjeta entera. Con cinco baldosas eso es lo que evita que
- * la pantalla parezca un tablero de colores.
+ * Everything —the icon row, the greeting and the grid— is a single block that scrolls together,
+ * and the colour is concentrated in the icon shape instead of painting a whole card. With five
+ * tiles that is what keeps the screen from looking like a board of colours.
  */
 @Composable
 fun HomeScreen(
@@ -145,17 +142,16 @@ fun HomeScreen(
         containerColor = MaterialTheme.colorScheme.surface,
     ) { innerPadding ->
         LazyVerticalGrid(
-            // Adaptativo en vez de las 2 columnas fijas del diseño: en el móvil salen 2
-            // igualmente, y en tablet la rejilla se llena sola en lugar de dejar media
-            // pantalla vacía.
+            // Adaptive instead of the design's fixed 2 columns: on phones it gives 2 anyway, and
+            // on tablets the grid fills itself instead of leaving half the screen empty.
             columns = GridCells.Adaptive(minSize = 150.dp),
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding),
             contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 32.dp),
             horizontalArrangement = Arrangement.spacedBy(16.dp),
-            // Alineado arriba, también en tablet: centrarlo (QA-A6-01) bajaba la cabecera —icono y
-            // ajustes— a media pantalla. El hueco de abajo en tablet se acepta.
+            // Aligned to the top, on tablets too: centring it moved the header —icon and
+            // settings— to mid-screen. The gap below on tablets is accepted.
             verticalArrangement = Arrangement.spacedBy(32.dp),
         ) {
             item(span = { GridItemSpan(maxLineSpan) }) {
@@ -172,8 +168,8 @@ fun HomeScreen(
                         restShape = tile.restShape,
                         pressShape = tile.pressShape,
                         modifier = Modifier.testTag(tile.testTag),
-                        // "More apps" no lleva onClick: sin destino al que ir, un botón que
-                        // se hunde y no hace nada es peor que una baldosa que no se pulsa.
+                        // "More apps" has no onClick: with nowhere to go, a button that
+                        // sinks and does nothing is worse than a tile that cannot be pressed.
                         onClick = tile.app?.let { app -> { onAppClick(app) } },
                         badgeLabel = tile.badgeLabel,
                         dimmed = tile.dimmed,
@@ -188,17 +184,17 @@ fun HomeScreen(
 private fun HomeHeader(onSettingsClick: () -> Unit) {
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(
-            // El lienzo pone esta fila a 8dp del borde y el texto a 20dp, pero aquí la
-            // cabecera es un item de la rejilla y hereda su gutter de 20dp: sacarla más
-            // pediría un padding negativo que rompería el recorte al hacer scroll.
+            // The design puts this row 8dp from the edge and the text at 20dp, but here the
+            // header is a grid item and inherits its 20dp gutter: pulling it further out
+            // would need a negative padding that would break the clipping while scrolling.
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(top = 8.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            // Marca, no control: en el diseño no lleva acción, así que va como forma y no
-            // como botón — así no aparece pulsable y luego no responde.
+            // A mark, not a control: it has no action in the design, so it is a shape and not
+            // a button — otherwise it would look tappable and then not respond.
             Box(
                 modifier = Modifier
                     .size(46.dp)
@@ -250,8 +246,8 @@ private fun HomeHeader(onSettingsClick: () -> Unit) {
         )
         Text(
             text = "Choose an app to get started",
-            // Sin `bottom`: la rejilla ya separa 32dp entre filas y la cabecera es una de ellas,
-            // así que ponerlo aquí sumaba y dejaba 64dp de hueco muerto bajo el saludo.
+            // No `bottom`: the grid already puts 32dp between rows and the header is one of them,
+            // so adding it here summed up to 64dp of dead space under the greeting.
             modifier = Modifier.padding(top = 8.dp),
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,

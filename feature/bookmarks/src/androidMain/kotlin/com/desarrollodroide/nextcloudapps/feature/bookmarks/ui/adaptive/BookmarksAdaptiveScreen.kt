@@ -126,14 +126,13 @@ fun BookmarksAdaptiveScreen(
 
     // Dialog state (shared between panes)
     //
-    // QA-A3-04: `remember` a secas se pierde al girar, y girar recrea la Activity (el manifest no
-    // declara `configChanges`): el diálogo abierto desaparecía a media frase. Los que sólo son un
-    // interruptor se guardan con `rememberSaveable`; los que llevan un `Bookmark` o una etiqueta
-    // guardan su identificador, que es lo que se puede meter en un Bundle.
+    // Plain `remember` is lost on rotation, and rotating recreates the Activity (the manifest does not
+    // declare `configChanges`), so an open dialog would vanish. Dialogs that are just a switch use
+    // `rememberSaveable`; those that carry a `Bookmark` or a tag save its identifier, which is what
+    // fits in a Bundle.
     var showCreateDialog by rememberSaveable { mutableStateOf(false) }
-    // QA17-05-02: los cuatro de abajo seguían en `remember` a pesar de este comentario, así que Edit,
-    // Move to trash, Delete permanently y Move se cerraban al girar. Guardan el id y el `Bookmark` se
-    // busca en la lista del ViewModel, que sobrevive al giro.
+    // The four below (Edit, Move to trash, Delete permanently and Move) also survive rotation: they
+    // save the id and the `Bookmark` is looked up in the ViewModel's list, which survives it.
     var editingBookmarkId by rememberSaveable { mutableStateOf<Int?>(null) }
     var bookmarkToDeleteId by rememberSaveable { mutableStateOf<Int?>(null) }
     var bookmarkToPermanentlyDeleteId by rememberSaveable { mutableStateOf<Int?>(null) }
@@ -170,7 +169,7 @@ fun BookmarksAdaptiveScreen(
                     folderCounts = uiState.folderCounts,
                     totalBookmarkCount = uiState.totalBookmarkCount,
                     onFolderSelected = { folder ->
-                        // AND-750: desde la barra lateral es un salto, no un descenso.
+                        // From the sidebar this is a jump, not a descent.
                         viewModel.jumpToFolder(folder)
                         // Only navigate if not already showing the detail pane — avoids
                         // adding a new backstack entry every time the user taps a folder.
@@ -200,11 +199,10 @@ fun BookmarksAdaptiveScreen(
                         }
                     },
                     onTagToggled = { tag ->
-                        // La fila de la BARRA LATERAL entra en una etiqueta: sustituye la
-                        // selección. Con `toggleTag` se acumulaban —entrar en cuatro etiquetas
-                        // seguidas dejaba las cuatro encendidas y filtrando a la vez—. Los chips
-                        // de dentro de la lista (más abajo) sí son multi-selección y siguen con
-                        // `toggleTag`.
+                        // A SIDEBAR row enters a tag: it replaces the selection. With `toggleTag`
+                        // they piled up (entering four tags in a row left all four on and
+                        // filtering at once). The chips inside the list (further down) are
+                        // multi-select and keep using `toggleTag`.
                         viewModel.selectTag(tag)
                         if (navigator.currentDestination?.contentKey == null) {
                             scope.launch {
@@ -240,7 +238,7 @@ fun BookmarksAdaptiveScreen(
                     isFolderSelectionMode = uiState.isFolderSelectionMode,
                     currentUserId = uiState.currentUserId,
                     writableSharedFolders = uiState.writableSharedFolders,
-                    // En tablet el aviso lo pinta el panel de contenido, que se ve a la vez.
+                    // On tablets the content pane draws the notice, since it is visible at the same time.
                     snackbarMessage = if (isExpanded) null else uiState.snackbarMessage,
                     onSnackbarShown = { viewModel.clearSnackbar() },
                     onClearFolderSelection = { viewModel.clearFolderSelection() },
@@ -368,7 +366,7 @@ fun BookmarksAdaptiveScreen(
         onBookmarkClick = onBookmarkClick
     )
 
-    // Permanent-delete confirmation (irreversible — was deleting with no prompt, reported 2026-07-17).
+    // Permanent-delete confirmation (irreversible).
     bookmarkToPermanentlyDelete?.let { bm ->
         AlertDialog(
             onDismissRequest = { bookmarkToPermanentlyDeleteId = null },
@@ -418,7 +416,7 @@ private fun handleAction(
         is BookmarkAction.Edit -> onEdit(action.bookmark)
         is BookmarkAction.Delete -> onDelete(action.bookmark)
         is BookmarkAction.CopyUrl -> {
-            // Misma etiqueta que ponía el `ClipboardManager` antiguo.
+            // Same label the old `ClipboardManager` used.
             val clip = ClipData.newPlainText("plain text", action.bookmark.url)
             scope.launch { clipboard.setClipEntry(clip.toClipEntry()) }
         }
@@ -434,7 +432,7 @@ private fun handleAction(
         is BookmarkAction.MoveToFolder -> onMove(action.bookmark)
         is BookmarkAction.Details -> onShowDetail(action.bookmark)
         is BookmarkAction.Restore -> viewModel.restoreBookmark(action.bookmark)
-        // Irreversible → confirm first (was deleting silently, reported 2026-07-17).
+        // Irreversible → confirm first.
         is BookmarkAction.DeletePermanently -> onDeletePermanently(action.bookmark)
     }
 }

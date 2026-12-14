@@ -120,8 +120,8 @@ struct BookmarkDetailView: View {
                 )
             }
         }
-        // F12 (QA 2026-11-13): decía «permanently… cannot be undone» y el marcador va a la papelera
-        // del servidor (medido: aparece en /bookmark/deleted y se restaura). Mismo texto que Android.
+        // It used to say "permanently… cannot be undone", but the bookmark goes to the server's
+        // trash (it shows up in /bookmark/deleted and can be restored). Same text as Android.
         .alert("Move to trash?", isPresented: $showDeleteConfirm) {
             Button("Cancel", role: .cancel) { }
             Button("Move to trash", role: .destructive) {

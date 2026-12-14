@@ -18,10 +18,9 @@ class BookmarksViewModelWrapper: ObservableObject {
     // MARK: - Computed Properties
 
     var bookmarks: [Bookmark] { Array(uiState.bookmarks) }
-    /// F37 (QA 2026-11-13): cambios hechos sin red esperando a subir. Notes, News y Deck lo enseñan; aquí
-    /// ni siquiera se exponía.
+    /// Changes made offline and waiting to upload. Notes, News and Deck show them; here they were not even exposed.
     var pendingSyncCount: Int { Int(uiState.pendingSyncCount) }
-    /// F22: el marcador aún no ha subido (su fila dice «Pending»).
+    /// The bookmark has not uploaded yet (its row says "Pending").
     func isPending(_ bookmark: Bookmark) -> Bool { uiState.pendingBookmarkIds.contains(KotlinInt(int: bookmark.id)) }
     var folders: [Folder] { Array(uiState.folders) }
     var tags: [String] { Array(uiState.tags) }
@@ -68,19 +67,19 @@ class BookmarksViewModelWrapper: ObservableObject {
         return owner == me
     }
 
-    /// Las raíces compartidas CONMIGO sobre las que el servidor da `canWrite`.
+    /// Roots shared WITH ME on which the server grants `canWrite`.
     private var writableSharedFolders: Set<Int32> {
         (uiState.writableSharedFolders as? Set<Int32>) ?? Set()
     }
 
-    /// ¿Puedo **gestionar** esta carpeta (renombrar, mover, borrar, compartir)?
+    /// Can I **manage** this folder (rename, move, delete, share)?
     ///
-    /// Ser el dueño no es la única forma: Nextcloud comparte cada carpeta con su propio `canWrite`,
-    /// y la web deja tocar una carpeta compartida **con escritura**. Antes esto era sólo
-    /// `isOwnFolder`, así que esas carpetas salían con *Details* como única opción.
+    /// Being the owner is not the only way: Nextcloud shares each folder with its own `canWrite`, and the
+    /// web lets you change a shared folder **with write access**. Checking only `isOwnFolder` would leave
+    /// those folders with *Details* as the only option.
     ///
-    /// `inherited` lo pasa el árbol al bajar: el permiso se concede sobre la raíz del subárbol
-    /// compartido y las hijas lo heredan.
+    /// `inherited` is passed down by the tree: the permission is granted on the root of the shared
+    /// subtree and its children inherit it.
     func canManageFolder(_ folder: Folder, inherited: Bool = false) -> Bool {
         if isOwnFolder(folder) { return true }
         return inherited || writableSharedFolders.contains(folder.id)
@@ -94,11 +93,11 @@ class BookmarksViewModelWrapper: ObservableObject {
     // Tag dialogs
     var editingTag: String? { uiState.editingTag }
 
-    /// F43: la vista activa hace caso al selector de orden (QA-A3-13; Recent y Frequent tienen
-    /// orden fijo, las vistas del servidor se pintan como llegan).
-    var activeFilterAdmitsSort: Bool { uiState.activeFilter.admiteOrden }
+    /// The active view honours the sort picker (Recent and Frequent have a fixed order; server views
+    /// are drawn as they arrive).
+    var activeFilterAdmitsSort: Bool { uiState.activeFilter.supportsSorting }
 
-    /// F43: el orden REAL de la lista, para el subtítulo — no el del selector cuando no se usa.
+    /// The REAL order of the list, for the subtitle, not the picker's when it is not used.
     var effectiveOrderLabel: String? {
         switch uiState.activeFilter {
         case .recent: return "by date added"
@@ -119,10 +118,10 @@ class BookmarksViewModelWrapper: ObservableObject {
         case .brokenLinks: return .brokenLinks
         case .untagged: return .untagged
         case .trash: return .trash
-        // ⚠️ Este `default` es obligatorio (el enum viene de Kotlin vía Obj-C) y es también una
-        // trampa: se traga los filtros que falten y los convierte en «All» **en silencio**. Así se
-        // quedó UNTAGGED — el filtro se seleccionaba pero el título decía «Bookmarks» y la fila no
-        // salía marcada (2026-09-02). Si añades un filtro al enum de Kotlin, añádelo AQUÍ también.
+        // ⚠️ This `default` is required (the enum comes from Kotlin via Obj-C) and it is also a trap: it
+        // swallows any missing filter and turns it into "All" **silently**. That is how UNTAGGED was lost:
+        // the filter was selected but the title said "Bookmarks" and the row was not marked. If you add a
+        // filter to the Kotlin enum, add it HERE too.
         default: return .all
         }
     }
@@ -225,9 +224,9 @@ class BookmarksViewModelWrapper: ObservableObject {
 
     func refresh() async {
         viewModel.refreshBookmarks()
-        // IOS-19: esperar a que termine de verdad, no medio segundo a ciegas.
-        // `refreshBookmarks()` levanta `isRefreshing`, no `isLoading`: mirando sólo `isLoading` no
-        // había nada que esperar y el indicador se iba al soltar (iPhone, red lenta, 2026-10-07).
+        // Wait for it to really finish, not half a second blindly. `refreshBookmarks()` raises
+        // `isRefreshing`, not `isLoading`: watching only `isLoading` there was nothing to wait for and the
+        // indicator went away on release.
         await awaitLoadingFinished { [weak self] in
             guard let self else { return false }
             return self.uiState.isRefreshing || self.isLoading
@@ -242,8 +241,8 @@ class BookmarksViewModelWrapper: ObservableObject {
         viewModel.toggleTag(tag: tag)
     }
 
-    /// Entrar en una etiqueta desde la barra lateral: sustituye la selección en vez de sumarla.
-    /// Los chips de dentro de la lista siguen con `toggleTag`, que ahí sí es multi-selección.
+    /// Enter a tag from the sidebar: replaces the selection instead of adding to it.
+    /// The chips inside the list keep using `toggleTag`, which is multi-select there.
     func selectTag(_ tag: String) {
         viewModel.selectTag(tag: tag)
     }

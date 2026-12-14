@@ -27,18 +27,18 @@ import com.desarrollodroide.nextcloudapps.theme.AppTheme
 import org.koin.android.ext.android.get
 
 /**
- * «Save to Bookmarks» en la hoja de compartir del sistema (Chrome, Telegram, cualquier app que
- * comparta texto con un enlace).
+ * "Save to Bookmarks" in the system share sheet (Chrome, Telegram, any app that shares text with
+ * a link).
  *
- * Es una actividad transparente con una hoja inferior encima de la app de la que vienes: eliges
- * la carpeta, guardas y vuelves donde estabas, sin abrir NextcloudApps. En el manifiesto va con
- * `taskAffinity=""` y fuera de recientes, para no arrastrar la tarea principal de la app.
+ * It is a transparent activity with a bottom sheet on top of the app you come from: you pick the
+ * folder, save, and go back to where you were, without opening NextcloudApps. In the manifest it
+ * has `taskAffinity=""` and is excluded from recents, so it does not drag the app's main task.
  */
 class ShareToBookmarksActivity : ShareSheetActivity() {
 
     private val prefs by lazy { getSharedPreferences(SHARE_PREFS, Context.MODE_PRIVATE) }
 
-    /** Carpeta del atajo de Direct Share, si se ha entrado por uno. Manda sobre «la última». */
+    /** Folder of the Direct Share shortcut, if it was entered through one. Wins over "the last one". */
     private val fromShortcut by lazy { intent.shareShortcutDestination(ShareTarget.BOOKMARKS)?.toIntOrNull() }
 
     private val viewModel: ShareBookmarkViewModel by viewModels {
@@ -61,7 +61,7 @@ class ShareToBookmarksActivity : ShareSheetActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        // Sin esto la barra de estado salía como una franja negra encima de la app de la que vienes.
+        // Without this, the status bar showed up as a black strip over the app you come from.
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         setContent {
@@ -70,7 +70,7 @@ class ShareToBookmarksActivity : ShareSheetActivity() {
 
                 LaunchedEffect(state) {
                     val ready = state as? ShareBookmarkState.Ready
-                    // La carpeta del atajo ya no existe: fuera el atajo.
+                    // The shortcut's folder no longer exists: drop the shortcut.
                     val shortcut = fromShortcut
                     if (ready != null && shortcut != null && shortcut != ROOT_FOLDER_ID &&
                         ready.folders.isNotEmpty() && ready.folders.none { it.id == shortcut }
@@ -107,8 +107,8 @@ class ShareToBookmarksActivity : ShareSheetActivity() {
     }
 
     private companion object {
-        // Por cuenta no hace falta: al cerrar sesión cambian las carpetas y, si la guardada ya no
-        // existe, la hoja cae a «No folder» sola.
+        // Not needed per account: on logout the folders change and, if the saved one no longer
+        // exists, the sheet falls back to "No folder" by itself.
         const val KEY_LAST_FOLDER = "last_bookmark_folder"
         const val NO_FOLDER = Int.MIN_VALUE
     }

@@ -132,7 +132,7 @@ internal class KtorNextcloudAuthApi(
         url = "$serverUrl/ocs/v2.php/core/getapppassword-onetime",
         username = username,
         password = oneTimePassword,
-        what = "canje de contraseña de un solo uso"
+        what = "one-time password exchange"
     )
 
     override suspend fun getAppPassword(
@@ -143,12 +143,12 @@ internal class KtorNextcloudAuthApi(
         url = "$serverUrl/ocs/v2.php/core/getapppassword",
         username = username,
         password = password,
-        what = "login directo"
+        what = "direct login"
     )
 
     /**
-     * Los dos endpoints de `getapppassword` (el normal y el `-onetime`) contestan lo mismo: un OCS
-     * con `data.apppassword`, o un 401/403. Sólo cambia la ruta y lo que significa el 403.
+     * Both `getapppassword` endpoints (the normal one and `-onetime`) answer the same thing: an OCS
+     * with `data.apppassword`, or a 401/403. Only the route and the meaning of the 403 change.
      */
     private suspend fun requestAppPassword(
         url: String,
@@ -156,7 +156,7 @@ internal class KtorNextcloudAuthApi(
         password: String,
         what: String
     ): AppPasswordResult {
-        logger.d { "$what para el usuario: $username" }
+        logger.d { "$what for user: $username" }
 
         return try {
             val response = httpClient.get(url) {
@@ -353,28 +353,26 @@ internal class KtorNextcloudAuthApi(
                     )
                 }
             } else {
-                // El servidor ha contestado y ha dicho que no (401, 403…): la sesión NO vale.
+                // The server answered and said no (401, 403…): the session is NOT valid.
                 null
             }
         } catch (e: Exception) {
-            // QA 2026-08-11: aquí ANTES se devolvía `null`, igual que en el caso de arriba, y ahí
-            // estaba el fallo gordo: «el servidor me rechaza» y «no he podido llegar al servidor»
-            // llegaban al llamante **indistinguibles**.
+            // Do not return `null` here, as in the case above: "the server rejects me" and "I could
+            // not reach the server" must not reach the caller **indistinguishable**.
             //
-            // Consecuencia real, reportada por el usuario: con el Nextcloud apagado, al abrir la
-            // app `validateSession()` daba `false` y `LoginViewModel.checkForSavedCredentialsAnd-
-            // Session()` llamaba a `clearPersistedSession()`. O sea: **te echaba a la pantalla de
-            // login y te borraba las credenciales por no tener servidor**, con todo lo pendiente
-            // de subir dentro. En una app offline-first eso es justo lo contrario de lo que toca.
+            // With Nextcloud switched off, `validateSession()` would give `false` on app start and
+            // `LoginViewModel.checkForSavedCredentialsAndSession()` would call
+            // `clearPersistedSession()`: **it threw you back to the login screen and deleted the
+            // credentials for having no server**, with everything pending upload inside. In an
+            // offline-first app that is the opposite of what is needed.
             //
-            // `DATA-45` ya intentó arreglarlo en `AuthRepositoryImpl.validateSession`, donde hay un
-            // `catch` que conserva la sesión — pero su propio comentario avisaba de que era
-            // **inalcanzable**, porque esta función se tragaba la excepción. Propagándola, ese
-            // `catch` empieza a funcionar y la distinción vuelve a existir.
+            // `AuthRepositoryImpl.validateSession` has a `catch` that keeps the session, but it was
+            // unreachable because this function swallowed the exception. By propagating it, that
+            // `catch` works and the distinction exists again.
             //
-            // Los otros dos llamantes (`loginDirect` y `createAccountFromPollResponse`) ya
-            // envuelven la llamada en su propio try/catch, así que no cambia nada para ellos.
-            logger.e(e) { "Error getting user info (no se pudo llegar al servidor)" }
+            // The other two callers (`loginDirect` and `createAccountFromPollResponse`) already wrap
+            // the call in their own try/catch, so nothing changes for them.
+            logger.e(e) { "Error getting user info (could not reach the server)" }
             throw e
         }
     }

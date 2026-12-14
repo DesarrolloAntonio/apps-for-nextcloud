@@ -19,10 +19,9 @@ struct NewsArticleDetailView: View {
         viewModel.items.first { $0.id == article.id } ?? article
     }
 
-    /// F3 (QA 2026-11-13): las listas traen el cuerpo recortado a 500 caracteres (`NewsItemDao`), y
-    /// aquí se pintaba ese recorte: el artículo acababa a media palabra («la "segur») o en el primer
-    /// enlace («Hoy, con»). El cuerpo entero lo trae `selectItem` del ViewModel compartido —lo mismo
-    /// que hace Android—; mientras llega, se enseña el de la lista.
+    /// The lists bring the body cut to 500 characters (`NewsItemDao`), and that cut used to be drawn
+    /// here: the article ended mid-word or at the first link. The full body comes from the shared
+    /// ViewModel's `selectItem`, as on Android; while it arrives, the list's body is shown.
     private var fullBody: String? {
         if let selected = viewModel.selectedItem, selected.id == article.id, let body = selected.body {
             return body
@@ -112,9 +111,9 @@ struct NewsArticleDetailView: View {
                     .padding(.horizontal, MistScheme.pad)
                 }
 
-                // Cabecera al modo del lienzo: primero de dónde viene, luego cuándo, y el titular
-                // en grande. Antes el título iba de primero en `title2` y la procedencia se
-                // resolvía con dos `Label` de icono; el feed no se decía en ninguna parte.
+                // Header in the canvas style: first where it comes from, then when, and the headline
+                // large. The title used to come first in `title2` and the source was shown with two icon
+                // `Label`s; the feed was not named anywhere.
                 VStack(alignment: .leading, spacing: 0) {
                     if let feedName = viewModel.feedTitle(forFeedId: article.feedId), !feedName.isEmpty {
                         Text(article.author.map { a in a.isEmpty ? feedName : "\(feedName) (\(a))" } ?? feedName)
@@ -144,8 +143,8 @@ struct NewsArticleDetailView: View {
                 if let body = fullBody {
                     HTMLContentView(
                         html: body,
-                        // Las dos candidatas, no sólo la que acabó de cabecera: el cuerpo puede
-                        // traer la otra.
+                        // Both candidates, not only the one that ended up in the header: the body may
+                        // carry the other.
                         featuredImageURLs: [article.mediaThumbnail, article.enclosureLink]
                             .compactMap { $0 }
                             .filter { !$0.isEmpty }
@@ -222,8 +221,8 @@ struct NewsArticleDetailView: View {
         .onChange(of: article.id) { _, _ in viewModel.selectItem(article) }
     }
 
-    // IOS-10 (marcar leído al abrir respetando el ajuste) lo hace ahora `selectItem` del ViewModel
-    // compartido, igual que en Android: antes iOS lo hacía a mano aquí y no pedía el cuerpo entero.
+    // Marking as read on open (respecting the setting) is done by the shared ViewModel's
+    // `selectItem`, as on Android; it also requests the full body.
 
     private func formatDate(_ timestamp: Int64) -> String {
         let date = Date(timeIntervalSince1970: Double(timestamp))

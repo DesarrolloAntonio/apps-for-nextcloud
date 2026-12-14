@@ -35,14 +35,14 @@ enum class PendingSyncOperationType {
     LABEL_UNASSIGN;
 
     /**
-     * Qué pasa de verdad al **descartar** esta operación, para poder decírselo al usuario.
+     * What really happens when this operation is **discarded**, so the user can be told.
      *
-     * QA-A5-03: el diálogo decía siempre «It only exists on this device, so it will be lost», y eso
-     * sólo es cierto para lo que se creó sin red. Descartar una **edición** conserva el cambio
-     * local (que se queda distinto del servidor hasta el siguiente sync) y descartar un **borrado**
-     * devuelve lo borrado.
+     * The dialog always said "It only exists on this device, so it will be lost", and that is only
+     * true for what was created offline. Discarding an **edit** keeps the local change (which stays
+     * different from the server until the next sync) and discarding a **delete** brings back what was
+     * deleted.
      */
-    val consecuenciaAlDescartar: String
+    val discardConsequence: String
         get() = when (this) {
             BOARD_CREATE, STACK_CREATE, CARD_CREATE, CARD_CLONE, LABEL_CREATE, COMMENT_CREATE ->
                 "It only exists on this device, so it will be lost."
@@ -59,13 +59,13 @@ enum class PendingSyncOperationType {
 }
 
 /**
- * Id de una operación USER_ASSIGN / USER_UNASSIGN. Lleva el usuario dentro porque `entityId` es la
- * card, y para descartarla hacen falta los dos. [assignedUserUid] lo lee con este mismo formato.
+ * Id of a USER_ASSIGN / USER_UNASSIGN operation. It carries the user inside because `entityId` is
+ * the card, and both are needed to discard it. [assignedUserUid] reads it with this same format.
  */
 fun userAssignmentOperationId(type: PendingSyncOperationType, cardId: Int, uid: String): String =
     "${type.name.lowercase()}_${cardId}_$uid"
 
-/** El usuario de una operación USER_ASSIGN / USER_UNASSIGN; null para cualquier otra. */
+/** The user of a USER_ASSIGN / USER_UNASSIGN operation; null for any other. */
 val PendingSyncOperation.assignedUserUid: String?
     get() = when (type) {
         PendingSyncOperationType.USER_ASSIGN,
@@ -75,14 +75,14 @@ val PendingSyncOperation.assignedUserUid: String?
     }
 
 /**
- * Id de una operación LABEL_ASSIGN / LABEL_UNASSIGN. Igual que las asignaciones de usuario:
- * `entityId` es la tarjeta y la etiqueta va dentro del id, porque para descartarla hacen falta las
- * dos. [pendingLabelId] lo lee con este mismo formato.
+ * Id of a LABEL_ASSIGN / LABEL_UNASSIGN operation. Same as the user assignments: `entityId` is the
+ * card and the label goes inside the id, because both are needed to discard it. [pendingLabelId]
+ * reads it with this same format.
  */
 fun cardLabelOperationId(type: PendingSyncOperationType, cardId: Int, labelId: Int): String =
     "${type.name.lowercase()}_${cardId}_$labelId"
 
-/** La etiqueta de una operación LABEL_ASSIGN / LABEL_UNASSIGN; null para cualquier otra. */
+/** The label of a LABEL_ASSIGN / LABEL_UNASSIGN operation; null for any other. */
 val PendingSyncOperation.pendingLabelId: Int?
     get() = when (type) {
         PendingSyncOperationType.LABEL_ASSIGN,

@@ -37,6 +37,6 @@ class IosPlatformActions : PlatformActions {
         return false
     }
 
-    // El desenfoque de las barras es cosa de Compose/Haze en Android; SwiftUI usa lo suyo.
+    // Bar blur is a Compose/Haze thing on Android; SwiftUI uses its own.
     override fun isBlurSupported(): Boolean = false
 }

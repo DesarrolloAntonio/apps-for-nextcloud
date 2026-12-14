@@ -7,71 +7,71 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * No prueba nada: **deja el device logueado** con la cuenta A de `e2e.properties`.
+ * It tests nothing: it **leaves the device logged in** with account A from `e2e.properties`.
  *
- * Existe porque una pasada manual de QA necesita la app ya dentro, y el único camino a la caja
- * fuerte (`EncryptedSharedPreferences`) es desde dentro del proceso. `SmokeE2ETest` inyecta pero
- * **limpia al final**, así que no sirve para esto.
+ * It exists because a manual test pass needs the app already signed in, and the only way into the
+ * secure store (`EncryptedSharedPreferences`) is from inside the app's process. `SmokeE2ETest`
+ * injects a session but **cleans up at the end**, so it is no use for this.
  *
  * ```
  * ANDROID_SERIAL=<device> ./gradlew :composeApp:connectedPlayDebugAndroidTest \
  *   -Pandroid.testInstrumentationRunnerArguments.class=…QaLoginE2ETest
  * ```
  *
- * Con `#dejaLaSesionDeB` / `#dejaLaSesionDeC` al final del `class=` se deja el device con la cuenta
- * **B** o **C** en vez de la A, que es lo que hace falta para probar el lado DESTINATARIO de los
- * shares (A11).
+ * With `#leaveSessionOfB` / `#leaveSessionOfC` at the end of `class=` the device is left with
+ * account **B** or **C** instead of A, which is what is needed to test the RECIPIENT side of the
+ * shares.
  */
 @RunWith(AndroidJUnit4::class)
 @SmallTest
 class QaLoginE2ETest {
 
     @Test
-    fun dejaLaSesionPuesta() {
+    fun leaveSessionInPlace() {
         AuthHelper.injectAuthenticatedSession()
-        assertTrue("La sesión debería quedar inyectada", AuthHelper.hasActiveSession())
+        assertTrue("The session should be injected", AuthHelper.hasActiveSession())
     }
 
     /**
-     * La cuenta **B**, destinataria de los shares (A11). La app guarda UNA sesión, así que esto
-     * **sustituye** a la A en este device: se usa en el segundo device, no en el de la campaña.
+     * Account **B**, the recipient of the shares. The app stores ONE session, so this
+     * **replaces** A on this device: use it on the second device.
      */
     @Test
-    fun dejaLaSesionDeB() {
+    fun leaveSessionOfB() {
         AuthHelper.injectAuthenticatedSession(E2ETestConfig.accountB)
-        assertTrue("La sesión de B debería quedar inyectada", AuthHelper.hasActiveSession())
+        assertTrue("B's session should be injected", AuthHelper.hasActiveSession())
     }
 
     /**
-     * La cuenta **A** con una app-password que el servidor no conoce: una sesión **revocada** sin
-     * tocar la de verdad, que usan todas las suites (QA17-01-11). Lo que la app tenga en Room se
-     * queda; al abrir un módulo el servidor contesta 401.
+     * Account **A** with an app password the server does not know: a **revoked** session without
+     * touching the real one, which every suite uses. Whatever the app has in Room stays; when a
+     * module is opened the server answers 401.
      */
     @Test
-    fun dejaLaSesionDeARevocada() {
-        AuthHelper.injectAuthenticatedSession(E2ETestConfig.accountA.copy(appPassword = "QA_revocada_inventada"))
-        assertTrue("La sesión revocada debería quedar inyectada", AuthHelper.hasActiveSession())
+    fun leaveRevokedSessionOfA() {
+        AuthHelper.injectAuthenticatedSession(E2ETestConfig.accountA.copy(appPassword = "QA_revoked_made_up"))
+        assertTrue("The revoked session should be injected", AuthHelper.hasActiveSession())
     }
 
     /**
-     * Una cuenta **inventada** contra el servidor falso de la campaña (`fake_server.py` en el puerto
-     * 18099, alcanzado con `adb reverse`). Es para los caminos de error que no se deben provocar en
-     * el NAS —p. ej. una sesión que caduca con cosas en cola (N7)—: ni el usuario ni la contraseña
-     * existen en ningún sitio.
+     * A **made-up** account against a fake server (`fake_server.py` on port 18099, reached with
+     * `adb reverse`). It is for error paths that must not be provoked on the real server, e.g. a
+     * session that expires with things in the queue: neither the user nor the password exists
+     * anywhere.
      */
     @Test
-    fun dejaLaSesionFalsa() {
+    fun leaveFakeSession() {
         AuthHelper.injectAuthenticatedSession(
-            E2ETestConfig.Account(username = "qa-falso", appPassword = "QA_falsa_inventada"),
+            E2ETestConfig.Account(username = "qa-fake", appPassword = "QA_fake_made_up"),
             serverUrl = "http://127.0.0.1:18099"
         )
-        assertTrue("La sesión falsa debería quedar inyectada", AuthHelper.hasActiveSession())
+        assertTrue("The fake session should be injected", AuthHelper.hasActiveSession())
     }
 
-    /** La cuenta **C**, el control negativo: no se le comparte nada. */
+    /** Account **C**, the negative control: nothing is shared with it. */
     @Test
-    fun dejaLaSesionDeC() {
+    fun leaveSessionOfC() {
         AuthHelper.injectAuthenticatedSession(E2ETestConfig.accountC)
-        assertTrue("La sesión de C debería quedar inyectada", AuthHelper.hasActiveSession())
+        assertTrue("C's session should be injected", AuthHelper.hasActiveSession())
     }
 }

@@ -34,7 +34,7 @@ import io.ktor.utils.io.core.String
  * One shared ImageLoader (and its HttpClient + Coil cache) per auth token.
  * Previously every AuthenticatedAsyncImage built its own loader keyed on
  * (token, url), so a screen full of attachments span up N HttpClients +
- * N caches that were never reused or closed (A10). Keyed by token only —
+ * N caches that were never reused or closed. Keyed by token only —
  * there's normally one token per session, so this is effectively one loader.
  */
 private val sharedImageLoaders = mutableMapOf<String, ImageLoader>()
@@ -52,14 +52,14 @@ fun AuthenticatedAsyncImage(
     showLoadingIndicator: Boolean = true,
     showErrorIcon: Boolean = true,
     /**
-     * Avisa cuando la imagen ya está pintada. Para quien enseña otra cosa mientras tanto (la
-     * inicial de un marcador hasta que llega su favicon) y la quita sólo si llega.
+     * Called when the image has been drawn. For callers that show something else in the meantime
+     * (a bookmark's initial until its favicon arrives) and remove it only if the image arrives.
      */
     onSuccess: (() -> Unit)? = null
 ) {
     val platformContext = LocalPlatformContext.current
     
-    // Reuse one loader per token across all attachment images (A10).
+    // Reuse one loader per token across all attachment images.
     val imageLoader = remember(authToken) {
         sharedImageLoaders.getOrPut(authToken) {
             val httpClient = HttpClient {

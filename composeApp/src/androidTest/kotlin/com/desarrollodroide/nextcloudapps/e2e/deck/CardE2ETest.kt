@@ -43,7 +43,7 @@ class CardE2ETest : BaseE2ETest() {
      * Opens the test board by tapping on its name.
      */
     private fun openTestBoard() {
-        // Esperar a la lista antes de bajar por ella: recién arrancada llega del primer sync.
+        // Wait for the list before scrolling down it: right after launch it arrives from the first sync.
         device.wait(Until.hasObject(By.textContains(TEST_BOARD_NAME)), 20_000)
         val board = findBoardScrolling(TEST_BOARD_NAME)
             ?: throw AssertionError("Could not find board: $TEST_BOARD_NAME")
@@ -52,8 +52,8 @@ class CardE2ETest : BaseE2ETest() {
     }
 
     /**
-     * Crea la(s) columna(s) propias del test por API, lanza la app, abre el tablero y deja la
-     * columna A a la vista. Todo lo que haga el test pasa dentro de ella (ver [DeckTestApi]).
+     * Creates the test's own column(s) through the API, launches the app, opens the board and brings
+     * column A into view. Everything the test does happens inside it (see [DeckTestApi]).
      */
     private fun launchIntoOwnColumn(columns: Int = 1): List<OwnColumn> {
         val own = createOwnColumns(TEST_BOARD_NAME, columns)
@@ -144,7 +144,7 @@ class CardE2ETest : BaseE2ETest() {
         stackDropdown.click()
         waitFor(1000)
 
-        // Exacto: el título de la columna también sale en la cabecera del tablero, detrás.
+        // Exact match: the column title also appears in the board header, behind.
         val stackOption = device.wait(Until.findObject(By.text(stackName)), TIMEOUT)
             ?: throw AssertionError("Could not find stack option: $stackName")
         stackOption.click()
@@ -407,7 +407,7 @@ class CardE2ETest : BaseE2ETest() {
 
     /**
      * Create a card in the own column A, move it to the own column B, verify it leaves A and
-     * shows up in B. Las dos columnas son del test: nada acaba en `stack1`/`stack2`.
+     * shows up in B. Both columns belong to the test: nothing ends up in `stack1`/`stack2`.
      */
     @Test
     fun moveCard_toAnotherStack() {
@@ -441,7 +441,7 @@ class CardE2ETest : BaseE2ETest() {
         takeScreenshot("move_card_07_stack2_visible")
         assertTrue("Card should exist in column B after move", cardInColumn(cardName, colB.title))
         assertTrue("Should not show errors", verifyNoErrors())
-        // Sin limpieza a mano: las dos columnas se borran en tearDown con lo que tengan dentro.
+        // No manual cleanup: both columns are deleted in tearDown with whatever they contain.
     }
 
     // ==================== TEST 7: COPY CARD TO ANOTHER STACK ====================

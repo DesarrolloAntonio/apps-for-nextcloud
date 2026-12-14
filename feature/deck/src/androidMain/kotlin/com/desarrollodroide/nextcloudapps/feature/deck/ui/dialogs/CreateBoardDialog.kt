@@ -55,14 +55,13 @@ fun CreateBoardDialog(
             usePlatformDefaultWidth = false
         )
     ) {
-        // El `Box` es lo que hace que el scroll de dentro sirva para algo. `imePadding` sólo añade
-        // relleno: la `Card` se seguía midiendo contra la ventana ENTERA y luego se salía por
-        // abajo, así que con el teclado abierto el selector de color se cortaba y los botones
-        // *Cancel*/*Create* desaparecían —y el `verticalScroll` de la `Column` no los alcanzaba,
-        // porque nada limitaba el alto— (medido en el emulador el 2026-09-03).
+        // The `Box` is what makes the inner scroll useful. `imePadding` only adds padding: the `Card`
+        // was still measured against the WHOLE window and then overflowed at the bottom, so with the
+        // keyboard open the color picker was cut off and the *Cancel*/*Create* buttons disappeared (the
+        // `Column`'s `verticalScroll` could not reach them because nothing limited the height).
         //
-        // Con el `Box` ocupando la ventana MENOS el teclado, la `Card` no puede pasar de ahí y el
-        // scroll de dentro llega al final.
+        // With the `Box` taking the window MINUS the keyboard, the `Card` cannot grow past that and the
+        // inner scroll reaches the end.
         Box(
             modifier = Modifier
                 .fillMaxSize()

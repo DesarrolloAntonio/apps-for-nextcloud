@@ -23,8 +23,7 @@ import kotlin.test.assertTrue
 import com.desarrollodroide.nextcloudapps.model.notes.NoteConflictResolution
 
 /**
- * Regression suite for the Notes ETag/conflict fixes (C5/C6/C7) plus the cache-clear coupling
- * (N3). First tests of the Notes module (A25).
+ * Regression suite for the Notes ETag and conflict handling, plus the cache-clear coupling.
  */
 class NotesRepositoryImplTest {
 
@@ -59,7 +58,7 @@ class NotesRepositoryImplTest {
         )
     }
 
-    // ==================== getNotes — ETag handling (C5 / C7) ====================
+    // ==================== getNotes — ETag handling ====================
 
     @Test
     fun getNotes_fullQuery_capturesAndReusesPerAccountEtag() = runTest {
@@ -78,7 +77,7 @@ class NotesRepositoryImplTest {
 
     @Test
     fun getNotes_categoryQuery_neverSendsConditionalEtag() = runTest {
-        // C5: the cached ETag belongs to the FULL query; sending it on a
+        // The cached ETag belongs to the FULL query; sending it on a
         // category request produced a spurious 304 that returned ALL notes.
         fakeApi.etagToReturn = "etag-1"
         fakeApi.notesToReturn = listOf(dto(id = 1, category = "work"))
@@ -107,7 +106,7 @@ class NotesRepositoryImplTest {
 
     @Test
     fun getNotes_etagIsIsolatedPerAccount() = runTest {
-        // C7: account A's ETag must never be sent as account B's If-None-Match.
+        // Account A's ETag must never be sent as account B's If-None-Match.
         fakeApi.etagToReturn = "etag-alice"
         fakeApi.notesToReturn = listOf(dto(id = 1))
 
@@ -167,7 +166,7 @@ class NotesRepositoryImplTest {
         assertTrue(result.isFailure)
     }
 
-    // ==================== updateNote — If-Match / conflicts (C6) ====================
+    // ==================== updateNote — If-Match / conflicts ====================
 
     @Test
     fun updateNote_sendsIfMatchFromCachedEtag() = runTest {
@@ -230,29 +229,28 @@ class NotesRepositoryImplTest {
     }
 
     @Test
-    fun `un 412 sobre una nota de solo lectura NO se cuenta como guardada`() = runTest {
-        // QA-A13-09. El servidor de Notes contesta **412** —no 403— a un PUT sobre una nota
-        // compartida en sólo lectura (medido con la cuenta B como destinataria). `stashConflict` ya
-        // revertía la fila y la marcaba readonly, pero esto seguía devolviendo ÉXITO: el editor se
-        // cerraba y el usuario leía «Note updated» encima de una edición que el servidor había
-        // rechazado y que ya no existía ni en local.
+    fun `a 412 on a read-only note is NOT counted as saved`() = runTest {
+        // The Notes server answers **412** —not 403— to a PUT on a note shared read-only. `stashConflict`
+        // already reverted the row and marked it readonly, but this still returned SUCCESS: the editor
+        // closed and the user read "Note updated" over an edit that the server had rejected and that no
+        // longer existed even locally. (Measured with a second account as the recipient.)
         fakeDao.stored.add(entity(id = 5, accountId = accountAId, etag = "old"))
         fakeApi.throwOnUpdate = HttpException(412, "Precondition Failed")
         fakeApi.notesToReturn = listOf(dto(id = 5, etag = "remote-etag", readonly = true))
 
         val result = repository.updateNote(accountA, noteId = 5, content = "edited")
 
-        assertTrue(result.isFailure, "no se puede decir «guardada» de algo que el servidor rechazó")
+        assertTrue(result.isFailure, "it cannot be said \"saved\" about something the server rejected")
         val stored = fakeDao.stored.single { it.id == 5 }
         assertTrue(stored.readonly)
-        assertEquals(NotesSyncStatus.SYNCED, stored.syncStatus, "no queda nada en cola")
-        assertEquals("content 5", stored.content, "gana el servidor")
+        assertEquals(NotesSyncStatus.SYNCED, stored.syncStatus, "nothing is left in the queue")
+        assertEquals("content 5", stored.content, "the server wins")
     }
 
     @Test
-    fun `un 412 de conflicto DE VERDAD sigue siendo un guardado correcto`() = runTest {
-        // La pareja negativa: el 412 normal —la nota cambió en otro sitio— no puede empezar a
-        // fallar, porque la edición local se conserva y se resuelve desde la bandeja de conflictos.
+    fun `a 412 from a REAL conflict is still a successful save`() = runTest {
+        // The negative pair: the normal 412 —the note changed elsewhere— cannot start failing, because
+        // the local edit is kept and resolved from the conflict tray.
         fakeDao.stored.add(entity(id = 5, accountId = accountAId, etag = "stale"))
         fakeApi.throwOnUpdate = HttpException(412, "Precondition Failed")
         fakeApi.notesToReturn = listOf(dto(id = 5, etag = "remote-etag", readonly = false))
@@ -264,102 +262,101 @@ class NotesRepositoryImplTest {
     }
 
     @Test
-    fun `un 412 porque otro la marco favorita no se traga el cambio de categoria`() = runTest {
-        // QA17-07b-01, camino en línea. El etag de la fila se quedó viejo porque alguien marcó la
-        // nota favorita desde la web. El PUT de la categoría se lleva un 412, el contenido del
-        // servidor es igual que el nuestro, y eso bastaba para dar la fila por subida: la categoría
-        // nunca llegaba y el siguiente refresco la devolvía a la vieja.
-        fakeDao.stored.add(entity(id = 5, accountId = accountAId, etag = "viejo"))
-        fakeApi.notesToReturn = listOf(dto(id = 5, etag = "fresco").copy(favorite = true))
-        fakeApi.etagVigente = "fresco"
+    fun `a 412 because someone else marked it favorite does not swallow the category change`() = runTest {
+        // Online path. The row's etag went stale because someone marked the note favorite from the web.
+        // The category PUT gets a 412, the server content equals ours, and that was enough to count the
+        // row as uploaded: the category never arrived and the next refresh brought back the old one.
+        fakeDao.stored.add(entity(id = 5, accountId = accountAId, etag = "old"))
+        fakeApi.notesToReturn = listOf(dto(id = 5, etag = "fresh").copy(favorite = true))
+        fakeApi.currentEtagOnServer = "fresh"
 
-        val result = repository.updateNote(accountA, noteId = 5, category = "QA_Nueva")
+        val result = repository.updateNote(accountA, noteId = 5, category = "QA_New")
 
         assertTrue(result.isSuccess)
-        val servidor = fakeApi.notesToReturn.single()
-        assertEquals("QA_Nueva", servidor.category, "la categoría tiene que llegar al servidor")
-        assertEquals(true, servidor.favorite, "y lo que marcó el otro se queda")
-        val fila = fakeDao.stored.single { it.id == 5 }
-        assertEquals(NotesSyncStatus.SYNCED, fila.syncStatus)
-        assertEquals("QA_Nueva", fila.category)
-        assertEquals(true, fila.favorite, "la fila adopta lo que devolvió el servidor")
+        val server = fakeApi.notesToReturn.single()
+        assertEquals("QA_New", server.category, "the category has to reach the server")
+        assertEquals(true, server.favorite, "and what the other person marked stays")
+        val row = fakeDao.stored.single { it.id == 5 }
+        assertEquals(NotesSyncStatus.SYNCED, row.syncStatus)
+        assertEquals("QA_New", row.category)
+        assertEquals(true, row.favorite, "the row adopts what the server returned")
     }
 
     @Test
-    fun `un 412 de nuestra propia escritura no reenvia nada`() = runTest {
-        // La pareja de la anterior: si el servidor YA tiene lo que mandábamos (dos guardados
-        // solapados de la misma nota), no hay nada que reenviar. Sin esto, «reenviar» pasaría igual
-        // con un código que repitiese el PUT tras cualquier 412.
-        fakeDao.stored.add(entity(id = 5, accountId = accountAId, etag = "viejo"))
-        fakeApi.notesToReturn = listOf(dto(id = 5, category = "QA_Nueva", etag = "fresco"))
-        fakeApi.etagVigente = "fresco"
+    fun `a 412 from our own write resends nothing`() = runTest {
+        // The pair of the previous one: if the server ALREADY has what we sent (two overlapping saves of
+        // the same note), there is nothing to resend. Without this, "resend" would pass just the same
+        // with code that repeated the PUT after any 412.
+        fakeDao.stored.add(entity(id = 5, accountId = accountAId, etag = "old"))
+        fakeApi.notesToReturn = listOf(dto(id = 5, category = "QA_New", etag = "fresh"))
+        fakeApi.currentEtagOnServer = "fresh"
 
-        repository.updateNote(accountA, noteId = 5, category = "QA_Nueva")
+        repository.updateNote(accountA, noteId = 5, category = "QA_New")
 
-        assertEquals(1, fakeApi.updateCalls.size, "sólo el PUT que se llevó el 412")
+        assertEquals(1, fakeApi.updateCalls.size, "only the PUT that got the 412")
         assertEquals(NotesSyncStatus.SYNCED, fakeDao.stored.single { it.id == 5 }.syncStatus)
     }
 
     @Test
-    fun `una edicion encolada sin red sube con la siguiente aunque sea de otro campo`() = runTest {
-        // QA17-07b-02 (P0). Se escribió texto sin red y la cola no lo había subido aún. Al volver la
-        // red el usuario marcó la nota favorita: el PUT llevaba sólo `favorite`, salía bien y la fila
-        // se daba por subida, así que el siguiente refresco pisaba el texto con el del servidor.
+    fun `an edit queued offline uploads with the next one even if it is another field`() = runTest {
+        // Text was written offline and the queue had not uploaded it yet. When the network came back the
+        // user marked the note favorite: the PUT carried only `favorite`, went through and the row was
+        // counted as uploaded, so the next refresh overwrote the text with the server's.
         fakeDao.stored.add(
             entity(id = 5, accountId = accountAId, etag = "e5", syncStatus = NotesSyncStatus.PENDING_UPDATE)
-                .copy(content = "texto escrito sin red", pendingFields = "content")
+                .copy(content = "text written offline", pendingFields = "content")
         )
         fakeApi.notesToReturn = listOf(dto(id = 5, etag = "e5"))
-        fakeApi.etagVigente = "e5"
+        fakeApi.currentEtagOnServer = "e5"
 
         repository.updateNote(accountA, noteId = 5, favorite = true)
 
-        val servidor = fakeApi.notesToReturn.single()
-        assertEquals("texto escrito sin red", servidor.content, "el texto de antes tiene que subir")
-        assertEquals(true, servidor.favorite)
+        val server = fakeApi.notesToReturn.single()
+        assertEquals("text written offline", server.content, "the earlier text has to upload")
+        assertEquals(true, server.favorite)
         assertEquals(NotesSyncStatus.SYNCED, fakeDao.stored.single { it.id == 5 }.syncStatus)
     }
 
     @Test
-    fun `sin nada pendiente - marcar favorita manda solo la favorita`() = runTest {
-        // La pareja: el arreglo no puede convertir cada PUT en la fila entera, que es justo lo que
-        // pisaba lo que otro hubiera cambiado en la web (la familia de QA17-07-01/02).
+    fun `with nothing pending - marking favorite sends only the favorite`() = runTest {
+        // The pair: the fix cannot turn every PUT into the whole row, which is exactly what overwrote
+        // what someone else had changed on the web.
         fakeDao.stored.add(entity(id = 5, accountId = accountAId, etag = "e5"))
         fakeApi.notesToReturn = listOf(dto(id = 5, etag = "e5"))
-        fakeApi.etagVigente = "e5"
+        fakeApi.currentEtagOnServer = "e5"
 
         repository.updateNote(accountA, noteId = 5, favorite = true)
 
         val put = fakeApi.updateCalls.single()
         assertEquals(true, put.favorite)
-        assertNull(put.content, "el texto no se ha tocado: no se manda")
+        assertNull(put.content, "the text was not touched: it is not sent")
         assertNull(put.category)
         assertNull(put.title)
     }
 
     @Test
-    fun `un 401 al guardar NO marca la nota de solo lectura - la deja en cola`() = runTest {
-        // QA17-07b-10, medido contra el servidor falso: con la sesión revocada, guardar una nota
-        // propia la marcaba de SÓLO LECTURA —para siempre: el listado no puede desmarcarla— y tiraba
-        // lo escrito. Un 401 es la sesión, no la nota. La pareja es el test del 403 de abajo.
+    fun `a 401 on save does NOT mark the note read-only - it leaves it queued`() = runTest {
+        // With the session revoked, saving one's own note marked it READ-ONLY —forever: the list cannot
+        // unmark it— and threw away what was written. A 401 is the session, not the note. The pair is
+        // the 403 test below.
         fakeDao.stored.add(entity(id = 5, accountId = accountAId, etag = "old"))
         fakeApi.throwOnUpdate = HttpException(401, "Unauthorized")
 
-        val result = repository.updateNote(accountA, noteId = 5, content = "lo que escribo")
+        val result = repository.updateNote(accountA, noteId = 5, content = "what I write")
 
         assertTrue(result.isSuccess)
-        val fila = fakeDao.stored.single { it.id == 5 }
-        assertTrue(!fila.readonly, "la nota es del usuario: no puede quedar de sólo lectura")
-        assertEquals("lo que escribo", fila.content, "lo escrito se queda")
-        assertEquals(NotesSyncStatus.PENDING_UPDATE, fila.syncStatus, "y sube al volver a entrar")
+        val row = fakeDao.stored.single { it.id == 5 }
+        assertTrue(!row.readonly, "the note is the user's: it cannot end up read-only")
+        assertEquals("what I write", row.content, "what was written stays")
+        assertEquals(NotesSyncStatus.PENDING_UPDATE, row.syncStatus, "and it uploads on the next entry")
     }
 
     @Test
-    fun `un 403 al guardar la nota NO se encola - la marca de solo lectura`() = runTest {
-        // QA-A13-09, encontrado con la cuenta B como destinataria de un share de sólo lectura.
-        // Antes esto caía en la rama de «no hemos podido llegar al servidor»: devolvía ÉXITO, el
-        // editor se cerraba, el usuario leía «Note updated» y la fila se quedaba PENDING_UPDATE
-        // reintentándose contra un servidor que siempre iba a decir que no.
+    fun `a 403 on save is NOT queued - it marks the note read-only`() = runTest {
+        // Found with a second account as the recipient of a read-only share. This used to fall into the
+        // "we could not reach the server" branch: it returned SUCCESS, the editor closed, the user read
+        // "Note updated" and the row stayed PENDING_UPDATE, retried against a server that would always
+        // say no.
         fakeDao.stored.add(entity(id = 5, accountId = accountAId, etag = "old"))
         fakeApi.throwOnUpdate = HttpException(403, "Forbidden")
 
@@ -367,15 +364,15 @@ class NotesRepositoryImplTest {
 
         assertTrue(result.isFailure)
         val stored = fakeDao.stored.single { it.id == 5 }
-        assertEquals(NotesSyncStatus.SYNCED, stored.syncStatus, "no queda nada en cola")
-        assertEquals("content 5", stored.content, "la edición rechazada no se queda en local")
-        assertTrue(stored.readonly, "y la pantalla ya puede dejar de ofrecer Editar")
+        assertEquals(NotesSyncStatus.SYNCED, stored.syncStatus, "nothing is left in the queue")
+        assertEquals("content 5", stored.content, "the rejected edit does not stay locally")
+        assertTrue(stored.readonly, "and the screen can stop offering Edit")
     }
 
     @Test
-    fun `pero un fallo de red SIGUE encolando la edición`() = runTest {
-        // La pareja negativa: si cualquier fallo revirtiera, se llevaría por delante la cola
-        // offline, que es media app. Sólo el rechazo del servidor (401/403) revierte.
+    fun `but a network failure STILL queues the edit`() = runTest {
+        // The negative pair: if any failure reverted, it would take the offline queue with it, which is
+        // half the app. Only the server's rejection (401/403) reverts.
         fakeDao.stored.add(entity(id = 5, accountId = accountAId, etag = "old"))
         fakeApi.throwOnUpdate = RuntimeException("Unable to resolve host")
 
@@ -385,7 +382,7 @@ class NotesRepositoryImplTest {
         val stored = fakeDao.stored.single { it.id == 5 }
         assertEquals(NotesSyncStatus.PENDING_UPDATE, stored.syncStatus)
         assertEquals("edited", stored.content)
-        assertTrue(!stored.readonly, "un fallo de red no dice nada sobre los permisos")
+        assertTrue(!stored.readonly, "a network failure says nothing about permissions")
     }
 
     @Test
@@ -399,7 +396,7 @@ class NotesRepositoryImplTest {
         assertEquals("updated-etag", cached.etag)
     }
 
-    // ==================== clearLocalCache (N3) ====================
+    // ==================== clearLocalCache ====================
 
     @Test
     fun clearLocalCache_clearsDbAndConditionalEtags() = runTest {
@@ -411,7 +408,7 @@ class NotesRepositoryImplTest {
 
         assertTrue(fakeDao.stored.isEmpty())
         // The next full fetch must NOT be conditional: a surviving ETag would
-        // 304 against an empty cache and show an empty list (N3).
+        // 304 against an empty cache and show an empty list.
         repository.getNotes(accountA)
         assertNull(fakeApi.getNotesCalls[1].ifNoneMatch)
     }
@@ -445,7 +442,7 @@ class NotesRepositoryImplTest {
         assertTrue(fakeDao.stored.none { it.id == 7 })
     }
 
-    // ==================== Offline-first writes (F2) ====================
+    // ==================== Offline-first writes ====================
 
     @Test
     fun createNote_offline_keepsOptimisticPendingCreate() = runTest {
@@ -473,8 +470,8 @@ class NotesRepositoryImplTest {
     }
 
     @Test
-    fun `un 401 al borrar la nota deja el borrado en cola`() = runTest {
-        // QA17-07b-10: con la sesión revocada, el borrado espera; no se deshace como un rechazo.
+    fun `a 401 when deleting the note leaves the delete queued`() = runTest {
+        // With the session revoked, the delete waits; it is not undone like a rejection.
         fakeDao.stored.add(entity(id = 5, accountId = accountAId, etag = "e"))
         fakeApi.throwOnDelete = HttpException(401, "Unauthorized")
 
@@ -485,19 +482,19 @@ class NotesRepositoryImplTest {
     }
 
     @Test
-    fun `un 403 al borrar la nota la devuelve a la lista y lo cuenta`() = runTest {
-        // QA17-08-02 (`ABS-34`), medido en el device el 2026-09-20: la nota que otro comparte en sólo
-        // lectura desaparecía de la lista y se quedaba PENDING_DELETE para siempre, sin decir nada,
-        // mientras en el servidor seguía. La guarda de QA-A2-06 no salta porque la LISTA de la API
-        // dice `readonly=false` (quirk del servidor): hace falta la red de seguridad del 403.
+    fun `a 403 when deleting the note returns it to the list and reports it`() = runTest {
+        // A note that someone else shares read-only disappeared from the list and stayed PENDING_DELETE
+        // forever, saying nothing, while it was still on the server. (Seen on a device.) The guard for
+        // read-only notes does not fire because the API LIST says `readonly=false` (a server quirk): the
+        // 403 safety net is needed.
         fakeDao.stored.add(entity(id = 7, accountId = accountAId, etag = "e7"))
         fakeApi.throwOnDelete = HttpException(403, "Forbidden")
 
         val result = repository.deleteNote(accountA, noteId = 7)
 
-        assertTrue(result.isFailure, "el usuario tiene que enterarse de que no se ha borrado")
+        assertTrue(result.isFailure, "the user has to be told it was not deleted")
         val stored = fakeDao.stored.single { it.id == 7 }
-        assertEquals(NotesSyncStatus.SYNCED, stored.syncStatus, "y la nota vuelve a verse: sigue existiendo")
+        assertEquals(NotesSyncStatus.SYNCED, stored.syncStatus, "and the note is visible again: it still exists")
     }
 
     @Test
@@ -541,58 +538,57 @@ class NotesRepositoryImplTest {
     }
 
     @Test
-    fun `borrar una nota de solo lectura no la esconde ni deja un pendiente zombi`() = runTest {
-        // QA-A2-06. El borrado es optimista: la fila pasa a PENDING_DELETE y la lista la esconde al
-        // instante. Sobre una nota compartida sin permiso de escritura el servidor contesta 403, así
-        // que la nota desaparecía de la app con un «Note deleted» mientras seguía viva en el
-        // servidor, y la fila se quedaba PENDING_DELETE para siempre inflando el badge de sync
-        // (medido en el emulador el 2026-09-12).
+    fun `deleting a read-only note neither hides it nor leaves a zombie pending`() = runTest {
+        // The delete is optimistic: the row goes to PENDING_DELETE and the list hides it at once. On a
+        // note shared without write permission the server answers 403, so the note disappeared from the
+        // app with a "Note deleted" while still alive on the server, and the row stayed PENDING_DELETE
+        // forever, inflating the sync badge. (Seen on the emulator.)
         fakeDao.stored.add(entity(id = 9, accountId = accountAId).copy(readonly = true))
 
         val result = repository.deleteNote(accountA, noteId = 9)
 
-        assertTrue(result.isFailure, "hay que decirlo, no encolarlo")
-        val fila = fakeDao.stored.single { it.id == 9 }
-        assertEquals(NotesSyncStatus.SYNCED, fila.syncStatus, "la fila no puede quedar en PENDING_DELETE")
-        assertTrue(fakeApi.deletedIds.isEmpty(), "ni siquiera se intenta contra el servidor")
+        assertTrue(result.isFailure, "it has to be reported, not queued")
+        val row = fakeDao.stored.single { it.id == 9 }
+        assertEquals(NotesSyncStatus.SYNCED, row.syncStatus, "the row cannot stay in PENDING_DELETE")
+        assertTrue(fakeApi.deletedIds.isEmpty(), "it is not even tried against the server")
     }
 
     @Test
-    fun `borrar una nota normal sigue escondiendola y encolando el borrado`() = runTest {
-        // La pareja negativa: sin esto, «no se esconde» pasaría igual con un código que dejase de
-        // borrar nada nunca.
+    fun `deleting a normal note still hides it and queues the delete`() = runTest {
+        // The negative pair: without this, "it is not hidden" would pass just the same with code that
+        // never deleted anything.
         fakeDao.stored.add(entity(id = 9, accountId = accountAId))
 
         val result = repository.deleteNote(accountA, noteId = 9)
 
         assertTrue(result.isSuccess)
-        assertTrue(fakeDao.stored.none { it.id == 9 }, "el servidor confirmó: la fila se va")
+        assertTrue(fakeDao.stored.none { it.id == 9 }, "the server confirmed: the row goes away")
         assertEquals(listOf(9), fakeApi.deletedIds)
     }
 
     @Test
-    fun `tras crear una nota - el siguiente pull NO va condicionado`() = runTest {
-        // QA-A11-01. El ETag de la lista es un hash del contenido, así que vuelve a un valor
-        // anterior cuando el servidor vuelve a un estado anterior (medido contra el NAS: crear una
-        // nota lo cambia y borrarla lo devuelve al de antes). Si la app cambia la lista por su
-        // cuenta y sigue mandando el ETag viejo, la carga siguiente se lleva un 304 y **no poda**:
-        // una nota borrada desde otro dispositivo se quedaba a la vista hasta reiniciar la app.
+    fun `after creating a note - the next pull is NOT conditional`() = runTest {
+        // The list ETag is a hash of the content, so it goes back to an earlier value when the server
+        // goes back to an earlier state (measured: creating a note changes it and deleting it brings it
+        // back to the previous one). If the app changes the list by itself and keeps sending the old
+        // ETag, the next load gets a 304 and **does not prune**: a note deleted from another device
+        // stayed visible until the app was restarted.
         fakeApi.etagToReturn = "etag-1"
         repository.getNotes(accountA)
 
-        repository.createNote(accountA, title = "Nueva", content = "x", category = "", favorite = false)
+        repository.createNote(accountA, title = "New", content = "x", category = "", favorite = false)
         repository.getNotes(accountA)
 
         assertNull(
             fakeApi.getNotesCalls.last().ifNoneMatch,
-            "tras crear, la lista se pide entera"
+            "after creating, the list is requested in full"
         )
     }
 
     @Test
-    fun `sin tocar nada - el pull sí va condicionado`() = runTest {
-        // La pareja negativa: la petición condicional es lo que ahorra la descarga entera, y no se
-        // puede perder por el camino.
+    fun `with nothing touched - the pull IS conditional`() = runTest {
+        // The negative pair: the conditional request is what saves the whole download, and it cannot
+        // be lost along the way.
         fakeApi.etagToReturn = "etag-1"
         repository.getNotes(accountA)
 
@@ -616,12 +612,12 @@ class NotesRepositoryImplTest {
 
     // ==================== Fixtures ====================
 
-    // ==================== DATA-8: poda de notas borradas en el servidor ====================
+    // ==================== Pruning of notes deleted on the server ====================
 
     @Test
     fun getNotes_prunesSyncedNotesTheServerNoLongerReturns() = runTest {
-        // Antes Notes no podaba NUNCA: una nota borrada desde la web o desde otro dispositivo
-        // seguía en la lista, en la búsqueda y en los contadores de categoría hasta el logout.
+        // Before, Notes was NEVER pruned: a note deleted from the web or from another device stayed in
+        // the list, in search and in the category counters until logout.
         fakeDao.stored += entity(id = 1, accountId = accountAId)
         fakeDao.stored += entity(id = 2, accountId = accountAId)
         fakeApi.notesToReturn = listOf(dto(id = 1))
@@ -642,14 +638,14 @@ class NotesRepositoryImplTest {
 
         assertTrue(
             fakeDao.stored.any { it.id == 2 },
-            "se podó una nota con cambios locales sin subir"
+            "a note with unuploaded local changes was pruned"
         )
     }
 
     @Test
     fun getNotes_categoryQueryPrunesNothing() = runTest {
-        // Una respuesta filtrada por categoría no dice nada de las notas de las demás: usarla
-        // para podar borraría casi toda la caché.
+        // A response filtered by category says nothing about the other notes: using it to prune would
+        // delete almost the whole cache.
         fakeDao.stored += entity(id = 1, accountId = accountAId)
         fakeDao.stored += entity(id = 2, accountId = accountAId)
         fakeApi.notesToReturn = listOf(dto(id = 1, category = "work"))
@@ -658,16 +654,16 @@ class NotesRepositoryImplTest {
 
         assertEquals(
             2, fakeDao.stored.count { it.accountId == accountAId },
-            "una consulta por categoría podó la caché entera"
+            "a query by category pruned the whole cache"
         )
     }
 
-    // ==================== F14: un PUT en vuelo no se corta ====================
+    // ==================== An in-flight PUT is not cut ====================
 
     @Test
     fun updateNote_cancelledWhileThePutIsInFlight_stillMarksTheNoteSynced() = runTest {
-        // QA 2026-11-13: el autoguardado se cancela al pulsar «guardar»; con el PUT a medias la nota
-        // se quedaba PENDING_UPDATE y nadie la volvía a subir.
+        // Autosave is cancelled when "save" is pressed; with the PUT half done the note stayed
+        // PENDING_UPDATE and nobody uploaded it again.
         fakeDao.upsertNote(entity(id = 9, accountId = accountAId, etag = "e9"))
         fakeApi.updateGate = kotlinx.coroutines.CompletableDeferred()
 
@@ -681,41 +677,41 @@ class NotesRepositoryImplTest {
         assertEquals(NotesSyncStatus.SYNCED, fakeDao.stored.single { it.id == 9 }.syncStatus)
     }
 
-    // ==================== F2: conflicto sobre una nota borrada en el servidor ====================
-    // QA 2026-11-13: la nota en conflicto se borró en la web; las tres opciones de la bandeja
-    // pedían la versión remota, el 404 las tumbaba y el aviso no se iba nunca (Android e iOS).
+    // ==================== Conflict on a note deleted on the server ====================
+    // The conflicted note was deleted on the web; the three options of the tray requested the remote
+    // version, the 404 took them all down and the notice never went away (Android and iOS).
 
-    private suspend fun conflictoSobreNotaBorrada() {
+    private suspend fun conflictOnDeletedNote() {
         fakeDao.upsertNote(entity(id = 7, accountId = accountAId, title = "QA_Borrada", syncStatus = NotesSyncStatus.CONFLICT))
-        fakeApi.notesToReturn = emptyList() // el servidor ya no la tiene
+        fakeApi.notesToReturn = emptyList() // the server no longer has it
     }
 
     @Test
     fun resolveConflict_keepRemote_onServerDeletedNote_dropsLocalCopy() = runTest {
-        conflictoSobreNotaBorrada()
+        conflictOnDeletedNote()
 
         val result = repository.resolveConflict(accountA, 7, NoteConflictResolution.KEEP_REMOTE)
 
-        assertTrue(result.isSuccess, "quedarse con la del servidor es quedarse sin nota, no un error")
+        assertTrue(result.isSuccess, "keeping the server's is keeping no note, not an error")
         assertTrue(fakeDao.stored.none { it.id == 7 })
         assertTrue(fakeApi.createdTitles.isEmpty())
     }
 
     @Test
     fun resolveConflict_keepLocal_onServerDeletedNote_recreatesIt() = runTest {
-        conflictoSobreNotaBorrada()
+        conflictOnDeletedNote()
 
         val result = repository.resolveConflict(accountA, 7, NoteConflictResolution.KEEP_LOCAL)
 
         assertTrue(result.isSuccess)
         assertEquals(listOf("QA_Borrada"), fakeApi.createdTitles)
-        assertTrue(fakeDao.stored.none { it.id == 7 }, "la fila vieja no puede quedarse en CONFLICT")
+        assertTrue(fakeDao.stored.none { it.id == 7 }, "the old row cannot stay in CONFLICT")
         assertEquals(NotesSyncStatus.SYNCED, fakeDao.stored.single { it.id == 100 }.syncStatus)
     }
 
     @Test
     fun resolveConflict_keepLocal_onLiveNote_doesNotRecreate() = runTest {
-        // La pareja negativa: con la nota viva en el servidor no se crea ninguna nueva.
+        // The negative pair: with the note alive on the server, no new one is created.
         fakeDao.upsertNote(entity(id = 7, accountId = accountAId, title = "QA_Viva", syncStatus = NotesSyncStatus.CONFLICT))
         fakeApi.notesToReturn = listOf(dto(id = 7))
 
@@ -789,18 +785,18 @@ internal class FakeNotesApi : NotesApi {
     var throwOnUpdate: Exception? = null
     var throwOnCreate: Exception? = null
     var throwOnDelete: Exception? = null
-    /** Si se pone, el PUT se queda en vuelo hasta completarla (F14). */
+    /** If set, the PUT stays in flight until it is completed. */
     var updateGate: kotlinx.coroutines.CompletableDeferred<Unit>? = null
 
     /**
-     * QA17-07b: con esto puesto el fake se porta como el servidor de Notes con los PUT: un `If-Match`
-     * distinto del etag vigente es un 412, y uno bueno aplica SÓLO los campos que llegan (el PUT de
-     * Notes es parcial) sobre la nota de [notesToReturn] y le cambia el etag.
+     * With this set the fake behaves like the Notes server with PUTs: an `If-Match` different from
+     * the current etag is a 412, and a good one applies ONLY the fields that arrive (the Notes PUT is
+     * partial) on top of the note in [notesToReturn] and changes its etag.
      */
-    var etagVigente: String? = null
+    var currentEtagOnServer: String? = null
 
     val getNotesCalls = mutableListOf<GetNotesCall>()
-    /** Títulos POSTeados, para poder afirmar que NO se creó nada. */
+    /** Titles POSTed, to be able to assert that NOTHING was created. */
     val createdTitles = mutableListOf<String>()
     val updateCalls = mutableListOf<UpdateNoteCall>()
     val deletedIds = mutableListOf<Int>()
@@ -820,7 +816,7 @@ internal class FakeNotesApi : NotesApi {
     }
 
     override suspend fun getNote(id: Int, exclude: String): NoteDTO =
-        // Como el servidor: una nota que no está es un 404, no una excepción cualquiera.
+        // Like the server: a note that is not there is a 404, not just any exception.
         notesToReturn.firstOrNull { it.id == id } ?: throw HttpException(404, "Not Found")
 
     override suspend fun createNote(
@@ -852,19 +848,19 @@ internal class FakeNotesApi : NotesApi {
         updateCalls.add(UpdateNoteCall(id, ifMatch, content, title, category, favorite))
         throwOnUpdate?.let { throw it }
         updateGate?.let { it.await() }
-        etagVigente?.let { vigente ->
-            if (ifMatch != null && ifMatch != vigente) throw HttpException(412, "Precondition Failed")
+        currentEtagOnServer?.let { currentEtag ->
+            if (ifMatch != null && ifMatch != currentEtag) throw HttpException(412, "Precondition Failed")
             val actual = notesToReturn.first { it.id == id }
-            val nueva = actual.copy(
+            val updated = actual.copy(
                 title = title ?: actual.title,
                 content = content ?: actual.content,
                 category = category ?: actual.category,
                 favorite = favorite ?: actual.favorite,
-                etag = "$vigente+"
+                etag = "$currentEtag+"
             )
-            notesToReturn = notesToReturn.map { if (it.id == id) nueva else it }
-            etagVigente = nueva.etag
-            return nueva
+            notesToReturn = notesToReturn.map { if (it.id == id) updated else it }
+            currentEtagOnServer = updated.etag
+            return updated
         }
         return NoteDTO(
             id = id,
@@ -891,7 +887,7 @@ internal class FakeNoteDao : NoteDao {
 
     val stored = mutableListOf<NoteEntity>()
 
-    /** DATA-8: poda de notas que ya no están en el servidor. */
+    /** Pruning of notes that are no longer on the server. */
     override suspend fun getSyncedNoteIds(accountId: String): List<Int> =
         stored.filter { it.accountId == accountId && it.syncStatus == NotesSyncStatus.SYNCED }
             .map { it.id }
@@ -931,7 +927,7 @@ internal class FakeNoteDao : NoteDao {
         stored.clear()
     }
 
-    // ── Offline-first (F2) ──
+    // ── Offline-first ──
 
     override fun observeVisibleNotes(accountId: String): Flow<List<NoteEntity>> =
         flowOf(stored.filter { it.accountId == accountId && it.syncStatus != NotesSyncStatus.PENDING_DELETE })

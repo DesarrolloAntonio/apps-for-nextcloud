@@ -60,7 +60,7 @@ val nextcloudDomainModule = module {
         )
     }
 
-    // La extensión de compartir de iOS: ver usecase/share/ShareExtensionContract.kt.
+    // The iOS share extension: see usecase/share/ShareExtensionContract.kt.
     factory {
         ExportShareDestinationsUseCase(
             authRepository = get(),

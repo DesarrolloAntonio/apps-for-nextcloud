@@ -39,11 +39,11 @@ import com.desarrollodroide.nextcloudapps.data.database.entities.StackEntity
         AttachmentEntity::class,
         PendingCloneOpEntity::class
     ],
-    // 2: `CardEntity.referenceData` — el enlace que el servidor resuelve para las tarjetas cuyo
-    // título es una URL. Ya tiene su migración de verdad: `DECK_MIGRATION_1_2` en
-    // `DeckDatabaseFactory`, donde está también la política (cada bump, su `Migration`).
-    // 4: `CardEntity.pendingFields` — qué campos se editaron sin red (QA17-07-01), para no pisar
-    // al drenar lo que haya cambiado en el servidor. Migración: `DECK_MIGRATION_3_4`.
+    // 2: `CardEntity.referenceData` — the link the server resolves for cards whose title is a URL.
+    // Migration: `DECK_MIGRATION_1_2` in `DeckDatabaseFactory`, which also holds the policy (every
+    // version bump comes with its `Migration`).
+    // 4: `CardEntity.pendingFields` — which fields were edited offline, so the drain does not overwrite
+    // what changed on the server. Migration: `DECK_MIGRATION_3_4`.
     version = 4,
     exportSchema = true
 )

@@ -1,16 +1,17 @@
 package com.desarrollodroide.nextcloudapps.feature.ui.components.share
 
 /**
- * Lo que llega en un `ACTION_SEND` de texto, ya separado.
+ * What arrives in a text `ACTION_SEND`, already split.
  *
- * Cada app lo manda a su manera: Chrome pone la URL sola en `EXTRA_TEXT` y el título de la página
- * en `EXTRA_SUBJECT`; otras mandan «Título https://…» o «Mira esto: https://…» todo en el texto; y
- * al compartir un texto seleccionado no hay URL ninguna.
+ * Each app sends it its own way: Chrome puts the bare URL in `EXTRA_TEXT` and the page title in
+ * `EXTRA_SUBJECT`; others send "Title https://…" or "Look at this: https://…" all in the text; and
+ * when sharing selected text there is no URL at all.
  *
- * @property text el texto completo, sin espacios sobrantes.
- * @property subject el asunto (`EXTRA_SUBJECT`), si viene y no está vacío.
- * @property url la primera dirección http(s) del texto, sin la puntuación de la frase pegada.
- * @property textWithoutUrl lo que queda del texto al quitar esa URL; vacío si sólo era la URL.
+ * @property text the full text, without surplus whitespace.
+ * @property subject the subject (`EXTRA_SUBJECT`), if present and not empty.
+ * @property url the first http(s) address in the text, without the punctuation of the sentence.
+ * @property textWithoutUrl what is left of the text once that URL is removed; empty if it was only
+ *   the URL.
  */
 data class SharedText(
     val text: String,
@@ -19,8 +20,9 @@ data class SharedText(
     val textWithoutUrl: String
 ) {
     /**
-     * El mejor título que se puede sacar: el asunto; si no, lo que acompaña a la URL; si no, la
-     * primera línea del texto. Recortado a [maxLength] (Deck no admite más de 255).
+     * The best title that can be extracted: the subject; otherwise what accompanies the URL;
+     * otherwise the first line of the text. Trimmed to [maxLength] (Deck does not accept more than
+     * 255).
      */
     fun suggestedTitle(maxLength: Int = 255): String {
         val candidate = subject
@@ -33,14 +35,14 @@ data class SharedText(
 
 private val urlRegex = Regex("""https?://\S+""", RegexOption.IGNORE_CASE)
 
-/** Devuelve `null` si no se ha compartido ningún texto. */
+/** Returns `null` if no text was shared. */
 fun parseSharedText(text: String?, subject: String?): SharedText? {
     val trimmed = text?.trim()?.takeIf { it.isNotEmpty() } ?: return null
     val match = urlRegex.find(trimmed)
-    // Los paréntesis y la puntuación de cierre pegados a la URL son de la frase, no del enlace.
+    // Parentheses and closing punctuation stuck to the URL belong to the sentence, not to the link.
     val rawUrl = match?.value?.trimEnd('.', ',', ';', ':', '!', '?', ')', ']', '"', '\'')
     val url = rawUrl?.let(::withoutTracking)
-    // La URL limpia también dentro del texto, que es lo que acaba en la nota o la tarjeta.
+    // The clean URL also inside the text, which is what ends up in the note or the card.
     val clean = if (rawUrl != null && url != rawUrl) trimmed.replace(rawUrl, url!!) else trimmed
     val rest = rawUrl?.let { trimmed.replace(it, "") } ?: trimmed
     return SharedText(
@@ -51,13 +53,13 @@ fun parseSharedText(text: String?, subject: String?): SharedText? {
     )
 }
 
-/** Parámetros que sólo sirven para seguir de dónde vino la visita. */
+/** Parameters that only serve to track where the visit came from. */
 private val trackingParams = setOf("fbclid", "gclid", "dclid", "msclkid", "mc_cid", "mc_eid", "igshid")
 
 /**
- * [url] sin los parámetros de seguimiento (`utm_*`, `fbclid`…). Safari, por ejemplo, añade
- * `utm_campaign=safari_share_1` a todo lo que comparte, y acababa guardado en la tarjeta o el
- * marcador. El resto de la URL no se toca, ni el orden de los demás parámetros.
+ * [url] without the tracking parameters (`utm_*`, `fbclid`…). Safari, for example, adds
+ * `utm_campaign=safari_share_1` to everything it shares, and it ended up stored in the card or
+ * the bookmark. The rest of the URL is untouched, and so is the order of the other parameters.
  */
 fun withoutTracking(url: String): String {
     val hashAt = url.indexOf('#')

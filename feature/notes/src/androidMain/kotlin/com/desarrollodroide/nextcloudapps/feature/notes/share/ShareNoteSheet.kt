@@ -27,10 +27,10 @@ import com.desarrollodroide.nextcloudapps.feature.ui.components.share.ShareSecti
 import com.desarrollodroide.nextcloudapps.feature.ui.components.share.ShareSheet
 
 /**
- * «Save to Notes»: título y texto editables y la categoría. Guardar cierra; no abre la app.
+ * "Save to Notes": editable title and text, and the category. Saving closes; it does not open the app.
  *
- * Con «Add to note» desaparece el título y, debajo de las categorías, sale la lista de notas de la
- * elegida (con buscador): lo compartido se añade al final de la nota marcada.
+ * With "Add to note" the title disappears and, below the categories, the list of notes of the
+ * chosen one appears (with search): what is shared is appended to the end of the selected note.
  */
 @Composable
 fun ShareNoteSheet(

@@ -18,12 +18,12 @@ captures
 !*.xcworkspace/contents.xcworkspacedata
 **/xcshareddata/WorkspaceSettings.xcsettings
 # Anchored to the repo root: the unanchored form also swallowed
-# src/**/resources (wasm entry point, test fixtures) — T2.6 of the audit.
+# src/**/resources (wasm entry point, test fixtures).
 /resources/
 # Dead/orphan resource dirs re-ignored explicitly after un-anchoring the rule
 # above. Both are candidates to delete, not track:
 #  - wasmJsMain: no wasmJs() target is declared (dir doesn't compile) — part of
-#    the pending jvm/wasm decision.
+#    the jvm/wasm decision.
 #  - core/network test json fixtures: never tracked, no test loads them.
 composeApp/src/wasmJsMain/resources/
 core/network/src/commonTest/resources/
@@ -38,10 +38,10 @@ google-services.json
 GoogleService-Info.plist
 **/GoogleService-Info.plist
 
-# graphify: el grafo se reconstruye desde el código, no se versiona
+# graphify: the graph is rebuilt from the code, it is not versioned
 graphify-out/
 
-# Campaña de QA: capturas de trabajo y referencias visuales (pesan; no se versionan)
+# Working screenshots and visual references (they are heavy; not versioned)
 qa-shots/
 qa-baselines/
 __pycache__/
@@ -49,5 +49,5 @@ __pycache__/
 qa.config.json
 qa.credentials.json
 
-# Capturas de las pasadas de QA: evidencia local, no se versionan
+# Screenshots from test passes: local evidence, not versioned
 docs/qa/**/*-shots/

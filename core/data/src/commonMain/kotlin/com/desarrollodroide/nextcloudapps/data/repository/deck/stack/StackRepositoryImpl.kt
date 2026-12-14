@@ -80,11 +80,10 @@ class StackRepositoryImpl(
 
             try {
                 val cachedStacks = stackDao.getStacksByBoardId(boardId).map { it.toDomain() }
-                // COMMON-9 (autopass 2026-10-07): las LISTAS llegan con la lista de tableros
-                // (`details=true`), sin tarjetas. Que haya listas en Room no quiere decir que el
-                // tablero se haya descargado: abrir sin red uno que nunca se abrió enseñaba sus
-                // listas vacías («No cards yet») en vez del error con «Retry». Sólo vale la caché
-                // si este tablero se descargó alguna vez, o si ya tiene tarjetas en Room.
+                // The LISTS arrive with the board list (`details=true`), without cards. Having lists in Room
+                // does not mean the board was downloaded: opening offline one that was never opened showed its
+                // lists empty ("No cards yet") instead of the error with "Retry". The cache is only valid if
+                // this board was downloaded at some point, or if it already has cards in Room.
                 val descargado = settings.hasKey(claveDescargado(boardId)) ||
                     hasLocalCards(boardId)
                 if (cachedStacks.isNotEmpty() && descargado) {
@@ -111,8 +110,8 @@ class StackRepositoryImpl(
             val result = stackEntities.map { stackEntity ->
                 val cardEntities = cardDao.getVisibleCardsByStackId(stackEntity.id)
                 val cards = cardEntities.map { cardEntity ->
-                    // getVisible*: la etiqueta quitada sin red sigue en la tabla para poder
-                    // mandar el DELETE, pero no se pinta (QA-A13-05).
+                    // getVisible*: a label removed offline stays in the table so the DELETE can be
+                    // sent, but it is not drawn.
                     val labels = labelDao.getVisibleLabelsForCard(cardEntity.id).map { it.toDomain() }
                     // Use getVisibleAssignedUsersForCard to exclude PENDING_DELETE users
                     val assignedUsers = database.assignedUserDao()
@@ -160,13 +159,13 @@ class StackRepositoryImpl(
     }
     
     override suspend fun applyLocalOrder(boardId: Int, orderedStackIds: List<Int>) {
-        // En una transacción: Room avisa a los observadores una vez, con el orden ya entero.
+        // In one transaction: Room notifies observers once, with the order already complete.
         database.useWriterConnection { transactor ->
             transactor.immediateTransaction { applyLocalOrderInTransaction(boardId, orderedStackIds) }
         }
     }
 
-    /** El cuerpo de [applyLocalOrder], fuera de la transacción para poder testearlo. */
+    /** The body of [applyLocalOrder], outside the transaction so it can be tested. */
     internal suspend fun applyLocalOrderInTransaction(boardId: Int, orderedStackIds: List<Int>) {
         val position = orderedStackIds.withIndex().associate { (index, id) -> id to index }
         stackDao.getStacksByBoardId(boardId).forEach { stack ->
@@ -187,13 +186,13 @@ class StackRepositoryImpl(
     }
 
     /**
-     * El cuerpo de [mergeAndSaveStacks], fuera de la transacción para poder testearlo.
+     * The body of [mergeAndSaveStacks], outside the transaction so it can be tested.
      *
-     * `useWriterConnection` necesita el gestor de conexiones real de Room, así que con una base
-     * falsa revienta — y como `refreshStacks` traga la excepción en un `Result.failure`, un test
-     * escrito contra la transacción **pasaría sin ejecutar nada**. Separar el cuerpo es lo que
-     * permite cubrir la parte que importa: qué se guarda y, sobre todo, qué se borra (`DATA-23`).
-     * La atomicidad sigue estando donde estaba; eso sí que hace falta probarlo en un instrumentado.
+     * `useWriterConnection` needs Room's real connection manager, so with a fake database it blows up
+     * — and since `refreshStacks` swallows the exception into a `Result.failure`, a test written
+     * against the transaction **would pass without running anything**. Splitting out the body is what
+     * allows covering the part that matters: what is saved and, above all, what is deleted.
+     * Atomicity is still where it was; that one does need to be tested in an instrumented test.
      */
     internal suspend fun mergeAndSaveStacksInTransaction(
         remoteStacks: List<Stack>,
@@ -213,23 +212,20 @@ class StackRepositoryImpl(
             stack.id to stack.cards.map { it.id }.toSet()
         }
 
-        // DATA-23: guardar TODO primero y limpiar DESPUÉS, comparando contra el tablero
-        // entero.
+        // Save EVERYTHING first and clean up AFTERWARDS, comparing against the whole board.
         //
-        // Antes se guardaba y se limpiaba stack por stack dentro del mismo bucle, y la
-        // limpieza comparaba sólo contra las cards de ESE stack. Si alguien mueve una card
-        // del stack A al B en el servidor, al procesar A la card ya no está en su lista
-        // remota pero sigue en la tabla local apuntando a A: se **borraba**, y con ella sus
-        // comentarios por CASCADE. Luego B la reinsertaba, así que la card «reaparecía» y
-        // el usuario solo notaba que se habían esfumado los comentarios. Y dependía del
-        // orden de iteración, o sea que a veces pasaba y a veces no.
+        // Before, saving and cleaning happened stack by stack inside the same loop, and the cleanup
+        // only compared against the cards of THAT stack. If someone moves a card from stack A to B on
+        // the server, when processing A the card is no longer in its remote list but is still in the
+        // local table pointing at A: it was **deleted**, and its comments with it by CASCADE. Then B
+        // reinserted it, so the card "reappeared" and the user only noticed that the comments had
+        // vanished. And it depended on iteration order, so it sometimes happened and sometimes did not.
         remoteStacks.forEach { remoteStack ->
             saveCardsWithRelationsInTransaction(remoteStack.cards, boardId)
         }
 
-        // El conjunto de referencia es TODO lo que el servidor tiene en este tablero, no lo
-        // de un stack suelto: así una card que sólo ha cambiado de sitio nunca cuenta como
-        // borrada.
+        // The reference set is EVERYTHING the server has on this board, not that of a single stack: so
+        // a card that has only moved never counts as deleted.
         val allRemoteCardIds = remoteCardIdsByStack.values.flatten().toSet()
 
         remoteStacks.forEach { remoteStack ->
@@ -363,19 +359,18 @@ class StackRepositoryImpl(
 
             Result.success(stack.toDomain())
         } catch (e: Exception) {
-            // 403/401 NO es estar sin red: el servidor lo ha rechazado y reintentarlo no va a
-            // funcionar nunca. Encolarlo dejaría una columna «pendiente» para siempre. Ver
-            // `isAuthorizationFailure`.
+            // A 403/401 is NOT being offline: the server rejected it and retrying will never work.
+            // Queueing it would leave a "pending" column forever. See `isAuthorizationFailure`.
             if (e.isAuthorizationFailure()) {
-                logger.w(e) { "No se puede crear la columna: el servidor lo ha rechazado (${(e as HttpException).statusCode})" }
+                logger.w(e) { "Cannot create the column: the server rejected it (${(e as HttpException).statusCode})" }
                 return Result.failure(e)
             }
             logger.e(e) { "Failed to create stack online, creating offline" }
             try {
                 val currentTime = Clock.System.now().epochSeconds
-                // Detrás de la última del tablero. El caso de uso manda 999 por defecto, y con dos
-                // columnas creadas sin red seguidas empataban y la segunda salía DELANTE de la
-                // primera (medido 2026-10-08). El servidor asigna su propio orden al subirlas.
+                // Behind the last one on the board. The use case sends 999 by default, and with two columns
+                // created offline in a row they tied and the second one ended up IN FRONT of the first. The
+                // server assigns its own order when they are uploaded.
                 val lastOrder = stackDao.getStacksByBoardId(boardId).maxOfOrNull { it.order }
                 val localOrder = if (lastOrder != null && lastOrder >= order) lastOrder + 1 else order
                 val localStack = Stack(
@@ -424,11 +419,10 @@ class StackRepositoryImpl(
 
             Result.success(stack.toDomain())
         } catch (e: Exception) {
-            // 403/401 NO es estar sin red: el servidor lo ha rechazado y reintentarlo no va a
-            // funcionar nunca. Encolarlo dejaría una columna «pendiente» para siempre. Ver
-            // `isAuthorizationFailure`.
+            // A 403/401 is NOT being offline: the server rejected it and retrying will never work.
+            // Queueing it would leave a "pending" column forever. See `isAuthorizationFailure`.
             if (e.isAuthorizationFailure()) {
-                logger.w(e) { "No se puede renombrar la columna: el servidor lo ha rechazado (${(e as HttpException).statusCode})" }
+                logger.w(e) { "Cannot rename the column: the server rejected it (${(e as HttpException).statusCode})" }
                 return Result.failure(e)
             }
             logger.e(e) { "Failed to update stack online, updating offline" }
@@ -469,11 +463,10 @@ class StackRepositoryImpl(
             stackDao.deleteStackById(stackId)
             Result.success(Unit)
         } catch (e: Exception) {
-            // 403/401 NO es estar sin red: el servidor lo ha rechazado y reintentarlo no va a
-            // funcionar nunca. Encolarlo dejaría una columna «pendiente» para siempre. Ver
-            // `isAuthorizationFailure`.
+            // A 403/401 is NOT being offline: the server rejected it and retrying will never work.
+            // Queueing it would leave a "pending" column forever. See `isAuthorizationFailure`.
             if (e.isAuthorizationFailure()) {
-                logger.w(e) { "No se puede borrar la columna: el servidor lo ha rechazado (${(e as HttpException).statusCode})" }
+                logger.w(e) { "Cannot delete the column: the server rejected it (${(e as HttpException).statusCode})" }
                 return Result.failure(e)
             }
             logger.e(e) { "Failed to delete stack online, marking for deletion" }
@@ -573,28 +566,26 @@ class StackRepositoryImpl(
                 // (attachments, comments, etc. that have CASCADE delete on CardEntity)
                 val insertResult = cardDao.insertCardIfNotExists(card.toEntity())
                 if (insertResult == -1L) {
-                    // DATA-3: anti-clobber. `Card.toEntity()` escribe syncStatus = SYNCED
-                    // incondicionalmente (DatabaseDeckMappers.kt:167), así que sobrescribir aquí
-                    // una fila con edición offline pendiente la borraba de la pantalla Y perdía el
-                    // estado que el sync necesita para subirla. Peor con PENDING_DELETE: la
-                    // tarjeta borrada sin red RESUCITABA al abrir el tablero.
+                    // Anti-clobber. `Card.toEntity()` writes syncStatus = SYNCED
+                    // unconditionally (DatabaseDeckMappers.kt:167), so overwriting here a row with a pending
+                    // offline edit erased it from the screen AND lost the state the sync needs to upload it.
+                    // Worse with PENDING_DELETE: a card deleted offline CAME BACK when opening the board.
                     //
-                    // Es el mismo criterio que ya se aplica a los stacks en
-                    // handleStackInBothPlaces (PENDING_UPDATE/PENDING_DELETE → gana lo local);
-                    // las cards se habían quedado sin él.
+                    // It is the same criterion already applied to stacks in handleStackInBothPlaces
+                    // (PENDING_UPDATE/PENDING_DELETE → the local one wins); cards were left without it.
                     val existing = cardDao.getCardById(card.id)
                     if (existing != null && existing.syncStatus != SyncStatus.SYNCED) {
                         logger.d {
-                            "⏭️ Card ${card.id} tiene cambios locales (${existing.syncStatus}); " +
-                                "no se pisa con la versión del servidor"
+                            "⏭️ Card ${card.id} has local changes (${existing.syncStatus}); " +
+                                "not overwriting with the server version"
                         }
                     } else {
                         // Card already exists, update it (preserves attachments/comments)
                         cardDao.updateCard(card.toEntity())
                     }
                 }
-                // Poda las que el servidor ya no tiene, dejando en pie lo que está en cola
-                // (QA-A13-05) — igual que las asignaciones de abajo.
+                // Prune the ones the server no longer has, leaving what is queued — same as the
+                // assignments below.
                 labelDao.deleteSyncedCardLabelsForCard(card.id)
 
                 card.labels?.forEach { label ->
@@ -701,16 +692,15 @@ class StackRepositoryImpl(
     override suspend fun replacePendingStack(oldId: Int, newStack: Stack) {
         val syncedStack = newStack.toEntity(newStack.boardId).copy(syncStatus = SyncStatus.SYNCED)
 
-        // DATA-10: mismo id = nada que reemplazar. Sin el guard, el deleteStackById de abajo
-        // borraba la lista recién re-apuntada y se llevaba sus tarjetas por CASCADE.
+        // Same id = nothing to replace. Without the guard, the deleteStackById below would delete the
+        // stack just re-pointed and take its cards with it by CASCADE.
         if (oldId == newStack.id) {
             upsertStack(syncedStack)
             return
         }
 
-        // DATA-11: la lista nueva va PRIMERO. Antes se re-apuntaban las cards a un stackId que
-        // todavía no existía en la tabla de stacks: violación de FK justo antes de borrar el stack
-        // del que colgaban.
+        // The new list goes FIRST. Before, the cards were re-pointed to a stackId that did not yet
+        // exist in the stacks table: an FK violation right before deleting the stack they hung from.
         upsertStack(syncedStack)
 
         cardDao.getCardsByStackId(oldId).forEach { card ->
@@ -737,12 +727,12 @@ class StackRepositoryImpl(
     }
 
     override suspend fun clearAllStacksEtags() {
-        // Se barre por prefijo porque hay una clave por tablero y, cuando esto se llama desde el
-        // logout, la tabla de boards ya está vacía: no queda de dónde sacar los ids.
+        // Swept by prefix because there is one key per board and, when this is called from logout, the
+        // boards table is already empty: there is nowhere left to get the ids from.
         val prefix = getStacksEtagKey(0).removeSuffix("0")
         val stale = settings.keys.filter { it.startsWith(prefix) }
         stale.forEach { settings.remove(it) }
-        // También las marcas de «descargado» (COMMON-9): son de la cuenta que se va.
+        // Also the "downloaded" marks: they belong to the account that is leaving.
         settings.keys.filter { it.startsWith("deck_stacks_loaded_") }.forEach { settings.remove(it) }
         logger.d { "🧹 Cleared ${stale.size} per-board stacks ETag(s)" }
     }

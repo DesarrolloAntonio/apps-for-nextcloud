@@ -36,8 +36,8 @@ fun EmptyBookmarksContent(
         activeFilter == BookmarkFilter.ARCHIVED -> Icons.Default.Archive
         activeFilter == BookmarkFilter.DUPLICATED -> Icons.Default.ContentCopy
         activeFilter == BookmarkFilter.UNTAGGED -> Icons.AutoMirrored.Filled.Label
-        // QA-A3-11: la papelera vacía decía «No bookmarks yet» y ofrecía «Add your first
-        // bookmark» —un botón que crea en la RAÍZ y no se vería desde aquí—.
+        // The empty trash used to say "No bookmarks yet" and offer "Add your first bookmark", a
+        // button that creates in the ROOT and would not be visible from here.
         activeFilter == BookmarkFilter.TRASH -> Icons.Default.DeleteOutline
         else -> Icons.Default.BookmarkBorder
     }
@@ -66,7 +66,8 @@ fun EmptyBookmarksContent(
             activeFilter != BookmarkFilter.SHARED_WITH_YOU &&
             activeFilter != BookmarkFilter.ARCHIVED &&
             activeFilter != BookmarkFilter.DUPLICATED &&
-            // Añadir un marcador desde aquí lo crearía SIN etiquetas, o sea que // aparecería justo en esta lista. Confunde más que ayuda.
+            // Adding a bookmark from here would create it WITHOUT tags, so it would appear in this very list.
+            // That confuses more than it helps.
             activeFilter != BookmarkFilter.UNTAGGED &&
             activeFilter != BookmarkFilter.TRASH
 
@@ -121,7 +122,7 @@ fun EmptyBookmarksContent(
     }
 }
 
-// Los vacíos: cada uno pide un servidor en un estado distinto, así que en la app cuestan de ver.
+// The empty states: each needs a server in a different state, so they are hard to see in the app.
 
 @Preview
 @Composable
@@ -133,7 +134,7 @@ fun EmptyBookmarksNoneAtAllPreview() {
 @Composable
 fun EmptyBookmarksNoSearchResultsPreview() {
     MaterialTheme {
-        EmptyBookmarksContent(onCreateBookmark = {}, searchQuery = "una busqueda sin resultados")
+        EmptyBookmarksContent(onCreateBookmark = {}, searchQuery = "a search with no results")
     }
 }
 

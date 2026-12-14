@@ -5,13 +5,13 @@ import androidx.test.uiautomator.StaleObjectException
 import androidx.test.uiautomator.Until
 
 /**
- * Lo que comparten las suites que abren el **detalle de una tarjeta**: llegar hasta ella, moverse
- * por las pestañas y bajar por la pantalla.
+ * What the suites that open the **card detail** share: getting to the card, moving between tabs
+ * and scrolling down the screen.
  *
- * Vive aquí y no copiado en cada clase porque estos ayudantes son justo lo que se rompe cuando la
- * pantalla se rediseña —y entonces hay que arreglarlo en UN sitio—. Pasó al rediseñar las
- * pestañas: la de adjuntos dejó de llamarse «Attachments» y todos los `By.desc` que la buscaban
- * empezaron a fallar diciendo que la pestaña no existía.
+ * It lives here and is not copied into each class because these helpers are exactly what breaks
+ * when the screen is redesigned, and then they must be fixed in ONE place. It happened when the
+ * tabs were redesigned: the attachments tab stopped being called «Attachments» and every `By.desc`
+ * that looked for it started failing with «the tab does not exist».
  */
 abstract class CardDetailE2EBase : BaseE2ETest() {
 
@@ -20,7 +20,7 @@ abstract class CardDetailE2EBase : BaseE2ETest() {
         const val LONG_TIMEOUT = 10_000L
     }
 
-    // ==================== NAVEGACIÓN ====================
+    // ==================== NAVIGATION ====================
 
     protected fun navigateToDeck() {
         val deckButton = device.wait(Until.findObject(By.textContains("Deck")), TIMEOUT)
@@ -29,12 +29,12 @@ abstract class CardDetailE2EBase : BaseE2ETest() {
     }
 
     /**
-     * Abre un tablero de la lista.
+     * Opens a board from the list.
      *
-     * Espera a que la lista tenga ALGO antes de buscar: recién arrancada la app intenta
-     * sincronizar, y **sin red esa llamada tarda en rendirse**, así que el primer test de una
-     * pasada se encontraba la lista todavía vacía y fallaba con «no existe el tablero» cuando
-     * estaba perfectamente en la caché. Los siguientes pasaban. Medido el 2026-09-08.
+     * Waits for the list to have SOMETHING before searching: right after launch the app tries to
+     * sync, and **without a network that call takes a while to give up**. The first test of a run
+     * used to find the list still empty and fail with «the board does not exist» when it was
+     * perfectly fine in the cache. The following tests passed.
      */
     protected fun openBoard(boardName: String) {
         device.wait(Until.hasObject(By.textContains("member")), LONG_TIMEOUT)
@@ -47,35 +47,35 @@ abstract class CardDetailE2EBase : BaseE2ETest() {
     protected fun navigateToBoard(boardName: String) = openDeckBoard(boardName)
 
     /**
-     * Abre el detalle por el menú ⋮ de la tarjeta → «Card details».
+     * Opens the detail through the card's ⋮ menu → «Card details».
      *
-     * Tocar la tarjeta directamente NO vale desde UiAutomator: el gesto
-     * `dragAfterLongPress` de compose-reorderable se come los eventos de puntero.
+     * Tapping the card directly does NOT work from UiAutomator: the `dragAfterLongPress` gesture of
+     * compose-reorderable swallows the pointer events.
      */
-    protected fun openCardDetail(cardName: String, intentos: Int = 2) {
-        repeat(intentos) { intento ->
+    protected fun openCardDetail(cardName: String, attempts: Int = 2) {
+        repeat(attempts) { attempt ->
             openCardMenu(cardName)
             clickMenuItem("Card details")
-            // Comprobar que el detalle SE ABRIÓ, y no seguir como si nada.
+            // Check that the detail OPENED instead of carrying on as if it had.
             //
-            // `clickMenuItem` toca con `?.click()`: si el menú no llegó a salir, no pasa nada y el
-            // test sigue **en el tablero**. Ahí las comprobaciones fallan por lo que no es —
-            // `cardDetail_showsDueDate` buscaba «2026» y en la fila del tablero la fecha se pinta
-            // «11/02», sin año, así que el rojo decía «no se ve la fecha de vencimiento» cuando lo
-            // que había pasado es que la tarjeta ni se abrió—. Medido el 2026-09-08.
+            // `clickMenuItem` taps with `?.click()`: if the menu never showed up, nothing happens and
+            // the test stays **on the board**. There the assertions fail for the wrong reason: a
+            // test looking for «2026» fails because the board row draws the date as «11/02», with
+            // no year, so the failure says «the due date is not visible» when the card never
+            // even opened.
             if (device.wait(Until.hasObject(By.res("card_tab_details")), TIMEOUT)) {
                 waitFor(1000)
                 return
             }
-            if (intento < intentos - 1) device.waitForIdle(1_000)
+            if (attempt < attempts - 1) device.waitForIdle(1_000)
         }
         throw AssertionError(
-            "El detalle de «$cardName» no llegó a abrirse: tras «Card details» no aparece la " +
-                "pestaña Details. Suele ser el menú ⋮, que se cierra si la columna se recompone."
+            "The detail of «$cardName» never opened: the Details tab does not show up after " +
+                "«Card details». It is usually the ⋮ menu, which closes if the column recomposes."
         )
     }
 
-    /** Como [openCardDetail], pero bajando la columna si la tarjeta está por debajo del borde. */
+    /** Like [openCardDetail], but scrolling the column down if the card is below the edge. */
     protected fun openCardDetailWithScroll(cardName: String, maxScrolls: Int = 5) {
         if (device.findObject(By.text(cardName)) != null) {
             openCardDetail(cardName)
@@ -91,7 +91,7 @@ abstract class CardDetailE2EBase : BaseE2ETest() {
         throw AssertionError("Could not find card: $cardName after scrolling")
     }
 
-    /** Pasa a la siguiente pila del tablero. */
+    /** Moves to the next stack of the board. */
     protected fun swipeToNextStack() {
         device.swipe(
             device.displayWidth * 3 / 4, device.displayHeight / 2,
@@ -102,33 +102,33 @@ abstract class CardDetailE2EBase : BaseE2ETest() {
     }
 
     /**
-     * Abre el menú ⋮ de una tarjeta.
+     * Opens the ⋮ menu of a card.
      *
-     * Se reintenta porque el `UiObject2` **caduca**: entre localizar el título y leer sus límites
-     * la columna se recompone y salta `StaleObjectException`, que no dice nada de lo que va mal.
-     * Es el mismo cuidado que ya se tenía en `SettingsAccountE2ETest` al pulsar.
+     * It is retried because the `UiObject2` **goes stale**: between locating the title and reading
+     * its bounds the column recomposes and `StaleObjectException` is thrown, which says nothing
+     * about what is actually wrong. `SettingsAccountE2ETest` takes the same care when tapping.
      */
-    protected fun openCardMenu(cardName: String, intentos: Int = 3) {
-        // Con columna propia (o una columna sembrada fijada en `activeColumn`), el ⋮ se busca
-        // DENTRO de ella y se comprueba que el menú se abrió: ver BaseE2ETest.openCardMenuInColumn.
+    protected fun openCardMenu(cardName: String, attempts: Int = 3) {
+        // With an own column (or a seeded column pinned in `activeColumn`), the ⋮ is searched
+        // INSIDE it and the menu is checked to have opened: see BaseE2ETest.openCardMenuInColumn.
         if (activeColumn != null) {
-            openCardMenuInColumn(cardName, intentos = intentos)
+            openCardMenuInColumn(cardName, attempts = attempts)
             return
         }
         waitFor(500)
-        repeat(intentos) { intento ->
+        repeat(attempts) { attempt ->
             try {
-                // Baja la lista antes de rendirse: la columna de la pila es perezosa y una tarjeta
-                // por debajo del borde no existe en el árbol.
+                // Scroll the list down before giving up: the stack column is lazy and a card
+                // below the edge does not exist in the tree.
                 var cardTitle = findInColumn(By.text(cardName))
-                    ?: throw AssertionError("Could not find card: $cardName ni bajando la columna")
+                    ?: throw AssertionError("Could not find card: $cardName even after scrolling the column")
 
-                // Si la tarjeta cae en la franja de abajo, **subirla antes de tocar**.
+                // If the card falls in the bottom strip, **scroll it up before tapping**.
                 //
-                // Desde que la barra de acciones flota, la lista pasa POR DEBAJO de ella: una
-                // tarjeta ahí sigue existiendo en el árbol y sus límites son correctos, pero el
-                // toque se lo lleva la barra, que está encima. Pasó con «Active With Due» en el
-                // Pixel: el ⋮ estaba en y=2213 y el toque abrió el diálogo «Add List» del FAB.
+                // Since the action bar floats, the list passes UNDER it: a card there still exists
+                // in the tree and its bounds are correct, but the tap goes to the bar, which is on
+                // top. It happened with «Active With Due» on a phone: the ⋮ was at y=2213 and the
+                // tap opened the FAB's «Add List» dialog.
                 if (cardTitle.visibleBounds.centerY() > device.displayHeight * 0.78) {
                     device.swipe(
                         device.displayWidth / 3, device.displayHeight * 70 / 100,
@@ -137,7 +137,7 @@ abstract class CardDetailE2EBase : BaseE2ETest() {
                     )
                     waitFor(800)
                     cardTitle = findInColumn(By.text(cardName))
-                        ?: throw AssertionError("Could not find card: $cardName tras subirla")
+                        ?: throw AssertionError("Could not find card: $cardName after scrolling it up")
                 }
 
                 val cardBounds = cardTitle.visibleBounds
@@ -148,28 +148,28 @@ abstract class CardDetailE2EBase : BaseE2ETest() {
                 waitFor(1000)
                 return
             } catch (e: StaleObjectException) {
-                if (intento == intentos - 1) throw e
+                if (attempt == attempts - 1) throw e
                 device.waitForIdle(1_000)
             }
         }
     }
 
     /**
-     * Busca dentro de una **columna** del tablero, bajando a mano.
+     * Searches inside a **column** of the board, scrolling down by hand.
      *
-     * No usa `findScrolling`: ése va con `By.scrollable(true)`, que devuelve el PRIMER contenedor
-     * desplazable, y en el tablero ése es el **carrusel horizontal** de columnas. Pedirle
-     * `Direction.DOWN` no mueve nada, así que una tarjeta recién creada —que nace al final de la
-     * columna— no aparecía nunca por mucho que se insistiera.
+     * It does not use `findScrolling`: that one goes through `By.scrollable(true)`, which returns
+     * the FIRST scrollable container, and on the board that is the **horizontal carousel** of
+     * columns. Asking it for `Direction.DOWN` moves nothing, so a newly created card (which is
+     * born at the end of the column) never showed up no matter how many times it was retried.
      */
     protected fun findInColumn(
         selector: androidx.test.uiautomator.BySelector,
         maxScrolls: Int = 8,
     ): androidx.test.uiautomator.UiObject2? {
         device.findObject(selector)?.let { return it }
-        // Primero SUBIR del todo y luego barrer hacia abajo. Bajando sin más sólo se encuentra lo
-        // que está por debajo: si la columna venía desplazada de un test anterior, una tarjeta de
-        // arriba —«Active Assigned»— no aparecía nunca.
+        // First scroll all the way UP and then sweep down. Just scrolling down only finds what is
+        // below: if the column was left scrolled by a previous test, a card at the top
+        // («Active Assigned») never showed up.
         repeat(maxScrolls) {
             device.swipe(
                 device.displayWidth / 3, device.displayHeight * 40 / 100,
@@ -203,13 +203,13 @@ abstract class CardDetailE2EBase : BaseE2ETest() {
         waitFor(1500)
     }
 
-    // ==================== DENTRO DEL DETALLE ====================
+    // ==================== INSIDE THE DETAIL ====================
 
     /**
-     * Selecciona una pestaña **por su `testTag`**, no por el `contentDescription`.
+     * Selects a tab **by its `testTag`**, not by the `contentDescription`.
      *
-     * El tag (`card_tab_files`) no cambia cuando cambia la etiqueta que ve el usuario, que es lo
-     * que rompió estos tests la última vez.
+     * The tag (`card_tab_files`) does not change when the label the user sees changes, which is
+     * what broke these tests last time.
      */
     protected fun selectTab(tabName: String) {
         val tag = "card_tab_${tabName.lowercase()}"
@@ -238,19 +238,20 @@ abstract class CardDetailE2EBase : BaseE2ETest() {
     }
 
     /**
-     * Espera hasta [timeoutMs] a que aparezca un texto exacto, bajando por la pantalla.
+     * Waits up to [timeoutMs] for an exact text to show up on screen.
      *
-     * Hace falta un plazo, y no un `sleep` fijo, para las escrituras **sin red**: el repositorio
-     * intenta el PUT primero y sólo escribe en local cuando la llamada se rinde, así que el valor
-     * nuevo tarda unos seis segundos en salir en pantalla (medido: 6,03 s).
+     * A deadline is needed, not a fixed `sleep`, for writes **without a network**: the repository
+     * tries the PUT first and only writes locally when the call gives up, so the new value takes
+     * about six seconds to show up on screen (measured: 6.03 s).
      *
-     * Mira SIN desplazarse, a propósito: una versión anterior bajaba en cada vuelta y en veinte
-     * segundos se iba al final de la descripción, dejando fuera de pantalla justo la fila que
-     * esperaba. Para eso está [findTextWithScroll]; esto es para un valor que cambia donde está.
+     * It deliberately looks WITHOUT scrolling: an earlier version scrolled down on every round and
+     * within twenty seconds reached the end of the description, leaving the very row it was
+     * waiting for off screen. [findTextWithScroll] exists for that; this one is for a value that
+     * changes where it is.
      */
     protected fun waitForText(text: String, timeoutMs: Long = 20_000): Boolean {
-        val limite = System.currentTimeMillis() + timeoutMs
-        while (System.currentTimeMillis() < limite) {
+        val deadline = System.currentTimeMillis() + timeoutMs
+        while (System.currentTimeMillis() < deadline) {
             clearA11yCache()
             if (device.findObject(By.text(text)) != null) return true
             device.waitForIdle(500)
@@ -259,11 +260,11 @@ abstract class CardDetailE2EBase : BaseE2ETest() {
     }
 
     /**
-     * ¿Se ve este `testTag`, subiendo primero por si la pestaña se quedó desplazada?
+     * Is this `testTag` visible, scrolling up first in case the tab was left scrolled?
      *
-     * Cada pestaña guarda su propio scroll, así que al volver a *Details* desde otra la página
-     * puede seguir donde se la dejó y el panel de atributos quedarse arriba, fuera de pantalla.
-     * Buscar sin moverse daba un rojo que decía «no está» cuando lo que pasaba es que no se veía.
+     * Each tab keeps its own scroll, so when going back to *Details* from another tab the page may
+     * still be where it was left and the attributes panel stay above, off screen. Searching
+     * without moving gave a failure saying «it is not there» when it was simply not in view.
      */
     protected fun findResScrollingUp(tag: String, maxScrolls: Int = 3): Boolean {
         if (device.findObject(By.res(tag)) != null) return true
@@ -274,10 +275,10 @@ abstract class CardDetailE2EBase : BaseE2ETest() {
         return false
     }
 
-    /** Como [waitForText] pero por subcadena: espera en el sitio, sin desplazarse. */
+    /** Like [waitForText] but by substring: waits in place, without scrolling. */
     protected fun waitForTextContains(text: String, timeoutMs: Long = 20_000): Boolean {
-        val limite = System.currentTimeMillis() + timeoutMs
-        while (System.currentTimeMillis() < limite) {
+        val deadline = System.currentTimeMillis() + timeoutMs
+        while (System.currentTimeMillis() < deadline) {
             clearA11yCache()
             if (device.findObject(By.textContains(text)) != null) return true
             device.waitForIdle(500)
@@ -285,7 +286,7 @@ abstract class CardDetailE2EBase : BaseE2ETest() {
         return false
     }
 
-    /** ¿Se ve este texto exacto, bajando si hace falta? */
+    /** Is this exact text visible, scrolling down if needed? */
     protected fun findTextWithScroll(text: String, maxScrolls: Int = 3): Boolean {
         if (device.findObject(By.text(text)) != null) return true
         repeat(maxScrolls) {
@@ -295,7 +296,7 @@ abstract class CardDetailE2EBase : BaseE2ETest() {
         return false
     }
 
-    /** ¿Se ve algún texto que contenga esto, bajando si hace falta? */
+    /** Is any text containing this visible, scrolling down if needed? */
     protected fun findTextContainsWithScroll(text: String, maxScrolls: Int = 3): Boolean {
         if (device.findObject(By.textContains(text)) != null) return true
         repeat(maxScrolls) {

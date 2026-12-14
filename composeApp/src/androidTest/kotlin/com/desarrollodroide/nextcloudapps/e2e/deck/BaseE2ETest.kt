@@ -48,8 +48,8 @@ abstract class BaseE2ETest {
             scenario.close()
         }
 
-        // Las columnas propias se borran SIEMPRE, haya pasado o no el test: se llevan sus tarjetas
-        // y la siguiente suite encuentra el tablero sembrado como estaba.
+        // Own columns are ALWAYS deleted, whether the test passed or not: their cards go with them
+        // and the next suite finds the seeded board as it was.
         ownColumns.forEach { col ->
             runCatching { DeckTestApi.deleteStack(col.boardId, col.id) }
         }
@@ -57,54 +57,54 @@ abstract class BaseE2ETest {
         activeColumn = null
     }
 
-    // ==================== COLUMNAS PROPIAS (aislamiento por test) ====================
+    // ==================== OWN COLUMNS (isolation per test) ====================
 
-    /** Una columna creada por API para este test. Ver [DeckTestApi]. */
+    /** A column created through the API for this test. See [DeckTestApi]. */
     protected data class OwnColumn(val boardId: Int, val id: Int, val title: String)
 
     private val ownColumns = mutableListOf<OwnColumn>()
 
     /**
-     * Título de la columna en la que trabajan los ayudantes «de columna» ([findInColumnScrolling],
-     * [clickAddCardInColumn], …). Lo fija [createOwnColumns] con la primera que crea.
+     * Title of the column the "column" helpers work on ([findInColumnScrolling],
+     * [clickAddCardInColumn], …). [createOwnColumns] sets it to the first one it creates.
      */
     protected var activeColumn: String? = null
 
     /**
-     * Crea [count] columnas `QA_E2E_<Suite>_<n>[_A|_B…]` en el tablero sembrado [boardName], **antes
-     * de lanzar la app** (así el primer sync ya las trae), y las apunta para borrarlas en
-     * [tearDown]. Antes barre las `QA_E2E_*` que dejara una pasada abortada.
+     * Creates [count] columns `QA_E2E_<Suite>_<n>[_A|_B…]` on the seeded board [boardName], **before
+     * launching the app** (so the first sync already brings them), and records them to be deleted in
+     * [tearDown]. First sweeps any `QA_E2E_*` left over by an aborted run.
      *
-     * Van con `order` negativo: la app ordena por `order` ascendente, así que salen las primeras
-     * del tablero y la A es la que está en pantalla al abrirlo.
+     * They get a negative `order`: the app sorts by ascending `order`, so they come first on the
+     * board and A is the one on screen when it opens.
      *
-     * Con el orquestador cada test corre en su propio proceso, así que «por suite» sería «por test»
-     * de todos modos: se hace en cada test, explícito, que es lo que de verdad pasa.
+     * With the orchestrator each test runs in its own process, so "per suite" would be "per test"
+     * anyway: it is done in every test, explicitly, which is what really happens.
      */
     protected fun createOwnColumns(boardName: String, count: Int = 1): List<OwnColumn> {
         val boardId = DeckTestApi.boardId(boardName)
         DeckTestApi.deleteLeftoverStacks(boardId)
         val stamp = System.currentTimeMillis().toString().takeLast(6)
         val suite = javaClass.simpleName.removeSuffix("E2ETest")
-        val creadas = (0 until count).map { i ->
+        val created = (0 until count).map { i ->
             val title = "${DeckTestApi.PREFIX}${suite}_$stamp" + if (count > 1) "_${'A' + i}" else ""
             val id = DeckTestApi.createStack(boardId, title, order = -100 + i)
             OwnColumn(boardId, id, title).also { ownColumns += it }
         }
-        activeColumn = creadas.first().title
-        return creadas
+        activeColumn = created.first().title
+        return created
     }
 
     private val density: Float
         get() = InstrumentationRegistry.getInstrumentation().targetContext.resources.displayMetrics.density
 
     private fun requireColumn(column: String?): String =
-        column ?: activeColumn ?: throw IllegalStateException("No hay columna propia: llama antes a createOwnColumns")
+        column ?: activeColumn ?: throw IllegalStateException("There is no own column: call createOwnColumns first")
 
     /**
-     * Rango horizontal (px) que ocupa la columna [column] en pantalla, o null si su cabecera no se
-     * ve. Va de la cabecera (título a la izquierda, ⋮ «Stack options: <título>» a la derecha), que
-     * es fija: no se desplaza con las tarjetas.
+     * Horizontal range (px) the column [column] occupies on screen, or null if its header is not
+     * visible. It goes from the header (title on the left, ⋮ "Stack options: <title>" on the
+     * right), which is fixed: it doesn't scroll with the cards.
      */
     protected fun columnRange(column: String? = activeColumn): IntRange? = runCatching {
         val title = requireColumn(column)
@@ -117,22 +117,22 @@ abstract class BaseE2ETest {
     }.getOrNull()
 
     /**
-     * Deja la columna [column] a la vista, con su cabecera a la izquierda de la pantalla.
+     * Brings the column [column] into view, with its header on the left of the screen.
      *
-     * Espera a que llegue del servidor: la app pinta primero lo que tiene en Room y la columna
-     * recién creada entra con el sync. Y ojo: si entra DELANTE de la que se estaba viendo, la
-     * `LazyRow` se queda anclada a ésa (mantiene la posición por clave) y la nueva queda fuera de
-     * pantalla por la izquierda. Por eso, si no se ve, primero se vuelve al principio del tablero
-     * y después se avanza columna a columna.
+     * Waits for it to arrive from the server: the app first draws what it has in Room and the newly
+     * created column comes in with the sync. Also, if it comes in BEFORE the one being viewed, the
+     * `LazyRow` stays anchored to that one (it keeps the position by key) and the new one ends up
+     * off screen on the left. So if it isn't visible, it first goes back to the start of the board
+     * and then advances column by column.
      */
     protected fun showColumn(column: String? = activeColumn, timeoutMs: Long = 30_000): Boolean {
         val title = requireColumn(column)
         val y = device.displayHeight / 2
         val w = device.displayWidth
-        /** -1 = queda a la izquierda, 0 = en su sitio, 1 = a la derecha, null = no está en el árbol. */
-        fun donde(): Int? = runCatching {
-            // Árbol fresco: tras deslizar, la caché de UiAutomation seguía enseñando las columnas
-            // de antes y esto daba «no está» con la columna ya en pantalla (2026-10-09).
+        /** -1 = off to the left, 0 = in place, 1 = to the right, null = not in the tree. */
+        fun whereIsColumn(): Int? = runCatching {
+            // Fresh tree: after swiping, the UiAutomation cache kept showing the previous columns and
+            // this answered "not there" with the column already on screen.
             clearA11yCache()
             val left = device.findObject(By.text(title))?.visibleBounds?.left ?: return null
             when {
@@ -141,51 +141,51 @@ abstract class BaseE2ETest {
                 else -> 1
             }
         }.getOrNull()
-        fun atras() { device.swipe(w / 5, y, w * 4 / 5, y, 10); device.waitForIdle(600) }
-        fun adelante() { device.swipe(w * 3 / 4, y, w / 4, y, 20); device.waitForIdle(800) }
+        fun goBack() { device.swipe(w / 5, y, w * 4 / 5, y, 10); device.waitForIdle(600) }
+        fun goForward() { device.swipe(w * 3 / 4, y, w / 4, y, 20); device.waitForIdle(800) }
 
-        val limite = System.currentTimeMillis() + timeoutMs
+        val deadline = System.currentTimeMillis() + timeoutMs
         device.wait(Until.hasObject(By.text(title)), 5_000)
-        while (System.currentTimeMillis() < limite) {
-            when (donde()) {
+        while (System.currentTimeMillis() < deadline) {
+            when (whereIsColumn()) {
                 0 -> return true
-                -1 -> atras()
-                1 -> adelante()
+                -1 -> goBack()
+                1 -> goForward()
                 null -> {
-                    // Barrido completo: al principio del tablero mirando en cada paso, y luego hacia
-                    // delante columna a columna.
-                    for (i in 0 until 8) { atras(); if (donde() != null) break }
-                    if (donde() == null) {
-                        for (i in 0 until 8) { adelante(); if (donde() != null) break }
+                    // Full sweep: back to the start of the board looking at every step, then forward
+                    // column by column.
+                    for (i in 0 until 8) { goBack(); if (whereIsColumn() != null) break }
+                    if (whereIsColumn() == null) {
+                        for (i in 0 until 8) { goForward(); if (whereIsColumn() != null) break }
                     }
-                    if (donde() == null) device.waitForIdle(1_500)
+                    if (whereIsColumn() == null) device.waitForIdle(1_500)
                 }
             }
         }
-        return donde() == 0
+        return whereIsColumn() == 0
     }
 
-    /** Como [showColumn] pero falla con un mensaje claro. */
+    /** Like [showColumn] but fails with a clear message. */
     protected fun requireColumnShown(column: String? = activeColumn) {
         if (!showColumn(column)) {
             takeScreenshot("column_not_shown")
             clearA11yCache()
-            // Evidencia para distinguir un fallo del test de uno de la app: ¿la tiene el servidor?
-            val enServidor = ownColumns.firstOrNull { it.title == requireColumn(column) }
+            // Evidence to tell a test failure from an app one: does the server have it?
+            val onServer = ownColumns.firstOrNull { it.title == requireColumn(column) }
                 ?.let { c -> runCatching { requireColumn(column) in DeckTestApi.stacks(c.boardId) }.getOrNull() }
-            android.util.Log.e("E2E", "columna ${requireColumn(column)} no visible; en servidor=$enServidor; " +
-                "cabeceras en pantalla=" + device.findObjects(By.descStartsWith("Stack options: ")).map { it.contentDescription })
-            throw AssertionError("La columna propia «${requireColumn(column)}» no aparece en el tablero")
+            android.util.Log.e("E2E", "column ${requireColumn(column)} not visible; on server=$onServer; " +
+                "headers on screen=" + device.findObjects(By.descStartsWith("Stack options: ")).map { it.contentDescription })
+            throw AssertionError("The own column \"${requireColumn(column)}\" is not on the board")
         }
     }
 
-    /** Lo que casa con [selector] DENTRO de la columna (por posición horizontal), sin desplazarse. */
+    /** What matches [selector] INSIDE the column (by horizontal position), without scrolling. */
     protected fun findInColumnNow(
         selector: androidx.test.uiautomator.BySelector,
         column: String? = activeColumn
     ): UiObject2? {
-        // Árbol fresco: tras deslizar o tocar, la caché de UiAutomation puede seguir con el de antes
-        // (ver [waitFresh]).
+        // Fresh tree: after swiping or tapping, the UiAutomation cache may still hold the previous one
+        // (see [waitFresh]).
         clearA11yCache()
         val r = columnRange(column) ?: return null
         return device.findObjects(selector).firstOrNull { o ->
@@ -194,64 +194,64 @@ abstract class BaseE2ETest {
     }
 
     /**
-     * Como [findInColumnNow] pero dándole [timeoutMs] para aparecer. Hace falta justo después de
-     * crear o editar: cuando vuelve la respuesta del servidor la tarjeta local se sustituye por la
-     * real y la columna se recompone, y durante ese instante el árbol no la tiene.
+     * Like [findInColumnNow] but giving it [timeoutMs] to appear. Needed right after creating or
+     * editing: when the server response comes back the local card is replaced by the real one and
+     * the column recomposes, and for that instant the tree doesn't have it.
      */
     protected fun waitInColumn(
         selector: androidx.test.uiautomator.BySelector,
         column: String? = activeColumn,
         timeoutMs: Long = 3_000
     ): UiObject2? {
-        val limite = System.currentTimeMillis() + timeoutMs
+        val deadline = System.currentTimeMillis() + timeoutMs
         do {
             findInColumnNow(selector, column)?.let { return it }
             device.waitForIdle(300)
-        } while (System.currentTimeMillis() < limite)
+        } while (System.currentTimeMillis() < deadline)
         return null
     }
 
     /**
-     * Vacía la caché de nodos de accesibilidad de UiAutomation.
+     * Clears UiAutomation's accessibility node cache.
      *
-     * Medido el 2026-10-09: en el tablero y en el detalle de tarjeta la caché del proceso de test se
-     * queda con el árbol de antes de un toque o un deslizamiento —la captura enseña la pantalla
-     * nueva, `findObject` sigue viendo la vieja; un `uiautomator dump` desde la shell, sin caché, ve
-     * la buena—. Es la causa de varios «no aparece» que parecían de la app.
+     * On the board and on the card detail the test process cache keeps the tree from before a tap or
+     * a swipe: the screenshot shows the new screen, `findObject` still sees the old one, and a
+     * `uiautomator dump` from the shell, without cache, sees the right one. This caused several
+     * "not found" failures that looked like app bugs.
      */
     protected fun clearA11yCache() {
         runCatching { InstrumentationRegistry.getInstrumentation().uiAutomation.clearCache() }
     }
 
     /**
-     * Espera [selector] limpiando antes la caché de accesibilidad de UiAutomation en cada vuelta.
-     * Hace falta donde la app cambia el árbol sin que al test le llegue el aviso (detalle de
-     * tarjeta, 2026-10-09): sin limpiar, `findObject` devuelve el árbol de antes del toque.
+     * Waits for [selector], clearing UiAutomation's accessibility cache first on every loop.
+     * Needed where the app changes the tree without the test being notified (card detail):
+     * without clearing, `findObject` returns the tree from before the tap.
      */
     protected fun waitFresh(selector: androidx.test.uiautomator.BySelector, timeoutMs: Long = 8_000): UiObject2? {
-        val limite = System.currentTimeMillis() + timeoutMs
+        val deadline = System.currentTimeMillis() + timeoutMs
         do {
             clearA11yCache()
             device.findObject(selector)?.let { return it }
             Thread.sleep(400)
-        } while (System.currentTimeMillis() < limite)
+        } while (System.currentTimeMillis() < deadline)
         return null
     }
 
-    /** Desliza en vertical DENTRO de la columna. [down] = ver lo de más abajo. */
-    protected fun swipeColumn(down: Boolean, column: String? = activeColumn, fuerte: Boolean = true) {
+    /** Swipes vertically INSIDE the column. [down] = see what is further down. */
+    protected fun swipeColumn(down: Boolean, column: String? = activeColumn, strong: Boolean = true) {
         val r = columnRange(column)
         val x = r?.let { (it.first.coerceAtLeast(0) + it.last.coerceAtMost(device.displayWidth)) / 2 }
             ?: (device.displayWidth / 3)
-        val alto = device.displayHeight
-        val (desde, hasta) = if (fuerte) alto * 75 / 100 to alto * 40 / 100 else alto * 70 / 100 to alto * 55 / 100
-        if (down) device.swipe(x, desde, x, hasta, 10) else device.swipe(x, hasta, x, desde, 10)
+        val height = device.displayHeight
+        val (fromY, toY) = if (strong) height * 75 / 100 to height * 40 / 100 else height * 70 / 100 to height * 55 / 100
+        if (down) device.swipe(x, fromY, x, toY, 10) else device.swipe(x, toY, x, fromY, 10)
         device.waitForIdle(600)
     }
 
     /**
-     * Busca dentro de la columna bajando a mano: primero sube del todo y luego barre hacia abajo
-     * (si la columna venía desplazada, lo de arriba no aparecería nunca bajando).
+     * Searches inside the column scrolling by hand: first goes all the way up and then sweeps down
+     * (if the column was already scrolled, what is above would never show up scrolling down).
      */
     protected fun findInColumnScrolling(
         selector: androidx.test.uiautomator.BySelector,
@@ -269,22 +269,22 @@ abstract class BaseE2ETest {
     }
 
     /**
-     * Abre el diálogo «Add Card to <columna>» con el «Add card» de ESTA columna.
+     * Opens the "Add Card to <column>" dialog with the "Add card" button of THIS column.
      *
-     * El acierto se mide por el diálogo, con el nombre de la columna: la barra de acciones flota
-     * y la lista pasa por debajo, así que un botón en el árbol con límites correctos puede no
-     * recibir el toque. Si no sale, se sube un poco la columna y se repite.
+     * Success is measured by the dialog, with the column's name: the action bar floats and the list
+     * passes underneath, so a button in the tree with correct bounds may not receive the tap. If it
+     * doesn't show, the column is scrolled up a bit and it is repeated.
      */
     protected fun clickAddCardInColumn(column: String? = activeColumn) {
         val title = requireColumn(column)
         repeat(8) {
-            val boton = findInColumnNow(By.text("Add card"), title)
-            if (boton == null) {
+            val button = findInColumnNow(By.text("Add card"), title)
+            if (button == null) {
                 swipeColumn(down = true, column = title)
                 return@repeat
             }
             try {
-                boton.click()
+                button.click()
             } catch (e: androidx.test.uiautomator.StaleObjectException) {
                 device.waitForIdle(500)
                 return@repeat
@@ -293,90 +293,90 @@ abstract class BaseE2ETest {
                 device.waitForIdle(500)
                 return
             }
-            swipeColumn(down = true, column = title, fuerte = false)
+            swipeColumn(down = true, column = title, strong = false)
         }
         takeScreenshot("add_card_not_opened")
-        throw AssertionError("No se pudo abrir «Add card» en la columna «$title»")
+        throw AssertionError("Could not open \"Add card\" in the column \"$title\"")
     }
 
     /**
-     * Crea una tarjeta en la columna por la UI y **falla si no aparece en ESA columna**: seguir
-     * con el diálogo abierto hacía que lo siguiente se escribiera en su campo de título.
+     * Creates a card in the column through the UI and **fails if it doesn't show up in THAT column**:
+     * going on with the dialog open made the next thing get typed into its title field.
      */
     protected fun createCardInColumn(cardName: String, column: String? = activeColumn) {
         val title = requireColumn(column)
         clickAddCardInColumn(title)
-        val campo = device.wait(Until.findObject(By.clazz("android.widget.EditText")), 5_000)
-            ?: throw AssertionError("El diálogo de «Add card» no tiene campo de título")
-        campo.click()
+        val field = device.wait(Until.findObject(By.clazz("android.widget.EditText")), 5_000)
+            ?: throw AssertionError("The \"Add card\" dialog has no title field")
+        field.click()
         device.waitForIdle(300)
-        campo.text = cardName
+        field.text = cardName
         device.waitForIdle(500)
         val add = device.wait(Until.findObject(By.text("Add")), 5_000)
-            ?: throw AssertionError("El diálogo de «Add card» no ofrece el botón «Add»")
+            ?: throw AssertionError("The \"Add card\" dialog has no \"Add\" button")
         add.click()
-        val limite = System.currentTimeMillis() + 15_000
-        while (System.currentTimeMillis() < limite) {
+        val deadline = System.currentTimeMillis() + 15_000
+        while (System.currentTimeMillis() < deadline) {
             if (findInColumnNow(By.text(cardName), title) != null) return
             device.waitForIdle(500)
         }
         if (findInColumnScrolling(By.text(cardName), title) != null) return
         takeScreenshot("create_card_failed_$cardName")
-        throw AssertionError("La tarjeta «$cardName» no aparece en la columna «$title» tras darle a «Add»")
+        throw AssertionError("The card \"$cardName\" does not show up in the column \"$title\" after \"Add\"")
     }
 
     /**
-     * Abre el ⋮ de una tarjeta de la columna. La sube antes de tocar si cae en la franja de la
-     * barra flotante, y reintenta si el `UiObject2` caduca al recomponerse la columna.
+     * Opens the ⋮ of a card in the column. Scrolls it up before tapping if it falls in the floating
+     * bar's strip, and retries if the `UiObject2` goes stale when the column recomposes.
      */
-    protected fun openCardMenuInColumn(cardName: String, column: String? = activeColumn, intentos: Int = 3) {
+    protected fun openCardMenuInColumn(cardName: String, column: String? = activeColumn, attempts: Int = 3) {
         val title = requireColumn(column)
-        repeat(intentos) { intento ->
+        repeat(attempts) { attempt ->
             try {
                 var card = findInColumnScrolling(By.text(cardName), title) ?: run {
                     takeScreenshot("card_not_in_column")
-                    throw AssertionError("No está la tarjeta «$cardName» en la columna «$title»")
+                    throw AssertionError("The card \"$cardName\" is not in the column \"$title\"")
                 }
                 if (card.visibleBounds.centerY() > device.displayHeight * 0.78) {
-                    swipeColumn(down = true, column = title, fuerte = false)
+                    swipeColumn(down = true, column = title, strong = false)
                     card = findInColumnNow(By.text(cardName), title)
-                        ?: throw AssertionError("No está la tarjeta «$cardName» tras subirla")
+                        ?: throw AssertionError("The card \"$cardName\" is gone after scrolling it up")
                 }
                 val cy = card.visibleBounds.centerY()
-                val r = columnRange(title) ?: throw AssertionError("La columna «$title» ya no se ve")
+                val r = columnRange(title) ?: throw AssertionError("The column \"$title\" is no longer visible")
                 val menu = device.findObjects(By.desc("Card options")).firstOrNull { m ->
                     Math.abs(m.visibleBounds.centerY() - cy) < 80 && m.visibleBounds.centerX() in r
-                } ?: throw AssertionError("No hay ⋮ para «$cardName»")
+                } ?: throw AssertionError("No ⋮ found for \"$cardName\"")
                 menu.click()
-                // Comprobar que el menú SALIÓ: si la columna se recompone justo en el toque, el
-                // menú no se abre y el test seguía pulsando «Edit title» en el vacío.
+                // Check that the menu CAME UP: if the column recomposes right at the tap, the menu doesn't
+                // open and the test would keep tapping "Edit title" on nothing.
                 if (device.wait(Until.hasObject(By.text("Delete card")), 3_000)) {
                     Thread.sleep(300)
                     return
                 }
-                if (intento == intentos - 1) {
+                if (attempt == attempts - 1) {
                     takeScreenshot("card_menu_not_opened")
-                    throw AssertionError("El menú ⋮ de «$cardName» no se abrió")
+                    throw AssertionError("The ⋮ menu of \"$cardName\" did not open")
                 }
             } catch (e: androidx.test.uiautomator.StaleObjectException) {
-                if (intento == intentos - 1) throw e
+                if (attempt == attempts - 1) throw e
             }
             device.waitForIdle(1_000)
         }
     }
 
     /**
-     * Abre el ⋮ de la tarjeta, pulsa [item] y espera a que aparezca [expect]; si no aparece (el
-     * toque cayó mientras el menú se recomponía y se cerró sin hacer nada), lo repite.
+     * Opens the card's ⋮, taps [item] and waits for [expect] to appear; if it doesn't (the tap landed
+     * while the menu was recomposing and it closed without doing anything), it repeats.
      */
     protected fun cardMenuAction(
         cardName: String,
         item: String,
         expect: androidx.test.uiautomator.BySelector,
         column: String? = activeColumn,
-        intentos: Int = 3
+        attempts: Int = 3
     ) {
-        repeat(intentos) {
+        repeat(attempts) {
             openCardMenuInColumn(cardName, column)
             device.wait(Until.findObject(By.text(item)), 5_000)?.let { runCatching { it.click() } }
             if (device.wait(Until.hasObject(expect), 8_000)) return
@@ -384,10 +384,10 @@ abstract class BaseE2ETest {
             device.waitForIdle(1_000)
         }
         takeScreenshot("menu_action_failed")
-        throw AssertionError("«$item» de la tarjeta «$cardName» no llegó a abrir lo esperado")
+        throw AssertionError("\"$item\" of the card \"$cardName\" never opened what was expected")
     }
 
-    /** ¿Está la tarjeta en la columna? (bajando si hace falta) */
+    /** Is the card in the column? (scrolling down if needed) */
     protected fun cardInColumn(cardName: String, column: String? = activeColumn): Boolean =
         findInColumnScrolling(By.text(cardName), column, maxScrolls = 4) != null
 
@@ -395,9 +395,9 @@ abstract class BaseE2ETest {
      * Launches the app with an authenticated session already injected.
      * Use this for tests that don't need to test the login flow.
      *
-     * @param account cuál de las cuentas de test. Por defecto la **A** (dueña). Los tests de
-     *   carpetas compartidas pasan [E2ETestConfig.accountB] / [E2ETestConfig.accountC], pero como
-     *   la app sólo guarda una sesión, un device = una cuenta.
+     * @param account which of the test accounts. The default is **A** (the owner). The shared-folder
+     *   tests pass [E2ETestConfig.accountB] / [E2ETestConfig.accountC], but since the app only keeps
+     *   one session, one device = one account.
      */
     protected fun launchAppAuthenticated(
         account: E2ETestConfig.Account = E2ETestConfig.accountA
@@ -429,39 +429,39 @@ abstract class BaseE2ETest {
     }
 
     /**
-     * Quita el aviso del sistema **«Android App Compatibility»** («This app isn't 16 KB
-     * compatible…»), que en los emuladores de página de 16 KB —el `Resizable_Experimental`, que es
-     * el nuestro— sale ENCIMA de la app en el primer arranque después de instalarla.
+     * Dismisses the system notice **"Android App Compatibility"** ("This app isn't 16 KB
+     * compatible…"), which on 16 KB page-size emulators (`Resizable_Experimental`) shows ON TOP of
+     * the app on the first launch after installing it.
      *
-     * Sin esto, UiAutomator ve el diálogo y no la app: el `click` sobre «Deck» no llega a ninguna
-     * parte y **todos** los tests de la clase fallan con «no existe el tablero», que es idéntico a
-     * un fallo de verdad. Nos costó una pasada entera el 2026-09-08.
+     * Without this, UiAutomator sees the dialog and not the app: the `click` on "Deck" goes nowhere
+     * and **all** the tests of the class fail with "the board doesn't exist", which looks identical
+     * to a real failure.
      */
     protected fun dismissCompatDialog() {
-        val boton = device.wait(Until.findObject(By.text("Don't Show Again")), 2_000)
+        val button = device.wait(Until.findObject(By.text("Don't Show Again")), 2_000)
             ?: device.findObject(By.text("OK").hasAncestor(By.textContains("16 KB"), 5))
             ?: return
-        boton.click()
+        button.click()
         device.waitForIdle(1_000)
     }
 
 
     /**
-     * Busca un tablero por nombre **bajando la lista**.
+     * Searches for a board by name **scrolling down the list**.
      *
-     * La cuenta de pruebas acumula tableros —las propias suites dejan `OFF_*`, `REN_*`, `TWO_*`,
-     * `BADGE_*`…— y los de fixture (`card_tests`, `filter_tests`) acaban por debajo del borde. Un
-     * `LazyColumn` no compone lo que no se ve, así que `By.textContains` no los encuentra y el test
-     * falla diciendo que el tablero **no existe** cuando está perfectamente en el servidor.
+     * The test account accumulates boards (the suites themselves leave `OFF_*`, `REN_*`, `TWO_*`,
+     * `BADGE_*`…) and the fixture ones (`card_tests`, `filter_tests`) end up below the edge. A
+     * `LazyColumn` doesn't compose what isn't visible, so `By.textContains` doesn't find them and
+     * the test fails saying the board **doesn't exist** when it is perfectly fine on the server.
      *
-     * Es el fallo más caro que teníamos: **41 de los 51** de la pasada completa del 2026-08-20
-     * eran esto, repartidos por seis clases.
+     * This was by far the most expensive failure: most of the failures of a full run were this,
+     * spread over six classes.
      */
     /**
-     * ¿Existe ya el tablero sembrado? Con los datos recién borrados la lista llega del primer sync
-     * unos segundos después de entrar en Deck, y mirar a los 500 ms decía «no» siempre: cada test
-     * creaba otro `stack_tests` y el servidor acumuló decenas (2026-10-08). Espera a que aparezca
-     * y sólo después lo busca bajando por la lista.
+     * Does the seeded board already exist? With freshly deleted data the list arrives from the first
+     * sync a few seconds after entering Deck, and looking at 500 ms always said "no": every test
+     * created another `stack_tests` and the server piled up dozens. Waits for it to appear and only
+     * then searches for it scrolling down the list.
      */
     protected fun seededBoardExists(boardName: String, timeoutMs: Long = 20_000L): Boolean {
         if (device.wait(Until.hasObject(By.textContains(boardName)), timeoutMs)) return true
@@ -469,26 +469,26 @@ abstract class BaseE2ETest {
     }
 
     /**
-     * Desde la pantalla de inicio: entra en Deck y abre el tablero [boardName], **reintentando**.
+     * From the home screen: enters Deck and opens the board [boardName], **retrying**.
      *
-     * En el primer test tras instalar, el toque en «Deck» a veces no hacía nada (la app aún pintaba
-     * el arranque) y el test fallaba con «Could not find board», que parece un tablero que falta.
-     * Si a los 20 s no se ve el tablero ni bajando, se vuelve a tocar «Deck».
+     * In the first test after installing, the tap on "Deck" sometimes did nothing (the app was still
+     * drawing its startup) and the test failed with "Could not find board", which looks like a
+     * missing board. If after 20 s the board isn't visible even scrolling, "Deck" is tapped again.
      */
-    protected fun openDeckBoard(boardName: String, intentos: Int = 3) {
-        repeat(intentos) {
+    protected fun openDeckBoard(boardName: String, attempts: Int = 3) {
+        repeat(attempts) {
             device.wait(Until.findObject(By.text("Deck")), 10_000)?.let { deck ->
                 runCatching { deck.click() }
             }
             device.wait(Until.hasObject(By.textContains(boardName)), 20_000)
-            // Dejar que la lista se asiente: al llegar el sync se reordena, y un toque sobre la
-            // posición vieja abría OTRO tablero (QA_REORDER en vez de filter_tests, 2026-10-09).
+            // Let the list settle: when the sync arrives it is reordered, and a tap on the old
+            // position opened ANOTHER board (QA_REORDER instead of filter_tests).
             device.waitForIdle(1_500)
             findBoardScrolling(boardName)?.let { board ->
                 if (runCatching { board.click() }.isSuccess) {
                     Thread.sleep(3_000)
-                    // ¿Es el tablero pedido? Dentro, la barra superior lleva su título y ya no hay
-                    // lista de tableros (la entrada lleva el texto «member»).
+                    // Is it the requested board? Inside, the top bar carries its title and there is no
+                    // board list any more (the list entries carry the text "member").
                     if (device.hasObject(By.text(boardName)) && !device.hasObject(By.textContains("member"))) return
                     takeScreenshot("wrong_board_$boardName")
                     device.pressBack()
@@ -505,9 +505,9 @@ abstract class BaseE2ETest {
         findScrolling(By.textContains(boardName), maxScrolls)
 
     /**
-     * La versión general de [findBoardScrolling]: vale para tarjetas, secciones y cualquier cosa
-     * dentro de una lista perezosa, que no compone lo que queda fuera de pantalla: antes de dar algo
-     * por ausente hay que bajar a buscarlo.
+     * The general version of [findBoardScrolling]: works for cards, sections and anything inside a
+     * lazy list, which doesn't compose what is off screen: before taking something as absent you
+     * have to scroll down looking for it.
      */
     protected fun findScrolling(
         selector: androidx.test.uiautomator.BySelector,
@@ -533,17 +533,17 @@ abstract class BaseE2ETest {
 
 
     /**
-     * Pulsa el botón que confirma un `AlertDialog` y devuelve si lo encontró.
+     * Taps the button that confirms an `AlertDialog` and returns whether it found it.
      *
-     * Desde el rediseño (2026-09) los borrados que no se deshacen preguntan antes —«Delete card» en
-     * el tablero, «Delete permanently?» en la papelera de Bookmarks—. Un test escrito antes pulsaba
-     * la entrada del menú y seguía: el diálogo se quedaba abierto, la aserción fallaba y la basura se
-     * quedaba en el servidor (y empujaba los tableros de fixture por debajo del borde de la pantalla).
-     * Se busca por texto **exacto**: el título del diálogo también contiene «Delete».
+     * Deletions that can't be undone ask first —"Delete card" on the board, "Delete permanently?"
+     * in the Bookmarks trash—. A test written before would tap the menu entry and go on: the dialog
+     * stayed open, the assertion failed and the garbage stayed on the server (and pushed the fixture
+     * boards below the screen edge). The search is by **exact** text: the dialog title also
+     * contains "Delete".
      */
     protected fun confirmDialog(button: String = "Delete", timeoutMs: Long = 5_000): Boolean {
-        val boton = device.wait(Until.findObject(By.text(button)), timeoutMs) ?: return false
-        boton.click()
+        val button = device.wait(Until.findObject(By.text(button)), timeoutMs) ?: return false
+        button.click()
         device.waitForIdle(1_000)
         return true
     }
@@ -561,11 +561,11 @@ abstract class BaseE2ETest {
      * Screenshots are saved to /sdcard/Pictures/e2e_tests/
      */
     /**
-     * Cierra el teclado SÓLO si está a la vista. Los diálogos de crear lista o tablero se abren sin
-     * teclado y el texto se escribe con `setText`, que no lo saca; un `pressBack()` «para esconder
-     * el teclado» cerraba entonces el diálogo y la lista no llegaba a crearse. Era la causa de
-     * «Stack B should exist locally» y de casi todos los rojos del antiguo `StackOfflineE2ETest`
-     * (medido 2026-10-08: `mInputShown=false` con el diálogo abierto).
+     * Closes the keyboard ONLY if it is visible. The create-list and create-board dialogs open
+     * without a keyboard and the text is written with `setText`, which doesn't bring it up; a
+     * `pressBack()` "to hide the keyboard" then closed the dialog and the list was never created.
+     * That caused "Stack B should exist locally" and most failures of the old
+     * `StackOfflineE2ETest` (`mInputShown=false` with the dialog open).
      */
     protected fun hideKeyboardIfShown() {
         val out = InstrumentationRegistry.getInstrumentation().uiAutomation

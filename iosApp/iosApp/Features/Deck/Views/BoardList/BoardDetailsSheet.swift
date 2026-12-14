@@ -3,10 +3,10 @@ import ComposeApp
 
 // MARK: - Board Details Sheet (Tabbed like Android)
 
-/// Vestida con **Mist** (2026-09-11): las pestañas pasan de iconos con subrayado a `MistSegmented`
-/// —como el detalle de card, su hermana— y el contenido a grupos de cristal. El fondo lleva el color
-/// del tablero, igual que el kanban. La barra y su botón de volver son nativos y no se tocan; las
-/// hojas que abre (añadir usuario, permisos, editor de etiqueta) siguen nativas.
+/// Dressed in **Mist**: the tabs go from underlined icons to `MistSegmented` (like the card detail, its
+/// sibling) and the content to glass groups. The background carries the board color, like the kanban. The
+/// bar and its back button are native and untouched; the sheets it opens (add user, permissions, label
+/// editor) stay native.
 struct BoardDetailsSheet: View {
     @Environment(\.dismiss) private var dismiss
     @StateObject private var detailsViewModel: BoardDetailsViewModelWrapper
@@ -88,7 +88,7 @@ struct BoardDetailsSheet: View {
     }
 }
 
-/// Las pestañas del detalle de tablero. Con texto y no sólo iconos, como la barra lateral de la web.
+/// The board detail tabs. With text and not only icons, like the web's sidebar.
 enum BoardDetailsTab: CaseIterable, Hashable {
     case sharing, labels, activity
 
@@ -146,9 +146,9 @@ class BoardDetailsViewModelWrapper: ObservableObject {
             Task { @MainActor in
                 self?.searchedUsers = Array(state.searchedUsers)
                 self?.isSearchingUsers = state.isSearchingUsers
-                // Update board if it was refreshed. Sólo si es ESTE tablero: `selectBoard` va a red,
-                // y uno lanzado desde otra hoja que se cerró deprisa podría llegar tarde y pintar
-                // aquí el tablero anterior.
+                // Update board if it was refreshed. Only if it is THIS board: `selectBoard` goes to the network, and
+                // one launched from another sheet that was closed quickly could arrive late and draw the previous board
+                // here.
                 if let updatedBoard = state.selectedBoard, updatedBoard.id == self?.currentBoard.id {
                     self?.currentBoard = updatedBoard
                 }
@@ -159,11 +159,10 @@ class BoardDetailsViewModelWrapper: ObservableObject {
     private func loadData() {
         // Initialize selected board in ViewModel and load activity
         viewModel.initializeSelectedBoard(board: currentBoard)
-        // …y completarlo, como hace Android (`DeckNavigation` → `selectBoard`). El tablero que llega
-        // de la lista sale de `observeBoards`, que junta el tablero con su ACL pero NO con sus
-        // etiquetas: la pestaña Labels decía «No labels yet» en tableros que las tenían.
-        // `selectBoard` refresca del servidor y relee de Room con las etiquetas; sin red, se queda
-        // con las de Room.
+        // …and complete it, as Android does (`DeckNavigation` → `selectBoard`). The board that arrives from the
+        // list comes from `observeBoards`, which joins the board with its ACL but NOT with its labels: the Labels
+        // tab said "No labels yet" on boards that had them. `selectBoard` refreshes from the server and rereads
+        // from Room with the labels; offline, it keeps the ones from Room.
         viewModel.selectBoard(boardId: currentBoard.id)
         viewModel.loadBoardActivity(boardId: currentBoard.id)
     }
@@ -589,7 +588,7 @@ struct LabelsTabView: View {
         }
     }
 
-    /// Antes llevaba lápiz y papelera a la vista; ahora el ⋯ de siempre, y tocar la fila edita.
+    /// The usual ⋯ with the row tap editing, instead of visible pencil and trash buttons.
     @ViewBuilder
     private func labelRow(label: ComposeApp.Label, canManage: Bool, isLast: Bool) -> some View {
         if canManage {

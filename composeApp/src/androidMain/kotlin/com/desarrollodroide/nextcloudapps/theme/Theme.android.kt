@@ -30,36 +30,37 @@ fun getDynamicColorScheme(isDarkTheme: Boolean): ColorScheme? {
 }
 
 /**
- * Genera el esquema completo a partir de la semilla que el usuario elija en la paleta de Ajustes.
+ * Builds the full color scheme from the seed the user picks in the Settings palette.
  *
- * Usa `SchemeTonalSpot` + `MaterialDynamicColors`, no la clase `Scheme` de antes. `Scheme` es la
- * API de 2021 y **no conoce la familia `surfaceContainer`**: sus 26 roles se quedaban cortos y los
- * que faltaban —`surfaceContainer`, `…Low(est)`, `…High(est)`, `surfaceDim`, `surfaceBright`,
- * `scrim`, `surfaceTint`— los rellenaba `lightColorScheme()` con **sus valores por defecto**, que
- * son los neutros violáceos de la paleta base de M3. Resultado: elegir "Ocean" te dejaba tarjetas,
- * hojas y barras de navegación tirando a lila, porque esos componentes se pintan precisamente con
- * `surfaceContainer*`. Y era silencioso: cada rol por separado parecía razonable.
+ * It uses `SchemeTonalSpot` + `MaterialDynamicColors`, not the old `Scheme` class. `Scheme` is the
+ * 2021 API and **does not know the `surfaceContainer` family**: its 26 roles fell short, and the
+ * missing ones (`surfaceContainer`, `…Low(est)`, `…High(est)`, `surfaceDim`, `surfaceBright`,
+ * `scrim`, `surfaceTint`) were filled in by `lightColorScheme()` with **its default values**, which
+ * are the purplish neutrals of the base M3 palette. As a result, picking "Ocean" left cards,
+ * sheets and navigation bars leaning lilac, because those components are painted precisely with
+ * `surfaceContainer*`. And it was silent: each role looked reasonable on its own.
  *
- * `MaterialDynamicColors` es la API con la que Google generó los tokens de M3 a partir de 2023 y
- * sale de la misma librería que ya se usaba (`com.google.android.material`), sin dependencia nueva.
+ * `MaterialDynamicColors` is the API Google has used to generate the M3 tokens since 2023, and it
+ * comes from the same library already in use (`com.google.android.material`), so no new dependency.
  *
- * Esas clases (`color.utilities`) están marcadas como internas de la librería, y Lint da un
- * `RestrictedApi` por cada uso. Se silencia a sabiendas: es la implementación de referencia de
- * Material Color Utilities y no hay otra pública en esa librería. El riesgo es que cambien sin
- * avisar al subir de versión de Material; la salida limpia es una librería pública como
- * MaterialKolor, que queda pendiente.
+ * Those classes (`color.utilities`) are marked as internal to the library, and Lint reports a
+ * `RestrictedApi` for every use. It is suppressed knowingly: this is the reference implementation
+ * of Material Color Utilities and the library has no other public one. The risk is that they change
+ * without notice when Material is upgraded; the clean way out is a public library such as
+ * MaterialKolor, which is still pending.
  */
 @SuppressLint("RestrictedApi")
 @Composable
 fun getColorSchemeFromSeed(seedColor: Int, isDarkTheme: Boolean): ColorScheme? =
     remember(seedColor, isDarkTheme) {
-        // contrastLevel 0.0 = contraste estándar. Los niveles medio/alto de Android irían aquí
-        // (0.5 / 1.0) el día que se soporten; ver los *Contrast muertos de Color.kt.
+        // contrastLevel 0.0 = standard contrast. Android's medium/high levels would go here
+        // (0.5 / 1.0) the day they are supported; see the unused *Contrast values in Color.kt.
         val scheme: DynamicScheme = SchemeTonalSpot(Hct.fromInt(seedColor), isDarkTheme, 0.0)
         val roles = MaterialDynamicColors()
 
-        // Recibe el rol ya elegido y no una lambda `MaterialDynamicColors.() -> …`: Lint no deja
-        // suprimir su `RestrictedApi` en la firma de un tipo de función con receptor.
+        // It takes the already chosen role and not a `MaterialDynamicColors.() -> …` lambda: Lint
+        // won't let you suppress its `RestrictedApi` on the signature of a function type with a
+        // receiver.
         fun color(role: com.google.android.material.color.utilities.DynamicColor) =
             Color(role.getArgb(scheme))
 

@@ -30,7 +30,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- * Offline-first behaviour of the Bookmarks repo (F3.1):
+ * Offline-first behaviour of the Bookmarks repo:
  * optimistic create/update/delete via [BookmarksSyncStatus], temp negative ids that never collide
  * with -1 (root), soft-delete by detaching from every parent folder, and anti-clobber on cache.
  */
@@ -102,10 +102,9 @@ class BookmarksOfflineFirstTest {
     }
 
     @Test
-    fun `un 401 al crear deja el marcador en cola - es la sesion`() = runTest {
-        // QA17-07b-10: con la sesión revocada, el marcador desaparecía como si el servidor lo
-        // hubiera rechazado (y Bookmarks no lo cuenta: QA17-08-05). Espera en la cola. La pareja es
-        // el 400 de abajo.
+    fun `a 401 on create leaves the bookmark queued - it is the session`() = runTest {
+        // With the session revoked, the bookmark used to vanish as if the server had rejected it
+        // (and Bookmarks does not report it). It waits in the queue. The pair is the 400 below.
         fakeApi.failWith = HttpException(401, "Unauthorized")
 
         val result = repository.createBookmark(account, url = "https://x.com", title = "X")
@@ -115,18 +114,17 @@ class BookmarksOfflineFirstTest {
     }
 
     @Test
-    fun `un rechazo del servidor al crear no deja el marcador pendiente para siempre`() = runTest {
-        // QA17-08-03 (`ABS-41`), medido en el device el 2026-09-20: dentro de una carpeta que otro
-        // comparte en SÓLO LECTURA, la app ofrece el botón de añadir, acepta el marcador y lo deja
-        // PENDING_CREATE en esa carpeta. El servidor contesta 400 «Could not add bookmark» y nunca lo
-        // va a aceptar, así que se reintenta para siempre y el usuario lo ve en la lista como si
-        // existiera. Es la misma regla que DATA-5 en Deck.
+    fun `a server rejection on create does not leave the bookmark pending forever`() = runTest {
+        // Inside a folder that someone else shares READ-ONLY, the app offers the add button, accepts the
+        // bookmark and leaves it PENDING_CREATE in that folder. The server answers 400 "Could not add
+        // bookmark" and will never accept it, so it is retried forever and the user sees it in the list
+        // as if it existed. Same rule as for Deck. (Seen on a device.)
         fakeApi.failWith = HttpException(400, "Could not add bookmark")
 
         val result = repository.createBookmark(account, url = "https://x.com", title = "X")
 
-        assertTrue(result.isFailure, "el usuario tiene que enterarse de que no se ha creado")
-        assertTrue(dao.getAllBookmarks(accId).isEmpty(), "y el optimista se retira: nunca va a existir")
+        assertTrue(result.isFailure, "the user has to be told it was not created")
+        assertTrue(dao.getAllBookmarks(accId).isEmpty(), "and the optimistic one is removed: it will never exist")
     }
 
     @Test
@@ -156,36 +154,36 @@ class BookmarksOfflineFirstTest {
     }
 
     @Test
-    fun `un titulo cambiado sin red sube con la siguiente edicion en linea`() = runTest {
-        // QA17-07b-03 (P0, medido en el device). Sin red se cambió el título; al volver la red, y
-        // antes de que drenara la cola, se editó la descripción. El PUT llevaba sólo la descripción,
-        // salía bien y la fila se daba por subida: el título no llegaba nunca y el siguiente refresco
-        // lo pisaba con el del servidor.
+    fun `a title changed offline is uploaded with the next online edit`() = runTest {
+        // Offline the title was changed; when the network came back, and before the queue drained, the
+        // description was edited. The PUT carried only the description, went through and the row was
+        // counted as uploaded: the title never arrived and the next refresh overwrote it with the
+        // server's. (Seen on a device.)
         dao.stored.add(
             bookmarkEntity(
-                id = 5, accountId = accId, title = "Titulo sin red",
+                id = 5, accountId = accId, title = "Title offline",
                 syncStatus = BookmarksSyncStatus.PENDING_UPDATE, pendingFields = "title"
             )
         )
 
-        repository.updateBookmark(account, 5, UpdateBookmarkRequest(description = "en linea"))
+        repository.updateBookmark(account, 5, UpdateBookmarkRequest(description = "online"))
 
         val put = fakeApi.updateRequests.single()
-        assertEquals("Titulo sin red", put.title, "lo pendiente de antes tiene que subir")
-        assertEquals("en linea", put.description)
+        assertEquals("Title offline", put.title, "what was pending from before has to upload")
+        assertEquals("online", put.description)
         assertEquals(BookmarksSyncStatus.SYNCED, dao.getBookmarkById(5, accId)!!.syncStatus)
     }
 
     @Test
-    fun `sin nada pendiente - la edicion en linea manda solo lo editado`() = runTest {
-        // La pareja: mandar la fila entera pisaría lo que otro cambió en la web (QA17-07-02).
-        dao.stored.add(bookmarkEntity(id = 5, accountId = accId, title = "Igual", description = "de la web"))
+    fun `with nothing pending - the online edit sends only what was edited`() = runTest {
+        // The pair: sending the whole row would overwrite what someone else changed on the web.
+        dao.stored.add(bookmarkEntity(id = 5, accountId = accId, title = "Same", description = "from the web"))
 
         repository.updateBookmark(account, 5, UpdateBookmarkRequest(title = "Nuevo"))
 
         val put = fakeApi.updateRequests.single()
         assertEquals("Nuevo", put.title)
-        assertNull(put.description, "la descripción no se ha tocado: no se manda")
+        assertNull(put.description, "the description was not touched: it is not sent")
         assertNull(put.url)
         assertNull(put.tags)
         assertNull(put.folders)
@@ -236,20 +234,20 @@ class BookmarksOfflineFirstTest {
     }
 
     @Test
-    fun `borrar un marcador de una carpeta ajena de solo lectura NO se da por hecho`() = runTest {
-        // Autopass 2026-10-07, medido en el NAS: A borra un marcador de una carpeta que B le comparte
-        // en sólo lectura; el servidor contesta 400 «Not found» al quitarlo de la carpeta. El fallo
-        // se leía como «sin red»: el marcador desaparecía, salía «1 bookmark deleted» y quedaba
-        // PENDING_DELETE para siempre (el drenaje lo reintentaría sin fin).
+    fun `deleting a bookmark from a read-only folder owned by someone else is NOT counted as done`() = runTest {
+        // User A deletes a bookmark from a folder that B shares read-only; the server answers 400
+        // "Not found" when removing it from the folder. The failure used to be read as "offline": the
+        // bookmark disappeared, "1 bookmark deleted" showed and it stayed PENDING_DELETE forever (the
+        // drain would retry it endlessly).
         dao.stored.add(bookmarkEntity(id = 790, accountId = accId, folders = "167"))
         fakeApi.failWith = HttpException(400, "Not found")
 
         val result = repository.deleteBookmark(account, 790)
 
-        assertTrue(result.isFailure, "un rechazo del servidor no es un borrado")
+        assertTrue(result.isFailure, "a server rejection is not a delete")
         assertEquals(BookmarksSyncStatus.SYNCED, dao.getBookmarkById(790, accId)?.syncStatus)
         val visible = repository.observeBookmarks(account).first()
-        assertTrue(visible.any { it.id == 790 }, "el marcador tiene que volver a la lista")
+        assertTrue(visible.any { it.id == 790 }, "the bookmark has to come back to the list")
     }
 
     @Test
@@ -283,7 +281,7 @@ class BookmarksOfflineFirstTest {
         assertNotNull(dao.getBookmarkById(6, accId)) // clean server row cached
     }
 
-    // ==================== folders (F3.2) ====================
+    // ==================== folders ====================
 
     @Test
     fun createFolder_online_reconcilesTempIdToServerId() = runTest {
@@ -337,7 +335,7 @@ class BookmarksOfflineFirstTest {
         assertEquals(BookmarksSyncStatus.PENDING_UPDATE, row.syncStatus)
     }
 
-    // ==================== tags (F3.3) ====================
+    // ==================== tags ====================
 
     @Test
     fun renameTag_offline_swapsCatalogRowAndRewritesBookmarkCsvs() = runTest {
@@ -372,19 +370,19 @@ class BookmarksOfflineFirstTest {
 
     @Test
     fun renameTag_serverSaysSuccessButDidNotApply_revertsAndFails() = runTest {
-        // Caso real (2026-07-29): los bookmarks que llevan el tag son de OTRO usuario y solo se ven
-        // por una carpeta compartida. `PUT /tag/{old}` no encuentra nada que renombrar, no hace
-        // nada… y contesta 200 {"status":"success"}. Antes la escritura optimista se quedaba en
-        // Room como SYNCED y el reconcile la revertía más tarde sin decir nada: renombrabas, veías
-        // el cambio, y al rato volvía el nombre viejo.
+        // Real case: the bookmarks that carry the tag belong to ANOTHER user and are only seen
+        // through a shared folder. `PUT /tag/{old}` finds nothing to rename, does nothing… and answers
+        // 200 {"status":"success"}. Before, the optimistic write stayed in Room as SYNCED and the
+        // reconcile reverted it later without saying anything: you renamed, saw the change, and a while
+        // later the old name came back.
         tagDao.stored.add(tagEntity(name = "work", accountId = accId))
         fakeApi.tagsResponse = listOf("work")
         fakeApi.renameTagSilentlyIgnored = true
 
         val result = repository.renameTag(account, oldTag = "work", newTag = "job")
 
-        assertTrue(result.isFailure, "un rename que no se aplicó no puede reportarse como éxito")
-        // Y el estado local vuelve a su sitio en vez de quedarse mintiendo.
+        assertTrue(result.isFailure, "a rename that was not applied cannot be reported as success")
+        // And the local state goes back to where it was instead of lying.
         assertNull(tagDao.getTagByName("job", accId))
         assertNotNull(tagDao.getTagByName("work", accId))
     }
@@ -683,12 +681,12 @@ class FakeBookmarkDao : BookmarkDao {
     }
 }
 
-/** Stateful in-memory [BookmarkFolderDao] for offline-first folder tests (F3.2). */
+/** Stateful in-memory [BookmarkFolderDao] for offline-first folder tests. */
 class FakeBookmarkFolderDao : BookmarkFolderDao {
 
     val stored = mutableListOf<BookmarkFolderEntity>()
 
-    /** DATA-8: poda de carpetas que ya no están en el servidor. */
+    /** Pruning of folders that are no longer on the server. */
     override suspend fun getSyncedFolderIds(accountId: String): List<Int> =
         stored.filter { it.accountId == accountId && it.syncStatus == BookmarksSyncStatus.SYNCED }
             .map { it.id }
@@ -754,7 +752,7 @@ fun tagEntity(
     pendingOldName = pendingOldName
 )
 
-/** Stateful in-memory [BookmarkTagDao] for offline-first tag tests (F3.3). */
+/** Stateful in-memory [BookmarkTagDao] for offline-first tag tests. */
 class FakeBookmarkTagDao : BookmarkTagDao {
     val stored = mutableListOf<BookmarkTagEntity>()
 

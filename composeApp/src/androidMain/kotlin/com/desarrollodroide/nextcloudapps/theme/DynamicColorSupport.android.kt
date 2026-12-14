@@ -1,5 +1,5 @@
 package com.desarrollodroide.nextcloudapps.theme
 
-// El color dinámico es de Android 12 (API 31) en adelante, que es justo el `minSdk` desde el
-// 2026-08-09: aquí ya no hay nada que comprobar.
+// Dynamic color is available from Android 12 (API 31) onwards, which is exactly the `minSdk`:
+// there is nothing to check here any more.
 val isDynamicColorSupported: Boolean = true

@@ -65,11 +65,11 @@ private val logger = Logger.withTag("QrLoginScanner")
 fun isQrLoginScannerAvailable(): Boolean = true
 
 /**
- * Lector de QR con CameraX para la vista previa y ZXing para descodificar.
+ * QR reader with CameraX for the preview and ZXing for decoding.
  *
- * El permiso de cámara se pide al abrir, no al arrancar la app: aquí el motivo se ve solo. Si el
- * usuario dice que no, la pantalla lo explica y ofrece volver — no se insiste con un segundo
- * diálogo, que el sistema ya no enseñaría de todas formas.
+ * The camera permission is requested when the screen opens, not when the app starts: here the
+ * reason is self-evident. If the user says no, the screen explains it and offers to go back — it
+ * does not insist with a second dialog, which the system would no longer show anyway.
  */
 @Composable
 fun QrLoginScanner(
@@ -100,7 +100,7 @@ fun QrLoginScanner(
         when {
             hasPermission -> CameraPreviewWithDecoder(onScanned = onScanned)
             permissionDenied -> CameraPermissionDenied(onDismiss = onDismiss)
-            else -> Unit // El diálogo del sistema está encima; no hace falta pintar nada.
+            else -> Unit // The system dialog is on top; nothing to draw.
         }
 
         if (hasPermission) ScannerOverlay()
@@ -126,12 +126,12 @@ private fun CameraPreviewWithDecoder(onScanned: (String) -> Unit) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
 
-    // Un solo hilo para descodificar: el análisis va en STRATEGY_KEEP_ONLY_LATEST, así que los
-    // fotogramas que lleguen mientras se descodifica se tiran en vez de acumularse.
+    // A single thread for decoding: analysis runs with STRATEGY_KEEP_ONLY_LATEST, so frames that
+    // arrive while decoding are dropped instead of piling up.
     val executor = remember { Executors.newSingleThreadExecutor() }
 
-    // El QR se queda delante de la cámara mucho después de haber acertado. Sin esto, `onScanned`
-    // se dispararía en cada fotograma y arrancaría un login por cada uno.
+    // The QR stays in front of the camera long after a successful read. Without this, `onScanned`
+    // would fire on every frame and start one login per frame.
     val alreadyScanned = remember { AtomicBoolean(false) }
 
     val previewView = remember {
@@ -159,7 +159,7 @@ private fun CameraPreviewWithDecoder(onScanned: (String) -> Unit) {
                 )
             }
         } catch (e: Exception) {
-            logger.e(e) { "No se pudo abrir la cámara" }
+            logger.e(e) { "Could not open the camera" }
             return@LaunchedEffect
         }
 
@@ -167,8 +167,8 @@ private fun CameraPreviewWithDecoder(onScanned: (String) -> Unit) {
             it.surfaceProvider = previewView.surfaceProvider
         }
 
-        // 1280×720 es de sobra para un QR y descodifica bastante más rápido que la resolución
-        // nativa del sensor.
+        // 1280×720 is plenty for a QR and decodes much faster than the sensor's native
+        // resolution.
         val analysis = ImageAnalysis.Builder()
             .setResolutionSelector(
                 ResolutionSelector.Builder()
@@ -205,7 +205,7 @@ private fun CameraPreviewWithDecoder(onScanned: (String) -> Unit) {
                 analysis
             )
         } catch (e: Exception) {
-            logger.e(e) { "No se pudo enlazar la cámara al ciclo de vida" }
+            logger.e(e) { "Could not bind the camera to the lifecycle" }
         }
     }
 
@@ -213,8 +213,8 @@ private fun CameraPreviewWithDecoder(onScanned: (String) -> Unit) {
 }
 
 /**
- * Descodifica el plano de luminancia del fotograma. Se usa sólo el plano Y (escala de grises), que
- * es justo lo que ZXing necesita: convertir a RGB sería trabajo tirado.
+ * Decodes the frame's luminance plane. Only the Y plane (grayscale) is used, which is exactly
+ * what ZXing needs: converting to RGB would be wasted work.
  */
 private fun ImageProxy.decodeQrOrNull(reader: QRCodeReader): String? {
     val plane = planes.firstOrNull() ?: return null
@@ -237,20 +237,20 @@ private fun ImageProxy.decodeQrOrNull(reader: QRCodeReader): String? {
     return try {
         reader.decode(BinaryBitmap(HybridBinarizer(source)), hints).text
     } catch (e: Exception) {
-        // NotFoundException en cada fotograma sin QR: es el caso normal, no un fallo.
+        // NotFoundException on every frame without a QR: that is the normal case, not a failure.
         null
     } finally {
         reader.reset()
     }
 }
 
-/** Marco central, para que se vea dónde hay que poner el código. */
+/** Central frame, so it is clear where to put the code. */
 @Composable
 private fun ScannerOverlay() {
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            // QA-A1-09: sobre una escena clara, un visor al 6 % de blanco y un texto blanco a
-            // pelo no se ven. El marco lleva borde y el texto, su propia píldora oscura.
+            // Over a bright scene, a viewfinder at 6 % white and plain white text are invisible.
+            // The frame has a border and the text has its own dark pill.
             Box(
                 modifier = Modifier
                     .size(240.dp)
@@ -292,10 +292,9 @@ private fun CameraPermissionDenied(onDismiss: () -> Unit) {
             textAlign = TextAlign.Center,
             style = MaterialTheme.typography.bodyLarge
         )
-        // QA-A1-10: el texto mandaba a Ajustes y no había forma de ir. `openAppSettings()` ya
-        // existía y no lo usaba nadie.
+        // The text sends the user to Settings, so there has to be a way to get there.
         Button(
-            onClick = { context.startActivity(intentAjustesDeLaApp(context)) },
+            onClick = { context.startActivity(appSettingsIntent(context)) },
             modifier = Modifier
                 .padding(top = 24.dp)
                 .fillMaxWidth()
@@ -314,8 +313,8 @@ private fun CameraPermissionDenied(onDismiss: () -> Unit) {
     }
 }
 
-/** Ajustes › Apps › esta app › Permisos, que es donde se concede la cámara ya denegada. */
-private fun intentAjustesDeLaApp(context: android.content.Context) =
+/** Settings › Apps › this app › Permissions, where an already denied camera permission is granted. */
+private fun appSettingsIntent(context: android.content.Context) =
     android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
         data = android.net.Uri.fromParts("package", context.packageName, null)
         flags = android.content.Intent.FLAG_ACTIVITY_NEW_TASK

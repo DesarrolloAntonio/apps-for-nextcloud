@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Icono del atajo de Direct Share de «Save to Notes» (ver ShareTargets.kt). El sistema lo recorta en círculo. -->
+<!-- Icon of the Direct Share shortcut for "Save to Notes" (see ShareTargets.kt). The system crops it to a circle. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="48dp"
     android:height="48dp"

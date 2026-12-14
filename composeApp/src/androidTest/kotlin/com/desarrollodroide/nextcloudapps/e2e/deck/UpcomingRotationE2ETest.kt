@@ -13,37 +13,36 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * `ROT-07` — girar en *Upcoming cards* no puede deshacer lo que el usuario plegó.
+ * Rotating the screen in *Upcoming cards* must not undo what the user collapsed.
  *
- * ## De dónde sale
+ * ## Background
  *
- * Al reproducir `ROT-01` (el login) salió que el fallo no era del login: `UpcomingCardsViewModel`
- * era el otro `factory { }` que se pedía con `koinInject()`, así que tampoco colgaba del
- * `ViewModelStore` y moría con la Activity. Aquí duele el doble, porque su `init` recorre
- * **todos** los tableros para llenar la pantalla en frío (`DECK-UPCOMING-01`): cada giro repetía
- * la ronda entera contra el servidor.
+ * While reproducing the same problem on the login screen it turned out the bug was not in the
+ * login: `UpcomingCardsViewModel` was the other `factory { }` requested with `koinInject()`, so it
+ * was not tied to the `ViewModelStore` either and died with the Activity. It hurts twice as much
+ * here, because its `init` walks **all** boards to fill the screen from a cold start: every
+ * rotation repeated the whole round against the server.
  *
- * ## El oráculo
+ * ## The oracle
  *
- * Las secciones plegadas (`_expandedSections`). Es el único estado de esta pantalla que el usuario
- * cambia a mano y que no se puede reconstruir del servidor: si tras girar vuelven a estar todas
- * abiertas, es que hay un ViewModel nuevo. Comprobar «siguen saliendo tarjetas» no valdría —
- * volverían igual, sólo que recargadas.
+ * The collapsed sections (`_expandedSections`). It is the only state of this screen that the user
+ * changes by hand and that cannot be rebuilt from the server: if after rotating they are all open
+ * again, there is a new ViewModel. Checking that «cards still show up» would not work: they would
+ * come back anyway, just reloaded.
  *
- * El chevron de cada cabecera se describe como `Collapse` cuando la sección está abierta y
- * `Expand` cuando está plegada, así que la aserción se lee directa.
+ * The chevron of each header is described as `Collapse` when the section is open and `Expand`
+ * when it is collapsed, so the assertion reads directly.
  *
- * ## Qué se midió de verdad
+ * ## What was measured
  *
- * En el emulador, con el arreglo puesto: la sección sigue plegada tras girar y el giro dispara
- * **0** peticiones a la API. Revirtiéndolo: la sección se vuelve a abrir y salen **6**.
+ * On the emulator, with the fix in place: the section stays collapsed after rotating and the
+ * rotation fires **0** API requests. With the fix reverted: the section opens again and **6**
+ * requests go out.
  *
- * Con el arreglo revertido este test también cae, pero **antes** —en el `assert` de plegar, no en
- * el del giro—: sin `viewModel { }` el toggle ni siquiera pliega de forma fiable. Encaja con que
- * cada recomposición pueda acabar hablándole a una instancia distinta, pero eso no está probado;
- * lo probado es el párrafo de arriba.
- *
- * Fila `ROT-07` del plan de test.
+ * With the fix reverted this test also fails, but **earlier**, in the collapse `assert` rather
+ * than the rotation one: without `viewModel { }` the toggle does not even collapse reliably. That
+ * fits each recomposition possibly talking to a different instance, but that is not proven; what
+ * is proven is the paragraph above.
  */
 @RunWith(AndroidJUnit4::class)
 @LargeTest
@@ -67,90 +66,89 @@ class UpcomingRotationE2ETest : BaseE2ETest() {
 
     private fun openUpcoming() {
         assertNotNull(
-            "No se ve la baldosa de Deck en Home ($HOME_TILE_DECK)",
+            "The Deck tile is not visible in Home ($HOME_TILE_DECK)",
             device.wait(Until.findObject(By.res(HOME_TILE_DECK)), TIMEOUT)
         )
         device.findObject(By.res(HOME_TILE_DECK))?.click()
 
         assertNotNull(
-            "No se ve la entrada de 'Upcoming cards' en la lista de tableros",
+            "The 'Upcoming cards' entry is not visible in the board list",
             device.wait(Until.findObject(By.res(UPCOMING_ENTRY)), LIST_TIMEOUT)
         )
         device.findObject(By.res(UPCOMING_ENTRY))?.click()
     }
 
     /**
-     * Espera a que la lista **deje de crecer**. `loadCardsOfEveryBoard` la va llenando tablero a
-     * tablero, así que salir en cuanto aparece la primera tarjeta deja el test interactuando con
-     * una pantalla que todavía se está recomponiendo — de ahí venían los resultados distintos
-     * entre ejecuciones.
+     * Waits for the list to **stop growing**. `loadCardsOfEveryBoard` fills it board by board, so
+     * leaving as soon as the first card shows up leaves the test interacting with a screen that is
+     * still recomposing, which is where the differing results between runs came from.
      */
     private fun waitForCardsToSettle(): Int {
-        var previo = -1
-        var vecesIgual = 0
+        var previous = -1
+        var timesEqual = 0
         val deadline = System.currentTimeMillis() + LIST_TIMEOUT * 2
         while (System.currentTimeMillis() < deadline) {
             val n = device.findObjects(By.res(CARD_MENU)).size
-            if (n > 0 && n == previo) {
-                if (++vecesIgual >= 3) return n
+            if (n > 0 && n == previous) {
+                if (++timesEqual >= 3) return n
             } else {
-                vecesIgual = 0
+                timesEqual = 0
             }
-            previo = n
+            previous = n
             waitFor(1_000)
         }
-        return maxOf(previo, 0)
+        return maxOf(previous, 0)
     }
 
     @Test
-    fun upcoming_alGirar_mantieneLasSeccionesPlegadas() {
+    fun upcoming_onRotation_keepsSectionsCollapsed() {
         launchAppAuthenticated()
         openUpcoming()
 
-        val tarjetasAlEntrar = waitForCardsToSettle()
-        takeScreenshot("rot02_upcoming_lista")
+        val cardsOnEntry = waitForCardsToSettle()
+        takeScreenshot("upcoming_lista")
         assertTrue(
-            "Upcoming cards no pintó ninguna tarjeta, así que no hay secciones que plegar",
-            tarjetasAlEntrar > 0
+            "Upcoming cards drew no cards, so there are no sections to collapse",
+            cardsOnEntry > 0
         )
 
-        // El oráculo es **cuántas cabeceras quedan plegadas**. Las tarjetas visibles no sirven:
-        // la sección de al lado tiene 47 y llena la pantalla igual. Y el chevron sí publica
-        // `Expand` al plegarse — lo que hacía falta era esperar a que la lista dejara de crecer,
-        // porque hasta entonces las cabeceras se recomponen bajo los pies del test.
+        // The oracle is **how many headers stay collapsed**. Visible cards are no use: the
+        // neighbouring section has 47 and fills the screen anyway. The chevron does publish
+        // `Expand` when collapsed; what was needed was waiting for the list to stop growing,
+        // because until then the headers recompose under the test's feet.
         assertEquals(
-            "Al entrar ya había secciones plegadas; el test parte de todas abiertas",
+            "Some sections were already collapsed on entry; the test starts with all of them open",
             0,
             device.findObjects(By.desc(COLLAPSED)).size
         )
         device.findObject(By.desc(EXPANDED))?.click()
         waitFor(1_500)
-        takeScreenshot("rot02_tras_plegar")
+        takeScreenshot("upcoming_after_collapse")
         assertEquals(
-            "Al pulsar la cabecera no se plegó la sección",
+            "Tapping the header did not collapse the section",
             1,
             device.findObjects(By.desc(COLLAPSED)).size
         )
 
-        val anchoAntes = device.displayWidth
+        val widthBefore = device.displayWidth
         device.setOrientationLeft()
         device.waitForIdle(TIMEOUT)
         assertNotEquals(
-            "La pantalla no llegó a girar, así que el test no ha probado nada",
-            anchoAntes.toLong(),
+            "The screen never rotated, so the test proved nothing",
+            widthBefore.toLong(),
             device.displayWidth.toLong()
         )
-        // Margen generoso a posta: si el ViewModel se recreara, volvería a recorrer los
-        // tableros y la lista tardaría en reaparecer. Sin esperar, el test pasaría sólo porque
-        // la recarga aún no había llegado.
+        // Deliberately generous margin: if the ViewModel were recreated, it would walk the boards
+        // again and the list would take a while to reappear. Without waiting, the test would pass
+        // only because the reload had not arrived yet.
         waitFor(8_000)
-        takeScreenshot("rot02_upcoming_landscape")
+        takeScreenshot("upcoming_landscape")
 
         assertEquals(
-            "ROT-07: al girar se volvió a abrir la sección que estaba plegada. El " +
-                "UpcomingCardsViewModel no sobrevive a que se recree la Activity " +
-                "(¿vuelve a ser `factory` + `koinInject()`?). Medido en el emulador: sin el " +
-                "arreglo el giro dispara además 6 peticiones a la API; con él, 0.",
+            "Rotating re-opened the section that was collapsed. " +
+                "UpcomingCardsViewModel does not survive the Activity being recreated " +
+                "(is it `factory` + `koinInject()` again?). Measured on the emulator: without the " +
+                "fix the rotation also fires 6 API requests; with it, 0.",
             1,
             device.findObjects(By.desc(COLLAPSED)).size
         )

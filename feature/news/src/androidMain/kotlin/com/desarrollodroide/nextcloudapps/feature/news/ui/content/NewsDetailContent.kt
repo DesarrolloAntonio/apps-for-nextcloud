@@ -46,20 +46,19 @@ fun NewsDetailContent(
         // Top spacer to push content below a transparent top bar (when applicable).
         Spacer(modifier = Modifier.height(contentPadding.calculateTopPadding()))
 
-        // Imagen de cabecera.
+        // Header image.
         //
-        // Se calculaba desde siempre — pero SÓLO para pasársela a [HtmlText], que borra del cuerpo
-        // la primera imagen si coincide «porque ya la enseña la cabecera». En Android no había
-        // cabecera (iOS sí, `NewsArticleDetailView.swift:62`), así que el artículo se quedaba sin su
-        // imagen principal: ni arriba, ni en el cuerpo, ni como adjunto —el bloque de «Attachment»
-        // de abajo también se salta las imágenes «porque ya se ven como cabecera»—. Con el scraping
-        // de texto completo del servidor 28.7.0 el cuerpo SIEMPRE empieza por esa imagen, así que
-        // pasaba en todos los artículos.
+        // It was always computed, but ONLY to pass it to [HtmlText], which removes the first image
+        // from the body if it matches, "because the header already shows it". On Android there was no
+        // header (iOS has one, `NewsArticleDetailView.swift:62`), so the article ended up without its
+        // main image: not on top, not in the body, and not as an attachment (the «Attachment» block
+        // below also skips images "because they already show as the header"). With the server's
+        // full-text scraping the body ALWAYS starts with that image, so it hit every article.
         val featuredImageUrl = item.mediaThumbnail?.takeIf { it.isNotBlank() }
             ?: item.enclosureLink?.takeIf { item.enclosureMime?.startsWith("image") == true }
-        // Si la cabecera no carga (p. ej. un PNG de 200 MB que el tope de tamaño no deja bajar), el
-        // adjunto de imagen vuelve al bloque «Attachment» de abajo: sin eso el artículo se quedaba
-        // sin ninguna forma de llegar a su imagen.
+        // If the header fails to load (e.g. a 200 MB PNG that the size cap does not let download), the
+        // image attachment goes back to the «Attachment» block below: without that the article had no
+        // way to reach its image.
         var featuredImageFailed by remember(featuredImageUrl) { mutableStateOf(false) }
         featuredImageUrl?.let { url ->
             SubcomposeAsyncImage(
@@ -82,8 +81,8 @@ fun NewsDetailContent(
                         CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
                     }
                 },
-                // Si la imagen no carga no se deja un hueco gris: el cuerpo ya viene sin ella y un
-                // rectángulo vacío arriba del todo es peor que nada.
+                // If the image fails to load, no grey gap is left: the body already comes without it and an
+                // empty rectangle at the very top is worse than nothing.
                 error = {},
                 success = { SubcomposeAsyncImageContent() },
                 onError = { featuredImageFailed = true }
@@ -145,15 +144,15 @@ fun NewsDetailContent(
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp),
                 onLinkClick = { url -> onOpenInBrowser(url) },
-                // Las dos candidatas, no sólo la que acabó de cabecera: el cuerpo puede traer la
-                // otra.
+                // Both candidates, not just the one that ended up as the header: the body may contain the
+                // other one.
                 featuredImageUrls = listOfNotNull(item.mediaThumbnail, item.enclosureLink)
                     .filter { it.isNotBlank() }
             )
         }
 
-        // Enclosure (podcast/video) — las imágenes no, que ya salen de cabecera… salvo que la
-        // cabecera no haya cargado.
+        // Enclosure (podcast/video). Images are skipped, as they already show in the header, unless
+        // the header failed to load.
         item.enclosureLink?.let { enclosureUrl ->
             val isImage = item.enclosureMime?.startsWith("image") == true
             if (!isImage || featuredImageFailed) {

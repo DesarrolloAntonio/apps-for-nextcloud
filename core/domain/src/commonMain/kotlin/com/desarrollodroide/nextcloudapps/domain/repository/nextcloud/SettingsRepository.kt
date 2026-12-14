@@ -39,10 +39,10 @@ interface SettingsRepository {
      * @return StateFlow of the compact view setting
      */
     /**
-     * AND-761: si las barras usan el desenfoque de fondo (Haze) o se pintan opacas.
+     * Whether the bars use the background blur (Haze) or are drawn opaque.
      *
-     * Es un efecto caro —cada barra recaptura el contenido que hay debajo— y en un móvil
-     * justo se nota. Sólo aplica en Android 12+; en iOS y en Android viejo se ignora.
+     * It is an expensive effect (each bar recaptures the content below it) and on a phone it is
+     * noticeable. It only applies on Android 12+; on iOS and old Android it is ignored.
      */
     fun getUseBlurEffects(): StateFlow<Boolean>
 
@@ -81,9 +81,9 @@ interface SettingsRepository {
     suspend fun setNotesListStyle(style: NotesListStyle)
 
     /**
-     * Las secciones de *Upcoming cards* que el usuario ha plegado (por nombre). Con cuerpo por
-     * defecto para que los fakes de test no tengan que implementarlo (autopass 2026-10-07: el
-     * plegado sólo vivía en el ViewModel y se perdía al salir y volver o al matar el proceso).
+     * The *Upcoming cards* sections the user has collapsed (by name). It has a default body so that
+     * test fakes do not have to implement it (the collapse state used to live only in the ViewModel
+     * and was lost on leaving and coming back or when the process was killed).
      */
     fun getCollapsedUpcomingSections(): Set<String> = emptySet()
 

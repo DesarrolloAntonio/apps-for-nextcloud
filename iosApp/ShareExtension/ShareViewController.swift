@@ -2,11 +2,11 @@ import SwiftUI
 import UIKit
 import UniformTypeIdentifiers
 
-/// La entrada «NextcloudApps» de la hoja de compartir de iOS. Recoge lo compartido (una URL, un
-/// texto o los dos, con el título de la página si Safari lo manda) y enseña `ShareSheetView`.
+/// The "NextcloudApps" entry in the iOS share sheet. It collects what is shared (a URL, a
+/// text or both, with the page title if Safari sends it) and shows `ShareSheetView`.
 ///
-/// Es la pareja de las tres hojas de Android (`ShareTo*Activity`), pero en iOS una app sólo tiene
-/// una entrada en la hoja del sistema, así que el destino (Deck, Notes, Bookmarks) se elige dentro.
+/// It is the counterpart of the three Android sheets (`ShareTo*Activity`), but on iOS an app has only
+/// one entry in the system sheet, so the destination (Deck, Notes, Bookmarks) is chosen inside.
 final class ShareViewController: UIViewController {
 
     override func viewDidLoad() {
@@ -31,13 +31,13 @@ final class ShareViewController: UIViewController {
     }
 }
 
-/// Lo que llega en la hoja, ya separado: la primera URL, el texto y el título si lo hay.
+/// What arrives in the sheet, already separated: the first URL, the text and the title if there is one.
 struct SharedContent {
     var url: String?
     var text: String
     var subject: String?
 
-    /// El mejor título: el de la página; si no, lo que acompaña a la URL; si no, la primera línea.
+    /// The best title: the page's; otherwise what accompanies the URL; otherwise the first line.
     var suggestedTitle: String {
         if let subject, !subject.isEmpty { return subject }
         let rest = textWithoutURL
@@ -51,7 +51,7 @@ struct SharedContent {
             .trimmingCharacters(in: CharacterSet.whitespacesAndNewlines.union(CharacterSet(charactersIn: ":-–—()")))
     }
 
-    /// Lo que va al cuerpo de la nota o la descripción de la tarjeta: el texto, y la URL si no iba en él.
+    /// What goes into the note body or the card description: the text, and the URL if it was not in it.
     var body: String {
         guard let url, !text.contains(url) else { return text }
         return text.isEmpty ? url : "\(text)\n\(url)"
@@ -82,11 +82,11 @@ struct SharedContent {
             }
         }
         var text = texts.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
-        // Hay apps que mandan la URL sólo dentro del texto.
+        // Some apps send the URL only inside the text.
         if url == nil, let match = text.range(of: #"https?://\S+"#, options: .regularExpression) {
             url = String(text[match]).trimmingCharacters(in: CharacterSet(charactersIn: ".,;:!?)]\"'"))
         }
-        // Sin parámetros de seguimiento, en la URL y dentro del texto (ver `withoutTracking`).
+        // Without tracking parameters, in the URL and inside the text (see `withoutTracking`).
         if let raw = url {
             let cleanURL = withoutTracking(raw)
             text = text.replacingOccurrences(of: raw, with: cleanURL)
@@ -96,9 +96,9 @@ struct SharedContent {
         return SharedContent(url: url, text: text, subject: subject)
     }
 
-    /// La URL sin `utm_*`, `fbclid`… Safari añade `utm_campaign=safari_share_1` a todo lo que
-    /// comparte, y acababa guardado en la tarjeta o el marcador. Igual que `withoutTracking` de
-    /// Android (`SharedText.kt`).
+    /// The URL without `utm_*`, `fbclid`... Safari adds `utm_campaign=safari_share_1` to everything it
+    /// shares, and it ended up saved in the card or the bookmark. Same as Android's `withoutTracking`
+    /// (`SharedText.kt`).
     static func withoutTracking(_ url: String) -> String {
         let tracking: Set<String> = ["fbclid", "gclid", "dclid", "msclkid", "mc_cid", "mc_eid", "igshid"]
         let parts = url.split(separator: "#", maxSplits: 1, omittingEmptySubsequences: false)
@@ -114,8 +114,8 @@ struct SharedContent {
     }
 }
 
-/// El título de una página cuando la app de origen no lo manda. Nunca hace esperar: 2,5 s como
-/// mucho, y cualquier fallo es `nil` (ver `fetchLinkTitle` en Android).
+/// The title of a page when the source app does not send it. It never makes the user wait: 2.5 s at
+/// most, and any failure is `nil` (see `fetchLinkTitle` on Android).
 enum LinkTitle {
     static func fetch(_ urlString: String) async -> String? {
         guard let url = URL(string: urlString), url.scheme?.hasPrefix("http") == true else { return nil }
@@ -146,8 +146,8 @@ enum LinkTitle {
         return nil
     }
 
-    /// Las entidades HTML a mano: `NSAttributedString` con HTML sólo se puede usar en el hilo
-    /// principal, y esto corre fuera.
+    /// HTML entities by hand: `NSAttributedString` with HTML can only be used on the main thread,
+    /// and this runs off it.
     private static func decode(_ text: String) -> String {
         guard text.contains("&"),
               let regex = try? NSRegularExpression(pattern: "&(#x[0-9a-fA-F]+|#[0-9]+|amp|lt|gt|quot|apos|nbsp);")

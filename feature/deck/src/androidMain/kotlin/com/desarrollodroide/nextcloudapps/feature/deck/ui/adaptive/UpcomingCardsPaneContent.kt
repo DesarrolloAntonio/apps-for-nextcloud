@@ -130,11 +130,10 @@ private fun UpcomingCardsListContent(
 
     val backdropBlur = rememberBackdropBlurState()
 
-    // ABS-05c — menú ⋮ de tarjeta, como en la web (`/index.php/apps/deck/upcoming`).
+    // Card overflow menu, as on the web (`/index.php/apps/deck/upcoming`).
     //
-    // Se implementan TODAS las entradas que pinta `CardOptionsMenu`, no algunas: ese menú las
-    // muestra siempre, así que dejar un hueco sin cablear volvería a producir entradas muertas,
-    // que es justo lo que arregla ABS-05.
+    // ALL the entries `CardOptionsMenu` draws are implemented, not just some: that menu always
+    // shows them, so leaving one unwired would bring back dead entries.
     var editingCard by remember { mutableStateOf<Card?>(null) }
     var moveCopyCard by remember { mutableStateOf<Card?>(null) }
     var deletingCard by remember { mutableStateOf<Card?>(null) }
@@ -142,7 +141,7 @@ private fun UpcomingCardsListContent(
     val cardMenuActions = remember(viewModel) {
         object : CardMenuActions {
             override fun onCardDetails(card: Card) {
-                // Lo mismo que tocar la tarjeta: hay que resolver antes su tablero.
+                // Same as tapping the card: its board has to be resolved first.
                 coroutineScope.launch {
                     onCardClick(viewModel.getBoardIdForStack(card.stackId), card.id)
                 }
@@ -155,9 +154,9 @@ private fun UpcomingCardsListContent(
             override fun onMoveCopyCard(card: Card) { moveCopyCard = card }
             override fun onArchiveCard(card: Card) = viewModel.archiveCard(card)
 
-            // Aquí no llegan tarjetas archivadas: `GetUpcomingCardsUseCase` las filtra, así que
-            // desarchivar no tiene sentido en esta pantalla y `CardOptionsMenu` no lo enseña
-            // (`isCardArchived` va a false).
+            // Archived cards never get here: `GetUpcomingCardsUseCase` filters them out, so unarchiving
+            // makes no sense on this screen and `CardOptionsMenu` does not show it (`isCardArchived` is
+            // false).
             override fun onUnarchiveCard(card: Card) = Unit
 
             override fun onDeleteCard(card: Card) { deletingCard = card }
@@ -168,11 +167,11 @@ private fun UpcomingCardsListContent(
         modifier = Modifier.fillMaxSize(),
         color = MaterialTheme.colorScheme.background
     ) {
-        // QA-A5-05: lo que se hace desde el ⋮ de aquí fallaba en silencio (sólo al log).
+        // Whatever is done from the overflow menu here used to fail silently (only logged).
         val snackbarHostState = remember { SnackbarHostState() }
         LaunchedEffect(uiState.actionError) {
-            uiState.actionError?.let { aviso ->
-                snackbarHostState.showSnackbar(aviso)
+            uiState.actionError?.let { message ->
+                snackbarHostState.showSnackbar(message)
                 viewModel.clearActionError()
             }
         }
@@ -239,8 +238,8 @@ private fun UpcomingCardsListContent(
                     cardMenuActions = cardMenuActions,
                     currentUserId = sessionInfo?.username.orEmpty()
                 )
-                // F19 (QA 2026-11-13): los tableros llegan de uno en uno y la lista crecía (4 → 32)
-                // sin señal de que faltaban. Una barra fina arriba mientras tanto.
+                // Boards arrive one at a time and the list used to grow (4 -> 32) with no sign that more were
+                // coming. A thin bar at the top meanwhile.
                 if (uiState.isFetchingBoards && !uiState.isLoading) {
                     LinearProgressIndicator(
                         modifier = Modifier
@@ -253,7 +252,7 @@ private fun UpcomingCardsListContent(
         }
     }
 
-    // ---------- Diálogos del menú (ABS-05c) ----------
+    // ---------- Menu dialogs ----------
 
     editingCard?.let { card ->
         EditCardTitleDialog(
@@ -269,8 +268,8 @@ private fun UpcomingCardsListContent(
     moveCopyCard?.let { card ->
         val availableBoards by viewModel.getAvailableBoards()
             .collectAsStateWithLifecycle(initialValue = emptyList())
-        // El tablero de origen no viene en la tarjeta: se resuelve desde su pila, igual que hacen
-        // las acciones del ViewModel.
+        // The source board does not come with the card: it is resolved from its stack, like the
+        // ViewModel actions do.
         var sourceBoardId by remember(card.id) { mutableStateOf<Int?>(null) }
         LaunchedEffect(card.id) {
             sourceBoardId = runCatching { viewModel.getBoardIdForStack(card.stackId) }.getOrNull()

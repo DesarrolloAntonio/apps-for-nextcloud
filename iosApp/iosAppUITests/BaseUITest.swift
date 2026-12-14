@@ -108,8 +108,8 @@ class BaseUITest: XCTestCase {
         passwordField.tap()
         passwordField.clearAndTypeText(E2ETestConfig.appPassword)
 
-        // Recordar usuario y servidor. Se busca por identificador, no por el texto visible: el
-        // texto cambió en QA-17 («Remember me» prometía guardar la contraseña, que no se guarda).
+        // Remember user and server. It is looked up by identifier, not by visible text: the text changed
+        // ("Remember me" suggested the password is saved, and it is not).
         let rememberToggle = app.switches["rememberSessionToggle"]
         if rememberToggle.waitForExistence(timeout: 3) {
             if rememberToggle.value as? String == "0" {
@@ -148,9 +148,8 @@ class BaseUITest: XCTestCase {
 
     /// Open a board by name from the board list.
     ///
-    /// En el iPad el nombre sale dos veces (la fila de la barra lateral y el título del detalle), y
-    /// tocar `app.staticTexts[nombre]` falla por ambiguo: se toca el que está más a la izquierda, que
-    /// es la fila de la lista.
+    /// On iPad the name shows up twice (the sidebar row and the detail title), and tapping
+    /// `app.staticTexts[name]` fails as ambiguous: the leftmost one is tapped, which is the list row.
     func openBoard(_ boardName: String) {
         let board = app.staticTexts[boardName].firstMatch
         XCTAssert(
@@ -178,7 +177,7 @@ class BaseUITest: XCTestCase {
         }
     }
 
-    /// Taps "Delete" in the "Delete board?" alert the app shows since 2026-11-14. Without it the
+    /// Taps "Delete" in the "Delete board?" alert the app shows. Without it the
     /// board stays, and so does the test data on the server.
     func confirmBoardDeletion() {
         let confirm = app.alerts.buttons["Delete"]
@@ -209,19 +208,19 @@ class BaseUITest: XCTestCase {
 
     // MARK: - Board Scroll Helpers
 
-    /// ¿Está el centro del elemento dentro de la pantalla? En el tablero del iPhone no caben todas
-    /// las columnas: una que se sale `exists`, pero tocarla falla con «Activation point invalid».
+    /// Is the element's center inside the screen? On the iPhone board not all columns fit: one that is
+    /// off-screen `exists`, but tapping it fails with "Activation point invalid".
     func isOnScreen(_ element: XCUIElement) -> Bool {
         guard element.exists else { return false }
         let frame = element.frame
         return app.frame.contains(CGPoint(x: frame.midX, y: frame.midY))
     }
 
-    /// Desliza el tablero hasta que `element` quede en pantalla. Su `frame` dice hacia dónde: si está
-    /// a la derecha se desliza a la izquierda, y al revés; si está por debajo, hacia arriba.
+    /// Swipes the board until `element` is on screen. Its `frame` says which way: if it is to the right,
+    /// swipe left, and the other way around; if it is below, swipe up.
     ///
-    /// Antes los tests suponían que su columna se veía, y bastaba una columna de más delante (una
-    /// `QA_E2E_*` de Android, restos de una pasada fallida) para que fallaran en el iPhone.
+    /// Tests used to assume their column was visible, and one extra column in front (a `QA_E2E_*` left by a
+    /// failed Android run) was enough to make them fail on the iPhone.
     @discardableResult
     func scrollBoardUntilOnScreen(_ element: XCUIElement, maxSwipes: Int = 8) -> Bool {
         for _ in 0..<maxSwipes {
@@ -328,9 +327,9 @@ extension XCUIElement {
             typeText(text)
             return
         }
-        // Cursor al final y se borra carácter a carácter. El triple toque de antes no vale: en iOS 27
-        // selecciona sólo la «palabra», y en «UITEST_STK_845229» se llevaba el final y dejaba
-        // «UITEST_STK_» delante del nombre nuevo (2026-12-09).
+        // Cursor at the end, then delete character by character. A triple tap does not work: on iOS 27 it selects
+        // only the "word", and in "UITEST_STK_845229" it took the end and left "UITEST_STK_" in front of the new
+        // name.
         coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.5)).tap()
         typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: currentValue.count))
         typeText(text)

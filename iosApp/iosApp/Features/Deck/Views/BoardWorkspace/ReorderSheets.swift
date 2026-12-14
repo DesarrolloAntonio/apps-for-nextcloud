@@ -4,8 +4,8 @@ import ComposeApp
 struct ReorderCardsSheet: View {
     @Environment(\.dismiss) private var dismiss
     let stack: Stack
-    /// IOS-7: el orden FINAL completo, en una sola llamada. Antes era `(Card, Int32) -> Void`
-    /// disparado una vez por carta movida, y cada una abría su propia corrutina.
+    /// The complete FINAL order, in a single call. It used to be `(Card, Int32) -> Void` fired once per moved
+    /// card, and each one started its own coroutine.
     let onReorder: ([Int32]) -> Void
 
     @State private var cards: [Card]
@@ -66,8 +66,8 @@ struct ReorderCardsSheet: View {
     }
 
     private func saveReorderedCards() {
-        // IOS-7: una sola llamada con el orden final. Antes se emitía una por carta movida y las
-        // N corrutinas resultantes se pisaban en Room, cada una re-numerando el stack entero.
+        // A single call with the final order. Before, one was emitted per moved card and the resulting N
+        // coroutines overwrote each other in Room, each one renumbering the whole stack.
         onReorder(cards.map { $0.id })
     }
 }

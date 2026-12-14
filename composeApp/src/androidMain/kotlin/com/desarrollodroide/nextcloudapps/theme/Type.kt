@@ -8,23 +8,22 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
 /**
- * Escala tipográfica del lienzo de Claude Design («Nextcloud apps Android», `m3.jsx`).
+ * Type scale from the Claude Design canvas ("Nextcloud apps Android", `m3.jsx`).
  *
- * La familia es [FontFamily.Default], que en Android **es Roboto** — la misma familia que usa
- * el lienzo (allí en su variante Roboto Flex). Antes iba en Quicksand, y esa era toda la
- * diferencia: los tamaños, interlineados y espaciados de aquí ya coincidían con el diseño uno
- * a uno.
+ * The family is [FontFamily.Default], which on Android **is Roboto** — the same family the canvas
+ * uses (there in its Roboto Flex variant). The app used Quicksand before, and that was the whole
+ * difference: the sizes, line heights and spacings here already matched the design one to one.
  *
- * Además Quicksand se registraba con **un solo peso**, así que cualquier `FontWeight.Bold` de
- * la app salía falseado por el renderizador (bold sintético, más sucio y sin llegar al grosor
- * pedido). Roboto es variable desde Android 12 y minSdk es 31, así que los pesos son reales.
+ * Quicksand was also registered with **a single weight**, so every `FontWeight.Bold` in the app
+ * was faked by the renderer (synthetic bold, dirtier and not reaching the requested weight).
+ * Roboto is variable since Android 12 and minSdk is 31, so the weights are real.
  *
- * Lo que NO se toca —y sigue apartándose del diseño— son tres pesos heredados: `titleLarge`
- * en Bold (el diseño lo quiere w400), `titleMedium` en Bold 18sp (w500 16sp) y `labelSmall`
- * a 10sp (11sp). Cambiarlos aligeraría media app de golpe; toca cuando se rediseñe cada
- * pantalla, no ahora.
+ * What is NOT touched —and still departs from the design— are three inherited weights:
+ * `titleLarge` in Bold (the design wants w400), `titleMedium` in Bold 18sp (w500 16sp) and
+ * `labelSmall` at 10sp (11sp). Changing them would lighten half the app at once; do it when each
+ * screen is redesigned, not now.
  *
- * Los .ttf de Quicksand y Lugrasimo se borraron el 2026-12-10: ya no los usaba nadie.
+ * The Quicksand and Lugrasimo .ttf files were deleted: nobody used them any more.
  */
 @Composable
 fun getAppTypography(): Typography {

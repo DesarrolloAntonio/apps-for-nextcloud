@@ -14,10 +14,10 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- * La cola de subida de Notes.
+ * The Notes upload queue.
  *
- * Reutiliza los fakes de `NotesRepositoryImplTest` (mismo módulo, `internal`) para no tener dos
- * `NoteDao` de mentira que se vayan separando con el tiempo.
+ * Reuses the fakes of `NotesRepositoryImplTest` (same module, `internal`) so there are not two
+ * fake `NoteDao`s that drift apart over time.
  */
 class NotesSyncManagerTest {
 
@@ -35,55 +35,54 @@ class NotesSyncManagerTest {
     private val syncManager = NotesSyncManager(api, dao)
 
     @Test
-    fun `una nota borrada en el servidor y editada aqui se RECREA - no se pierde`() = runTest {
-        // El caso: alguien borra la nota desde la web mientras tú la editabas en el móvil. El PUT
-        // se lleva un 404. Antes la fila se quedaba en PENDING_UPDATE **para siempre** —un
-        // pendiente zombi que nunca drenaba, que inflaba el badge y del que nadie avisaba
-        // (medido en device el 2026-09-02)—.
-        dao.upsertNote(pendiente(id = 7, texto = "lo que escribí yo"))
+    fun `a note deleted on the server and edited here is RECREATED - it is not lost`() = runTest {
+        // Someone deletes the note from the web while you were editing it on the phone. The PUT gets a
+        // 404. Before, the row stayed in PENDING_UPDATE **forever** —a zombie pending that never
+        // drained, inflated the badge and that nobody was told about (seen on a device)—.
+        dao.upsertNote(pending(id = 7, text = "what I wrote"))
         api.throwOnUpdate = HttpException(404, "Not found")
 
-        val resultado = syncManager.pushPending(account)
+        val result = syncManager.pushPending(account)
 
-        assertTrue(resultado.isSuccess)
-        // La fila vieja se va y aparece la nueva con el id que devolvió el servidor.
-        assertNull(dao.stored.firstOrNull { it.id == 7 }, "la fila con el id viejo no debería quedar")
-        val recreada = dao.stored.single { it.accountId == accountId }
-        assertEquals("lo que escribí yo", recreada.content, "el texto del usuario tiene que sobrevivir")
-        assertEquals(NotesSyncStatus.SYNCED, recreada.syncStatus)
+        assertTrue(result.isSuccess)
+        // The old row goes away and the new one appears with the id the server returned.
+        assertNull(dao.stored.firstOrNull { it.id == 7 }, "the row with the old id should not remain")
+        val recreated = dao.stored.single { it.accountId == accountId }
+        assertEquals("what I wrote", recreated.content, "the user's text has to survive")
+        assertEquals(NotesSyncStatus.SYNCED, recreated.syncStatus)
     }
 
     @Test
-    fun `si la recreacion tambien falla - el pendiente se queda para reintentar`() = runTest {
-        // La pareja negativa: sin esto, «se recrea» pasaría igual con un código que borrase la fila
-        // pase lo que pase. Si el servidor no está, lo escrito NO se toca.
-        dao.upsertNote(pendiente(id = 7, texto = "lo que escribí yo"))
+    fun `if the recreation also fails - the pending stays to retry`() = runTest {
+        // The negative pair: without this, "it is recreated" would pass just the same with code that
+        // deleted the row no matter what. If the server is not there, what was written is NOT touched.
+        dao.upsertNote(pending(id = 7, text = "what I wrote"))
         api.throwOnUpdate = HttpException(404, "Not found")
-        api.throwOnCreate = RuntimeException("sin red")
+        api.throwOnCreate = RuntimeException("no network")
 
         syncManager.pushPending(account)
 
-        val sigue = dao.stored.single { it.id == 7 }
-        assertEquals(NotesSyncStatus.PENDING_UPDATE, sigue.syncStatus)
-        assertEquals("lo que escribí yo", sigue.content)
+        val stillThere = dao.stored.single { it.id == 7 }
+        assertEquals(NotesSyncStatus.PENDING_UPDATE, stillThere.syncStatus)
+        assertEquals("what I wrote", stillThere.content)
     }
 
     @Test
-    fun `F51 - una estrella sobre una nota borrada en el servidor NO la resucita`() = runTest {
-        // Campaña 2026-11-13: estrella puesta sin red, la nota se borra desde otro sitio y al
-        // drenar el 404 la recreaba (7069 → 7086). Borrar fue a propósito; una marca no lo deshace.
-        dao.upsertNote(pendiente(id = 7, texto = "da igual").copy(favorite = true, pendingFields = "favorite"))
+    fun `a star on a note deleted on the server does NOT resurrect it`() = runTest {
+        // A star set offline, the note is deleted from elsewhere and on drain the 404 recreated it
+        // (7069 → 7086). Deleting was deliberate; a mark does not undo it.
+        dao.upsertNote(pending(id = 7, text = "whatever").copy(favorite = true, pendingFields = "favorite"))
         api.throwOnUpdate = HttpException(404, "Not found")
 
-        val resultado = syncManager.pushPending(account)
+        val result = syncManager.pushPending(account)
 
-        assertTrue(resultado.isSuccess)
-        assertTrue(dao.stored.none { it.accountId == accountId }, "la nota tiene que irse también de aquí")
+        assertTrue(result.isSuccess)
+        assertTrue(dao.stored.none { it.accountId == accountId }, "the note has to go from here too")
     }
 
     @Test
-    fun `F51 - categoria y estrella juntas tampoco resucitan la nota`() = runTest {
-        dao.upsertNote(pendiente(id = 7, texto = "da igual").copy(pendingFields = "category,favorite"))
+    fun `category and star together do not resurrect the note either`() = runTest {
+        dao.upsertNote(pending(id = 7, text = "whatever").copy(pendingFields = "category,favorite"))
         api.throwOnUpdate = HttpException(404, "Not found")
 
         syncManager.pushPending(account)
@@ -92,24 +91,24 @@ class NotesSyncManagerTest {
     }
 
     @Test
-    fun `F51 pareja negativa - si ademas cambio el texto - se recrea`() = runTest {
-        dao.upsertNote(pendiente(id = 7, texto = "lo que escribí yo").copy(pendingFields = "content,favorite"))
+    fun `negative pair - if the text also changed - it is recreated`() = runTest {
+        dao.upsertNote(pending(id = 7, text = "what I wrote").copy(pendingFields = "content,favorite"))
         api.throwOnUpdate = HttpException(404, "Not found")
 
         syncManager.pushPending(account)
 
-        val recreada = dao.stored.single { it.accountId == accountId }
-        assertEquals("lo que escribí yo", recreada.content)
-        assertEquals(NotesSyncStatus.SYNCED, recreada.syncStatus)
+        val recreated = dao.stored.single { it.accountId == accountId }
+        assertEquals("what I wrote", recreated.content)
+        assertEquals(NotesSyncStatus.SYNCED, recreated.syncStatus)
     }
 
     @Test
-    fun `un 404 al BORRAR simplemente termina de borrar aqui`() = runTest {
-        // Ya estaba así, pero es el contraste que explica por qué el 404 del update es distinto:
-        // al borrar, un 404 significa "ya está hecho"; al actualizar, significa "tu texto se queda
-        // sin sitio".
+    fun `a 404 on DELETE simply finishes deleting here`() = runTest {
+        // It was already like this, but it is the contrast that explains why the 404 on update is
+        // different: when deleting, a 404 means "already done"; when updating, it means "your text is
+        // left with nowhere to go".
         dao.upsertNote(
-            pendiente(id = 9, texto = "da igual").copy(syncStatus = NotesSyncStatus.PENDING_DELETE)
+            pending(id = 9, text = "whatever").copy(syncStatus = NotesSyncStatus.PENDING_DELETE)
         )
         api.throwOnDelete = HttpException(404, "Not found")
 
@@ -119,105 +118,103 @@ class NotesSyncManagerTest {
     }
 
     @Test
-    fun `una nota compartida sin permiso de escritura se marca de solo lectura - no como conflicto`() = runTest {
-        // QA-A2-04. Una nota compartida con permiso de lectura contesta al PUT con el MISMO 412 que
-        // un conflicto de verdad, y acababa parada en CONFLICT: una hoja «Keep mine / Keep server»
-        // cuyo «Keep mine» no puede funcionar nunca —el servidor va a rechazar el PUT siempre— y que
-        // reaparece en cada sync (medido contra el NAS el 2026-09-12).
-        dao.upsertNote(pendiente(id = 7, texto = "lo que escribí yo"))
-        api.notesToReturn = listOf(dtoRemoto(id = 7, texto = "lo que hay en el servidor", soloLectura = true))
+    fun `a note shared without write permission is marked read-only - not as a conflict`() = runTest {
+        // A note shared with read permission answers the PUT with the SAME 412 as a real conflict, and
+        // it ended up parked in CONFLICT: a "Keep mine / Keep server" sheet whose "Keep mine" can never
+        // work —the server will always reject the PUT— and that reappears on every sync.
+        dao.upsertNote(pending(id = 7, text = "what I wrote"))
+        api.notesToReturn = listOf(remoteDto(id = 7, text = "what is on the server", readOnly = true))
         api.throwOnUpdate = HttpException(412, "Precondition Failed")
 
         syncManager.pushPending(account)
 
-        val fila = dao.stored.single { it.id == 7 }
-        assertTrue(fila.readonly, "la nota tiene que quedar marcada de sólo lectura")
-        assertEquals(NotesSyncStatus.SYNCED, fila.syncStatus, "no puede quedarse reintentando ni en CONFLICT")
-        assertEquals("lo que hay en el servidor", fila.content, "manda el servidor: aquí no se puede escribir")
-        assertNull(fila.conflictRemoteContent, "no es un conflicto: no hay nada que resolver")
+        val row = dao.stored.single { it.id == 7 }
+        assertTrue(row.readonly, "the note has to end up marked read-only")
+        assertEquals(NotesSyncStatus.SYNCED, row.syncStatus, "it cannot stay retrying or in CONFLICT")
+        assertEquals("what is on the server", row.content, "the server rules: it cannot be written here")
+        assertNull(row.conflictRemoteContent, "it is not a conflict: there is nothing to resolve")
     }
 
     @Test
-    fun `un conflicto de verdad sigue parando en CONFLICT`() = runTest {
-        // La pareja negativa de la anterior: sin esto, «se marca de sólo lectura» pasaría igual con
-        // un código que se tragase TODOS los 412 y dejase al usuario sin saber que perdió su texto.
-        dao.upsertNote(pendiente(id = 7, texto = "lo que escribí yo"))
-        api.notesToReturn = listOf(dtoRemoto(id = 7, texto = "lo que escribió el otro", soloLectura = false))
+    fun `a real conflict still stops at CONFLICT`() = runTest {
+        // The negative pair of the previous one: without this, "marked read-only" would pass just the
+        // same with code that swallowed ALL the 412s and left the user unaware that they lost their text.
+        dao.upsertNote(pending(id = 7, text = "what I wrote"))
+        api.notesToReturn = listOf(remoteDto(id = 7, text = "what the other person wrote", readOnly = false))
         api.throwOnUpdate = HttpException(412, "Precondition Failed")
 
         syncManager.pushPending(account)
 
-        val fila = dao.stored.single { it.id == 7 }
-        assertEquals(NotesSyncStatus.CONFLICT, fila.syncStatus)
-        assertEquals("lo que escribí yo", fila.content, "lo escrito aquí no se toca hasta que el usuario elija")
-        assertEquals("lo que escribió el otro", fila.conflictRemoteContent)
-        assertTrue(!fila.readonly)
+        val row = dao.stored.single { it.id == 7 }
+        assertEquals(NotesSyncStatus.CONFLICT, row.syncStatus)
+        assertEquals("what I wrote", row.content, "what was written here is not touched until the user chooses")
+        assertEquals("what the other person wrote", row.conflictRemoteContent)
+        assertTrue(!row.readonly)
     }
 
     @Test
-    fun `un 412 sin poder leer la version del servidor no se presenta como conflicto`() = runTest {
-        // Autopass 2026-10-07 (Notes: «412 + red cortada no deja "Se…" en
-        // conflictos»): si el GET de la nota falla justo después del 412, se aparcaba en CONFLICT
-        // con el lado del servidor VACÍO — la bandeja enseñaba un conflicto contra nada, y «Keep
-        // theirs» habría dejado la nota en blanco. Sin la versión remota no hay nada que decidir:
-        // se queda pendiente y el siguiente drenaje lo resuelve con datos.
-        dao.upsertNote(pendiente(id = 7, texto = "lo que escribí yo"))
-        api.notesToReturn = emptyList()                       // el GET de la nota falla
+    fun `a 412 with the server version unreadable is not presented as a conflict`() = runTest {
+        // "412 + network cut does not leave a stuck notice in conflicts": if the GET of the note fails
+        // right after the 412, it was parked in CONFLICT with the server side EMPTY — the tray showed a
+        // conflict against nothing, and "Keep theirs" would have left the note blank. Without the remote
+        // version there is nothing to decide: it stays pending and the next drain resolves it with data.
+        dao.upsertNote(pending(id = 7, text = "what I wrote"))
+        api.notesToReturn = emptyList()                       // the note's GET fails
         api.throwOnUpdate = HttpException(412, "Precondition Failed")
 
         syncManager.pushPending(account)
 
-        val fila = dao.stored.single { it.id == 7 }
-        assertEquals(NotesSyncStatus.PENDING_UPDATE, fila.syncStatus)
-        assertNull(fila.conflictRemoteContent)
-        assertEquals("lo que escribí yo", fila.content)
+        val row = dao.stored.single { it.id == 7 }
+        assertEquals(NotesSyncStatus.PENDING_UPDATE, row.syncStatus)
+        assertNull(row.conflictRemoteContent)
+        assertEquals("what I wrote", row.content)
     }
 
     @Test
-    fun `una categoria cambiada sin red sube aunque otro la marcara favorita`() = runTest {
-        // QA17-07b-01. Sin red se cambió la categoría; mientras, alguien marcó la nota favorita desde
-        // la web, lo que le cambia el etag. Al drenar, el PUT se llevaba un 412, el contenido del
-        // servidor coincidía con el nuestro y eso bastaba para darla por subida: la categoría no se
-        // mandaba nunca y el siguiente refresco la devolvía a la vieja, sin aviso (medido en device).
-        dao.upsertNote(pendiente(id = 7, texto = "igual").copy(category = "QA_Off", pendingFields = "category"))
-        api.notesToReturn = listOf(dtoRemoto(id = 7, texto = "igual", soloLectura = false).copy(favorite = true))
-        api.etagVigente = "servidor-7"
+    fun `a category changed offline uploads even if someone else marked it favorite`() = runTest {
+        // Offline the category was changed; meanwhile, someone marked the note favorite from the web,
+        // which changes its etag. On drain, the PUT got a 412, the server content matched ours and that
+        // was enough to count it as uploaded: the category was never sent and the next refresh brought
+        // back the old one, with no warning (seen on a device).
+        dao.upsertNote(pending(id = 7, text = "same").copy(category = "QA_Off", pendingFields = "category"))
+        api.notesToReturn = listOf(remoteDto(id = 7, text = "same", readOnly = false).copy(favorite = true))
+        api.currentEtagOnServer = "server-7"
 
         syncManager.pushPending(account)
 
-        val servidor = api.notesToReturn.single()
-        assertEquals("QA_Off", servidor.category, "la categoría tiene que llegar al servidor")
-        assertEquals(true, servidor.favorite, "y lo que marcó el otro se queda")
-        val fila = dao.stored.single { it.id == 7 }
-        assertEquals(NotesSyncStatus.SYNCED, fila.syncStatus)
-        assertEquals("QA_Off", fila.category)
-        assertEquals(true, fila.favorite)
+        val server = api.notesToReturn.single()
+        assertEquals("QA_Off", server.category, "the category has to reach the server")
+        assertEquals(true, server.favorite, "and what the other person marked stays")
+        val row = dao.stored.single { it.id == 7 }
+        assertEquals(NotesSyncStatus.SYNCED, row.syncStatus)
+        assertEquals("QA_Off", row.category)
+        assertEquals(true, row.favorite)
     }
 
     @Test
-    fun `con los campos apuntados - un conflicto de contenido sigue parando en CONFLICT`() = runTest {
-        // La pareja: el reenvío es sólo para lo que no es el texto. Si lo que chocó es el contenido,
-        // no se reenvía nada —pisaría lo que escribió el otro— y lo decide el usuario.
-        dao.upsertNote(pendiente(id = 7, texto = "lo que escribí yo").copy(pendingFields = "content"))
-        api.notesToReturn = listOf(dtoRemoto(id = 7, texto = "lo que escribió el otro", soloLectura = false))
-        api.etagVigente = "servidor-7"
+    fun `with the fields recorded - a content conflict still stops at CONFLICT`() = runTest {
+        // The pair: the resend is only for what is not the text. If it is the content that collided,
+        // nothing is resent —it would overwrite what the other person wrote— and the user decides.
+        dao.upsertNote(pending(id = 7, text = "what I wrote").copy(pendingFields = "content"))
+        api.notesToReturn = listOf(remoteDto(id = 7, text = "what the other person wrote", readOnly = false))
+        api.currentEtagOnServer = "server-7"
 
         syncManager.pushPending(account)
 
-        assertEquals(1, api.updateCalls.size, "nada de reenviar encima del texto del otro")
-        assertEquals("lo que escribió el otro", api.notesToReturn.single().content)
-        val fila = dao.stored.single { it.id == 7 }
-        assertEquals(NotesSyncStatus.CONFLICT, fila.syncStatus)
-        assertEquals("lo que escribí yo", fila.content)
+        assertEquals(1, api.updateCalls.size, "no resending on top of the other person's text")
+        assertEquals("what the other person wrote", api.notesToReturn.single().content)
+        val row = dao.stored.single { it.id == 7 }
+        assertEquals(NotesSyncStatus.CONFLICT, row.syncStatus)
+        assertEquals("what I wrote", row.content)
     }
 
     @Test
-    fun `al drenar solo se mandan los campos tocados`() = runTest {
-        // Lo mismo que QA17-07-02 en Bookmarks: mandar la fila entera no pisa nada sólo gracias al
-        // If-Match; mandar lo tocado es lo que no depende de él.
-        dao.upsertNote(pendiente(id = 7, texto = "igual").copy(category = "QA_Off", pendingFields = "category"))
-        api.notesToReturn = listOf(dtoRemoto(id = 7, texto = "igual", soloLectura = false))
-        api.etagVigente = "e7"
+    fun `when draining only the touched fields are sent`() = runTest {
+        // Same as for Bookmarks: sending the whole row only overwrites nothing thanks to If-Match;
+        // sending what was touched is what does not depend on it.
+        dao.upsertNote(pending(id = 7, text = "same").copy(category = "QA_Off", pendingFields = "category"))
+        api.notesToReturn = listOf(remoteDto(id = 7, text = "same", readOnly = false))
+        api.currentEtagOnServer = "e7"
 
         syncManager.pushPending(account)
 
@@ -229,38 +226,37 @@ class NotesSyncManagerTest {
     }
 
     @Test
-    fun `una nota creada cuya respuesta se perdio se ADOPTA aunque el borrador haya cambiado`() = runTest {
-        // QA-A2-07. El POST llegó al servidor pero la respuesta no volvió, así que la fila se quedó
-        // con su id temporal. Mientras tanto el autoguardado siguió escribiendo, o sea que el
-        // contenido local YA no es el de la copia del servidor. Exigir que coincidiera el contenido
-        // hacía que no se reconociera y se creaba otra vez: el servidor renombraba la segunda a
-        // «QA_MD (2)» y el usuario acababa con la nota duplicada (medido el 2026-09-12).
-        dao.upsertNote(pendiente(id = -7, texto = "v2, ya con el cuerpo").copy(
+    fun `a note created whose response was lost is ADOPTED even if the draft changed`() = runTest {
+        // The POST reached the server but the response did not come back, so the row kept its temporary
+        // id. Meanwhile autosave kept writing, so the local content is NO LONGER that of the server copy.
+        // Requiring the content to match meant it was not recognized and was created again: the server
+        // renamed the second one to "QA_MD (2)" and the user ended up with the note duplicated.
+        dao.upsertNote(pending(id = -7, text = "v2, now with the body").copy(
             title = "QA_MD",
             syncStatus = NotesSyncStatus.PENDING_CREATE
         ))
-        api.notesToReturn = listOf(dtoRemoto(id = 5110, texto = "", soloLectura = false).copy(title = "QA_MD"))
+        api.notesToReturn = listOf(remoteDto(id = 5110, text = "", readOnly = false).copy(title = "QA_MD"))
 
         syncManager.pushPending(account)
 
-        assertTrue(api.createdTitles.isEmpty(), "no se puede volver a crear: ya está en el servidor")
-        assertNull(dao.stored.firstOrNull { it.id == -7 }, "la fila temporal se sustituye")
-        val fila = dao.stored.single { it.accountId == accountId }
-        assertEquals(5110, fila.id, "adopta el id que el servidor ya le había dado")
-        assertEquals("v2, ya con el cuerpo", fila.content, "y gana lo último que escribió el usuario")
-        assertEquals(NotesSyncStatus.SYNCED, fila.syncStatus)
-        assertEquals(listOf(5110), api.updateCalls.map { it.id }, "la copia vieja se actualiza")
+        assertTrue(api.createdTitles.isEmpty(), "it cannot be created again: it is already on the server")
+        assertNull(dao.stored.firstOrNull { it.id == -7 }, "the temporary row is replaced")
+        val row = dao.stored.single { it.accountId == accountId }
+        assertEquals(5110, row.id, "it adopts the id the server had already given it")
+        assertEquals("v2, now with the body", row.content, "and the last thing the user wrote wins")
+        assertEquals(NotesSyncStatus.SYNCED, row.syncStatus)
+        assertEquals(listOf(5110), api.updateCalls.map { it.id }, "the old copy is updated")
     }
 
     @Test
-    fun `si el servidor no tiene ninguna nota con ese titulo - se crea de verdad`() = runTest {
-        // La pareja negativa: sin esto, «no se duplica» pasaría igual con un código que no crease
-        // nunca nada y perdiera en silencio todas las notas escritas sin red.
-        dao.upsertNote(pendiente(id = -7, texto = "nota nueva").copy(
+    fun `if the server has no note with that title - it is really created`() = runTest {
+        // The negative pair: without this, "it is not duplicated" would pass just the same with code that
+        // never created anything and silently lost every note written offline.
+        dao.upsertNote(pending(id = -7, text = "new note").copy(
             title = "QA_Otra",
             syncStatus = NotesSyncStatus.PENDING_CREATE
         ))
-        api.notesToReturn = listOf(dtoRemoto(id = 5110, texto = "", soloLectura = false).copy(title = "QA_MD"))
+        api.notesToReturn = listOf(remoteDto(id = 5110, text = "", readOnly = false).copy(title = "QA_MD"))
 
         syncManager.pushPending(account)
 
@@ -269,66 +265,66 @@ class NotesSyncManagerTest {
     }
 
     @Test
-    fun `una nota escrita sin red no adopta la nota que otro creo con el mismo titulo`() = runTest {
-        // QA17-07-03, medido el 2026-09-20: sin red se creó «QA_Gemela» y, mientras, alguien creó otra
-        // «QA_Gemela» desde la web. Al volver la red, la adopción por título se quedó con la del
-        // servidor y le subió encima el texto del móvil: el de la web se perdió y acabaron siendo una
-        // sola nota. Si el POST no llegó a salir, la del servidor no puede ser la nuestra.
+    fun `a note written offline does not adopt the note someone else created with the same title`() = runTest {
+        // "QA_Twin" was created offline and, meanwhile, someone created another "QA_Twin" from the web.
+        // When the network came back, the adoption by title took the server's one and uploaded the
+        // phone's text on top of it: the web one was lost and they ended up as a single note. If the POST
+        // never went out, the server's note cannot be ours.
         dao.upsertNote(
-            pendiente(id = -8, texto = "texto del movil").copy(
-                title = "QA_Gemela",
+            pending(id = -8, text = "text from the phone").copy(
+                title = "QA_Twin",
                 syncStatus = NotesSyncStatus.PENDING_CREATE,
                 postAttempted = false
             )
         )
         api.notesToReturn = listOf(
-            dtoRemoto(id = 5176, texto = "texto de la web", soloLectura = false).copy(title = "QA_Gemela")
+            remoteDto(id = 5176, text = "text from the web", readOnly = false).copy(title = "QA_Twin")
         )
 
         syncManager.pushPending(account)
 
-        assertEquals(listOf("QA_Gemela"), api.createdTitles, "hay que crearla: el servidor renombra el choque")
-        assertTrue(api.updateCalls.isEmpty(), "y no se toca la nota del otro")
+        assertEquals(listOf("QA_Twin"), api.createdTitles, "it has to be created: the server renames the clash")
+        assertTrue(api.updateCalls.isEmpty(), "and the other person's note is not touched")
     }
 
     @Test
-    fun `una nota cuyo POST esta saliendo desde el repositorio no se vuelve a subir`() = runTest {
-        // InFlightCreates. Compartir a Notes con red: el repositorio inserta la fila temporal y
-        // hace su POST; si en ese hueco corre el drenaje (WorkManager al cambiar la red), la subía
-        // otra vez y el servidor acababa con «Título» y «Título (2)» (medido el 2026-10-18).
-        dao.upsertNote(pendiente(id = -50, texto = "compartido").copy(syncStatus = NotesSyncStatus.PENDING_CREATE))
+    fun `a note whose POST is going out from the repository is not uploaded again`() = runTest {
+        // InFlightCreates. Sharing to Notes with network: the repository inserts the temporary row and
+        // does its POST; if the drain runs in that gap (WorkManager on a network change), it uploaded it
+        // again and the server ended up with "Title" and "Title (2)".
+        dao.upsertNote(pending(id = -50, text = "compartido").copy(syncStatus = NotesSyncStatus.PENDING_CREATE))
 
         InFlightCreates.track(InFlightCreates.NOTES, -50) { syncManager.pushPending(account) }
 
-        assertTrue(api.createdTitles.isEmpty(), "el drenaje no puede POSTear la que ya está saliendo")
+        assertTrue(api.createdTitles.isEmpty(), "the drain cannot POST the one that is already going out")
         assertEquals(NotesSyncStatus.PENDING_CREATE, dao.stored.single { it.id == -50 }.syncStatus)
     }
 
     @Test
-    fun `sin POST en marcha - la nota pendiente se sube como siempre`() = runTest {
-        // La pareja negativa: sin esto, la anterior pasaría con un drenaje que no subiese nada.
-        dao.upsertNote(pendiente(id = -50, texto = "compartido").copy(syncStatus = NotesSyncStatus.PENDING_CREATE))
+    fun `with no POST in flight - the pending note is uploaded as usual`() = runTest {
+        // The negative pair: without this, the previous one would pass with a drain that uploaded nothing.
+        dao.upsertNote(pending(id = -50, text = "compartido").copy(syncStatus = NotesSyncStatus.PENDING_CREATE))
 
         syncManager.pushPending(account)
 
-        assertEquals(listOf("Nota -50"), api.createdTitles)
+        assertEquals(listOf("Note -50"), api.createdTitles)
         assertTrue(dao.stored.none { it.id == -50 })
     }
 
-    private fun dtoRemoto(id: Int, texto: String, soloLectura: Boolean) = NoteDTO(
+    private fun remoteDto(id: Int, text: String, readOnly: Boolean) = NoteDTO(
         id = id,
-        title = "Nota $id",
-        content = texto,
+        title = "Note $id",
+        content = text,
         category = "",
         favorite = false,
-        readonly = soloLectura,
-        etag = "servidor-$id"
+        readonly = readOnly,
+        etag = "server-$id"
     )
 
-    private fun pendiente(id: Int, texto: String) = NoteEntity(
+    private fun pending(id: Int, text: String) = NoteEntity(
         id = id,
-        title = "Nota $id",
-        content = texto,
+        title = "Note $id",
+        content = text,
         category = "",
         favorite = false,
         modified = 0,
@@ -337,7 +333,7 @@ class NotesSyncManagerTest {
         accountId = accountId,
         syncStatus = NotesSyncStatus.PENDING_UPDATE,
         baseEtag = "e$id",
-        // QA17-07-03: por defecto, el POST sí llegó a salir; es el caso de QA-A2-07.
+        // By default, the POST did go out; this is the case of the twin adoption.
         postAttempted = true
     )
 }

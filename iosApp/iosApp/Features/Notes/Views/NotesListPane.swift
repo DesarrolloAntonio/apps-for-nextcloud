@@ -10,13 +10,13 @@ struct NotesListPane<Header: View>: View {
     var showsSelection: Bool = false
     /// Invoked by the empty-state "create note" action.
     var onCreateNote: () -> Void
-    /// Lo que va encima de las notas (los chips de categoría del iPhone). Va DENTRO del scroll, como
-    /// en Bookmarks: fuera, sólo scrolleaban las notas y el título grande no subía a la barra.
+    /// What goes above the notes (the iPhone category chips). It goes INSIDE the scroll, as
+    /// in Bookmarks: outside it, only the notes scrolled and the large title did not move up into the bar.
     @ViewBuilder var header: () -> Header
 
-    /// IOS-5: borrar desde la fila no pedía confirmación. El propio editor sí confirma
-    /// (`NoteEditorView`) y Android confirma en las dos entradas; aquí un roce en el último ítem
-    /// del menú borraba la nota en el servidor al siguiente push, sin deshacer y sin papelera.
+    /// Deleting from the row did not ask for confirmation. The editor does confirm
+    /// (`NoteEditorView`) and Android confirms in both entry points; here a brush against the last menu
+    /// item deleted the note on the server at the next push, with no undo and no trash.
     @State private var noteToDelete: Note?
 
     var body: some View {
@@ -35,20 +35,20 @@ struct NotesListPane<Header: View>: View {
                     noteToDelete = nil
                 }
             } message: { note in
-                // No es "permanently": Nextcloud manda la nota a la papelera de Archivos y de
-                // ahí se recupera. Este diálogo se me escapó en la primera pasada del 2026-09-02
-                // —hay DOS en Notes-iOS, éste y el de `NoteEditorView`—.
+                // Not "permanently": Nextcloud sends the note to the Files trash, from
+                // where it can be recovered. There are TWO of these dialogs in Notes on iOS: this one and the one in
+                // `NoteEditorView`.
                 Text("\"\(note.title)\" will be moved to the server's trash.")
             }
-            // IOS-31: «Change category» desde la fila no abría nada.
+            // "Change category" from the row did not open anything.
             //
-            // El menú de la fila ponía `showCategoryDialog(true)` y ahí se acababa todo: ninguna
-            // vista consumía ese estado, así que el botón existía, se pulsaba, y no pasaba
-            // absolutamente nada. La hoja de categorías ya estaba escrita y en uso desde el editor
-            // (`CategoryPickerSheet`); sólo faltaba presentarla también aquí.
+            // The row menu set `showCategoryDialog(true)` and that was it: no view consumed that
+            // state, so the button existed, could be tapped, and did absolutely nothing. The category sheet
+            // was already written and in use from the editor (`CategoryPickerSheet`); it only
+            // needed to be presented here too.
             //
-            // Al elegir se guarda: quien viene desde la lista espera que quede aplicado, no que
-            // tenga que abrir la nota y darle a guardar.
+            // Choosing saves: whoever comes from the list expects it to be applied, not to have to
+            // open the note and press save.
             .sheet(isPresented: Binding(
                 get: { viewModel.showCategoryDialog },
                 set: { viewModel.showCategoryDialog($0) }
@@ -136,8 +136,8 @@ struct NotesListPane<Header: View>: View {
                 .padding(.horizontal, 16)
                 .padding(.vertical, 12)
             } else {
-                // UN grupo de cristal con todas las notas dentro, separadas por hairlines: lo mismo
-                // que la lista de Bookmarks. Antes cada nota era una tarjeta suelta con aire alrededor.
+                // ONE glass group with all the notes inside, separated by hairlines: the same as
+                // the Bookmarks list. Each note used to be a loose card with space around it.
                 MistGroup {
                     LazyVStack(spacing: 0) {
                         ForEach(Array(viewModel.notes.enumerated()), id: \.element.id) { index, note in
@@ -163,10 +163,10 @@ struct NotesListPane<Header: View>: View {
                 .padding(.vertical, 12)
             }
         }
-        // El hueco del botón flotante va DENTRO del scroll. Estaba como `.padding(.bottom, 80)`
-        // sobre el propio `ScrollView`, que no reserva espacio al final: **encoge el scroll** y deja
-        // una banda muerta debajo, con el último elemento cortado a media altura contra ese borde.
-        // Mismo fallo que había en Bookmarks.
+        // The gap for the floating button goes INSIDE the scroll. It used to be `.padding(.bottom, 80)`
+        // on the `ScrollView` itself, which does not reserve space at the end: it **shrinks the scroll** and leaves
+        // a dead band below, with the last item cut off halfway against that edge.
+        // Same fault Bookmarks had.
         .safeAreaPadding(.bottom, 92)
         .refreshable {
             await viewModel.refresh()

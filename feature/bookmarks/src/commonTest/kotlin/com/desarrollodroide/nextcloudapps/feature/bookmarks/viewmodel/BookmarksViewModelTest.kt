@@ -66,7 +66,7 @@ class BookmarksViewModelTest {
         )
     }
 
-    // MARK: - Search debounce (B10)
+    // MARK: - Search debounce
 
     @Test
     fun `rapid typing debounces into the same load count as a single query`() = runTest {
@@ -117,17 +117,17 @@ class BookmarksViewModelTest {
 
     @Test
     fun `saving the edit dialog sends only the fields the user changed`() = runTest {
-        // QA17-05-01: el diálogo devuelve todos sus campos. La descripción no se tocó, así que no
-        // puede viajar: en el servidor puede haber una más nueva escrita desde la web.
+        // The dialog returns all its fields. The description was not touched, so it must not be
+        // sent: the server may have a newer one written from the web.
         val viewModel = createViewModel()
-        val original = testBookmark(id = 7, title = "Viejo", description = "la de cuando se abrió")
+        val original = testBookmark(id = 7, title = "Old", description = "the one from when it was opened")
 
         viewModel.updateBookmark(
-            original, title = "Nuevo", description = "la de cuando se abrió", tags = original.tags, url = original.url
+            original, title = "New", description = "the one from when it was opened", tags = original.tags, url = original.url
         )
 
         val request = bookmarksRepo.updateBookmarkCalls.last().third
-        assertEquals("Nuevo", request.title)
+        assertEquals("New", request.title)
         assertNull(request.description)
         assertNull(request.url)
         assertNull(request.tags)
@@ -135,13 +135,13 @@ class BookmarksViewModelTest {
 
     @Test
     fun `a field the user did change is sent`() = runTest {
-        // La pareja: lo que sí se cambió tiene que viajar.
+        // Counterpart: what was changed must be sent.
         val viewModel = createViewModel()
-        val original = testBookmark(id = 7, title = "T", description = "vieja")
+        val original = testBookmark(id = 7, title = "T", description = "old")
 
-        viewModel.updateBookmark(original, title = "T", description = "nueva", tags = original.tags, url = original.url)
+        viewModel.updateBookmark(original, title = "T", description = "new", tags = original.tags, url = original.url)
 
-        assertEquals("nueva", bookmarksRepo.updateBookmarkCalls.last().third.description)
+        assertEquals("new", bookmarksRepo.updateBookmarkCalls.last().third.description)
     }
 
     @Test
@@ -235,21 +235,21 @@ class BookmarksViewModelTest {
     }
 
     @Test
-    fun `crear un marcador dentro de una carpeta creada sin red lo guarda en esa carpeta`() = runTest {
-        // Autopass 2026-10-07: las carpetas creadas sin red llevan id temporal NEGATIVO, y
-        // `folderIdOverride < 0` se leía como «raíz»: el marcador acababa fuera de la carpeta.
+    fun `creating a bookmark inside a folder created offline saves it in that folder`() = runTest {
+        // Folders created offline carry a NEGATIVE temporary id, and `folderIdOverride < 0` used to
+        // be read as "root": the bookmark ended up outside the folder.
         val viewModel = createViewModel()
 
-        viewModel.createBookmark("https://new.com", "Nuevo", folderIdOverride = -1_388_430_905)
+        viewModel.createBookmark("https://new.com", "New", folderIdOverride = -1_388_430_905)
 
         assertEquals(listOf(listOf(-1_388_430_905)), bookmarksRepo.createBookmarkFolders)
     }
 
     @Test
-    fun `crear un marcador con -1 sigue yendo a la raiz`() = runTest {
+    fun `creating a bookmark with -1 still goes to the root`() = runTest {
         val viewModel = createViewModel()
 
-        viewModel.createBookmark("https://new.com", "Nuevo", folderIdOverride = -1)
+        viewModel.createBookmark("https://new.com", "New", folderIdOverride = -1)
 
         assertEquals(listOf(emptyList()), bookmarksRepo.createBookmarkFolders)
     }
@@ -336,10 +336,10 @@ class BookmarksViewModelTest {
     // MARK: - selectTag
 
     @Test
-    fun `selectTag sustituye la seleccion en vez de acumularla`() = runTest {
-        // La fila de la barra lateral llamaba a toggleTag y navegaba, así que entrar en varias
-        // etiquetas seguidas las dejaba TODAS encendidas filtrando a la vez (visto en captura,
-        // 2026-08-10). Entrar en una etiqueta es como entrar en una carpeta: una cada vez.
+    fun `selectTag replaces the selection instead of accumulating it`() = runTest {
+        // The sidebar row used to call toggleTag and navigate, so entering several tags in a row left
+        // ALL of them on, filtering at the same time. Entering a tag is like entering a folder: one at
+        // a time.
         val viewModel = createViewModel()
         viewModel.selectTag("kotlin")
 
@@ -349,10 +349,10 @@ class BookmarksViewModelTest {
     }
 
     @Test
-    fun `toggleTag sigue acumulando — los chips son multi-seleccion`() = runTest {
-        // La pareja negativa de la anterior: si `selectTag` se hubiera implementado tocando
-        // `toggleTag`, los chips de dentro de la lista dejarían de poder filtrar por dos
-        // etiquetas y este test lo detecta.
+    fun `toggleTag still accumulates since the chips are multi-select`() = runTest {
+        // Negative counterpart of the previous one: if `selectTag` had been implemented by changing
+        // `toggleTag`, the chips inside the list could no longer filter by two tags and this test
+        // catches it.
         val viewModel = createViewModel()
 
         viewModel.toggleTag("kotlin")
@@ -362,9 +362,9 @@ class BookmarksViewModelTest {
     }
 
     @Test
-    fun `selectTag sale de la carpeta en la que estuvieras`() = runTest {
-        // Entrar por una etiqueta no es estar dentro de ninguna carpeta; si no se limpiara,
-        // el filtro seguiría acotado a la carpeta anterior y la etiqueta parecería vacía.
+    fun `selectTag leaves the folder you were in`() = runTest {
+        // Entering through a tag is not being inside any folder; if it were not cleared, the filter
+        // would stay scoped to the previous folder and the tag would look empty.
         val viewModel = createViewModel()
 
         viewModel.selectTag("kotlin")
@@ -374,11 +374,10 @@ class BookmarksViewModelTest {
     }
 
     @Test
-    fun `selectTag vuelve al filtro ALL como hace entrar en una carpeta`() = runTest {
-        // Detectado en la pasada de QA: `navigateToFolder` sí pone `activeFilter = ALL` y
-        // `selectTag` no lo hacía. Tocar una etiqueta desde «Trash» dejaba el filtro puesto y la
-        // etiqueta encima —los borrados de esa etiqueta—, y en iOS ni se veía, porque los chips
-        // sólo se pintan con ALL.
+    fun `selectTag goes back to the ALL filter as entering a folder does`() = runTest {
+        // `navigateToFolder` sets `activeFilter = ALL` and `selectTag` did not. Tapping a tag from
+        // "Trash" left the filter on with the tag on top — the deleted ones with that tag — and on iOS
+        // it was not even visible, because the chips are only drawn with ALL.
         val viewModel = createViewModel()
         viewModel.selectFilter(BookmarkFilter.TRASH)
 
@@ -389,15 +388,15 @@ class BookmarksViewModelTest {
     }
 
     @Test
-    fun `buscar tambien filtra en los filtros que vienen de red`() = runTest {
-        // El buscador SE VE en Trash / Duplicated / Broken links / Shared with you, pero escribir
-        // en él no hacía nada: `applyBookmarksFilter` se auto-descarta para esos filtros y nadie
-        // más tocaba la lista. Un control a la vista que no responde (medido en el teléfono el
-        // 2026-09-02, escribiendo dentro de *Trash* con ~40 elementos delante).
+    fun `searching also filters in the filters that come from the network`() = runTest {
+        // The search box IS VISIBLE in Trash / Duplicated / Broken links / Shared with you, but typing
+        // in it did nothing: `applyBookmarksFilter` discards itself for those filters and nobody
+        // else touched the list. A visible control that does not respond (seen typing inside *Trash*
+        // with ~40 items in front).
         bookmarksRepo.deletedBookmarksResult = Result.success(
             listOf(
                 testBookmark(id = 1, title = "TRASH_E2E_4359978"),
-                testBookmark(id = 2, title = "Otra cosa")
+                testBookmark(id = 2, title = "Something else")
             )
         )
         val viewModel = createViewModel()
@@ -415,13 +414,13 @@ class BookmarksViewModelTest {
     }
 
     @Test
-    fun `borrar el termino devuelve la lista entera del filtro de red`() = runTest {
-        // La pareja negativa: sin esto, «filtra» pasaría también con un código que se quedase con
-        // la lista recortada para siempre.
+    fun `clearing the term returns the whole list of the network filter`() = runTest {
+        // The negative counterpart: without it, "it filters" would also pass with code that kept the
+        // trimmed list forever.
         bookmarksRepo.deletedBookmarksResult = Result.success(
             listOf(
                 testBookmark(id = 1, title = "TRASH_E2E_4359978"),
-                testBookmark(id = 2, title = "Otra cosa")
+                testBookmark(id = 2, title = "Something else")
             )
         )
         val viewModel = createViewModel()
@@ -508,11 +507,11 @@ class BookmarksViewModelTest {
     // Trash — restore / permanent delete / empty trash
     // ========================================================================
     //
-    // These tests cover the Trash refactor (P0-1 + P0-4 + P0-5):
+    // These tests cover the Trash behaviour:
     //   - restore and permanent-delete call the repository with the right args
     //   - permanent-delete retries across parent folders when the first call
-    //     fails (the P0-4 fix for multi-folder bookmarks)
-    //   - emptyTrash iterates through every trashed item and folder
+    //     fails (multi-folder bookmarks)
+    //   - emptyTrash delegates to a single bulk server call
     //   - post-action refresh is debounced (tested via scheduleTrashRefresh
     //     coalescing)
 
@@ -604,12 +603,12 @@ class BookmarksViewModelTest {
 
     @Test
     fun `emptyTrash delegates to the server and never iterates over what the UI has loaded`() = runTest {
-        // O5/COMMON-1. Este test antes aseveraba lo contrario —que emptyTrash borrase lo que
-        // hubiera en uiState.bookmarks— y con ello consagraba el bug: esos campos podían contener
-        // elementos VIVOS. Ahora es una sola llamada bulk (`DELETE /folder/deleted`, igual que el
-        // cliente web), así que el cliente ni siquiera elige el objetivo.
+        // This test used to assert the opposite — that emptyTrash deleted whatever was in
+        // uiState.bookmarks — which enshrined the bug: those fields could contain LIVE items. Now it
+        // is a single bulk call (`DELETE /folder/deleted`, like the web client), so the client does
+        // not even pick the target.
         bookmarksRepo.observeBookmarksResult = listOf(
-            testBookmark(id = 500, folders = listOf(9)) // VIVO: visible en la lista, NO en la papelera
+            testBookmark(id = 500, folders = listOf(9)) // LIVE: visible in the list, NOT in the trash
         )
 
         val viewModel = createViewModel()
@@ -621,19 +620,19 @@ class BookmarksViewModelTest {
         assertEquals(1, bookmarksRepo.emptyTrashCalls)
         assertTrue(
             bookmarksRepo.permanentDeleteBookmarkCalls.isEmpty(),
-            "emptyTrash volvió a borrar item por item desde el estado de la UI"
+            "emptyTrash went back to deleting item by item from the UI state"
         )
         assertTrue(
             bookmarksRepo.permanentDeleteFolderCalls.isEmpty(),
-            "emptyTrash volvió a borrar carpetas item por item desde el estado de la UI"
+            "emptyTrash went back to deleting folders item by item from the UI state"
         )
     }
 
     @Test
     fun `a push the server rejected is told to the user - not just logged`() = runTest {
-        // El caso real: una subcarpeta creada dentro de una carpeta COMPARTIDA por otro usuario.
-        // La API responde 400 «Could not find parent folder», el reintento nunca va a funcionar y
-        // antes solo quedaba un logger.e: el usuario tenía una carpeta que solo existía en su móvil.
+        // The real case: a subfolder created inside a folder SHARED by another user. The API answers
+        // 400 "Could not find parent folder", the retry will never work, and it used to leave only a
+        // logger.e: the user had a folder that only existed on their phone.
         syncManager.lastPushErrors = listOf("Couldn't create the folder \"X\" on the server: 400")
 
         val viewModel = createViewModel()
@@ -647,9 +646,9 @@ class BookmarksViewModelTest {
 
     @Test
     fun `the sidebar tree keeps refreshing after navigating into a folder`() = runTest {
-        // DATA-9, el síntoma que se vio en device: dentro de una carpeta, `loadFolders()` solo
-        // escribía `folders` cuando rootId era -1, así que el árbol se quedaba congelado y el
-        // selector de «Move to folder» —que lee ese campo— solo ofrecía «Root folder».
+        // Inside a folder, `loadFolders()` only wrote `folders` when rootId was -1, so the tree stayed
+        // frozen and the "Move to folder" picker — which reads that field — only offered "Root
+        // folder".
         val root = testFolder(id = 1, title = "Root")
         bookmarksRepo.getFolderHierarchyResult = Result.success(listOf(root))
 
@@ -660,20 +659,20 @@ class BookmarksViewModelTest {
         viewModel.navigateToFolder(root)
         advanceUntilIdle()
 
-        // El árbol sigue disponible estando DENTRO de una carpeta: es lo que necesita el picker.
+        // The tree stays available while INSIDE a folder: it is what the picker needs.
         assertEquals(listOf(1), viewModel.uiState.value.folders.map { it.id })
     }
 
     @Test
     fun `a folder created offline shows up in the tree without waiting for the network`() = runTest {
-        // La otra mitad de DATA-9: la escritura optimista que el repositorio hace en Room tiene que
-        // llegar a la pantalla. Antes el árbol solo se repoblaba pidiéndolo a la red, así que sin
-        // cobertura salía el snackbar de éxito y la barra lateral no cambiaba.
+        // The other half: the optimistic write the repository does in Room has to reach the screen.
+        // The tree used to be repopulated only by asking the network, so offline the success snackbar
+        // appeared and the sidebar did not change.
         val viewModel = createViewModel()
         advanceUntilIdle()
         assertTrue(viewModel.uiState.value.folders.isEmpty())
 
-        // Lo que hace el repositorio al crear una carpeta sin red: escribir en Room.
+        // What the repository does when creating a folder offline: write to Room.
         bookmarksRepo.foldersFlow.value = listOf(testFolder(id = 9, title = "Offline"))
         advanceUntilIdle()
 
@@ -682,12 +681,12 @@ class BookmarksViewModelTest {
 
     @Test
     fun `loadFolders does not overwrite the trashed-folder list while the TRASH filter is active`() = runTest {
-        // O5/COMMON-1, el mecanismo exacto de la pérdida de datos:
-        // `currentFolderChildren` es un campo sobrecargado (bajo TRASH = carpetas borradas,
-        // bajo SHARED_WITH_YOU = compartidas, si no = jerarquía viva). scheduleTrashRefresh
-        // llamaba a loadDeletedFolders() y DESPUÉS a loadFolders(), que metía las carpetas
-        // VIVAS en ese mismo campo. A partir de ahí, cualquier acción destructiva de la
-        // pantalla de papelera apuntaba a carpetas que nunca estuvieron borradas.
+        // The exact mechanism of the data loss:
+        // `currentFolderChildren` is an overloaded field (under TRASH = deleted folders,
+        // under SHARED_WITH_YOU = shared ones, otherwise = live hierarchy). scheduleTrashRefresh
+        // called loadDeletedFolders() and THEN loadFolders(), which put the LIVE folders into that
+        // same field. From then on, any destructive action on the trash screen pointed at folders
+        // that were never deleted.
         val trashedFolder = testFolder(id = 77)
         val liveFolder = testFolder(id = 3)
         bookmarksRepo.deletedFoldersResult = Result.success(listOf(trashedFolder))
@@ -700,16 +699,16 @@ class BookmarksViewModelTest {
         advanceUntilIdle()
         assertEquals(listOf(77), viewModel.uiState.value.currentFolderChildren.map { it.id })
 
-        // Esto es lo que hace scheduleTrashRefresh(refreshFolders = true) tras borrar una carpeta.
+        // This is what scheduleTrashRefresh(refreshFolders = true) does after deleting a folder.
         viewModel.loadFolders()
         advanceUntilIdle()
 
         assertEquals(
             listOf(77),
             viewModel.uiState.value.currentFolderChildren.map { it.id },
-            "loadFolders metió la jerarquía VIVA en la lista de la papelera"
+            "loadFolders put the LIVE hierarchy into the trash list"
         )
-        // El árbol vivo del sidebar sí debe haberse refrescado.
+        // The live sidebar tree must have been refreshed.
         assertEquals(listOf(3), viewModel.uiState.value.folders.map { it.id })
     }
 
@@ -725,44 +724,44 @@ class BookmarksViewModelTest {
         advanceUntilIdle()
 
         assertEquals(1, bookmarksRepo.emptyTrashCalls)
-        // El fallo no puede quedar mudo: antes se contaba en `failed` y se mostraba igualmente
-        // "Trash emptied", que es cómo un borrado a medias pasaba por bueno.
+        // The failure cannot go silent: it used to be counted in `failed` and "Trash emptied" was
+        // shown anyway, which is how a half-done deletion passed as a success.
         assertTrue(
             viewModel.uiState.value.snackbarMessage?.contains("Failed to empty trash") == true,
-            "el fallo de emptyTrash no llegó al usuario: ${viewModel.uiState.value.snackbarMessage}"
+            "the emptyTrash failure did not reach the user: ${viewModel.uiState.value.snackbarMessage}"
         )
-        // Y se refresca de todas formas, para reflejar lo que quedó de verdad en la papelera.
+        // And it refreshes anyway, to reflect what really remained in the trash.
         assertTrue(bookmarksRepo.getBookmarksCalls.size > loadsBefore)
     }
 
     @Test
-    fun `sin red el aviso de emptyTrash no lo pisa el de la recarga`() = runTest {
-        // Autopass 2026-10-07, medido en el emulador en modo avión: «Empty trash» fallaba y el
-        // usuario veía «Couldn't sync — showing saved bookmarks», porque la recarga que se lanza
-        // tras el fallo termina DESPUÉS (la red tarda) y su snackbar sustituía al del vaciado.
+    fun `offline the emptyTrash notice is not overwritten by the reload one`() = runTest {
+        // In airplane mode "Empty trash" failed and the user saw "Couldn't sync — showing saved
+        // bookmarks", because the reload launched after the failure finishes AFTER (the network is
+        // slow) and its snackbar replaced the emptying one.
         bookmarksRepo.getBookmarksResult = Result.success(listOf(testBookmark()))
-        bookmarksRepo.observeBookmarksResult = listOf(testBookmark())   // lo que hay en Room
+        bookmarksRepo.observeBookmarksResult = listOf(testBookmark())   // what is in Room
         val viewModel = createViewModel()
         advanceUntilIdle()
 
         bookmarksRepo.emptyTrashResult = Result.failure(RuntimeException("offline"))
         bookmarksRepo.getBookmarksResult = Result.failure(RuntimeException("offline"))
-        bookmarksRepo.folderHash = "otro"            // que la recarga vaya de verdad a la red
-        val red = kotlinx.coroutines.CompletableDeferred<Unit>()
-        bookmarksRepo.getBookmarksGate = red
+        bookmarksRepo.folderHash = "other"            // so the reload really goes to the network
+        val network = kotlinx.coroutines.CompletableDeferred<Unit>()
+        bookmarksRepo.getBookmarksGate = network
 
         viewModel.emptyTrash()
-        red.complete(Unit)                            // la recarga contesta tarde
+        network.complete(Unit)                        // the reload answers late
         advanceUntilIdle()
 
         assertTrue(
             viewModel.uiState.value.snackbarMessage?.contains("Failed to empty trash") == true,
-            "el aviso del vaciado se perdió: ${viewModel.uiState.value.snackbarMessage}"
+            "the emptying notice was lost: ${viewModel.uiState.value.snackbarMessage}"
         )
     }
 
     // ========================================================================
-    // Offline-first wiring (F3.1)
+    // Offline-first wiring
     // ========================================================================
 
     @Test
@@ -820,11 +819,11 @@ class BookmarksViewModelTest {
         assertEquals(2, viewModel.uiState.value.folderCounts[7])
     }
 
-    // MARK: - COMMON-2: "Move to folder" mueve de verdad
+    // MARK: - "Move to folder" really moves
 
     @Test
     fun `moving a bookmark changes its folders in one update and does not detach it`() = runTest {
-        // F13 (QA 2026-11-13): quitarlo del origen lo dejaba en la papelera del servidor.
+        // Removing it from the source left it in the server's trash.
         val viewModel = createViewModel()
         advanceUntilIdle()
 
@@ -832,15 +831,15 @@ class BookmarksViewModelTest {
         advanceUntilIdle()
 
         assertEquals(listOf(9), bookmarksRepo.updateBookmarkCalls.single().third.folders)
-        assertTrue(bookmarksRepo.removeBookmarkFromFolderCalls.isEmpty(), "quitar de una carpeta lo manda a la papelera")
+        assertTrue(bookmarksRepo.removeBookmarkFromFolderCalls.isEmpty(), "removing from a folder sends it to the trash")
         assertTrue(bookmarksRepo.addBookmarkToFolderCalls.isEmpty())
     }
 
     @Test
     fun `moveBookmarkToFolder removes the bookmark from its source folders`() = runTest {
-        // Antes solo llamaba a addBookmarkToFolder: en Bookmarks un marcador puede estar en varias
-        // carpetas, así que se quedaba también en el origen y la UI decía "Bookmark moved".
-        // Ruta de reserva: el PUT de carpetas falla (F13).
+        // It used to only call addBookmarkToFolder: in Bookmarks a bookmark can be in several
+        // folders, so it stayed in the source too and the UI said "Bookmark moved".
+        // Fallback path: the folders PUT fails.
         bookmarksRepo.updateBookmarkResult = Result.failure(Exception("no"))
         val viewModel = createViewModel()
         advanceUntilIdle()
@@ -853,14 +852,14 @@ class BookmarksViewModelTest {
         assertEquals(
             listOf(2 to 7, 3 to 7),
             bookmarksRepo.removeBookmarkFromFolderCalls,
-            "no se quitó del origen: el bookmark queda duplicado"
+            "it was not removed from the source: the bookmark ends up duplicated"
         )
     }
 
     @Test
     fun `moveBookmarkToFolder from root removes the root link too`() = runTest {
-        // Sin folders, el origen es la raíz (-1); si no se quita, sigue saliendo en "No folder".
-        // Ruta de reserva: el PUT de carpetas falla (F13).
+        // Without folders, the source is the root (-1); if it is not removed, it still shows in "No folder".
+        // Fallback path: the folders PUT fails.
         bookmarksRepo.updateBookmarkResult = Result.failure(Exception("no"))
         val viewModel = createViewModel()
         advanceUntilIdle()
@@ -873,7 +872,7 @@ class BookmarksViewModelTest {
 
     @Test
     fun `moveBookmarkToFolder does not remove the target folder itself`() = runTest {
-        // Ruta de reserva: el PUT de carpetas falla (F13).
+        // Fallback path: the folders PUT fails.
         bookmarksRepo.updateBookmarkResult = Result.failure(Exception("no"))
         val viewModel = createViewModel()
         advanceUntilIdle()
@@ -883,17 +882,17 @@ class BookmarksViewModelTest {
 
         assertTrue(
             bookmarksRepo.removeBookmarkFromFolderCalls.isEmpty(),
-            "se quitó de la carpeta destino: el bookmark desaparecería"
+            "it was removed from the target folder: the bookmark would disappear"
         )
     }
 
-    // MARK: - COMMON-4: no podar sobre un paginado incompleto
+    // MARK: - Do not prune on an incomplete paged fetch
 
     @Test
     fun `an incomplete paged sync does not prune and does not seal the hash`() = runTest {
-        // 50 páginas LLENAS = se agotó el tope sin llegar al final. Podar con esa lista borraría
-        // de Room todo lo que hay más allá, y sellar el hash haría que el siguiente arranque se
-        // saltara la descarga: la pérdida quedaría congelada.
+        // 50 FULL pages = the cap ran out without reaching the end. Pruning with that list would
+        // delete from Room everything beyond it, and sealing the hash would make the next start skip
+        // the download: the loss would be frozen.
         bookmarksRepo.getBookmarksPages = (0 until 50).map { page ->
             (1..200).map { testBookmark(id = page * 200 + it) }
         }
@@ -904,17 +903,17 @@ class BookmarksViewModelTest {
 
         assertTrue(
             bookmarksRepo.prunedServerIds.isEmpty(),
-            "se podó Room con un recorrido incompleto"
+            "Room was pruned with an incomplete traversal"
         )
         assertTrue(
             bookmarksRepo.setPersistedRootHashCalls.isEmpty(),
-            "se selló el hash con un recorrido incompleto: la pérdida no se recuperaría sola"
+            "the hash was sealed with an incomplete traversal: the loss would not recover by itself"
         )
     }
 
     @Test
     fun `a complete paged sync does prune`() = runTest {
-        // Página corta = se llegó al final; aquí podar sí es correcto.
+        // Short page = the end was reached; pruning is correct here.
         bookmarksRepo.getBookmarksPages = listOf((1..10).map { testBookmark(id = it) })
 
         val viewModel = createViewModel()
@@ -927,17 +926,17 @@ class BookmarksViewModelTest {
         assertEquals(before + 1, bookmarksRepo.prunedServerIds.size)
     }
 
-    // ── AND-22: no meter carpetas ajenas en un lote ──
+    // ── Foreign folders must not enter a batch ──
 
-    /** Siembra el árbol de carpetas que ve el ViewModel y espera a que llegue. */
+    /** Seeds the folder tree the ViewModel sees and waits for it to arrive. */
     private suspend fun givenFolders(vararg folders: Folder) {
         bookmarksRepo.foldersFlow.value = folders.toList()
     }
 
     @Test
-    fun `AND-22 una carpeta propia si se puede marcar`() = runTest {
-        // La pareja positiva: sin esto, un test que sólo comprueba el bloqueo pasaría igual
-        // aunque toggleFolderSelection no hiciera nada de nada.
+    fun `an own folder can be selected`() = runTest {
+        // The positive counterpart: without it, a test that only checks the block would pass even if
+        // toggleFolderSelection did nothing at all.
         val viewModel = createViewModel()
         advanceUntilIdle()
         givenFolders(testFolder(id = 1, userId = null), testFolder(id = 2, userId = "testuser"))
@@ -952,9 +951,9 @@ class BookmarksViewModelTest {
     }
 
     @Test
-    fun `AND-22 una carpeta de otro usuario no entra en la seleccion`() = runTest {
-        // Compartida CONTIGO: el servidor rechaza borrarla o moverla, así que no puede ir en el
-        // lote. Antes se marcaba igual y el borrado fallaba a medias.
+    fun `a folder from another user does not enter the selection`() = runTest {
+        // Shared WITH YOU: the server rejects deleting or moving it, so it cannot go in the batch. It
+        // used to be selectable anyway and the deletion half-failed.
         val viewModel = createViewModel()
         advanceUntilIdle()
         givenFolders(testFolder(id = 7, userId = "otrousuario"))
@@ -968,9 +967,9 @@ class BookmarksViewModelTest {
     }
 
     @Test
-    fun `AND-22 tampoco una subcarpeta ajena`() = runTest {
-        // Las hijas también se pueden marcar desde el árbol, así que la comprobación tiene que
-        // bajar por los `children`.
+    fun `neither does a foreign subfolder`() = runTest {
+        // Children can also be selected from the tree, so the check has to go down through
+        // `children`.
         val viewModel = createViewModel()
         advanceUntilIdle()
         givenFolders(
@@ -984,16 +983,16 @@ class BookmarksViewModelTest {
         assertTrue(viewModel.uiState.value.selectedFolders.isEmpty())
     }
 
-    // ── canWrite: ser el dueño no es la única forma de poder tocar una carpeta ──
+    // ── canWrite: being the owner is not the only way to be able to touch a folder ──
 
     /**
-     * Lo reportó el usuario (2026-08-20): una subcarpeta compartida con él sólo ofrecía *Details*.
-     * La app decidía «no eres el dueño ⇒ sólo lectura» comparando nombres, y nunca preguntaba al
-     * servidor. Pero Nextcloud comparte cada carpeta con su propio `canWrite`, y la web deja
-     * renombrar, mover y borrar dentro de una carpeta compartida con escritura.
+     * A user reported it: a subfolder shared with them only offered *Details*. The app decided
+     * "you are not the owner => read-only" by comparing names, and never asked the server. But
+     * Nextcloud shares each folder with its own `canWrite`, and the web lets you rename, move and
+     * delete inside a folder shared with write access.
      */
     @Test
-    fun `una carpeta ajena CON canWrite si se puede gestionar`() = runTest {
+    fun `a foreign folder WITH canWrite can be managed`() = runTest {
         bookmarksRepo.sharedWithMeFoldersResult = Result.success(listOf(testFolder(id = 7, userId = "otrousuario")))
         bookmarksRepo.folderSharesById = mapOf(
             7 to listOf(testShare(folderId = 7, participant = "testuser", canWrite = true))
@@ -1012,11 +1011,11 @@ class BookmarksViewModelTest {
     }
 
     /**
-     * La pareja negativa. Sin ella, «se puede gestionar» pasaría igual si el permiso se concediera
-     * a todo lo compartido, que es el otro extremo del mismo fallo.
+     * The negative counterpart. Without it, "can be managed" would pass even if the permission were
+     * granted to everything shared, which is the other extreme of the same failure.
      */
     @Test
-    fun `una carpeta ajena SIN canWrite sigue siendo de solo lectura`() = runTest {
+    fun `a foreign folder WITHOUT canWrite stays read-only`() = runTest {
         bookmarksRepo.sharedWithMeFoldersResult = Result.success(listOf(testFolder(id = 7, userId = "otrousuario")))
         bookmarksRepo.folderSharesById = mapOf(
             7 to listOf(testShare(folderId = 7, participant = "testuser", canWrite = false))
@@ -1035,12 +1034,12 @@ class BookmarksViewModelTest {
     }
 
     /**
-     * El permiso se concede sobre la RAÍZ del subárbol compartido, así que las hijas tienen que
-     * heredarlo. Sin esto el usuario podría tocar la carpeta compartida pero no lo de dentro, que
-     * es justo lo que él fue a hacer.
+     * The permission is granted on the ROOT of the shared subtree, so the children have to inherit
+     * it. Without this the user could touch the shared folder but not what is inside, which is
+     * exactly what they came to do.
      */
     @Test
-    fun `la hija de una carpeta compartida con escritura tambien se puede gestionar`() = runTest {
+    fun `the child of a folder shared with write access can also be managed`() = runTest {
         bookmarksRepo.sharedWithMeFoldersResult = Result.success(listOf(testFolder(id = 7, userId = "otrousuario")))
         bookmarksRepo.folderSharesById = mapOf(
             7 to listOf(testShare(folderId = 7, participant = "testuser", canWrite = true))
@@ -1062,9 +1061,9 @@ class BookmarksViewModelTest {
         assertEquals(setOf(9), viewModel.uiState.value.selectedFolders)
     }
 
-    /** Una compartición de OTRO participante no me da permiso a mí. */
+    /** A share of ANOTHER participant does not give me permission. */
     @Test
-    fun `el canWrite de otro participante no me concede permiso`() = runTest {
+    fun `another participant's canWrite does not grant me permission`() = runTest {
         bookmarksRepo.sharedWithMeFoldersResult = Result.success(listOf(testFolder(id = 7, userId = "otrousuario")))
         bookmarksRepo.folderSharesById = mapOf(
             7 to listOf(testShare(folderId = 7, participant = "alguien-mas", canWrite = true))
@@ -1078,9 +1077,9 @@ class BookmarksViewModelTest {
     }
 
     @Test
-    fun `AND-22 deseleccionar siempre funciona`() = runTest {
-        // Quitar algo de la selección no puede fallar nunca: si una ajena se colara por otra vía,
-        // el usuario tiene que poder sacarla.
+    fun `deselecting always works`() = runTest {
+        // Removing something from the selection can never fail: if a foreign one slipped in some
+        // other way, the user has to be able to take it out.
         val viewModel = createViewModel()
         advanceUntilIdle()
         givenFolders(testFolder(id = 1, userId = null))
@@ -1097,10 +1096,10 @@ class BookmarksViewModelTest {
         assertFalse(viewModel.uiState.value.isFolderSelectionMode)
     }
 
-    // ── COMMON-25: un lote a medias no puede anunciarse como un éxito ──
+    // ── A half-done batch cannot be announced as a success ──
 
     @Test
-    fun `COMMON-25 un borrado en lote que falla a medias lo dice`() = runTest {
+    fun `a batch deletion that half-fails says so`() = runTest {
         val viewModel = createViewModel()
         advanceUntilIdle()
         givenFolders(testFolder(id = 1), testFolder(id = 2), testFolder(id = 3))
@@ -1114,13 +1113,13 @@ class BookmarksViewModelTest {
 
         val msg = viewModel.uiState.value.snackbarMessage
         assertNotNull(msg)
-        assertTrue(msg.contains("2 deleted"), "debería decir cuántas se borraron: $msg")
-        assertTrue(msg.contains("1 failed"), "y sobre todo cuántas NO: $msg")
+        assertTrue(msg.contains("2 deleted"), "it should say how many were deleted: $msg")
+        assertTrue(msg.contains("1 failed"), "and above all how many were NOT: $msg")
     }
 
     @Test
-    fun `COMMON-25 si van todas bien el mensaje sigue siendo el de siempre`() = runTest {
-        // La pareja positiva: el camino bueno no puede empezar a hablar de fallos.
+    fun `if all go well the message stays the usual one`() = runTest {
+        // The positive counterpart: the good path must not start talking about failures.
         val viewModel = createViewModel()
         advanceUntilIdle()
         givenFolders(testFolder(id = 1), testFolder(id = 2))
@@ -1137,10 +1136,10 @@ class BookmarksViewModelTest {
         assertFalse(msg.contains("failed"))
     }
 
-    // ── COMMON-27: si se corta la lista, se dice ──
+    // ── If the list is cut, it says so ──
 
     @Test
-    fun `COMMON-27 con mas de 100 archivados avisa de que hay mas`() = runTest {
+    fun `with more than 100 archived it warns there are more`() = runTest {
         bookmarksRepo.getBookmarksResult = Result.success((1..250).map { testBookmark(id = it) })
         val viewModel = createViewModel()
         advanceUntilIdle()
@@ -1148,16 +1147,16 @@ class BookmarksViewModelTest {
         viewModel.selectFilter(BookmarkFilter.ARCHIVED)
         advanceUntilIdle()
 
-        assertEquals(101, bookmarksRepo.lastRequestedLimit, "hay que pedir uno de más para saberlo")
+        assertEquals(101, bookmarksRepo.lastRequestedLimit, "one extra must be requested to know")
         assertEquals(100, viewModel.uiState.value.bookmarks.size)
         val msg = viewModel.uiState.value.snackbarMessage
         assertNotNull(msg)
-        assertTrue(msg.contains("there are more"), "el corte no puede ser silencioso: $msg")
+        assertTrue(msg.contains("there are more"), "the cut must not be silent: $msg")
     }
 
     @Test
-    fun `COMMON-27 si caben todos no avisa de nada`() = runTest {
-        // La pareja: el caso normal no puede empezar a soltar avisos.
+    fun `if everything fits there is no warning`() = runTest {
+        // Counterpart: the normal case must not start emitting warnings.
         bookmarksRepo.getBookmarksResult = Result.success((1..12).map { testBookmark(id = it) })
         val viewModel = createViewModel()
         advanceUntilIdle()
@@ -1169,24 +1168,24 @@ class BookmarksViewModelTest {
         assertNull(viewModel.uiState.value.snackbarMessage)
     }
 
-    // MARK: - Selección múltiple al navegar (QA17-06-05)
+    // MARK: - Multi-selection when navigating
 
     @Test
     fun `changing folder clears a bulk selection`() = runTest {
-        // Medido en tablet el 2026-09-20: con dos marcadores elegidos en una carpeta y luego abriendo
-        // otra, la barra seguía diciendo «2 selected» sobre una lista donde no se ven, y mover o
-        // borrar en lote habría actuado sobre los de la carpeta anterior.
+        // On a tablet: with two bookmarks selected in one folder and then opening another, the bar
+        // kept saying "2 selected" over a list where they are not visible, and moving or deleting in
+        // bulk would have acted on those of the previous folder.
         val viewModel = createViewModel()
         advanceUntilIdle()
         viewModel.toggleBookmarkSelection(1)
         viewModel.toggleBookmarkSelection(2)
         assertEquals(setOf(1, 2), viewModel.uiState.value.selectedBookmarks)
 
-        viewModel.navigateToFolder(testFolder(id = 7, title = "Otra"))
+        viewModel.navigateToFolder(testFolder(id = 7, title = "Other"))
         advanceUntilIdle()
 
-        assertEquals(emptySet(), viewModel.uiState.value.selectedBookmarks, "la selección es de la vista anterior")
-        assertFalse(viewModel.uiState.value.isBulkMode, "y la barra de selección tiene que irse con ella")
+        assertEquals(emptySet(), viewModel.uiState.value.selectedBookmarks, "the selection belongs to the previous view")
+        assertFalse(viewModel.uiState.value.isBulkMode, "and the selection bar has to go with it")
     }
 
     @Test
@@ -1197,23 +1196,23 @@ class BookmarksViewModelTest {
         viewModel.toggleBookmarkSelection(1)
         viewModel.selectFilter(BookmarkFilter.ARCHIVED)
         advanceUntilIdle()
-        assertEquals(emptySet(), viewModel.uiState.value.selectedBookmarks, "al cambiar de filtro")
+        assertEquals(emptySet(), viewModel.uiState.value.selectedBookmarks, "when changing filter")
 
         viewModel.toggleBookmarkSelection(1)
         viewModel.selectTag("kotlin")
         advanceUntilIdle()
-        assertEquals(emptySet(), viewModel.uiState.value.selectedBookmarks, "al elegir una etiqueta")
+        assertEquals(emptySet(), viewModel.uiState.value.selectedBookmarks, "when picking a tag")
 
         viewModel.toggleBookmarkSelection(1)
         viewModel.navigateToRoot()
         advanceUntilIdle()
-        assertEquals(emptySet(), viewModel.uiState.value.selectedBookmarks, "al volver a la raíz")
+        assertEquals(emptySet(), viewModel.uiState.value.selectedBookmarks, "when going back to the root")
     }
 
     @Test
     fun `selecting two in the same view keeps both`() = runTest {
-        // La pareja: sin esto, un arreglo que limpiara la selección en cada emisión pasaría igual y
-        // no se podría elegir nada.
+        // Counterpart: without it, a fix that cleared the selection on every emission would pass too
+        // and nothing could be selected.
         val viewModel = createViewModel()
         advanceUntilIdle()
 

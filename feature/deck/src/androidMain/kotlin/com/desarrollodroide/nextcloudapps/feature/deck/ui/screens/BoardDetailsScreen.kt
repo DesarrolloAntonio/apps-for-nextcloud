@@ -90,10 +90,10 @@ fun BoardDetailsScreen(
         isLoadingActivities = isLoadingActivities
     )
 
-    // Surface failures from share / remove-user / permission ops. The repo now
-    // propagates these (A2) and the ViewModel puts them in actionError, but
-    // nothing on this screen showed them — so a failed share/remove looked like
-    // it had worked. Only action errors trigger this (not background loads).
+    // Surface failures from share / remove-user / permission ops. The repo propagates these and the
+    // ViewModel puts them in actionError, but nothing on this screen showed them, so a failed
+    // share/remove looked like it had worked. Only action errors trigger this (not background
+    // loads).
     actionError?.let { errorMessage ->
         AlertDialog(
             onDismissRequest = { viewModel.clearActionError() },
@@ -134,10 +134,10 @@ internal fun BoardDetailsContent(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
     ) {
-        // Sin `GradientBackground()`: el degradado pintaba la página de rosa pálido arriba a
-        // melocotón abajo, y con la paleta terracota eso se sumaba al tinte de las superficies —
-        // dos tintes encima del otro. El lienzo pinta `surface` plano. (En News ya se había
-        // quitado por lo mismo: «to avoid double-tinting».)
+        // No `GradientBackground()`: the gradient painted the page pale pink at the top and peach at
+        // the bottom, and with the terracotta palette that added to the surface tint: two tints on top
+        // of each other. The canvas paints a flat `surface`. (Removed from News for the same reason:
+        // "to avoid double-tinting".)
 
         Scaffold(
             modifier = Modifier.fillMaxSize(),

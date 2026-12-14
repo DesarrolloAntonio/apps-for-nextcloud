@@ -26,15 +26,15 @@ object DateUtils {
     }
 
     /**
-     * Formatea una marca ISO-8601 del servidor **en la zona horaria del dispositivo**.
-     * Salida: "2026-09-03 07:48".
+     * Formats a server ISO-8601 timestamp **in the device's time zone**.
+     * Output: "2026-09-03 07:48".
      *
-     * Existe porque quien la necesitaba se limitaba a **partir la cadena** por la `T` y quedarse con
-     * los cinco primeros caracteres de la hora, tirando el desfase: un comentario escrito a las
-     * 07:48 en Madrid se pintaba como 05:48, la hora UTC que manda el servidor (medido en el
-     * emulador el 2026-09-03). En invierno el desfase es de una hora y en otros husos, de muchas.
+     * It exists because callers used to **split the string** at the `T` and keep the first five
+     * characters of the time, throwing away the offset: a comment written at 07:48 in Madrid was
+     * shown as 05:48, the UTC time the server sends. In winter the offset is one hour and in other
+     * time zones it can be many.
      *
-     * Si la cadena no se puede interpretar se devuelve tal cual, que es lo que hacía antes.
+     * If the string cannot be parsed it is returned unchanged.
      */
     @OptIn(ExperimentalTime::class)
     fun formatServerDateTime(isoDateTime: String): String {

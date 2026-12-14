@@ -8,61 +8,60 @@ import kotlin.test.assertEquals
 import kotlin.time.ExperimentalTime
 
 /**
- * [DateUtils.formatServerDateTime] existe porque quien pintaba comentarios y actividad se limitaba a
- * **partir la cadena** por la `T` y quedarse con la hora, tirando el desfase. El servidor manda UTC,
- * así que un comentario escrito a las 07:48 en Madrid salía como 05:48 — dos horas en el pasado, y
- * justo debajo de un «Modified 07:47» que sí era local.
+ * [DateUtils.formatServerDateTime] exists because callers used to **split the string** at the `T`
+ * and keep the time, throwing away the offset. The server sends UTC, so a comment written at 07:48
+ * in Madrid showed as 05:48 — two hours in the past, right under a "Modified 07:47" that was local.
  *
- * Los tests no pueden fijar una hora concreta porque dependen del huso donde corran, así que
- * comprueban lo que sí es invariante: que el resultado es **el instante convertido a la zona del
- * sistema**, y no los caracteres de la cadena de entrada.
+ * The tests cannot pin a concrete time because it depends on the time zone they run in, so they
+ * check what is invariant: the result is **the instant converted to the system zone**, not the
+ * characters of the input string.
  */
 @OptIn(ExperimentalTime::class)
 class DateUtilsTest {
 
     @Test
-    fun `convierte a la zona del dispositivo - no copia la hora de la cadena`() {
+    fun `converts to the device zone - does not copy the time from the string`() {
         val iso = "2026-09-03T05:48:58+00:00"
 
-        val formateado = DateUtils.formatServerDateTime(iso)
+        val formatted = DateUtils.formatServerDateTime(iso)
 
-        assertEquals(esperado(iso), formateado)
+        assertEquals(expected(iso), formatted)
     }
 
     @Test
-    fun `dos cadenas con el MISMO instante y distinto desfase dan lo mismo`() {
-        // El mutante que mata: cortar la cadena da "05:48" para la primera y "07:48" para la
-        // segunda, aunque son el mismo momento.
-        val enUtc = "2026-09-03T05:48:58+00:00"
-        val enMadrid = "2026-09-03T07:48:58+02:00"
+    fun `two strings with the SAME instant and a different offset give the same result`() {
+        // The mutant this kills: cutting the string gives "05:48" for the first and "07:48" for the
+        // second, although they are the same moment.
+        val inUtc = "2026-09-03T05:48:58+00:00"
+        val inMadrid = "2026-09-03T07:48:58+02:00"
 
         assertEquals(
-            DateUtils.formatServerDateTime(enUtc),
-            DateUtils.formatServerDateTime(enMadrid),
-            "es el mismo instante: tiene que pintarse igual"
+            DateUtils.formatServerDateTime(inUtc),
+            DateUtils.formatServerDateTime(inMadrid),
+            "same instant: it must be rendered the same"
         )
     }
 
     @Test
-    fun `la Z tambien se entiende`() {
+    fun `a trailing Z is understood too`() {
         val iso = "2024-01-15T10:30:00Z"
 
-        assertEquals(esperado(iso), DateUtils.formatServerDateTime(iso))
+        assertEquals(expected(iso), DateUtils.formatServerDateTime(iso))
     }
 
     @Test
-    fun `una cadena que no es una fecha se devuelve tal cual`() {
-        // Lo que hacía antes ante un formato raro: no romper la pantalla.
-        assertEquals("no soy una fecha", DateUtils.formatServerDateTime("no soy una fecha"))
+    fun `a string that is not a date is returned unchanged`() {
+        // With an odd format it must not break the screen.
+        assertEquals("not a date", DateUtils.formatServerDateTime("not a date"))
     }
 
-    /** El mismo cálculo, hecho a mano, para no fijar un huso concreto en el test. */
-    private fun esperado(iso: String): String {
+    /** The same calculation done by hand, so the test does not pin a concrete time zone. */
+    private fun expected(iso: String): String {
         val local = Instant.parse(iso).toLocalDateTime(TimeZone.currentSystemDefault())
-        val mes = local.monthNumber.toString().padStart(2, '0')
-        val dia = local.dayOfMonth.toString().padStart(2, '0')
-        val hora = local.hour.toString().padStart(2, '0')
-        val minuto = local.minute.toString().padStart(2, '0')
-        return "${local.year}-$mes-$dia $hora:$minuto"
+        val month = local.monthNumber.toString().padStart(2, '0')
+        val day = local.dayOfMonth.toString().padStart(2, '0')
+        val hour = local.hour.toString().padStart(2, '0')
+        val minute = local.minute.toString().padStart(2, '0')
+        return "${local.year}-$month-$day $hour:$minute"
     }
 }

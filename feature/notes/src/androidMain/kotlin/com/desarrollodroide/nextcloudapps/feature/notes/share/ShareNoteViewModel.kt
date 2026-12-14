@@ -15,13 +15,13 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-/** «Sin categoría»: en Nextcloud Notes es la cadena vacía. */
+/** "No category": in Nextcloud Notes it is the empty string. */
 const val NO_CATEGORY = ""
 
-/** Una nota de la lista de «Add to note». */
+/** A note in the "Add to note" list. */
 data class ShareNoteOption(val id: Int, val title: String)
 
-/** Estado de la hoja «Save to Notes». */
+/** State of the "Save to Notes" sheet. */
 sealed interface ShareNoteState {
     data object Loading : ShareNoteState
     data object NotSignedIn : ShareNoteState
@@ -32,9 +32,9 @@ sealed interface ShareNoteState {
         val content: String,
         val categories: List<String>,
         val selectedCategory: String,
-        /** «Add to note»: lo compartido va al final de [selectedNoteId]. */
+        /** "Add to note": what is shared goes at the end of [selectedNoteId]. */
         val appending: Boolean = false,
-        /** Las notas de la categoría elegida que casan con [query], la más reciente primero. */
+        /** The notes of the chosen category that match [query], most recent first. */
         val notes: List<ShareNoteOption> = emptyList(),
         val selectedNoteId: Int? = null,
         val query: String = "",
@@ -43,23 +43,23 @@ sealed interface ShareNoteState {
     ) : ShareNoteState
 
     /**
-     * `pending` = sin red: se subirá cuando la app vuelva a sincronizar. `noteTitle` sólo en «Add to
-     * note»: la nota a la que se ha añadido.
+     * `pending` = offline: it will be uploaded when the app syncs again. `noteTitle` only in "Add to
+     * note": the note it was added to.
      */
     data class Saved(val category: String, val pending: Boolean, val noteTitle: String? = null) : ShareNoteState
 }
 
 /**
- * Guarda como nota lo que se comparte desde otra app (un enlace de Chrome, un texto seleccionado),
- * eligiendo antes la categoría. Sólo Android; ver `ShareBookmarkViewModel`.
+ * Saves as a note what is shared from another app (a Chrome link, a selected text), choosing
+ * the category first. Android only; see `ShareBookmarkViewModel`.
  *
- * Las categorías salen de las notas que ya hay en el dispositivo: no hace falta red para enseñar la
- * hoja, y la nota se crea en local y, sin red, queda pendiente como cualquier otra.
+ * The categories come from the notes already on the device: no network is needed to show the
+ * sheet, and the note is created locally and, offline, stays pending like any other.
  *
- * Con «Add to note» no se crea nada: lo compartido se añade al final de una nota que ya existe
- * (como «Append to note» de la app oficial de Notes).
+ * With "Add to note" nothing is created: what is shared is appended to the end of a note that
+ * already exists (like "Append to note" in the official Notes app).
  *
- * @param lastCategory la categoría de la última vez, o la del atajo de Direct Share.
+ * @param lastCategory the category from last time, or the one from the Direct Share shortcut.
  * @param fetchTitle ver `ShareCardViewModel`.
  * @param isOnline ver `ShareCardViewModel`.
  */
@@ -79,13 +79,13 @@ class ShareNoteViewModel(
 
     private var account: NextcloudAccount? = null
 
-    /** Todas las notas de la caché; la lista de «Add to note» se filtra de aquí. */
+    /** All the notes in the cache; the "Add to note" list is filtered from here. */
     private var allNotes: List<Note> = emptyList()
 
-    /** Si el usuario ya ha tocado el título: el que llegue de la web no lo pisa. */
+    /** Whether the user has already touched the title: the one that arrives from the web does not overwrite it. */
     private var titleEdited = false
 
-    /** Si el usuario ya ha elegido categoría: desde ese momento la de la última vez no la pisa. */
+    /** Whether the user has already chosen a category: from then on the last-time one does not overwrite it. */
     private var categoryPicked = false
 
     init {
@@ -109,13 +109,12 @@ class ShareNoteViewModel(
             val categories = notes.map { it.category }.filter { it.isNotBlank() }.distinct().sortedBy { it.lowercase() }
             _state.update { current ->
                 when (current) {
-                    // Guardada: la nota nueva hace que Room emita otra vez, y volver a Ready aquí
-                    // cancelaba el cierre de la hoja, que se quedaba abierta con todo por hacer
-                    // (medido en el emulador el 2026-10-18).
+                    // Saved: the new note makes Room emit again, and going back to Ready here
+                    // cancelled the sheet closing, which stayed open with everything left to do.
                     is ShareNoteState.Saved -> current
-                    // Hasta que el usuario elige se vuelve a intentar la de la última vez: si Room
-                    // arranca vacío, las notas (y su categoría) llegan después y antes se quedaba
-                    // «sin categoría» (2026-12-09).
+                    // Until the user chooses, the last-time category is tried again: if Room starts empty,
+                    // the notes (and their category) arrive later and it used to stay on
+                    // "no category".
                     is ShareNoteState.Ready -> current.copy(
                         categories = categories,
                         selectedCategory = if (categoryPicked) current.selectedCategory
@@ -142,7 +141,7 @@ class ShareNoteViewModel(
         }
     }
 
-    /** Las notas de la categoría y la búsqueda, conservando la marcada si sigue en la lista. */
+    /** The notes of the category and the search, keeping the selected one if it is still in the list. */
     private fun ShareNoteState.Ready.withNotes(): ShareNoteState.Ready {
         val words = query.trim().lowercase()
         val notes = allNotes
@@ -191,7 +190,7 @@ class ShareNoteViewModel(
                 category = ready.selectedCategory
             ).onSuccess { note ->
                 rememberCategory(ready.selectedCategory)
-                // Id temporal negativo = sigue en la cola, sin subir.
+                // Negative temporary id = still in the queue, not uploaded.
                 _state.value = ShareNoteState.Saved(ready.selectedCategory, pending = note.id < 0)
             }.onFailure { e ->
                 updateReady { it.copy(isSaving = false, error = e.message ?: "Couldn't save the note") }
@@ -200,9 +199,9 @@ class ShareNoteViewModel(
     }
 
     /**
-     * «Add to note». Se parte del texto del servidor si hay red —en la caché puede faltar lo último
-     * que se escribió desde la web— y si no, del de la caché; el repositorio deja la edición
-     * pendiente como cualquier otra.
+     * "Add to note". It starts from the server text if there is a network (the cache may lack the
+     * latest thing written from the web) and otherwise from the cache one; the repository leaves
+     * the edit pending like any other.
      */
     private fun appendToNote(ready: ShareNoteState.Ready, session: NextcloudAccount) {
         val noteId = ready.selectedNoteId ?: return

@@ -102,23 +102,23 @@ class BookmarksTrashE2ETest : BaseE2ETest() {
 
         takeScreenshot("before_fab_tap")
 
-        // Por `testTag`, no por descripción ni por píxeles. Antes se buscaba un content-desc que
-        // contuviera «Create»/«Add» y con `visibleBounds.bottom > 1800`, y si no, se pulsaba la
-        // esquina en 1020×2100 a pelo: eso ata el test a una resolución concreta y a un texto que
-        // cambia. La barra lateral usa `bm_new_folder` y la lista `bm_fab_add`; sirve cualquiera
-        // de los dos, porque ambos abren el mismo menú.
+        // By `testTag`, not by description or pixels. A content-desc containing "Create"/"Add" with
+        // `visibleBounds.bottom > 1800` used to be searched for, and failing that the corner at
+        // 1020×2100 was tapped blindly: that ties the test to one resolution and to text that changes.
+        // The sidebar uses `bm_new_folder` and the list `bm_fab_add`; either works, because both open
+        // the same menu.
         val fab = device.wait(Until.findObject(By.res("bm_fab_add")), 5_000)
             ?: device.wait(Until.findObject(By.res("bm_new_folder")), 5_000)
-        assertNotNull("No se ve el botón «+» (ni bm_fab_add ni bm_new_folder)", fab)
+        assertNotNull("The \"+\" button is not visible (neither bm_fab_add nor bm_new_folder)", fab)
         device.findObject(By.res("bm_fab_add"))?.click()
             ?: device.findObject(By.res("bm_new_folder"))?.click()
         waitFor(1_800)
 
         takeScreenshot("after_fab_tap")
 
-        // El «+» ya no abre el diálogo: abre un menú con *New bookmark* / *New folder*. Estos
-        // cinco tests llevaban rojos desde que se añadió ese menú, fallando con «no sale el
-        // diálogo» — que suena a bug de la app y era el test mirando la pantalla equivocada.
+        // The "+" no longer opens the dialog: it opens a menu with *New bookmark* / *New folder*. These
+        // five tests were failing since that menu was added, with "the dialog doesn't show" — which
+        // sounds like an app bug and was the test looking at the wrong screen.
         device.wait(Until.findObject(By.text("New bookmark")), 3_000)?.click()
 
         // The dialog title "Add Bookmark" confirms we opened the right sheet.
@@ -159,12 +159,12 @@ class BookmarksTrashE2ETest : BaseE2ETest() {
      * across Compose versions.
      */
     private fun openBookmarkMenu(bookmarkTitle: String): Boolean {
-        // Bajando la lista: el marcador recién creado puede caer por debajo del borde y un
-        // `LazyColumn` no compone lo que no se ve.
+        // Scrolling down the list: the newly created bookmark may fall below the edge and a
+        // `LazyColumn` doesn't compose what isn't visible.
         //
-        // Y si aun así no está, es que no estamos en la lista: crear un marcador desde el «+» de
-        // la barra lateral deja la pantalla en la propia barra, no en la lista de marcadores. Se
-        // navega una vez y se reintenta, en vez de fallar diciendo que el marcador no existe.
+        // And if it still isn't there, we are not on the list: creating a bookmark from the sidebar's
+        // "+" leaves the screen on the sidebar itself, not on the bookmark list. It navigates once and
+        // retries, instead of failing with "the bookmark doesn't exist".
         val bookmark = findScrolling(By.textContains(bookmarkTitle))
             ?: run {
                 navigateToAllBookmarks()
@@ -181,12 +181,12 @@ class BookmarksTrashE2ETest : BaseE2ETest() {
             .filter { kotlin.math.abs(it.visibleBounds.centerY() - bookmarkBounds.centerY()) < 200 }
             .minByOrNull { kotlin.math.abs(it.visibleBounds.centerY() - bookmarkBounds.centerY()) }
             ?: run {
-                // Diagnóstico: sin esto el fallo sólo dice «no se pudo abrir el menú» y cada
-                // hipótesis cuesta otra ejecución entera.
-                takeScreenshot("menu_no_encontrado_$bookmarkTitle")
+                // Diagnostics: without this the failure only says "could not open the menu" and each
+                // hypothesis costs another full run.
+                takeScreenshot("menu_not_found_$bookmarkTitle")
                 println(
-                    "[E2E] '$bookmarkTitle' está en y=${bookmarkBounds.centerY()} y los " +
-                        "«More options» visibles están en " +
+                    "[E2E] '$bookmarkTitle' is at y=${bookmarkBounds.centerY()} and the visible " +
+                        "\"More options\" buttons are at " +
                         menus.map { it.visibleBounds.centerY() }
                 )
                 return false
@@ -284,8 +284,8 @@ class BookmarksTrashE2ETest : BaseE2ETest() {
 
         // Soft-delete first.
         assertTrue(
-            "No se pudo abrir el menú ⋮ del marcador '$title'. O no aparece en la lista, o su " +
-                "botón «More options» no está a la altura de su fila.",
+            "Could not open the ⋮ menu of the bookmark '$title'. Either it isn't in the list, or its " +
+                "\"More options\" button is not at the height of its row.",
             openBookmarkMenu(title)
         )
         device.findObject(By.text("Delete"))?.click()
@@ -347,8 +347,8 @@ class BookmarksTrashE2ETest : BaseE2ETest() {
 
         // Soft-delete.
         assertTrue(
-            "No se pudo abrir el menú ⋮ del marcador '$title'. O no aparece en la lista, o su " +
-                "botón «More options» no está a la altura de su fila.",
+            "Could not open the ⋮ menu of the bookmark '$title'. Either it isn't in the list, or its " +
+                "\"More options\" button is not at the height of its row.",
             openBookmarkMenu(title)
         )
         device.findObject(By.text("Delete"))?.click()
@@ -384,8 +384,8 @@ class BookmarksTrashE2ETest : BaseE2ETest() {
 
         // Clean up — send it back to trash + hard-delete.
         assertTrue(
-            "No se pudo abrir el menú ⋮ del marcador '$title'. O no aparece en la lista, o su " +
-                "botón «More options» no está a la altura de su fila.",
+            "Could not open the ⋮ menu of the bookmark '$title'. Either it isn't in the list, or its " +
+                "\"More options\" button is not at the height of its row.",
             openBookmarkMenu(title)
         )
         device.findObject(By.text("Delete"))?.click()
@@ -416,8 +416,8 @@ class BookmarksTrashE2ETest : BaseE2ETest() {
 
         // Soft-delete first.
         assertTrue(
-            "No se pudo abrir el menú ⋮ del marcador '$title'. O no aparece en la lista, o su " +
-                "botón «More options» no está a la altura de su fila.",
+            "Could not open the ⋮ menu of the bookmark '$title'. Either it isn't in the list, or its " +
+                "\"More options\" button is not at the height of its row.",
             openBookmarkMenu(title)
         )
         device.findObject(By.text("Delete"))?.click()
@@ -433,7 +433,7 @@ class BookmarksTrashE2ETest : BaseE2ETest() {
             "Bookmark should be in Trash before permanent delete",
             openBookmarkMenu(title)
         )
-        // Desde 2026-09 el borrado definitivo pregunta («Delete permanently?» → «Delete»).
+        // The permanent delete asks first ("Delete permanently?" → "Delete").
         device.wait(Until.findObject(By.textContains("Delete permanently")), TIMEOUT)
             ?.let { it.click(); confirmDialog() }
         waitFor(POST_ACTION_REFRESH_MS)
@@ -480,8 +480,8 @@ class BookmarksTrashE2ETest : BaseE2ETest() {
         // create + soft-delete a throwaway bookmark.
         val (title, _) = createTestBookmark()
         assertTrue(
-            "No se pudo abrir el menú ⋮ del marcador '$title'. O no aparece en la lista, o su " +
-                "botón «More options» no está a la altura de su fila.",
+            "Could not open the ⋮ menu of the bookmark '$title'. Either it isn't in the list, or its " +
+                "\"More options\" button is not at the height of its row.",
             openBookmarkMenu(title)
         )
         device.findObject(By.text("Delete"))?.click()

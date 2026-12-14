@@ -27,7 +27,7 @@ fun EditCardTitleDialog(
     }
     
     AlertDialog(
-        // `imePadding`: sin esto los botones se van DEBAJO del teclado (`BM-A3`).
+        // `imePadding`: without it the buttons end up BEHIND the keyboard.
         modifier = Modifier.imePadding(),
         onDismissRequest = onDismiss,
         title = {

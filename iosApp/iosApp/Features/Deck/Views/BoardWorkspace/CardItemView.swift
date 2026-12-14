@@ -4,12 +4,11 @@ import ComposeApp
 struct CardItemView: View {
     @Environment(\.colorScheme) private var colorScheme
 
-    /// La URL de la tarjeta, si lleva alguna y se puede abrir.
+    /// The card's URL, if it has one and it can be opened.
     ///
-    /// Sólo `http`/`https`: el título de una tarjeta lo escribe cualquiera con acceso al tablero,
-    /// así que un esquema de otra app no puede llegar a `openURL`. Es el mismo guard que el
-    /// `openUrl` compartido de `core/common` (O5-P0-3), que desde Swift no se ve — el framework
-    /// no exporta `core/common`.
+    /// Only `http`/`https`: anyone with access to the board can write a card title, so a scheme from
+    /// another app must never reach `openURL`. It is the same guard as the shared `openUrl` in
+    /// `core/common`, which Swift can't see because the framework doesn't export `core/common`.
     private var cardLinkURL: URL? {
         guard let link = CardReferenceKt.cardLinkOf(card: card),
               let url = URL(string: link),
@@ -18,30 +17,29 @@ struct CardItemView: View {
         return url
     }
 
-    /// El título con la marca de enlace **dentro del texto**, y esa marca es pulsable.
+    /// The title with the link mark **inside the text**, and that mark is tappable.
     ///
-    /// Como icono aparte al lado del ⋯ reservaba una columna para todo el alto del título: cuatro
-    /// líneas de título perdían tres líneas de ancho por un icono que ocupa una. En línea no
-    /// reserva nada.
+    /// As a separate icon next to the ⋯ it reserved a column for the full height of the title: a
+    /// four-line title lost three lines of width to an icon that takes one. Inline, it reserves nothing.
     ///
-    /// Por qué no el símbolo SF que usa Android: en SwiftUI un `Text(Image(...))` no admite acción,
-    /// y `AttributedString` —que sí admite `.link` por tramos— no sabe pintar símbolos SF. La marca
-    /// tiene que ser un **carácter** para poder ser botón sin salirse del flujo del texto.
+    /// Why not the SF symbol Android uses: in SwiftUI a `Text(Image(...))` takes no action, and
+    /// `AttributedString` (which does support `.link` per run) can't draw SF symbols. The mark has to be
+    /// a **character** to be a button without leaving the text flow.
     ///
-    /// Y por eso NO es el 🔗: un emoji no admite tinte, así que se saltaba el azul con el que iOS
-    /// dice «esto se toca» y quedaba de adorno. Probado en el simulador (2026-08-13): `\u{FE0E}`
-    /// —el selector de presentación de texto— **no** funciona sobre el 🔗 (U+1F517), que sigue
-    /// saliendo en color; sí funciona sobre ⛓ y no hace falta en ⚭ (U+26AD), que no es emoji. Se
-    /// usa ⚭ porque son dos anillos entrelazados, que es lo más parecido al icono de Android; ⛓ es
-    /// una cadena vertical y a este tamaño queda sucia.
+    /// That is also why it is NOT 🔗: an emoji can't be tinted, so it skipped the blue iOS uses to say
+    /// "this is tappable" and looked like decoration. Tried in the simulator: `\u{FE0E}` (the text
+    /// presentation selector) does **not** work on 🔗 (U+1F517), which still renders in colour; it works
+    /// on ⛓ and isn't needed on ⚭ (U+26AD), which isn't an emoji. ⚭ is used because it is two
+    /// interlocked rings, the closest match to the Android icon; ⛓ is a vertical chain and looks messy
+    /// at this size.
     ///
-    /// Al ser un carácter de texto normal **hereda el azul del enlace**, y con eso basta: en iOS el
-    /// azul ya es la señal de «esto se toca», que es justo lo que le faltaba al emoji. Se probó
-    /// también con un `backgroundColor` tonal, como la pastilla de Android, y se descartó: parecía
-    /// texto resaltado más que un control, y con varias tarjetas de enlace seguidas ensuciaba la
-    /// columna. Por eso la marca no es igual en las dos plataformas.
+    /// Being a normal text character it **inherits the link blue**, and that is enough: on iOS blue is
+    /// already the signal for "tappable", which is what the emoji lacked. A tonal `backgroundColor`,
+    /// like the Android pill, was tried and dropped: it looked like highlighted text rather than a
+    /// control, and several link cards in a row made the column look cluttered. That is why the mark
+    /// differs between the two platforms.
     ///
-    /// Pega: VoiceOver lo lee por su nombre Unicode.
+    /// Caveat: VoiceOver reads it by its Unicode name.
     private var cardTitleText: AttributedString {
         let title = AttributedString(CardReferenceKt.displayTitleOf(card: card))
         guard let url = cardLinkURL else { return title }
@@ -49,8 +47,8 @@ struct CardItemView: View {
         var mark = AttributedString("⚭")
         mark.link = url
 
-        // Espacio que no parte (U+00A0): con uno normal, un título de una sola palabra larga bajaba
-        // entero a la segunda línea y dejaba la marca sola arriba.
+        // Non-breaking space (U+00A0): with a normal one, a title made of one long word moved entirely
+        // to the second line and left the mark alone on top.
         return mark + AttributedString("\u{00A0}") + title
     }
 
@@ -98,14 +96,14 @@ struct CardItemView: View {
             VStack(alignment: .leading, spacing: 6) {
                 // Title row with menu
                 HStack(alignment: .top) {
-                    // Si el título es sólo una URL y el servidor ha resuelto el enlace, se enseña
-                    // el título de la página — como la web. Lo que se edita sigue siendo el título
-                    // de verdad; esto es sólo lo que se pinta. El 🔗 delante abre el enlace.
+                    // If the title is only a URL and the server has resolved the link, the page title is shown,
+                    // like the web does. What gets edited is still the real title; this is only what is drawn. The
+                    // mark in front opens the link.
                     Text(cardTitleText)
                         .font(.subheadline)
                         .fontWeight(.medium)
-                        // Mismo tope que Android: el título resuelto de una web puede ser larguísimo
-                        // y se comería la columna. El completo está en el detalle.
+                        // Same cap as Android: the resolved title of a web page can be very long and would eat the
+                        // column. The full title is in the detail.
                         .lineLimit(4)
                         .foregroundStyle(card.archived ? .secondary : .primary)
                         .multilineTextAlignment(.leading)
@@ -115,9 +113,9 @@ struct CardItemView: View {
                     cardMenu
                 }
 
-                // Tarjeta hecha: check verde + cuándo se hizo. Va ANTES de las etiquetas, igual
-                // que en Android (`CardIndicators.kt`), y con el mismo verde. `done` es un
-                // ISO-8601, no un booleano: hecha = no vacío.
+                // Done card: green check plus when it was done. It goes BEFORE the labels, as on Android
+                // (`CardIndicators.kt`), and with the same green. `done` is an ISO-8601 string, not a boolean:
+                // done = not empty.
                 if let done = card.done, !done.isEmpty {
                     HStack(spacing: 4) {
                         Image(systemName: "checkmark.circle")
@@ -139,9 +137,9 @@ struct CardItemView: View {
 
                 // Footer row: due date, attachments, description, comments, spacer, avatars
                 HStack(spacing: 8) {
-                    // Fecha de vencimiento. Va la PRIMERA, como en la web y como en Android
-                    // (`CardIndicators.kt`), y se oculta si la tarjeta está hecha — mismo criterio
-                    // que allí. `done` es un ISO-8601, no un booleano: hecha = no vacío.
+                    // Due date. It goes FIRST, as on the web and on Android (`CardIndicators.kt`), and is hidden
+                    // if the card is done, same rule as there. `done` is an ISO-8601 string, not a boolean: done =
+                    // not empty.
                     if card.done?.isEmpty != false, let dueDate = card.duedate, !dueDate.isEmpty {
                         dueDateBadge(dueDate: dueDate)
                     }
@@ -163,9 +161,8 @@ struct CardItemView: View {
                             .foregroundStyle(.secondary)
                     }
 
-                    // Contador «3/5» de la lista de tareas de la descripción, igual que la web.
-                    // El parser es el mismo que usa Android (`core/model`), así que las dos
-                    // plataformas cuentan exactamente lo mismo.
+                    // "3/5" counter of the description's task list, like the web. The parser is the same one
+                    // Android uses (`core/model`), so both platforms count exactly the same.
                     if let checklist = CardChecklistKt.checklistProgressOf(description: card.description_) {
                         HStack(spacing: 2) {
                             Image(systemName: checklist.isComplete ? "checkmark.square" : "checklist")
@@ -205,9 +202,9 @@ struct CardItemView: View {
             }
             .padding(14)
         }
-        // Cristal de Mist. El color propio de la tarjeta pasa de ser una franja lateral a teñir la
-        // superficie entera y el borde, como en el lienzo: la franja competía con el cuadrado de
-        // color del tablero y a 4 pt casi no se veía.
+        // Mist glass. The card's own colour tints the whole surface and the border instead of being a
+        // side stripe, as in the design: the stripe competed with the board's colour square and at 4 pt
+        // it was barely visible.
         .background {
             let shape = RoundedRectangle(cornerRadius: 22, style: .continuous)
             let mist = MistScheme.current(colorScheme)
@@ -352,9 +349,8 @@ struct CardItemView: View {
         return assignedUsers.contains { $0.participant.uid == currentUserId }
     }
 
-    /// QA 2026-08-12: vencida, esto era una **cápsula roja rellena con el texto en blanco**,
-    /// mientras que Android y la web ponen sólo el texto en rojo. Se alinea con esos dos: la web
-    /// es el árbitro y ahí no hay pastilla, sólo el icono y la fecha en rojo.
+    /// Overdue: only the text goes red, as on Android and the web. There is no filled pill; the web
+    /// is the reference and it shows just the icon and the date in red.
     private func dueDateBadge(dueDate: String) -> some View {
         let isOverdue = isDueDateOverdue(dueDate)
         return HStack(spacing: 2) {
@@ -370,9 +366,8 @@ struct CardItemView: View {
         DateUtils.isOverdue(dueDate)
     }
 
-    /// Mismo formato que Android (`feature.deck.utils.DateUtils.formatDueDate`): si vence hoy,
-    /// sólo la hora (`14:30`); cualquier otro día, `dd/MM`. Antes esto devolvía los 10 primeros
-    /// caracteres del ISO (`2026-06-23`), que no es lo que pinta la otra plataforma.
+    /// Same format as Android (`feature.deck.utils.DateUtils.formatDueDate`): if it is due today,
+    /// only the time (`14:30`); any other day, `dd/MM`.
     private func formatDueDate(_ dueDate: String) -> String {
         DateUtils.formatDueDate(dueDate)
     }

@@ -17,7 +17,7 @@ import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.SessionUseCas
 import com.desarrollodroide.nextcloudapps.model.deck.Activity
 import com.desarrollodroide.nextcloudapps.model.deck.Attachment
 import com.desarrollodroide.nextcloudapps.model.deck.Comment
-import com.desarrollodroide.nextcloudapps.feature.deck.utils.cardTitleLimpio
+import com.desarrollodroide.nextcloudapps.feature.deck.utils.cleanCardTitle
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.models.CardFilterStatus
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.models.DueDateFilter
 import com.desarrollodroide.nextcloudapps.feature.deck.utils.DateUtils
@@ -66,14 +66,15 @@ class BoardContentViewModel(
     private val _boardId = MutableStateFlow<Int?>(null)
 
     /**
-     * El tablero y si su carga ya terminó, en UN solo flujo: lo que se lee junto se escribe junto.
+     * The board and whether its load has finished, in ONE flow: what is read together is written
+     * together.
      *
-     * Eran dos `MutableStateFlow` que llegaban a [uiState] por caminos distintos: el tablero
-     * directo e `initialLoadComplete` a través de `loadingState`, un `combine` más — y cada
-     * `combine` cede con `yield()`, que en `Main.immediate` se va a la cola del Handler. Al cambiar
-     * de tablero `loadBoard` ponía los dos a cero, pero el null del tablero llegaba antes: durante
-     * un fotograma la tablet veía `board = null` con el `initialLoadComplete = true` del tablero
-     * ANTERIOR y pintaba «Board not found» (vídeo de promoción, 2026-11-19).
+     * They used to be two `MutableStateFlow`s that reached [uiState] by different paths: the board
+     * directly and `initialLoadComplete` through `loadingState`, one more `combine`, and every
+     * `combine` yields with `yield()`, which on `Main.immediate` goes to the Handler queue. When
+     * switching boards `loadBoard` reset both, but the board's null arrived first: for one frame
+     * the tablet saw `board = null` with the PREVIOUS board's `initialLoadComplete = true` and
+     * drew "Board not found".
      */
     private data class BoardLoad(val board: Board? = null, val initialLoadComplete: Boolean = false)
     private val _boardLoad = MutableStateFlow(BoardLoad())
@@ -82,34 +83,33 @@ class BoardContentViewModel(
     private val _apiLoadComplete = MutableStateFlow(false) // True when API call has finished
 
     /**
-     * AND-754: recarga manual en curso.
+     * Manual reload in progress.
      *
-     * Va aparte y NO dentro de [BoardUiState] a propósito: ese data class lo construye a mano
-     * `BoardWorkspaceView.swift`, y los valores por defecto de Kotlin no cruzan a Obj-C — añadirle
-     * un campo rompería la compilación de iOS en silencio (Android compilaría igual).
+     * It is kept apart and NOT inside [BoardUiState] on purpose: that data class is built by hand
+     * in `BoardWorkspaceView.swift`, and Kotlin default values do not cross to Obj-C, so adding a
+     * field to it would silently break the iOS build (Android would compile the same).
      */
     private val _isRefreshing = MutableStateFlow(false)
     val isRefreshing: StateFlow<Boolean> = _isRefreshing.asStateFlow()
 
     /**
-     * Cuántas escrituras de tarjeta hay en vuelo. Es un CONTADOR y no un booleano porque se pueden
-     * solapar —marcar hecha y cambiar el color casi a la vez— y con un booleano la primera en
-     * terminar apagaría el indicador con la otra todavía en camino.
+     * How many card writes are in flight. It is a COUNTER and not a boolean because they can
+     * overlap (mark done and change the color almost at once) and with a boolean the first one to
+     * finish would switch the indicator off while the other is still on its way.
      */
     private val _cardWritesInFlight = MutableStateFlow(0)
 
     /**
-     * ¿Se está guardando algo de la tarjeta ahora mismo?
+     * Is something about the card being saved right now?
      *
-     * Toda escritura va contra el servidor y tarda lo que tarde la red; hasta hoy la pantalla no
-     * decía nada mientras tanto, así que poner una etiqueta o una fecha parecía que se había
-     * quedado colgado. Reportado por el usuario el 2026-09-09.
+     * Every write goes to the server and takes as long as the network takes; the screen used to
+     * say nothing meanwhile, so setting a label or a date looked like it had hung.
      */
     val isSavingCard: StateFlow<Boolean> = _cardWritesInFlight
         .map { it > 0 }
         .stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
-    /** Lanza una escritura de tarjeta contando que está en vuelo. */
+    /** Launches a card write, counting it as in flight. */
     private fun launchCardWrite(block: suspend () -> Unit): Job = viewModelScope.launch {
         _cardWritesInFlight.update { it + 1 }
         try {
@@ -124,12 +124,12 @@ class BoardContentViewModel(
     private var autoLoadImagesJob: Job? = null
 
     /**
-     * COMMON-3: la carga de tablero en curso.
+     * The board load in progress.
      *
-     * Este VM es un Koin `single` compartido entre tableros, y `loadBoard` no guardaba su Job: al
-     * cambiar de tablero rápido, la carga del anterior seguía viva y sus escrituras tardías
-     * (`_boardLoad`, `_apiLoadComplete`, `_error`) pisaban las del nuevo. El guard de
-     * `currentLoadingBoardId` no bastaba, porque solo evita relanzar el MISMO tablero.
+     * This VM is a Koin `single` shared between boards, and `loadBoard` did not keep its Job: when
+     * switching boards quickly, the previous load stayed alive and its late writes (`_boardLoad`,
+     * `_apiLoadComplete`, `_error`) overwrote the new one's. The `currentLoadingBoardId` guard was
+     * not enough, because it only avoids relaunching the SAME board.
      */
     private var loadBoardJob: Job? = null
 
@@ -154,10 +154,10 @@ class BoardContentViewModel(
         )
 
     /**
-     * Buscador dentro del tablero: filtra columnas y tarjetas por texto.
+     * Search inside the board: filters columns and cards by text.
      *
-     * Se combina con los filtros que ya había (etiquetas, usuarios, estado, fecha) en vez de
-     * sustituirlos: buscar «factura» dentro de «sólo las mías» es justo lo que uno espera.
+     * It is combined with the existing filters (labels, users, status, date) instead of replacing
+     * them: searching "invoice" within "only mine" is exactly what one expects.
      */
     private val _boardSearchQuery = MutableStateFlow("")
     val boardSearchQuery: StateFlow<String> = _boardSearchQuery.asStateFlow()
@@ -192,15 +192,15 @@ class BoardContentViewModel(
     }
 
     // stacksReady is true when:
-    // 1. We have real cached CONTENT (at least one card) — se puede pintar ya.
+    // 1. We have real cached CONTENT (at least one card) — it can be drawn right away.
     // 2. API load has completed (confirming that an empty state is real).
     //
-    // AND-745: antes bastaba con `stacks.isNotEmpty()`, y ahí estaba el fallo. Las filas de
-    // `stacks` llegan del sync de tableros ANTES que sus tarjetas, así que al cambiar de tablero
-    // Room emitía columnas vacías, esto las daba por "listas" y cada columna pintaba su
-    // "No cards yet" — tarjetas que sí existen, anunciadas como inexistentes. Y como
-    // `stacksReady` ya era true, tampoco se veía indicador de carga por ninguna parte.
-    // Una columna sin tarjetas no distingue "vacía" de "aún sin cargar": sólo el API lo sabe.
+    // `stacks.isNotEmpty()` is not enough. The `stacks` rows arrive from the board sync BEFORE
+    // their cards, so when switching boards Room emitted empty columns, this treated them as
+    // "ready" and every column drew its "No cards yet": cards that do exist, announced as
+    // nonexistent. And since `stacksReady` was already true, no loading indicator was shown
+    // anywhere either.
+    // A column without cards cannot tell "empty" from "not loaded yet": only the API knows.
     private val loadingState: Flow<LoadingState> = combine(
         _isLoading,
         _error,
@@ -347,7 +347,7 @@ class BoardContentViewModel(
         val isNewBoard = _boardId.value != boardId
         if (isNewBoard) {
             _apiLoadComplete.value = false
-            _boardLoad.value = BoardLoad() // tablero y «carga terminada», a cero a la vez
+            _boardLoad.value = BoardLoad() // board and "load finished" reset at the same time
             // C8 fix: this VM is a Koin `single` shared across boards (both
             // Android and iOS rely on the shared instance), so filter state
             // would bleed from one board into the next. Reset it on every
@@ -358,7 +358,7 @@ class BoardContentViewModel(
         loadingStacks.clear()
         _boardId.value = boardId
 
-        // COMMON-3: cancelar la carga anterior antes de lanzar la nueva.
+        // Cancel the previous load before launching the new one.
         loadBoardJob?.cancel()
         loadBoardJob = viewModelScope.launch {
             try {
@@ -366,7 +366,7 @@ class BoardContentViewModel(
                 if (account != null) {
                     logger.d { "🔄 Loading board $boardId" }
 
-                    // COMMON-3: el error del tablero anterior no puede sobrevivir al cambio.
+                    // The previous board's error must not survive the switch.
                     _error.value = null
 
                     // FIRST: Load board from local cache immediately to avoid "Board not found" flash
@@ -383,10 +383,10 @@ class BoardContentViewModel(
                             _apiLoadComplete.value = true
                         }
                         .onFailure { error ->
-                            // COMMON-9 (autopass 2026-10-07): `LoadBoardUseCase` sólo falla cuando
-                            // no hay NADA del tablero en local. Antes se callaba si el tablero
-                            // estaba en la lista (siempre lo está: por eso se ha podido abrir) y se
-                            // veían sus listas vacías como si no tuviera tarjetas.
+                            // `LoadBoardUseCase` only fails when there is NOTHING of the board
+                            // locally. If the error were swallowed whenever the board is in the
+                            // list (it always is: that is how it could be opened), its lists
+                            // would show empty as if it had no cards.
                             _error.value = if (_boardLoad.value.board == null) error.message else BOARD_NOT_DOWNLOADED
                             logger.e(error) { "Error loading board from API" }
                             _apiLoadComplete.value = true // Mark as complete even on failure
@@ -408,8 +408,8 @@ class BoardContentViewModel(
                     }
                 }
             } finally {
-                // COMMON-3: solo el load VIGENTE puede tocar el estado compartido. Si mientras
-                // tanto se pidió otro tablero, esta corrutina ya no manda.
+                // Only the CURRENT load may touch the shared state. If another board was
+                // requested meanwhile, this coroutine is no longer in charge.
                 if (_boardId.value == boardId) {
                     currentLoadingBoardId = null
                     _isLoading.value = false
@@ -420,15 +420,16 @@ class BoardContentViewModel(
     }
 
     /**
-     * AND-754: vuelve a pedir el tablero abierto al servidor.
+     * Asks the server again for the open board.
      *
-     * No había NINGUNA forma de refrescar desde dentro de un tablero — el pull-to-refresh sólo
-     * existe en la lista de tableros. Mover tarjetas desde la web y no verlo en el móvil hasta
-     * salir y volver a entrar era exactamente eso: `loadBoard` sólo se dispara al montar el pane,
-     * así que salir y entrar era el único "refresh" que había.
+     * There was NO way to refresh from inside a board: pull-to-refresh only exists in the board
+     * list. Moving cards from the web and not seeing it on the phone until leaving and re-entering
+     * was exactly that: `loadBoard` only fires when the pane is mounted, so leaving and entering
+     * was the only "refresh" available.
      *
-     * Un pull-to-refresh vertical aquí no vale: el kanban ya scrollea en horizontal y cada columna
-     * en vertical, y el gesto pelearía con el drag & drop de tarjetas. Va como acción del menú.
+     * A vertical pull-to-refresh does not work here: the kanban already scrolls horizontally and
+     * each column vertically, and the gesture would fight with card drag & drop. It is a menu
+     * action instead.
      */
     fun refresh() {
         val boardId = _boardId.value ?: return
@@ -439,7 +440,7 @@ class BoardContentViewModel(
                 loadBoardUseCase(boardId, forceRefresh = true)
                     .onFailure { error ->
                         logger.e(error) { "Refresh failed for board $boardId" }
-                        // Mismo criterio que en loadBoard: el caso de uso sólo falla sin nada local.
+                        // Same criterion as in loadBoard: the use case only fails with nothing local.
                         _error.value = null
                         _error.value = BOARD_NOT_DOWNLOADED
                     }
@@ -447,13 +448,13 @@ class BoardContentViewModel(
                     loadBoardUseCase.fetchArchivedCards(boardId)
                         .onFailure { error ->
                             logger.e(error) { "Failed to fetch archived cards on refresh" }
-                            _error.value = ARCHIVED_NOT_LOADED // F32: el refresco lo pidió el usuario
+                            _error.value = ARCHIVED_NOT_LOADED // the user asked for this refresh
                         }
                 }
                 observeBoardsUseCase.getBoard(boardId)?.let { fresh -> _boardLoad.update { it.copy(board = fresh) } }
             } finally {
-                // Si mientras tanto el usuario cambió de tablero, el indicador es del otro: apagarlo
-                // igualmente, que lo contrario deja la barra girando para siempre.
+                // If the user switched boards meanwhile, the indicator belongs to the other one:
+                // switch it off anyway, otherwise the bar would spin forever.
                 _isRefreshing.value = false
             }
         }
@@ -647,18 +648,18 @@ class BoardContentViewModel(
     }
 
     /**
-     * IOS-7: reordenar una lista entera en UNA sola pasada, secuencial.
+     * Reorders a whole list in ONE sequential pass.
      *
-     * La hoja de reordenar de iOS disparaba un `moveCard` por cada carta cuyo índice cambiaba, y
-     * cada uno abre su propia corrutina. El repositorio re-numera el stack COMPLETO en cada
-     * llamada (`CardRepositoryImpl.reorderCard`) leyendo un estado que las otras están mutando a
-     * la vez, y además emite un PUT por carta sin orden garantizado: con `[A,B,C,D,E]`, mover A al
-     * final eran 5 escrituras en paralelo y un resultado distinto en cada intento.
+     * The iOS reorder sheet fired one `moveCard` per card whose index changed, and each opens its
+     * own coroutine. The repository renumbers the WHOLE stack on every call
+     * (`CardRepositoryImpl.reorderCard`) reading a state that the others are mutating at the same
+     * time, and it also emits one PUT per card with no guaranteed order: with `[A,B,C,D,E]`,
+     * moving A to the end meant 5 parallel writes and a different result on every attempt.
      *
-     * Aquí se aplican una a una y **esperando** a la anterior. Cada paso ve el estado ya
-     * actualizado por el anterior, así que recorrer los índices de destino en orden ascendente
-     * converge al orden pedido en vez de a una carrera. Un fallo intermedio corta: seguir
-     * colocando cartas sobre un stack que ya no es el que creíamos deja algo peor que parar.
+     * Here they are applied one by one, **waiting** for the previous one. Each step sees the state
+     * already updated by the previous one, so walking the target indices in ascending order
+     * converges to the requested order instead of a race. A failure in the middle stops: carrying
+     * on placing cards on a stack that is no longer what we thought is worse than stopping.
      */
     fun reorderCardsInStack(stackId: Int, orderedCardIds: List<Int>) {
         val boardId = _boardId.value ?: return
@@ -677,7 +678,7 @@ class BoardContentViewModel(
                 )
                 if (result.isFailure) {
                     logger.w {
-                        "Reorder interrumpido en la posición $targetIndex (card $cardId): " +
+                        "Reorder interrupted at position $targetIndex (card $cardId): " +
                             "${result.exceptionOrNull()?.message}"
                     }
                     return@launch
@@ -724,8 +725,8 @@ class BoardContentViewModel(
                 loadBoardUseCase.fetchArchivedCards(boardId)
                     .onFailure { error ->
                         logger.e(error) { "Failed to fetch archived cards" }
-                        // F32 (QA 2026-11-13): el interruptor se encendía y no salía ninguna archivada,
-                        // sin decir por qué. Las archivadas sólo vienen del servidor.
+                        // Without this the switch turned on and no archived card showed up, with
+                        // no explanation. Archived cards only come from the server.
                         _error.value = ARCHIVED_NOT_LOADED
                     }
             }
@@ -837,8 +838,8 @@ class BoardContentViewModel(
 
     fun updateCardTitle(card: Card, newTitle: String) {
         val boardId = _boardId.value ?: return
-        // F5: un título es una línea. El parámetro conserva su nombre: Swift lo llama por etiqueta.
-        @Suppress("NAME_SHADOWING") val newTitle = cardTitleLimpio(newTitle)
+        // A title is a single line. The parameter keeps its name: Swift calls it by label.
+        @Suppress("NAME_SHADOWING") val newTitle = cleanCardTitle(newTitle)
 
         // Skip empty titles — server rejects blanks and the editable TopAppBar in the
         // detail screen fires onValueChange while the user is clearing the field.
@@ -1137,22 +1138,18 @@ class BoardContentViewModel(
     }
 
     /**
-     * Un aviso que se pueda leer para las etiquetas (QA-A5-13).
+     * A readable message for label failures.
      *
-     * Son **sólo online**: no hay cola, así que sin red la casilla no llega a cambiar. El texto
-     * crudo de la excepción no dice eso —y muchas veces es `null`, con lo que no salía nada—.
+     * Labels are queued when offline, so getting here is not "you're offline": it means the
+     * server said no (shared board without permission). The raw exception text is sometimes
+     * null, i.e. **nothing** would be shown.
      */
-    /**
-     * Desde QA-A13-05 las etiquetas se encolan sin red, así que llegar aquí ya no es «estás
-     * offline»: es que el servidor ha dicho que no (tablero compartido sin permiso). El texto crudo
-     * de la excepción a veces es nulo, o sea **nada**, y ése era el fallo QA-A5-13.
-     */
-    private fun mensajeDeEtiqueta(error: Throwable, queFallo: String): String {
-        val detalle = error.message?.takeIf { it.isNotBlank() }
-        return if (detalle == null) {
-            "$queFallo — the server turned it down."
+    private fun labelErrorMessage(error: Throwable, what: String): String {
+        val detail = error.message?.takeIf { it.isNotBlank() }
+        return if (detail == null) {
+            "$what — the server turned it down."
         } else {
-            "$queFallo: $detalle"
+            "$what: $detail"
         }
     }
 
@@ -1160,7 +1157,7 @@ class BoardContentViewModel(
         _error.value = null
     }
 
-    /** Para fallos que la pantalla detecta por su cuenta (cargar comentarios, actividad…) — F31. */
+    /** For failures the screen detects on its own (loading comments, activity...). */
     fun reportError(message: String) {
         _error.value = message
     }
@@ -1210,10 +1207,10 @@ class BoardContentViewModel(
                 if (account != null) {
                     val stack = _stacks.value.find { it.id == stackId }
                     if (stack != null) {
-                        // COMMON-20: el resultado de cada archivado se tiraba. Si el servidor
-                        // rechazaba la mitad —permisos en un tablero compartido, una tarjeta que ya
-                        // no existe— el tablero se recargaba y las que quedaban parecían un
-                        // capricho de la app. Ahora se cuentan y se dicen.
+                        // The result of each archive must not be dropped. If the server rejects
+                        // half of them (permissions on a shared board, a card that no longer
+                        // exists) the board reloads and the leftover cards look like an app
+                        // quirk. So failures are counted and reported.
                         var failed = 0
                         var lastError: String? = null
                         stack.cards.forEach { card ->
@@ -1246,10 +1243,10 @@ class BoardContentViewModel(
         val boardId = _boardId.value ?: return
         val currentStacks = _stacks.value
 
-        // QA-A5-11: con el buscador puesto, el tablero enseña un SUBCONJUNTO de columnas. Numerar
-        // ese subconjunto 0..n-1 deja a las escondidas con sus números viejos y el orden que acaba
-        // en el servidor no es ni el de antes ni el que el usuario acaba de dejar. Reordenar pide
-        // ver el tablero entero.
+        // With the search active, the board shows a SUBSET of the columns. Numbering that subset
+        // 0..n-1 leaves the hidden ones with their old numbers and the order that ends up on the
+        // server is neither the previous one nor the one the user just set. Reordering requires
+        // seeing the whole board.
         if (reorderedStacks.size != currentStacks.size) {
             _error.value = "Clear the search to reorder lists"
             return
@@ -1259,20 +1256,20 @@ class BoardContentViewModel(
             try {
                 val account = sessionUseCase.getCurrentSession()
                 if (account != null) {
-                    // El orden entero va a local de una vez ANTES de subir nada. Si no, cada PUT
-                    // guardaba su respuesta por separado y la pantalla pasaba por órdenes
-                    // intermedios: la columna volvía un instante a su sitio y luego saltaba
-                    // (tablet, 2026-10-08).
+                    // The whole order goes to local storage at once BEFORE uploading anything.
+                    // Otherwise each PUT saved its response separately and the screen went
+                    // through intermediate orders: the column briefly returned to its old place
+                    // and then jumped (tablet).
                     manageStacksUseCase.applyLocalOrder(boardId, reorderedStacks.map { it.id })
 
-                    // Se sube toda columna cuyo `order` no sea ya su posición, no sólo las que se
-                    // han movido: los tableros reales traen empates y huecos (0, 0, 999), y una
-                    // columna quieta con su número viejo podía empatar con la que llegaba.
+                    // Upload every column whose `order` is not already its position, not only the
+                    // ones that moved: real boards have ties and gaps (0, 0, 999), and a column
+                    // that stayed put with its old number could tie with the one arriving.
                     val currentOrderById = currentStacks.associate { it.id to it.order }
 
-                    // COMMON-20: igual que arriba. Reordenar columnas y que alguna no suba deja
-                    // el tablero en un orden que NO es el que el usuario acaba de dejar, y sin el
-                    // aviso parece que la app se ha inventado el orden ella sola.
+                    // Same as above. If a column fails to upload when reordering, the board ends
+                    // up in an order that is NOT the one the user just set, and without a message
+                    // it looks like the app made up the order by itself.
                     var failed = 0
                     var lastError: String? = null
                     reorderedStacks.forEachIndexed { newOrder, stack ->
@@ -1332,8 +1329,8 @@ class BoardContentViewModel(
     }
 
     /**
-     * COMMON-13: si no se pueden leer las listas del tablero, **se dice**. Devolver una lista vacía
-     * sin más hacía que el selector de mover/copiar pareciera un tablero sin columnas.
+     * Lists of a board, for the move/copy picker. If they cannot be read, that should be reported:
+     * silently returning an empty list would make the picker look like a board without columns.
      */
     suspend fun getStacksForBoard(boardId: Int): List<Stack> {
         return observeBoardsUseCase.getStacksForBoard(boardId)
@@ -1407,11 +1404,10 @@ class BoardContentViewModel(
     }
 
     /**
-     * Tirar un cambio pendiente sin subirlo.
+     * Throws away a pending change without uploading it.
      *
-     * `BoardsListViewModel` ya tenía su gemelo desde hacía tiempo, pero **ningún sitio lo llamaba**
-     * y aquí ni siquiera existía: la hoja de pendientes no ofrecía descartar en Android. Ver
-     * `PendingSyncSheet`.
+     * `BoardsListViewModel` has its twin. Used by the pending-changes sheet (`PendingSyncSheet`)
+     * to offer discarding on Android.
      */
     fun discardPendingOperation(operation: PendingSyncOperation) {
         viewModelScope.launch {
@@ -1439,15 +1435,14 @@ class BoardContentViewModel(
                     syncPendingOperationsUseCase.syncPendingOperations(account)
                         .onSuccess { syncedCount ->
                             logger.d { "✅ Synced $syncedCount operations" }
-                            // DATA-2: el drenaje captura la excepción de cada sub-operación con
-                            // un logger.e y sigue, así que syncPendingOperations devuelve
-                            // Result.success aunque hayan fallado TODAS. El contador `synced` se
-                            // queda a 0 y nadie se entera: el usuario cierra el diálogo creyendo
-                            // que ha sincronizado. Pasó de verdad el 2026-07-16, con el NAS
-                            // devolviendo 429 a las 12 operaciones encoladas.
+                            // The drain catches the exception of each sub-operation, logs it and
+                            // carries on, so syncPendingOperations returns Result.success even if
+                            // ALL of them failed. The `synced` counter stays at 0 and nobody
+                            // notices: the user closes the dialog believing everything was synced
+                            // (for example when the server answers 429 to every queued operation).
                             //
-                            // Se comprueba lo único que no miente: cuántas quedan pendientes
-                            // después. Es el mismo criterio que ya usa Bookmarks.
+                            // So check the only thing that does not lie: how many operations are
+                            // still pending. Bookmarks uses the same criterion.
                             val leftover = syncPendingOperationsUseCase.getPendingSyncCount()
                             if (leftover > 0) {
                                 _error.value =
@@ -1584,7 +1579,7 @@ class BoardContentViewModel(
             manageCardsUseCase.assignLabel(account, boardId, stackId, cardId, labelId)
                 .onFailure { error ->
                     logger.e(error) { "Failed to assign label" }
-                    _error.value = mensajeDeEtiqueta(error, "Couldn't add the label")
+                    _error.value = labelErrorMessage(error, "Couldn't add the label")
                 }
         }
     }
@@ -1597,7 +1592,7 @@ class BoardContentViewModel(
             manageCardsUseCase.removeLabel(account, boardId, stackId, cardId, labelId)
                 .onFailure { error ->
                     logger.e(error) { "Failed to remove label" }
-                    _error.value = mensajeDeEtiqueta(error, "Couldn't remove the label")
+                    _error.value = labelErrorMessage(error, "Couldn't remove the label")
                 }
         }
     }
@@ -1635,8 +1630,8 @@ class BoardContentViewModel(
     }
 
     /**
-     * Sube un fichero como adjunto de la tarjeta. AND-744: lo estrena el «pegar
-     * imagen del portapapeles», pero la ruta sirve para cualquier fichero.
+     * Uploads a file as a card attachment. Introduced for "paste image from the clipboard", but
+     * the path works for any file.
      */
     suspend fun uploadAttachment(
         cardId: Int,
@@ -1672,25 +1667,25 @@ class BoardContentViewModel(
     }
 
     companion object {
-        /** F32: las tarjetas archivadas sólo vienen del servidor. */
+        /** Archived cards only come from the server. */
         const val ARCHIVED_NOT_LOADED = "Couldn't load the archived cards — they're only on the server. Check your connection."
         /**
-         * El tablero está en la lista pero nunca se han descargado sus tarjetas, y no hay red
-         * (COMMON-9). La pantalla lo enseña con «Retry».
+         * The board is in the list but its cards were never downloaded, and there is no network.
+         * The screen shows it with "Retry".
          */
         const val BOARD_NOT_DOWNLOADED = "This board hasn't been downloaded yet. Connect and try again."
     }
 }
 
 /**
- * Aplica el buscador del tablero a las columnas ya filtradas.
+ * Applies the board search to the already filtered columns.
  *
- * Reglas, pensadas para lo que uno espera al teclear:
- * - Si el texto coincide con el **título de la columna**, la columna se enseña **entera**: has
- *   encontrado la lista, no quieres que además te esconda sus tarjetas.
- * - Si no, la columna se queda sólo con las tarjetas que coincidan (título o descripción), y si no
- *   queda ninguna, la columna desaparece del todo. Enseñar columnas vacías al buscar es ruido.
- * - Sin texto, no se toca nada.
+ * Rules, designed around what one expects when typing:
+ * - If the text matches the **column title**, the whole column is shown: you found the list, you
+ *   do not want it to also hide its cards.
+ * - Otherwise the column keeps only the cards that match (title or description), and if none
+ *   match, the column disappears completely. Showing empty columns while searching is noise.
+ * - With no text, nothing is touched.
  */
 private fun applyBoardSearch(stacks: List<Stack>, query: String): List<Stack> {
     val needle = query.trim()
@@ -1712,12 +1707,12 @@ data class BoardUiState(
     val board: Board? = null,
     val stacks: List<Stack> = emptyList(),
     /**
-     * Las columnas **sin filtrar**, para lo que necesita el tablero entero.
+     * The **unfiltered** columns, for what needs the whole board.
      *
-     * QA-A5-11: la hoja de «Reorder lists» recibía `stacks`, que viene filtrado por la búsqueda.
-     * Con un texto en el buscador se reordenaba un subconjunto numerándolo 0..n-1, y las columnas
-     * escondidas se quedaban con sus números viejos: el orden que acababa en el servidor no era ni
-     * el de antes ni el que el usuario acababa de dejar.
+     * The "Reorder lists" sheet must not use `stacks`, which is filtered by the search: with text
+     * in the search box it would reorder a subset by numbering it 0..n-1, and the hidden columns
+     * would keep their old numbers, so the order ending up on the server would be neither the
+     * previous one nor the one the user just set.
      */
     val allStacks: List<Stack> = emptyList(),
     val isLoading: Boolean = true, // Start as true to show loading initially
@@ -1730,7 +1725,7 @@ data class BoardUiState(
     val filterByStatus: CardFilterStatus = CardFilterStatus.ALL,
     val filterByDueDate: DueDateFilter = DueDateFilter.ALL,
     val hasActiveFilters: Boolean = false,
-    /** Texto del buscador del tablero (vacío = sin buscar). */
+    /** Board search text (empty = not searching). */
     val boardSearchQuery: String = "",
     /** Reactive filter-badge count (M11): derived in the uiState combine so the
      * badge recomposes when filters change, unlike the plain getter. */
@@ -1744,7 +1739,7 @@ data class BoardFilters(
     val users: Set<Owner>,
     val status: CardFilterStatus,
     val dueDate: DueDateFilter,
-    /** Texto del buscador del tablero; viaja con los filtros porque se aplica junto a ellos. */
+    /** Board search text; it travels with the filters because it is applied together with them. */
     val searchQuery: String = ""
 )
 
@@ -1757,7 +1752,7 @@ data class BoardPreferences(
 data class LoadingState(
     val isLoading: Boolean,
     val error: String?,
-    // Sin `initialLoadComplete`: va con el tablero en `BoardLoad` (ver `_boardLoad`).
+    // No `initialLoadComplete` here: it travels with the board in `BoardLoad` (see `_boardLoad`).
     val stacksReady: Boolean,
     val apiLoadComplete: Boolean
 )

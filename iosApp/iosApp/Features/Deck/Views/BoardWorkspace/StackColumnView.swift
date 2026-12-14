@@ -15,12 +15,12 @@ struct StackColumnView: View {
     let onAddCard: () -> Void
     let onCardAction: (CardMenuAction, Card) -> Void
     let onStackAction: (StackMenuAction) -> Void
-    /// `manage` del tablero: renombrar y borrar columnas lo exigen. Ver `fabButton`.
+    /// `manage` permission of the board: renaming and deleting columns require it. See `fabButton`.
     var canManage: Bool = true
-    /// Tirar hacia abajo en cualquier columna recarga el tablero entero. El tablero scrollea en
-    /// horizontal, así que el gesto va en el scroll vertical de cada columna (decisión del usuario,
-    /// 2026-10-07: en el iPhone no había forma de traer un cambio hecho en la web sin abrir una
-    /// tarjeta). El iPad usa la misma columna, así que lo tiene igual.
+    /// Pulling down on any column reloads the whole board. The board scrolls
+    /// horizontally, so the gesture goes on the vertical scroll of each column (on the iPhone
+    /// there was no way to bring in a change made on the web without opening a card). The iPad uses the same
+    /// column, so it behaves the same.
     var onRefresh: (() async -> Void)? = nil
     let onLoadImages: () -> Void
     /// Callback when a card is dropped (from same or different stack)
@@ -53,8 +53,8 @@ struct StackColumnView: View {
                             }
 
                             cardItemView(for: card)
-                                // Sin esto la vista previa al levantar la tarjeta es un rectángulo
-                                // con esquinas vivas (reportado 2026-09-25).
+                                // Without this, the preview when lifting the card is a rectangle
+                                // with sharp corners.
                                 .contentShape(.dragPreview,
                                               RoundedRectangle(cornerRadius: 22, style: .continuous))
                                 .draggable(TransferableCard(from: card))
@@ -78,9 +78,9 @@ struct StackColumnView: View {
                         dropIndicator
                     }
                 }
-                // Margen para la sombra de las tarjetas (radio 10, y 6): con 4 pt el scroll la
-                // recortaba y cada tarjeta llevaba un halo de esquinas rectas, a la derecha y bajo
-                // la última (reportado 2026-09-25). El negativo de fuera devuelve el ancho.
+                // Margin for the card shadow (radius 10, y 6): with 4 pt the scroll
+                // clipped it and every card had a halo with square corners, on the right and below
+                // the last one. The outer negative padding gives the width back.
                 .padding(.horizontal, 14)
                 .padding(.top, 4)
                 .padding(.bottom, 16)
@@ -94,8 +94,8 @@ struct StackColumnView: View {
         }
         .frame(width: columnWidth)
         .padding(.horizontal, 4)
-        // Sin tarjeta maciza detrás: en el lienzo la columna es sólo su cabecera flotante y las
-        // tarjetas. Al soltar encima, el realce se queda — es la única señal de dónde va a caer.
+        // No solid card behind: on the canvas the column is only its floating header and the
+        // cards. When dropping on top, the highlight stays: it is the only sign of where it will land.
         .background {
             RoundedRectangle(cornerRadius: 22, style: .continuous)
                 .fill(Color(hex: boardColor).opacity(isDropTargeted ? 0.10 : 0))
@@ -143,9 +143,9 @@ struct StackColumnView: View {
     }
 
     private var stackHeader: some View {
-        // Variante C (2026-11-23): píldora con un VELO del color del tablero. Las tarjetas son
-        // neutras; esto las separa sin el bloque macizo de la variante B. El texto sigue siendo
-        // `label`, y el punto y el contador usan `mistCanvasInk` para leerse con colores claros.
+        // Variant C: a pill with a VEIL of the board colour. Cards are
+        // neutral; this separates them without the solid block of variant B. The text is still
+        // `label`, and the dot and the counter use `mistCanvasInk` to stay readable with light colours.
         let s = MistScheme.current(colorScheme)
         let tint = Color(hex: boardColor)
         let ink = tint.mistCanvasInk(dark: s.isDark)
@@ -154,9 +154,9 @@ struct StackColumnView: View {
                 .fill(ink)
                 .frame(width: 8, height: 8)
 
-            // Estilos de texto, no tamaños fijos: las tarjetas usan `.subheadline`, que crece con el
-            // tamaño de letra del sistema. Con 15 pt fijos, en un iPhone con letra grande el título
-            // de la columna se quedaba más pequeño que el de sus tarjetas.
+            // Text styles, not fixed sizes: cards use `.subheadline`, which grows with the
+            // system font size. With a fixed 15 pt, on an iPhone with large text the column
+            // title ended up smaller than the titles of its cards.
             Text(stack.title)
                 .font(.headline.weight(.bold))
                 .foregroundStyle(s.label)
@@ -214,8 +214,8 @@ struct StackColumnView: View {
     }
 
     private var addCardButton: some View {
-        // El color del tablero como TINTA: un verde o un amarillo pálidos (los elige el usuario)
-        // no se leen sobre el lienzo claro; `mistCanvasInk` los oscurece y deja el resto igual.
+        // The board colour as INK: a pale green or yellow (the user picks them)
+        // does not read on the light canvas; `mistCanvasInk` darkens them and leaves the rest as is.
         let ink = Color(hex: boardColor).mistCanvasInk(dark: MistScheme.current(colorScheme).isDark)
         return Button {
             onAddCard()

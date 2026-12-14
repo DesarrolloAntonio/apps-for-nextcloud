@@ -19,7 +19,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- * El drenaje de las etiquetas de tarjeta puestas o quitadas sin red (QA-A13-05).
+ * The drain of card labels added or removed offline.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class DeckSyncManagerCardLabelsTest {
@@ -28,7 +28,7 @@ class DeckSyncManagerCardLabelsTest {
     private lateinit var cardRepository: FakeCardLabelsRepository
     private lateinit var syncManager: DeckSyncManager
 
-    private val cuenta = createTestAccount()
+    private val account = createTestAccount()
 
     @BeforeTest
     fun setup() {
@@ -45,104 +45,106 @@ class DeckSyncManagerCardLabelsTest {
     }
 
     @Test
-    fun `al volver la red la etiqueta en cola se sube y queda SYNCED`() = runTest {
-        cardRepository.enCola += PendingCardLabel(cardId = 10, labelId = 7, cardTitle = "QA", labelTitle = "Urgente")
+    fun `when the network is back the queued label is uploaded and becomes SYNCED`() = runTest {
+        cardRepository.queued += PendingCardLabel(cardId = 10, labelId = 7, cardTitle = "QA", labelTitle = "Urgent")
 
-        syncManager.syncPendingOperations(cuenta)
+        syncManager.syncPendingOperations(account)
 
         assertEquals(expected = listOf(10 to 7), actual = api.asignadas)
-        assertEquals(expected = listOf(10 to 7), actual = cardRepository.marcadasComoSincronizadas)
+        assertEquals(expected = listOf(10 to 7), actual = cardRepository.markedAsSynced)
     }
 
     @Test
-    fun `y la quitada en cola se borra en el servidor y desaparece de la tabla`() = runTest {
-        cardRepository.enColaBorrado += PendingCardLabel(cardId = 10, labelId = 7, cardTitle = "QA", labelTitle = "Urgente")
+    fun `and the queued removal is deleted on the server and disappears from the table`() = runTest {
+        cardRepository.queuedForDelete +=
+            PendingCardLabel(cardId = 10, labelId = 7, cardTitle = "QA", labelTitle = "Urgent")
 
-        syncManager.syncPendingOperations(cuenta)
+        syncManager.syncPendingOperations(account)
 
         assertEquals(expected = listOf(10 to 7), actual = api.quitadas)
-        assertEquals(expected = listOf(10 to 7), actual = cardRepository.borradas)
+        assertEquals(expected = listOf(10 to 7), actual = cardRepository.deleted)
     }
 
     @Test
-    fun `un 403 al subirla la retira de la cola en vez de reintentarla para siempre`() = runTest {
-        // Tablero compartido sin permiso: la etiqueta no va a entrar nunca. Dejarla en cola sería
-        // una petición condenada en CADA sync, y una insignia de «pendiente» que no baja nunca.
-        cardRepository.enCola += PendingCardLabel(cardId = 10, labelId = 7, cardTitle = "QA", labelTitle = "Urgente")
+    fun `a 403 on upload removes it from the queue instead of retrying forever`() = runTest {
+        // Shared board without permission: the label will never go in. Leaving it queued would be a
+        // doomed request on EVERY sync, and a "pending" badge that never goes down.
+        cardRepository.queued += PendingCardLabel(cardId = 10, labelId = 7, cardTitle = "QA", labelTitle = "Urgent")
         api.errorAlAsignar = HttpException(403, "Forbidden")
 
-        syncManager.syncPendingOperations(cuenta)
+        syncManager.syncPendingOperations(account)
 
-        assertEquals(expected = listOf(10 to 7), actual = cardRepository.borradas)
-        assertTrue(cardRepository.marcadasComoSincronizadas.isEmpty())
+        assertEquals(expected = listOf(10 to 7), actual = cardRepository.deleted)
+        assertTrue(cardRepository.markedAsSynced.isEmpty())
     }
 
     @Test
-    fun `un 401 al subirla la deja en cola - es la sesion - no el tablero`() = runTest {
-        // QA17-07b-10. Con la app-password revocada, el drenaje tomaba el 401 por un rechazo del
-        // tablero y TIRABA la etiqueta puesta sin red, contra lo que promete el diálogo de sesión
-        // caducada («Nothing on this device is deleted»). La pareja es el 403 de arriba.
-        cardRepository.enCola += PendingCardLabel(cardId = 10, labelId = 7, cardTitle = "QA", labelTitle = "Urgente")
+    fun `a 401 on upload leaves it queued - it is the session - not the board`() = runTest {
+        // With the app password revoked, the drain took the 401 for a board rejection and THREW AWAY
+        // the label added offline, against what the expired-session dialog promises ("Nothing on this
+        // device is deleted"). The pair is the 403 above.
+        cardRepository.queued += PendingCardLabel(cardId = 10, labelId = 7, cardTitle = "QA", labelTitle = "Urgent")
         api.errorAlAsignar = HttpException(401, "Unauthorized")
 
-        syncManager.syncPendingOperations(cuenta)
+        syncManager.syncPendingOperations(account)
 
-        assertTrue(cardRepository.borradas.isEmpty(), "se queda en cola hasta que se vuelva a entrar")
+        assertTrue(cardRepository.deleted.isEmpty(), "it stays queued until the user signs in again")
     }
 
     @Test
-    fun `pero un fallo de red la DEJA en cola`() = runTest {
-        // La pareja negativa: si cualquier fallo la retirase, el usuario perdería la etiqueta justo
-        // cuando el sync se ejecuta con la red todavía a medias.
-        cardRepository.enCola += PendingCardLabel(cardId = 10, labelId = 7, cardTitle = "QA", labelTitle = "Urgente")
+    fun `but a network failure LEAVES it queued`() = runTest {
+        // The negative pair: if any failure removed it, the user would lose the label right when the
+        // sync runs with the network only half there.
+        cardRepository.queued += PendingCardLabel(cardId = 10, labelId = 7, cardTitle = "QA", labelTitle = "Urgent")
         api.errorAlAsignar = RuntimeException("Unable to resolve host")
 
-        syncManager.syncPendingOperations(cuenta)
+        syncManager.syncPendingOperations(account)
 
-        assertTrue(cardRepository.borradas.isEmpty(), "se queda en cola para el siguiente intento")
-        assertTrue(cardRepository.marcadasComoSincronizadas.isEmpty())
+        assertTrue(cardRepository.deleted.isEmpty(), "it stays queued for the next attempt")
+        assertTrue(cardRepository.markedAsSynced.isEmpty())
     }
 
     @Test
-    fun `un 403 al quitarla la devuelve a SYNCED - que es lo que tiene el servidor`() = runTest {
-        cardRepository.enColaBorrado += PendingCardLabel(cardId = 10, labelId = 7, cardTitle = "QA", labelTitle = "Urgente")
+    fun `a 403 on removal returns it to SYNCED - which is what the server has`() = runTest {
+        cardRepository.queuedForDelete +=
+            PendingCardLabel(cardId = 10, labelId = 7, cardTitle = "QA", labelTitle = "Urgent")
         api.errorAlQuitar = HttpException(403, "Forbidden")
 
-        syncManager.syncPendingOperations(cuenta)
+        syncManager.syncPendingOperations(account)
 
-        assertEquals(expected = listOf(10 to 7), actual = cardRepository.marcadasComoSincronizadas)
-        assertTrue(cardRepository.borradas.isEmpty(), "la etiqueta sigue puesta y se vuelve a pintar")
+        assertEquals(expected = listOf(10 to 7), actual = cardRepository.markedAsSynced)
+        assertTrue(cardRepository.deleted.isEmpty(), "the label is still set and is drawn again")
     }
 
     @Test
-    fun `una etiqueta de una tarjeta que aun no existe en el servidor espera`() = runTest {
-        // Id negativo = tarjeta creada sin red. Primero tiene que subir ella; mandar la etiqueta
-        // contra un id que el servidor no conoce sólo gana un 404.
-        cardRepository.enCola += PendingCardLabel(cardId = -3, labelId = 7, cardTitle = "QA", labelTitle = "Urgente")
+    fun `a label on a card that does not exist on the server yet waits`() = runTest {
+        // Negative id = card created offline. It has to upload first; sending the label against an id
+        // the server does not know only earns a 404.
+        cardRepository.queued += PendingCardLabel(cardId = -3, labelId = 7, cardTitle = "QA", labelTitle = "Urgent")
 
-        syncManager.syncPendingOperations(cuenta)
+        syncManager.syncPendingOperations(account)
 
         assertTrue(api.asignadas.isEmpty())
-        assertTrue(cardRepository.borradas.isEmpty())
-        assertTrue(cardRepository.marcadasComoSincronizadas.isEmpty())
+        assertTrue(cardRepository.deleted.isEmpty())
+        assertTrue(cardRepository.markedAsSynced.isEmpty())
     }
 }
 
 private class FakeCardLabelsRepository : BaseFakeCardRepository() {
-    val enCola = mutableListOf<PendingCardLabel>()
-    val enColaBorrado = mutableListOf<PendingCardLabel>()
-    val marcadasComoSincronizadas = mutableListOf<Pair<Int, Int>>()
-    val borradas = mutableListOf<Pair<Int, Int>>()
+    val queued = mutableListOf<PendingCardLabel>()
+    val queuedForDelete = mutableListOf<PendingCardLabel>()
+    val markedAsSynced = mutableListOf<Pair<Int, Int>>()
+    val deleted = mutableListOf<Pair<Int, Int>>()
 
-    override suspend fun getPendingLabelAssignments() = enCola.toList()
-    override suspend fun getPendingLabelRemovals() = enColaBorrado.toList()
+    override suspend fun getPendingLabelAssignments() = queued.toList()
+    override suspend fun getPendingLabelRemovals() = queuedForDelete.toList()
 
     override suspend fun markCardLabelAsSynced(cardId: Int, labelId: Int) {
-        marcadasComoSincronizadas += cardId to labelId
+        markedAsSynced += cardId to labelId
     }
 
     override suspend fun deletePendingCardLabel(cardId: Int, labelId: Int) {
-        borradas += cardId to labelId
+        deleted += cardId to labelId
     }
 }
 
@@ -165,7 +167,7 @@ private class FakeCardLabelsDeckApi : DeckApi {
         quitadas += cardId to labelId
     }
 
-    // El resto no se toca en estas rutas.
+    // The rest is not touched on these routes.
     override suspend fun createBoard(title: String, color: String): BoardDTO = throw NotImplementedError()
     override suspend fun getBoard(boardId: Int, ifNoneMatch: String?): BoardDTO = throw NotImplementedError()
     override suspend fun updateBoard(boardId: Int, title: String?, color: String?, archived: Boolean?): BoardDTO = throw NotImplementedError()

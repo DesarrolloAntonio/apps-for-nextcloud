@@ -40,23 +40,23 @@ import org.koin.compose.koinInject
 import com.desarrollodroide.nextcloudapps.review.InAppReviewPrompter
 
 /**
- * Navegar **una sola vez** por toque.
+ * Navigate **only once** per tap.
  *
- * QA-A1-14 (2026-09-12): dos toques rápidos en el ← de Settings ejecutaban dos `popBackStack()` —el
- * segundo llega antes de que la pantalla se vaya—, así que se sacaba también a Home y la app se
- * quedaba en **blanco**, sin más salida que Back (que cierra la app). El truco de siempre: sólo
- * actúa si la pantalla que lo pide sigue siendo la de arriba (RESUMED); el segundo toque cae en una
- * entrada que ya está saliendo y no hace nada. Vale igual para abrir dos veces el mismo destino.
+ * Two quick taps on the back arrow of Settings ran two `popBackStack()` calls (the second one
+ * arrives before the screen has left), so Home was popped too and the app was left **blank**, with
+ * no way out but Back (which closes the app). So it only acts if the screen that asks for it is
+ * still the top one (RESUMED); the second tap lands on an entry that is already leaving and does
+ * nothing. The same goes for opening the same destination twice.
  */
-private fun NavHostController.enPantalla(): Boolean =
+private fun NavHostController.isOnScreen(): Boolean =
     currentBackStackEntry?.lifecycle?.currentState?.isAtLeast(Lifecycle.State.RESUMED) == true
 
-private fun NavHostController.popUnaVez() {
-    if (enPantalla()) popBackStack()
+private fun NavHostController.popOnce() {
+    if (isOnScreen()) popBackStack()
 }
 
-private fun NavHostController.navegarUnaVez(ruta: String, builder: NavOptionsBuilder.() -> Unit = {}) {
-    if (enPantalla()) navigate(ruta, builder)
+private fun NavHostController.navigateOnce(route: String, builder: NavOptionsBuilder.() -> Unit = {}) {
+    if (isOnScreen()) navigate(route, builder)
 }
 
 @Composable
@@ -65,11 +65,11 @@ fun NextcloudNavHost(
     navController: NavHostController = rememberNavController(),
     sessionUseCase: SessionUseCase = koinInject()
 ) {
-    // QA 2026-11-11: con `produceState(null)` el primer fotograma tras recrear la actividad no
-    // pintaba el NavHost. Si llegaba un segundo cambio de configuración en ese hueco (modo oscuro
-    // + tamaño de letra a la vez, plegables, ventanas que se redimensionan), el NavController se
-    // guardaba sin grafo, perdía la pila restaurada y la app volvía a Home. Guardado con
-    // `rememberSaveable`, tras una recreación ya se sabe el destino en el primer fotograma.
+    // With `produceState(null)`, the first frame after recreating the activity did not draw the
+    // NavHost. If a second configuration change arrived in that gap (dark mode + font size at the
+    // same time, foldables, resizing windows), the NavController was saved without a graph, lost
+    // the restored back stack and the app went back to Home. Kept in `rememberSaveable`, after a
+    // recreation the destination is already known in the first frame.
     var startDestination by rememberSaveable { mutableStateOf<String?>(null) }
     LaunchedEffect(Unit) {
         if (startDestination == null) {
@@ -86,63 +86,63 @@ fun NextcloudNavHost(
 
     val loginNavigator = object : LoginNavigator {
         override fun goToHome() {
-            navController.navegarUnaVez(NavigationRoutes.Home.graph) {
+            navController.navigateOnce(NavigationRoutes.Home.graph) {
                 popUpTo(NavigationRoutes.Login.graph) { inclusive = true }
             }
         }
         
         override fun goBack() {
-            navController.popUnaVez()
+            navController.popOnce()
         }
     }
     
     val homeNavigator = object : HomeNavigator {
         override fun goToDeck() {
-            navController.navegarUnaVez(NavigationRoutes.Deck.graph)
+            navController.navigateOnce(NavigationRoutes.Deck.graph)
         }
 
         override fun goToBookmarks() {
-            navController.navegarUnaVez(NavigationRoutes.Bookmarks.graph)
+            navController.navigateOnce(NavigationRoutes.Bookmarks.graph)
         }
 
         override fun goToNews() {
-            navController.navegarUnaVez(NavigationRoutes.News.graph)
+            navController.navigateOnce(NavigationRoutes.News.graph)
         }
 
         override fun goToNotes() {
-            navController.navegarUnaVez(NavigationRoutes.Notes.graph)
+            navController.navigateOnce(NavigationRoutes.Notes.graph)
         }
 
         override fun goToSettings() {
-            navController.navegarUnaVez(NavigationRoutes.Settings.screen)
+            navController.navigateOnce(NavigationRoutes.Settings.screen)
         }
 
         override fun goToAppTheme() {
-            navController.navegarUnaVez(NavigationRoutes.Settings.appTheme)
+            navController.navigateOnce(NavigationRoutes.Settings.appTheme)
         }
 
         override fun goToLogin() {
-            navController.navegarUnaVez(NavigationRoutes.Login.graph) {
+            navController.navigateOnce(NavigationRoutes.Login.graph) {
                 popUpTo(0) { inclusive = true }
             }
         }
 
         override fun goBack() {
-            navController.popUnaVez()
+            navController.popOnce()
         }
     }
     
     val deckNavigator = object : DeckNavigator {
         override fun navigateToBoardDetails(boardId: Int) {
-            navController.navegarUnaVez(NavigationRoutes.Deck.createBoardDetailsRoute(boardId))
+            navController.navigateOnce(NavigationRoutes.Deck.createBoardDetailsRoute(boardId))
         }
 
         override fun navigateToCardDetails(boardId: Int, cardId: Int) {
-            navController.navegarUnaVez(NavigationRoutes.Deck.createCardDetailsRoute(boardId, cardId))
+            navController.navigateOnce(NavigationRoutes.Deck.createCardDetailsRoute(boardId, cardId))
         }
 
         override fun navigateToUpcomingCards() {
-            navController.navegarUnaVez(NavigationRoutes.Deck.upcomingCards)
+            navController.navigateOnce(NavigationRoutes.Deck.upcomingCards)
         }
 
         override fun navigateUp() {
@@ -203,31 +203,32 @@ fun NextcloudNavHost(
 }
 
 /**
- * Pide la valoración de Play en un momento tranquilo: **al volver a Home desde otra pantalla**, o
- * sea, al acabar algo. Nunca al abrir la app ni a mitad de una edición. Si toca o no lo decide
- * [InAppReviewPrompter] (una semana, cinco días de uso, una vez por versión).
+ * Asks for the Play review at a calm moment: **when coming back to Home from another screen**,
+ * that is, when something has just finished. Never when opening the app or in the middle of an
+ * edit. Whether it is due is decided by [InAppReviewPrompter] (one week, five days of use, once
+ * per version).
  *
- * La espera deja terminar la transición; si el usuario se va de Home antes, el efecto se cancela
- * y no se pide.
+ * The delay lets the transition finish; if the user leaves Home before that, the effect is
+ * cancelled and no review is requested.
  */
 @Composable
 private fun InAppReviewHost(navController: NavHostController) {
     val activity = LocalActivity.current ?: return
     val prompter = remember { InAppReviewPrompter(activity) }
-    val entrada by navController.currentBackStackEntryAsState()
-    val destino = entrada?.destination
-    // La pantalla Home exacta y no su grafo: Settings vive dentro del grafo de Home, y el diálogo no
-    // debe salir encima de Ajustes.
-    val enHome = destino?.route == NavigationRoutes.Home.screen
-    val enOtraPantalla = destino != null && !enHome &&
-        destino.hierarchy.none { it.route == NavigationRoutes.Login.graph }
-    var vieneDeOtraPantalla by rememberSaveable { mutableStateOf(false) }
+    val entry by navController.currentBackStackEntryAsState()
+    val destination = entry?.destination
+    // The exact Home screen and not its graph: Settings lives inside the Home graph, and the dialog
+    // must not show up on top of Settings.
+    val onHome = destination?.route == NavigationRoutes.Home.screen
+    val onOtherScreen = destination != null && !onHome &&
+        destination.hierarchy.none { it.route == NavigationRoutes.Login.graph }
+    var comesFromOtherScreen by rememberSaveable { mutableStateOf(false) }
 
-    LaunchedEffect(enHome, enOtraPantalla) {
-        if (enOtraPantalla) {
-            vieneDeOtraPantalla = true
-        } else if (enHome && vieneDeOtraPantalla) {
-            vieneDeOtraPantalla = false
+    LaunchedEffect(onHome, onOtherScreen) {
+        if (onOtherScreen) {
+            comesFromOtherScreen = true
+        } else if (onHome && comesFromOtherScreen) {
+            comesFromOtherScreen = false
             delay(800)
             prompter.maybeAsk(activity)
         }
@@ -235,26 +236,26 @@ private fun InAppReviewHost(navController: NavHostController) {
 }
 
 /**
- * QA17-01-11 — el servidor ya no acepta la sesión (app-password revocada o caducada).
+ * The server no longer accepts the session (app password revoked or expired).
  *
- * Antes cada módulo enseñaba «401 Unauthorized» con un «Reintentar» que volvía a fallar, y la única
- * salida —Settings › Logout— no la mencionaba nadie. Ahora se dice qué pasa y se lleva al login sin
- * borrar los datos locales ([SessionUseCase.signInAgain]). «Not now» lo aparca hasta la próxima
- * sesión: se puede seguir leyendo lo que hay en el dispositivo.
+ * Each module used to show "401 Unauthorized" with a "Retry" that failed again, and the only way
+ * out (Settings › Logout) was mentioned nowhere. Now the dialog says what is happening and takes
+ * the user to login without deleting local data ([SessionUseCase.signInAgain]). "Not now" parks it
+ * until the next session: what is on the device can still be read.
  */
 @Composable
 private fun SessionEndedDialogHost(navController: NavHostController, sessionUseCase: SessionUseCase) {
-    val rechazada by sessionUseCase.sessionRejected.collectAsState()
-    var aparcado by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(rechazada) { if (!rechazada) aparcado = false }
+    val rejected by sessionUseCase.sessionRejected.collectAsState()
+    var parked by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(rejected) { if (!rejected) parked = false }
 
-    val entrada by navController.currentBackStackEntryAsState()
-    val enLogin = entrada?.destination?.hierarchy?.any { it.route == NavigationRoutes.Login.graph } == true
-    if (!rechazada || aparcado || enLogin) return
+    val entry by navController.currentBackStackEntryAsState()
+    val onLogin = entry?.destination?.hierarchy?.any { it.route == NavigationRoutes.Login.graph } == true
+    if (!rejected || parked || onLogin) return
 
     val scope = rememberCoroutineScope()
     AlertDialog(
-        onDismissRequest = { aparcado = true },
+        onDismissRequest = { parked = true },
         title = { Text("Your session has ended") },
         text = {
             Text(
@@ -273,7 +274,7 @@ private fun SessionEndedDialogHost(navController: NavHostController, sessionUseC
             }) { Text("Sign in again") }
         },
         dismissButton = {
-            TextButton(onClick = { aparcado = true }) { Text("Not now") }
+            TextButton(onClick = { parked = true }) { Text("Not now") }
         }
     )
 }

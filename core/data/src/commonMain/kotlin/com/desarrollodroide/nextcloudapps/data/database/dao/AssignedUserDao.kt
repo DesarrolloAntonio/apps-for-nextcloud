@@ -23,7 +23,7 @@ interface AssignedUserDao {
         excludeStatus: SyncStatus = SyncStatus.PENDING_DELETE
     ): List<AssignedUserEntity>
 
-    /** Todos los asignados visibles: lo que tiene que observar una lista de tarjetas de varios tableros. */
+    /** All visible assignees: what a card list spanning several boards needs to observe. */
     @Query("SELECT * FROM assigned_users WHERE syncStatus != :excludeStatus")
     fun observeVisibleAssignedUsers(
         excludeStatus: SyncStatus = SyncStatus.PENDING_DELETE
@@ -54,9 +54,9 @@ interface AssignedUserDao {
     suspend fun deleteAssignedUsersForCard(cardId: Int)
 
     /**
-     * QA17-07b-09: re-apunta las asignaciones de una tarjeta creada sin red a su id real. Cuelgan
-     * de `cardId` con `onDelete = CASCADE`, así que borrar la temporal al reconciliar se llevaba la
-     * asignación hecha sin red. Lo mismo que `LabelDao.reassignCardId` (QA17-07-04).
+     * Re-points the assignments of a card created offline to its real id. They hang from `cardId`
+     * with `onDelete = CASCADE`, so deleting the temporary card on reconcile used to take the offline
+     * assignments with it. Same as `LabelDao.reassignCardId`.
      */
     @Query("UPDATE OR REPLACE assigned_users SET cardId = :newId WHERE cardId = :oldId")
     suspend fun reassignCardId(oldId: Int, newId: Int)

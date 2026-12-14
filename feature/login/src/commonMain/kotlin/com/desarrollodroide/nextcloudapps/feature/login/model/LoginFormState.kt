@@ -11,10 +11,9 @@ data class LoginFormState(
      */
     val serverValidation: ServerValidationUiState = ServerValidationUiState.Idle,
     /**
-     * AND-15: el servidor va por `http://` y hacia una dirección de internet, así que la
-     * contraseña y el contenido viajan sin cifrar. Es un **aviso**, no un error: no bloquea el
-     * login. En direcciones de red local (lo normal en un Nextcloud casero) va a `false` y no se
-     * enseña nada.
+     * The server uses `http://` and an internet address, so the password and the content travel
+     * unencrypted. It is a **warning**, not an error: it does not block the login. On local network
+     * addresses (the normal case for a home Nextcloud) it is `false` and nothing is shown.
      */
     val insecureConnectionWarning: Boolean = false,
 )

@@ -15,24 +15,24 @@ struct NotesSidebarListView: View {
     @State private var pushList: Bool = false
     @State private var showConflicts: Bool = false
 
-    /// Carga inicial: está pidiendo al servidor y todavía no hay nada en caché que enseñar.
-    /// Mientras dure, los contadores se ocultan —un «0» ahí no es un dato, es una mentira— y se
-    /// enseña una fila de progreso.
+    /// Initial load: it is asking the server and there is nothing cached to show yet. While it
+    /// lasts, the counters are hidden (a "0" there is not data, it is a lie) and a progress row is
+    /// shown.
     private var isInitialLoad: Bool { viewModel.isLoading && viewModel.allNotes.isEmpty }
 
     var body: some View {
         ZStack {
-            // El mismo degradado teñido que News: `AppBackgroundGradient()` en modo oscuro es casi
-            // negro y las filas se perdían dentro.
+            // The same tinted gradient as News: `AppBackgroundGradient()` in dark mode is almost
+            // black and the rows got lost in it.
             MistBackground()
 
             ScrollView {
                 VStack(spacing: 0) {
-                    // Misma cabecera que la barra lateral del iPad (dba6cada) y que la raíz de
-                    // Bookmarks en el iPhone: hero «All notes» y «Quick access» con Favorites. Antes
-                    // eran dos filas sueltas y era la única de las raíces del iPhone sin hero.
-                    // Sin filo de seleccionado: en el iPhone el hero es la entrada, no un estado
-                    // (la misma regla que Bookmarks).
+                    // Same header as the iPad sidebar and the Bookmarks root on iPhone: an "All notes"
+                    // hero and "Quick access" with Favorites. It used to be two loose rows, and it was
+                    // the only iPhone root without a hero.
+                    // No selected outline: on iPhone the hero is the entry point, not a state (same
+                    // rule as Bookmarks).
                     MistHeroCard(
                         kicker: "All notes",
                         count: isInitialLoad ? 0 : Int(viewModel.allNotesCount),
@@ -55,8 +55,8 @@ struct NotesSidebarListView: View {
                         count: isInitialLoad ? nil : Int(viewModel.favoritesCount),
                         isSelected: false
                     ) {
-                        // `toggle`: si ya estaba puesto (volviendo de la lista de favoritas), lo
-                        // quitaría. Se fuerza a «puesto» limpiando antes.
+                        // `toggle`: if it was already set (coming back from the favorites list), it
+                        // would turn it off. It is forced to "set" by clearing first.
                         if viewModel.showFavoritesOnly { viewModel.selectCategory(nil) }
                         viewModel.toggleFavoritesFilter()
                         pushList = true
@@ -64,10 +64,9 @@ struct NotesSidebarListView: View {
                     .padding(.horizontal, MistScheme.pad)
                     .padding(.bottom, 26)
 
-                    // El usuario entra, el servidor tarda unos segundos, y hasta ahora esta
-                    // pantalla no decía NADA: sólo las dos tarjetas con un 0 y ninguna categoría.
-                    // Parecía que la cuenta estaba vacía, no que estuviera cargando. Reportado en
-                    // un iPhone real.
+                    // The user enters, the server takes a few seconds, and this screen used to say
+                    // NOTHING: only the two cards with a 0 and no category. It looked like the account
+                    // was empty, not like it was loading.
                     if isInitialLoad {
                         HStack(spacing: 10) {
                             ProgressView()
@@ -80,8 +79,8 @@ struct NotesSidebarListView: View {
                         .padding(.bottom, 14)
                     }
 
-                    // Igual que en el iPad: el guard mira también las notas sin categoría, o esas
-                    // notas se quedan sin puerta propia.
+                    // Same as on iPad: the guard also looks at notes without a category, or those notes
+                    // get no entry of their own.
                     if !viewModel.categories.isEmpty || viewModel.uncategorizedCount > 0 {
                         MistGroupLabel("Categories")
                         MistGroup {
@@ -105,7 +104,7 @@ struct NotesSidebarListView: View {
                                     icon: "tag.slash.fill",
                                     showsTopSeparator: !viewModel.categories.isEmpty,
                                     onSelect: {
-                                        // "" es el centinela de «sin categoría».
+                                        // "" is the sentinel for "no category".
                                         viewModel.selectCategory("")
                                         pushList = true
                                     }
@@ -135,9 +134,9 @@ struct NotesSidebarListView: View {
     @ToolbarContentBuilder
     private var toolbarContent: some ToolbarContent {
         ToolbarItemGroup(placement: .primaryAction) {
-            // Botón de vista el PRIMERO, igual que en `NotesListView` (2026-11-23): antes iba
-            // detrás del lápiz y al cambiar de vista saltaba de sitio. Mismo orden en las dos:
-            // vista · sincronizar · conflictos · nueva nota.
+            // The view button goes FIRST, same as in `NotesListView`: it used to go after the pencil
+            // and jumped around when the view changed. Same order in both: view, sync, conflicts,
+            // new note.
             Button {
                 onToggleStyle()
             } label: {
@@ -145,7 +144,7 @@ struct NotesSidebarListView: View {
             }
             .accessibilityLabel("Switch to compact view")
 
-            // Offline-first (F2): sync + conflict indicators on the home (sidebar) toolbar.
+            // Offline-first: sync + conflict indicators on the home (sidebar) toolbar.
             if viewModel.pendingSyncCount > 0 {
                 Button {
                     viewModel.syncNow()
@@ -164,13 +163,13 @@ struct NotesSidebarListView: View {
                 .accessibilityLabel("Sync conflicts")
             }
 
-            // Crear una nota desde AQUÍ. Faltaba: en el estilo Sidebar esta es la pantalla de
-            // entrada del teléfono y no tenía ni «+» ni FAB, así que para crear una nota había que
-            // entrar antes en una categoría. Android sí lo tenía (`AppCreateFab` en
-            // `NotesSidebarPaneContent`). Visto en el simulador el 2026-09-02.
+            // Create a note from HERE. In the Sidebar style this is the phone's entry screen and it
+            // had neither a "+" nor a FAB, so creating a note meant going into a category first.
+            // Android has it (`AppCreateFab` in `NotesSidebarPaneContent`).
             //
-            // Empuja la lista: `NotesListView` ya reacciona a `isEditing` abriendo el editor, así
-            // que al volver del editor te quedas en la lista, que es donde quieres estar.
+            // It pushes the list: `NotesListView` already reacts to `isEditing` by opening the
+            // editor, so after coming back from the editor you stay in the list, which is where you
+            // want to be.
             Button {
                 viewModel.startNewNote()
                 pushList = true

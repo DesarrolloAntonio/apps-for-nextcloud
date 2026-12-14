@@ -164,22 +164,21 @@ struct MarkdownText: View {
                 i += 1
             }
             if paragraphLines.isEmpty {
-                // IOS-1: sin esto la app SE CONGELA.
+                // Without this the app FREEZES.
                 //
-                // Las viñetas se detectan con "- " / "* " (CON espacio), pero este recolector corta
-                // con "-", "*" y "#" (SIN espacio). Una línea como `**Bold**`, `#tag` o `-guion` no
-                // encaja en ninguna rama de bloque, llega aquí, corta el párrafo en la primera
-                // vuelta y deja `paragraphLines` vacío… sin haber incrementado `i`. El bucle
-                // exterior vuelve a la misma línea para siempre y el hilo principal se queda
-                // girando: pantalla congelada, hay que matar la app.
+                // Bullets are detected with "- " / "* " (WITH a space), but this collector stops at "-", "*" and "#"
+                // (WITHOUT a space). A line like `**Bold**`, `#tag` or `-dash` matches no block branch, ends up here,
+                // cuts the paragraph on the first pass and leaves `paragraphLines` empty… without having incremented
+                // `i`. The outer loop goes back to the same line forever and the main thread spins: frozen screen, the
+                // app has to be killed.
                 //
-                // La regla es simple: cada vuelta tiene que consumir al menos una línea. Si ninguna
-                // rama la reclamó, se emite tal cual como párrafo.
+                // The rule is simple: every pass must consume at least one line. If no branch claimed it, it is emitted
+                // as is, as a paragraph.
                 blocks.append(.paragraph(text: line))
                 i += 1
             } else {
-                // Con salto, no con espacio: la web de Deck enseña cada línea en la suya. Unidas con
-                // espacio, una lista de enlaces de uno por línea salía como un solo párrafo corrido.
+                // With a line break, not a space: the Deck web shows each line on its own. Joined with a space, a list
+                // of links, one per line, came out as a single run-on paragraph.
                 blocks.append(.paragraph(text: paragraphLines.joined(separator: "\n")))
             }
         }
@@ -280,15 +279,15 @@ struct MarkdownText: View {
 
     // MARK: - Inline Text Rendering
 
-    /// El markdown **en línea** (negrita, cursiva, código, tachado, enlaces) lo pinta el propio
-    /// sistema; aquí sólo se separan los bloques, que `Text` no sabe hacer.
+    /// The **inline** markdown (bold, italic, code, strikethrough, links) is drawn by the system itself; here
+    /// only the blocks are split, which `Text` cannot do.
     ///
-    /// Antes esto era un parser a mano con expresiones regulares, y fallaba en lo que el de Apple
-    /// resuelve solo: los enlaces `<https://…>` (lo que guarda la web de Deck al pegar una URL)
-    /// salían en crudo, las URLs sueltas no se podían pulsar, un enlace seguido de una negrita se
-    /// pintaba con sus corchetes y `snake_case` salía en cursiva.
+    /// This used to be a hand-written parser with regular expressions, and it failed at what Apple's parser
+    /// handles on its own: `<https://…>` links (what the Deck web stores when pasting a URL) came out raw, bare
+    /// URLs could not be tapped, a link followed by bold text was drawn with its brackets and `snake_case` came
+    /// out in italics.
     private func renderInlineText(_ text: String) -> Text {
-        // `PreservingWhitespace`: el párrafo llega con sus saltos de línea y hay que respetarlos.
+        // `PreservingWhitespace`: the paragraph arrives with its line breaks and they must be kept.
         let options = AttributedString.MarkdownParsingOptions(
             interpretedSyntax: .inlineOnlyPreservingWhitespace
         )

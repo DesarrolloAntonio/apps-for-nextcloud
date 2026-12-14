@@ -14,7 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.dialogs.normalizarUrl
+import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.dialogs.normalizeUrl
 import com.desarrollodroide.nextcloudapps.model.bookmarks.Bookmark
 import com.desarrollodroide.nextcloudapps.model.bookmarks.Folder
 import kotlinx.datetime.Instant
@@ -164,10 +164,10 @@ fun BookmarkDetailSheet(
                 // Save button
                 Button(
                     onClick = {
-                        // QA17-05-03: el mismo criterio que el diálogo de editar (QA-A3-06). Sin él, lo
-                        // escrito llegaba tal cual al caso de uso, que lo rechazaba: la hoja salía del
-                        // modo edición perdiéndolo y la lista de detrás se cambiaba por un error.
-                        val normalizada = normalizarUrl(url)
+                        // Same criterion as the edit dialog. Without it, what was typed reached the use
+                        // case as is and was rejected: the sheet left edit mode losing it and the list
+                        // behind was replaced by an error.
+                        val normalizada = normalizeUrl(url)
                         if (normalizada == null) {
                             urlError = true
                         } else {
@@ -213,7 +213,7 @@ fun BookmarkDetailSheet(
                         verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         bookmark.tags.forEach { tag ->
-                            EtiquetaChip(tag)
+                            TagChip(tag)
                         }
                     }
                 }

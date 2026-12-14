@@ -19,13 +19,13 @@ interface CardDao {
     suspend fun getCardsByStackId(stackId: Int): List<CardEntity>
 
     /**
-     * Las tarjetas de un stack que se PINTAN en el tablero.
+     * The cards of a stack that are DRAWN on the board.
      *
-     * Filtra también `deletedAt` porque el servidor no siempre lo hace: `findAllByStack` devolvía
-     * las tarjetas de la papelera y sólo se arregló en las ramas viejas de Deck (1.14.11 /
-     * 1.15.10, PR 8046/8047); 1.17/1.18 se salvan porque la vista de tablero usa otra consulta.
-     * Y aunque el servidor deje de mandarlas, las que ya se cachearon siguen en la base local: una
-     * actualización del servidor no borra filas de aquí.
+     * It also filters `deletedAt` because the server does not always do it: `findAllByStack` returned
+     * trashed cards and was only fixed in the old Deck branches (1.14.11 / 1.15.10, PR 8046/8047);
+     * 1.17/1.18 are fine because the board view uses another query. And even if the server stops
+     * sending them, the ones already cached stay in the local database: a server update does not
+     * delete rows from here.
      */
     @Query(
         "SELECT * FROM cards WHERE stackId = :stackId AND syncStatus != :excludeStatus " +
@@ -70,13 +70,12 @@ interface CardDao {
     suspend fun getPendingDeleteCardsCount(): Int
 
     /**
-     * COMMON-14: tarjetas que el usuario puede VER, para las vistas agregadas tipo «Próximas».
+     * Cards the user can SEE, for aggregate views such as "Upcoming".
      *
-     * `observeAllCards` devuelve literalmente todas las filas, incluidas las que están esperando a
-     * que se confirme su borrado en el servidor. La pantalla de próximas tarjetas las listaba: las
-     * borrabas sin cobertura, seguían ahí, y tocarlas llevaba a una tarjeta que ya no existe.
-     * `observeAllCards` se queda como está porque el drenaje de sincronización sí necesita verlo
-     * todo (`DATA-20`).
+     * `observeAllCards` returns literally every row, including those waiting for their delete to be
+     * confirmed on the server. The upcoming cards screen listed them: you deleted one without
+     * coverage, it was still there, and tapping it led to a card that no longer exists.
+     * `observeAllCards` stays as it is because the sync drain does need to see everything.
      */
     @Query("SELECT * FROM cards WHERE syncStatus != 'PENDING_DELETE' AND deletedAt = 0")
     fun observeVisibleCards(): Flow<List<CardEntity>>

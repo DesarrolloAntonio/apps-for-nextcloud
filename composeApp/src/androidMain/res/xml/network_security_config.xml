@@ -1,30 +1,30 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-    AND-15 / migración de `usesCleartextTraffic`.
+    Migration of `usesCleartextTraffic`.
 
-    Google va a **deprecar** el atributo `android:usesCleartextTraffic` del manifest; lo que hay que
-    usar es este fichero. Aquí se hace la mudanza del mismo ajuste: `<base-config>` es el
-    equivalente global del atributo, y como el `minSdk` de la app es 24 —que es justo desde donde
-    existe la configuración de seguridad de red— aplica a todos los usuarios.
+    Google is going to **deprecate** the manifest attribute `android:usesCleartextTraffic`; this
+    file is what should be used. Here the same setting is moved over: `<base-config>` is the global
+    equivalent of the attribute, and since network security config exists since API 24, below the
+    app's `minSdk`, it applies to all users.
 
-    ¿Por qué se permite el tráfico sin cifrar? Porque en esta app **el servidor lo elige el
-    usuario**, y lo normal en un Nextcloud autoalojado es tenerlo en el router de casa por HTTP, sin
-    certificado. Bloquearlo dejaría fuera a esa gente, que es buena parte del público.
+    Why is unencrypted traffic allowed? Because in this app **the user chooses the server**, and
+    it is normal for a self-hosted Nextcloud to sit behind the home router on plain HTTP, with no
+    certificate. Blocking it would leave those people out, and they are a good part of the audience.
 
-    Lo que NO se puede hacer aquí es permitirlo «solo en redes locales»: este formato admite
-    dominios o IPs concretas, no rangos, y la dirección la escribe el usuario al iniciar sesión. Por
-    eso el aviso vive en el formulario de login (`isInsecurePublicServer`), que es donde sí se
-    conoce: si el servidor es de internet y va por http://, se avisa de que la contraseña viaja
-    legible. Se avisa, no se bloquea.
+    What can NOT be done here is to allow it "only on local networks": this format accepts specific
+    domains or IPs, not ranges, and the address is typed by the user when signing in. That is why
+    the warning lives in the login form (`isInsecurePublicServer`), which is where it can be known:
+    if the server is on the internet and uses http://, the user is warned that the password travels
+    in the clear. It warns, it does not block.
 -->
 <network-security-config>
     <base-config cleartextTrafficPermitted="true">
         <trust-anchors>
             <certificates src="system" />
             <!--
-                `user` permite los certificados que el usuario haya instalado a mano. Hace falta
-                para quien usa un Nextcloud con certificado propio (autofirmado o de una CA
-                doméstica), que es habitual en el mismo público que el HTTP de LAN.
+                `user` allows the certificates the user has installed by hand. It is needed for
+                anyone using a Nextcloud with its own certificate (self-signed or from a home CA),
+                which is common among the same audience as LAN HTTP.
             -->
             <certificates src="user" />
         </trust-anchors>

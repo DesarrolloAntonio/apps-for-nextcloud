@@ -12,25 +12,22 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * `ABS-01` — la pantalla de Settings dice a qué **servidor** y con qué **usuario** estás conectado.
+ * The Settings screen says which **server** and which **user** you are connected with.
  *
- * ## Por qué existe
+ * ## Why it exists
  *
- * Lo encontró el usuario mirando su Pixel, no el catálogo de tests: en Android la sección *Account*
- * era **sólo** el botón de cerrar sesión, y la app no decía por ningún lado con qué cuenta trabajaba.
- * iOS sí lo enseñaba, así que era un fallo de paridad. Los 295 escenarios de los cuatro planes no lo
- * cubrían porque ninguno tocaba Settings; con un plan de Settings, comparar Android con iOS lo habría
- * cazado solo.
+ * On Android the *Account* section used to be **only** the log out button, and the app did not say
+ * anywhere which account it was working with. iOS did show it, so it was a parity gap. No other
+ * test touched Settings.
  *
- * Este test es la fila `ABS-01` del plan de test, y por convención del arnés **nació en rojo**:
- * antes del arreglo no existía nada que aseverar.
+ * This test was written to **fail first**: before the fix there was nothing to assert.
  *
- * ## El oráculo
+ * ## The oracle
  *
- * No se compara contra un texto fijo, sino contra la **sesión inyectada** ([E2ETestConfig]): lo que
- * la pantalla enseña tiene que ser el servidor y el usuario con los que se entró de verdad. Un test
- * que sólo comprobara «hay algo escrito» pasaría igual enseñando la cuenta equivocada, que es
- * justo el fallo que más duele cuando alguien tiene varias.
+ * It is not compared against a fixed text but against the **injected session** ([E2ETestConfig]):
+ * what the screen shows has to be the server and the user that were really logged in. A test that
+ * only checked "something is written" would pass just the same showing the wrong account, which is
+ * the failure that hurts most when someone has several.
  */
 @RunWith(AndroidJUnit4::class)
 @LargeTest
@@ -45,30 +42,30 @@ class SettingsAccountE2ETest : BaseE2ETest() {
 
     private fun openSettings() {
         assertNotNull(
-            "No se ve el botón de ajustes en Home ($HOME_SETTINGS). Si tampoco aparece ningún " +
-                "otro identificador, sospechar de testTagsAsResourceId en MainActivity.",
+            "The settings button is not visible on Home ($HOME_SETTINGS). If no other identifier " +
+                "shows up either, suspect testTagsAsResourceId in MainActivity.",
             device.wait(Until.findObject(By.res(HOME_SETTINGS)), TIMEOUT)
         )
-        // Se vuelve a buscar justo antes de pulsar: entre el `wait` y el `click` la barra superior
-        // puede recomponerse y el UiObject2 queda obsoleto (StaleObjectException).
+        // Looked up again right before the click: between the `wait` and the `click` the top bar
+        // can recompose and the UiObject2 goes stale (StaleObjectException).
         device.findObject(By.res(HOME_SETTINGS))?.click()
         device.wait(Until.findObject(By.res(ACCOUNT_USER)), TIMEOUT)
     }
 
     @Test
-    fun settings_muestraElUsuarioConectado() {
+    fun settings_showsTheConnectedUser() {
         launchAppAuthenticated()
         openSettings()
-        takeScreenshot("settings_cuenta")
+        takeScreenshot("settings_account")
 
         val user = device.wait(Until.findObject(By.res(ACCOUNT_USER)), TIMEOUT)
-        assertNotNull("Settings no enseña ningún usuario (ABS-01)", user)
+        assertNotNull("Settings shows no user", user)
 
-        // `displayName` puede diferir del `username`; se acepta cualquiera de los dos, pero tiene
-        // que ser el de la sesión que se inyectó, no un hueco ni otra cuenta.
+        // `displayName` can differ from `username`; either is accepted, but it has to be the one of
+        // the session that was injected, not a blank or another account.
         val shown = user!!.text.orEmpty()
         assertTrue(
-            "Settings enseña '$shown', que no corresponde al usuario conectado " +
+            "Settings shows '$shown', which does not match the connected user " +
                 "'${E2ETestConfig.accountA.username}'",
             shown.contains(E2ETestConfig.accountA.username, ignoreCase = true) ||
                 shown.isNotBlank() && E2ETestConfig.accountA.username.contains(shown, true)
@@ -76,21 +73,21 @@ class SettingsAccountE2ETest : BaseE2ETest() {
     }
 
     @Test
-    fun settings_muestraElServidorConectado() {
+    fun settings_showsTheConnectedServer() {
         launchAppAuthenticated()
         openSettings()
 
         val server = device.wait(Until.findObject(By.res(ACCOUNT_SERVER)), TIMEOUT)
-        assertNotNull("Settings no enseña ningún servidor (ABS-01)", server)
+        assertNotNull("Settings shows no server", server)
 
-        // La tarjeta quita el esquema a posta (lo que el usuario reconoce es el host), así que se
-        // compara contra el host, no contra la URL entera.
+        // The card strips the scheme on purpose (what the user recognises is the host), so it is
+        // compared against the host, not the whole URL.
         val host = E2ETestConfig.serverUrl
             .removePrefix("https://")
             .removePrefix("http://")
         val shown = server!!.text.orEmpty()
         assertTrue(
-            "Settings enseña el servidor '$shown' y la sesión es contra '$host'",
+            "Settings shows the server '$shown' and the session is against '$host'",
             shown.contains(host, ignoreCase = true)
         )
     }

@@ -13,7 +13,7 @@ class AppLinksTest {
 
         assertTrue(uri.startsWith("mailto:${AppLinks.SUPPORT_EMAIL}?subject="))
         assertTrue(uri.contains("&body="))
-        // Ni espacios ni saltos de línea sin codificar: algunos clientes de correo cortan ahí.
+        // No unencoded spaces or line breaks: some mail clients cut there.
         assertFalse(uri.contains(' '))
         assertFalse(uri.contains('\n'))
         assertTrue(uri.contains(AppLinks.percentEncode("App: 1.0.0 (7)")))

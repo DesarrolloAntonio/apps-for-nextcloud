@@ -45,8 +45,8 @@ fun CardDetailsPaneContent(
     onBackClick: () -> Unit
 ) {
     val uiState by viewModel.uiState.collectAsState()
-    // Si hay una escritura en vuelo, la cabecera lo enseña: tocar una etiqueta y no ver nada
-    // durante segundos es indistinguible de que la app se haya colgado.
+    // If a write is in flight, the header shows it: tapping a label and seeing nothing for seconds
+    // is indistinguishable from the app having hung.
     val isSavingCard by viewModel.isSavingCard.collectAsState()
     val card = viewModel.getCardById(cardId)
     val availableLabels = uiState.board?.labels ?: emptyList()
@@ -75,13 +75,13 @@ fun CardDetailsPaneContent(
     var isLoadingAttachments by remember { mutableStateOf(false) }
     var attachmentsLoadFailed by remember { mutableStateOf(false) }
 
-    // AND-744: adjuntar desde el portapapeles (y, ya que la ruta de subida es la
-    // misma, estrenar el botón «Add attachment», que era un TODO desde siempre).
+    // Attach from the clipboard (and, since the upload path is the same, wire up the "Add
+    // attachment" button, which had always been a TODO).
     val context = LocalContext.current
     val clipboardHasImage = rememberClipboardHasImage()
     var isUploadingAttachment by remember { mutableStateOf(false) }
-    // Los comentarios no pasan por el ViewModel, así que su «en vuelo» se cuenta aquí y se suma al
-    // de la tarjeta: para el usuario es la misma espera y merece el mismo aviso.
+    // Comments do not go through the ViewModel, so their in-flight count is kept here and added to
+    // the card's: for the user it is the same wait and deserves the same notice.
     var commentWrites by remember { mutableIntStateOf(0) }
     var attachmentError by remember { mutableStateOf<String?>(null) }
 
@@ -95,8 +95,8 @@ fun CardDetailsPaneContent(
         return
     }
 
-    // Subir un fichero como adjunto. Se comparte entre el portapapeles y el selector
-    // del sistema porque la única diferencia entre los dos es de dónde salen los bytes.
+    // Upload a file as an attachment. Shared between the clipboard and the system picker because
+    // the only difference between the two is where the bytes come from.
     val uploadAttachment: (PickedFile?) -> Unit = { picked ->
         if (picked == null) {
             attachmentError = "Couldn't read that file"
@@ -135,14 +135,14 @@ fun CardDetailsPaneContent(
             .background(MaterialTheme.colorScheme.background)
     ) {
         // Background gradient
-        // Sin `GradientBackground()`: el degradado pintaba la página de rosa pálido arriba a
-        // melocotón abajo, y con la paleta terracota eso se sumaba al tinte de las superficies —
-        // dos tintes encima del otro. El lienzo pinta `surface` plano. (En News ya se había
-        // quitado por lo mismo: «to avoid double-tinting».)
+        // No `GradientBackground()`: the gradient painted the page pale pink at the top and peach at
+        // the bottom, and with the terracotta palette that added to the surface tint: two tints on top
+        // of each other. The canvas paints a flat `surface`. (Removed from News for the same reason:
+        // "to avoid double-tinting".)
 
-        // QA-A5-12: este panel no tenía `SnackbarHost`, así que los errores del detalle —etiquetas
-        // que no se pueden poner, un 4xx al guardar, un título demasiado largo— no se veían: salían
-        // tarde al volver al tablero, o nunca si otro éxito ponía `error` a null por el camino.
+        // This pane had no `SnackbarHost`, so detail errors (labels that cannot be set, a 4xx on save,
+        // a title that is too long) were not seen: they showed up late on returning to the board, or
+        // never if another success set `error` to null on the way.
         val snackbarHostState = remember { SnackbarHostState() }
         LaunchedEffect(uiState.error) {
             uiState.error?.let { mensaje ->
@@ -155,10 +155,9 @@ fun CardDetailsPaneContent(
             modifier = Modifier.fillMaxSize(),
             containerColor = Color.Transparent,
             snackbarHost = { SnackbarHost(snackbarHostState) },
-            // Sólo el hueco de ABAJO. Arriba lo gestiona la propia cabecera, que se mete debajo
-            // de la barra de estado a propósito para que su color llegue al borde de la pantalla;
-            // dejando que el Scaffold lo reservara también, salían dos huecos y la cabecera
-            // quedaba flotando con una franja de fondo encima.
+            // Only the BOTTOM gap. The top is handled by the header itself, which goes under the status
+            // bar on purpose so its color reaches the screen edge; if the Scaffold reserved it too there
+            // would be two gaps and the header would float with a strip of background above it.
             contentWindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom),
         ) { paddingValues ->
             Box(
@@ -238,9 +237,9 @@ SelectionContainer {
                                 onBack = onBackClick,
                                 isSaving = isSavingCard || commentWrites > 0 ||
                                     isUploadingAttachment,
-                                // La miga «tablero › lista». En la tablet los dos paneles se ven
-                                // a la vez y el tablero está ahí al lado, pero la lista NO: la
-                                // tarjeta no dice de qué pila viene si no se pinta aquí.
+                                // The "board > list" breadcrumb. On a tablet both panes are visible and the board is
+                                // right there, but the list is NOT: the card does not say which stack it comes from
+                                // unless it is drawn here.
                                 boardTitle = uiState.board?.title,
                                 stackTitle = uiState.stacks
                                     .firstOrNull { it.id == card.stackId }?.title,
@@ -248,7 +247,7 @@ SelectionContainer {
                             )
                         },
                         onDeleteAttachment = { attachmentId ->
-                            // El tipo va en la RUTA en la API v1.1, así que hay que pasarlo.
+                            // The type goes in the PATH in API v1.1, so it has to be passed.
                             val attachmentType = attachments.find { it.id == attachmentId }?.type
                                 ?: "deck_file"
                             coroutineScope.launch {
@@ -285,46 +284,43 @@ SelectionContainer {
                             }
                         },
                         onLoadActivity = {
-                            // F7/F31 (QA 2026-11-13): se pedía sólo la primera vez y con la lista vacía, así que
-                            // lo que otro dispositivo añadiera no llegaba hasta reabrir la tarjeta; y un fallo
-                            // dejaba «todavía no hay» como si la tarjeta no tuviera nada. Ahora se recarga cada
-                            // vez que se abre la pestaña (sin spinner si ya hay algo que enseñar) y el fallo se dice.
+                            // Reloaded every time the tab is opened (no spinner if there is already
+                            // something to show), so what another device adds shows up without reopening
+                            // the card, and a failure is reported instead of looking like "nothing yet".
                             if (!isLoadingActivity) {
                                 isLoadingActivity = activities.isEmpty()
                                 coroutineScope.launch {
                                     viewModel.getCardActivity(cardId)
                                         .onSuccess { activities = it; activityLoadFailed = false }
-                                        .onFailure { activityLoadFailed = true } // F45: lo dice la propia pestaña
+                                        .onFailure { activityLoadFailed = true }
                                     isLoadingActivity = false
                                 }
                             }
                         },
                         onLoadComments = {
-                            // F7/F31 (QA 2026-11-13): se pedía sólo la primera vez y con la lista vacía, así que
-                            // lo que otro dispositivo añadiera no llegaba hasta reabrir la tarjeta; y un fallo
-                            // dejaba «todavía no hay» como si la tarjeta no tuviera nada. Ahora se recarga cada
-                            // vez que se abre la pestaña (sin spinner si ya hay algo que enseñar) y el fallo se dice.
+                            // Reloaded every time the tab is opened (no spinner if there is already
+                            // something to show), so what another device adds shows up without reopening
+                            // the card, and a failure is reported instead of looking like "nothing yet".
                             if (!isLoadingComments) {
                                 isLoadingComments = comments.isEmpty()
                                 coroutineScope.launch {
                                     viewModel.getComments(cardId)
                                         .onSuccess { comments = it; commentsLoadFailed = false }
-                                        .onFailure { commentsLoadFailed = true } // F45: lo dice la propia pestaña
+                                        .onFailure { commentsLoadFailed = true }
                                     isLoadingComments = false
                                 }
                             }
                         },
                         onLoadAttachments = {
-                            // F7/F31 (QA 2026-11-13): se pedía sólo la primera vez y con la lista vacía, así que
-                            // lo que otro dispositivo añadiera no llegaba hasta reabrir la tarjeta; y un fallo
-                            // dejaba «todavía no hay» como si la tarjeta no tuviera nada. Ahora se recarga cada
-                            // vez que se abre la pestaña (sin spinner si ya hay algo que enseñar) y el fallo se dice.
+                            // Reloaded every time the tab is opened (no spinner if there is already
+                            // something to show), so what another device adds shows up without reopening
+                            // the card, and a failure is reported instead of looking like "nothing yet".
                             if (!isLoadingAttachments) {
                                 isLoadingAttachments = attachments.isEmpty()
                                 coroutineScope.launch {
                                     viewModel.getAttachments(cardId, card.stackId)
                                         .onSuccess { attachments = it; attachmentsLoadFailed = false }
-                                        .onFailure { attachmentsLoadFailed = true } // F45: lo dice la propia pestaña
+                                        .onFailure { attachmentsLoadFailed = true }
                                     isLoadingAttachments = false
                                 }
                             }

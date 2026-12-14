@@ -252,7 +252,7 @@ interface DeckApi {
      *              color on non-color edits — the server wipes it when this is omitted/null.
      * @param startdate Start date in ISO-8601, server 1.18.0+. Same wipe-on-omit rule as `color`.
      *
-     * NOTE: this PUT is a FULL REPLACE (CARD-PUT-001). `CardRepositoryImpl.updateCard` is the only
+     * NOTE: this PUT is a FULL REPLACE. `CardRepositoryImpl.updateCard` is the only
      * caller and always sends the cached card's complete state. Do not call it with partial data.
      */
     suspend fun updateCard(
@@ -422,19 +422,18 @@ interface DeckApi {
     ): BoardDTO
 
     /**
-     * Traspasa la propiedad del tablero a otro usuario.
+     * Transfers ownership of the board to another user.
      *
-     * Ruta **web** (`/index.php/apps/deck/...`), no OCS, como el clonado. Sólo la acepta el
-     * propietario actual: cualquier otro se lleva un **401**.
+     * **Web** route (`/index.php/apps/deck/...`), not OCS, like the clone. Only the current owner
+     * is accepted: anyone else gets a **401**.
      *
-     * ⚠️ El servidor **no comprueba que el usuario destino exista** y la operación es de ida sin
-     * vuelta: si le pasas un uid inventado, el tablero se queda con un propietario que no existe y
-     * ya no lo puede traspasar nadie (medido contra Deck 1.18.3 el 2026-09-03). Pasa siempre un uid
-     * sacado del ACL del tablero.
+     * Warning: the server **does not check that the target user exists** and the operation is
+     * one-way: with a made-up uid the board ends up with an owner that does not exist and nobody
+     * can transfer it again (seen with Deck 1.18.3). Always pass a uid taken from the board's ACL.
      *
-     * No devuelve nada a propósito: el cuerpo de la respuesta **no es un [BoardDTO]** —trae `owner`
-     * como cadena suelta y `permissions` como lista vacía—, así que intentar deserializarlo revienta.
-     * Quien llame vuelve a leer el tablero.
+     * It returns nothing on purpose: the response body **is not a [BoardDTO]** — it carries `owner`
+     * as a bare string and `permissions` as an empty list — so trying to deserialize it fails.
+     * Callers read the board again.
      */
     suspend fun transferBoardOwner(boardId: Int, newOwner: String)
 

@@ -12,36 +12,35 @@ data class ThemeColor(
     val secondary: Color,
     val tertiary: Color,
     /**
-     * La paleta propia de la app, la del diseño. A diferencia de los demás presets **no es una
-     * semilla**: se selecciona poniendo `seedColor` a `null` y entonces `AppTheme` usa
-     * `lightScheme`/`darkScheme` tal cual, con los hex exactos del lienzo. Sembrar `#9B4521` en
-     * su lugar daría un terracota parecido pero recalculado por HCT, no el del diseño.
+     * The app's own palette, the one from the design. Unlike the other presets it is **not a
+     * seed**: it is selected by setting `seedColor` to `null`, and then `AppTheme` uses
+     * `lightScheme`/`darkScheme` as they are, with the exact hex values of the design. Seeding
+     * `#9B4521` instead would give a similar terracotta but recomputed by HCT, not the designed one.
      */
     val isAppDefault: Boolean = false
 ) {
-    /** Lo que hay que guardar en ajustes para que esta paleta esté activa. */
+    /** What has to be stored in the settings for this palette to be active. */
     val seed: Int? get() = if (isAppDefault) null else primary.toArgb()
 }
 
 /**
- * Paletas predefinidas: 9 semillas repartidas **cada 40° de tono**, empezando por el 48° de
- * Terracotta.
+ * Predefined palettes: 9 seeds spread **every 40° of hue**, starting at Terracotta's 48°.
  *
- * El reparto no es estético, es funcional. Con `SchemeTonalSpot` —la variante que usa
- * `getColorSchemeFromSeed`— el croma y la luminosidad de la semilla se descartan casi por
- * completo: todos los roles se recolocan en tonos fijos y con croma bajado. Lo único que
- * sobrevive intacto de la semilla es **el tono**, así que dos semillas con tonos parecidos dan
- * dos temas que el usuario no distingue por mucho que los hex se vean distintos en el círculo.
+ * The spacing is functional, not aesthetic. With `SchemeTonalSpot` — the variant
+ * `getColorSchemeFromSeed` uses — the seed's chroma and lightness are almost entirely discarded:
+ * every role is moved to fixed tones with reduced chroma. The only thing that survives intact from
+ * the seed is **the hue**, so two seeds with similar hues give two themes the user cannot tell
+ * apart, however different the hex values look on the color wheel.
  *
- * La lista anterior eran los nueve "500" de la paleta de Material Design de 2014, y medida en
- * tono estaba muy mal repartida: cuatro apelotonadas entre 12° y 68° (Rose/Crimson/Mocha/Orange,
- * con sólo 10° entre Crimson y Mocha), **97° sin nada entre el verde y el azul** —ni un turquesa
- * ni un cian— y Mocha y Slate con croma 19 y 13, tan grises que TonalSpot las dejaba casi
- * idénticas.
+ * The previous list was the nine "500" colors of the 2014 Material Design palette, and measured
+ * by hue it was badly spread: four bunched between 12° and 68° (Rose/Crimson/Mocha/Orange, with
+ * only 10° between Crimson and Mocha), **97° with nothing between green and blue** — no teal or
+ * cyan — and Mocha and Slate with chroma 19 and 13, so grey that TonalSpot left them almost
+ * identical.
  *
- * Terracotta va primera y es la propia de la app; las otras ocho se generaron en CIELAB a
- * luminosidad fija (55 el círculo principal, 78 los dos acompañantes) bajando el croma hasta
- * entrar en sRGB, que es por qué los cianes salen menos vivos: ese tono no da para más.
+ * Terracotta comes first and is the app's own; the other eight were generated in CIELAB at fixed
+ * lightness (55 for the main circle, 78 for the two companions), lowering the chroma until it fit
+ * in sRGB, which is why the cyans come out less vivid: that hue cannot go further.
  */
 val ThemeColors = listOf(
     ThemeColor("Terracotta", Color(0xFF9B4521), Color(0xFF77574A), Color(0xFF6A5D2F), isAppDefault = true),

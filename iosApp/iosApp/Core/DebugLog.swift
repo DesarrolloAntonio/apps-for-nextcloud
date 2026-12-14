@@ -1,16 +1,17 @@
 import Foundation
 
-/// IOS-20: traza que **no existe** en el binario de release.
+/// A trace that **doesn't exist** in the release binary.
 ///
-/// Había 34 `print()` activos siempre. `print` escribe en stdout y en el log del sistema también en
-/// release, y uno de ellos volcaba la URL del Login Flow v2 **con su token** en la query; otros
-/// contaban si el campo de contraseña venía vacío y qué usuario se estaba autenticando. Nada de eso
-/// debe salir del dispositivo de un usuario en un informe de fallo.
+/// There used to be 34 `print()` calls that were always active. `print` writes to stdout and to the
+/// system log in release builds too, and one of them dumped the Login Flow v2 URL **with its token**
+/// in the query; others said whether the password field was empty and which user was
+/// authenticating. None of that should leave a user's device in a crash report.
 ///
-/// `#if DEBUG` hace que en release el cuerpo se compile a nada, y `@autoclosure` evita incluso
-/// construir el string (interpolar la URL ya sería trabajo, y en release ni se evalúa).
+/// `#if DEBUG` makes the body compile to nothing in release, and `@autoclosure` avoids even
+/// building the string (interpolating the URL would already be work, and in release it isn't
+/// evaluated at all).
 ///
-/// Regla: en `iosApp/` no se usa `print(...)` — se usa esto.
+/// Rule: `print(...)` is not used in `iosApp/`; use this instead.
 @inlinable
 func debugLog(_ message: @autoclosure () -> String) {
     #if DEBUG

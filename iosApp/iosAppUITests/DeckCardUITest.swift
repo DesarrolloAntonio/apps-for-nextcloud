@@ -106,7 +106,7 @@ final class DeckCardUITest: BaseUITest {
         let screenBounds = app.frame
         let screenCenterX = screenBounds.midX
 
-        // La tarjeta puede estar en una columna fuera de pantalla: primero se lleva a la vista.
+        // The card may be in an off-screen column: bring it into view first.
         let anyMatch = app.staticTexts[cardName].firstMatch
         if anyMatch.waitForExistence(timeout: timeout) {
             scrollBoardUntilOnScreen(anyMatch)
@@ -157,9 +157,9 @@ final class DeckCardUITest: BaseUITest {
 
         for button in cardMenuButtons {
             let btnFrame = button.frame
-            // El botón de la misma tarjeta: a su altura y en su misma columna. NO se exige que esté en
-            // pantalla: en el iPhone, con la tarjeta en `stack2`, el botón (borde derecho) se queda
-            // fuera aunque el título se vea, y descartarlo mandaba al long-press, que no abre menú.
+            // The button of the same card: at its height and in its column. It is NOT required to be on
+            // screen: on iPhone, with the card in `stack2`, the button (right edge) stays off screen even though
+            // the title is visible, and discarding it would fall back to the long-press, which opens no menu.
             let yDist = abs(btnFrame.midY - cardFrame.midY)
             let sameColumn = btnFrame.minX > cardFrame.minX && btnFrame.minX - cardFrame.maxX < 300
             if yDist < 50 && sameColumn && yDist < bestButtonDistance {
@@ -199,8 +199,8 @@ final class DeckCardUITest: BaseUITest {
             app.buttons["Delete card"].tap()
             waitFor(longWait)
         }
-        // Una limpieza que falla en silencio deja basura en `card_tests`, y esa basura rompe la
-        // pasada siguiente (2026-12-09: una columna de más empujaba `stack1` fuera de la pantalla).
+        // A cleanup that fails silently leaves junk in `card_tests`, and that junk breaks the next run
+        // (an extra column pushed `stack1` off screen).
         XCTAssert(
             app.staticTexts.matching(identifier: cardName).count < before,
             "Cleanup: card '\(cardName)' should have been deleted"

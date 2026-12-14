@@ -33,14 +33,14 @@ fun NoteCard(
     note: Note,
     isSelected: Boolean = false,
     /**
-     * La nota tiene un 412 sin resolver.
+     * The note has an unresolved 412.
      *
-     * Se avisaba SÓLO con la insignia de la barra superior —«hay 2 conflictos»—, así que la nota
-     * atascada se veía igual que las sanas y había que abrir la bandeja para saber cuál era. En la
-     * lista es donde se busca. Del lienzo (*10 — Notes*).
+     * It used to be flagged ONLY with the badge in the top bar ("there are 2 conflicts"), so the stuck
+     * note looked the same as the healthy ones and you had to open the tray to know which one it was.
+     * The list is where you look for it.
      */
     hasConflict: Boolean = false,
-    /** Aún no ha subido al servidor. La misma marca que los tableros de Deck. */
+    /** Not uploaded to the server yet. The same mark as the Deck boards. */
     hasPendingSync: Boolean = false,
     onClick: () -> Unit,
     onFavoriteClick: () -> Unit,
@@ -54,8 +54,8 @@ fun NoteCard(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick),
-        // 28dp, como el resto de tarjetas del rediseño (SH.xl del lienzo). Con 16 la nota
-        // parecía de otra app que la tarjeta de Deck o la del marcador.
+        // 28dp, like the rest of the redesign's cards. With 16 the note
+        // looked like it came from a different app than the Deck card or the bookmark one.
         shape = RoundedCornerShape(28.dp),
         colors = CardDefaults.cardColors(
             // surfaceContainer (one tint step above surface) so the card reads
@@ -78,13 +78,13 @@ fun NoteCard(
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
-                // Arriba, no centrado: con un título de dos líneas la estrella se iba al medio
-                // del bloque de texto en vez de quedarse a la altura de la primera línea.
+                // At the top, not centered: with a two-line title the star went to the middle
+                // of the text block instead of staying level with the first line.
                 verticalAlignment = Alignment.Top
             ) {
-                // Dos líneas, y no una: en una nota el título ES el contenido —«Camiones con
-                // poco espacio» se quedaba en «Camiones con poco…»— y cortarlo a media palabra
-                // obliga a abrirla para saber cuál es.
+                // Two lines, not one: in a note the title IS the content ("Trucks with
+                // little space" used to end up as "Trucks with little…") and cutting it mid-word
+                // forces you to open it to know which one it is.
                 Text(
                     text = note.title.ifBlank { "Untitled" },
                     style = MaterialTheme.typography.titleMedium,
@@ -97,9 +97,9 @@ fun NoteCard(
                 )
 
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    // QA-A7-01: 38 dp se queda por debajo del objetivo mínimo de toque de
-                    // Material 3 (48 dp). En el teléfono el relleno mínimo del IconButton lo
-                    // disimulaba; en la tablet `ui.py a11y` lo cazó: dianas de 38×48 dp.
+                    // 38 dp is below the Material 3 minimum touch target
+                    // (48 dp). On the phone the IconButton's minimum padding
+                    // hid it; on the tablet the accessibility check caught it: targets of 38×48 dp.
                     IconButton(
                         onClick = onFavoriteClick,
                         modifier = Modifier.size(48.dp)
@@ -149,8 +149,8 @@ fun NoteCard(
                                     onEditClick()
                                 }
                             )
-                            // QA-A2-06: sin permiso de escritura el servidor rechaza las dos, y
-                            // «Delete» además escondía la nota con un «Note deleted» mentiroso.
+                            // Without write permission the server rejects both, and
+                            // "Delete" also hid the note with a lying "Note deleted".
                             if (!note.readonly) {
                                 AppDropdownMenuItem(
                                     text = "Change category",
@@ -213,9 +213,9 @@ fun NoteCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // Contorno y esquina pequeña, como la categoría del lienzo: un `SuggestionChip`
-                // relleno competía con el propio texto de la nota, y a 24dp de alto no llegaba
-                // al objetivo mínimo de toque.
+                // Outline and small corner, like the category in the design: a filled `SuggestionChip`
+                // competed with the note text itself, and at 24dp tall it did not reach
+                // the minimum touch target.
                 if (hasConflict) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -330,7 +330,7 @@ fun NoteCardPreview() {
                 note = Note(
                     id = 1,
                     title = "Monday Meeting",
-                    content = "Review the backlog and close QA-20.",
+                    content = "Review the backlog and close the release.",
                     category = "Work",
                     favorite = true,
                     modified = 1_756_000_000L
@@ -372,25 +372,25 @@ fun NoteCardLongPreview() {
 /**
  * Strips common markdown characters for a plain-text preview.
  *
- * QA 2026-08-11: le faltaba **colapsar los espacios en blanco**, que es lo que sí hacía iOS
- * (`NoteContentUtils.preview`). Una nota que empieza con línea en blanco —`"1×30\n\n11×30,66"`, y
- * es lo normal en Markdown— dejaba la segunda línea del preview vacía, y con `maxLines = 2` el
- * «…» del desbordamiento caía **solo**, en una línea para él. En pantalla se veía el título, una
- * línea de texto y unos puntos suspensivos sueltos debajo.
+ * It has to **collapse the whitespace**, which is what iOS does
+ * (`NoteContentUtils.preview`). A note that starts with a blank line (`"1×30\n\n11×30,66"`, which
+ * is normal in Markdown) left the second line of the preview empty, and with `maxLines = 2` the
+ * overflow "…" fell **alone**, on its own line. On screen you saw the title, one
+ * line of text and loose ellipsis dots below.
  */
 internal fun stripMarkdown(content: String): String {
     return content
-        // Bloques de código: fuera las vallas, se queda el código.
+        // Code blocks: the fences go, the code stays.
         .replace(Regex("^```.*$", RegexOption.MULTILINE), "")
         .replace(Regex("^#{1,6}\\s+", RegexOption.MULTILINE), "")
-        // Casillas de tarea ANTES que las viñetas, o queda un "[ ]" suelto en el resumen.
+        // Task checkboxes BEFORE the bullets, or a loose "[ ]" is left in the summary.
         .replace(Regex("^\\s*[-*+]\\s+\\[[ xX]]\\s*", RegexOption.MULTILINE), "")
         .replace(Regex("^\\s*[-*+]\\s+", RegexOption.MULTILINE), "")
         .replace(Regex("^\\s*\\d+\\.\\s+", RegexOption.MULTILINE), "")
         .replace(Regex("^\\s*>\\s?", RegexOption.MULTILINE), "")
-        // Tablas: la fila separadora (|---|---|) no dice nada, fuera entera; en las demás las
-        // tuberías se vuelven espacios. Sin esto el resumen salía como
-        // "… | a | b | |---|---| | 1 | 2 | …", que es ruido puro.
+        // Tables: the separator row (|---|---|) says nothing, so it goes entirely; in the others the
+        // pipes become spaces. Without this the summary came out as
+        // "… | a | b | |---|---| | 1 | 2 | …", which is pure noise.
         .replace(Regex("^\\s*\\|?[\\s:|-]*-[\\s:|-]*\\|?\\s*$", RegexOption.MULTILINE), "")
         .replace(Regex("^\\s*\\|(.*)\\|\\s*$", RegexOption.MULTILINE), "$1")
         .replace('|', ' ')
@@ -399,10 +399,10 @@ internal fun stripMarkdown(content: String): String {
         .replace(Regex("\\*(.+?)\\*"), "$1")
         .replace(Regex("~~(.+?)~~"), "$1")
         .replace(Regex("`+([^`]*)`+"), "$1")
-        // El guion bajo SÓLO marca énfasis fuera de una palabra. La regla vieja era
-        // `_{1,3}(.*?)_{1,3}` y se comía los de dentro: `OFFLINE_EDIT_BACK` se pintaba
-        // `OFFLINEEDITBACK` (visto en device el 2026-09-02). CommonMark tampoco admite
-        // el énfasis intrapalabra con `_`, así que esto además es lo correcto.
+        // The underscore marks emphasis ONLY outside a word. The old rule was
+        // `_{1,3}(.*?)_{1,3}` and ate the ones inside: `OFFLINE_EDIT_BACK` was drawn as
+        // `OFFLINEEDITBACK`. CommonMark does not allow
+        // intraword emphasis with `_` either, so this is also the correct behavior.
         .replace(Regex("(?<![\\p{L}\\p{N}_])__(.+?)__(?![\\p{L}\\p{N}_])"), "$1")
         .replace(Regex("(?<![\\p{L}\\p{N}_])_(.+?)_(?![\\p{L}\\p{N}_])"), "$1")
         .replace(Regex("\\s+"), " ")

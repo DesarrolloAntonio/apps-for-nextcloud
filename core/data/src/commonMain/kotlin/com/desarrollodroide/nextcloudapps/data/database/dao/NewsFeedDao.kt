@@ -59,17 +59,17 @@ interface NewsFeedDao {
     suspend fun deleteRemovedFeeds(accountId: String, serverIds: List<Long>)
 
     /**
-     * DATA-33: mueve a la raíz los feeds de una carpeta que se acaba de borrar.
+     * Moves to the root the feeds of a folder that has just been deleted.
      *
-     * El servidor de News no borra los feeds al borrar su carpeta: los deja en la raíz. En local no
-     * se hacía nada, así que se quedaban apuntando a una carpeta inexistente y **desaparecían de la
-     * pantalla** — ni en su carpeta (ya no está) ni en la raíz. Volvían al siguiente sync completo,
-     * pero mientras tanto el usuario creía haber borrado sus feeds.
+     * The News server does not delete the feeds when their folder is deleted: it leaves them at the
+     * root. Locally nothing was done, so they kept pointing at a folder that no longer existed and
+     * **disappeared from the screen**: neither in their folder (gone) nor at the root. They came back
+     * on the next full sync, but meanwhile the user believed they had deleted their feeds.
      *
-     * QA-A4-09: ponía `folderId = 0`, y la columna tiene clave ajena contra `news_folders` — no
-     * existe ninguna carpeta 0, así que SQLite rechaza la escritura («FOREIGN KEY constraint
-     * failed») **después** de que el servidor ya haya borrado la carpeta. Y aunque pasara, la raíz
-     * se pinta con `folderId == null`, así que los feeds seguirían sin verse. La raíz es NULL.
+     * It must not set `folderId = 0`: the column has a foreign key to `news_folders` and no folder 0
+     * exists, so SQLite rejects the write ("FOREIGN KEY constraint failed") **after** the server has
+     * already deleted the folder. And even if it went through, the root is drawn with
+     * `folderId == null`, so the feeds would still not show. The root is NULL.
      */
     @Query("UPDATE news_feeds SET folderId = NULL WHERE accountId = :accountId AND folderId = :folderId")
     suspend fun moveFeedsToRoot(accountId: String, folderId: Long)

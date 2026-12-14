@@ -1,28 +1,28 @@
 import SwiftUI
-// `CardChecklistKt` / `ChecklistLine` viven en `core/model`, o sea en el framework de Kotlin: sin
-// este import no se ven. Antes no hacía falta porque aquí sólo se manejaban String de Swift.
+// `CardChecklistKt` / `ChecklistLine` live in `core/model`, that is, in the Kotlin framework: without
+// this import they are not visible.
 import ComposeApp
 
-/// La descripción de la tarjeta: el bloque que de verdad se lee y se escribe.
+/// The card description: the block that is actually read and written.
 ///
-/// Qué cambió (2026-08-23), y por qué:
+/// Design notes:
 ///
-/// - **Se entra a editar tocando la descripción**, no sólo con un lápiz de 20 pt en la esquina. El
-///   texto vacío ponía «Tap edit to add a description…», que invita a tocar… y no pasaba nada.
-/// - **Guardar y descartar son botones con su nombre**, no un ✓ y una ✕ sueltos.
-/// - El editor es el mismo `MarkdownTextView` que usa Notes, así que la barra de markdown inserta
-///   **donde está el cursor** y envuelve lo seleccionado. El de aquí hacía `text += "**bold text**"`:
-///   escribieras donde escribieras, el resultado aterrizaba al final del texto.
+/// - **Editing starts by tapping the description**, not only with a 20 pt pencil in the corner. The
+///   empty text said "Tap edit to add a description…", which invites a tap and then nothing happened.
+/// - **Save and discard are buttons with a name**, not a loose ✓ and ✕.
+/// - The editor is the same `MarkdownTextView` Notes uses, so the markdown bar inserts
+///   **at the cursor** and wraps the selection. The old one did `text += "**bold text**"`:
+///   wherever you typed, the result landed at the end of the text.
 struct DescriptionSection: View {
     let cardId: Int32
     let description: String
     let isArchived: Bool
     let onDescriptionChange: (String) -> Void
-    /// Sube a la pantalla de detalle si hay texto sin guardar, para que el «atrás» pueda avisar.
+    /// Bubbles up to the detail screen if there is unsaved text, so "back" can warn.
     @Binding var hasUnsavedChanges: Bool
 
-    /// El borrador vive fuera (en `DetailsTab`) porque Cancelar/Guardar van en una barra pegada
-    /// abajo de la pantalla, fuera del `ScrollView`: ver `DescriptionEditBar`.
+    /// The draft lives outside (in `DetailsTab`) because Cancel/Save sit in a bar pinned to the
+    /// bottom of the screen, outside the `ScrollView`: see `DescriptionEditBar`.
     @ObservedObject var draft: DescriptionDraft
     @StateObject private var editorController = MarkdownEditorController()
 
@@ -77,13 +77,13 @@ struct DescriptionSection: View {
         }
     }
 
-    // MARK: - Lectura
+    // MARK: - Reading
 
     private var reader: some View {
         CardSection {
             if !description.isEmpty {
-                // Las casillas se pintan aquí, no en `MarkdownText`: ese componente lo comparte
-                // Notes y no tiene por qué saber de tareas de Deck.
+                // The checkboxes are drawn here, not in `MarkdownText`: that component is shared with
+                // Notes and has no business knowing about Deck tasks.
                 TaskListMarkdownText(
                     content: description,
                     onToggle: isArchived ? nil : { newContent in
@@ -91,7 +91,7 @@ struct DescriptionSection: View {
                     }
                 )
                 .frame(maxWidth: .infinity, alignment: .leading)
-                // La descripción se lee mucho más de lo que se edita: hay que poder copiarla.
+                // The description is read far more than it is edited: it must be copyable.
                 .textSelection(.enabled)
             } else {
                 HStack(spacing: 8) {
@@ -106,8 +106,8 @@ struct DescriptionSection: View {
                 .font(.body)
             }
         }
-        // Tocar el texto entra a editar; las casillas de tarea siguen mandando sobre este gesto
-        // porque son botones y se llevan el toque antes.
+        // Tapping the text starts editing; task checkboxes still take priority over this gesture
+        // because they are buttons and get the tap first.
         .contentShape(Rectangle())
         .onTapGesture {
             guard !isArchived, !isEditing else { return }
@@ -115,7 +115,7 @@ struct DescriptionSection: View {
         }
     }
 
-    // MARK: - Edición
+    // MARK: - Editing
 
     private var editor: some View {
         VStack(spacing: 0) {
@@ -127,7 +127,7 @@ struct DescriptionSection: View {
                 text: $draft.text,
                 documentId: "deck-card-\(cardId)",
                 controller: editorController,
-                // Dentro del `ScrollView` del detalle: que scrollee la página, no el editor.
+                // Inside the detail `ScrollView`: the page scrolls, not the editor.
                 scrollsInternally: false,
                 minHeight: 220
             )
@@ -136,23 +136,23 @@ struct DescriptionSection: View {
         .clipShape(RoundedRectangle(cornerRadius: 12))
     }
 
-    // MARK: - Acciones
+    // MARK: - Actions
 
     private func startEditing() {
         draft.start(from: description)
     }
 }
 
-// MARK: - Borrador y barra de Cancelar/Guardar
+// MARK: - Draft and Cancel/Save bar
 
-/// El texto que se está editando, compartido entre `DescriptionSection` (el editor) y
-/// `DescriptionEditBar` (los botones).
+/// The text being edited, shared between `DescriptionSection` (the editor) and
+/// `DescriptionEditBar` (the buttons).
 final class DescriptionDraft: ObservableObject {
     @Published var isEditing = false
     @Published var text = ""
     @Published var showDiscardDialog = false
 
-    /// Hay algo que perder: se está editando y el texto ya no es el guardado.
+    /// There is something to lose: it is being edited and the text is no longer the saved one.
     func isDirty(comparedTo saved: String) -> Bool { isEditing && text != saved }
 
     func start(from saved: String) {
@@ -166,11 +166,11 @@ final class DescriptionDraft: ObservableObject {
     }
 }
 
-/// Cancelar y Guardar, pegados al borde de abajo mientras se edita la descripción.
+/// Cancel and Save, pinned to the bottom edge while the description is edited.
 ///
-/// 2026-10-17: iban debajo del editor, dentro del `ScrollView`. Con una descripción larga quedaban
-/// a varias pantallas de distancia y no se veía cómo guardar. Ahora `DetailsTab` los pone en un
-/// `safeAreaInset`: siempre a la vista y, con el teclado abierto, justo encima de él.
+/// They used to sit below the editor, inside the `ScrollView`. With a long description they ended up
+/// several screens away and it was not clear how to save. Now `DetailsTab` puts them in a
+/// `safeAreaInset`: always visible and, with the keyboard open, right above it.
 struct DescriptionEditBar: View {
     @ObservedObject var draft: DescriptionDraft
     let description: String
@@ -214,21 +214,21 @@ struct DescriptionEditBar: View {
     }
 }
 
-// MARK: - Descripción con casillas de verdad
+// MARK: - Description with real checkboxes
 
-/// Markdown de lectura con las casillas de tarea **clicables**, el gemelo de `TaskListMarkdown` de
-/// Android.
+/// Reading markdown with **tappable** task checkboxes, the twin of Android's `TaskListMarkdown`.
 ///
-/// QA 2026-08-12: aquí se pintaba `MarkdownText(description)` a secas. Ese componente ya dibujaba
-/// las casillas (`square` / `checkmark.square.fill`), así que **parecían** botones… y no hacían
-/// nada. Peor que no pintarlas: invitan a tocar y no pasa nada. En Android se marcan desde 2026-07,
-/// y en la web de Deck también.
+/// This used to draw plain `MarkdownText(description)`. That component already drew
+/// the checkboxes (`square` / `checkmark.square.fill`), so they **looked** like buttons and did
+/// nothing. Worse than not drawing them: they invite a tap and nothing happens. Android and
+/// the Deck web app already let you tick them.
 ///
-/// El reparto es el mismo que en Android: las líneas de tarea las pinta esta vista, y los tramos
-/// que no lo son se acumulan y se mandan de una vez a `MarkdownText` — un `MarkdownText` por línea
-/// partiría párrafos, tablas y bloques de código.
+/// The split is the same as on Android: this view draws the task lines, and the runs
+/// that are not tasks pile up and are sent in one go to `MarkdownText`. One `MarkdownText` per line
+/// would split paragraphs, tables and code blocks.
 ///
-/// - Parameter onToggle: `nil` = sólo lectura (tarjeta archivada), igual que Android.
+/// - Parameter onToggle: `nil` = read only (archived card), same as Android.
+/// - Parameter onToggle: `nil` = read only (archived card), same as Android.
 struct TaskListMarkdownText: View {
     let content: String
     var onToggle: ((String) -> Void)?
@@ -249,7 +249,7 @@ struct TaskListMarkdownText: View {
                 }
             }
         } else {
-            // Sin casillas no hay nada que interceptar: el markdown de siempre.
+            // Without checkboxes there is nothing to intercept: plain markdown as usual.
             MarkdownText(content)
         }
     }
@@ -276,15 +276,15 @@ struct TaskListMarkdownText: View {
             } label: {
                 row
             }
-            // `.plain` y no `.borderless`: el segundo tiñe la etiqueta con el color de acento y el
-            // texto de la tarea saldría azul, en vez del primary/secondary que le toca.
+            // `.plain` and not `.borderless`: the latter tints the label with the accent colour and the
+            // task text would come out blue, instead of the primary/secondary it should be.
             .buttonStyle(.plain)
         } else {
             row
         }
     }
 
-    // MARK: Troceado
+    // MARK: Splitting
 
     fileprivate struct Segment: Identifiable {
         enum Kind {
@@ -300,10 +300,10 @@ struct TaskListMarkdownText: View {
         }
     }
 
-    /// Parte el texto en tramos de markdown y líneas de tarea, conservando el orden.
+    /// Splits the text into markdown runs and task lines, keeping the order.
     ///
-    /// Qué línea es una casilla lo decide `checklistLinesOf` (Kotlin, `core/model`), que es la misma
-    /// función que usa Android: así no hay dos parsers que puedan discrepar.
+    /// Which line is a checkbox is decided by `checklistLinesOf` (Kotlin, `core/model`), the same
+    /// function Android uses, so there are no two parsers that could disagree.
     fileprivate static func segments(of content: String) -> [Segment] {
         let lines = content.components(separatedBy: "\n")
         var tasksByLine: [Int: ChecklistLine] = [:]

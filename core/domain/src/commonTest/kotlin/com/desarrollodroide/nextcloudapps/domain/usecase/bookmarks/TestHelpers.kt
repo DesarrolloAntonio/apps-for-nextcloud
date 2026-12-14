@@ -88,7 +88,7 @@ fun testShare(
 
 class FakeBookmarksRepository : BookmarksRepository {
 
-    /** Veces que se llamó a [emptyTrash] (el purgado bulk server-side). */
+    /** Number of calls to [emptyTrash] (the server-side bulk purge). */
     var emptyTrashCalls = 0
     var emptyTrashResult: Result<Unit> = Result.success(Unit)
     override suspend fun emptyTrash(account: NextcloudAccount): Result<Unit> {
@@ -322,12 +322,12 @@ class FakeBookmarksRepository : BookmarksRepository {
 
     override suspend fun getFolderHash(account: NextcloudAccount, folderId: Int, fields: List<String>): Result<String> {
         getFolderHashCalls.add(Unit)
-        camposDelUltimoHash = fields
+        lastHashFields = fields
         return getFolderHashResult
     }
 
-    /** Campos pedidos en el último `getFolderHash` (QA-A3-07). */
-    var camposDelUltimoHash: List<String> = emptyList()
+    /** Fields requested in the last `getFolderHash`. */
+    var lastHashFields: List<String> = emptyList()
 
     var persistedRootHash: String? = null
     override suspend fun getPersistedRootHash(account: NextcloudAccount): String? = persistedRootHash

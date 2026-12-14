@@ -87,27 +87,27 @@ class LoginViewModelTest {
 
     @Test
     fun `logging in with remember me never stores the password`() = runTest {
-        // COMMON-17. El login ya cambia la primaria por un app-password revocable y es ése el que
-        // usa la sesión; guardar además la primaria sólo servía para prerrellenar el formulario.
+        // The login already swaps the primary password for a revocable app password and that is the
+        // one the session uses; also storing the primary one would only serve to prefill the form.
         authRepo.currentSession = null
         val viewModel = createViewModel()
 
         viewModel.updateServerUrl("https://cloud.example.com")
         viewModel.updateManualUsername("user")
-        viewModel.updateManualPassword("mi-contraseña-real")
+        viewModel.updateManualPassword("my-real-password")
         viewModel.updateRememberSession(true)
         viewModel.performManualLogin()
 
         val saved = authRepo.savedCredentials
         assertNotNull(saved)
         assertEquals("user", saved.username)
-        assertEquals("", saved.password, "la contraseña primaria no puede acabar en disco")
+        assertEquals("", saved.password, "the primary password must not end up on disk")
     }
 
     @Test
-    fun `QA-A1-03 manual login without network blames the network - not the server`() = runTest {
-        // Sin red, `loginDirect` sólo sabe que «no es un servidor» y la app decía «Not a valid
-        // Nextcloud server» (medido en el emulador en modo avión, 2026-09-11).
+    fun `manual login without network blames the network - not the server`() = runTest {
+        // Without a network, `loginDirect` only knows "it is not a server" and the app said "Not a
+        // valid Nextcloud server" (seen on the emulator in airplane mode).
         authRepo.currentSession = null
         authRepo.validateServerResult = ServerValidationResult.UnknownHost
         authRepo.loginDirectResult = AuthResult.Error("Not a valid Nextcloud server")
@@ -119,18 +119,19 @@ class LoginViewModelTest {
         viewModel.performManualLogin()
 
         val state = assertIs<LoginUiState.Error>(viewModel.uiState.value)
-        assertTrue("network" in state.message, "tiene que hablar de la red: «${state.message}»")
+        assertTrue("network" in state.message, "it must talk about the network: \"${state.message}\"")
         assertFalse("Not a valid" in state.message)
     }
 
-    // ── DATA-44: si la sesión no se guarda, no se declara el login correcto ──
+    // ── If the session is not saved, the login is not declared successful ──
 
     @Test
-    fun `DATA-44 si no se puede guardar la sesion el login no se da por bueno`() = runTest {
-        // El almacén seguro puede fallar. Antes el repositorio se lo tragaba y aquí se seguía como
-        // si nada: «bienvenido», a la pantalla principal, y todo lo de dentro fallando sin motivo.
+    fun `if the session cannot be saved the login is not accepted`() = runTest {
+        // The secure store can fail. The repository used to swallow it and the flow carried on as
+        // if nothing happened: "welcome", the main screen, and everything inside failing for no
+        // visible reason.
         authRepo.currentSession = null
-        authRepo.saveSessionResult = Result.failure(IllegalStateException("Keychain no disponible"))
+        authRepo.saveSessionResult = Result.failure(IllegalStateException("Keychain unavailable"))
         val viewModel = createViewModel()
 
         viewModel.updateServerUrl("https://cloud.example.com")
@@ -139,13 +140,13 @@ class LoginViewModelTest {
         viewModel.performManualLogin()
 
         val state = viewModel.uiState.value
-        assertTrue(state is LoginUiState.Error, "el login no puede darse por bueno sin sesión")
+        assertTrue(state is LoginUiState.Error, "the login cannot be accepted without a session")
     }
 
     @Test
-    fun `DATA-44 con la sesion guardada el login si entra`() = runTest {
-        // La pareja positiva: sin ella, el test de arriba pasaría igual aunque el login estuviera
-        // roto por cualquier otro motivo.
+    fun `with the session saved the login does succeed`() = runTest {
+        // The positive counterpart: without it, the test above would pass even if the login were
+        // broken for any other reason.
         authRepo.currentSession = null
         val viewModel = createViewModel()
 
@@ -156,7 +157,7 @@ class LoginViewModelTest {
 
         assertTrue(
             viewModel.uiState.value !is LoginUiState.Error,
-            "con la sesión guardada no debería haber error: ${viewModel.uiState.value}"
+            "with the session saved there should be no error: ${viewModel.uiState.value}"
         )
         assertEquals(1, authRepo.saveSessionCalls.size)
     }
@@ -175,9 +176,9 @@ class LoginViewModelTest {
 
         assertEquals("https://saved.server.com", viewModel.loginFormState.value.serverUrl)
         assertEquals("saveduser", viewModel.manualLoginState.value.username)
-        // COMMON-17: el «remember me» recuerda servidor y usuario, NUNCA la contraseña. Este
-        // assert pedía justo lo contrario y consagraba el bug: la contraseña PRIMARIA del usuario
-        // vivía en el dispositivo sólo para ahorrarle teclearla.
+        // "Remember me" remembers server and username, NEVER the password. Asserting the opposite
+        // would enshrine the bug: the user's PRIMARY password living on the device just to save
+        // them typing it.
         assertEquals("", viewModel.manualLoginState.value.password)
         assertTrue(viewModel.manualLoginState.value.rememberSession)
     }
@@ -289,9 +290,8 @@ class LoginViewModelTest {
     @Test
     fun `startLoginFlow with invalid server shows error`() = runTest {
         authRepo.currentSession = null
-        // `startLoginFlow` now pre-validates via `validateServer` (see
-        // Follow-up A); the old boolean `verifyServerResult` no longer
-        // gates the flow. Use a concrete failure case from the structured
+        // `startLoginFlow` pre-validates via `validateServer`; the old boolean
+        // `verifyServerResult` no longer gates the flow. Use a concrete failure case from the structured
         // validator so the Error branch runs.
         authRepo.validateServerResult =
             com.desarrollodroide.nextcloudapps.model.ServerValidationResult.UnknownHost

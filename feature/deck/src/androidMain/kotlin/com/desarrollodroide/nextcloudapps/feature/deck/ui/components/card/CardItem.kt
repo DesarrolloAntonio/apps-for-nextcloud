@@ -71,13 +71,13 @@ private const val CARD_COLOR_TINT_ALPHA = 0.10f
 /** Width of the solid card-colour strip on the card's leading edge. */
 private val CardColorStripWidth = 8.dp
 
-/** Tamaño del botón de enlace en línea, en `em`: crece con la letra del título. */
+/** Size of the inline link button, in `em`: it grows with the title font. */
 private val LINK_CHIP_SIZE = 1.5.em
 
-/** Hueco del botón de enlace dentro del texto del título. */
+/** Gap of the link button inside the title text. */
 private const val LINK_ICON_ID = "cardLink"
 
-/** Tope de líneas del título en la tarjeta del tablero. Ver el comentario donde se usa. */
+/** Maximum title lines in the board card. See the comment where it is used. */
 private const val TITLE_MAX_LINES = 4
 
 @Composable
@@ -281,7 +281,7 @@ private fun CardContentSection(
                 vertical = if (isCompact) 10.dp else 12.dp
             )
     ) {
-        // El enlace de la tarjeta, si lleva alguno: en compacto no cabe el botón.
+                // The card's link, if it has one: in compact mode the button does not fit.
         val cardLink = if (isCompact) null else cardLinkOf(card)
 
         // Title row with due date icon (in compact mode), link button and menu button
@@ -289,21 +289,20 @@ private fun CardContentSection(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.Top
         ) {
-            // El 🔗 va DENTRO del texto, y es un botón.
+            // The 🔗 goes INSIDE the text, and it is a button.
             //
-            // Cuarta colocación, y la de antes es la que explica ésta: como icono aparte al lado
-            // del ⋯, los dos juntos reservaban una columna para **todo el alto del título**, así
-            // que un título de cuatro líneas perdía tres líneas de ancho por dos iconos que sólo
-            // ocupan una. En línea no reserva nada: fluye con el texto y crece con la letra.
+            // As a separate icon next to the ⋯, the two together reserved a column for the **whole
+            // title height**, so a four-line title lost three lines of width to two icons that only
+            // fill one. Inline it reserves nothing: it flows with the text and grows with the font.
             //
-            // El precio es el área táctil: un hueco en línea no puede pasar del alto de la línea,
-            // así que son ~24dp en vez de los 48dp de rigor. Fallar el toque abre el detalle de la
-            // tarjeta, que no es grave.
+            // The price is the touch area: an inline gap cannot exceed the line height, so it is
+            // about 24dp instead of the recommended 48dp. Missing the tap opens the card details,
+            // which is harmless.
             val titleText = buildAnnotatedString {
                 if (cardLink != null) {
                     appendInlineContent(LINK_ICON_ID, "\uD83D\uDD17")
-                    // Espacio que no parte: con uno normal, un título de una sola palabra larga
-                    // («number-flow-react-native/…») bajaba entero y dejaba la marca sola arriba.
+                    // Non-breaking space: with a normal one, a title of a single long word
+                    // ("number-flow-react-native/...") dropped whole and left the mark alone above.
                     append('\u00A0')
                 }
                 append(displayTitleOf(card))
@@ -316,12 +315,11 @@ private fun CardContentSection(
                         placeholderVerticalAlign = PlaceholderVerticalAlign.TextCenter
                     )
                 ) {
-                    // Círculo tonal: es lo que dice «esto se pulsa». La web lo lleva plano porque
-                    // en escritorio el hover ya avisa, y en el móvil no hay hover.
+                    // Tonal circle: it says "this is tappable". The web draws it flat because on
+                    // desktop the hover already says so, and on mobile there is no hover.
                     //
-                    // `openUrl` (core/common) y no `uriHandler.openUri`: la URL sale de una tarjeta
-                    // que puede haber escrito cualquiera, y allí está la allowlist http/https
-                    // (O5-P0-3).
+                    // `openUrl` (core/common) and not `uriHandler.openUri`: the URL comes from a
+                    // card anyone may have written, and the http/https allowlist lives there.
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
@@ -341,9 +339,9 @@ private fun CardContentSection(
             )
 
             Text(
-                // Si el título es sólo una URL y el servidor ha resuelto el enlace, se enseña el
-                // título de la página — como la web. Lo que edita el usuario sigue siendo el
-                // título de verdad; esto es sólo lo que se pinta.
+                // If the title is only a URL and the server has resolved the link, the page title
+                // is shown, like the web. What the user edits is still the real title; this is
+                // only what is drawn.
                 text = titleText,
                 inlineContent = linkInlineContent,
                 style = MaterialTheme.typography.titleMedium,
@@ -352,9 +350,9 @@ private fun CardContentSection(
                     isArchived -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
                     else -> MaterialTheme.colorScheme.onSurface
                 },
-                // Se recorta: al resolver el enlace, el título de una tarjeta-enlace pasa a ser el
-                // de la página, y ésos son larguísimos — el de GitHub ocupaba 16 líneas y se comía
-                // la columna entera. El título completo está en el detalle.
+                // Truncated: once the link is resolved, the title of a link card becomes the page
+                // title, and those are very long (a GitHub one took 16 lines and ate the whole
+                // column). The full title is in the details.
                 maxLines = if (isCompact) 1 else TITLE_MAX_LINES,
                 overflow = TextOverflow.Ellipsis,
                 lineHeight = 20.sp,
@@ -386,20 +384,15 @@ private fun CardContentSection(
                 )
             }
 
-            // Menu button — sólo si hay algo que abrir.
+            // Menu button — only if there is something to open.
             //
-            // `ABS-05`: antes, cuando `cardMenuActions` venía a `null`, se pintaba igualmente un ⋮
-            // con `onClick = { /* TODO: Card options */ }`. Se veía, se pulsaba y no pasaba nada,
-            // en CADA tarjeta de *Upcoming Cards* (`UpcomingCardsContent.kt:303` y
-            // `UpcomingCardsScreen.kt:352` no pasan el parámetro) y en las pestañas de tablero
-            // (`BoardTabsContent.kt:199`, que pasa `null` a posta).
+            // When `cardMenuActions` was `null`, a ⋮ with an empty `onClick` used to be drawn
+            // anyway: visible, tappable, and doing nothing, on every card of Upcoming Cards and in
+            // the board tabs (which pass `null` on purpose). A control that misleads is worse than
+            // none, so it is not drawn.
             //
-            // No lo cazó ningún test porque los catálogos se derivan del ViewModel, y un botón
-            // cuyo handler es un `TODO` no tiene método en el ViewModel que enumerar. Misma regla
-            // que en el login (`AppLinks`): antes que un control que engaña, ninguno.
-            //
-            // Cablear el menú en Upcoming Cards es otra cosa —hace falta decidir qué acciones
-            // tienen sentido fuera de un tablero— y va aparte.
+            // Wiring the menu into Upcoming Cards is a separate matter, since it needs a decision
+            // on which actions make sense outside a board.
             if (cardMenuActions != null) {
                 CardOptionsMenu(
                     isCardDone = isDone,

@@ -32,22 +32,20 @@ class SettingsViewModel(
     }
 
     /**
-     * COMMON-7: el logout borra las bases de datos locales, y con ellas la cola de cambios hechos
-     * sin red que todavía no han llegado al servidor. Se cuentan aquí para poder avisar en el
-     * diálogo en vez de destruirlos en silencio.
+     * Logout deletes the local databases, and with them the queue of changes made offline that have
+     * not reached the server yet. They are counted here so the dialog can warn instead of silently
+     * destroying them.
      *
-     * La suma de los cuatro módulos la hace [ObservePendingOfflineChangesUseCase]; si no hay sesión
-     * no hay nada pendiente que perder.
+     * The sum over the four modules is done by [ObservePendingOfflineChangesUseCase]; with no
+     * session there is nothing pending to lose.
      */
     /**
-     * `ABS-01` — publica servidor y usuario para que la pantalla pueda enseñarlos.
+     * Publishes server and username so the screen can show them.
      *
-     * La sesión ya se consultaba aquí abajo para contar pendientes, pero nunca llegaba al estado:
-     * la sección *Account* era sólo el botón de cerrar sesión y la app no decía en ningún sitio a
-     * qué servidor estabas conectado. Se hace en su propia corrutina y no dentro de
-     * [observePendingOfflineChanges] porque aquélla se queda **colgada para siempre** en el
-     * `collect` del `combine`; si el dato de la cuenta viviera ahí, un cambio en esa lógica se lo
-     * llevaría por delante.
+     * The session was already queried below to count pending changes, but it never reached the
+     * state. This runs in its own coroutine and not inside [observePendingOfflineChanges] because
+     * that one **hangs forever** in the `collect` of the `combine`; if the account data lived
+     * there, a change in that logic would take it down with it.
      */
     private fun loadAccount() {
         viewModelScope.launch {
@@ -65,7 +63,7 @@ class SettingsViewModel(
     private fun observePendingOfflineChanges() {
         viewModelScope.launch {
             val account = sessionUseCase.getCurrentSession() ?: return@launch
-            // Los cuatro módulos: aquí se perdió News una vez (QA-A1-01).
+            // All four modules: News must be included.
             observePendingOfflineChangesUseCase(account)
                 .collect { total -> _state.update { it.copy(pendingOfflineChanges = total) } }
         }
@@ -110,8 +108,8 @@ class SettingsViewModel(
     }
 
     /**
-     * [color] a `null` significa "la paleta propia de la app" (el esquema estático del diseño),
-     * no "sin elegir": es lo que guarda el preset Terracotta del selector.
+     * A [color] of `null` means "the app's own palette" (the static scheme of the design), not
+     * "none chosen": it is what the picker's Terracotta preset stores.
      */
     fun setSeedColor(color: Int?) {
         viewModelScope.launch {
@@ -156,18 +154,18 @@ class SettingsViewModel(
     }
 
     /**
-     * Baja [SettingsState.shouldNavigateToLogin] una vez atendido.
+     * Lowers [SettingsState.shouldNavigateToLogin] once it has been handled.
      *
-     * Es un evento, no un estado: si se queda en `true`, cualquier emisión posterior lo vuelve a
-     * disparar. En iOS este ViewModel vive todo el proceso, así que tras cerrar sesión y volver a
-     * entrar, crear una tarjeta (cambia `pendingOfflineChanges`) mandaba otra vez al login.
+     * It is an event, not a state: if it stays `true`, any later emission triggers it again. On
+     * iOS this ViewModel lives for the whole process, so after logging out and back in, creating a
+     * card (which changes `pendingOfflineChanges`) would send the user to the login again.
      */
     fun onNavigatedToLogin() {
         _state.update { it.copy(shouldNavigateToLogin = false) }
     }
 }
 
-/** Sólo para juntar los cuatro flujos de apariencia sin recurrir a tuplas anónimas. */
+/** Only to combine the four appearance flows without resorting to anonymous tuples. */
 private data class AppearanceSettings(
     val themeMode: ThemeMode,
     val useDynamicColors: Boolean,

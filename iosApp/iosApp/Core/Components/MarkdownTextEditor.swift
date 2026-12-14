@@ -1,8 +1,8 @@
 import SwiftUI
 import UIKit
 
-// Editor de markdown compartido. Vivía en `Features/Notes/`, pero lo usan Notes **y** la
-// descripción de una tarjeta de Deck, así que su sitio es `Core/Components/`.
+// Shared markdown editor. It used to live in `Features/Notes/`, but Notes **and** the
+// Deck card description both use it, so it belongs in `Core/Components/`.
 
 /// Bridges a `UITextView` to SwiftUI so the markdown toolbar can insert syntax at the
 /// caret (or wrap the current selection) — something SwiftUI's `TextEditor` can't do
@@ -52,31 +52,32 @@ final class MarkdownEditorController: ObservableObject {
 
 /// A `UITextView`-backed multiline editor bound to a SwiftUI `String`.
 ///
-/// IOS-30: **mientras el usuario escribe, el `UITextView` es la fuente de la verdad.**
+/// While the user types, the `UITextView` is the source of truth.
 ///
-/// El texto no va directo al binding: sube al ViewModel de Kotlin y vuelve por un `watch` que salta
-/// al `@MainActor`, o sea con un retardo. `updateUIView` cogía ese valor de vuelta y, si no
-/// coincidía, **reescribía el `UITextView` entero**. Teclea rápido: mandas "abc", tecleas la "d", y
-/// entonces llega el eco de "abc" — el editor se reescribía a "abc" y la "d" desaparecía. Y aunque
-/// no se perdiera ninguna letra, asignar `.text` **manda el cursor al final**, así que lo siguiente
-/// que escribías se colaba en otro sitio.
+/// The text does not go straight to the binding: it goes up to the Kotlin ViewModel and comes back
+/// through a `watch` that hops to the `@MainActor`, so with a delay. `updateUIView` used to take that
+/// value back and, if it did not match,
+/// **rewrite the whole `UITextView`**. Type fast: you send "abc", type the "d",
+/// and then the echo of "abc" arrives, the editor was rewritten to "abc" and the "d" vanished. Even if
+/// no letter was lost, assigning `.text` **sends the cursor to the end**, so whatever you typed next
+/// ended up somewhere else.
 ///
-/// Ahora sólo se escribe en la vista cuando el cambio viene de fuera de verdad: o el usuario no está
-/// escribiendo, o ha cambiado la nota que se edita ([documentId]), que es el caso legítimo —abrir
-/// otra nota con el editor abierto en el iPad—.
+/// Now the view is only written when the change really comes from outside: either the user is not
+/// typing, or the edited note changed ([documentId]), which is the legitimate case (opening
+/// another note with the editor open on the iPad).
 struct MarkdownTextView: UIViewRepresentable {
     @Binding var text: String
-    /// Identidad de lo que se edita. Al cambiar, la vista se resincroniza a la fuerza.
+    /// Identity of what is being edited. When it changes, the view is force-resynced.
     let documentId: String
     let controller: MarkdownEditorController
-    /// `false` = el editor **no** scrollea por su cuenta: crece con el texto y deja scrollear al
-    /// contenedor. Es lo que hace falta cuando va metido dentro de un `ScrollView` de SwiftUI (el
-    /// detalle de una tarjeta de Deck) — dos scrolls anidados se pelean por el dedo. En Notes
-    /// ocupa la pantalla entera y sí scrollea él.
+    /// `false` = the editor does **not** scroll on its own: it grows with the text and lets the
+    /// container scroll. This is what is needed when it sits inside a SwiftUI `ScrollView` (the
+    /// Deck card detail), since two nested scrolls fight over the finger. In Notes
+    /// it fills the whole screen and does scroll itself.
     var scrollsInternally: Bool = true
-    /// Alto mínimo del propio `UITextView` cuando no scrollea (`scrollsInternally == false`). Tiene
-    /// que ser él quien lo ocupe, no un `.frame` por fuera: si no, con poco texto el hueco de abajo
-    /// no es editor y tocarlo no lleva el cursor a ninguna parte.
+    /// Minimum height of the `UITextView` itself when it does not scroll (`scrollsInternally == false`). It
+    /// has to be the one that fills the space, not an outer `.frame`: otherwise, with little text, the gap below
+    /// is not editor and tapping it does not put the cursor anywhere.
     var minHeight: CGFloat = 0
 
     func makeUIView(context: Context) -> UITextView {
@@ -89,11 +90,11 @@ struct MarkdownTextView: UIViewRepresentable {
         tv.text = text
         tv.isScrollEnabled = scrollsInternally
         if !scrollsInternally {
-            // Sin scroll propio, el `UITextView` tiene que poder crecer: si cede a la compresión
-            // vertical, SwiftUI lo deja en una línea.
+            // Without its own scroll, the `UITextView` must be able to grow: if it yields to vertical
+            // compression, SwiftUI leaves it at one line.
             tv.setContentCompressionResistancePriority(.required, for: .vertical)
             tv.setContentHuggingPriority(.defaultLow, for: .vertical)
-            // Y a lo ancho cede siempre: el ancho lo manda el contenedor (ver `sizeThatFits`).
+            // And horizontally it always yields: the container dictates the width (see `sizeThatFits`).
             tv.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         }
         context.coordinator.documentId = documentId
@@ -104,7 +105,7 @@ struct MarkdownTextView: UIViewRepresentable {
     func updateUIView(_ uiView: UITextView, context: Context) {
         controller.textView = uiView
 
-        // Cambio de nota: hay que traer el texto nuevo aunque el editor tenga el foco.
+        // Note change: the new text must be loaded even if the editor has focus.
         if context.coordinator.documentId != documentId {
             context.coordinator.documentId = documentId
             uiView.text = text
@@ -112,8 +113,8 @@ struct MarkdownTextView: UIViewRepresentable {
             return
         }
 
-        // Escribiendo: no tocar. Cualquier cosa que llegue aquí es el eco de lo que acabamos de
-        // mandar, y aplicarlo es justo lo que comía letras.
+        // Typing: do not touch. Anything that arrives here is the echo of what we just
+        // sent, and applying it is exactly what ate letters.
         guard !uiView.isFirstResponder else { return }
 
         if uiView.text != text {
@@ -121,10 +122,10 @@ struct MarkdownTextView: UIViewRepresentable {
         }
     }
 
-    /// Sin scroll propio, el `intrinsicContentSize` de un `UITextView` es **el texto entero en una
-    /// sola línea**: SwiftUI le daba ese ancho, el editor se salía de la pantalla por los dos lados
-    /// (cada párrafo, una línea sin partir) y el `ScrollView` del detalle dejaba de responder. Aquí
-    /// se le impone el ancho propuesto y se mide el alto que necesita a ese ancho.
+    /// Without its own scroll, the `intrinsicContentSize` of a `UITextView` is **the whole text on a
+    /// single line**: SwiftUI gave it that width, the editor ran off both sides of the screen
+    /// (each paragraph one unbroken line) and the detail `ScrollView` stopped responding. Here
+    /// the proposed width is imposed and the height needed at that width is measured.
     func sizeThatFits(_ proposal: ProposedViewSize, uiView: UITextView, context: Context) -> CGSize? {
         guard !scrollsInternally, let width = proposal.width, width.isFinite, width > 0 else { return nil }
         let fitting = uiView.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude))

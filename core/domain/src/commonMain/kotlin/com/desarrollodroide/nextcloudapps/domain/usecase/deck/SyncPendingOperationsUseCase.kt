@@ -27,7 +27,7 @@ class SyncPendingOperationsUseCase(
     private val syncManager: SyncManager,
     private val stackRepository: StackRepository,
     private val cardRepository: CardRepository,
-    // DATA-22: hacen falta para poder descartar de verdad tableros, etiquetas y comentarios.
+    // Needed to be able to really discard boards, labels and comments.
     private val boardRepository: BoardRepository,
     private val commentRepository: CommentRepository
 ) {
@@ -124,38 +124,37 @@ class SyncPendingOperationsUseCase(
                 }
                 PendingSyncOperationType.STACK_UPDATE -> {
                     stackRepository.discardPendingStackUpdate(operation.entityId)
-                    // Como CARD_UPDATE: sin invalidar el ETag, el siguiente refresco da 304 y el
-                    // nombre descartado se queda en el móvil (autopass 2026-10-07).
+                    // Like CARD_UPDATE: without invalidating the ETag, the next refresh gives 304 and the
+                    // discarded name stays on the phone.
                     clearStacksEtagForStack(operation.entityId)
                 }
                 PendingSyncOperationType.STACK_DELETE -> {
-                    // QA-A5-02: igual que con los tableros, descartar el borrado tiene que
-                    // devolver la lista; con «synced» a secas se quedaba escondida (`deletedAt`).
+                    // Same as with boards, discarding the delete has to bring the list back; with a plain
+                    // "synced" it stayed hidden (`deletedAt`).
                     stackRepository.undoPendingStackDelete(operation.entityId)
                 }
-                // DATA-22: los tableros, etiquetas y comentarios caían en un `else` vacío.
+                // Boards, labels and comments used to fall into an empty `else`.
                 //
-                // El usuario abría «Sync pending changes», le daba a descartar, la hoja decía que
-                // sí y **la operación seguía en la cola**: reaparecía al siguiente arranque y se
-                // volvía a intentar contra el servidor. Descartar algo y que no se descarte es de
-                // las cosas que más desconfianza generan. Todas las primitivas ya existían en los
-                // repositorios; sólo faltaba llamarlas.
+                // The user opened "Sync pending changes", tapped discard, the sheet said yes and **the
+                // operation stayed in the queue**: it came back at the next launch and was retried against
+                // the server. Discarding something and having it not be discarded is one of the things that
+                // breeds the most distrust. All the primitives already existed in the repositories; they
+                // just had to be called.
                 PendingSyncOperationType.BOARD_CREATE -> {
-                    // Creado sin red y ya no se quiere: se tira la fila local, nunca llegó al servidor.
+                    // Created offline and no longer wanted: the local row is dropped, it never reached the server.
                     boardRepository.deletePendingBoard(operation.entityId)
                 }
                 PendingSyncOperationType.BOARD_UPDATE -> {
-                    // Sale de la cola y el siguiente refresco trae la versión del servidor. Sin
-                    // invalidar el ETag de la lista, ese refresco daba 304 y el título descartado se
-                    // quedaba en el móvil para siempre — y viajaba en el siguiente PUT del tablero
-                    // (archivar, por ejemplo), que manda el título entero (autopass 2026-10-07).
+                    // It leaves the queue and the next refresh brings the server's version. Without
+                    // invalidating the list ETag, that refresh gave 304 and the discarded title stayed on the
+                    // phone forever, and it traveled in the next PUT of the board (archiving, for example),
+                    // which sends the whole title.
                     boardRepository.discardPendingBoardUpdate(operation.entityId)
                 }
                 PendingSyncOperationType.BOARD_DELETE -> {
-                    // QA-A5-01: descartar el borrado tiene que **devolver el tablero**. Marcarlo
-                    // «synced» a secas dejaba `deletedAt` puesto: el tablero seguía escondido —todas
-                    // las consultas filtran `deletedAt = 0`— y el siguiente sync lo volvía a poner
-                    // en PENDING_DELETE, así que acababa borrado en el servidor de todos modos.
+                    // Discarding the delete has to **bring the board back**. Marking it plain "synced" left
+                    // `deletedAt` set: the board stayed hidden (all queries filter `deletedAt = 0`) and the
+                    // next sync put it back in PENDING_DELETE, so it ended up deleted on the server anyway.
                     boardRepository.undoPendingBoardDelete(operation.entityId)
                 }
                 PendingSyncOperationType.LABEL_CREATE -> {
@@ -164,7 +163,7 @@ class SyncPendingOperationsUseCase(
                 PendingSyncOperationType.LABEL_UPDATE,
                 PendingSyncOperationType.LABEL_DELETE -> {
                     boardRepository.markLabelAsSynced(operation.entityId)
-                    // Las etiquetas llegan con la lista de tableros: misma razón que BOARD_UPDATE.
+                    // Labels arrive with the board list: same reason as BOARD_UPDATE.
                     boardRepository.clearBoardsCache()
                 }
                 PendingSyncOperationType.COMMENT_CREATE,
@@ -172,8 +171,9 @@ class SyncPendingOperationsUseCase(
                 PendingSyncOperationType.COMMENT_DELETE -> {
                     commentRepository.deletePendingComment(operation.entityId)
                 }
-                // Las asignaciones también caían en el `else`: la papelera de la hoja no hacía nada.
-                // Ya no hay `else`: un tipo nuevo sin descarte no compila, en vez de fallar callado.
+                // Assignments also fell into the `else`: the sheet's trash button did nothing.
+                // There is no `else` anymore: a new type without a discard does not compile
+                // instead of failing silently.
                 PendingSyncOperationType.USER_ASSIGN,
                 PendingSyncOperationType.USER_UNASSIGN -> discardUserAssignment(operation)
                 PendingSyncOperationType.LABEL_ASSIGN,
@@ -185,10 +185,10 @@ class SyncPendingOperationsUseCase(
     private suspend fun discardUserAssignment(operation: PendingSyncOperation) {
         val uid = operation.assignedUserUid ?: return
         if (operation.type == PendingSyncOperationType.USER_ASSIGN) {
-            // Sólo la fila en cola: si el servidor ya lo tiene asignado, eso se queda.
+            // Only the queued row: if the server already has it assigned, that stays.
             cardRepository.discardPendingAssign(operation.entityId, uid)
         } else {
-            // Vuelve a SYNCED: sigue asignado, como en el servidor.
+            // Goes back to SYNCED: still assigned, as on the server.
             cardRepository.markAssignedUserAsSynced(operation.entityId, uid)
         }
     }
@@ -196,20 +196,20 @@ class SyncPendingOperationsUseCase(
     private suspend fun discardCardLabel(operation: PendingSyncOperation) {
         val labelId = operation.pendingLabelId ?: return
         if (operation.type == PendingSyncOperationType.LABEL_ASSIGN) {
-            // Se puso sin red y nunca llegó al servidor: fuera la fila y fuera de la tarjeta.
+            // It was set offline and never reached the server: remove the row and take it off the card.
             cardRepository.deletePendingCardLabel(operation.entityId, labelId)
         } else {
-            // Vuelve a SYNCED: la etiqueta sigue puesta, como en el servidor.
+            // Goes back to SYNCED: the label is still set, as on the server.
             cardRepository.markCardLabelAsSynced(operation.entityId, labelId)
         }
     }
 
-    /** Como [clearStacksEtagForCard], para una lista. */
+    /** Like [clearStacksEtagForCard], for a list. */
     private suspend fun clearStacksEtagForStack(stackId: Int) {
         try {
             stackRepository.clearStacksCache(cardRepository.getBoardIdForStack(stackId))
         } catch (_: Exception) {
-            // La lista puede no existir ya; el refresco completo la quitará.
+            // The list may no longer exist; the full refresh will remove it.
         }
     }
 
@@ -233,10 +233,10 @@ class SyncPendingOperationsUseCase(
      */
     @Suppress("UNCHECKED_CAST")
     fun observePendingSyncCountForBoard(boardId: Int, stackIds: Set<Int>): Flow<Int> {
-        // Autopass 2026-10-07: sólo se contaban listas y tarjetas. Una asignación, una etiqueta o un
-        // comentario hechos sin red —o el propio tablero renombrado— dejaban el tablero sin botón de
-        // sincronizar mientras la lista de tableros decía «1».
-        val otras = combine(
+        // Only lists and cards used to be counted. An assignment, a label or a comment made offline
+        // (or the board itself renamed) left the board without a sync button while the board list
+        // said "1".
+        val otherPending = combine(
             listOf(
                 cardRepository.observeAllCards(),
                 cardRepository.observePendingAssignUsers(),
@@ -255,23 +255,23 @@ class SyncPendingOperationsUseCase(
         ) { v: Array<List<*>> ->
             val cardIds = v[0].filterIsInstance<com.desarrollodroide.nextcloudapps.model.deck.Card>()
                 .filter { it.stackId in stackIds }.map { it.id }.toSet()
-            val asignaciones = (v[1] + v[2]).filterIsInstance<com.desarrollodroide.nextcloudapps.model.deck.AssignedUser>()
+            val assignments = (v[1] + v[2]).filterIsInstance<com.desarrollodroide.nextcloudapps.model.deck.AssignedUser>()
                 .count { it.cardId in cardIds }
-            val etiquetasDeTarjeta = (v[3] + v[4]).filterIsInstance<com.desarrollodroide.nextcloudapps.model.deck.PendingCardLabel>()
+            val cardLabels = (v[3] + v[4]).filterIsInstance<com.desarrollodroide.nextcloudapps.model.deck.PendingCardLabel>()
                 .count { it.cardId in cardIds }
-            val comentarios = (v[5] + v[6] + v[7]).filterIsInstance<com.desarrollodroide.nextcloudapps.model.deck.Comment>()
+            val comments = (v[5] + v[6] + v[7]).filterIsInstance<com.desarrollodroide.nextcloudapps.model.deck.Comment>()
                 .count { it.objectId in cardIds }
-            val tablero = (v[8] + v[9]).filterIsInstance<com.desarrollodroide.nextcloudapps.model.deck.Board>()
+            val boardPending = (v[8] + v[9]).filterIsInstance<com.desarrollodroide.nextcloudapps.model.deck.Board>()
                 .count { it.id == boardId }
-            val etiquetas = (v[10] + v[11] + v[12]).filterIsInstance<com.desarrollodroide.nextcloudapps.model.deck.Label>()
+            val labels = (v[10] + v[11] + v[12]).filterIsInstance<com.desarrollodroide.nextcloudapps.model.deck.Label>()
                 .count { it.boardId == boardId }
-            asignaciones + etiquetasDeTarjeta + comentarios + tablero + etiquetas
+            assignments + cardLabels + comments + boardPending + labels
         }
-        return combine(otras, listasYTarjetas(boardId, stackIds)) { a, b -> a + b }
+        return combine(otherPending, listsAndCards(boardId, stackIds)) { a, b -> a + b }
     }
 
     @Suppress("UNCHECKED_CAST")
-    private fun listasYTarjetas(boardId: Int, stackIds: Set<Int>): Flow<Int> {
+    private fun listsAndCards(boardId: Int, stackIds: Set<Int>): Flow<Int> {
         return combine(
             stackRepository.observePendingCreateStacks(boardId),
             stackRepository.observePendingUpdateStacks(boardId),

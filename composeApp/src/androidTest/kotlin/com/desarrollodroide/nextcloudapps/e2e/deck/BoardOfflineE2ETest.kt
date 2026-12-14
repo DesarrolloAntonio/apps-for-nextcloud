@@ -263,9 +263,9 @@ class BoardOfflineE2ETest : BaseE2ETest() {
      * Scrolls down if the section is not immediately visible.
      */
     private fun expandArchivedSection(): Boolean {
-        // Dos scrolls a mano no bastan: la sección *Archived* vive al FINAL de la lista de
-        // tableros y la cuenta de pruebas acumula unos cuantos. `findScrolling` baja hasta
-        // encontrarla (o hasta agotar la lista) en vez de rendirse a la segunda.
+        // Two manual scrolls are not enough: the *Archived* section sits at the END of the board
+        // list and the test account accumulates quite a few boards. `findScrolling` scrolls until
+        // it finds the section (or the list runs out) instead of giving up after the second try.
         val archivedSection = findScrolling(By.textContains("Archived")) ?: return false
         archivedSection.click()
         waitFor(1500)

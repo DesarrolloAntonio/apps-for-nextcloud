@@ -233,9 +233,9 @@ class BoardsListViewModel(
      * Select a board (used by BoardDetailsScreen)
      * Room first, then fetch from server, save to Room, and read from Room again.
      *
-     * Leer Room ANTES de ir a la red: sin conexión la petición tarda ~9 s en darse por fallida, y
-     * mientras tanto el detalle decía «No labels yet» en un tablero que tenía sus etiquetas en
-     * local (medido en el simulador iOS con `--simulate-offline`, 2026-09-11).
+     * Read Room BEFORE going to the network: offline, the request takes ~9 s to fail, and
+     * meanwhile the detail screen would say "No labels yet" for a board that has its labels
+     * locally.
      */
     fun selectBoard(boardId: Int) {
         selectBoardJob?.cancel()
@@ -474,15 +474,14 @@ class BoardsListViewModel(
 
                     syncPendingOperationsUseCase.syncPendingOperations(account)
                         .onSuccess { syncedCount ->
-                            // DATA-2: el drenaje captura la excepción de cada sub-operación con
-                            // un logger.e y sigue, así que syncPendingOperations devuelve
-                            // Result.success aunque hayan fallado TODAS. El contador `synced` se
-                            // queda a 0 y nadie se entera: el usuario cierra el diálogo creyendo
-                            // que ha sincronizado. Pasó de verdad el 2026-07-16, con el NAS
-                            // devolviendo 429 a las 12 operaciones encoladas.
+                            // The drain catches the exception of each sub-operation, logs it and
+                            // carries on, so syncPendingOperations returns Result.success even if
+                            // ALL of them failed. The `synced` counter stays at 0 and nobody
+                            // notices: the user closes the dialog believing everything was synced
+                            // (for example when the server answers 429 to every queued operation).
                             //
-                            // Se comprueba lo único que no miente: cuántas quedan pendientes
-                            // después. Es el mismo criterio que ya usa Bookmarks.
+                            // So check the only thing that does not lie: how many operations are
+                            // still pending. Bookmarks uses the same criterion.
                             val leftover = syncPendingOperationsUseCase.getPendingSyncCount()
                             if (leftover > 0) {
                                 _error.value =
@@ -659,10 +658,10 @@ class BoardsListViewModel(
                             selectBoard(boardId)
                         }
                         .onFailure { error ->
-                            // QA-A5-06: transferir la propiedad es **irreversible** y su fallo iba
-                            // a `_error`, que esta pantalla no pinta: la hoja se cerraba como si
-                            // hubiera funcionado y el tablero seguía siendo tuyo. Los demás errores
-                            // de acción de esta pantalla van a `actionError`, que sí sale.
+                            // Transferring ownership is **irreversible** and its failure used to go
+                            // to `_error`, which this screen does not show: the sheet closed as if
+                            // it had worked and the board was still yours. The other action errors
+                            // of this screen go to `actionError`, which is shown.
                             _actionError.value = "Failed to transfer ownership: ${error.message}"
                         }
                 }

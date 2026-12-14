@@ -105,7 +105,7 @@ fun EmptyNotesContent(
     }
 }
 
-// Las cuatro razones. En la app harían falta cuatro servidores distintos para verlas todas.
+// The four reasons. In the app you would need four different servers to see them all.
 
 @Preview
 @Composable
@@ -127,10 +127,10 @@ fun EmptyNotesContentNoSearchResultsPreview() {
 @Composable
 fun EmptyNotesContentNoCategoryNotesPreview() {
     MaterialTheme {
-        // Nombre largo a posta: es el que desborda antes.
+        // Long name on purpose: it is the one that overflows first.
         EmptyNotesContent(
             reason = EmptyNotesReason.NO_CATEGORY_NOTES,
-            categoryName = "Proyectos / Nextcloud / Migración",
+            categoryName = "Projects / Nextcloud / Migration",
             onCreateNote = {}
         )
     }

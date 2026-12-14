@@ -113,7 +113,7 @@ fun Stack.toEntity(boardId: Int): StackEntity = StackEntity(
 )
 
 fun StackWithCards.toDomain(): Stack = stack.toDomain().copy(
-    cards = cards.map { it.toDomain() }.sortedWith(cardBoardOrder) // F26: temporales al final
+    cards = cards.map { it.toDomain() }.sortedWith(cardBoardOrder) // temporary cards last
 )
 
 // Card Mappers

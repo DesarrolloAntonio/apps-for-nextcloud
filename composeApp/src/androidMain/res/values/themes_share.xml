@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!--
-        Las hojas de compartir: ventana transparente encima de la app de la que vienes.
+        The share sheets: a transparent window on top of the app you come from.
 
-        No vale `Theme.Translucent.NoTitleBar`: hereda del `Theme` antiguo, que no pinta las barras
-        del sistema (`windowDrawsSystemBarBackgrounds` a false), así que el sistema ponía las suyas en
-        NEGRO encima de la app de debajo (Pixel 6a, 2026-09-29). Se parte de Material y se hace
-        transparente a mano.
+        `Theme.Translucent.NoTitleBar` does not work: it inherits from the old `Theme`, which does
+        not draw the system bars (`windowDrawsSystemBarBackgrounds` is false), so the system drew
+        its own in BLACK over the app underneath. We start from Material and make it transparent by
+        hand.
     -->
     <style name="Theme.NextcloudApps.Share" parent="@android:style/Theme.Material.Light.NoActionBar">
         <item name="android:windowIsTranslucent">true</item>

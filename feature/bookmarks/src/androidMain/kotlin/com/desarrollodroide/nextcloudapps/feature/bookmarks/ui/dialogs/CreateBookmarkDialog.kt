@@ -15,7 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.desarrollodroide.nextcloudapps.model.bookmarks.Folder as BookmarkFolder
-import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.components.EtiquetaChip
+import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.components.TagChip
 import com.desarrollodroide.nextcloudapps.feature.ui.components.exposeTestTags
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -25,7 +25,7 @@ fun CreateBookmarkDialog(
     initialFolderId: Int? = null,
     /** Logged-in username — folders owned by someone else (shared WITH me) aren't valid create destinations. */
     currentUserId: String? = null,
-    /** Carpetas ajenas con permiso de escritura: también valen como destino. */
+    /** Folders owned by others with write permission: they are valid destinations too. */
     writableSharedFolders: Set<Int> = emptySet(),
     onDismiss: () -> Unit,
     onCreate: (url: String, title: String, description: String, tags: List<String>, folderId: Int?) -> Unit
@@ -39,22 +39,22 @@ fun CreateBookmarkDialog(
     var selectedFolderId by rememberSaveable { mutableStateOf(initialFolderId) }
     var folderMenuExpanded by rememberSaveable { mutableStateOf(false) }
 
-    // QA-A3-05: `folders` es un ÁRBOL —cada carpeta lleva sus `children`—, así que listar sólo el
-    // primer nivel dejaba las subcarpetas fuera del desplegable. Y peor: al crear desde dentro de
-    // una subcarpeta, `initialFolderId` no se encontraba en esa lista y el campo decía
-    // «No folder (root)» mientras el marcador se creaba **dentro** de la subcarpeta.
-    val carpetasEnLista = remember(folders, currentUserId, writableSharedFolders) {
-        aplanarCarpetas(folders, currentUserId, writableSharedFolders)
+    // `folders` is a TREE (each folder has its `children`), so listing only the first level left
+    // subfolders out of the dropdown. Worse: when creating from inside a subfolder, `initialFolderId`
+    // was not found in that list and the field said "No folder (root)" while the bookmark was
+    // created **inside** the subfolder.
+    val foldersInList = remember(folders, currentUserId, writableSharedFolders) {
+        flattenFolders(folders, currentUserId, writableSharedFolders)
     }
     
     AlertDialog(
-        // Un `Dialog` abre su propia raíz de composición, así que el
-        // `testTagsAsResourceId` de MainActivity no llega: sin esto los testTag de
-        // dentro son invisibles para UiAutomator aunque se vean en pantalla.
-        // `imePadding`: con el teclado abierto los botones Add/Cancel se quedaban DEBAJO del
-        // teclado y el diálogo sólo scrolleaba hasta «Save to», así que en un teléfono de 411 dp
-        // no había forma de terminar de crear el marcador: Enter no cierra el teclado y el atrás
-        // cierra el diálogo entero, perdiendo lo escrito (medido el 2026-09-02).
+        // A `Dialog` opens its own composition root, so MainActivity's `testTagsAsResourceId`
+        // does not reach it: without this, the test tags inside are invisible to UiAutomator even
+        // though they are on screen.
+        // `imePadding`: with the keyboard open the Add/Cancel buttons ended up BEHIND the keyboard and the
+        // dialog only scrolled as far as "Save to". On a 411 dp phone there was no way to finish creating
+        // the bookmark: Enter does not close the keyboard and Back closes the whole dialog, losing what
+        // was typed.
         modifier = Modifier
             .exposeTestTags()
             .imePadding(),
@@ -71,8 +71,8 @@ fun CreateBookmarkDialog(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    // Tope de alto: sin él la columna crece y empuja los botones fuera de la
-                    // pantalla en cuanto sube el teclado.
+                    // Height cap: without it the column grows and pushes the buttons off screen as soon as the
+                    // keyboard appears.
                     .heightIn(max = 320.dp)
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
@@ -132,7 +132,7 @@ fun CreateBookmarkDialog(
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         tagsText.split(",").map { it.trim() }.filter { it.isNotEmpty() }.forEach { tag ->
-                            EtiquetaChip(tag)
+                            TagChip(tag)
                         }
                     }
                 }
@@ -143,8 +143,8 @@ fun CreateBookmarkDialog(
                     onExpandedChange = { folderMenuExpanded = it }
                 ) {
                     OutlinedTextField(
-                        value = carpetasEnLista.firstOrNull { it.carpeta.id == selectedFolderId }
-                            ?.carpeta?.title ?: "No folder (root)",
+                        value = foldersInList.firstOrNull { it.folder.id == selectedFolderId }
+                            ?.folder?.title ?: "No folder (root)",
                         onValueChange = {},
                         readOnly = true,
                         label = { Text("Save to") },
@@ -174,14 +174,14 @@ fun CreateBookmarkDialog(
                                 folderMenuExpanded = false
                             }
                         )
-                        carpetasEnLista.forEach { (folder, profundidad) ->
+                        foldersInList.forEach { (folder, depth) ->
                             DropdownMenuItem(
                                 text = { Text(folder.title) },
                                 leadingIcon = {
                                     Icon(
                                         Icons.Default.Folder,
                                         contentDescription = null,
-                                        modifier = Modifier.padding(start = (profundidad * 12).dp)
+                                        modifier = Modifier.padding(start = (depth * 12).dp)
                                     )
                                 },
                                 onClick = {
@@ -197,12 +197,11 @@ fun CreateBookmarkDialog(
         confirmButton = {
             TextButton(
                 onClick = {
-                    // QA17-05-03: el mismo criterio que al editar. El validador propio de aquí
-                    // aceptaba cualquier cosa con un punto: «qa example dos» salía como «https://qa
-                    // example dos», la app decía «Bookmark created» y el servidor lo rechazaba
-                    // («Invalid URL»), así que se quedaba pendiente para siempre. También
-                    // estropeaba otros esquemas («ftp://h.x» → «https://ftp://h.x»).
-                    val normalized = normalizarUrl(url)
+                    // Same criterion as when editing. The local validator here accepted anything with a
+                    // dot: "qa example two" came out as "https://qa example two", the app said "Bookmark
+                    // created" and the server rejected it ("Invalid URL"), so it stayed pending forever.
+                    // It also broke other schemes ("ftp://h.x" became "https://ftp://h.x").
+                    val normalized = normalizeUrl(url)
                     if (normalized == null) {
                         urlError = true
                     } else {
@@ -229,28 +228,28 @@ fun CreateBookmarkDialog(
 }
 
 
-/** Una carpeta del desplegable «Save to» con su profundidad en el árbol. */
-internal data class CarpetaEnLista(val carpeta: BookmarkFolder, val profundidad: Int)
+/** A folder in the "Save to" dropdown with its depth in the tree. */
+internal data class FolderInList(val folder: BookmarkFolder, val depth: Int)
 
 /**
- * Aplana el árbol de carpetas para el desplegable, saltándose las **ajenas sin permiso de
- * escritura** (en las compartidas con `canWrite` el servidor sí deja crear, y la web las ofrece).
+ * Flattens the folder tree for the dropdown, skipping folders **owned by others without write
+ * permission** (in the ones shared with `canWrite` the server does allow creating, and the web offers them).
  *
- * Una subcarpeta de una carpeta ajena sin permiso tampoco se ofrece: si el padre no vale, lo de
- * dentro tampoco.
+ * A subfolder of a folder owned by others without permission is not offered either: if the parent
+ * is not valid, neither is what is inside it.
  */
-internal fun aplanarCarpetas(
+internal fun flattenFolders(
     folders: List<BookmarkFolder>,
     currentUserId: String?,
     writableSharedFolders: Set<Int>,
-    profundidad: Int = 0
-): List<CarpetaEnLista> = folders.flatMap { folder ->
+    depth: Int = 0
+): List<FolderInList> = folders.flatMap { folder ->
     val propia = folder.userId == null || folder.userId == currentUserId ||
         folder.id in writableSharedFolders
     if (!propia) {
         emptyList()
     } else {
-        listOf(CarpetaEnLista(folder, profundidad)) +
-            aplanarCarpetas(folder.children.orEmpty(), currentUserId, writableSharedFolders, profundidad + 1)
+        listOf(FolderInList(folder, depth)) +
+            flattenFolders(folder.children.orEmpty(), currentUserId, writableSharedFolders, depth + 1)
     }
 }

@@ -56,80 +56,79 @@ class DeckSyncManagerCardsTest {
         )
     }
     
-    // ── DATA-20: adopción de gemelos ──
+    // ── Twin adoption ──
 
-    // ── QA17-07b-09: lo que el POST no lleva ──
+    // ── What the POST does not carry ──
 
     @Test
-    fun `una tarjeta creada y marcada hecha sin red sube hecha`() = runTest {
-        // Medido en el device el 2026-09-21: creada sin red, marcada hecha sin red; al drenar, la
-        // tarjeta llegaba al servidor SIN hecha. El POST de Deck sólo lleva título, tipo,
-        // descripción, orden y vencimiento: lo demás se tiene que mandar con un PUT detrás.
+    fun `a card created and marked done offline uploads as done`() = runTest {
+        // Created offline, marked done offline; on drain, the card reached the server WITHOUT done. The
+        // Deck POST only carries title, type, description, order and due date: the rest has to be sent
+        // with a PUT behind it. (Seen on a device.)
         fakeCardRepository.boardIdByStackId[1] = 1
         fakeCardRepository.pendingCreateCards.add(
-            createTestCard(id = -9, stackId = 1, title = "Nueva", done = "2026-09-21T10:00:00+00:00")
+            createTestCard(id = -9, stackId = 1, title = "New", done = "2026-09-21T10:00:00+00:00")
         )
 
         syncManager.syncPendingOperations(account = testAccount, serverBoards = mutableListOf(createTestBoard(id = 1)))
 
-        val creada = fakeCardDeckApi.createdCards.single()
-        val put = fakeCardDeckApi.putEnviados.singleOrNull { it.id == creada.id }
-        assertNotNull(put, "lo que el POST no lleva tiene que ir en un PUT detrás")
+        val created = fakeCardDeckApi.createdCards.single()
+        val put = fakeCardDeckApi.sentPuts.singleOrNull { it.id == created.id }
+        assertNotNull(put, "what the POST does not carry has to go in a PUT behind it")
         assertEquals("2026-09-21T10:00:00+00:00", put.done)
     }
 
     @Test
-    fun `una tarjeta creada sin red sin nada mas no hace un PUT de sobra`() = runTest {
-        // La pareja: sin nada que el POST no lleve, basta con el POST.
+    fun `a card created offline with nothing else does not make a needless PUT`() = runTest {
+        // The pair: with nothing that the POST does not carry, the POST is enough.
         fakeCardRepository.boardIdByStackId[1] = 1
-        fakeCardRepository.pendingCreateCards.add(createTestCard(id = -9, stackId = 1, title = "Nueva"))
+        fakeCardRepository.pendingCreateCards.add(createTestCard(id = -9, stackId = 1, title = "New"))
 
         syncManager.syncPendingOperations(account = testAccount, serverBoards = mutableListOf(createTestBoard(id = 1)))
 
         assertEquals(1, fakeCardDeckApi.createdCards.size)
-        assertTrue(fakeCardDeckApi.putEnviados.isEmpty(), "no hay nada más que mandar")
+        assertTrue(fakeCardDeckApi.sentPuts.isEmpty(), "there is nothing else to send")
     }
 
-    // ── QA17-07-01: drenar una edición offline no puede pisar lo que cambió el servidor ──
+    // ── Draining an offline edit cannot overwrite what the server changed ──
 
     @Test
-    fun `drenar una edicion offline conserva lo que el servidor cambio mientras tanto`() = runTest {
-        // Medido el 2026-09-20: sin red se cambió el TÍTULO de una tarjeta; mientras, desde la web se
-        // cambió su DESCRIPCIÓN. Al volver la red, el drenaje subía la tarjeta local entera y la
-        // descripción de la web se perdía sin aviso. Es el mismo agujero que QA17-03-01 (P0), pero
-        // por la cola.
+    fun `draining an offline edit keeps what the server changed in the meantime`() = runTest {
+        // Offline the TITLE of a card was changed; meanwhile, its DESCRIPTION was changed from the web.
+        // When the network came back, the drain uploaded the whole local card and the web description
+        // was lost without warning. It is the same hole as the online path, but through the queue.
         fakeCardRepository.boardIdByStackId[1] = 1
         fakeCardRepository.pendingUpdateCards.add(
-            createTestCard(id = 500, stackId = 1, title = "QA_Card1_off", description = "descripción vieja")
+            createTestCard(id = 500, stackId = 1, title = "QA_Card1_off", description = "old description")
         )
         fakeCardRepository.pendingFieldsByCard[500] = setOf("title")
-        fakeCardDeckApi.serverCardById[500] = serverCardDto(500, 1, "QA_Card1", "descripción de la web")
+        fakeCardDeckApi.serverCardById[500] = serverCardDto(500, 1, "QA_Card1", "description from the web")
 
         syncManager.syncPendingOperations(account = testAccount, serverBoards = mutableListOf(createTestBoard(id = 1)))
 
-        val enviada = fakeCardDeckApi.putEnviados.single { it.id == 500 }
-        assertEquals("QA_Card1_off", enviada.title, "el título editado sin red sí tiene que subir")
-        assertEquals("descripción de la web", enviada.description, "lo que no se tocó es del servidor")
+        val sent = fakeCardDeckApi.sentPuts.single { it.id == 500 }
+        assertEquals("QA_Card1_off", sent.title, "the title edited offline does have to upload")
+        assertEquals("description from the web", sent.description, "what was not touched belongs to the server")
     }
 
     @Test
-    fun `sin saber que campos se tocaron - se sube la tarjeta local`() = runTest {
-        // La pareja: las filas encoladas por una versión anterior no traen esa información, y quedarse
-        // sin subir nada sería peor que subir lo que hay.
+    fun `without knowing which fields were touched - the local card is uploaded`() = runTest {
+        // The pair: rows queued by an earlier version carry no such information, and uploading nothing
+        // would be worse than uploading what is there.
         fakeCardRepository.boardIdByStackId[1] = 1
         fakeCardRepository.pendingUpdateCards.add(
             createTestCard(id = 501, stackId = 1, title = "local", description = "local")
         )
-        fakeCardDeckApi.serverCardById[501] = serverCardDto(501, 1, "servidor", "servidor")
+        fakeCardDeckApi.serverCardById[501] = serverCardDto(501, 1, "server", "server")
 
         syncManager.syncPendingOperations(account = testAccount, serverBoards = mutableListOf(createTestBoard(id = 1)))
 
-        val enviada = fakeCardDeckApi.putEnviados.single { it.id == 501 }
-        assertEquals("local", enviada.title)
-        assertEquals("local", enviada.description)
+        val sent = fakeCardDeckApi.sentPuts.single { it.id == 501 }
+        assertEquals("local", sent.title)
+        assertEquals("local", sent.description)
     }
 
-    /** Una tarjeta tal y como la devuelve el servidor dentro de su columna. */
+    /** A card as the server returns it inside its column. */
     private fun serverCardDto(id: Int, stackId: Int, title: String, description: String) = CardDTO(
         id = id,
         title = title,
@@ -163,14 +162,14 @@ class DeckSyncManagerCardsTest {
     )
 
     @Test
-    fun `DATA-20 si el servidor ya tiene la tarjeta no se crea otra`() = runTest {
-        // El POST llegó y la respuesta se perdió: la fila sigue PENDING_CREATE y el siguiente
-        // drenaje la duplicaría.
+    fun `if the server already has the card another one is not created`() = runTest {
+        // The POST arrived and the response was lost: the row is still PENDING_CREATE and the next drain
+        // would duplicate it.
         fakeCardRepository.pendingCreateCards.add(
-            createTestCard(id = -1, stackId = 1, title = "Comprar pan", description = "con semillas")
+            createTestCard(id = -1, stackId = 1, title = "Buy bread", description = "with seeds")
         )
         fakeCardDeckApi.serverStacksByBoard[1] = listOf(
-            serverStackDto(1, 1, listOf(serverCardDto(900, 1, "Comprar pan", "con semillas")))
+            serverStackDto(1, 1, listOf(serverCardDto(900, 1, "Buy bread", "with seeds")))
         )
 
         val result = syncManager.syncPendingOperations(
@@ -179,21 +178,21 @@ class DeckSyncManagerCardsTest {
         )
 
         assertTrue(result.isSuccess)
-        assertTrue(fakeCardDeckApi.createdCards.isEmpty(), "reintentar el POST deja la tarjeta DOS veces")
+        assertTrue(fakeCardDeckApi.createdCards.isEmpty(), "retrying the POST leaves the card TWICE")
         assertEquals(expected = 1, actual = fakeCardRepository.replacedCards.size)
         assertEquals(expected = 900, actual = fakeCardRepository.replacedCards[0].second.id)
     }
 
     @Test
-    fun `DATA-20 no se adopta una tarjeta que ya existe en el movil`() = runTest {
-        // La pareja negativa: dos tarjetas pueden llamarse igual sin ser la misma.
-        val yaLocal = createTestCard(id = 900, stackId = 1, title = "Comprar pan", description = "con semillas")
-        fakeCardRepository.allLocalCards.add(yaLocal)
+    fun `a card that already exists on the phone is not adopted`() = runTest {
+        // The negative pair: two cards can have the same name without being the same one.
+        val alreadyLocal = createTestCard(id = 900, stackId = 1, title = "Buy bread", description = "with seeds")
+        fakeCardRepository.allLocalCards.add(alreadyLocal)
         fakeCardRepository.pendingCreateCards.add(
-            createTestCard(id = -1, stackId = 1, title = "Comprar pan", description = "con semillas")
+            createTestCard(id = -1, stackId = 1, title = "Buy bread", description = "with seeds")
         )
         fakeCardDeckApi.serverStacksByBoard[1] = listOf(
-            serverStackDto(1, 1, listOf(serverCardDto(900, 1, "Comprar pan", "con semillas")))
+            serverStackDto(1, 1, listOf(serverCardDto(900, 1, "Buy bread", "with seeds")))
         )
 
         syncManager.syncPendingOperations(
@@ -204,15 +203,15 @@ class DeckSyncManagerCardsTest {
         assertEquals(
             expected = 1,
             actual = fakeCardDeckApi.createdCards.size,
-            "esta tarjeta es nueva de verdad: hay que crearla"
+            "this card is really new: it has to be created"
         )
     }
 
     @Test
-    fun `DATA-20 si no se puede leer el tablero se crea igual`() = runTest {
-        // Sin sembrar serverStacksByBoard el fake lanza: la comprobación anti-duplicado no puede
-        // convertirse en un motivo para NO subir lo que el usuario escribió.
-        fakeCardRepository.pendingCreateCards.add(createTestCard(id = -1, stackId = 1, title = "Sin red"))
+    fun `if the board cannot be read the card is created anyway`() = runTest {
+        // Without seeding serverStacksByBoard the fake throws: the anti-duplicate check cannot become a
+        // reason NOT to upload what the user wrote.
+        fakeCardRepository.pendingCreateCards.add(createTestCard(id = -1, stackId = 1, title = "Offline"))
 
         val result = syncManager.syncPendingOperations(
             account = testAccount,
@@ -224,7 +223,7 @@ class DeckSyncManagerCardsTest {
     }
 
     @Test
-    fun `DATA-20 el tablero se consulta una sola vez aunque haya varias tarjetas`() = runTest {
+    fun `the board is queried only once even with several cards`() = runTest {
         repeat(3) { i ->
             fakeCardRepository.pendingCreateCards.add(createTestCard(id = -(i + 1), stackId = 1, title = "Card $i"))
         }
@@ -235,7 +234,7 @@ class DeckSyncManagerCardsTest {
             serverBoards = mutableListOf(createTestBoard(id = 1))
         )
 
-        assertEquals(expected = 1, actual = fakeCardDeckApi.getStacksCalls, "una petición por tablero, no por tarjeta")
+        assertEquals(expected = 1, actual = fakeCardDeckApi.getStacksCalls, "one request per board, not per card")
         assertEquals(expected = 3, actual = fakeCardDeckApi.createdCards.size)
     }
 
@@ -577,7 +576,7 @@ class FakeCardDeckApi : DeckApi {
             overdue = 0,
             etag = "etag"
         )
-        putEnviados += updatedCard
+        sentPuts += updatedCard
         updatedCards.add(cardId to updatedCard)
         return updatedCard
     }
@@ -595,16 +594,16 @@ class FakeCardDeckApi : DeckApi {
     override suspend fun addAcl(boardId: Int, type: Int, participant: String, permissionEdit: Boolean, permissionShare: Boolean, permissionManage: Boolean): AclRuleDTO = throw NotImplementedError()
     override suspend fun updateAcl(boardId: Int, aclId: Int, permissionEdit: Boolean?, permissionShare: Boolean?, permissionManage: Boolean?): AclRuleDTO = throw NotImplementedError()
     override suspend fun deleteAcl(boardId: Int, aclId: Int) = throw NotImplementedError()
-    /** Lo que el servidor dice tener en cada tablero; sin sembrar, se comporta como si fallara. */
+    /** What the server says it has on each board; without seeding, it behaves as if it failed. */
     val serverStacksByBoard = mutableMapOf<Int, List<StackDTO>>()
     var getStacksCalls = 0
     override suspend fun getStacks(boardId: Int, modifiedSince: String?, ifNoneMatch: String?): StacksResponse {
         getStacksCalls++
-        // Sin sembrar = el servidor no contesta. Un `NotImplementedError` NO valdría: es un Error,
-        // no una Exception, y se colaría por los `catch (e: Exception)` del código de producción,
-        // que es exactamente lo que este fake tiene que ejercitar.
+        // Not seeded = the server does not answer. A `NotImplementedError` would NOT do: it is an Error,
+        // not an Exception, and it would slip through the `catch (e: Exception)` of the production code,
+        // which is exactly what this fake has to exercise.
         val stacks = serverStacksByBoard[boardId]
-            ?: throw Exception("El servidor no responde (tablero $boardId sin sembrar en el fake)")
+            ?: throw Exception("The server does not respond (board $boardId not seeded in the fake)")
         return StacksResponse(stacks = stacks, etag = null)
     }
     override suspend fun getArchivedStacks(boardId: Int): List<StackDTO> = throw NotImplementedError()
@@ -612,10 +611,10 @@ class FakeCardDeckApi : DeckApi {
     override suspend fun createStack(boardId: Int, title: String, order: Int?): StackDTO = throw NotImplementedError()
     override suspend fun updateStack(boardId: Int, stackId: Int, title: String?, order: Int?): StackDTO = throw NotImplementedError()
     override suspend fun deleteStack(boardId: Int, stackId: Int) = throw NotImplementedError()
-    /** La tarjeta tal y como está HOY en el servidor, para el merge del drenaje. */
+    /** The card as it is TODAY on the server, for the drain merge. */
     var serverCardById = mutableMapOf<Int, CardDTO>()
-    /** Lo que llegó en cada PUT, entero: es lo que mira el merge del drenaje. */
-    val putEnviados = mutableListOf<CardDTO>()
+    /** What arrived in each PUT, whole: it is what the drain merge looks at. */
+    val sentPuts = mutableListOf<CardDTO>()
 
     override suspend fun getCard(boardId: Int, stackId: Int, cardId: Int, ifNoneMatch: String?): CardDTO =
         serverCardById[cardId] ?: throw NotImplementedError()

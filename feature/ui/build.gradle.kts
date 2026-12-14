@@ -15,24 +15,23 @@ kotlin {
             implementation(libs.coil.network.ktor)
         }
         androidMain.dependencies {
-            // Haze SÍ es KMP (publica iosArm64/iosSimulatorArm64/iosX64, macOS, JVM, wasm) y
-            // `BackdropBlur.kt` no tiene una línea de Android. Aun así se queda AQUÍ, y no por
-            // inercia: **iOS no pinta Compose**. Su UI es SwiftUI nativa de arriba abajo
-            // (`NextcloudAppsApp` monta `RootView()`, nunca `ComposeUIViewController`), así que
-            // subirlo a commonMain sólo conseguiría que el link de Kotlin/Native resuelva y compile
-            // una librería de desenfoque que ningún pixel de iOS va a usar.
+            // Haze IS KMP (it publishes iosArm64/iosSimulatorArm64/iosX64, macOS, JVM, wasm) and
+            // `BackdropBlur.kt` has not a single line of Android. It still stays HERE, and not out
+            // of inertia: **iOS does not draw Compose**. Its UI is native SwiftUI from top to
+            // bottom (`NextcloudAppsApp` mounts `RootView()`, never `ComposeUIViewController`), so
+            // moving it to commonMain would only make the Kotlin/Native link resolve and compile a
+            // blur library that no pixel on iOS will use.
             //
-            // La regla es «¿la usa iOS?», NO «¿la soporta iOS?». Se comprobó al revés una vez
-            // (2026-08-31) y la respuesta correcta seguía siendo androidMain.
+            // The rule is "does iOS use it?", NOT "does iOS support it?".
             api(libs.haze)
             api(libs.haze.materials)
-            // ShortcutManagerCompat: los atajos de Direct Share de las hojas de compartir.
+            // ShortcutManagerCompat: the Direct Share shortcuts of the share sheets.
             implementation(libs.androidx.core.ktx)
-            // TaskListMarkdown (casillas de tarea que se marcan): lo usan Deck y Notes.
+            // TaskListMarkdown (task checkboxes that can be ticked): used by Deck and Notes.
             implementation(libs.multiplatform.markdown.renderer.m3)
         }
-        // El reparto de lo compartido desde otra app (`SharedText`) vive en androidMain: su test
-        // no cabe en commonTest.
+        // The splitting of text shared from another app (`SharedText`) lives in androidMain: its
+        // test does not fit in commonTest.
         androidUnitTest.dependencies {
             implementation(libs.kotlin.test)
         }

@@ -47,18 +47,16 @@ import com.desarrollodroide.nextcloudapps.feature.ui.components.asShape
 import com.desarrollodroide.nextcloudapps.model.deck.Card
 
 /**
- * Cabecera del detalle de una tarjeta, del lienzo de Claude Design (*04 — Card*).
+ * The header of a card's detail screen.
  *
- * Sustituye a un `TopAppBar` que metía el título en una sola línea y lo cortaba a media palabra.
- * Aquí el título es lo que manda: ocupa varias líneas si hace falta, y debajo van sus etiquetas,
- * que antes había que ir a buscar dentro de la pestaña.
+ * It replaces a `TopAppBar` that put the title on one line and cut it mid-word. Here the title
+ * comes first: it takes several lines if needed, and below it go the labels, which used to be
+ * found only inside the tab.
  *
- * **El fondo lo tiñe [Card.color]**, el color que el usuario le pone a la tarjeta y que ya
- * colorea su fila en el tablero: la cabecera *es* la tarjeta, así que lleva su color. Va mezclado
- * sobre `surfaceContainer` y no a pelo, porque el hex puede ser cualquiera y a plena saturación
- * se comería el texto. Sin color, se queda en `surfaceContainer` a secas.
+ * The header is neutral; [Card.color], the colour the user gives the card (it also colours its
+ * row on the board), is shown as a small accent shape next to the title.
  *
- * El título sigue siendo editable en el sitio, como antes: es un `BasicTextField`, no un `Text`.
+ * The title is still editable in place: it is a `BasicTextField`, not a `Text`.
  */
 @Composable
 fun CardDetailHero(
@@ -68,31 +66,30 @@ fun CardDetailHero(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     /**
-     * «Tablero › Lista». Opcional porque el detalle no siempre tiene a mano esos títulos —
-     * `CardDetailsPaneContent` sólo recibe el `boardId`. Cuando falta, no se pinta la miga.
+     * "Board › List". Optional because the detail does not always have those titles at hand:
+     * `CardDetailsPaneContent` only receives the `boardId`. When missing, the breadcrumb is not drawn.
      */
     boardTitle: String? = null,
     stackTitle: String? = null,
     readOnly: Boolean = false,
     /**
-     * Hay una escritura en vuelo contra el servidor.
+     * A write to the server is in flight.
      *
-     * Toda modificación —una etiqueta, una fecha, el color— va al servidor y tarda lo que tarde la
-     * red. Hasta ahora la pantalla no decía nada mientras tanto: tocabas y no pasaba nada visible
-     * durante segundos, que es indistinguible de que se haya colgado.
+     * Every change (a label, a date, the colour) goes to the server and takes as long as the
+     * network takes. Without feedback, tapping did nothing visible for seconds, which is
+     * indistinguishable from a hang.
      */
     isSaving: Boolean = false,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     val focusManager = LocalFocusManager.current
-    // La cabecera va NEUTRA. El color de la tarjeta se enseña como acento —una forma pequeña
-    // junto al título—, no tiñendo la superficie entera.
+    // The header is NEUTRAL. The card colour is shown as an accent (a small shape next to the
+    // title), not by tinting the whole surface.
     //
-    // El lienzo la lavaba con `Card.color` al 22%. Sobre un área tan grande ese color, que el
-    // usuario eligió para una tarjeta pequeña, queda embarrado: no se lee como el color de la
-    // tarjeta ni como una superficie del tema, y encima cambia el contraste del texto según qué
-    // hex tocase. Es además lo que ya decidimos para el tablero: el color LLENA una forma, no
-    // tiñe un fondo.
+    // Washing the surface with `Card.color` at 22% looks muddy over such a large area: the colour,
+    // chosen for a small card, reads neither as the card colour nor as a theme surface, and the
+    // text contrast changes with whichever hex was picked. It also matches the board: the colour
+    // FILLS a shape, it does not tint a background.
     val background = MaterialTheme.colorScheme.surfaceContainer
     val accent = card.color
         ?.takeIf { it.isNotBlank() }
@@ -104,10 +101,9 @@ fun CardDetailHero(
             .fillMaxWidth()
             .clip(RoundedCornerShape(bottomStart = 40.dp, bottomEnd = 40.dp))
             .background(background)
-            // El inset va DENTRO del fondo, no fuera: así el color de la tarjeta llega hasta
-            // arriba del todo y la barra de estado queda sobre él. Fuera, quedaba una franja del
-            // fondo de la pantalla por encima. Y sin él, la flecha de volver se metía debajo del
-            // reloj — visto en el emulador.
+            // The inset goes INSIDE the background, not outside: this way the background reaches the very
+            // top and the status bar sits over it. Outside, a strip of the screen background showed above
+            // it. And without it, the back arrow ended up under the clock.
             .windowInsetsPadding(WindowInsets.statusBars)
             .padding(bottom = 22.dp),
     ) {
@@ -165,7 +161,7 @@ fun CardDetailHero(
 
             Row(verticalAlignment = Alignment.Top) {
                 if (accent != null) {
-                    // El acento, con la misma forma de trébol que lleva la tarjeta en el tablero.
+                    // The accent, with the same clover shape the card has on the board.
                     Box(
                         modifier = Modifier
                             .padding(top = 6.dp, end = 14.dp)
@@ -174,17 +170,16 @@ fun CardDetailHero(
                             .background(accent)
                     )
                 }
-            // Editable en el sitio, como en la barra que sustituye. A este tamaño el título
-            // cabe entero: era lo que se perdía al meterlo en una sola línea del `TopAppBar`.
+            // Editable in place, as in the bar it replaces. At this size the title fits whole, which was
+            // lost when it was squeezed into one line of the `TopAppBar`.
             BasicTextField(
                 value = title,
-                // F5 (QA 2026-11-13): el campo es multilínea para que un título largo se vea entero,
-                // pero un Intro no es parte del título: cierra la edición. Lo que traiga saltos
-                // (un pegado) se queda en una línea.
-                onValueChange = { nuevo ->
+                // The field is multi-line so a long title shows whole, but Enter is not part of the title:
+                // it ends editing. Anything with line breaks (a paste) is kept on one line.
+                onValueChange = { newValue ->
                     if (!readOnly) {
-                        if (nuevo.contains('\n') || nuevo.contains('\r')) focusManager.clearFocus()
-                        onTitleChange(nuevo.replace(Regex("[\\r\\n]+$"), "").replace(Regex("[\\r\\n]+"), " "))
+                        if (newValue.contains('\n') || newValue.contains('\r')) focusManager.clearFocus()
+                        onTitleChange(newValue.replace(Regex("[\\r\\n]+$"), "").replace(Regex("[\\r\\n]+"), " "))
                     }
                 },
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
@@ -206,8 +201,8 @@ fun CardDetailHero(
                     modifier = Modifier.padding(top = 14.dp),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    // Sólo las tres primeras: la cabecera no es el sitio para gestionarlas —eso
-                    // es la pestaña Details— sino para reconocer la tarjeta de un vistazo.
+                    // Only the first three: the header is not the place to manage them (that is the Details tab)
+                    // but to recognise the card at a glance.
                     labels.take(3).forEach { label ->
                         val chip = ColorUtils.parseColorString(label.color)
                         Text(
@@ -235,9 +230,9 @@ fun CardDetailHero(
         }
     }
 
-        // La barra va SUPERPUESTA al borde de abajo de la cabecera, no dentro del flujo: metida
-        // entre el título y las etiquetas empujaba todo hacia abajo al aparecer y lo devolvía al
-        // desaparecer, y un salto de layout cada vez que guardas es peor que no avisar.
+        // The bar is OVERLAID on the bottom edge of the header, not in the flow: placed between the
+        // title and the labels it pushed everything down when it appeared and back when it vanished,
+        // and a layout jump on every save is worse than no indicator.
         AnimatedVisibility(
             visible = isSaving,
             modifier = Modifier
@@ -256,6 +251,6 @@ fun CardDetailHero(
     }
 }
 
-/** Negro o blanco según la luminancia: el color de una etiqueta lo elige el usuario. */
+/** Black or white depending on luminance: the colour of a label is chosen by the user. */
 private fun contentColorOn(background: Color): Color =
     if (background.luminance() > 0.45f) Color(0xFF231917) else Color.White

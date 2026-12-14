@@ -26,7 +26,7 @@ interface AttachmentRepository {
         stackId: Int,
         cardId: Int,
         attachmentId: Int,
-        /** `deck_file` para los ficheros subidos; en v1.1 va en la propia ruta. */
+        /** `deck_file` for uploaded files; in v1.1 it goes in the path itself. */
         type: String = "deck_file"
     ): Result<Unit>
 }

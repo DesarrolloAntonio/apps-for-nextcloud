@@ -1,8 +1,8 @@
 import SwiftUI
 
-/// El estado de la hoja: qué se comparte, a dónde y cómo. Mismo comportamiento que las tres hojas de
-/// Android: el último destino usado viene marcado, «New» / «Add to» en Deck y Notes, y el título de
-/// la página si sólo llega una URL.
+/// The sheet's state: what is shared, where to and how. Same behaviour as the three Android sheets:
+/// the last destination used comes selected, "New" / "Add to" in Deck and Notes, and the page title
+/// if only a URL arrives.
 @MainActor
 final class ShareSheetModel: ObservableObject {
     let shared: SharedContent
@@ -28,7 +28,7 @@ final class ShareSheetModel: ObservableObject {
         self.destinations = destinations
         targets = ShareStore.Target.allCases.filter(ShareStore.isEnabled)
         let lastTarget = ShareStore.lastString("target").flatMap(ShareStore.Target.init(rawValue:))
-        // Sin URL no hay marcador posible: se abre en el siguiente destino activo.
+        // Without a URL there is no possible bookmark: it opens on the next active destination.
         let usable = targets.filter { $0 != .bookmarks || shared.url != nil }
         target = lastTarget.flatMap { usable.contains($0) ? $0 : nil } ?? usable.first ?? .notes
         title = shared.suggestedTitle
@@ -54,7 +54,7 @@ final class ShareSheetModel: ObservableObject {
         }
     }
 
-    // MARK: - Listas
+    // MARK: - Lists
 
     var board: ShareStore.Board? { destinations?.boards.first { $0.id == boardId } }
     var stacks: [ShareStore.Stack] { board?.stacks ?? [] }
@@ -102,7 +102,7 @@ final class ShareSheetModel: ObservableObject {
         }
     }
 
-    /// Lo deja en la cola del App Group; la app lo sube al volver a primer plano.
+    /// Leaves it in the App Group queue; the app uploads it when it returns to the foreground.
     func save() -> Bool {
         guard let destinations, canSave else { return false }
         let append = supportsAppend && appending
@@ -171,7 +171,7 @@ struct ShareSheetView: View {
                         Button("Save") {
                             if model.save() {
                                 saved = true
-                                // Que se lea la confirmación y se cierre solo.
+                                // Let the confirmation be read and close on its own.
                                 Task {
                                     try? await Task.sleep(for: .seconds(1.2))
                                     onDone()
@@ -188,8 +188,8 @@ struct ShareSheetView: View {
 
     private var form: some View {
         Form {
-            // Los dos selectores juntos en una sola fila sin fondo: en secciones separadas, cada
-            // una añadía su hueco y los campos quedaban a media pantalla (visto en el iPhone).
+            // Both pickers together in a single row with no background: in separate sections each
+            // one added its own gap and the fields ended up halfway down the screen (seen on iPhone).
             if model.targets.count > 1 || model.supportsAppend {
                 Section {
                     VStack(spacing: 10) {

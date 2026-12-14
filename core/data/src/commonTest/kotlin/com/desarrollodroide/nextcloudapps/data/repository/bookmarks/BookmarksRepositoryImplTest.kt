@@ -127,8 +127,8 @@ class BookmarksRepositoryImplTest {
 
     @Test
     fun deleteBookmark_softDeletes_byDetachingFromParentFolders() = runTest {
-        // DATA-17: sin fila en caché ya no se puede borrar (antes decía «éxito» sin borrar nada),
-        // así que se siembra, que es lo que pasa de verdad al borrar desde la lista.
+        // Without a cached row a delete is no longer possible (it used to say "success" without deleting
+        // anything), so it is seeded, which is what really happens when deleting from the list.
         bookmarkDao.seeded = BookmarkEntity(
             id = 5, url = "https://x.test", title = "x", description = "", added = 0,
             lastmodified = 0, clickcount = 0, available = true, tags = "", folders = "7",
@@ -137,8 +137,6 @@ class BookmarksRepositoryImplTest {
         // DELETE /bookmark/{id} is a HARD delete server-side: the repo must
         // soft-delete by detaching the bookmark from its parent folders (the
         // server treats that as trash) and must NOT call the hard-delete API.
-        // (This test previously asserted the old hard-delete contract and had
-        // been failing silently since the Trash refactor — no CI ran it.)
         fakeApi.bookmarkResponse = BookmarkResponseDTO(
             status = "success",
             item = createTestBookmarkDTO(id = 5)
@@ -298,13 +296,13 @@ class FakeBookmarksApi : BookmarksApi {
     var lastRenamedFrom: String? = null
     val calledMethods = mutableListOf<String>()
 
-    /** (page, limit) de cada `getBookmarks`, para poder afirmar cómo se pagina (QA-A3-01). */
+    /** (page, limit) of each `getBookmarks`, to be able to assert how it is paged. */
     val getBookmarksCalls = mutableListOf<Pair<Int, Int>>()
 
-    /** Respuesta por página; si es null, todas las páginas devuelven [bookmarkResponse]. */
+    /** Response per page; if null, every page returns [bookmarkResponse]. */
     var bookmarkPages: List<BookmarkResponseDTO>? = null
 
-    /** Para distinguir «sin red» de «el servidor dice que no» (QA17-08-03). */
+    /** To tell "offline" from "the server says no". */
     var failWith: Throwable? = null
 
     private fun <T> checkFail(block: () -> T): T {
@@ -333,7 +331,7 @@ class FakeBookmarksApi : BookmarksApi {
         bookmarkPages?.getOrNull(page) ?: bookmarkResponse
     }
 
-    /** Lo que llevaba cada POST de marcador (QA17-07b-06). */
+    /** What each bookmark POST carried. */
     val createRequests = mutableListOf<CreateBookmarkRequestDTO>()
 
     override suspend fun createBookmark(request: CreateBookmarkRequestDTO): BookmarkResponseDTO = checkFail {
@@ -347,7 +345,7 @@ class FakeBookmarksApi : BookmarksApi {
         bookmarkResponse
     }
 
-    /** Lo que llevaba cada PUT: es lo que mira el drenaje parcial (QA17-07-02). */
+    /** What each PUT carried: it is what the partial drain looks at. */
     val updateRequests = mutableListOf<UpdateBookmarkRequestDTO>()
 
     override suspend fun updateBookmark(id: Int, request: UpdateBookmarkRequestDTO): BookmarkResponseDTO = checkFail {
@@ -471,10 +469,10 @@ class FakeBookmarksApi : BookmarksApi {
     }
 
     /**
-     * Un servidor que renombra DE VERDAD refleja el cambio en `getTags()`. El repositorio ahora lo
-     * comprueba (hay servidores que contestan `success` sin aplicar nada cuando los bookmarks del
-     * tag son de otro usuario), así que el fake tiene que aplicarlo o estaría simulando justo el
-     * caso roto. Para simular ese servidor mentiroso, pon `renameTagSilentlyIgnored = true`.
+     * A server that REALLY renames reflects the change in `getTags()`. The repository now checks it
+     * (some servers answer `success` without applying anything when the tag's bookmarks belong to
+     * another user), so the fake has to apply it or it would be simulating exactly the broken case.
+     * To simulate that lying server, set `renameTagSilentlyIgnored = true`.
      */
     var renameTagSilentlyIgnored = false
 
@@ -554,9 +552,9 @@ class FakeBookmarksApi : BookmarksApi {
 
 private class NoopBookmarkDao : BookmarkDao {
     /**
-     * DATA-17: el borrado necesita la fila local para saber de qué carpetas hay que desenganchar el
-     * marcador. Con `null` fijo, el test estaba ejercitando justo el camino roto —el que caía a la
-     * raíz y devolvía éxito sin borrar nada—, así que ahora se puede sembrar.
+     * The delete needs the local row to know which folders the bookmark has to be detached from. With
+     * a fixed `null`, the test was exercising exactly the broken path —the one that fell back to the
+     * root and returned success without deleting anything—, so now it can be seeded.
      */
     var seeded: BookmarkEntity? = null
     override fun observeAllBookmarks(accountId: String): Flow<List<BookmarkEntity>> = flowOf(emptyList())

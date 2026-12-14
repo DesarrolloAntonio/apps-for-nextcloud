@@ -48,9 +48,9 @@ internal class KtorBookmarksApi(
             nextcloudHeaders(session)
 
             tags.forEach { parameter("tags[]", it) }
-            // VERIFY (NAS): sending `folder=-1` explicitly is expected to filter to root-only
+            // VERIFY: sending `folder=-1` explicitly is expected to filter to root-only
             // bookmarks ("No folder"). This is UNVERIFIED against the server — historically the
-            // client OMITTED the param for -1 (meaning "all"). If the NAS returns ALL bookmarks
+            // client OMITTED the param for -1 (meaning "all"). If the server returns ALL bookmarks
             // for folder=-1, the fallback is to filter locally by `bookmark.folders.contains(-1)`
             // (see BookmarksViewModel.applyBookmarksFilter for the local ROOT variant).
             if (rootOnly) {
@@ -707,9 +707,9 @@ internal class KtorBookmarksApi(
     
     override suspend fun deleteTag(tag: String): TagResponseDTO {
         val session = sessionProvider()
-        // DATA-41: el nombre del tag va en el PATH y hay que escaparlo. Un tag con `/` parte la
-        // ruta y pega contra otro endpoint; con `#` se trunca en el fragmento; con espacios o
-        // acentos la petición sale malformada. Y son nombres que escribe el usuario.
+        // The tag name goes in the PATH and must be escaped. A tag with `/` splits the route and
+        // hits another endpoint; with `#` it is cut at the fragment; with spaces or accents the
+        // request is malformed. And these are names typed by the user.
         val requestUrl = "${session.baseUrl}$API_BASE_PATH/tag/${tag.encodeURLPathPart()}"
         logger.d { "🌐 API Request - DELETE $requestUrl" }
         
@@ -730,7 +730,7 @@ internal class KtorBookmarksApi(
     
     override suspend fun renameTag(oldTag: String, request: RenameTagRequestDTO): TagResponseDTO {
         val session = sessionProvider()
-        // DATA-41: ver deleteTag — el nombre lo escribe el usuario, se escapa.
+        // See deleteTag: the name is typed by the user, so it is escaped.
         val requestUrl = "${session.baseUrl}$API_BASE_PATH/tag/${oldTag.encodeURLPathPart()}"
         logger.d { "🌐 API Request - PUT $requestUrl" }
         

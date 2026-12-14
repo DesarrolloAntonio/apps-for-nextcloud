@@ -10,14 +10,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 /**
- * El título de una sección de una barra lateral —«QUICK ACCESS», «FOLDERS», «CATEGORIES»—, del
- * lienzo de Claude Design (*07/09*).
+ * The title of a sidebar section — "QUICK ACCESS", "FOLDERS", "CATEGORIES" — from the design.
  *
- * Existe porque las tres pantallas que lo necesitaban lo escribían cada una a su manera: Bookmarks
- * con `titleSmall` en primario, Notes igual pero con otro margen, y News con `titleMedium`
- * `SemiBold` en `onSurface` —tres tamaños, dos colores y tres separaciones para lo mismo—. En
- * versalitas y pequeño no compite con las filas que encabeza, que es lo que hacía el de News:
- * pesaba tanto como los propios filtros.
+ * It exists because the three screens that needed it each wrote it their own way: Bookmarks with
+ * `titleSmall` in primary, Notes the same but with another margin, and News with `titleMedium`
+ * `SemiBold` in `onSurface` — three sizes, two colors and three spacings for the same thing. In
+ * small caps it does not compete with the rows it heads, which is what News's did: it weighed as
+ * much as the filters themselves.
  */
 @Composable
 fun SectionLabel(

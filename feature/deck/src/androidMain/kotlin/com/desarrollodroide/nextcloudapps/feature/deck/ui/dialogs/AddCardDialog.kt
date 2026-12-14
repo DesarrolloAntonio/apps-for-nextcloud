@@ -20,14 +20,14 @@ fun AddCardDialog(
     var description by rememberSaveable { mutableStateOf("") }
     
     AlertDialog(
-        // `imePadding`: con el teclado abierto los botones se quedaban DEBAJO del teclado. Mismo
-        // caso que en `CreateBookmarkDialog` (`BM-A3`) y en `ShareFolderDialog`.
+        // `imePadding`: with the keyboard open the buttons ended up BEHIND it. Same case as in
+        // `CreateBookmarkDialog` and `ShareFolderDialog`.
         modifier = Modifier.imePadding(),
         onDismissRequest = onDismiss,
         title = { Text("Add Card to $stackTitle") },
         text = {
-            // Con el teclado abierto el contenido no cabe y el campo de descripción **desaparecía**
-            // —justo cuando lo estás escribiendo—. El `AlertDialog` no hace scroll por su cuenta.
+            // With the keyboard open the content does not fit and the description field **disappeared**,
+            // just while you are typing in it. `AlertDialog` does not scroll by itself.
             Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                 OutlinedTextField(
                     value = title,
@@ -35,9 +35,9 @@ fun AddCardDialog(
                     label = { Text("Card Title") },
                     modifier = Modifier.fillMaxWidth(),
                     supportingText = { Text("${title.length}/255") },
-                    // QA-A13-08: sin esto el Intro METE UN SALTO DE LÍNEA en el título, y la
-                    // tarjeta se crea con él —medido contra el servidor: `QA_A11_TarjetaDeB\n`—.
-                    // Los diálogos de renombrar ya lo tenían; los de crear, no.
+                    // Without this, Enter ADDS A NEWLINE to the title and the card is created with it (the
+                    // server stores the trailing `\n`). The rename dialogs already handled it; the create ones
+                    // did not.
                     singleLine = true
                 )
                 Spacer(modifier = Modifier.height(8.dp))

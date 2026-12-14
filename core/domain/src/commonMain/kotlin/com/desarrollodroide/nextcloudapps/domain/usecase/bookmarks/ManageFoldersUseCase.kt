@@ -182,13 +182,13 @@ class ManageFoldersUseCase(
     }
     
     /**
-     * Huella del contenido de una carpeta, para saltarse la descarga si no ha cambiado nada.
+     * Fingerprint of a folder's content, to skip the download if nothing has changed.
      *
-     * QA-A3-07: los campos por defecto eran sólo `title` y `url`, así que editar la **descripción**
-     * o las **etiquetas** desde la web no movía la huella y la app se saltaba la descarga: Room se
-     * quedaba con lo viejo hasta que alguien tocara el título (comprobado contra el NAS el
-     * 2026-09-12: con `title,url` el hash no cambia; con `description,tags` sí). `target` no lo
-     * admite el servidor —400 «Unsupported operation»—, así que estos cuatro son el máximo.
+     * The default fields used to be only `title` and `url`, so editing the **description** or the
+     * **tags** from the web did not move the fingerprint and the app skipped the download: Room kept
+     * the old data until someone touched the title (checked against the server: with `title,url` the
+     * hash does not change; with `description,tags` it does). The server does not support `target`
+     * (400 "Unsupported operation"), so these four are the maximum.
      */
     suspend fun getFolderHash(
         account: NextcloudAccount,

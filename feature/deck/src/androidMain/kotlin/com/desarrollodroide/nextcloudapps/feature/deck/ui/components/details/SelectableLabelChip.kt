@@ -20,7 +20,7 @@ import com.desarrollodroide.nextcloudapps.model.deck.Label
 fun SelectableLabelChip(
     label: Label,
     showRemoveIcon: Boolean,
-    /** `null` = la ficha es sólo el valor que se enseña, no un control: ni pulsa ni roba el toque. */
+    /** `null` = the chip is only the displayed value, not a control: it neither taps nor steals the touch. */
     onClick: (() -> Unit)?,
     modifier: Modifier = Modifier
 ) {

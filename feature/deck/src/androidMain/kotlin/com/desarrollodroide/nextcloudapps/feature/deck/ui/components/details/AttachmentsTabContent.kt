@@ -33,24 +33,23 @@ import com.desarrollodroide.nextcloudapps.model.deck.Attachment
 @Composable
 fun AttachmentsTabContent(
     /**
-     * Lo que va ENCIMA del contenido de la pestaña —cabecera, acción principal y las propias
-     * pestañas— pintado DENTRO del scroll de ésta.
+     * What goes ABOVE the tab content (header, main action and the tabs themselves), drawn INSIDE
+     * this tab's scroll.
      *
-     * No es un capricho de estructura: si la cabecera vive fuera, se queda clavada y sólo se
-     * desplaza el trozo de abajo, que en un móvil es una ventanita. Metiéndola aquí, la página
-     * se desplaza entera y la cabecera se va hacia arriba, como en el lienzo. Cada pestaña tiene
-     * su propio scroll, así que cada una tiene que pintarla.
+     * This is deliberate: if the header lives outside, it stays pinned and only the part below
+     * scrolls, which on a phone is a small window. Drawn in here, the whole page scrolls and the
+     * header moves up with it. Each tab has its own scroll, so each one has to draw it.
      */
     header: @Composable () -> Unit = {},
     /**
-     * El scroll de la pestaña, desde fuera: así cada pestaña conserva su posición al cambiar a otra
-     * y volver (antes se creaba aquí y volvía arriba del todo; autopass 2026-10-07).
+     * The tab's scroll state, hoisted: each tab keeps its position when you switch to another
+     * and back.
      */
     listState: androidx.compose.foundation.lazy.LazyListState =
         androidx.compose.foundation.lazy.rememberLazyListState(),
     attachments: List<Attachment>,
     isLoading: Boolean,
-    /** F45: la carga falló; vacío no significa «no hay». */
+    /** Loading failed; an empty list does not mean "there is none". */
     loadFailed: Boolean = false,
     serverUrl: String,
     authHeader: String,
@@ -60,18 +59,17 @@ fun AttachmentsTabContent(
     onAddAttachment: () -> Unit,
     onDeleteAttachment: (Int) -> Unit,
     /**
-     * AND-744: pegar una imagen del portapapeles. Null = la plataforma no lo ofrece
-     * (iOS por ahora), y entonces el botón ni se pinta.
+     * Pastes an image from the clipboard. Null = the platform does not offer it
+     * (iOS for now), and then the button is not drawn.
      */
     onPasteImage: (() -> Unit)? = null,
-    /** Hay una imagen esperando en el portapapeles; si no, el botón sale apagado. */
+    /** An image is waiting in the clipboard; otherwise the button is dimmed. */
     canPasteImage: Boolean = false,
     isUploading: Boolean = false
 ) {
-    // Una sola lista: la cabecera es el primer elemento y los estados —cargando, vacío— van
-    // DENTRO de ella. Antes la cabecera sólo se pintaba en la rama con adjuntos, así que abrir
-    // «Files» en una tarjeta sin ninguno dejaba la pantalla sin cabecera, sin pestañas y sin
-    // flecha de volver.
+    // A single list: the header is the first item and the states (loading, empty) go INSIDE it.
+    // The header used to be drawn only in the branch with attachments, so opening "Files" on a
+    // card with none left the screen without header, tabs and back arrow.
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         state = listState,
@@ -157,8 +155,8 @@ fun AttachmentsTabContent(
 }
 
 /**
- * Los botones de añadir: el fichero de siempre y, si la plataforma lo trae, pegar
- * la imagen que haya en el portapapeles.
+ * The add buttons: the usual file picker and, if the platform offers it, pasting the image
+ * in the clipboard.
  */
 @Composable
 private fun AttachmentActions(
@@ -191,8 +189,7 @@ private fun AttachmentActions(
         if (onPasteImage != null) {
             OutlinedButton(
                 onClick = onPasteImage,
-                // Apagado, no escondido: así se ve que la opción existe aunque ahora
-                // mismo no haya nada que pegar.
+                // Dimmed, not hidden: it shows the option exists even when there is nothing to paste now.
                 enabled = canPasteImage && !isUploading,
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -221,9 +218,8 @@ private fun AttachmentItem(
 ) {
     val fileName = attachment.extendedData?.info?.basename ?: attachment.data
     val fileSize = attachment.extendedData?.filesize ?: 0L
-    // Era el único borrado de la app **sin confirmación**: un tap en una papelera roja pegada al
-    // nombre del fichero y el adjunto desaparecía del servidor. Tarjetas, tableros, listas,
-    // carpetas, marcadores, notas y feeds preguntan todos.
+    // Deleting removes the attachment from the server for good, so ask first (cards, boards,
+    // lists, folders, bookmarks, notes and feeds all do).
     var confirmandoBorrado by remember { mutableStateOf(false) }
     val mimeType = attachment.extendedData?.mimetype ?: ""
     val isImage = mimeType.startsWith("image/") && mimeType !in listOf("image/svg+xml", "image/x-icon")
@@ -330,8 +326,8 @@ private fun AttachmentItem(
             title = { Text("Delete attachment?") },
             text = {
                 Text(
-                    // Sin medias tintas: el adjunto se va del servidor y no está en ninguna
-                    // papelera de la que se pueda sacar.
+                    // No half measures: the attachment leaves the server and is in no trash it could be restored
+                    // from.
                     text = "\"$fileName\" will be removed from the card. This can't be undone.",
                     maxLines = 3,
                     overflow = TextOverflow.Ellipsis

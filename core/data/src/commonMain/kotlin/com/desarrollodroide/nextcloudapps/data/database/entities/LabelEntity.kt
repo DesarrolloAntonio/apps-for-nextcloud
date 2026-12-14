@@ -56,11 +56,11 @@ data class CardLabelCrossRef(
     val cardId: Int,
     val labelId: Int,
     /**
-     * Las etiquetas de una tarjeta ya no son sólo-online (QA-A13-05).
+     * A card's labels are no longer online-only.
      *
-     * `PENDING_CREATE` = puesta sin red y el servidor no la tiene todavía; `PENDING_DELETE` =
-     * quitada sin red y el servidor todavía la tiene, así que la fila sigue aquí para poder mandar
-     * el DELETE — quien pinte etiquetas tiene que saltársela.
+     * `PENDING_CREATE` = added offline and the server does not have it yet; `PENDING_DELETE` =
+     * removed offline and the server still has it, so the row stays here to be able to send the
+     * DELETE — whoever draws labels must skip it.
      */
     @ColumnInfo(defaultValue = "SYNCED")
     val syncStatus: SyncStatus = SyncStatus.SYNCED

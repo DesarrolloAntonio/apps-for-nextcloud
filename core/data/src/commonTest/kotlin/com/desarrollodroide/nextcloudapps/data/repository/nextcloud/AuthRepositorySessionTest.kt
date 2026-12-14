@@ -16,15 +16,15 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
- * QA 2026-08-11 — «sin servidor, la app te echa a la pantalla de login».
+ * "With no server, the app throws you to the login screen."
  *
- * Reportado por el usuario: tenía el Nextcloud apagado y al abrir la app apareció el login, pese a
- * ser offline-first y tener toda la caché. La cadena era:
- * `getUserInfo` se tragaba la excepción y devolvía `null` → `validateSession()` devolvía `false` →
- * `LoginViewModel.checkForSavedCredentialsAndSession()` llamaba a `clearPersistedSession()`.
- * O sea: quedarte sin red te costaba la sesión **y** lo que tuvieras pendiente de subir.
+ * Reported by a user: their Nextcloud was off and on opening the app the login appeared, despite
+ * being offline-first and having the whole cache. The chain was:
+ * `getUserInfo` swallowed the exception and returned `null` → `validateSession()` returned `false`
+ * → `LoginViewModel.checkForSavedCredentialsAndSession()` called `clearPersistedSession()`.
+ * That is: losing the network cost you the session **and** whatever you had pending upload.
  *
- * Estos dos tests fijan la distinción que faltaba.
+ * These two tests pin down the distinction that was missing.
  */
 class AuthRepositorySessionTest {
 
@@ -33,7 +33,7 @@ class AuthRepositorySessionTest {
          "email":null,"appPassword":"p","avatarUrl":null}
     """.trimIndent()
 
-    /** El dispatcher tiene que compartir el `scheduler` de `runTest`, o salta «different schedulers». */
+    /** The dispatcher has to share the `scheduler` of `runTest`, or "different schedulers" is thrown. */
     private fun repo(api: NextcloudAuthApi, dispatcher: CoroutineDispatcher) = AuthRepositoryImpl(
         authApi = api,
         secureSettings = FakeSecureSettings(mutableMapOf("nextcloud_session_secure" to account)),
@@ -42,23 +42,23 @@ class AuthRepositorySessionTest {
     )
 
     @Test
-    fun `sin poder llegar al servidor la sesion se conserva`() = runTest {
+    fun `when the server cannot be reached the session is kept`() = runTest {
         val result = repo(
             FakeAuthApi { throw RuntimeException("Connection refused") },
             StandardTestDispatcher(testScheduler)
         ).validateSession()
 
-        assertTrue(result, "sin red la sesión NO se puede invalidar: es una app offline-first")
+        assertTrue(result, "with no network the session must NOT be invalidated: this is an offline-first app")
     }
 
     @Test
-    fun `si el servidor rechaza de verdad la sesion se invalida`() = runTest {
-        // La pareja negativa. Sin ella, `validateSession` podría devolver `true` siempre y el test
-        // de arriba seguiría pasando — pero una contraseña revocada nunca echaría al usuario.
+    fun `if the server really rejects the session it is invalidated`() = runTest {
+        // The negative pair. Without it, `validateSession` could always return `true` and the test above
+        // would keep passing — but a revoked password would never throw the user out.
         val result = repo(FakeAuthApi { null }, StandardTestDispatcher(testScheduler))
             .validateSession()
 
-        assertFalse(result, "si el servidor contesta y dice que no, la sesión no vale")
+        assertFalse(result, "if the server answers and says no, the session is not valid")
     }
 }
 
@@ -71,7 +71,7 @@ private class FakeSecureSettings(
     override fun clear() = values.clear()
 }
 
-/** Sólo importa `getUserInfo`; el resto no se llama en estos tests. */
+/** Only `getUserInfo` matters; the rest is not called in these tests. */
 private class FakeAuthApi(
     private val userInfo: () -> UserInfo?
 ) : NextcloudAuthApi {
@@ -93,5 +93,5 @@ private class FakeAuthApi(
     override suspend fun validateServer(serverUrl: String): ServerValidationResult = notUsed()
     override suspend fun probeLoginEndpoint(pollEndpointUrl: String): ServerValidationResult = notUsed()
 
-    private fun notUsed(): Nothing = throw AssertionError("no debería llamarse en este test")
+    private fun notUsed(): Nothing = throw AssertionError("should not be called in this test")
 }

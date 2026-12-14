@@ -1,37 +1,31 @@
 package com.desarrollodroide.nextcloudapps.common.utils
 
 /**
- * «1 member», no «1 members».
+ * "1 member", not "1 members".
  *
- * Encontrado en la pasada de QA del 2026-08-11: había **16 sitios** que concatenaban el contador
- * con el plural fijo, así que con un solo elemento salía «1 members», «1 cards»,
- * «1 items waiting to sync», «Move 1 bookmarks»… El único que lo hacía bien era `NewsFeedItem`,
- * con la condición escrita a mano; esto es esa misma condición en un solo sitio.
+ * Many call sites used to concatenate the count with a fixed plural, so a single item read
+ * "1 members", "1 cards", "1 items waiting to sync", "Move 1 bookmarks"… This is the one place
+ * for that condition.
  *
- * Sólo cubre el plural regular del inglés. Cuando se internacionalice habrá que pasar a
- * `plurals.xml` / `stringsdict`, que es lo único que sabe de idiomas con más de dos formas; hasta
- * entonces esto evita el fallo sin fingir que resuelve la i18n.
+ * It only covers regular English plurals. When the app is localized this has to move to
+ * `plurals.xml` / `stringsdict`, the only thing that knows languages with more than two forms;
+ * until then it avoids the bug without pretending to solve i18n.
  *
- * @param plural para los irregulares — `count(1, "entry", "entries")`.
+ * @param plural for irregular words — `count(1, "entry", "entries")`.
  */
 fun pluralize(count: Int, singular: String, plural: String = singular + "s"): String =
     if (count == 1) singular else plural
 
-/** El caso de siempre: el número y su sustantivo. `countOf(1, "member")` → «1 member». */
+/** The usual case: the number and its noun. `countOf(1, "member")` → "1 member". */
 fun countOf(count: Int, singular: String, plural: String = singular + "s"): String =
     "$count ${pluralize(count, singular, plural)}"
 
 /**
- * El número para un globo o un chip, recortado: `1000` → «999+».
+ * The number for a badge or a chip, capped: `1000` → "999+".
  *
- * QA 2026-08-11: News tenía **tres** formatos para el mismo contador y dos se veían **a la vez** en
- * la pantalla de artículos — la cabecera decía «4102 unread» y el chip de debajo «Unread 4k»—,
- * más el «999+» de la barra lateral. El «4k» salía de un `formatCount` privado que además cortaba
- * a «99+» por encima de 99, así que 150 era «99+» en el chip y «150» en la lista.
- *
- * Regla única: por debajo del tope, el número; por encima, «999+». El texto en prosa
- * («4102 unread») sigue con el número exacto a propósito: ahí no hay sitio que ahorrar y el dato
- * concreto es útil.
+ * One rule everywhere, so the same counter never shows two different formats on one screen:
+ * below the cap, the exact number; above it, "999+". Prose text ("4102 unread") keeps the exact
+ * number on purpose: there is no space to save there and the real figure is useful.
  */
 fun compactCount(count: Int, max: Int = 999): String =
     if (count > max) "$max+" else count.toString()

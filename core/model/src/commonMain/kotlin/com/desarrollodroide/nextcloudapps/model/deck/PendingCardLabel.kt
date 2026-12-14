@@ -1,10 +1,10 @@
 package com.desarrollodroide.nextcloudapps.model.deck
 
 /**
- * Una etiqueta puesta o quitada sin red que todavía no ha llegado al servidor (QA-A13-05).
+ * A label added or removed offline that has not reached the server yet.
  *
- * Lleva los títulos porque la hoja de «Pending Sync» los pinta y el drenaje ya los tiene a mano:
- * pedirlos otra vez desde la UI significaría una consulta por fila.
+ * It carries the titles because the "Pending Sync" sheet draws them and the drain already has them
+ * at hand: asking for them again from the UI would mean one query per row.
  */
 data class PendingCardLabel(
     val cardId: Int,

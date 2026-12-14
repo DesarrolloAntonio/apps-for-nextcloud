@@ -29,8 +29,8 @@ fun App() {
         setSingletonImageLoaderFactory { context ->
             ImageLoader.Builder(context)
                 .components {
-                    // Con tope de tamaño: un adjunto de 200 MB no se baja para una miniatura
-                    // (ver [SizeCappedNetworkClient]).
+                    // With a size cap: a 200 MB attachment is not downloaded for a thumbnail
+                    // (see [SizeCappedNetworkClient]).
                     add(
                         NetworkFetcher.Factory(
                             networkClient = { SizeCappedNetworkClient(httpClient.asNetworkClient()) },

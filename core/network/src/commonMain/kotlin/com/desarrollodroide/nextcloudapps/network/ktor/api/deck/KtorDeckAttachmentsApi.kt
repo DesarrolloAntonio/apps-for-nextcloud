@@ -86,15 +86,15 @@ internal class KtorDeckAttachmentsApi(
         val url = "${session.baseUrl}$API_BASE_PATH/boards/$boardId/stacks/$stackId/cards/$cardId/attachments"
         logger.d { "Uploading attachment: $fileName to card: $cardId" }
 
-        // El `data` que viaja en [multipartBody] es obligatorio: sin él, Deck 1.18.3 responde
-        // 400 con el cuerpo vacío. Ver la nota allí.
+        // The `data` sent in [multipartBody] is mandatory: without it Deck 1.18.3 answers 400 with an
+        // empty body. See the note there.
         val response = httpClient.post(url) {
             nextcloudHeaders(session)
             setBody(multipartBody(type, fileName, fileData))
         }
 
         if (!response.status.isSuccess()) {
-            // El cuerpo dice POR QUÉ; sin él un 400 de Deck no se puede diagnosticar.
+            // The body says WHY; without it a Deck 400 cannot be diagnosed.
             val body = runCatching { response.bodyAsText() }.getOrDefault("")
             throw HttpException(
                 response.status.value,
@@ -115,9 +115,8 @@ internal class KtorDeckAttachmentsApi(
         type: String
     ): AttachmentDTO {
         val session = sessionProvider()
-        // En v1.1 la ruta lleva el TIPO antes del id: `/attachments/{type}/{id}`. Con la forma
-        // de v1.0 (`/attachments/{id}`) el servidor responde **405 Method Not Allowed**
-        // —comprobado el 2026-08-06—, que es lo que le pasaba al botón de borrar.
+        // In v1.1 the route carries the TYPE before the id: `/attachments/{type}/{id}`. With the
+        // v1.0 form (`/attachments/{id}`) the server answers **405 Method Not Allowed**.
         val url = "${session.baseUrl}$API_BASE_PATH/boards/$boardId/stacks/$stackId/cards/$cardId/attachments/$type/$attachmentId"
         logger.d { "Updating attachment: $attachmentId" }
 
@@ -144,9 +143,8 @@ internal class KtorDeckAttachmentsApi(
         type: String
     ) {
         val session = sessionProvider()
-        // En v1.1 la ruta lleva el TIPO antes del id: `/attachments/{type}/{id}`. Con la forma
-        // de v1.0 (`/attachments/{id}`) el servidor responde **405 Method Not Allowed**
-        // —comprobado el 2026-08-06—, que es lo que le pasaba al botón de borrar.
+        // In v1.1 the route carries the TYPE before the id: `/attachments/{type}/{id}`. With the
+        // v1.0 form (`/attachments/{id}`) the server answers **405 Method Not Allowed**.
         val url = "${session.baseUrl}$API_BASE_PATH/boards/$boardId/stacks/$stackId/cards/$cardId/attachments/$type/$attachmentId"
         logger.d { "Deleting attachment: $attachmentId" }
 
@@ -170,8 +168,7 @@ internal class KtorDeckAttachmentsApi(
         type: String
     ) {
         val session = sessionProvider()
-        // Mismo motivo que en [deleteAttachment]: en v1.1 el TIPO va antes del id. Además la ruta
-        // acababa en `/rest` —truncada—, así que esta llamada nunca pudo funcionar.
+        // Same reason as in [deleteAttachment]: in v1.1 the TYPE goes before the id.
         val url =
             "${session.baseUrl}$API_BASE_PATH/boards/$boardId/stacks/$stackId/cards/$cardId" +
                 "/attachments/$type/$attachmentId/restore"
@@ -189,25 +186,24 @@ internal class KtorDeckAttachmentsApi(
         }
     }
     /**
-     * El cuerpo multipart del adjunto.
+     * The multipart body of the attachment.
      *
-     * Se construye a mano en vez de con `submitFormWithBinaryData` por dos motivos menores:
-     * el boundary de Ktor sale de concatenar 32 `Random.nextInt().toString(16)` —y `nextInt()`
-     * es con signo, así que el separador acaba lleno de guiones y rozando el máximo de 70
-     * caracteres del RFC 2046—, y la parte del fichero iba sin `Content-Type`, con lo que el
-     * servidor tenía que adivinar el mimetype. **Ninguna de las dos era la causa del 400**
-     * (ver [uploadAttachment]); es sólo que así no se deja nada al azar.
+     * It is built by hand instead of with `submitFormWithBinaryData` for two minor reasons: the
+     * Ktor boundary is made of 32 concatenated `Random.nextInt().toString(16)` — and `nextInt()`
+     * is signed, so the separator ends up full of dashes and close to the 70-character maximum of
+     * RFC 2046 — and the file part had no `Content-Type`, so the server had to guess the mimetype.
+     * **Neither was the cause of the 400** (see [uploadAttachment]); this just leaves nothing to
+     * chance.
      */
     private fun multipartBody(type: String, fileName: String, fileData: ByteArray) =
         MultiPartFormDataContent(
             parts = formData {
                 append("type", type)
-                // Sin este campo, Deck 1.18.3 devuelve **400 con el cuerpo vacío**: `data` es un
-                // parámetro obligatorio del controlador y, si no llega, Nextcloud ni siquiera
-                // construye la llamada (de ahí que no haya mensaje de error). Para `deck_file` su
-                // valor da igual —el servidor lo rellena con el nombre del fichero subido—, pero
-                // tiene que venir. Comprobado contra el servidor el 2026-08-06: sin `data`, 400;
-                // con `data` vacío, 200.
+                // Without this field Deck 1.18.3 returns **400 with an empty body**: `data` is a
+                // mandatory controller parameter and, if it is missing, Nextcloud does not even
+                // build the call (hence no error message). For `deck_file` its value does not
+                // matter — the server fills it with the uploaded file name — but it has to be
+                // there. Without `data`: 400; with an empty `data`: 200.
                 append("data", "")
                 append(
                     key = "file",
@@ -221,7 +217,7 @@ internal class KtorDeckAttachmentsApi(
             boundary = "NextcloudAppsAttachmentBoundary"
         )
 
-    /** Tipo por extensión; lo que no se reconoce va como binario genérico. */
+    /** Type by extension; anything not recognized goes as generic binary. */
     private fun guessContentType(fileName: String): ContentType =
         ContentType.defaultForFilePath(fileName)
 

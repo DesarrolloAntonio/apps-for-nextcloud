@@ -33,19 +33,19 @@ class NewsSyncManager(
     private val logger = Logger.withTag("NewsSyncManager")
 
     internal companion object {
-        /** `type` del API de News: 0 feed, 1 carpeta, 2 favoritos, 3 todo. */
+        /** `type` of the News API: 0 feed, 1 folder, 2 starred, 3 all. */
         private const val STARRED_ITEMS_TYPE = 2
 
-        /** Tope de vueltas de [drainPendingChanges]. Ver el porqué allí. */
+        /** Cap on the rounds of [drainPendingChanges]. See why there. */
         const val MAX_PUSH_ROUNDS = 5
     }
     /**
-     * DATA-34: UN solo cerrojo para el push y para el sync completo.
+     * ONE lock for both the push and the full sync.
      *
-     * Había dos, `syncMutex` y `pushMutex`, y cada camino cogía el suyo: un pull-to-refresh y un
-     * push de fondo podían drenar **la misma cola a la vez** y subir dos veces cada cambio
-     * pendiente. Con uno solo, el que llegue segundo se salta el turno, que es lo que ya hacía cada
-     * camino por su cuenta.
+     * There used to be two, `syncMutex` and `pushMutex`, and each path took its own: a pull-to-refresh
+     * and a background push could drain **the same queue at once** and upload every pending change
+     * twice. With a single one, whoever arrives second skips its turn, which is what each path already
+     * did on its own.
      */
     private val syncMutex = Mutex()
 
@@ -56,14 +56,14 @@ class NewsSyncManager(
      * On success, marks the items as SYNCED in Room.
      * Uses a Mutex to prevent duplicate concurrent pushes.
      *
-     * @param waitForInFlight espera al push que ya esté corriendo en vez de rendirse.
+     * @param waitForInFlight wait for the push that is already running instead of giving up.
      *
-     * AND-727: los pushes de fondo (cambiar de feed, volver a la pantalla) se rinden si se
-     * encuentran el cerrojo cogido, y está bien: el de dentro recogerá lo suyo. Pero cuando el que
-     * pide es **el usuario tocando el botón**, rendirse es mentir — el `success(0)` volvía en el
-     * acto, la rueda paraba y la cola seguía llena, así que el botón se quedaba ahí y volver a
-     * tocarlo tampoco hacía nada. Con `waitForInFlight` el toque espera su turno y luego vuelve a
-     * mirar la cola, que es lo que el usuario cree que está pidiendo.
+     * Background pushes (switching feed, coming back to the screen) give up if they find the lock
+     * taken, and that is fine: the one inside will pick up their work. But when the caller is
+     * **the user tapping the button**, giving up is lying — `success(0)` came back at once, the
+     * spinner stopped and the queue was still full, so the button stayed there and tapping it again
+     * did nothing either. With `waitForInFlight` the tap waits its turn and then looks at the queue
+     * again, which is what the user believes they are asking for.
      *
      * @return the number of items successfully synced.
      */
@@ -83,20 +83,20 @@ class NewsSyncManager(
     }
 
     /**
-     * DATA-65: sube, y **vuelve a mirar** si mientras tanto ha entrado más cola.
+     * Pushes, and **looks again** at whether more queue came in meanwhile.
      *
-     * `pushPendingChangesInternal` trabaja sobre la foto que sacó al empezar. Si mientras sube
-     * llegan filas nuevas —marcar como leído un feed grande genera cientos y tarda—, esas filas se
-     * quedaban fuera: el que intentaba subirlas se encontraba el cerrojo cogido y se iba con un
-     * `success(0)` sin dejar rastro, y nadie volvía a por ellas. Resultado: el botón de sincronizar
-     * se quedaba encendido para siempre con cambios sin subir detrás.
+     * `pushPendingChangesInternal` works on the snapshot it took when it started. If new rows arrive
+     * while it uploads —marking a large feed as read generates hundreds and takes a while— those rows
+     * were left out: whoever tried to upload them found the lock taken and left with a `success(0)`
+     * without a trace, and nobody went back for them. Result: the sync button stayed lit forever with
+     * unuploaded changes behind it.
      *
-     * Ahora quien tiene el cerrojo no lo suelta hasta vaciar. El que se lo encuentra cogido puede
-     * seguir yéndose sin hacer nada, porque sabe que el de dentro va a recoger lo suyo.
+     * Now whoever holds the lock does not release it until the queue is empty. Whoever finds it taken
+     * can keep leaving without doing anything, because it knows the one inside will pick up its work.
      *
-     * El tope de vueltas es una red, no una optimización: si una fila no llega a pasar a `SYNCED`
-     * —el compare-and-set de `DATA-15` la deja pendiente cuando el usuario la toca mientras vuela
-     * la petición— seguiría saliendo en cada foto y esto giraría sin parar.
+     * The round cap is a net, not an optimization: if a row never gets to `SYNCED` —the
+     * compare-and-set leaves it pending when the user touches it while the request is in flight— it
+     * would keep showing up in every snapshot and this would spin forever.
      */
     private suspend fun drainPendingChanges(accountId: String): Result<Int> {
         var total = 0
@@ -107,7 +107,7 @@ class NewsSyncManager(
             total += synced
             if (round == MAX_PUSH_ROUNDS - 1) {
                 logger.w {
-                    "Push alcanzó el tope de $MAX_PUSH_ROUNDS vueltas con cola todavía pendiente"
+                    "Push hit the cap of $MAX_PUSH_ROUNDS rounds with the queue still pending"
                 }
             }
         }
@@ -121,8 +121,8 @@ class NewsSyncManager(
             return Result.success(0)
         }
 
-        // DATA-31: una misma fila puede estar en dos listas a la vez (leída Y con estrella nueva).
-        // Antes era imposible por construcción, y por eso se perdía uno de los dos cambios.
+        // The same row can be in two lists at once (read AND newly starred). Before it was impossible by
+        // construction, and that is why one of the two changes was lost.
         val pendingRead = pending
             .filter { it.readSyncStatus == NewsReadSyncStatus.PENDING_READ }
             .map { it.id }
@@ -142,28 +142,28 @@ class NewsSyncManager(
             if (pendingRead.isNotEmpty()) {
                 logger.d { "Pushing ${pendingRead.size} PENDING_READ items" }
                 newsApi.markMultipleItemsRead(pendingRead)
-                // DATA-15: compare-and-set, no pisar lo que el usuario tocó mientras subíamos.
+                // compare-and-set: do not overwrite what the user touched while we were uploading.
                 newsItemDao.markReadSyncedIfUnchanged(pendingRead, NewsReadSyncStatus.PENDING_READ)
                 synced += pendingRead.size
             }
             if (pendingUnread.isNotEmpty()) {
                 logger.d { "Pushing ${pendingUnread.size} PENDING_UNREAD items" }
                 newsApi.markMultipleItemsUnread(pendingUnread)
-                // DATA-15: compare-and-set, no pisar lo que el usuario tocó mientras subíamos.
+                // compare-and-set: do not overwrite what the user touched while we were uploading.
                 newsItemDao.markReadSyncedIfUnchanged(pendingUnread, NewsReadSyncStatus.PENDING_UNREAD)
                 synced += pendingUnread.size
             }
             if (pendingStar.isNotEmpty()) {
                 logger.d { "Pushing ${pendingStar.size} PENDING_STAR items" }
                 newsApi.markMultipleItemsStarred(pendingStar)
-                // DATA-15: compare-and-set, no pisar lo que el usuario tocó mientras subíamos.
+                // compare-and-set: do not overwrite what the user touched while we were uploading.
                 newsItemDao.markStarSyncedIfUnchanged(pendingStar, NewsStarSyncStatus.PENDING_STAR)
                 synced += pendingStar.size
             }
             if (pendingUnstar.isNotEmpty()) {
                 logger.d { "Pushing ${pendingUnstar.size} PENDING_UNSTAR items" }
                 newsApi.markMultipleItemsUnstarred(pendingUnstar)
-                // DATA-15: compare-and-set, no pisar lo que el usuario tocó mientras subíamos.
+                // compare-and-set: do not overwrite what the user touched while we were uploading.
                 newsItemDao.markStarSyncedIfUnchanged(pendingUnstar, NewsStarSyncStatus.PENDING_UNSTAR)
                 synced += pendingUnstar.size
             }
@@ -286,18 +286,18 @@ class NewsSyncManager(
     }
 
     /**
-     * DATA-32: quitar favoritos **por identidad**, nunca por antigüedad.
+     * Removing stars **by identity**, never by age.
      *
-     * Antes esto comparaba dos números —cuántos favoritos tengo yo, cuántos dice el servidor— y si
-     * el mío era mayor **des-favoriteaba los N más antiguos**. El contador dice *cuántos*, no
-     * *cuáles*: la lista de favoritos de alguien es algo que ha ido curando a mano, y la app la
-     * recortaba por fecha a la primera discrepancia. Y discrepancias hay muchas e inocentes: un
-     * artículo purgado en el servidor, un pull parcial, un feed borrado.
+     * Before, this compared two numbers —how many starred items I have, how many the server says— and
+     * if mine was larger it **un-starred the N oldest**. The counter says *how many*, not *which*:
+     * someone's starred list is something they have curated by hand, and the app trimmed it by date at
+     * the first discrepancy. And there are many innocent discrepancies: an article purged on the
+     * server, a partial pull, a deleted feed.
      *
-     * Ahora se pide la lista de verdad (`type = 2` es "starred" en el API de News) y sólo se quita
-     * la estrella a lo que el servidor efectivamente ya no tiene. Con tres frenos: si la petición
-     * falla no se toca nada, si lo que llega no cuadra con el contador del servidor tampoco (era
-     * una respuesta parcial), y nunca se tocan las filas con cambios pendientes de subir.
+     * Now the real list is requested (`type = 2` is "starred" in the News API) and only what the server
+     * effectively no longer has loses its star. With three brakes: if the request fails nothing is
+     * touched, if what arrives does not match the server's counter neither (it was a partial
+     * response), and rows with changes pending upload are never touched.
      */
     private suspend fun reconcileStarredCount(accountId: String, serverStarredCount: Int) {
         val localStarredIds = newsItemDao.getStarredSyncedItemIds(accountId)
@@ -307,15 +307,15 @@ class NewsSyncManager(
             newsApi.getItems(batchSize = -1, type = STARRED_ITEMS_TYPE, getRead = true)
                 .items.map { it.id }.toSet()
         } catch (e: Exception) {
-            logger.w(e) { "No se pudo leer la lista de favoritos; no se quita ninguna estrella" }
+            logger.w(e) { "Could not read the starred list; no star is removed" }
             return
         }
 
-        // Una respuesta a medias haría que pareciera que el usuario ha des-favoriteado media lista.
+        // A half response would make it look as if the user had un-starred half their list.
         if (serverStarredIds.size != serverStarredCount) {
             logger.w {
-                "La lista de favoritos (${serverStarredIds.size}) no cuadra con el contador del " +
-                    "servidor ($serverStarredCount): respuesta parcial, no se toca nada"
+                "The starred list (${serverStarredIds.size}) does not match the server counter " +
+                    "($serverStarredCount): partial response, nothing is touched"
             }
             return
         }
@@ -325,7 +325,7 @@ class NewsSyncManager(
             idsToUnstar.chunked(500).forEach { chunk ->
                 newsItemDao.unstarItems(chunk)
             }
-            logger.d { "Reconciled starred: ${idsToUnstar.size} ya no están en el servidor" }
+            logger.d { "Reconciled starred: ${idsToUnstar.size} are no longer on the server" }
         }
     }
 
@@ -344,7 +344,7 @@ class NewsSyncManager(
             logger.d { "Starting full sync for account $accountId" }
 
             // 1. Push local changes first (so the server has our state before we pull)
-            // Interna (sin cerrojo): performFullSync ya tiene el syncMutex cogido.
+            // Internal (no lock): performFullSync already holds the syncMutex.
             val pushResult = pushPendingChangesInternal(accountId)
             if (pushResult.isFailure) {
                 logger.w { "Push failed, continuing with pull anyway" }

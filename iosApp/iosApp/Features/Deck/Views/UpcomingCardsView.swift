@@ -6,7 +6,7 @@ struct UpcomingCardsView: View {
     @Environment(\.colorScheme) private var colorScheme
     @StateObject private var viewModel = UpcomingCardsViewModelWrapper()
     @State private var selectedCard: (card: Card, boardId: Int32)?
-    // ABS-05c — las dos acciones del menú que piden confirmación o texto.
+    // The two menu actions that need a confirmation or text.
     @State private var editingCard: Card?
     @State private var editedTitle: String = ""
     @State private var deletingCard: Card?
@@ -212,13 +212,12 @@ struct UpcomingCardsView: View {
         AppEmptyStateView.noUpcomingCards()
     }
 
-    // MARK: - Menú de tarjeta (ABS-05c)
+    // MARK: - Card menu
 
-    /// Construye el menú ⋯ de una tarjeta con las acciones que ofrece la web.
+    /// Builds the ⋯ menu of a card with the actions the web offers.
     ///
-    /// *Move/copy card* no está: necesita un selector de tablero y pila, y **antes que una entrada
-    /// que no hace nada, ninguna** — es la misma regla que cerró `ABS-04` y `ABS-05`. Queda
-    /// como hueco de paridad.
+    /// *Move/copy card* is missing: it needs a board and stack picker, and **better no entry than one that does
+    /// nothing**. It stays as a parity gap.
     private func menu(for card: Card) -> UpcomingCardMenu {
         UpcomingCardMenu(
             isAssignedToMe: isAssignedToMe(card),
@@ -235,12 +234,12 @@ struct UpcomingCardsView: View {
         )
     }
 
-    /// El usuario de la sesión aparece entre los asignados de la tarjeta.
+    /// The session user is among the card's assigned users.
     private func isAssignedToMe(_ card: Card) -> Bool {
         let me = KoinIOSHelperKt.koinHelper.getSessionInfo().username
         guard !me.isEmpty, let assigned = card.assignedUsers else { return false }
-        // `participant` es no-nulo en Kotlin, así que en Swift NO es opcional: un `?.` aquí no
-        // compila. Se comprueba contra `BoardWorkspaceView`, que ya hace `assignment.participant.uid`.
+        // `participant` is non-null in Kotlin, so in Swift it is NOT optional: a `?.` here does not compile.
+        // Checked against `BoardWorkspaceView`, which already does `assignment.participant.uid`.
         return assigned.contains { $0.participant.uid == me }
     }
 
@@ -271,9 +270,9 @@ struct CollapsibleSection<Content: View>: View {
     var body: some View {
         let s = MistScheme.current(colorScheme)
         return VStack(spacing: 0) {
-            // La cabecera deja de ser un bloque macizo de color a todo lo ancho y pasa a ser la
-            // etiqueta pequeña del lienzo: el color se queda en el glifo. Se conserva el plegado,
-            // que el lienzo no tiene pero la app sí, con el chevron a la derecha.
+            // The header stops being a solid full-width block of color and becomes the canvas's small label: the
+            // color stays on the glyph. Collapsing is kept, which the canvas does not have but the app does, with the
+            // chevron on the right.
             Button {
                 withAnimation(.easeInOut(duration: 0.3)) {
                     onToggle()
@@ -314,11 +313,11 @@ struct CollapsibleSection<Content: View>: View {
 
 // MARK: - Upcoming Card Row
 
-/// Acciones del menú ⋯ de una tarjeta de *Upcoming cards*.
+/// Actions of the ⋯ menu of an *Upcoming cards* card.
 ///
-/// Se pasa entero o no se pasa: si una acción no está implementada, la entrada **no se pinta**, en
-/// vez de pintarse y no hacer nada (`ABS-04`, `ABS-05`). Hoy falta *Move/copy card*, que la web sí
-/// tiene y que necesita un selector de tablero y pila.
+/// It is passed whole or not at all: if an action is not implemented, the entry is **not drawn**, instead of
+/// being drawn and doing nothing. *Move/copy card* is currently missing; the web has it and it needs a board
+/// and stack picker.
 struct UpcomingCardMenu {
     let isAssignedToMe: Bool
     let onDetails: () -> Void
@@ -333,15 +332,15 @@ struct UpcomingCardMenu {
 struct UpcomingCardRow: View {
     let card: Card
 
-    /// `ABS-05c` — acciones del menú ⋯, las mismas que ofrece la web en esta vista.
-    /// `nil` = sin menú, y entonces no se pinta el botón (nada de controles que no hacen nada).
+    /// Actions of the ⋯ menu, the same ones the web offers in this view.
+    /// `nil` = no menu, and then the button is not drawn (no controls that do nothing).
     ///
-    /// Va **antes** de `onTap` a propósito: el cierre final de Swift se enlaza con el ÚLTIMO
-    /// parámetro, así que ponerlo detrás rompería las seis llamadas `UpcomingCardRow(card:) { … }`.
+    /// It goes **before** `onTap` on purpose: Swift's trailing closure binds to the LAST parameter, so putting it
+    /// after would break the six `UpcomingCardRow(card:) { … }` calls.
     var menu: UpcomingCardMenu? = nil
 
-    /// La separa de la fila de arriba dentro del grupo de cristal. Va **antes** de `onTap` por el
-    /// mismo motivo que `menu`: el cierre final se enlaza con el último parámetro.
+    /// Separates it from the row above inside the glass group. It goes **before** `onTap` for the same reason
+    /// as `menu`: the trailing closure binds to the last parameter.
     var showsTopSeparator: Bool = true
 
     let onTap: () -> Void
@@ -430,7 +429,7 @@ struct UpcomingCardRow: View {
             .padding(.trailing, 14)
             .padding(.vertical, 12)
             .frame(minHeight: 56)
-            // Sin tarjeta propia: la fila va dentro del `MistGroup` de su sección.
+            // No card of its own: the row goes inside its section's `MistGroup`.
             .contentShape(Rectangle())
             .overlay(alignment: .top) {
                 if showsTopSeparator {
@@ -444,8 +443,8 @@ struct UpcomingCardRow: View {
         .buttonStyle(.plain)
     }
 
-    /// F29 (QA 2026-11-13): enseñaba «2026-11-20» tal cual (y así lo leía VoiceOver). Ahora «20 Nov»,
-    /// como la fecha corta de Android; si no se puede leer, se deja la cadena como venía.
+    /// It used to show "2026-11-20" as is (and VoiceOver read it that way). Now "20 Nov", like Android's short
+    /// date; if it cannot be parsed, the string is left as it came.
     private func formatDueDate(_ dateString: String) -> String {
         let iso = ISO8601DateFormatter()
         guard let date = iso.date(from: dateString) else {
@@ -559,12 +558,12 @@ class UpcomingCardsViewModelWrapper: ObservableObject {
     var laterCards: [Card] { Array(uiState.laterCards) }
     var noDueDateCards: [Card] { Array(uiState.noDueDateCards) }
     var isLoading: Bool { uiState.isLoading }
-    /// F19: aún se están trayendo tableros; la lista puede crecer.
+    /// Boards are still being fetched; the list may grow.
     var isFetchingBoards: Bool { uiState.isFetchingBoards }
-    /// F35 (QA 2026-11-13): el aviso de una acción del ⋮ que falló. Android lo enseñaba; iOS no lo leía.
+    /// The notice of a ⋮ action that failed. Android showed it; iOS did not read it.
     var actionError: String? { uiState.actionError }
     func clearActionError() { viewModel.clearActionError() }
-    /// F11: volver a traer los tableros (el ViewModel vive lo que la app).
+    /// Fetch the boards again (the ViewModel lives as long as the app).
     func refresh() { viewModel.refresh() }
 
     var isEmpty: Bool {
@@ -603,13 +602,13 @@ class UpcomingCardsViewModelWrapper: ObservableObject {
         }
     }
 
-    // MARK: - Acciones del menú de tarjeta (ABS-05c)
+    // MARK: - Card menu actions
     //
-    // Las implementa el ViewModel compartido, el mismo que usa Android: aquí sólo se delega, para
-    // que las dos plataformas no puedan divergir en QUÉ hace cada acción.
+    // They are implemented by the shared ViewModel, the same one Android uses: here we only delegate, so the
+    // two platforms cannot diverge on WHAT each action does.
     //
-    // Falta «Move/copy card», que la web sí tiene: necesita un selector de tablero y pila, y eso es
-    // una hoja aparte. Se prefiere **no ofrecerla** a ofrecerla muerta — ver ABS-04/ABS-05.
+    // "Move/copy card" is missing, which the web has: it needs a board and stack picker, and that is a separate
+    // sheet. Not offering it is preferred over offering it dead.
 
     func toggleMarkDone(_ card: Card) { viewModel.toggleMarkDone(card: card) }
     func archiveCard(_ card: Card) { viewModel.archiveCard(card: card) }

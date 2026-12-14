@@ -70,28 +70,27 @@ class LoadBoardUseCaseTest {
     }
 
     @Test
-    fun `un 304 de boards NO exime de pedir los stacks`() = runTest {
-        // Este test decía lo contrario y fijaba el fallo **QA-12**. La premisa era que «el ETag de
-        // `/boards?details=true` cubre lo de dentro del tablero». Medido contra el NAS el
-        // 2026-09-03, no lo cubre:
+    fun `a 304 from boards does NOT excuse requesting the stacks`() = runTest {
+        // This test used to say the opposite and cemented the bug. The premise was that "the ETag of
+        // `/boards?details=true` covers what is inside the board". Measured against the server, it
+        // does not:
         //
-        //   GET /boards?details=true  → los `stacks` vienen **sin la clave `cards`**.
-        //   GET /boards/{id}/stacks   → las cards vienen **con sus `labels`**.
+        //   GET /boards?details=true  → the `stacks` come **without the `cards` key**.
+        //   GET /boards/{id}/stacks   → the cards come **with their `labels`**.
         //
-        // Por la respuesta que el atajo daba por suficiente no entra ni una tarjeta ni una
-        // etiqueta. El resultado eran 0 filas en `card_label_cross_ref` para siempre: en Android
-        // las etiquetas no se pintaban en las tarjetas del tablero y los filtros por etiqueta y por
-        // persona ni aparecían.
+        // Not a single card or label comes in through the response the shortcut took as sufficient.
+        // The result was 0 rows in `card_label_cross_ref` forever: on Android the labels were not
+        // drawn on the board cards and the filters by label and by person did not even appear.
         //
-        // No hace falta heurística: `getStacks` ya manda su propio `If-None-Match`, así que la
-        // petición condicional está donde tiene que estar.
+        // No heuristic is needed: `getStacks` already sends its own `If-None-Match`, so the
+        // conditional request is where it has to be.
         stackRepository.hasLocalCardsResult = true
         preferencesRepository._lastBoardsSyncNotModifiedValue = 1L
 
         val result = useCase(boardId = 1)
 
         assertTrue(result.isSuccess)
-        assertEquals(1, stackRepository.getStacksCalls.size, "los stacks son la ÚNICA fuente de las etiquetas")
+        assertEquals(1, stackRepository.getStacksCalls.size, "the stacks are the ONLY source of the labels")
     }
 
     @Test
@@ -144,29 +143,29 @@ class LoadBoardUseCaseTest {
         assertTrue(result.isFailure)
     }
 
-    // MARK: - COMMON-9: el fallo de getStacks ya no se traga
+    // MARK: - A getStacks failure is no longer swallowed
 
     @Test
     fun `invoke propagates the getStacks failure when there is no local cache`() = runTest {
-        // Antes esto devolvía SIEMPRE éxito: abrir un tablero sin red daba pantalla vacía y sin
-        // aviso, y el .onFailure del ViewModel era código muerto.
+        // This used to ALWAYS return success: opening a board offline gave an empty screen with no
+        // warning, and the ViewModel's .onFailure was dead code.
         stackRepository.hasLocalCardsResult = false
         stackRepository.getStacksResult = Result.failure(RuntimeException("offline"))
 
         val result = useCase(boardId = 1, forceRefresh = true)
 
-        assertTrue(result.isFailure, "el fallo de red se tragó y no hay nada que mostrar")
+        assertTrue(result.isFailure, "the network failure was swallowed and there is nothing to show")
         assertEquals("offline", result.exceptionOrNull()?.message)
     }
 
     @Test
     fun `invoke stays successful when getStacks fails but there IS a local cache`() = runTest {
-        // Offline-first: con datos en Room, un fallo de red no es un error para el usuario.
+        // Offline-first: with data in Room, a network failure is not an error for the user.
         stackRepository.hasLocalCardsResult = true
         stackRepository.getStacksResult = Result.failure(RuntimeException("offline"))
 
         val result = useCase(boardId = 1, forceRefresh = true)
 
-        assertTrue(result.isSuccess, "un fallo de red rompió el modo offline habiendo caché")
+        assertTrue(result.isSuccess, "a network failure broke offline mode despite having a cache")
     }
 }

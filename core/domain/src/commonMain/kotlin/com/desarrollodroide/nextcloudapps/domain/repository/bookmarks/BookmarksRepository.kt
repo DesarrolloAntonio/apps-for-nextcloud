@@ -259,11 +259,11 @@ interface BookmarksRepository {
      * Calls `GET /folder/shared` to get the folder IDs and then resolves each via `GET /folder/{id}`.
      */
     /**
-     * Sólo los **ids** de las carpetas compartidas conmigo.
+     * Only the **ids** of the folders shared with me.
      *
-     * [getSharedWithMeFolders] trae además el detalle de cada una, y eso son N peticiones en serie
-     * (~1,4 s cada una en el emulador). Para decidir permisos no hace falta el detalle: basta el
-     * id para preguntar por su compartición. Ver `BookmarksViewModel.loadSharedFolderPermissions`.
+     * [getSharedWithMeFolders] also fetches the detail of each one, and that is N requests in series
+     * (about 1.4 s each on the emulator). To decide permissions the detail is not needed: the id is
+     * enough to ask for its sharing. See `BookmarksViewModel.loadSharedFolderPermissions`.
      */
     suspend fun getSharedWithMeFolderIds(account: NextcloudAccount): Result<List<Int>>
 

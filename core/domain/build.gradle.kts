@@ -10,7 +10,7 @@ kotlin {
 
             implementation(libs.kotlinx.coroutines.core)
             implementation(libs.koin.core)
-            // El contrato JSON con la extensión de compartir de iOS (usecase/share).
+            // The JSON contract with the iOS share extension (usecase/share).
             implementation(libs.kotlinx.serialization.json)
         }
         

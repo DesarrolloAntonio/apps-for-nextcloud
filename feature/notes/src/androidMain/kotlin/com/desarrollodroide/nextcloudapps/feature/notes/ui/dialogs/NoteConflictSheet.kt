@@ -44,19 +44,19 @@ import com.desarrollodroide.nextcloudapps.model.notes.NoteConflict
 import com.desarrollodroide.nextcloudapps.model.notes.NoteConflictResolution
 
 /**
- * Bandeja de resolución de los 412 diferidos (offline-first F2).
+ * Resolution tray for deferred 412s (offline-first).
  *
- * Es la **única pantalla de la app que puede destruir texto del usuario**: dos de las tres opciones
- * escriben en el servidor. Por eso, desde el 2026-09-02:
+ * It is the **only screen in the app that can destroy the user's text**: two of the three options
+ * write to the server. That is why it:
  *
- * - **Enseña las dos versiones.** Antes sólo se veía el título de la nota, así que se elegía a
- *   ciegas cuál conservar.
- * - **Hace scroll** (`LazyColumn`). Era un `Column` pelado dentro del `ModalBottomSheet`: con tres
- *   o cuatro conflictos las últimas filas quedaban fuera de la pantalla, sin forma de llegar.
- * - **Dice que está trabajando.** Resolver es una llamada de red de 20-30 s (medido el 2026-08-21);
- *   pulsabas «Keep server» y la hoja se quedaba idéntica, así que volvías a pulsar. iOS ya lo hacía.
- * - **Los botones se envuelven** (`FlowRow`). En 411 dp los tres en una fila no caben y «Keep both»
- *   partía en dos líneas dentro de su propia píldora.
+ * - **Shows both versions.** It used to show only the note title, so you chose blind
+ *   which one to keep.
+ * - **Scrolls** (`LazyColumn`). It was a bare `Column` inside the `ModalBottomSheet`: with three
+ *   or four conflicts the last rows ended up off screen, with no way to reach them.
+ * - **Says it is working.** Resolving is a 20-30 s network call;
+ *   you pressed "Keep server" and the sheet stayed identical, so you pressed again. iOS already did this.
+ * - **Wraps the buttons** (`FlowRow`). At 411 dp the three in a row do not fit and "Keep both"
+ *   split into two lines inside its own pill.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -64,15 +64,15 @@ fun NoteConflictSheet(
     conflicts: List<NoteConflict>,
     onResolve: (noteId: Int, resolution: NoteConflictResolution) -> Unit,
     /**
-     * Qué nota está resolviéndose, según el ViewModel.
+     * Which note is being resolved, according to the ViewModel.
      *
-     * Antes lo llevaba la hoja: se ponía al pulsar y se daba por hecho que «al terminar, esa nota
-     * sale de `conflicts`». Eso sólo pasa **si va bien**. Si la resolución falla —una nota que no
-     * tienes permiso para escribir, por ejemplo— la fila sigue en la lista y el «Resolving…» se
-     * quedaba girando para siempre.
+     * The sheet used to hold it: it was set on tap and it was assumed that "when it finishes, that note
+     * leaves `conflicts`". That only happens **if it goes well**. If the resolution fails (a note you
+     * do not have permission to write, for example) the row stays in the list and "Resolving…"
+     * kept spinning forever.
      */
     resolvingId: Int? = null,
-    /** Por qué falló el último intento. Va dentro de la hoja: el snackbar queda debajo de ella. */
+    /** Why the last attempt failed. It goes inside the sheet: the snackbar sits below it. */
     resolveError: String? = null,
     onDismiss: () -> Unit
 ) {
@@ -137,7 +137,7 @@ private fun ConflictRow(
     Spacer(Modifier.height(12.dp))
 
     if (isResolving) {
-        // Sin esto la hoja no cambiaba nada al pulsar y parecía que el botón no funcionaba.
+        // Without this the sheet did not change when tapped and it looked like the button did not work.
         Row(verticalAlignment = Alignment.CenterVertically) {
             CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
             Spacer(Modifier.width(8.dp))
@@ -165,30 +165,30 @@ private fun ConflictRow(
             }
             Spacer(Modifier.height(12.dp))
         }
-        // QA-A2-03: «Keep mine» y «Keep server» **tiran una versión para siempre** y lo hacían al
-        // primer toque, decidiendo sobre una vista previa de cuatro líneas. Ahora piden confirmar
-        // en la propia fila —un diálogo encima de la hoja tapa justo lo que hay que leer— y dicen
-        // qué se pierde. «Keep both», que no destruye nada, sigue a un toque.
-        var porConfirmar by remember { mutableStateOf<NoteConflictResolution?>(null) }
-        when (val pendiente = porConfirmar) {
+        // "Keep mine" and "Keep server" **throw a version away for good** and used to do it on the
+        // first tap, deciding on a four-line preview. Now they ask for confirmation
+        // in the row itself (a dialog on top of the sheet covers exactly what has to be read) and say
+        // what is lost. "Keep both", which destroys nothing, stays at one tap.
+        var pendingConfirmation by remember { mutableStateOf<NoteConflictResolution?>(null) }
+        when (val pendingResolution = pendingConfirmation) {
             null -> FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                OutlinedButton(onClick = { porConfirmar = NoteConflictResolution.KEEP_LOCAL }) {
+                OutlinedButton(onClick = { pendingConfirmation = NoteConflictResolution.KEEP_LOCAL }) {
                     Text("Keep mine")
                 }
-                OutlinedButton(onClick = { porConfirmar = NoteConflictResolution.KEEP_REMOTE }) {
+                OutlinedButton(onClick = { pendingConfirmation = NoteConflictResolution.KEEP_REMOTE }) {
                     Text("Keep server")
                 }
-                // "Keep both" es la opción no destructiva, y por eso es la resaltada.
+                // "Keep both" is the non-destructive option, and that is why it is the highlighted one.
                 Button(onClick = { onResolve(NoteConflictResolution.KEEP_BOTH) }) {
                     Text("Keep both")
                 }
             }
             else -> Column {
                 Text(
-                    text = if (pendiente == NoteConflictResolution.KEEP_LOCAL) {
+                    text = if (pendingResolution == NoteConflictResolution.KEEP_LOCAL) {
                         "Keeping yours deletes the server version. This can't be undone."
                     } else {
                         "Keeping the server version deletes yours. This can't be undone."
@@ -202,22 +202,22 @@ private fun ConflictRow(
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Button(
-                        onClick = { porConfirmar = null; onResolve(pendiente) },
+                        onClick = { pendingConfirmation = null; onResolve(pendingResolution) },
                         colors = ButtonDefaults.buttonColors(
                             containerColor = MaterialTheme.colorScheme.error,
                             contentColor = MaterialTheme.colorScheme.onError
                         )
                     ) {
-                        Text(if (pendiente == NoteConflictResolution.KEEP_LOCAL) "Delete server version" else "Delete mine")
+                        Text(if (pendingResolution == NoteConflictResolution.KEEP_LOCAL) "Delete server version" else "Delete mine")
                     }
-                    OutlinedButton(onClick = { porConfirmar = null }) { Text("Cancel") }
+                    OutlinedButton(onClick = { pendingConfirmation = null }) { Text("Cancel") }
                 }
             }
         }
     }
 }
 
-/** Un vistazo a una de las dos versiones. Recortado: aquí se decide, no se lee la nota entera. */
+/** A glimpse of one of the two versions. Trimmed: here you decide, you do not read the whole note. */
 @Composable
 private fun VersionPreview(label: String, body: String) {
     Surface(
@@ -247,16 +247,16 @@ private fun VersionPreview(label: String, body: String) {
 @Composable
 private fun NoteConflictSheetPreview() {
     MaterialTheme {
-        // Sin el `ModalBottomSheet`, que no se renderiza en una preview.
+        // Without the `ModalBottomSheet`, which is not rendered in a preview.
         Column(modifier = Modifier.padding(20.dp)) {
             ConflictRow(
                 conflict = NoteConflict(
                     note = Note(
                         id = 1,
-                        title = "Lista de la compra",
-                        content = "- Pan\n- Leche\n- Café del bueno"
+                        title = "Shopping list",
+                        content = "- Bread\n- Milk\n- Good coffee"
                     ),
-                    remoteContent = "- Pan\n- Leche\n- Té"
+                    remoteContent = "- Bread\n- Milk\n- Tea"
                 ),
                 isResolving = false,
                 onResolve = {}
@@ -264,8 +264,8 @@ private fun NoteConflictSheetPreview() {
             HorizontalDivider(modifier = Modifier.padding(vertical = 16.dp))
             ConflictRow(
                 conflict = NoteConflict(
-                    note = Note(id = 2, title = "Reunión", content = "Local"),
-                    remoteContent = "Servidor"
+                    note = Note(id = 2, title = "Meeting", content = "Local"),
+                    remoteContent = "Server"
                 ),
                 isResolving = true,
                 onResolve = {}

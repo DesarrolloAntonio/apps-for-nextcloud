@@ -22,10 +22,9 @@ import com.desarrollodroide.nextcloudapps.feature.deck.previewdata.DeckPreviewDa
 import androidx.compose.ui.tooling.preview.Preview
 
 /**
- * QA 2026-08-12: esto pintaba a **todo el mundo** del color primario del tema y con **dos**
- * iniciales, mientras que el avatar de la tarjeta (`CardIndicators`) usaba un color por persona y
- * **una** inicial. La misma persona salía distinta según la pantalla. Ahora las dos tiran de
- * `userColorHex`/`userInitial` (`core/model`), que es también lo que usa iOS.
+ * Draws a board member. It uses `userColorHex`/`userInitial` (`core/model`), the same helpers the
+ * card avatar (`CardIndicators`) and iOS use, so the same person looks the same on every screen:
+ * one color per person and a single initial.
  */
 @Composable
 fun UserAvatar(

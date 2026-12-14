@@ -13,12 +13,12 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- * El endpoint de adjuntos de Deck devuelve **también los borrados**, con `deletedAt` puesto.
+ * The Deck attachments endpoint returns **deleted ones too**, with `deletedAt` set.
  *
- * Nadie los filtraba: la tarjeta seguía enseñando el fichero con su tamaño y su botón de borrar,
- * pero en el servidor ya no estaba y abrirlo daba un 404. Se ve sobre todo al volver a subir un
- * fichero con el mismo nombre que uno ya borrado — Deck no lo repone, y la fila fantasma hacía
- * creer que sí (medido contra el NAS el 2026-09-03).
+ * Nobody filtered them: the card kept showing the file with its size and its delete button, but
+ * on the server it was gone and opening it gave a 404. It shows most when uploading again a file
+ * with the same name as one already deleted — Deck does not restore it, and the ghost row made it
+ * look as if it did.
  */
 class AttachmentRepositoryImplTest {
 
@@ -26,7 +26,7 @@ class AttachmentRepositoryImplTest {
     private lateinit var api: FakeAttachmentsApi
     private lateinit var repository: AttachmentRepositoryImpl
 
-    private val cuenta = NextcloudAccount(
+    private val account = NextcloudAccount(
         id = "test@https://cloud.test.com",
         serverUrl = "https://cloud.test.com",
         username = "testuser",
@@ -42,55 +42,55 @@ class AttachmentRepositoryImplTest {
     }
 
     @Test
-    fun `los adjuntos borrados no se devuelven`() = runTest {
+    fun `deleted attachments are not returned`() = runTest {
         api.attachments = listOf(
-            adjunto(id = 5, nombre = "borrado.txt", deletedAt = 1_788_417_253),
-            adjunto(id = 6, nombre = "vivo.txt")
+            attachment(id = 5, name = "deleted.txt", deletedAt = 1_788_417_253),
+            attachment(id = 6, name = "alive.txt")
         )
 
-        val resultado = repository.getAttachments(cuenta, boardId = 1, stackId = 2, cardId = 3)
+        val result = repository.getAttachments(account, boardId = 1, stackId = 2, cardId = 3)
 
-        val nombres = resultado.getOrThrow().map { it.data }
-        assertEquals(listOf("vivo.txt"), nombres, "el borrado no puede seguir en la tarjeta")
+        val names = result.getOrThrow().map { it.data }
+        assertEquals(listOf("alive.txt"), names, "the deleted one cannot stay on the card")
     }
 
     @Test
-    fun `un adjunto vivo SI se devuelve y se guarda en la cache`() = runTest {
-        // La pareja negativa: sin esto, «filtra los borrados» pasaría igual con un código que se
-        // los cargase todos.
-        api.attachments = listOf(adjunto(id = 6, nombre = "vivo.txt"))
+    fun `a live attachment IS returned and saved in the cache`() = runTest {
+        // The negative pair: without this, "filters the deleted ones" would pass just the same with code
+        // that dropped all of them.
+        api.attachments = listOf(attachment(id = 6, name = "alive.txt"))
 
-        val resultado = repository.getAttachments(cuenta, boardId = 1, stackId = 2, cardId = 3)
+        val result = repository.getAttachments(account, boardId = 1, stackId = 2, cardId = 3)
 
-        assertEquals(1, resultado.getOrThrow().size)
-        assertTrue(db.store.attachments.containsKey(6), "tiene que quedarse en la caché")
+        assertEquals(1, result.getOrThrow().size)
+        assertTrue(db.store.attachments.containsKey(6), "it has to stay in the cache")
     }
 
     @Test
-    fun `un adjunto que estaba en cache y el servidor da por borrado se purga`() = runTest {
-        // Sin esto el fantasma sobrevive al filtro: la fila la pinta la caché, no la respuesta.
+    fun `an attachment that was cached and the server considers deleted is purged`() = runTest {
+        // Without this the ghost survives the filter: the row is drawn from the cache, not from the response.
         db.store.attachments[5] = AttachmentEntity(
             id = 5,
             cardId = 3,
             type = "deck_file",
-            data = "borrado.txt",
+            data = "deleted.txt",
             lastModified = 0,
             createdAt = 0,
             createdBy = "testuser",
             deletedAt = 0
         )
-        api.attachments = listOf(adjunto(id = 5, nombre = "borrado.txt", deletedAt = 1_788_417_253))
+        api.attachments = listOf(attachment(id = 5, name = "deleted.txt", deletedAt = 1_788_417_253))
 
-        repository.getAttachments(cuenta, boardId = 1, stackId = 2, cardId = 3)
+        repository.getAttachments(account, boardId = 1, stackId = 2, cardId = 3)
 
-        assertNull(db.store.attachments[5], "la caché no puede resucitar un adjunto borrado")
+        assertNull(db.store.attachments[5], "the cache cannot resurrect a deleted attachment")
     }
 
-    private fun adjunto(id: Int, nombre: String, deletedAt: Int = 0) = AttachmentDTO(
+    private fun attachment(id: Int, name: String, deletedAt: Int = 0) = AttachmentDTO(
         id = id,
         cardId = 3,
         type = "deck_file",
-        data = nombre,
+        data = name,
         lastModified = 0,
         createdAt = 0,
         createdBy = "testuser",

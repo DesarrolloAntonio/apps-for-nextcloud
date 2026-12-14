@@ -14,7 +14,7 @@ object NavigationRoutes {
     object Settings {
         const val screen = "settings_screen"
 
-        /** *App Theme*: modo, color del fondo de pantalla y las nueve paletas. */
+        /** *App Theme*: mode, screen background color and the nine palettes. */
         const val appTheme = "settings_app_theme"
     }
     

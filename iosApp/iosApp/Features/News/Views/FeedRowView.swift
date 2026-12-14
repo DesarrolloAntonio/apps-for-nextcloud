@@ -14,8 +14,8 @@ struct FeedRowView: View {
     var onRename: (() -> Void)?
     var onMove: (() -> Void)?
 
-    /// IOS-63: antes leía `ThemeManager.shared`, que además de no ser la instancia `@StateObject`
-    /// de la App es una lectura estática: daba el color bueno pero no repintaba al cambiarlo.
+    /// This used to read `ThemeManager.shared`, which, besides not being the App's `@StateObject`
+    /// instance, is a static read: it gave the right colour but did not redraw when it changed.
     @Environment(\.appAccent) private var accentColor
 
     /// The count to show in the badge
@@ -23,17 +23,17 @@ struct FeedRowView: View {
         displayCount ?? Int(feed.unreadCount)
     }
 
-    /// La separa de la fila de arriba dentro del grupo de cristal.
+    /// Separates it from the row above inside the glass group.
     var showsTopSeparator: Bool = true
 
     @Environment(\.colorScheme) private var colorScheme
 
-    /// La fila del lienzo (`V4News`, grupo «Feeds»): miniatura redonda, nombre, cifra y chevron.
+    /// The canvas row (`V4News`, "Feeds" group): round thumbnail, name, figure and chevron.
     ///
-    /// Antes llevaba además la URL debajo del nombre, el contador en píldora y un botón ⋯ — y en
-    /// la columna de 240 pt del iPad al nombre le quedaban ~70 pt: «20MINU…». El lienzo no pinta
-    /// ninguna de las tres cosas. Las acciones (renombrar, mover, darse de baja) pasan a la
-    /// pulsación larga, que es el menú nativo de iOS.
+    /// It also used to carry the URL under the name, the pill counter and a ⋯ button, and in
+    /// the 240 pt iPad column the name was left with ~70 pt: "20MINU…". The canvas draws
+    /// none of those three. The actions (rename, move, unsubscribe) moved to the
+    /// long press, which is the native iOS menu.
     var body: some View {
         let s = MistScheme.current(colorScheme)
         return HStack(spacing: 13) {
@@ -54,17 +54,17 @@ struct FeedRowView: View {
             Spacer(minLength: 6)
 
             if badgeCount > 0 {
-                // Cifra lisa, como el lienzo. Buscando, en el acento: es lo único que distingue
-                // «resultados de búsqueda» de «sin leer», que antes hacía el color de la píldora.
+                // Plain figure, like the canvas. While searching, in the accent colour: it is the only thing that tells
+                // "search results" from "unread", which the pill colour used to do.
                 Text(badgeCount.formatted())
                     .font(.system(size: 13, weight: isSearching ? .semibold : .regular))
                     .foregroundStyle(isSearching ? accentColor.mistInk(dark: s.isDark) : s.secondary)
                     .fixedSize()
             }
 
-            // El ⋯ en el sitio del chevron: el chevron no decía nada (que un feed se abre al
-            // tocarlo ya se sabe) y el menú en pulsación larga no se descubría. Mismo ancho, así
-            // que los nombres siguen saliendo enteros. La pulsación larga se queda de atajo.
+            // The ⋯ in the chevron's place: the chevron said nothing (that a feed opens when
+            // tapped is already known) and the long-press menu was not discoverable. Same width, so
+            // the names still come out whole. The long press stays as a shortcut.
             if hasActions {
                 MistMoreMenu { feedActions }
             }
@@ -95,7 +95,7 @@ struct FeedRowView: View {
         }
         if let onDelete {
             Button(role: .destructive) { onDelete() } label: {
-                // Mismo texto que Android: «Delete feed» sonaba a borrar sólo la fila.
+                // Same text as Android: "Delete feed" sounded like deleting only the row.
                 SwiftUI.Label("Unsubscribe", systemImage: "trash")
             }
         }

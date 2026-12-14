@@ -56,14 +56,11 @@ one `feature/*` module per Nextcloud app. A few rules that keep it working:
   libraries.
 - Kotlin official style, 4 spaces, lines up to 120 characters. There's an `.editorconfig`.
 
-## About the comments
+## Comments
 
-Many comments are in Spanish, because that's the language the app was written in. English is fine
-for anything new.
-
-Comments often cite IDs such as `CARD-PUT-001`, `ABS-01`, `QA-A13-05` or `AND-755`. They come from
-the project's internal QA log and bug tracker, which are not public; the comment around each one
-explains what it is about. New comments should explain the reason in place instead.
+Comments explain why the code is the way it is, in English. Keep them about today's code: the
+reason, not the history of how it got there, and no references to tickets or notes outside this
+repository.
 
 ## Commits and pull requests
 

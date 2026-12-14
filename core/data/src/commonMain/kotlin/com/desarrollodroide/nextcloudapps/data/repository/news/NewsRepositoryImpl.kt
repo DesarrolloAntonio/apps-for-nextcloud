@@ -140,29 +140,29 @@ class NewsRepositoryImpl(
 
     override suspend fun fetchOlderItems(account: NextcloudAccount): Result<Int> {
         return try {
-            // F49: sin artículos se empieza por el más nuevo (offset 0). Antes se dejaba a la
-            // sincronización inicial, pero ésa sólo se repite si TAMPOCO hay feeds: una primera
-            // sincronización cortada entre los feeds y los artículos dejaba News vacío para siempre.
+            // With no articles, start from the newest one (offset 0). It used to be left to the initial
+            // sync, but that is only repeated if there are NO feeds either: a first sync interrupted between
+            // the feeds and the articles left News empty forever.
             var offset = newsItemDao.getMinItemId(account.id) ?: 0L
             val batchSize = 200
             var total = 0
             while (true) {
                 val items = newsApi.getItems(batchSize = batchSize, offset = offset, getRead = true).items
                 if (items.isNotEmpty()) {
-                    // Todo es más antiguo que lo guardado, así que nada de esto tiene cambios locales
-                    // pendientes que pisar.
+                    // Everything is older than what is stored, so none of this has pending local changes to
+                    // overwrite.
                     newsItemDao.upsertItems(items.map { it.toEntity(account.id) })
                     total += items.size
                     offset = items.minOf { it.id }
                 }
                 if (items.size < batchSize) break
             }
-            if (total > 0) logger.d { "fetchOlderItems: completados $total artículos antiguos" }
+            if (total > 0) logger.d { "fetchOlderItems: completed $total older articles" }
             Result.success(total)
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
-            logger.w(e) { "fetchOlderItems falló; se reintenta en el siguiente sync" }
+            logger.w(e) { "fetchOlderItems failed; retrying on the next sync" }
             Result.failure(e)
         }
     }
@@ -174,7 +174,7 @@ class NewsRepositoryImpl(
             // Pull updated items
             val response = newsApi.getUpdatedItems(lastModified = lastModified)
             if (response.items.isNotEmpty()) {
-                // C3 fix: exclude items with pending local changes (read/unread/
+                // Exclude items with pending local changes (read/unread/
                 // star/unstar not yet pushed) so the pull doesn't revert the
                 // user's offline actions. Mirrors NewsSyncManager.pullUpdates.
                 // NOTE: this method is currently orphaned — production sync goes
@@ -389,10 +389,10 @@ class NewsRepositoryImpl(
     override suspend fun markItemsRead(account: NextcloudAccount, itemIds: List<Long>): Result<Unit> {
         if (itemIds.isEmpty()) return Result.success(Unit)
         return try {
-            // Igual que el resto: optimista en Room y la cola de PENDING_READ ya se drena sola.
-            // En trozos porque SQLite tiene un tope de variables por sentencia (999 por defecto).
-            itemIds.chunked(500).forEach { lote ->
-                newsItemDao.marcarLeidosPendientes(account.id, lote, NewsReadSyncStatus.PENDING_READ)
+            // Same as the rest: optimistic in Room, and the PENDING_READ queue already drains by itself.
+            // In chunks because SQLite has a limit on variables per statement (999 by default).
+            itemIds.chunked(500).forEach { batch ->
+                newsItemDao.markPendingRead(account.id, batch, NewsReadSyncStatus.PENDING_READ)
             }
             Result.success(Unit)
         } catch (e: Exception) {
@@ -417,9 +417,9 @@ class NewsRepositoryImpl(
     override suspend fun deleteFolder(account: NextcloudAccount, folderId: Long): Result<Unit> {
         return try {
             newsApi.deleteFolder(folderId)
-            // DATA-33: el servidor deja los feeds de la carpeta en la raíz, no los borra. Si aquí
-            // no se hace lo mismo, se quedan apuntando a una carpeta que ya no existe y no se ven
-            // en ningún sitio hasta el siguiente sync completo.
+            // The server leaves the folder's feeds at the root, it does not delete them. If the same is not
+            // done here, they keep pointing at a folder that no longer exists and are not shown anywhere
+            // until the next full sync.
             newsFeedDao.moveFeedsToRoot(account.id, folderId)
             val remaining = newsFolderDao.getFolders(account.id).filter { it.id != folderId }
             newsFolderDao.deleteRemovedFolders(account.id, remaining.map { it.id })

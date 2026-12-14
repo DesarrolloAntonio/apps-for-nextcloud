@@ -53,12 +53,12 @@ fun HtmlText(
         lineHeight = MaterialTheme.typography.bodyLarge.lineHeight * 1.5f
     )
 
-    // Cada enlace lleva este listener propio y no el que pone Compose por defecto, que abre con
-    // `LocalUriHandler` cualquier esquema que traiga el feed (`javascript:`, `intent:`…) y revienta si
-    // no hay quien lo atienda. Así el toque va a [onLinkClick], que es `openUrl` con su lista blanca
-    // http/https (O5-P0-3). Con el `ClickableText` de antes el enlace se comía el toque y
-    // [onLinkClick] no llegaba a llamarse: medido en el emulador el 2026-12-10, el navegador se
-    // abría sin el `FLAG_ACTIVITY_NEW_TASK` que pone `openUrl`. Sin [onLinkClick], el enlace no abre.
+    // Each link gets its own listener instead of the default one from Compose, which opens any
+    // scheme the feed brings (`javascript:`, `intent:`…) with `LocalUriHandler` and crashes if
+    // nothing can handle it. This way the tap goes to [onLinkClick], which is `openUrl` with its
+    // http/https allowlist. With the previous `ClickableText` the link swallowed the tap and
+    // [onLinkClick] was never called: the browser opened without the `FLAG_ACTIVITY_NEW_TASK`
+    // that `openUrl` sets. Without [onLinkClick], the link does not open.
     val currentOnLinkClick by rememberUpdatedState(onLinkClick)
     val linkListener = remember {
         LinkInteractionListener { link ->
@@ -167,11 +167,11 @@ private fun parseHtmlSegments(html: String): List<HtmlSegment> {
 }
 
 /**
- * Quita del cuerpo la primera imagen si es una de las que ya pinta la cabecera.
+ * Removes the first image from the body if it is one the header already draws.
  *
- * Recibe una **lista** y no una URL: el servidor inyecta preferentemente la `enclosure` y sólo cae a
- * `media:thumbnail`, mientras que el cliente prefiere el `thumbnail` para la cabecera. Si el
- * artículo trae las dos y no coinciden, comparar contra una sola no casaba y salían apiladas.
+ * It takes a **list** and not a single URL: the server prefers injecting the `enclosure` and only
+ * falls back to `media:thumbnail`, while the client prefers the `thumbnail` for the header. If an
+ * article has both and they differ, comparing against just one did not match and both showed up stacked.
  */
 private fun List<HtmlSegment>.filterDuplicateFeaturedImage(
     featuredImageUrls: List<String>

@@ -29,7 +29,7 @@ fun FolderPickerDialog(
     excludeFolderIds: Set<Int> = emptySet(),
     /** Logged-in username — folders owned by someone else (shared WITH me) are not valid destinations. */
     currentUserId: String? = null,
-    /** Carpetas ajenas con permiso de escritura: también valen como destino. */
+    /** Folders owned by others with write permission: they are valid destinations too. */
     writableSharedFolders: Set<Int> = emptySet(),
     onDismiss: () -> Unit,
     onFolderSelected: (Int) -> Unit
@@ -37,8 +37,8 @@ fun FolderPickerDialog(
     var currentParent by remember { mutableStateOf<Folder?>(null) }
     var navigationStack by remember { mutableStateOf(listOf<Folder>()) }
 
-    // Ajena **y sin permiso de escritura**. Una carpeta compartida con `canWrite` es un destino
-    // válido: el servidor acepta el movimiento y la web la ofrece.
+    // Owned by others **and without write permission**. A folder shared with `canWrite` is a valid
+    // destination: the server accepts the move and the web offers it.
     fun Folder.isForeign(): Boolean =
         userId != null && currentUserId != null && userId != currentUserId &&
             id !in writableSharedFolders
@@ -52,9 +52,9 @@ fun FolderPickerDialog(
     }
 
     AlertDialog(
-        // Un `Dialog` abre su propia raíz de composición, así que el
-        // `testTagsAsResourceId` de MainActivity no llega: sin esto los testTag de
-        // dentro son invisibles para UiAutomator aunque se vean en pantalla.
+        // A `Dialog` opens its own composition root, so MainActivity's `testTagsAsResourceId`
+        // does not reach it: without this, the test tags inside are invisible to UiAutomator even
+        // though they are on screen.
         modifier = Modifier.exposeTestTags(),
         onDismissRequest = onDismiss,
         title = {

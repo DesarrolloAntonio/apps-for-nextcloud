@@ -10,14 +10,13 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * `QA-A1-14` — dos toques rápidos en el ← de Settings dejaban la app **en blanco**.
+ * Two quick taps on the ← of Settings used to leave the app **blank**.
  *
- * El segundo toque llegaba antes de que la pantalla se fuera, así que se ejecutaban dos
- * `popBackStack()`: el primero sacaba Settings y el segundo **a Home**, y el `NavHost` se quedaba
- * sin nada que pintar. No había forma de volver: sólo Back, que cierra la app. Medido en el
- * emulador el 2026-09-12 (el árbol quedaba en un `content` vacío).
+ * The second tap arrived before the screen was gone, so two `popBackStack()` calls ran: the first
+ * removed Settings and the second removed **Home**, and the `NavHost` was left with nothing to draw.
+ * There was no way back: only Back, which closes the app.
  *
- * El test **nació en rojo**: con el código de antes, tras el doble toque no hay ninguna baldosa.
+ * The test was written to **fail first**: with the old code, after the double tap there is no tile.
  */
 @RunWith(AndroidJUnit4::class)
 @LargeTest
@@ -28,27 +27,27 @@ class SettingsNavigationE2ETest : BaseE2ETest() {
     }
 
     @Test
-    fun dobleToqueEnAtras_vuelveAHome_yNoDejaLaPantallaEnBlanco() {
+    fun doubleTapOnBack_returnsToHome_andDoesNotLeaveTheScreenBlank() {
         launchAppAuthenticated()
 
         val settings = device.wait(Until.findObject(By.res("home_settings")), TIMEOUT)
-        assertNotNull("No se ve el botón de ajustes en Home", settings)
+        assertNotNull("The settings button is not visible on Home", settings)
         settings.click()
         assertNotNull(
-            "No se abrió Settings",
+            "Settings did not open",
             device.wait(Until.findObject(By.text("Logout")), TIMEOUT)
         )
 
-        val atras = device.wait(Until.findObject(By.desc("Back")), TIMEOUT)
-        assertNotNull("No se ve el ← de Settings", atras)
-        // Los dos toques, sin esperar entre medias: es justo la carrera que rompía la navegación.
-        val (x, y) = atras.visibleCenter.let { it.x to it.y }
+        val back = device.wait(Until.findObject(By.desc("Back")), TIMEOUT)
+        assertNotNull("The ← of Settings is not visible", back)
+        // Both taps, without waiting in between: that is exactly the race that broke navigation.
+        val (x, y) = back.visibleCenter.let { it.x to it.y }
         device.click(x, y)
         device.click(x, y)
         device.waitForIdle(2_000)
 
         assertNotNull(
-            "Tras el doble ← la app se quedó sin pantalla: no hay baldosas de Home",
+            "After the double ← the app has no screen: there are no Home tiles",
             device.wait(Until.findObject(By.res("home_tile_deck")), TIMEOUT)
         )
     }

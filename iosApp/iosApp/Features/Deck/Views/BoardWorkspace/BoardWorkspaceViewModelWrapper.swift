@@ -32,7 +32,7 @@ class BoardWorkspaceViewModelWrapper: ObservableObject {
     var showCardCoverImages: Bool { uiState.showCardCoverImages }
     var isCompactMode: Bool { uiState.isCompactMode }
     var hasActiveFilters: Bool { uiState.hasActiveFilters }
-    /// Buscador dentro del tablero (filtra columnas y tarjetas).
+    /// Search inside the board (filters columns and cards).
     var boardSearchQuery: String { uiState.boardSearchQuery }
     var filterByTags: Set<ComposeApp.Label> { uiState.filterByTags }
     var filterByStatus: CardFilterStatusOption {
@@ -68,9 +68,9 @@ class BoardWorkspaceViewModelWrapper: ObservableObject {
             filterByUsers: Set(),
             filterByStatus: .all,
             filterByDueDate: .all,
-            // Los valores por defecto de Kotlin no llegan a Obj-C: cada campo nuevo de
-            // `BoardUiState` hay que añadirlo aquí a mano o iOS deja de compilar. Y en el MISMO
-            // ORDEN que el `data class`: Swift no acepta reordenar los argumentos.
+            // Kotlin default values do not reach Obj-C: every new `BoardUiState` field has to be added here
+            // by hand or iOS stops compiling. And in the SAME ORDER as the `data class`: Swift does not accept
+            // reordered arguments.
             hasActiveFilters: false,
             boardSearchQuery: "",
             activeFiltersCount: 0,
@@ -185,7 +185,7 @@ class BoardWorkspaceViewModelWrapper: ObservableObject {
     }
 
     /// Reorder a card within its stack (same stack move)
-    /// IOS-7: el reorden va en bloque y secuencial en el ViewModel compartido.
+    /// The reorder goes as one sequential block in the shared ViewModel.
     func reorderCardsInStack(stackId: Int32, orderedCardIds: [Int32]) {
         KoinIOSHelperKt.koinHelper.deckReorderCardsInStack(
             stackId: stackId,
@@ -287,14 +287,10 @@ class BoardWorkspaceViewModelWrapper: ObservableObject {
 
     // MARK: - Refresh
 
-    /// IOS-22: refrescar el tablero era un no-op durante cinco minutos.
-    ///
-    /// Llamaba a `loadBoard(boardId:)`, que tiene dos frenos: se salta la llamada si ya está
-    /// cargando **ese mismo** tablero, y por debajo respeta un TTL de 300 s. O sea que tirar para
-    /// refrescar en el tablero que ya tienes abierto —que es el único sitio desde donde se puede
-    /// hacer— no pedía nada al servidor: veías los mismos datos y ninguna señal de por qué.
-    /// `syncCurrentBoard()` es la ruta que sí fuerza la recarga, y ya existía en el ViewModel.
-    /// Buscador dentro del tablero. Cerrar la lupa limpia el texto (ver `BoardWorkspaceView`).
+    /// Pull-to-refresh on the open board goes through `syncCurrentBoard()`, which forces the reload.
+    /// `loadBoard(boardId:)` would do nothing: it skips the call if that same board is already loading and
+    /// it respects a 300 s TTL.
+    /// Search inside the board. Closing the magnifier clears the text (see `BoardWorkspaceView`).
     func updateBoardSearchQuery(_ query: String) {
         viewModel.updateBoardSearchQuery(query: query)
     }
@@ -307,16 +303,16 @@ class BoardWorkspaceViewModelWrapper: ObservableObject {
         viewModel.syncCurrentBoard()
     }
 
-    /// Pull-to-refresh de las columnas: `refresh()` del ViewModel (fuerza la red, trae también las
-    /// archivadas si se ven y el título del tablero) y espera a su `isRefreshing` real, así el
-    /// indicador no se va hasta que llegan los datos (ver `AwaitLoading.swift`).
+    /// Pull-to-refresh of the columns: the ViewModel's `refresh()` (forces the network, also fetches
+    /// archived cards if they are shown, and the board title) and waits for its real `isRefreshing`, so
+    /// the indicator does not go away until the data arrives (see `AwaitLoading.swift`).
     func refresh() async {
         viewModel.refresh()
         await awaitLoadingFinished { [weak self] in self?.isRefreshingNow ?? false }
     }
 
-    /// Espejo de `BoardContentViewModel.isRefreshing`. Sin SKIE el `.value` de un `StateFlow` no
-    /// llega a Swift, así que se observa con el mismo `FlowWrapper` que usa `KoinIOSHelper`.
+    /// Mirror of `BoardContentViewModel.isRefreshing`. Without SKIE a `StateFlow`'s `.value` does not
+    /// reach Swift, so it is observed with the same `FlowWrapper` that `KoinIOSHelper` uses.
     private var isRefreshingNow = false
 
     deinit {

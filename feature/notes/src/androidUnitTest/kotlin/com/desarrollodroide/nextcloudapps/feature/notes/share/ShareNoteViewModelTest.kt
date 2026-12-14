@@ -28,11 +28,11 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- * La hoja «Save to Notes» que se abre al compartir desde otra app.
+ * The "Save to Notes" sheet that opens when sharing from another app.
  *
- * Vive en `androidUnitTest` y no en `commonTest` porque [ShareNoteViewModel] es de `androidMain`:
- * iOS comparte con su propia extensión, y en commonMain sólo va lo que usa iOS. Los fakes son los
- * de `commonTest` del módulo, que este source set ve.
+ * It lives in `androidUnitTest` and not in `commonTest` because [ShareNoteViewModel] is in `androidMain`:
+ * iOS shares with its own extension, and commonMain only holds what iOS uses. The fakes are the
+ * ones from the module's `commonTest`, which this source set can see.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class ShareNoteViewModelTest {
@@ -40,10 +40,10 @@ class ShareNoteViewModelTest {
     private lateinit var authRepo: FakeAuthRepository
     private lateinit var notesRepo: FakeNotesRepository
 
-    /** Las categorías que se han pedido recordar para la próxima vez. */
+    /** The categories that were asked to be remembered for next time. */
     private val remembered = mutableListOf<String>()
 
-    private val sharedLink: SharedText = parseSharedText("Mira esto https://example.com/articulo", "Un artículo")!!
+    private val sharedLink: SharedText = parseSharedText("Look at this https://example.com/article", "An article")!!
 
     @BeforeTest
     fun setup() {
@@ -76,15 +76,15 @@ class ShareNoteViewModelTest {
 
     private fun ShareNoteViewModel.ready() = assertIs<ShareNoteState.Ready>(state.value)
 
-    // MARK: - Arranque
+    // MARK: - Startup
 
     @Test
-    fun `sin nada compartido no hay nada que guardar`() = runTest {
+    fun `with nothing shared there is nothing to save`() = runTest {
         assertIs<ShareNoteState.NothingToSave>(createViewModel(shared = null).state.value)
     }
 
     @Test
-    fun `sin sesion pide entrar y guardar no crea nada`() = runTest {
+    fun `without a session it asks to sign in and saving creates nothing`() = runTest {
         authRepo.currentSession = null
         val viewModel = createViewModel()
 
@@ -95,120 +95,120 @@ class ShareNoteViewModelTest {
     }
 
     @Test
-    fun `el titulo sale del asunto y el contenido es lo compartido`() = runTest {
+    fun `the title comes from the subject and the content is what was shared`() = runTest {
         val ready = createViewModel().ready()
 
-        assertEquals("Un artículo", ready.title)
-        assertEquals("Mira esto https://example.com/articulo", ready.content)
+        assertEquals("An article", ready.title)
+        assertEquals("Look at this https://example.com/article", ready.content)
     }
 
     @Test
-    fun `las categorias salen de las notas sin repetir ni vacias y en orden alfabetico`() = runTest {
-        // Sin red: las categorías son las de las notas que ya hay en el dispositivo.
+    fun `categories come from the notes without repeats or blanks and in alphabetical order`() = runTest {
+        // Offline: the categories are those of the notes already on the device.
         notesRepo.notesFlow.value = listOf(
-            testNote(id = 1, category = "trabajo"),
+            testNote(id = 1, category = "work"),
             testNote(id = 2, category = ""),
-            testNote(id = 3, category = "Casa"),
-            testNote(id = 4, category = "trabajo"),
-            testNote(id = 5, category = "alfa")
+            testNote(id = 3, category = "Home"),
+            testNote(id = 4, category = "work"),
+            testNote(id = 5, category = "alpha")
         )
 
         val ready = createViewModel().ready()
 
-        assertEquals(listOf("alfa", "Casa", "trabajo"), ready.categories)
+        assertEquals(listOf("alpha", "Home", "work"), ready.categories)
     }
 
     @Test
-    fun `abre en la categoria de la ultima vez`() = runTest {
-        notesRepo.notesFlow.value = listOf(testNote(id = 1, category = "Casa"))
+    fun `opens on the category from last time`() = runTest {
+        notesRepo.notesFlow.value = listOf(testNote(id = 1, category = "Home"))
 
-        assertEquals("Casa", createViewModel(lastCategory = "Casa").ready().selectedCategory)
+        assertEquals("Home", createViewModel(lastCategory = "Home").ready().selectedCategory)
     }
 
     @Test
-    fun `si la categoria de la ultima vez ya no existe abre sin categoria`() = runTest {
-        notesRepo.notesFlow.value = listOf(testNote(id = 1, category = "Casa"))
+    fun `if the category from last time no longer exists it opens with no category`() = runTest {
+        notesRepo.notesFlow.value = listOf(testNote(id = 1, category = "Home"))
 
-        assertEquals(NO_CATEGORY, createViewModel(lastCategory = "Borrada").ready().selectedCategory)
+        assertEquals(NO_CATEGORY, createViewModel(lastCategory = "Deleted").ready().selectedCategory)
     }
 
     @Test
-    fun `sin notas al abrir la categoria de la ultima vez se elige cuando llegan`() = runTest {
-        // Room arranca vacío y las notas llegan después (primera sincronización). Antes la categoría
-        // de la última vez sólo se miraba en la primera emisión y la hoja se quedaba en «sin
-        // categoría» (2026-12-09).
-        val viewModel = createViewModel(lastCategory = "Casa")
+    fun `with no notes at opening the category from last time is chosen when they arrive`() = runTest {
+        // Room starts empty and the notes arrive later (first sync). The category from last time
+        // used to be checked only on the first emission and the sheet stayed on "no
+        // category".
+        val viewModel = createViewModel(lastCategory = "Home")
 
-        notesRepo.notesFlow.value = listOf(testNote(id = 1, category = "Casa"))
+        notesRepo.notesFlow.value = listOf(testNote(id = 1, category = "Home"))
 
-        assertEquals("Casa", viewModel.ready().selectedCategory)
+        assertEquals("Home", viewModel.ready().selectedCategory)
     }
 
     @Test
-    fun `la categoria que elige el usuario no la pisa la de la ultima vez al llegar las notas`() = runTest {
-        // La pareja del anterior: una vez que el usuario ha elegido, manda él.
-        val viewModel = createViewModel(lastCategory = "Casa")
-        viewModel.onCategorySelected("Trabajo")
+    fun `the category the user picks is not overwritten by the last-time one when the notes arrive`() = runTest {
+        // The pair of the previous one: once the user has chosen, the user's choice wins.
+        val viewModel = createViewModel(lastCategory = "Home")
+        viewModel.onCategorySelected("Work")
 
-        notesRepo.notesFlow.value = listOf(testNote(id = 1, category = "Casa"), testNote(id = 2, category = "Trabajo"))
+        notesRepo.notesFlow.value = listOf(testNote(id = 1, category = "Home"), testNote(id = 2, category = "Work"))
 
-        assertEquals("Trabajo", viewModel.ready().selectedCategory)
+        assertEquals("Work", viewModel.ready().selectedCategory)
     }
 
-    // MARK: - Título de la página
+    // MARK: - Page title
 
     @Test
-    fun `con solo una URL el titulo de la pagina sustituye a la URL`() = runTest {
+    fun `with only a URL the page title replaces the URL`() = runTest {
         val gate = CompletableDeferred<Unit>()
         val fetched = mutableListOf<String>()
         val viewModel = createViewModel(
-            shared = parseSharedText("https://example.com/articulo", null),
-            fetchTitle = { url -> fetched += url; gate.await(); "Título de la página" }
+            shared = parseSharedText("https://example.com/article", null),
+            fetchTitle = { url -> fetched += url; gate.await(); "Page title" }
         )
-        assertEquals("https://example.com/articulo", viewModel.ready().title)
+        assertEquals("https://example.com/article", viewModel.ready().title)
 
         gate.complete(Unit)
 
-        assertEquals(listOf("https://example.com/articulo"), fetched)
-        assertEquals("Título de la página", viewModel.ready().title)
+        assertEquals(listOf("https://example.com/article"), fetched)
+        assertEquals("Page title", viewModel.ready().title)
     }
 
     @Test
-    fun `si el usuario ya ha tocado el titulo el de la web no lo pisa`() = runTest {
+    fun `if the user has already touched the title the web one does not overwrite it`() = runTest {
         val gate = CompletableDeferred<Unit>()
         val viewModel = createViewModel(
-            shared = parseSharedText("https://example.com/articulo", null),
-            fetchTitle = { gate.await(); "Título de la página" }
+            shared = parseSharedText("https://example.com/article", null),
+            fetchTitle = { gate.await(); "Page title" }
         )
 
-        viewModel.onTitleChange("El mío")
+        viewModel.onTitleChange("Mine")
         gate.complete(Unit)
 
-        assertEquals("El mío", viewModel.ready().title)
+        assertEquals("Mine", viewModel.ready().title)
     }
 
-    // MARK: - Guardar
+    // MARK: - Save
 
     @Test
-    fun `guardar crea la nota en la categoria elegida y la recuerda`() = runTest {
-        notesRepo.notesFlow.value = listOf(testNote(id = 1, category = "Casa"))
+    fun `saving creates the note in the chosen category and remembers it`() = runTest {
+        notesRepo.notesFlow.value = listOf(testNote(id = 1, category = "Home"))
         val viewModel = createViewModel()
-        viewModel.onCategorySelected("Casa")
-        viewModel.onTitleChange("  Leer luego  ")
+        viewModel.onCategorySelected("Home")
+        viewModel.onTitleChange("  Read later  ")
 
         viewModel.save()
 
         assertEquals(
-            Triple("Leer luego", "Mira esto https://example.com/articulo", "Casa"),
+            Triple("Read later", "Look at this https://example.com/article", "Home"),
             notesRepo.createNoteArgs.single()
         )
-        assertEquals(listOf("Casa"), remembered)
-        assertEquals(ShareNoteState.Saved(category = "Casa", pending = false), viewModel.state.value)
+        assertEquals(listOf("Home"), remembered)
+        assertEquals(ShareNoteState.Saved(category = "Home", pending = false), viewModel.state.value)
     }
 
     @Test
-    fun `una nota que vuelve con id negativo queda pendiente`() = runTest {
-        // Id temporal negativo = sigue en la cola, sin subir.
+    fun `a note that comes back with a negative id stays pending`() = runTest {
+        // Negative temporary id = still in the queue, not uploaded.
         notesRepo.createNoteResult = Result.success(testNote(id = -3))
         val viewModel = createViewModel()
 
@@ -218,7 +218,7 @@ class ShareNoteViewModelTest {
     }
 
     @Test
-    fun `sin titulo ni contenido no llega al repositorio y se ve el error`() = runTest {
+    fun `without title or content it does not reach the repository and the error shows`() = runTest {
         val viewModel = createViewModel()
         viewModel.onTitleChange("  ")
         viewModel.onContentChange("")
@@ -233,52 +233,52 @@ class ShareNoteViewModelTest {
     }
 
     @Test
-    fun `si falla se ve el error la hoja sigue abierta y no se recuerda la categoria`() = runTest {
-        notesRepo.createNoteResult = Result.failure(IllegalStateException("Disco lleno"))
+    fun `if it fails the error shows the sheet stays open and the category is not remembered`() = runTest {
+        notesRepo.createNoteResult = Result.failure(IllegalStateException("Disk full"))
         val viewModel = createViewModel()
 
         viewModel.save()
 
         val ready = viewModel.ready()
-        assertEquals("Disco lleno", ready.error)
+        assertEquals("Disk full", ready.error)
         assertFalse(ready.isSaving)
-        assertTrue(remembered.isEmpty(), "sólo se recuerda una categoría que ha funcionado")
+        assertTrue(remembered.isEmpty(), "only a category that worked is remembered")
     }
 
     @Test
-    fun `antes de guardar una emision de Room actualiza las categorias sin perder lo escrito`() = runTest {
+    fun `before saving a Room emission updates the categories without losing what was typed`() = runTest {
         val viewModel = createViewModel()
-        viewModel.onTitleChange("Lo escrito")
+        viewModel.onTitleChange("Typed text")
 
-        notesRepo.notesFlow.value = listOf(testNote(id = 9, category = "Nueva"))
+        notesRepo.notesFlow.value = listOf(testNote(id = 9, category = "Fresh"))
 
         val ready = viewModel.ready()
-        assertEquals(listOf("Nueva"), ready.categories)
-        assertEquals("Lo escrito", ready.title)
+        assertEquals(listOf("Fresh"), ready.categories)
+        assertEquals("Typed text", ready.title)
     }
 
     @Test
-    fun `guardada la re-emision de Room por la nota nueva no la devuelve a Ready`() = runTest {
-        // La pareja del anterior. Medido en el emulador el 2026-10-18: la nota nueva hace que Room
-        // emita otra vez, volver a Ready cancelaba el cierre de la hoja y se quedaba abierta.
+    fun `once saved the Room re-emission for the new note does not send it back to Ready`() = runTest {
+        // The pair of the previous one: the new note makes Room emit again, going back to Ready
+        // cancelled the closing of the sheet and it stayed open.
         val viewModel = createViewModel()
         viewModel.save()
         assertIs<ShareNoteState.Saved>(viewModel.state.value)
 
-        notesRepo.notesFlow.value = listOf(testNote(id = 100, title = "Un artículo"))
+        notesRepo.notesFlow.value = listOf(testNote(id = 100, title = "An article"))
 
         assertIs<ShareNoteState.Saved>(viewModel.state.value)
     }
 
-    // MARK: - «Add to note»
+    // MARK: - "Add to note"
 
     @Test
-    fun `la lista para anadir es la de la categoria elegida y la mas reciente primero`() = runTest {
+    fun `the list to append to is the one of the chosen category and the most recent first`() = runTest {
         notesRepo.notesFlow.value = listOf(
-            testNote(id = 1, title = "Vieja", category = "", modified = 100L),
-            testNote(id = 2, title = "Nueva", category = "", modified = 300L),
+            testNote(id = 1, title = "Old", category = "", modified = 100L),
+            testNote(id = 2, title = "New", category = "", modified = 300L),
             testNote(id = 3, title = "", category = "", modified = 200L),
-            testNote(id = 4, title = "De Casa", category = "Casa", modified = 999L)
+            testNote(id = 4, title = "From Home", category = "Home", modified = 999L)
         )
 
         val ready = createViewModel().ready()
@@ -289,93 +289,93 @@ class ShareNoteViewModelTest {
     }
 
     @Test
-    fun `cambiar de categoria cambia la lista y marca su primera nota`() = runTest {
+    fun `changing category changes the list and selects its first note`() = runTest {
         notesRepo.notesFlow.value = listOf(
             testNote(id = 1, category = ""),
-            testNote(id = 4, category = "Casa")
+            testNote(id = 4, category = "Home")
         )
         val viewModel = createViewModel()
 
-        viewModel.onCategorySelected("Casa")
+        viewModel.onCategorySelected("Home")
 
         assertEquals(listOf(4), viewModel.ready().notes.map { it.id })
         assertEquals(4, viewModel.ready().selectedNoteId)
     }
 
     @Test
-    fun `buscar filtra por titulo y conserva la marcada si sigue en la lista`() = runTest {
+    fun `searching filters by title and keeps the selected one if it is still in the list`() = runTest {
         notesRepo.notesFlow.value = listOf(
-            testNote(id = 1, title = "Lista de la compra", modified = 300L),
+            testNote(id = 1, title = "Shopping list", modified = 300L),
             testNote(id = 2, title = "Ideas", modified = 200L),
-            testNote(id = 3, title = "Compra del mes", modified = 100L)
+            testNote(id = 3, title = "Monthly shopping", modified = 100L)
         )
         val viewModel = createViewModel()
         viewModel.onNoteSelected(3)
 
-        viewModel.onQueryChange("  COMPRA ")
+        viewModel.onQueryChange("  SHOPPING ")
 
         assertEquals(listOf(1, 3), viewModel.ready().notes.map { it.id })
         assertEquals(3, viewModel.ready().selectedNoteId)
     }
 
     @Test
-    fun `anadir a una nota parte del texto del servidor y solo cambia el contenido`() = runTest {
-        // En la caché puede faltar lo último que se escribió desde la web: si hay red, manda el
-        // servidor. Partir de la caché borraría eso.
-        notesRepo.notesFlow.value = listOf(testNote(id = 5, title = "Lecturas", content = "lo de la caché"))
-        notesRepo.getNoteResult = Result.success(testNote(id = 5, title = "Lecturas", content = "lo del servidor"))
+    fun `appending to a note starts from the server text and only changes the content`() = runTest {
+        // The cache may lack the latest thing written from the web: if there is a network, the
+        // server wins. Starting from the cache would erase that.
+        notesRepo.notesFlow.value = listOf(testNote(id = 5, title = "Readings", content = "the cache one"))
+        notesRepo.getNoteResult = Result.success(testNote(id = 5, title = "Readings", content = "the server one"))
         val viewModel = createViewModel()
         viewModel.onAppendingChange(true)
 
         viewModel.save()
 
         assertEquals(listOf(5), notesRepo.getNoteCalls)
-        assertTrue(notesRepo.createNoteCalls.isEmpty(), "«Add to note» no crea ninguna nota")
+        assertTrue(notesRepo.createNoteCalls.isEmpty(), "\"Add to note\" does not create any note")
         val update = notesRepo.updateNoteCalls.single()
         assertEquals(5, update.noteId)
-        assertEquals("lo del servidor\n\nMira esto https://example.com/articulo", update.content)
+        assertEquals("the server one\n\nLook at this https://example.com/article", update.content)
         assertNull(update.title)
         assertNull(update.category)
         assertNull(update.favorite)
         assertEquals(listOf(NO_CATEGORY), remembered)
         assertEquals(
-            ShareNoteState.Saved(category = NO_CATEGORY, pending = false, noteTitle = "Lecturas"),
+            ShareNoteState.Saved(category = NO_CATEGORY, pending = false, noteTitle = "Readings"),
             viewModel.state.value
         )
     }
 
     @Test
-    fun `si el servidor no contesta se anade sobre el texto de la cache`() = runTest {
-        notesRepo.notesFlow.value = listOf(testNote(id = 5, content = "lo de la caché"))
-        notesRepo.getNoteResult = Result.failure(IllegalStateException("Sin red"))
+    fun `if the server does not answer it appends to the cache text`() = runTest {
+        notesRepo.notesFlow.value = listOf(testNote(id = 5, content = "the cache one"))
+        notesRepo.getNoteResult = Result.failure(IllegalStateException("No network"))
         val viewModel = createViewModel()
         viewModel.onAppendingChange(true)
 
         viewModel.save()
 
         assertEquals(
-            "lo de la caché\n\nMira esto https://example.com/articulo",
+            "the cache one\n\nLook at this https://example.com/article",
             notesRepo.updateNoteCalls.single().content
         )
     }
 
     @Test
-    fun `una nota local sin subir no se pide al servidor y lo anadido queda pendiente`() = runTest {
-        // Id negativo = la nota aún no existe en el servidor: preguntarle no tiene sentido.
-        notesRepo.notesFlow.value = listOf(testNote(id = -2, title = "Sin subir", content = "local"))
+    fun `a local note not uploaded is not requested from the server and stays pending`() = runTest {
+        // Negative id = the note does not exist on the server yet: asking it makes no sense.
+        notesRepo.notesFlow.value = listOf(testNote(id = -2, title = "Not uploaded", content = "local"))
         val viewModel = createViewModel()
         viewModel.onAppendingChange(true)
 
         viewModel.save()
 
         assertTrue(notesRepo.getNoteCalls.isEmpty())
-        assertEquals("local\n\nMira esto https://example.com/articulo", notesRepo.updateNoteCalls.single().content)
+        assertEquals("local\n\nLook at this https://example.com/article", notesRepo.updateNoteCalls.single().content)
         assertTrue(assertIs<ShareNoteState.Saved>(viewModel.state.value).pending)
     }
 
     @Test
-    fun `sin red lo anadido a una nota queda pendiente`() = runTest {
-        // La actualización no cambia el id, así que sin `isOnline` no habría forma de saberlo.
+    fun `offline the text appended to a note stays pending`() = runTest {
+        // The update does not change the id, so without `isOnline` there would be no way to know.
         notesRepo.notesFlow.value = listOf(testNote(id = 5))
         val viewModel = createViewModel(isOnline = { false })
         viewModel.onAppendingChange(true)
@@ -386,16 +386,16 @@ class ShareNoteViewModelTest {
     }
 
     @Test
-    fun `si falla anadir a la nota se ve el error y no se recuerda la categoria`() = runTest {
+    fun `if appending to the note fails the error shows and the category is not remembered`() = runTest {
         notesRepo.notesFlow.value = listOf(testNote(id = 5))
-        notesRepo.updateNoteResult = Result.failure(IllegalStateException("La nota ya no existe"))
+        notesRepo.updateNoteResult = Result.failure(IllegalStateException("The note no longer exists"))
         val viewModel = createViewModel()
         viewModel.onAppendingChange(true)
 
         viewModel.save()
 
         val ready = viewModel.ready()
-        assertEquals("La nota ya no existe", ready.error)
+        assertEquals("The note no longer exists", ready.error)
         assertFalse(ready.isSaving)
         assertTrue(remembered.isEmpty())
     }

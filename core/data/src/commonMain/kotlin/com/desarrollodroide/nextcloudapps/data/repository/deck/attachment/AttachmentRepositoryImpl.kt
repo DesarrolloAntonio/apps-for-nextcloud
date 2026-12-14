@@ -28,11 +28,10 @@ class AttachmentRepositoryImpl(
                 stackId = stackId,
                 cardId = cardId
             )
-            // El endpoint devuelve TAMBIÉN los adjuntos borrados, con `deletedAt` puesto, y nadie
-            // los filtraba: la tarjeta seguía enseñando el fichero con su tamaño y su botón de
-            // borrar, pero en el servidor ya no estaba —abrirlo daba un 404— (medido el
-            // 2026-09-03). Se nota sobre todo al volver a subir un fichero con el mismo nombre que
-            // uno ya borrado: Deck no lo repone, y la fila fantasma hacía creer que sí.
+            // The endpoint ALSO returns deleted attachments, with `deletedAt` set, and nobody filtered them:
+            // the card kept showing the file with its size and its delete button, but on the server it was
+            // gone — opening it gave a 404 (measured). It shows most when uploading a file with the same name
+            // as a deleted one: Deck does not restore it, and the ghost row made it look as if it did.
             val domainAttachments = attachments
                 .map { it.toDomain() }
                 .filter { it.deletedAt == 0 }
@@ -45,13 +44,13 @@ class AttachmentRepositoryImpl(
                 }
             }
 
-            // Y los que ya estuvieran guardados de antes hay que sacarlos de la caché, o el
-            // fantasma sobrevive al filtro.
-            attachments.filter { it.deletedAt != 0 }.forEach { borrado ->
+            // And the ones already stored from before have to be removed from the cache, or the ghost
+            // survives the filter.
+            attachments.filter { it.deletedAt != 0 }.forEach { deletedAttachment ->
                 try {
-                    database.attachmentDao().deleteAttachmentById(borrado.id)
+                    database.attachmentDao().deleteAttachmentById(deletedAttachment.id)
                 } catch (e: Exception) {
-                    logger.w(e) { "Failed to purge deleted attachment ${borrado.id} from DB" }
+                    logger.w(e) { "Failed to purge deleted attachment ${deletedAttachment.id} from DB" }
                 }
             }
 

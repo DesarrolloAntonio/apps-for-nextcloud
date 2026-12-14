@@ -15,9 +15,9 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 /**
- * QA-A1-01 (2026-09-11): el aviso del logout se había quedado sin los pendientes de **News**. Cada
- * test deja pendientes en UN solo módulo, así que si alguien quita un módulo de la suma, falla el
- * suyo — y no los demás, que es lo que dice cuál se ha perdido.
+ * The logout warning used to leave out the pending items of **News**. Each
+ * test leaves pending items in ONE module only, so if someone removes a module from the sum, its
+ * own test fails and not the others, which is what says which one was lost.
  */
 class ObservePendingOfflineChangesUseCaseTest {
 

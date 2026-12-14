@@ -1,28 +1,28 @@
 import XCTest
 
-/// `DECK-UPCOMING-01` y `ABS-05c` en iOS — gemelo de `UpcomingCardsMenuE2ETest` (Android).
+/// Upcoming cards on iOS: twin of `UpcomingCardsMenuE2ETest` (Android).
 ///
-/// Cubre las dos mitades de la misma pantalla:
+/// It covers the two halves of the same screen:
 ///
-/// 1. **Que la lista traiga tarjetas.** `DECK-UPCOMING-01`: la pantalla sólo observaba Room y las
-///    tarjetas sólo entraban al abrir cada tablero, así que en instalación nueva decía «no tienes
-///    nada» teniendo tres vencidas. El arreglo está en el ViewModel **compartido**, o sea que iOS
-///    lo hereda — y este test es lo que lo demuestra en vez de suponerlo.
-/// 2. **Que el ⋯ abra menú.** iOS no tenía ninguno; Android pintaba uno muerto.
+/// 1. **The list brings in cards.** The screen only observed Room and cards only entered when
+///    each board was opened, so on a fresh install it said "you have nothing" with three overdue.
+///    The fix is in the **shared** ViewModel, so iOS inherits it, and this test proves it
+///    instead of assuming it.
+/// 2. **The ⋯ opens a menu.** iOS had none; Android drew a dead one.
 ///
-/// *Move/copy card* no se exige: en iOS todavía no está (necesita selector de tablero y pila) y se
-/// ha preferido no ofrecerla a ofrecerla muerta. Queda como hueco de paridad.
+/// *Move/copy card* is not required: it is not on iOS yet (it needs a board and stack picker) and it
+/// was preferred not to offer it rather than offer it dead. It stays as a parity gap.
 final class UpcomingCardsMenuUITest: BaseUITest {
 
     private func openUpcoming() {
         let deck = app.buttons["home_tile_deck"]
-        XCTAssertTrue(deck.waitForExistence(timeout: timeout), "No se ve la baldosa de Deck en Home")
+        XCTAssertTrue(deck.waitForExistence(timeout: timeout), "The Deck tile is not visible on Home")
         deck.tap()
 
         let upcoming = app.buttons["deck_upcoming_entry"]
         XCTAssertTrue(
             upcoming.waitForExistence(timeout: timeout),
-            "No se ve la entrada de 'Upcoming cards' en la lista de tableros"
+            "The 'Upcoming cards' entry is not visible in the board list"
         )
         upcoming.tap()
     }
@@ -31,27 +31,27 @@ final class UpcomingCardsMenuUITest: BaseUITest {
         launchAppAuthenticated()
         openUpcoming()
 
-        // 1) DECK-UPCOMING-01 — la cuenta de pruebas tiene tarjetas con fecha (vistas en la web).
+        // 1) The test account has cards with a due date (seen on the web).
         let menuButton = app.buttons["deck_card_menu"].firstMatch
         XCTAssertTrue(
             menuButton.waitForExistence(timeout: 30),
-            "Upcoming cards no pintó ninguna tarjeta. Si sale el estado vacío, es DECK-UPCOMING-01: " +
-            "la pantalla está enseñando sólo lo que ya había en Room."
+            "Upcoming cards did not draw any card. If the empty state shows, the screen " +
+            "is only showing what was already in Room."
         )
 
-        // 2) ABS-05c — el menú abre y trae lo que trae la web.
+        // 2) The menu opens and has what the web has.
         menuButton.tap()
 
         for label in ["Card details", "Edit title", "Mark as done", "Archive card", "Delete card"] {
             XCTAssertTrue(
                 app.buttons[label].waitForExistence(timeout: 3),
-                "El menú de la tarjeta no trae «\(label)», que la web sí tiene"
+                "The card menu does not have \"\(label)\", which the web does"
             )
         }
-        // «Assign to me» o «Unassign myself», según esté asignada o no.
+        // "Assign to me" or "Unassign myself", depending on whether it is assigned.
         XCTAssertTrue(
             app.buttons["Assign to me"].exists || app.buttons["Unassign myself"].exists,
-            "El menú no trae ni «Assign to me» ni «Unassign myself»"
+            "The menu has neither \"Assign to me\" nor \"Unassign myself\""
         )
     }
 }

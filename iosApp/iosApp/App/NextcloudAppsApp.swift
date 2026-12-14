@@ -19,8 +19,8 @@ struct NextcloudAppsApp: App {
         // Initialize Koin when app starts
         MainViewControllerKt.doInitKoin()
 
-        // Subida de lo que quedó sin red en segundo plano. Apple exige registrarla antes de acabar
-        // el arranque; ver PendingSyncCoordinator.
+        // Upload of whatever was left without network, in the background. Apple requires registering it
+        // before the end of launch; see PendingSyncCoordinator.
         PendingSyncCoordinator.register()
     }
 
@@ -44,17 +44,17 @@ struct NextcloudAppsApp: App {
             RootView()
                 .environmentObject(authManager)
                 .environmentObject(themeManager)
-                // IOS-63: el acento se reparte desde aquí por las dos vías. `themeManager` es un
-                // `@StateObject`, así que al cambiarlo en Ajustes este `body` se reevalúa y los dos
-                // valores bajan al árbol; sin esto, cada vista tendría que observarlo por su cuenta.
-                // El tinte, en su versión legible (`mistControlTint`): con un acento claro, como el
-                // amarillo, los controles nativos que se tiñen de aquí no se leían en claro. El
-                // `appAccent` va sin tocar: lo usan los rellenos, donde el color exacto sí importa.
+                // The accent is distributed from here by both routes. `themeManager` is a
+                // `@StateObject`, so when it changes in Settings this `body` is re-evaluated and both
+                // values flow down the tree; without this, every view would have to observe it on its own.
+                // The tint, in its readable version (`mistControlTint`): with a light accent, such as
+                // yellow, the native controls tinted from here were hard to read on light backgrounds. The
+                // `appAccent` goes in untouched: fills use it, where the exact colour does matter.
                 .tint(themeManager.accentColor.mistControlTint)
                 .environment(\.appAccent, themeManager.accentColor)
         }
-        // Lo que quedó sin red sube al volver a primer plano, sin abrir cada sección; al irse a
-        // segundo plano con algo pendiente se le pide a iOS que lo intente con red.
+        // What was left without network uploads when returning to the foreground, without opening each
+        // section; on going to the background with something pending, iOS is asked to try it with network.
         .onChange(of: scenePhase) { _, phase in
             switch phase {
             case .active: PendingSyncCoordinator.syncNow()

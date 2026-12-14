@@ -34,17 +34,16 @@ fun ShareFolderDialog(
     var newShareCanShare by rememberSaveable { mutableStateOf(false) }
 
     AlertDialog(
-        // Un `Dialog` abre su propia raíz de composición, así que el
-        // `testTagsAsResourceId` de MainActivity no llega: sin esto los testTag de
-        // dentro son invisibles para UiAutomator aunque se vean en pantalla.
-        // `imePadding` + contenido que hace scroll. Con el teclado abierto el diálogo se quedaba
-        // cortado por debajo de «Can edit / Can share»: la lista de «Shared with», sus botones de
-        // quitar y el propio «Close» caían DETRÁS del teclado y no se llegaba a ellos ni
-        // arrastrando —el `Column` de dentro no hacía scroll—. Con la caja de texto enfocada era
-        // imposible revocar un permiso (medido en el emulador el 2026-09-03).
+        // A `Dialog` opens its own composition root, so MainActivity's `testTagsAsResourceId`
+        // does not reach it: without this, the test tags inside are invisible to UiAutomator even
+        // though they are on screen.
+        // `imePadding` + scrollable content. With the keyboard open the dialog was cut off below
+        // "Can edit / Can share": the "Shared with" list, its remove buttons and "Close" itself fell BEHIND
+        // the keyboard and could not be reached even by dragging, because the inner `Column` did not
+        // scroll. With the text box focused it was impossible to revoke a permission.
         //
-        // Las dos cosas hacen falta: sólo con `imePadding` el contenido se aplasta y los controles
-        // se solapan; sólo con scroll el diálogo sigue tapado.
+        // Both are needed: with only `imePadding` the content is squashed and the controls overlap; with
+        // only scrolling the dialog is still covered.
         modifier = Modifier
             .exposeTestTags()
             .imePadding(),
@@ -162,7 +161,7 @@ fun ShareFolderDialog(
                     }
                 }
 
-                // Existing shares list — ya no es un LazyColumn anidado: son items de éste.
+                // Existing shares list — no longer a nested LazyColumn: they are items of this one.
                 if (shares.isNotEmpty()) {
                     item { HorizontalDivider() }
                     item {

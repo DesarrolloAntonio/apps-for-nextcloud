@@ -9,11 +9,11 @@ import org.junit.Rule
 import org.junit.Test
 
 /**
- * La migración 1 → 2 de Bookmarks contra los esquemas exportados (QA17-07-02).
+ * The 1 → 2 migration of Bookmarks against the exported schemas.
  *
- * Lo que se prueba es que la columna nueva `pendingFields` sale NULLABLE —si el `ALTER` y la entidad
- * no cuadran, `runMigrationsAndValidate` lo canta— y que un marcador que ya estaba encolado se queda
- * con `null`, que es lo que hace que se mande entero al drenar, como antes del cambio.
+ * What is tested is that the new `pendingFields` column comes out NULLABLE —if the `ALTER` and the
+ * entity do not match, `runMigrationsAndValidate` flags it— and that a bookmark that was already
+ * queued is left with `null`, which is what makes it be sent in full on drain, as before the change.
  */
 class BookmarksMigrationTest {
 
@@ -27,22 +27,22 @@ class BookmarksMigrationTest {
     )
 
     @Test
-    fun elMarcadorYaEncoladoSeQuedaSinCamposApuntados() {
+    fun alreadyQueuedBookmarkKeepsNoRecordedFields() {
         val v1 = helper.createDatabase(version = 1)
         v1.execSQL(
             "INSERT INTO bookmarks (id, url, title, description, added, clickcount, available, " +
                 "tags, folders, accountId, cachedAt, syncStatus) " +
-                "VALUES (5, 'https://qa.example.invalid/1', 'QA_One', '', 0, 0, 1, '', '', 'cuenta', 0, " +
+                "VALUES (5, 'https://qa.example.invalid/1', 'QA_One', '', 0, 0, 1, '', '', 'account', 0, " +
                 "'PENDING_UPDATE')"
         )
         v1.close()
 
         val v2 = helper.runMigrationsAndValidate(version = 2, migrations = listOf(BOOKMARKS_MIGRATION_1_2))
 
-        val fila = v2.prepare("SELECT pendingFields FROM bookmarks WHERE id = 5")
-        assertEquals(true, fila.step())
-        assertEquals(true, fila.isNull(0))
-        fila.close()
+        val row = v2.prepare("SELECT pendingFields FROM bookmarks WHERE id = 5")
+        assertEquals(true, row.step())
+        assertEquals(true, row.isNull(0))
+        row.close()
         v2.close()
     }
 }

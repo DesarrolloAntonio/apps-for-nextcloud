@@ -3,8 +3,8 @@ package com.desarrollodroide.nextcloudapps.review
 import android.app.Activity
 
 /**
- * Variante `fdroid`: no hay Google Play ni su diálogo de valoración, y F-Droid no admite Play Core.
- * La misma API que la de `play`, sin hacer nada.
+ * `fdroid` flavor: there is no Google Play or its review dialog, and F-Droid does not allow Play
+ * Core. The same API as `play`, doing nothing.
  */
 internal object StoreReview {
 

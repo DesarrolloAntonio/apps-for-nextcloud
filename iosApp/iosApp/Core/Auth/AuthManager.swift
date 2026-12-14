@@ -12,8 +12,8 @@ enum AuthState: Equatable {
 /// Created once in @main App and shared throughout the view hierarchy.
 @MainActor
 final class AuthManager: ObservableObject {
-    /// F36 (QA 2026-11-13): cambios hechos sin red que aún no han subido. Cerrar sesión borra las
-    /// bases locales y con ellas estos cambios; Android lo avisaba y iOS no.
+    /// Changes made offline that haven't been uploaded yet. Logging out deletes the local databases
+    /// and these changes with them; Android warned about it and iOS didn't.
     @Published private(set) var pendingOfflineChanges: Int = 0
     @Published private(set) var state: AuthState = .loading
 
@@ -39,8 +39,8 @@ final class AuthManager: ObservableObject {
 
     private func checkAuthState() {
         checkTask?.cancel()
-        // `[weak self]` también fuera: los cierres de dentro ya la piden débil, y si el `Task` la
-        // capturaba fuerte por debajo, esa debilidad no servía de nada (aviso de Swift 6).
+        // `[weak self]` outside too: the closures inside already ask for it weak, and if the `Task`
+        // captured it strongly underneath, that weakness was useless (a Swift 6 warning).
         checkTask = Task { [weak self] in
             guard let self else { return }
             // Observe LoginViewModel's UI state
@@ -110,13 +110,13 @@ final class AuthManager: ObservableObject {
                 // SettingsViewModel sets shouldNavigateToLogin = true after logout
                 if settingsState.shouldNavigateToLogin {
                     debugLog("🍎 [AuthManager] Logout detected, reloading login credentials...")
-                    // El flag es un evento: si no se baja, la siguiente emisión de Ajustes (p. ej.
-                    // crear una tarjeta cambia los pendientes) vuelve a echar al usuario al login.
+                    // The flag is an event: if it isn't reset, the next Settings emission (e.g. creating a card
+                    // changes the pending count) would throw the user back to the login again.
                     KoinIOSHelperKt.koinHelper.consumeLogoutNavigation()
-                    // IOS-3: los VM de features cachean la cuenta en su init y el helper es un
-                    // singleton de proceso. Sin esto, entrar con otra cuenta del mismo servidor
-                    // sin matar la app dejaba a Bookmarks evaluando la propiedad de las carpetas
-                    // contra el usuario anterior. Aquí el logout ya ha terminado.
+                    // The feature ViewModels cache the account in their init and the helper is a process-wide
+                    // singleton. Without this, signing in with another account of the same server without killing
+                    // the app left Bookmarks evaluating folder ownership against the previous user. The logout has
+                    // already finished here.
                     KoinIOSHelperKt.koinHelper.resetFeatureViewModels()
                     // Reload saved credentials in LoginViewModel for "remember me" functionality
                     KoinIOSHelperKt.koinHelper.reloadLoginCredentials()
@@ -128,7 +128,7 @@ final class AuthManager: ObservableObject {
 
     /// Logout using SettingsViewModel (same as Android)
     func logout() {
-        // La hoja de compartir no puede seguir ofreciendo los tableros de esta cuenta.
+        // The share sheet must not keep offering this account's boards.
         ShareExtensionBridge.clearDestinations()
         KoinIOSHelperKt.koinHelper.logout()
     }

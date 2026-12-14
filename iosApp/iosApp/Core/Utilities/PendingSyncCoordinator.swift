@@ -2,22 +2,23 @@ import BackgroundTasks
 import ComposeApp
 import Foundation
 
-/// Sube lo que quedó sin red sin tener que abrir cada sección.
+/// Uploads what was left without network, without having to open each section.
 ///
-/// Toda la lógica está en Kotlin (`SyncAllPendingChangesUseCase`, compartido con Android); aquí
-/// sólo se decide **cuándo**, que es lo que cambia entre plataformas. Android lo hace con
-/// WorkManager; iOS no tiene nada equivalente que garantice la ejecución, así que son dos vías:
+/// All the logic is in Kotlin (`SyncAllPendingChangesUseCase`, shared with Android); here we only
+/// decide **when**, which is what differs between platforms. Android uses WorkManager; iOS has
+/// nothing equivalent that guarantees execution, so there are two paths:
 ///
-/// 1. **Al volver a primer plano** (`syncNow`). Es la que manda: siempre se ejecuta.
-/// 2. **En segundo plano** con `BGTaskScheduler` (`scheduleIfPending`), pidiendo red. iOS decide
-///    si y cuándo la lanza —puede tardar horas o no llegar—, así que es un extra, no la garantía.
+/// 1. **On returning to the foreground** (`syncNow`). This is the one that counts: it always runs.
+/// 2. **In the background** with `BGTaskScheduler` (`scheduleIfPending`), asking for network. iOS
+///    decides whether and when to launch it (it may take hours or never come), so it is an extra,
+///    not the guarantee.
 enum PendingSyncCoordinator {
 
-    /// Tiene que coincidir con `BGTaskSchedulerPermittedIdentifiers` del Info.plist.
+    /// Must match `BGTaskSchedulerPermittedIdentifiers` in Info.plist.
     static let taskIdentifier = "com.desarrollodroide.nextcloudapps.pendingSync"
 
-    /// Registra la tarea de segundo plano. Apple exige hacerlo antes de acabar el arranque, así que
-    /// va en el `init` de la app, después de `doInitKoin()`.
+    /// Registers the background task. Apple requires doing it before launch finishes, so it goes in
+    /// the app's `init`, after `doInitKoin()`.
     static func register() {
         BGTaskScheduler.shared.register(forTaskWithIdentifier: taskIdentifier, using: nil) { task in
             guard let task = task as? BGProcessingTask else {
@@ -28,10 +29,10 @@ enum PendingSyncCoordinator {
         }
     }
 
-    /// Al volver a primer plano: sube lo pendiente de todos los módulos.
+    /// On returning to the foreground: uploads what is pending in all modules.
     ///
-    /// Antes, lo que se guardó desde la extensión de compartir pasa a Room para que suba con lo
-    /// demás; después, se refrescan los destinos que enseña la hoja (ver `ShareExtensionBridge`).
+    /// First, whatever was saved from the share extension moves into Room so it uploads with the rest;
+    /// then the destinations shown by the sheet are refreshed (see `ShareExtensionBridge`).
     static func syncNow() {
         Task {
             await ShareExtensionBridge.importQueue()
@@ -39,18 +40,18 @@ enum PendingSyncCoordinator {
             do {
                 let synced = try await KoinIOSHelperKt.koinHelper.syncAllPendingChanges()
                 if synced.intValue > 0 {
-                    debugLog("⬆️ [PendingSync] Subidos \(synced.intValue) cambios al volver a primer plano")
+                    debugLog("⬆️ [PendingSync] Uploaded \(synced.intValue) changes on returning to the foreground")
                 }
             } catch {
-                debugLog("⬆️ [PendingSync] Fallo al subir pendientes: \(error)")
+                debugLog("⬆️ [PendingSync] Failed to upload pending changes: \(error)")
             }
         }
     }
 
-    /// Al irse a segundo plano: si queda algo sin subir, se pide a iOS que lo intente con red.
+    /// On going to the background: if anything is left to upload, ask iOS to try it with network.
     static func scheduleIfPending() {
         Task {
-            // Irse a segundo plano es justo cuando se va a compartir desde otra app.
+            // Going to the background is exactly when the user shares from another app.
             await ShareExtensionBridge.refreshDestinations()
             let pending = (try? await KoinIOSHelperKt.koinHelper.pendingChangesCount())?.intValue ?? 0
             guard pending > 0 else { return }
@@ -58,11 +59,11 @@ enum PendingSyncCoordinator {
             request.requiresNetworkConnectivity = true
             do {
                 try BGTaskScheduler.shared.submit(request)
-                debugLog("⬆️ [PendingSync] Programada subida en segundo plano (\(pending) pendientes)")
+                debugLog("⬆️ [PendingSync] Scheduled background upload (\(pending) pending)")
             } catch {
-                // En el simulador `submit` siempre falla (no hay tareas de segundo plano): no pasa
-                // nada, la subida se hará al volver a primer plano.
-                debugLog("⬆️ [PendingSync] No se pudo programar: \(error)")
+                // In the simulator `submit` always fails (there are no background tasks): nothing happens, the
+                // upload will run on returning to the foreground.
+                debugLog("⬆️ [PendingSync] Could not schedule: \(error)")
             }
         }
     }
@@ -77,7 +78,7 @@ enum PendingSyncCoordinator {
                 task.setTaskCompleted(success: false)
             }
         }
-        // iOS avisa antes de cortar la tarea: se cancela y queda para la próxima.
+        // iOS warns before cutting the task: it is cancelled and left for next time.
         task.expirationHandler = { work.cancel() }
     }
 }

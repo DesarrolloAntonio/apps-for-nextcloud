@@ -86,12 +86,12 @@ class SessionUseCaseTest {
         assertEquals(1, webViewClears)
     }
 
-    // MARK: - signInAgain (QA17-01-11)
+    // MARK: - signInAgain
 
     @Test
     fun `signInAgain clears the session but keeps the local data`() = runTest {
-        // La pareja de `logout clears session and all caches`: tras una sesión rechazada lo normal
-        // es volver a entrar con la misma cuenta, y los cambios sin subir tienen que seguir ahí.
+        // The pair of `logout clears session and all caches`: after a rejected session the normal
+        // thing is to sign in again with the same account, and the changes not yet uploaded have to still be there.
         useCase.signInAgain()
 
         assertEquals(1, authRepository.clearSessionCalls.size)
@@ -157,13 +157,13 @@ class SessionUseCaseTest {
         assertEquals(1, authRepository.clearSavedCredentialsCalls.size)
     }
 
-    // MARK: - COMMON-7 / COMMON-8: el logout tiene que dejar el dispositivo limpio
+    // MARK: - Logout has to leave the device clean
 
     @Test
     fun `logout clears the per-board stacks ETags`() = runTest {
-        // COMMON-8: esos ETag viven en Settings, no en Room, así que clearLocalCache() los dejaba
-        // intactos. Tras re-loguearse el servidor contestaba 304 sobre una base vacía y los
-        // tableros se veían VACÍOS.
+        // Those ETags live in Settings, not in Room, so clearLocalCache() left them intact. After
+        // logging in again the server answered 304 on an empty database and the boards looked
+        // EMPTY.
         val stackRepository = com.desarrollodroide.nextcloudapps.domain.usecase.deck.FakeStackRepository()
         val useCase = SessionUseCase(
             authRepository, boardRepository, newsRepository,
@@ -178,7 +178,7 @@ class SessionUseCaseTest {
 
     @Test
     fun `logout clears the session LAST - after every cache`() = runTest {
-        // COMMON-7: al revés, un paso de limpieza que necesite la cuenta se la encuentra ya tirada.
+        // The other way round, a cleanup step that needs the account finds it already dropped.
         useCase.logout()
 
         assertEquals(1, authRepository.clearSessionCalls.size)
@@ -188,19 +188,19 @@ class SessionUseCaseTest {
 
     @Test
     fun `logout keeps clearing the rest when one step throws`() = runTest {
-        // COMMON-7: antes, un fallo en el primer paso abortaba todos los demás y dejaba media
-        // cuenta anterior en el disco.
+        // Before, a failure in the first step aborted all the others and left half of the
+        // previous account on disk.
         boardRepository.clearLocalCacheThrows = true
 
         useCase.logout()
 
         assertEquals(
             1, newsRepository.clearLocalCacheCalls.size,
-            "un fallo al limpiar Deck impidió limpiar News"
+            "a failure while cleaning Deck prevented cleaning News"
         )
         assertEquals(
             1, authRepository.clearSessionCalls.size,
-            "un fallo al limpiar Deck impidió cerrar la sesión"
+            "a failure while cleaning Deck prevented closing the session"
         )
     }
 }

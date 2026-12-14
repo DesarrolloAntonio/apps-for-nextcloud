@@ -149,12 +149,12 @@ enum class NextcloudApp(
     }
 
     /**
-     * Identificador estable para los tests de UI (`home_tile_deck`, `home_tile_bookmarks`, …).
+     * Stable identifier for UI tests (`home_tile_deck`, `home_tile_bookmarks`, …).
      *
-     * Sale del nombre del enum, no de `displayName`: seleccionar la baldosa por su texto en inglés
-     * pegaba en el `Text` interno, que **no es clicable** — UiAutomator avisaba con
-     * *«Clicking on non-clickable object»* y el test moría luego con `StaleObjectException`.
-     * Además el texto se romperá en cuanto se traduzca la app.
+     * It comes from the enum name, not from `displayName`: selecting the tile by its English text
+     * hit the inner `Text`, which is **not clickable** (UiAutomator warned with
+     * *"Clicking on non-clickable object"* and the test later died with `StaleObjectException`).
+     * The text would also break as soon as the app is translated.
      */
     val testTag: String get() = "home_tile_${name.lowercase()}"
 }

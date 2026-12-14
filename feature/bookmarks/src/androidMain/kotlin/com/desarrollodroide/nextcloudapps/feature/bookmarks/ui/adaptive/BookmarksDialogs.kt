@@ -56,7 +56,7 @@ fun BookmarksDialogs(
     onDismissBulkFolderMove: () -> Unit = {},
     showBulkFolderDeleteConfirm: Boolean = false,
     onDismissBulkFolderDelete: () -> Unit = {},
-    /** QA-A3-10: la hoja de detalle pide confirmación por el mismo sitio que el menú ⋮. */
+    /** The detail sheet asks for confirmation through the same path as the ⋮ menu. */
     onRequestDelete: (Bookmark) -> Unit = {},
     onBookmarkClick: (Bookmark) -> Unit
 ) {
@@ -147,12 +147,12 @@ fun BookmarksDialogs(
                 currentUserId = uiState.currentUserId,
                 writableSharedFolders = uiState.writableSharedFolders,
                 excludeFolderId = folder.id,
-                // REG-09: fuera también sus DESCENDIENTES. Excluir sólo la carpeta que mueves deja
-                // ofrecer sus hijas como destino, que es meter una carpeta dentro de sí misma. El
-                // servidor lo rechaza —comprobado el 2026-09-02: `PUT /folder/{id}` con un
-                // `parent_folder` descendiente devuelve `Unsupported operation`—, así que no se
-                // corrompe nada, pero la app te deja elegir algo que siempre va a fallar.
-                excludeFolderIds = descendientesDe(folder.id, uiState.folders),
+                // Exclude its DESCENDANTS too. Excluding only the folder being moved would still offer
+                // its children as a destination, which puts a folder inside itself. The server
+                // rejects it (`PUT /folder/{id}` with a descendant `parent_folder` returns
+                // `Unsupported operation`), so nothing gets corrupted, but the app would let you pick
+                // something that always fails.
+                excludeFolderIds = descendantsOf(folder.id, uiState.folders),
                 onDismiss = { viewModel.dismissMoveFolderPicker() },
                 onFolderSelected = { targetId ->
                     viewModel.moveFolder(folder, targetId)
@@ -228,11 +228,10 @@ fun BookmarksDialogs(
             },
             onDeleteShare = { viewModel.deleteShare(it) },
             onTogglePublicLink = { viewModel.togglePublicLink() },
-            // QA-A3-02: el botón estaba puesto y no hacía NADA (callback vacío). El enlace
-            // público no se puede seleccionar ni ver entero en el diálogo, así que copiarlo era
-            // la única forma de usarlo.
+            // The public link cannot be selected or seen in full in the dialog, so copying it is
+            // the only way to use it.
             onCopyPublicLink = { enlace ->
-                // Misma etiqueta que ponía el `ClipboardManager` antiguo.
+                // Same label the old `ClipboardManager` used.
                 val clip = ClipData.newPlainText("plain text", enlace)
                 scope.launch { portapapeles.setClipEntry(clip.toClipEntry()) }
             }
@@ -254,9 +253,8 @@ SelectionContainer {
                     viewModel.clickBookmark(bookmark)
                     onBookmarkClick(bookmark)
                 },
-                // QA-A3-10: «Delete Bookmark» borraba al primer toque, mientras que el mismo
-                // borrado desde el menú ⋮ y desde el lote sí preguntan. Ahora pasa por el mismo
-                // diálogo de confirmación.
+                // Deleting from here goes through the same confirmation dialog as the ⋮ menu and
+                // the bulk action, instead of deleting on the first tap.
                 onDelete = {
                     viewModel.selectBookmark(null)
                     onRequestDelete(bookmark)
@@ -277,9 +275,7 @@ SelectionContainer {
                 )
             },
             title = { Text("Move " + countOf(uiState.selectedBookmarks.size, "bookmark") + " to trash?") },
-            // QA 2026-08-11: el título ya decía «Move 1 bookmark» y el cuerpo seguía en plural
-            // —«Selected bookmarks… restore them»— en la misma tarjeta. Con uno seleccionado,
-            // singular entero.
+            // With one bookmark selected, both the title and the body must be singular.
             text = {
                 val one = uiState.selectedBookmarks.size == 1
                 Text(
@@ -309,8 +305,8 @@ SelectionContainer {
         )
     }
 
-    // QA-A3-03: borrar carpetas en lote NO preguntaba nada —y con la carpeta se va lo que tiene
-    // dentro—, mientras que borrar una sola sí confirma.
+    // Deleting folders in bulk asks for confirmation (what is inside goes with the folder), just
+    // like deleting a single one.
     if (showBulkFolderDeleteConfirm) {
         AlertDialog(
             onDismissRequest = onDismissBulkFolderDelete,
@@ -323,9 +319,9 @@ SelectionContainer {
             },
             title = { Text("Delete " + countOf(uiState.selectedFolders.size, "folder") + "?") },
             text = {
-                val una = uiState.selectedFolders.size == 1
+                val single = uiState.selectedFolders.size == 1
                 Text(
-                    if (una) {
+                    if (single) {
                         "The folder and the bookmarks inside it will be moved to the trash."
                     } else {
                         "The folders and the bookmarks inside them will be moved to the trash."
@@ -400,7 +396,7 @@ private fun BulkTagDialog(
     var tagsText by rememberSaveable { mutableStateOf("") }
 
     AlertDialog(
-        // `imePadding`: sin esto los botones se van DEBAJO del teclado (`BM-A3`).
+        // `imePadding`: without it the buttons end up UNDER the keyboard.
         modifier = Modifier.imePadding(),
         onDismissRequest = onDismiss,
         title = { Text("Add Tags") },
@@ -456,17 +452,17 @@ private fun BulkTagDialog(
 }
 
 /**
- * Los ids de todo lo que cuelga de [raiz], a cualquier profundidad.
+ * The ids of everything under [root], at any depth.
  *
- * Se recorre por `parentFolder` sobre la lista plana en vez de por `children`, que en `uiState`
- * puede venir a null. El bucle para cuando una vuelta no añade nada, así que un ciclo en los datos
- * —que el servidor no deja crear, pero la caché local podría traer— no lo cuelga.
+ * It walks `parentFolder` over the flat list instead of `children`, which can be null in `uiState`.
+ * The loop stops when a pass adds nothing, so a cycle in the data (the server does not allow
+ * creating one, but the local cache could carry it) cannot hang it.
  */
-private fun descendientesDe(raiz: Int, todas: List<Folder>): Set<Int> {
-    val encontrados = mutableSetOf(raiz)
+private fun descendantsOf(root: Int, all: List<Folder>): Set<Int> {
+    val found = mutableSetOf(root)
     do {
-        val antes = encontrados.size
-        todas.forEach { if (it.parentFolder in encontrados) encontrados += it.id }
-    } while (encontrados.size != antes)
-    return encontrados - raiz
+        val before = found.size
+        all.forEach { if (it.parentFolder in found) found += it.id }
+    } while (found.size != before)
+    return found - root
 }

@@ -1,20 +1,19 @@
 import Foundation
 
-/// «1 member», no «1 members». El gemelo de `core/common/.../utils/Plurals.kt`.
+/// "1 member", not "1 members". The twin of `core/common/.../utils/Plurals.kt`.
 ///
-/// De la pasada de QA del 2026-08-11: 16 sitios entre los dos sistemas concatenaban el contador con
-/// el plural fijo, así que con un solo elemento salía «1 members», «1 cards»,
-/// «1 items waiting to sync»…
+/// Many places on both platforms concatenated the counter with a fixed plural, so with a single element it
+/// came out as "1 members", "1 cards", "1 items waiting to sync"…
 ///
-/// Sólo cubre el plural regular del inglés. Cuando se internacionalice hay que pasar a un
-/// `stringsdict`, que es lo único que sabe de idiomas con más de dos formas.
+/// It only covers the regular English plural. When the app gets internationalised this has to move to a
+/// `stringsdict`, which is the only thing that knows about languages with more than two forms.
 ///
-/// - Parameter plural: para los irregulares — `countOf(1, "entry", "entries")`.
+/// - Parameter plural: for irregular nouns, `countOf(1, "entry", "entries")`.
 func pluralize(_ count: Int, _ singular: String, _ plural: String? = nil) -> String {
     count == 1 ? singular : (plural ?? singular + "s")
 }
 
-/// El caso de siempre: el número y su sustantivo. `countOf(1, "member")` → «1 member».
+/// The usual case: the number and its noun. `countOf(1, "member")` → "1 member".
 func countOf(_ count: Int, _ singular: String, _ plural: String? = nil) -> String {
     "\(count) \(pluralize(count, singular, plural))"
 }

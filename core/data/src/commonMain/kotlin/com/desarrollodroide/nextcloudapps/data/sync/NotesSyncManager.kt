@@ -3,10 +3,10 @@ package com.desarrollodroide.nextcloudapps.data.sync
 import co.touchlab.kermit.Logger
 import com.desarrollodroide.nextcloudapps.data.database.dao.NoteDao
 import com.desarrollodroide.nextcloudapps.data.database.mappers.toEntity
-import com.desarrollodroide.nextcloudapps.data.repository.notes.CamposNota
-import com.desarrollodroide.nextcloudapps.data.repository.notes.Desenlace412
-import com.desarrollodroide.nextcloudapps.data.repository.notes.desenlace412
-import com.desarrollodroide.nextcloudapps.data.repository.notes.subirTocados
+import com.desarrollodroide.nextcloudapps.data.repository.notes.NoteFields
+import com.desarrollodroide.nextcloudapps.data.repository.notes.PreconditionOutcome
+import com.desarrollodroide.nextcloudapps.data.repository.notes.resolve412
+import com.desarrollodroide.nextcloudapps.data.repository.notes.updateTouchedFields
 import com.desarrollodroide.nextcloudapps.domain.sync.NotesSyncManagerContract
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.notes.NotesSyncStatus
@@ -67,7 +67,7 @@ class NotesSyncManager(
         // have no server idempotency key, so a blind re-POST silently duplicates. Adopt a server
         // note matching the natural key (title+content+category) that isn't already a local row.
         val creates = pending.filter {
-            // La que el repositorio está subiendo ahora mismo no es nuestra (ver InFlightCreates).
+            // The one the repository is uploading right now is not ours (see InFlightCreates).
             it.syncStatus == NotesSyncStatus.PENDING_CREATE && !InFlightCreates.isInFlight(InFlightCreates.NOTES, it.id)
         }
         if (creates.isNotEmpty()) {
@@ -80,27 +80,25 @@ class NotesSyncManager(
             val localIds = noteDao.getAllNotes(id).map { it.id }.toSet()
             creates.forEach { note ->
                 try {
-                    // QA-A2-07: la pareja NO puede exigir que el contenido coincida. El
-                    // autoguardado sube la nota cada dos segundos, así que entre el POST cuya
-                    // respuesta se perdió y el reintento el borrador YA ha cambiado: el gemelo no
-                    // casaba y se volvía a crear —con el servidor renombrando la copia a
-                    // «QA_MD (2)»— (medido en el emulador el 2026-09-12, contra el NAS).
+                    // The pair CANNOT require the content to match. Autosave uploads the note every two seconds, so
+                    // between the POST whose response was lost and the retry the draft HAS changed: the twin did not
+                    // match and it was created again —with the server renaming the copy to "QA_MD (2)"— (measured on
+                    // the emulator).
                     //
-                    // En Notes el título ES el nombre del fichero dentro de su categoría, y el
-                    // servidor renombra los choques, así que **no pueden existir dos notas con el
-                    // mismo título y categoría**: una que el servidor tiene y nosotros no conocemos,
-                    // con nuestro mismo título, es nuestra.
-                    // QA17-07-03: y sólo si el POST llegó a salir. Una nota escrita sin red no puede
-                    // estar ya en el servidor: la que tenga ese título es de otro, y adoptarla le
-                    // subía encima el texto del móvil —las dos acababan siendo una— (medido).
+                    // In Notes the title IS the file name inside its category, and the server renames clashes, so
+                    // **two notes with the same title and category cannot exist**: one that the server has and we
+                    // do not know, with our same title, is ours.
+                    // But only if the POST did go out. A note written offline cannot already be on the server: the
+                    // one with that title belongs to someone else, and adopting it uploaded the phone's text on top of
+                    // it —the two ended up being one— (measured).
                     val twin = if (!note.postAttempted) null else serverNotes.firstOrNull {
                         it.id !in localIds &&
                             it.title == note.title &&
                             it.category == note.category
                     }
                     val real = when {
-                        // Adoptada y además vieja: lo que el servidor tiene es una foto anterior
-                        // del borrador, así que se le sube la actual en vez de descartarla.
+                        // Adopted and also old: what the server has is an earlier snapshot of the draft, so the
+                        // current one is uploaded instead of being discarded.
                         twin != null && (twin.content != note.content || twin.favorite != note.favorite) ->
                             notesApi.updateNote(
                                 id = twin.id,
@@ -130,93 +128,91 @@ class NotesSyncManager(
 
         // UPDATE: send If-Match: baseEtag so a change made elsewhere is a 412, not a clobber.
         pending.filter { it.syncStatus == NotesSyncStatus.PENDING_UPDATE }.forEach { note ->
-            // QA17-07b-01: sólo lo que tocó el usuario (todo, si la fila es de una versión anterior).
-            val tocados = CamposNota.leer(note.pendingFields)
+            // Only what the user touched (everything, if the row is from an earlier version).
+            val touched = NoteFields.parse(note.pendingFields)
             try {
-                val server = notesApi.subirTocados(
+                val server = notesApi.updateTouchedFields(
                     note,
-                    tocados,
+                    touched,
                     ifMatch = note.baseEtag.takeIf { it.isNotBlank() }
                 ).toDomain()
                 noteDao.markNoteAsSynced(note.id, id, server.etag, server.modified, note.localModified)
                 synced++
             } catch (e: HttpException) {
                 if (e.statusCode == 412) {
-                    // Un 412 no es siempre un conflicto: el servidor invalida el `etag` con cada
-                    // cambio, sea nuestro (dos guardados solapados de la MISMA nota) o de otro en un
-                    // campo que no hemos tocado. Ver `desenlace412`.
+                    // A 412 is not always a conflict: the server invalidates the `etag` on every change, whether ours
+                    // (two overlapping saves of the SAME note) or someone else's on a field we have not touched.
+                    // See `resolve412`.
                     val remote = try {
                         notesApi.getNote(note.id).toDomain()
                     } catch (_: Exception) {
                         null
                     }
-                    when (val desenlace = desenlace412(note, remote, tocados)) {
-                        is Desenlace412.YaEstaba -> {
-                            logger.d { "412 en la nota ${note.id} pero el servidor tiene lo nuestro: no es conflicto" }
+                    when (val outcome = resolve412(note, remote, touched)) {
+                        is PreconditionOutcome.AlreadyApplied -> {
+                            logger.d { "412 on note ${note.id} but the server has ours: not a conflict" }
                             noteDao.markNoteAsSynced(
-                                note.id, id, desenlace.remoto.etag, desenlace.remoto.modified, note.localModified
+                                note.id, id, outcome.remote.etag, outcome.remote.modified, note.localModified
                             )
                             synced++
                         }
-                        is Desenlace412.Reenviar -> try {
-                            val mezclada = notesApi.subirTocados(note, tocados, desenlace.remoto.etag).toDomain()
-                            noteDao.adoptarTrasReenviar(id, mezclada.toEntity(id), note.localModified)
-                            logger.d { "412 en la nota ${note.id} por otro campo: reenviado $tocados" }
+                        is PreconditionOutcome.Resend -> try {
+                            val merged = notesApi.updateTouchedFields(note, touched, outcome.remote.etag).toDomain()
+                            noteDao.adoptAfterResend(id, merged.toEntity(id), note.localModified)
+                            logger.d { "412 on note ${note.id} because of another field: resent $touched" }
                             synced++
-                        } catch (reintento: Exception) {
-                            logger.w(reintento) { "No se pudo reenviar la nota ${note.id}; queda pendiente" }
+                        } catch (retryError: Exception) {
+                            logger.w(retryError) { "Could not resend note ${note.id}; it stays pending" }
                         }
-                        is Desenlace412.SoloLectura -> {
-                            // QA-A2-04: una nota compartida sin permiso de escritura contesta 412
-                            // igual que un conflicto, y quedaba en CONFLICT: un conflicto fantasma
-                            // cuyo «Keep mine» no puede funcionar nunca. El servidor sí lo dice en
-                            // `readonly`; probar a escribir no vale (un PUT que no cambia nada
-                            // devuelve 200 aunque no haya permiso).
-                            logger.w { "La nota ${note.id} es de sólo lectura: el servidor la rechaza (403)" }
+                        is PreconditionOutcome.ReadOnly -> {
+                            // A note shared without write permission answers 412 just like a conflict, and
+                            // it ended up in CONFLICT: a phantom conflict whose "Keep mine" can never work.
+                            // The server does say it in `readonly`; trying to write is no use (a PUT that
+                            // changes nothing returns 200 even with no permission).
+                            logger.w { "Note ${note.id} is read-only: the server rejects it (403)" }
                             noteDao.markNoteReadonly(
-                                note.id, id, desenlace.remoto.content, desenlace.remoto.etag
+                                note.id, id, outcome.remote.content, outcome.remote.etag
                             )
                         }
-                        is Desenlace412.Conflicto -> {
+                        is PreconditionOutcome.Conflict -> {
                             logger.w { "Deferred conflict (412) for note ${note.id} — parking as CONFLICT" }
                             noteDao.markNoteConflict(
-                                note.id, id, desenlace.remoto.content, desenlace.remoto.etag
+                                note.id, id, outcome.remote.content, outcome.remote.etag
                             )
                         }
-                        Desenlace412.SinLeer ->
-                            logger.w { "412 en la nota ${note.id} sin poder leer el servidor; queda pendiente" }
+                        PreconditionOutcome.RemoteUnavailable ->
+                            logger.w { "412 on note ${note.id} and the server could not be read; it stays pending" }
                     }
-                } else if (e.statusCode == 404 && tocados != null &&
-                    tocados.all { it == CamposNota.FAVORITA || it == CamposNota.CATEGORIA }
+                } else if (e.statusCode == 404 && touched != null &&
+                    touched.all { it == NoteFields.FAVORITE || it == NoteFields.CATEGORY }
                 ) {
-                    // F51: sólo había una estrella o una categoría por subir. Borrarla fue a
-                    // propósito y una marca no lo deshace: se termina de borrar aquí también.
-                    // (`null` = fila de una versión anterior, no se sabe qué tocó: se recrea abajo.)
+                    // There was only a star or a category to upload. Deleting it was deliberate and a mark does not
+                    // undo it: it is finished deleting here too.
+                    // (`null` = a row from an earlier version, it is not known what was touched: it is
+                    // recreated below.)
                     noteDao.deleteNote(note.id, id)
-                    logger.w { "La nota ${note.id} ya no existía; sólo tenía $tocados pendiente: descartada" }
+                    logger.w { "Note ${note.id} no longer existed; it only had $touched pending: discarded" }
                     synced++
                 } else if (e.statusCode == 404) {
-                    // La nota ya no está en el servidor —alguien la borró desde otro sitio— pero
-                    // aquí hay texto del usuario **sin subir**. Antes esto dejaba la fila en
-                    // `PENDING_UPDATE` para siempre: un pendiente zombi que nunca drenaba, que
-                    // inflaba el badge y del que nadie avisaba (medido el 2026-09-02).
+                    // The note is no longer on the server —someone deleted it from elsewhere— but here there is
+                    // user text that has **not been uploaded**. This used to leave the row in `PENDING_UPDATE`
+                    // forever: a zombie pending that never drained, inflated the badge and that nobody was told about.
                     //
-                    // Se vuelve a crear y se adopta el id nuevo, igual que en la rama CREATE.
-                    // Descartarlo sería perder trabajo en silencio, que es justo lo que este
-                    // módulo lleva tiempo evitando; y es además lo que hace la web de Nextcloud,
-                    // donde editar una nota borrada vuelve a escribir el fichero.
+                    // It is created again and the new id is adopted, as in the CREATE branch. Discarding it would
+                    // silently lose work, which is exactly what this module has long avoided; and it is also what the
+                    // Nextcloud web does, where editing a deleted note writes the file again.
                     try {
-                        val recreada = notesApi.createNote(
+                        val recreated = notesApi.createNote(
                             title = note.title,
                             content = note.content,
                             category = note.category,
                             favorite = note.favorite
                         ).toDomain()
-                        noteDao.replacePendingNote(note.id, id, recreada.toEntity(id))
-                        logger.w { "La nota ${note.id} ya no existía en el servidor; recreada como ${recreada.id}" }
+                        noteDao.replacePendingNote(note.id, id, recreated.toEntity(id))
+                        logger.w { "Note ${note.id} no longer existed on the server; recreated as ${recreated.id}" }
                         synced++
-                    } catch (reintento: Exception) {
-                        logger.e(reintento) { "No se pudo recrear la nota ${note.id} tras un 404" }
+                    } catch (retryError: Exception) {
+                        logger.e(retryError) { "Could not recreate note ${note.id} after a 404" }
                     }
                 } else {
                     logger.e(e) { "Failed to push updated note ${note.id} (${e.statusCode})" }
@@ -259,11 +255,10 @@ class NotesSyncManager(
                 .filter { it.syncStatus != NotesSyncStatus.SYNCED }
                 .map { it.id }
                 .toSet()
-            // QA-A2-04: el `readonly` del LISTADO miente —el servidor lo devuelve `false` incluso
-            // en una nota compartida sin permiso de escritura; sólo el detalle (`GET /notes/{id}`)
-            // lo dice bien (medido el 2026-09-12)—. Así que una vez que sabemos que una nota es de
-            // sólo lectura, el listado no puede desmarcarla: si lo hiciera, la app volvería a
-            // ofrecer editarla y a intentar guardar lo que el servidor rechaza.
+            // The `readonly` of the LIST lies —the server returns `false` even on a note shared without
+            // write permission; only the detail (`GET /notes/{id}`) gets it right (measured)—. So once we
+            // know a note is read-only, the list cannot unmark it: if it did, the app would offer to edit it
+            // again and try to save what the server rejects.
             val soloLectura = noteDao.getAllNotes(id).filter { it.readonly }.map { it.id }.toSet()
             val safe = server.filter { it.id !in protected }
                 .map { it.toEntity(id) }

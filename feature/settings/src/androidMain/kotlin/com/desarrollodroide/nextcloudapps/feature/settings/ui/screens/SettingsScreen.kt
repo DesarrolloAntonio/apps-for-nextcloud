@@ -112,11 +112,11 @@ fun SettingsScreen(
     viewModel: SettingsViewModel,
     onBackClick: () -> Unit,
     onNavigateToLogin: () -> Unit,
-    /** *Appearance › Theme* ya no abre un diálogo: lleva a la pantalla `AppThemeScreen`. */
+    /** *Appearance › Theme* no longer opens a dialog: it leads to the `AppThemeScreen` screen. */
     onNavigateToAppTheme: () -> Unit
 ) {
     val state by viewModel.state.collectAsState()
-    // Saveable: girar recrea la Activity y el diálogo se cerraba solo (QA-A1-08).
+    // Saveable: rotating recreates the Activity and the dialog would otherwise close by itself.
     var showLogoutDialog by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(state.shouldNavigateToLogin) {
@@ -136,8 +136,8 @@ fun SettingsScreen(
         }
     }
 
-    // «Share from other apps»: el estado vive en el PackageManager (actividad habilitada o no), no
-    // en el VM, que es compartido con iOS y allí no hay nada de esto.
+    // "Share from other apps": the state lives in the PackageManager (activity enabled or not), not
+    // in the VM, which is shared with iOS where none of this exists.
     val context = LocalContext.current
     var shareTargets by remember {
         mutableStateOf(ShareTarget.entries.associateWith { it.isEnabled(context) })
@@ -181,7 +181,7 @@ fun SettingsScreen(
             pendingOfflineChanges = state.pendingOfflineChanges,
             onConfirm = {
                 showLogoutDialog = false
-                // Los atajos de Direct Share apuntan a tableros y carpetas de esta cuenta.
+                // Direct Share shortcuts point to boards and folders of this account.
                 removeShareShortcuts(context)
                 viewModel.logout()
             },
@@ -207,14 +207,11 @@ fun SettingsScreen(
 }
 
 /**
- * Ajustes, rediseñado con el lienzo de Claude Design («Nextcloud apps Android», *05 — Settings*).
+ * Settings, laid out as **groups** instead of loose cards: a single rounded surface per section
+ * with the rows inside separated by an indented line. With only a handful of settings, six cards
+ * with shadows were six boxes competing; grouped, they read as three blocks.
  *
- * Cambia de tarjetas sueltas a **grupos**: una sola superficie redondeada por sección con las
- * filas dentro separadas por una línea sangrada. Con seis ajustes contados, seis tarjetas con
- * sombra eran seis cajas compitiendo; agrupadas se leen como tres bloques.
- *
- * La barra superior deja de ser un `TopAppBar` y pasa a ser una fila más del contenido que
- * scrollea, igual que en Home.
+ * The top bar is not a `TopAppBar`: it is one more row of the scrolling content, as in Home.
  */
 @Composable
 fun SettingsContent(
@@ -224,7 +221,7 @@ fun SettingsContent(
     showBlurOption: Boolean = false,
     onBlurEffectsChanged: (Boolean) -> Unit = {},
     onDarkThemeChanged: (Boolean) -> Unit = {},
-    /** Las tres entradas de la hoja de compartir del sistema y si salen. Vacío = sin sección. */
+    /** The three entries of the system share sheet and whether they show. Empty = no section. */
     shareTargets: Map<ShareTarget, Boolean> = emptyMap(),
     onShareTargetChanged: (ShareTarget, Boolean) -> Unit = { _, _ -> },
     onClearShareSuggestions: () -> Unit = {},
@@ -312,14 +309,14 @@ fun SettingsContent(
                             )
                         }
                     )
-                    // El lienzo dibuja un interruptor de dos estados, pero el ajuste real tiene
-                    // tres (AUTO/LIGHT/DARK). El interruptor refleja si AHORA se ve oscuro y al
-                    // tocarlo fija LIGHT o DARK explícitamente; AUTO se sigue eligiendo desde el
-                    // diálogo de App Theme, y el subtítulo lo dice para que el interruptor no
-                    // aparente ser toda la verdad.
+                    // The design shows a two-state switch, but the real setting has three
+                    // (AUTO/LIGHT/DARK). The switch reflects whether the app NOW looks dark and
+                    // tapping it sets LIGHT or DARK explicitly; AUTO is still chosen from the App
+                    // Theme screen, and the subtitle says so, so the switch does not appear to be
+                    // the whole truth.
                     //
-                    // «Ahora» incluye AUTO: el VM sólo sabe el modo guardado, así que en AUTO con
-                    // el sistema en oscuro el interruptor salía OFF con la app oscura (QA-A1-06).
+                    // "Now" includes AUTO: the VM only knows the stored mode, so in AUTO with the
+                    // system in dark mode the switch would show OFF while the app is dark.
                     val showsDark = when (state.themeMode) {
                         ThemeMode.DARK -> true
                         ThemeMode.LIGHT -> false
@@ -339,7 +336,7 @@ fun SettingsContent(
                         toggled = showsDark,
                         showDivider = showBlurOption,
                         trailing = {
-                            // Sin onCheckedChange: el toque lo lleva la fila (QA-A1-07).
+                            // No onCheckedChange: the row handles the tap.
                             Switch(checked = showsDark, onCheckedChange = null)
                         }
                     )
@@ -397,13 +394,13 @@ fun SettingsContent(
 
                 SettingsSectionHeader(icon = Icons.Default.Person, label = "Account")
                 SettingsGroup {
-                    // ABS-01: antes esta sección era SÓLO el botón de cerrar sesión.
                     if (state.username.isNotBlank()) {
-                        // La URL del servidor y el usuario son justo lo que apetece copiar cuando
-                        // algo falla; sin SelectionContainer no se pueden ni seleccionar.
+                        // The server URL and the username are exactly what one wants to copy when
+                        // something fails; without SelectionContainer they cannot even be selected.
                         //
-                        // El lienzo le pone un chevron, pero no hay pantalla de detalle de cuenta
-                        // a la que llevar: sin destino, el chevron sólo promete algo que no pasa.
+                        // The design adds a chevron, but there is no account detail screen to go
+                        // to: without a destination, the chevron only promises something that
+                        // does not happen.
                         SelectionContainer {
                             SettingsRow(
                                 modifier = Modifier.testTag("set_account"),
@@ -439,7 +436,7 @@ fun SettingsContent(
                         subtitle = appVersion,
                         restShape = ExpressiveShape.Flower,
                         pressShape = ExpressiveShape.Squircle,
-                        // «Rate» y «Share» van siempre detrás, así que esta fila ya nunca es la última.
+                        // "Rate" and "Share" always come after, so this row is never the last one.
                         showDivider = true,
                         trailing = if (appVersion.contains("DEBUG", ignoreCase = true)) {
                             {
@@ -458,8 +455,8 @@ fun SettingsContent(
                             null
                         }
                     )
-                    // ABS-01: Ajustes no enlazaba la política de privacidad ni la ayuda, que Play
-                    // pide accesibles desde la app. Las mismas URL que el login (`AppLinks`).
+                    // Settings links the privacy policy and the help, which Play requires to be
+                    // reachable from the app. Same URLs as the login screen (`AppLinks`).
                     if (AppLinks.hasPrivacyPolicy) {
                         SettingsRow(
                             icon = Icons.Default.Policy,
@@ -491,8 +488,8 @@ fun SettingsContent(
                             showDivider = true
                         )
                     }
-                    // Valorar y recomendar: las valoraciones son lo que más pesa en el ranking de
-                    // Play, y hasta ahora la app no lo pedía en ningún sitio.
+                    // Rate and recommend: ratings weigh the most in the Play ranking, so the app
+                    // should ask for them somewhere.
                     SettingsRow(
                         icon = Icons.Default.Star,
                         title = "Rate on Google Play",
@@ -512,8 +509,8 @@ fun SettingsContent(
                         showDivider = false
                     )
                 }
-                // La guía de marca de Nextcloud pide dejar claro que no es su app; hasta ahora el
-                // aviso sólo estaba en la ficha de Play. Mismo texto que iOS.
+                // Nextcloud's brand guidelines ask to make clear this is not their app. Same text as
+                // iOS.
                 Text(
                     text = APP_DISCLAIMER,
                     modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp),
@@ -527,7 +524,7 @@ fun SettingsContent(
     }
 }
 
-/** Paquete de la versión de Play. No `context.packageName`: el build debug lleva el sufijo `.debug`. */
+/** Package of the Play release. Not `context.packageName`: the debug build has the `.debug` suffix. */
 private const val PLAY_PACKAGE = "com.desarrollodroide.nextcloudapps"
 
 private const val PLAY_STORE_URL = "https://play.google.com/store/apps/details?id=$PLAY_PACKAGE"
@@ -536,8 +533,8 @@ private const val APP_DISCLAIMER = "Apps for Nextcloud is an independent app, no
     "endorsed by Nextcloud GmbH. Nextcloud is a trademark of Nextcloud GmbH."
 
 /**
- * *Rate on Google Play*: la ficha en la app de Play (`market://`) y, si no hay Play Store (un móvil
- * sin servicios de Google), la misma ficha en el navegador.
+ * *Rate on Google Play*: the listing in the Play app (`market://`) and, if there is no Play Store
+ * (a phone without Google services), the same listing in the browser.
  */
 private fun openPlayStoreListing(context: android.content.Context) {
     try {
@@ -551,7 +548,7 @@ private fun openPlayStoreListing(context: android.content.Context) {
     }
 }
 
-/** *Share app*: la hoja de compartir del sistema con una línea de texto y el enlace de Play. */
+/** *Share app*: the system share sheet with a line of text and the Play link. */
 private fun shareApp(context: android.content.Context) {
     val send = Intent(Intent.ACTION_SEND).apply {
         type = "text/plain"
@@ -565,9 +562,9 @@ private fun shareApp(context: android.content.Context) {
 }
 
 /**
- * *Report a problem*: abre el cliente de correo con el `mailto:` de [AppLinks.reportProblemMailto].
- * Sin cliente de correo (raro, pero pasa en tablets sin cuenta) cae a la ayuda, que tiene el mismo
- * correo escrito, en vez de no hacer nada.
+ * *Report a problem*: opens the mail client with the `mailto:` from [AppLinks.reportProblemMailto].
+ * Without a mail client (rare, but it happens on tablets without an account) it falls back to the
+ * help page, which has the same address written out, instead of doing nothing.
  */
 private fun openReportProblemEmail(context: android.content.Context, appVersion: String) {
     val mailto = AppLinks.reportProblemMailto(
@@ -618,9 +615,9 @@ fun LogoutConfirmationDialog(
             )
         },
         text = { 
-            // COMMON-7: el logout borra las bases de datos locales. Si hay cambios hechos sin
-            // red esperando a subir, se van con ellas y no hay forma de recuperarlos, así que se
-            // dice cuántos son y qué hacer antes de seguir.
+            // Logout deletes the local databases. If there are changes made offline waiting to be
+            // uploaded, they go with them and cannot be recovered, so the dialog says how many there
+            // are and what to do before continuing.
             Text(
                 text = if (pendingOfflineChanges == 1) {
                     "You have 1 change made offline that hasn't reached the server yet. Logging out " +
@@ -667,7 +664,7 @@ fun LogoutConfirmationDialog(
     )
 }
 
-// Estados de Ajustes que en la app dependen del servidor, del móvil o de haber trabajado sin red.
+// Settings states that depend on the server, on the device or on having worked offline.
 
 @Preview(device = "spec:width=411dp,height=891dp,dpi=420")
 @Composable
@@ -675,9 +672,9 @@ fun SettingsContentPreview() {
     MaterialTheme {
         SettingsContent(
             state = SettingsState(
-                serverUrl = "https://nube.example.ts.net:8086",
-                username = "testuser",
-                displayName = "Antonio"
+                serverUrl = "https://cloud.example.com:8086",
+                username = "alice",
+                displayName = "Alice"
             ),
             appVersion = "1.0.0",
             onThemeClick = {},
@@ -687,16 +684,16 @@ fun SettingsContentPreview() {
     }
 }
 
-// Con cambios sin sincronizar: el logout borra las bases locales, así que aquí hay que avisar.
+// With unsynced changes: logout deletes the local databases, so the user must be warned.
 @Preview(device = "spec:width=411dp,height=891dp,dpi=420")
 @Composable
 fun SettingsContentPendingChangesPreview() {
     MaterialTheme {
         SettingsContent(
             state = SettingsState(
-                serverUrl = "https://nube.example.ts.net:8086",
-                username = "testuser",
-                displayName = "Antonio",
+                serverUrl = "https://cloud.example.com:8086",
+                username = "alice",
+                displayName = "Alice",
                 pendingOfflineChanges = 7
             ),
             appVersion = "1.0.0",
@@ -707,7 +704,7 @@ fun SettingsContentPendingChangesPreview() {
     }
 }
 
-// Sesión aún sin cargar: la tarjeta de cuenta no debe aparecer a medias (ABS-01).
+// Session not loaded yet: the account card must not appear half-drawn.
 @Preview(device = "spec:width=411dp,height=891dp,dpi=420")
 @Composable
 fun SettingsContentNoSessionPreview() {
@@ -722,7 +719,7 @@ fun SettingsContentNoSessionPreview() {
     }
 }
 
-// Sólo en Android 12+: el interruptor del desenfoque de las barras (AND-761).
+// Android 12+ only: the switch for the bars' blur.
 @Preview(device = "spec:width=411dp,height=891dp,dpi=420")
 @Composable
 fun SettingsContentWithBlurOptionPreview() {

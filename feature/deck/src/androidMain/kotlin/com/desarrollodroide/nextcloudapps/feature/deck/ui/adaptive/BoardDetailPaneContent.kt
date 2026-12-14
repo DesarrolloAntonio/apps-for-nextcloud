@@ -30,13 +30,13 @@ fun BoardDetailPaneContent(
     isExpanded: Boolean = false,
     onBoardDetailsClick: ((Int) -> Unit)? = null,
     /**
-     * La tarjeta abierta, o null si se está viendo el tablero.
+     * The open card, or null if the board is shown.
      *
-     * QA-A5-15: la tarjeta abierta vivía **sólo** en este `NavHost` interno, y al girar el teléfono
-     * en horizontal pasa de 840 dp → el tablero se va a dos paneles, este composable se recrea en
-     * otro sitio y el `NavHost` vuelve a «workspace»: el usuario acababa mirando el tablero, con la
-     * descripción a medio escribir por el camino. Ahora el id lo guarda quien sí sobrevive a la
-     * recreación (`rememberSaveable` en la pantalla adaptativa) y aquí sólo se obedece.
+     * The open card used to live only in this inner `NavHost`. When the phone is rotated to landscape
+     * the width goes past 840 dp, the board switches to two panes, this composable is recreated
+     * elsewhere and the `NavHost` goes back to "workspace": the user ended up looking at the board and
+     * lost the half-written description. Now the id is kept by something that survives the
+     * recreation (`rememberSaveable` in the adaptive screen) and here it is only obeyed.
      */
     openCardId: Int? = null,
     onOpenCard: (Int) -> Unit = {},
@@ -54,7 +54,7 @@ fun BoardDetailPaneContent(
         )
     }
 
-    // El destino sigue a `openCardId`, también cuando llega ya puesto tras una recreación.
+    // The destination follows `openCardId`, also when it arrives already set after a recreation.
     LaunchedEffect(openCardId) {
         if (openCardId != null) {
             if (detailNavController.currentDestination?.route != "card/{cardId}") {
@@ -89,10 +89,9 @@ fun BoardDetailPaneContent(
                 arguments = listOf(navArgument("cardId") { type = NavType.IntType })
             ) { backStackEntry ->
                 val cardId = backStackEntry.arguments?.getInt("cardId") ?: 0
-                // QA17-03-05: el Atrás del sistema lo resolvía el NavHost interno sin pasar por
-                // `onCloseCard`, así que `openCardId` se quedaba con esta tarjeta. Tocarla otra vez
-                // ponía el mismo valor, el efecto de arriba no volvía a correr y **no se abría nada**
-                // (medido en el emulador). Y ese id viejo se colaba al abrir otro tablero.
+                // The system Back was handled by the inner NavHost without going through `onCloseCard`, so
+                // `openCardId` kept this card. Tapping it again set the same value, the effect above did not
+                // run again and nothing opened. That stale id also leaked when opening another board.
                 BackHandler { onCloseCard() }
                 CardDetailsPaneContent(
                     cardId = cardId,

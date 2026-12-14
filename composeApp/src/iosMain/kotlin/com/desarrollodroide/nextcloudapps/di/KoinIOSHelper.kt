@@ -52,18 +52,19 @@ class KoinIOSHelper : KoinComponent {
 
     // MARK: - Cached ViewModels (lazy to ensure single instance per helper)
 
-    // Login y Settings sobreviven a la sesión a propósito: son los que conducen el propio logout
-    // y la vuelta a la pantalla de login.
+    // Login and Settings survive the session on purpose: they drive the logout itself and the
+    // return to the login screen.
     private val loginViewModel: LoginViewModel by lazy { get() }
     private val settingsViewModel: SettingsViewModel by lazy { get() }
 
-    // IOS-3: los de features NO pueden ser `by lazy`.
+    // The feature ones can NOT be `by lazy`.
     //
-    // Este helper es un singleton de proceso y cada VM captura la cuenta en su `init` sin volver a
-    // leerla. Con `by lazy` no había forma de tirarlos: cerrar sesión y entrar con otra cuenta del
-    // mismo servidor —sin matar la app— dejaba a Bookmarks decidiendo qué carpetas son «mías» y
-    // calculando las escrituras contra el usuario ANTERIOR. Ahora se pueden soltar; ver
-    // [resetFeatureViewModels], que se llama cuando el logout ha terminado de verdad.
+    // This helper is a process-wide singleton and each VM captures the account in its `init`
+    // without reading it again. With `by lazy` there was no way to drop them: logging out and
+    // signing in with another account on the same server —without killing the app— left Bookmarks
+    // deciding which folders are "mine" and computing writes against the PREVIOUS user. Now they
+    // can be released; see [resetFeatureViewModels], which is called when the logout has really
+    // finished.
     private var boardsListViewModelRef: BoardsListViewModel? = null
     private var boardContentViewModelRef: BoardContentViewModel? = null
     private var upcomingCardsViewModelRef: UpcomingCardsViewModel? = null
@@ -85,18 +86,17 @@ class KoinIOSHelper : KoinComponent {
         get() = notesViewModelRef ?: get<NotesViewModel>().also { notesViewModelRef = it }
 
     /**
-     * IOS-3: suelta los ViewModels de features para que la siguiente sesión los cree de cero.
+     * Releases the feature ViewModels so the next session creates them from scratch.
      *
-     * Se llama desde Swift cuando el logout YA ha terminado (`shouldNavigateToLogin`), no al
-     * dispararlo: cancelar por el camino dejaría el logout a medias, que es justo lo que arregló
-     * COMMON-7.
+     * It is called from Swift when the logout HAS finished (`shouldNavigateToLogin`), not when it
+     * is triggered: cancelling along the way would leave the logout half done.
      *
-     * LÍMITE CONOCIDO: solo se sueltan las referencias. `ViewModel.clear()` —lo único que cancela
-     * el `viewModelScope`— es `internal` en androidx.lifecycle, así que desde aquí no hay forma de
-     * pararles las corrutinas: los VM viejos siguen observando Room hasta que los recoja el GC.
-     * No es grave porque el logout ya ha vaciado esas tablas y nadie mira su estado, pero mientras
-     * tanto son trabajo desperdiciado. Cerrarlo del todo pide que los VM expongan su propio
-     * `dispose()`, y eso toca los 6 y sus dos plataformas.
+     * KNOWN LIMIT: only the references are released. `ViewModel.clear()` —the only thing that
+     * cancels the `viewModelScope`— is `internal` in androidx.lifecycle, so from here there is no
+     * way to stop their coroutines: the old VMs keep observing Room until the GC collects them.
+     * It is not serious because the logout has already emptied those tables and nobody looks at
+     * their state, but in the meantime it is wasted work. Closing it completely requires the VMs
+     * to expose their own `dispose()`, and that touches all 6 of them and both platforms.
      */
     fun resetFeatureViewModels() {
         boardsListViewModelRef = null
@@ -132,30 +132,30 @@ class KoinIOSHelper : KoinComponent {
     fun getSessionUseCase(): SessionUseCase = get()
 
     /**
-     * Sube lo que quedó sin red en los cuatro módulos (ver `SyncAllPendingChangesUseCase`). Lo
-     * llama `PendingSyncCoordinator` al volver la app a primer plano y desde la tarea de segundo
-     * plano. Devuelve cuántos cambios subió.
+     * Uploads what was left without network in the four modules (see
+     * `SyncAllPendingChangesUseCase`). `PendingSyncCoordinator` calls it when the app returns to
+     * the foreground and from the background task. Returns how many changes it uploaded.
      */
     @Throws(Exception::class)
     suspend fun syncAllPendingChanges(): Int = get<SyncAllPendingChangesUseCase>()().synced
 
-    /** Cuántos cambios quedan sin subir, para no programar la tarea de segundo plano en vano. */
+    /** How many changes are left to upload, to avoid scheduling the background task in vain. */
     @Throws(Exception::class)
     suspend fun pendingChangesCount(): Int = get<SyncAllPendingChangesUseCase>().pendingCount()
 
-    // MARK: - Share Extension (ver usecase/share/ShareExtensionContract.kt)
+    // MARK: - Share Extension (see usecase/share/ShareExtensionContract.kt)
 
     /**
-     * Los destinos de la extensión de compartir (tableros, listas, tarjetas, categorías, notas y
-     * carpetas) en JSON, sacados de la caché. `null` sin sesión. Lo escribe `ShareExtensionBridge`
-     * en el contenedor del App Group.
+     * The destinations of the share extension (boards, stacks, cards, categories, notes and
+     * folders) as JSON, taken from the cache. `null` without a session. `ShareExtensionBridge`
+     * writes it into the App Group container.
      */
     @Throws(Exception::class)
     suspend fun exportShareDestinations(): String? = get<ExportShareDestinationsUseCase>()()?.toJson()
 
     /**
-     * Pasa a Room la cola de la extensión (`share-queue.json`). Devuelve los ids que ya se pueden
-     * quitar de la cola; lo demás se reintenta la próxima vez.
+     * Moves the extension's queue (`share-queue.json`) into Room. Returns the ids that can now be
+     * removed from the queue; the rest is retried next time.
      */
     @Throws(Exception::class)
     suspend fun importSharedItems(queueJson: String): List<String> = get<ImportSharedItemsUseCase>()(queueJson)
@@ -357,7 +357,7 @@ class KoinIOSHelper : KoinComponent {
         getNewsViewModel().onAction(NewsUiAction.RenameFeed(feedId, newTitle))
     }
 
-    /** `folderId = null` saca el feed a la raíz. */
+    /** `folderId = null` moves the feed to the root. */
     fun newsMoveFeed(feedId: Long, folderId: Long?) {
         getNewsViewModel().onAction(NewsUiAction.MoveFeed(feedId, folderId))
     }
@@ -382,7 +382,7 @@ class KoinIOSHelper : KoinComponent {
         getNewsViewModel().onAction(NewsUiAction.MarkFeedRead(feedId, newestItemId))
     }
 
-    /** IOS-7: reordenar un stack entero en una sola pasada secuencial. */
+    /** Reorders a whole stack in a single sequential pass. */
     fun deckReorderCardsInStack(stackId: Int, orderedCardIds: List<Int>) {
         getBoardContentViewModel().reorderCardsInStack(stackId, orderedCardIds)
     }
@@ -442,7 +442,7 @@ class KoinIOSHelper : KoinComponent {
         getLoginViewModel().reloadSavedCredentials()
     }
 
-    /** Marca como atendido el `shouldNavigateToLogin` del logout; si no, se repite. */
+    /** Marks the logout's `shouldNavigateToLogin` as handled; otherwise it repeats. */
     fun consumeLogoutNavigation() {
         getSettingsViewModel().onNavigatedToLogin()
     }
@@ -459,11 +459,11 @@ class KoinIOSHelper : KoinComponent {
     }
 
     /**
-     * Borra un adjunto de una tarjeta.
+     * Deletes an attachment of a card.
      *
-     * Existía en el ViewModel compartido y en Android desde siempre, pero **iOS no lo exponía**:
-     * la pestaña de adjuntos era de sólo lectura y un fichero subido por error no había forma de
-     * quitarlo desde el iPhone (medido el 2026-09-03).
+     * It always existed in the shared ViewModel and on Android, but **iOS did not expose it**: the
+     * attachments tab was read-only and a file uploaded by mistake could not be removed from the
+     * iPhone.
      */
     @Throws(Exception::class)
     suspend fun deleteCardAttachment(cardId: Int, stackId: Int, attachmentId: Int) {

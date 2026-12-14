@@ -14,11 +14,11 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
- * QA17-01-11 — con la app-password revocada, cada módulo enseñaba «401 Unauthorized» con un
- * «Reintentar» que volvía a fallar, y nada decía que había que volver a entrar.
+ * With the app password revoked, every module used to show "401 Unauthorized" with a "Retry" that
+ * failed again, and nothing said the user had to sign in again.
  *
- * Cada «sí se marca» lleva su «no se marca»: un 401 del login (credenciales que alguien teclea)
- * no puede tirar la sesión guardada, y un 500 tampoco.
+ * Each "is flagged" case has its "is not flagged" counterpart: a 401 from the login (credentials
+ * someone is typing) must not drop the stored session, and neither must a 500.
  */
 class RejectedSessionTest {
 

@@ -11,15 +11,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 /**
- * Una etiqueta que sólo se lee.
+ * A tag that is only read.
  *
- * QA-A3-09: estas etiquetas eran `AssistChip(onClick = { })` en la hoja de detalle y en los
- * diálogos de crear y editar: TalkBack las anunciaba como **botones**, se podían enfocar y pulsar,
- * y no hacían nada. Pintarlas como lo que son —texto— las deja legibles sin prometer una acción
- * que no existe.
+ * These tags were `AssistChip(onClick = { })` in the detail sheet and in the create and edit
+ * dialogs: TalkBack announced them as **buttons**, they could be focused and tapped, and they did
+ * nothing. Drawing them as what they are (text) keeps them readable without promising an action
+ * that does not exist.
  */
 @Composable
-internal fun EtiquetaChip(texto: String, modifier: Modifier = Modifier) {
+internal fun TagChip(texto: String, modifier: Modifier = Modifier) {
     Surface(
         modifier = modifier,
         shape = RoundedCornerShape(8.dp),

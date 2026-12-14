@@ -1,14 +1,12 @@
 package com.desarrollodroide.nextcloudapps.common.utils
 
 /**
- * Borra las cookies y el almacenamiento del WebView usado por el Login Flow v2 de Nextcloud.
+ * Clears the cookies and storage of the WebView used by Nextcloud's Login Flow v2.
  *
- * COMMON-16: el logout limpiaba Room, los ETag y la sesión, pero NO el WebView. La cookie de
- * sesión de Nextcloud seguía en el dispositivo, así que al volver a "Añadir cuenta" la página de
- * login aparecía **ya autenticada como el usuario anterior** y bastaba con pulsar "Conceder acceso"
- * para reentrar en su cuenta sin escribir credenciales. Especialmente feo en un dispositivo
- * compartido, y también molesto para el caso legítimo de cambiar de cuenta.
- *
- * Un grep de `removeAllCookies` en el repo daba cero resultados antes de esto.
+ * Logout used to clear Room, the ETags and the session, but not the WebView. The Nextcloud
+ * session cookie stayed on the device, so when the user came back to "Add account" the login page
+ * was **already authenticated as the previous user** and tapping "Grant access" was enough to get
+ * into their account without typing credentials. Especially bad on a shared device, and also
+ * annoying for the legitimate case of switching accounts.
  */
 expect suspend fun clearWebViewSession()

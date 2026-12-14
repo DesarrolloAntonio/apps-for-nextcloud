@@ -12,15 +12,13 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * `BM-ACT` — el menú ⋮ de un marcador y el diálogo al que lleva.
+ * The ⋮ menu of a bookmark and the dialog it leads to.
  *
- * Estas filas del plan estaban **bloqueadas sin saberlo**: los identificadores de los diálogos se
- * pusieron en la fase 0 pero no eran alcanzables, porque un `Dialog` abre su propia raíz de
- * composición y no heredaba `testTagsAsResourceId`. Con eso arreglado, esto ya se puede probar — y
- * el segundo test es la prueba de que el arreglo sirve en una ruta real de producto, no sólo en el
- * canario.
+ * The dialog test tags used to be unreachable: a `Dialog` opens its own composition root and did not
+ * inherit `testTagsAsResourceId`. With that fixed, the second test shows the fix works on a real
+ * product path, not only in the canary test.
  *
- * Todo por identificador: ni una cadena en inglés, ni una coordenada.
+ * Everything is found by identifier: no English strings and no coordinates.
  */
 @RunWith(AndroidJUnit4::class)
 @LargeTest
@@ -33,8 +31,8 @@ class BookmarkActionsMenuE2ETest : BaseE2ETest() {
 
         val ROW_MENU: java.util.regex.Pattern = java.util.regex.Pattern.compile("bm_row_menu_\\d+")
 
-        /** Lo que ofrece el menú de un marcador **normal** (fuera de la papelera). */
-        val ACTIONS_NORMALES = listOf(
+        /** What the menu of a **normal** bookmark (outside the trash) offers. */
+        val NORMAL_ACTIONS = listOf(
             "bm_action_details",
             "bm_action_open",
             "bm_action_edit",
@@ -44,90 +42,90 @@ class BookmarkActionsMenuE2ETest : BaseE2ETest() {
             "bm_action_delete"
         )
 
-        /** Sólo tienen sentido dentro de la papelera. */
-        val ACTIONS_DE_PAPELERA = listOf("bm_action_restore", "bm_action_delete_forever")
+        /** They only make sense inside the trash. */
+        val TRASH_ACTIONS = listOf("bm_action_restore", "bm_action_delete_forever")
     }
 
-    /** Entra en Bookmarks y abre «All bookmarks», que es donde hay marcadores normales. */
-    private fun abrirTodos() {
+    /** Enters Bookmarks and opens "All bookmarks", where the normal bookmarks are. */
+    private fun openAll() {
         assertNotNull(
-            "No se ve la baldosa de Bookmarks en Home",
+            "The Bookmarks tile is not visible on Home",
             device.wait(Until.findObject(By.res(HOME_TILE_BOOKMARKS)), TIMEOUT)
         )
         device.findObject(By.res(HOME_TILE_BOOKMARKS))?.click()
 
-        // En teléfono se entra por la barra lateral: hay que elegir filtro para ver la lista.
+        // On a phone you enter through the sidebar: a filter has to be picked to see the list.
         assertNotNull(
-            "No se ve el filtro 'All bookmarks'",
+            "The 'All bookmarks' filter is not visible",
             device.wait(Until.findObject(By.res("bm_filter_all")), TIMEOUT)
         )
         device.findObject(By.res("bm_filter_all"))?.click()
     }
 
-    /** Espera a que la lista traiga filas y abre el ⋮ de la primera. */
-    private fun abrirMenuDelPrimero() {
+    /** Waits for the list to bring rows and opens the ⋮ of the first one. */
+    private fun openMenuOfFirst() {
         val deadline = System.currentTimeMillis() + LIST_TIMEOUT
         while (System.currentTimeMillis() < deadline && device.findObjects(By.res(ROW_MENU)).isEmpty()) {
             waitFor(500)
         }
         assertTrue(
-            "La lista no trajo ningún marcador con menú. La cuenta de pruebas tiene 9, así que " +
-                "esto es un fallo de carga, no del test.",
+            "The list brought no bookmark with a menu. The test account has 9, so " +
+                "this is a loading failure, not a test failure.",
             device.findObjects(By.res(ROW_MENU)).isNotEmpty()
         )
-        // Se vuelve a buscar justo antes de pulsar: la lista se recompone al acabar de cargar.
+        // Looked up again right before the click: the list recomposes when loading ends.
         device.findObject(By.res(ROW_MENU))?.click()
     }
 
     @Test
-    fun menuDeMarcador_traeSusAccionesYNoLasDePapelera() {
+    fun bookmarkMenu_hasItsActionsAndNotTheTrashOnes() {
         launchAppAuthenticated()
-        abrirTodos()
-        abrirMenuDelPrimero()
-        takeScreenshot("bm_menu_acciones")
+        openAll()
+        openMenuOfFirst()
+        takeScreenshot("bm_menu_actions")
 
-        val faltan = ACTIONS_NORMALES.filter { device.wait(Until.findObject(By.res(it)), 2_000) == null }
-        assertTrue("Al menú del marcador le faltan estas acciones: $faltan", faltan.isEmpty())
+        val missing = NORMAL_ACTIONS.filter { device.wait(Until.findObject(By.res(it)), 2_000) == null }
+        assertTrue("The bookmark menu is missing these actions: $missing", missing.isEmpty())
 
-        // La pareja negativa: sin esto, un menú que lo enseñara TODO pasaría el test igual.
-        val sobran = ACTIONS_DE_PAPELERA.filter { device.findObjects(By.res(it)).isNotEmpty() }
+        // The negative pair: without it, a menu showing EVERYTHING would pass the test anyway.
+        val extra = TRASH_ACTIONS.filter { device.findObjects(By.res(it)).isNotEmpty() }
         assertTrue(
-            "Fuera de la papelera no deberían ofrecerse $sobran: 'Restore' y 'Delete permanently' " +
-                "sólo tienen sentido sobre algo ya borrado.",
-            sobran.isEmpty()
+            "Outside the trash $extra should not be offered: 'Restore' and 'Delete permanently' " +
+                "only make sense on something already deleted.",
+            extra.isEmpty()
         )
     }
 
     @Test
-    fun editar_abreElDialogoYSusCamposSonAlcanzables() {
+    fun edit_opensTheDialogAndItsFieldsAreReachable() {
         launchAppAuthenticated()
-        abrirTodos()
-        abrirMenuDelPrimero()
+        openAll()
+        openMenuOfFirst()
 
         assertNotNull(
-            "No se ve la acción 'Edit' en el menú",
+            "The 'Edit' action is not visible in the menu",
             device.wait(Until.findObject(By.res("bm_action_edit")), TIMEOUT)
         )
         device.findObject(By.res("bm_action_edit"))?.click()
 
-        val faltan = listOf(
+        val missing = listOf(
             "bm_dlg_edit_bookmark_url",
             "bm_dlg_edit_bookmark_title",
             "bm_dlg_edit_bookmark_cancel"
         ).filter { device.wait(Until.findObject(By.res(it)), 3_000) == null }
-        takeScreenshot("bm_dialogo_editar")
+        takeScreenshot("bm_edit_dialog")
 
         assertTrue(
-            "El diálogo de editar no expone $faltan. Si faltan TODOS y en la captura el diálogo " +
-                "se ve bien, al diálogo le falta `Modifier.exposeTestTags()`.",
-            faltan.isEmpty()
+            "The edit dialog does not expose $missing. If ALL are missing and the dialog looks fine " +
+                "in the screenshot, the dialog lacks `Modifier.exposeTestTags()`.",
+            missing.isEmpty()
         )
 
-        // Cancelar no debe dejar el diálogo abierto: el test siguiente empieza desde la lista.
+        // Cancel must not leave the dialog open: the next test starts from the list.
         device.findObject(By.res("bm_dlg_edit_bookmark_cancel"))?.click()
         waitFor(800)
         assertFalse(
-            "El diálogo sigue abierto tras pulsar Cancel",
+            "The dialog is still open after pressing Cancel",
             device.findObjects(By.res("bm_dlg_edit_bookmark_url")).isNotEmpty()
         )
     }

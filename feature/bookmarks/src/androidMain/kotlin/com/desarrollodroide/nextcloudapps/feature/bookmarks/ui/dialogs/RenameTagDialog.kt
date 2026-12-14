@@ -21,10 +21,10 @@ fun RenameTagDialog(
     var tagError by rememberSaveable { mutableStateOf(false) }
 
     AlertDialog(
-        // Un `Dialog` abre su propia raíz de composición, así que el
-        // `testTagsAsResourceId` de MainActivity no llega: sin esto los testTag de
-        // dentro son invisibles para UiAutomator aunque se vean en pantalla.
-        // `imePadding`: sin esto los botones se van DEBAJO del teclado (`BM-A3`).
+        // A `Dialog` opens its own composition root, so MainActivity's `testTagsAsResourceId`
+        // does not reach it: without this, the test tags inside are invisible to UiAutomator even
+        // though they are on screen.
+        // `imePadding`: without it the buttons go BEHIND the keyboard.
         modifier = Modifier.exposeTestTags().imePadding(),
         onDismissRequest = onDismiss,
         icon = {

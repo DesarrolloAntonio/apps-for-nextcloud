@@ -9,10 +9,10 @@ struct NotesSidebarCategoryRow: View {
     let category: String
     let isSelected: Bool
     let count: Int
-    /// La fila «Uncategorized» usa otro icono para que no parezca una categoría más.
+    /// The "Uncategorized" row uses another icon so it doesn't look like one more category.
     var icon: String = "tag.fill"
-    /// La separa de la fila de arriba dentro del grupo de cristal. Va **antes** de `onSelect`
-    /// porque el init por miembros exige el orden de declaración.
+    /// Separates it from the row above inside the glass group. It goes **before** `onSelect`
+    /// because the memberwise init requires declaration order.
     var showsTopSeparator: Bool = true
     let onSelect: () -> Void
 

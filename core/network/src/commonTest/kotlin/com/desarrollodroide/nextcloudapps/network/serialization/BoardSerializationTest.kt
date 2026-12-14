@@ -208,25 +208,25 @@ class BoardSerializationTest {
         assertEquals(null, label.cardId)
     }
 
-    // ── Propietario que ya no existe ────────────────────────────────────────────────────────────
+    // ── Owner that no longer exists ────────────────────────────────────────────────────────────
 
     /**
-     * Un tablero cuyo `owner` no resuelve a un usuario de verdad —se dio de baja, o alguien lo
-     * traspasó a un uid inventado, que el endpoint de traspaso **no comprueba**— llega con `owner`
-     * como **cadena** en vez de objeto.
+     * A board whose `owner` does not resolve to a real user — the owner was deleted, or someone
+     * transferred it to a made-up uid, which the transfer endpoint **does not check** — arrives
+     * with `owner` as a **string** instead of an object.
      *
-     * Sin el `OwnerDTOSerializer` en `BoardDTO`, ese único tablero reventaba la lista **entera**:
-     * `getBoards` lanzaba `JsonDecodingException`, la app se quedaba con la caché vieja y no volvía
-     * a ver ningún tablero nuevo (medido contra el NAS el 2026-09-03).
+     * Without the `OwnerDTOSerializer` in `BoardDTO`, that single board broke the **whole** list:
+     * `getBoards` threw `JsonDecodingException`, the app kept the old cache and never saw any new
+     * board.
      */
     @Test
-    fun `un tablero con el propietario dado de baja no revienta la lista`() {
+    fun `a board with a deleted owner does not break the list`() {
         val jsonString = """
             [
               {
                 "id": 16,
                 "title": "Welcome to Nextcloud Deck!",
-                "owner": "usuario_que_ya_no_existe",
+                "owner": "user_that_no_longer_exists",
                 "color": "bf678b",
                 "archived": false,
                 "permissions": {"PERMISSION_READ": true, "PERMISSION_EDIT": true},
@@ -234,7 +234,7 @@ class BoardSerializationTest {
               },
               {
                 "id": 17,
-                "title": "El de al lado",
+                "title": "The one next door",
                 "owner": {"primaryKey": "ana", "uid": "ana", "displayname": "Ana", "type": 0},
                 "color": "0082c9",
                 "permissions": {"PERMISSION_READ": true},
@@ -245,21 +245,21 @@ class BoardSerializationTest {
 
         val boards = json.decodeFromString<List<BoardDTO>>(jsonString)
 
-        assertEquals(2, boards.size, "el tablero roto no puede llevarse por delante a los demás")
-        assertEquals("usuario_que_ya_no_existe", boards[0].owner.uid)
+        assertEquals(2, boards.size, "the broken board must not take the others down with it")
+        assertEquals("user_that_no_longer_exists", boards[0].owner.uid)
         assertEquals("ana", boards[1].owner.uid)
         assertTrue(boards[1].permissions.read)
     }
 
     @Test
-    fun `el propietario en forma de objeto se sigue leyendo entero`() {
-        // La pareja del anterior: aceptar la cadena no puede haber roto el camino normal, que es el
-        // que trae el nombre para pintar.
+    fun `an owner in object form is still read in full`() {
+        // The counterpart of the previous one: accepting the string must not have broken the normal
+        // path, which is the one that carries the name to display.
         val jsonString = """
             {
               "id": 1,
               "title": "Normal",
-              "owner": {"primaryKey": "ana", "uid": "ana", "displayname": "Ana Pérez", "type": 0},
+              "owner": {"primaryKey": "ana", "uid": "ana", "displayname": "Ana Smith", "type": 0},
               "color": "0082c9",
               "permissions": {"PERMISSION_READ": true},
               "lastModified": 1
@@ -269,7 +269,7 @@ class BoardSerializationTest {
         val board = json.decodeFromString<BoardDTO>(jsonString)
 
         assertEquals("ana", board.owner.uid)
-        assertEquals("Ana Pérez", board.owner.displayname)
+        assertEquals("Ana Smith", board.owner.displayname)
         assertEquals(0, board.owner.type)
     }
 }

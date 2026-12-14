@@ -51,10 +51,10 @@ import com.desarrollodroide.nextcloudapps.model.deck.Owner
 import com.mikepenz.markdown.m3.Markdown
 import kotlin.math.abs
 
-/** Qué atributo tiene el editor abierto; `null`, ninguno. */
+/** Which attribute has its editor open; `null`, none. */
 private enum class CardAttribute { Labels, Assignees, DueDate, StartDate, Color }
 
-/** El nombre del color de la paleta de Deck, para no enseñar un hex al usuario. */
+/** The name of the Deck palette colour, so the user is not shown a hex. */
 private fun cardColorName(hex: String): String = when (hex.uppercase()) {
     "31CC7C" -> "Green"
     "317CCC" -> "Blue"
@@ -70,18 +70,18 @@ private fun cardColorName(hex: String): String = when (hex.uppercase()) {
 }
 
 /**
- * Los asignados como valor de una fila: los avatares solapados y los nombres detrás, como el
- * lienzo. Quitar a alguien se hace en el diálogo, así que aquí las fichas no llevan la X.
+ * The assignees as a row value: overlapping avatars with the names after them. Removing someone
+ * is done in the dialog, so the chips here have no X.
  */
 @Composable
 private fun AssigneesValue(assignedUsers: List<AssignedUser>) {
     val names = assignedUsers.map { it.participant.displayname ?: it.participant.uid }
 
     Row(verticalAlignment = Alignment.CenterVertically) {
-        // El solape va en el espaciado y no en un `offset` por avatar: antes el texto compensaba el
-        // desplazamiento con un padding de `10 - 8·(n-1)` dp, que con TRES asignados es -6 y Compose
-        // lanza «Padding must be non-negative» — la app se cerraba al abrir la tarjeta, y como el
-        // destino se restaura, al relanzarla también (autopass 2026-10-07).
+        // The overlap is in the spacing and not in a per-avatar `offset`: the text used to compensate
+        // the shift with a padding of `10 - 8·(n-1)` dp, which with THREE assignees is -6 and Compose
+        // throws "Padding must be non-negative" (the app crashed on opening the card, and since the
+        // destination is restored, on relaunch too).
         Row(horizontalArrangement = Arrangement.spacedBy((-8).dp)) {
             assignedUsers.take(3).forEachIndexed { index, assigned ->
                 val name = names[index]
@@ -119,18 +119,17 @@ private fun AssigneesValue(assignedUsers: List<AssignedUser>) {
 @Composable
 fun DetailsTabContent(
     /**
-     * Lo que va ENCIMA del contenido de la pestaña —cabecera, acción principal y las propias
-     * pestañas— pintado DENTRO del scroll de ésta.
+     * What goes ABOVE the tab content (header, main action and the tabs themselves), drawn INSIDE
+     * this tab's scroll.
      *
-     * No es un capricho de estructura: si la cabecera vive fuera, se queda clavada y sólo se
-     * desplaza el trozo de abajo, que en un móvil es una ventanita. Metiéndola aquí, la página
-     * se desplaza entera y la cabecera se va hacia arriba, como en el lienzo. Cada pestaña tiene
-     * su propio scroll, así que cada una tiene que pintarla.
+     * This is deliberate: if the header lives outside, it stays pinned and only the part below
+     * scrolls, which on a phone is a small window. Drawn in here, the whole page scrolls and the
+     * header moves up with it. Each tab has its own scroll, so each one has to draw it.
      */
     header: @Composable () -> Unit = {},
     /**
-     * El scroll de la pestaña, desde fuera: así cada pestaña conserva su posición al cambiar a otra
-     * y volver (antes se creaba aquí y volvía arriba del todo; autopass 2026-10-07).
+     * The tab's scroll state, hoisted: each tab keeps its position when you switch to another
+     * and back.
      */
     scrollState: androidx.compose.foundation.ScrollState = rememberScrollState(),
     card: Card,
@@ -160,25 +159,24 @@ fun DetailsTabContent(
     ) {
         header()
 
-        // El contenido de la pestaña sí va con margen; la cabecera NO, que va a sangre
-        // —el color de la cabecera llega a los bordes de la pantalla, como en el lienzo—.
+        // The tab content has margins; the header does NOT, it goes edge to edge (its colour reaches
+        // the screen borders).
         Column(modifier = Modifier.padding(16.dp)) {
-            // TODOS los atributos en UN panel, como el lienzo. Eran cuatro tarjetas —etiquetas,
-            // asignados, fechas, color—, cada una con su cabecera en negrita, sus 16dp de relleno
-            // y otros 16 de separación con la siguiente: media pantalla para decir que la tarjeta
-            // no tiene ni fecha ni color. Y el color enseñaba SIEMPRE sus once círculos.
+            // ALL the attributes in ONE panel. They used to be four cards (labels, assignees, dates,
+            // colour), each with a bold header, 16dp of padding and another 16 of spacing to the next:
+            // half a screen to say the card has no date or colour. And the colour ALWAYS showed its
+            // eleven circles.
             //
-            // Además, **lo que está vacío no ocupa una fila**: baja al montón de chips del final.
-            // Una tarjeta recién creada tenía cuatro filas seguidas diciendo «Nobody», «No due
-            // date», «No start date» y «None» —cuatro iconos, cuatro títulos y ni un dato—; ahora
-            // es una línea de chips con los que ponérselos.
+            // Also, **what is empty does not take a row**: it goes down to the pile of chips at the end.
+            // A new card used to have four rows saying "Nobody", "No due date", "No start date" and
+            // "None" (four icons, four titles and no data); now it is a line of chips to set them.
             val due = card.duedate?.takeIf { it.isNotBlank() }
             val start = card.startdate?.takeIf { it.isNotBlank() }
             val colorHex = card.color?.takeIf { it.isNotBlank() }
             val editable = !isArchived
 
-            // Las etiquetas se ven en la cabecera, así que aquí NO llevan fila: sólo el chip que
-            // abre su diálogo. Repetirlas en el panel era enseñar dos veces lo mismo.
+            // The labels are shown in the header, so they get NO row here: only the chip that opens
+            // their dialog. Repeating them in the panel showed the same thing twice.
             val chips = buildList<Pair<String, CardAttribute>> {
                 if (editable) add("Add labels" to CardAttribute.Labels)
                 if (editable && assignedUsers.isEmpty()) add("Add assignee" to CardAttribute.Assignees)
@@ -256,8 +254,8 @@ fun DetailsTabContent(
                     }
 
                     if (chips.isNotEmpty()) {
-                        // Con su título: los botones colgando debajo de las filas no decían de qué
-                        // iban. «ADD TO CARD» los presenta como lo que la tarjeta aún NO tiene.
+                        // With its title: the buttons hanging under the rows did not say what they were for.
+                        // "ADD TO CARD" presents them as what the card does NOT have yet.
                         CardAttributeActionsLabel(
                             modifier = Modifier.padding(
                                 start = 14.dp,
@@ -389,24 +387,23 @@ private fun DescriptionSection(
     onDescriptionChange: (String) -> Unit,
     isArchived: Boolean
 ) {
-    // QA-A5-14: con `remember` a secas, girar el móvil se llevaba por delante la descripción a
-    // medio escribir —la Activity se recrea, el manifest no declara `configChanges`— y el guard del
-    // atrás no cubre la rotación: no había aviso ni forma de recuperarla. `rememberSaveable` la
-    // guarda en el `Bundle`, que es lo que sobrevive a la recreación.
+    // With a plain `remember`, rotating the phone wiped a half-written description (the
+    // Activity is recreated, the manifest declares no `configChanges`) and the back guard does
+    // not cover rotation: there was no warning and no way to recover it. `rememberSaveable`
+    // keeps it in the `Bundle`, which survives recreation.
     var isEditing by rememberSaveable { mutableStateOf(false) }
     // Local state for editing - only sync to server when user saves
     var editingDescription by rememberSaveable(description) { mutableStateOf(description) }
 
-    // Avisar antes de tirar la descripción.
+    // Warn before throwing the description away.
     //
-    // Se editaba en un buffer local y tanto la X como el botón atrás lo descartaban en silencio:
-    // escribías medio párrafo, salías sin darte cuenta, y no había ni aviso ni forma de recuperarlo.
-    // Aquí NO se autoguarda como en Notes a propósito: la descripción de una card es un campo con
-    // botón de guardar explícito, y guardar a escondidas sería igual de sorprendente que perderlo.
+    // It is edited in a local buffer, and both the X and the back button used to discard it
+    // silently. It is NOT autosaved as in Notes on purpose: a card description is a field with an
+    // explicit save button, and saving behind the user's back would be as surprising as losing it.
     val hasUnsavedDescription = isEditing && editingDescription != description
     var showDiscardDialog by rememberSaveable { mutableStateOf(false) }
 
-    // El atrás no saca de la pantalla mientras haya texto sin guardar: pregunta primero.
+    // Back does not leave the screen while there is unsaved text: it asks first.
     InterceptBackWhile(enabled = hasUnsavedDescription) { showDiscardDialog = true }
 
     if (showDiscardDialog) {
@@ -429,8 +426,8 @@ private fun DescriptionSection(
         )
     }
 
-    // La cabecera va DENTRO del panel, como en el lienzo. Fuera obligaba a separar el título
-    // del bloque que titula, y sumaba otro hueco a una página que ya iba sobrada de ellos.
+    // The header goes INSIDE the panel. Outside, it separated the title from the block it titles,
+    // and added another gap to a page that already had plenty.
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(28.dp),
@@ -519,8 +516,8 @@ private fun DescriptionSection(
 
                 Spacer(modifier = Modifier.height(8.dp))
 
-                // F8 (QA 2026-11-13): pulsar «Edit» abría el campo sin foco ni teclado: había que
-                // tocarlo otra vez, y lo que se escribía antes de ese toque no iba a ninguna parte.
+                // Tapping "Edit" opened the field without focus or keyboard: you had to tap it again, and
+                // what was typed before that tap went nowhere.
                 val focoDescripcion = remember { FocusRequester() }
                 LaunchedEffect(Unit) { focoDescripcion.requestFocus() }
 
@@ -531,10 +528,8 @@ private fun DescriptionSection(
                     modifier = Modifier
                         .fillMaxWidth()
                         .focusRequester(focoDescripcion)
-                        // Tag y nombre propios: el texto de ayuda del `decorationBox` no llega al
-                        // árbol de accesibilidad, y un test que caía en «el primer EditText»
-                        // escribía la descripción en el TÍTULO (quedaban tarjetas
-                        // «DETAIL_…E2Edesc…» en `card_tests`; autopass 2026-10-07).
+                        // Own tag and name: the hint text of the `decorationBox` does not reach the accessibility
+                        // tree, and a test that fell on "the first EditText" typed the description into the TITLE.
                         .testTag("card_description_input")
                         .semantics { contentDescription = "Description" }
                         .heightIn(min = 150.dp)
@@ -561,14 +556,14 @@ private fun DescriptionSection(
                     }
                 )
             } else {
-                // View mode - rendered Markdown, con las casillas de tarea clicables.
+                // View mode - rendered Markdown, with clickable task checkboxes.
                 if (description.isNotEmpty()) {
                     TaskListMarkdown(
                         content = description,
                         modifier = Modifier.fillMaxWidth(),
-                        // Marcar una casilla guarda al momento: es un gesto de un toque, no una
-                        // edición de texto, así que pedir "guardar" después sería absurdo.
-                        // En archivada se pasa null y quedan como estaban: sólo lectura.
+                        // Ticking a checkbox saves at once: it is a one-tap gesture, not a text edit, so asking
+                        // for "save" afterwards would make no sense.
+                        // On an archived card null is passed and they stay as they were: read-only.
                         onToggleTask = if (isArchived) null else onDescriptionChange
                     )
                 } else {

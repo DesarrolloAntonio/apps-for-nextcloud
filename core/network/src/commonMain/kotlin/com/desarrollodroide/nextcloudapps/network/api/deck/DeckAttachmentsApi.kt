@@ -25,10 +25,9 @@ interface DeckAttachmentsApi {
     /**
      * Upload attachment.
      *
-     * `deck_file` y no `file`: para Deck, `file` significa «apunta a un fichero que ya
-     * existe en Nextcloud» y espera su id en `data`, así que subir bytes con ese tipo
-     * devuelve **400 Bad request** (visto contra el servidor el 2026-08-06). Los bytes
-     * en multipart van siempre como `deck_file`.
+     * `deck_file` and not `file`: for Deck, `file` means "points to a file that already exists
+     * in Nextcloud" and expects its id in `data`, so uploading bytes with that type returns
+     * **400 Bad request**. Multipart bytes always go as `deck_file`.
      */
     suspend fun uploadAttachment(
         boardId: Int,
@@ -40,7 +39,7 @@ interface DeckAttachmentsApi {
     ): AttachmentDTO
     
     /**
-     * Update attachment. Mismo motivo que en [uploadAttachment] para `deck_file`.
+     * Update attachment. Same reason as in [uploadAttachment] for `deck_file`.
      */
     suspend fun updateAttachment(
         boardId: Int,

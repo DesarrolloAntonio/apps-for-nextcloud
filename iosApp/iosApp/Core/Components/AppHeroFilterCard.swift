@@ -35,8 +35,8 @@ struct AppHeroFilterCard: View {
     var showChevron: Bool = false
     let action: () -> Void
 
-    /// Radio de la familia Mist: el grande para la tarjeta suelta del iPhone, uno menor cuando va
-    /// apilada en la barra lateral y compite con sus vecinas.
+    /// Radius of the Mist family: the large one for the standalone iPhone card, a smaller one when it
+    /// is stacked in the sidebar and competes with its neighbours.
     private var radius: CGFloat { showChevron ? MistScheme.cardRadius : MistScheme.smallRadius }
 
     var body: some View {
@@ -77,8 +77,8 @@ struct AppHeroFilterCard: View {
             .padding(showChevron ? 18 : 14)
             .background { MistHeroSurface(tint: tint, radius: radius) }
             .overlay {
-                // La marca de «éste es el filtro activo». En Mist el filo ya es blanco a media
-                // opacidad, así que la selección sube a blanco entero en vez de engordar el trazo.
+                // The "this is the active filter" mark. In Mist the edge is already half-opacity white, so the
+                // selection goes up to full white instead of thickening the stroke.
                 RoundedRectangle(cornerRadius: radius, style: .continuous)
                     .strokeBorder(isSelected ? Color.white.opacity(0.9) : .clear, lineWidth: 2)
             }

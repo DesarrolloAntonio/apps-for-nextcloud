@@ -15,36 +15,37 @@ import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 
 /*
- * El contrato con la extensión de compartir de iOS (`iosApp/ShareExtension`).
+ * The contract with the iOS share extension (`iosApp/ShareExtension`).
  *
- * La extensión NO enlaza el framework de Kotlin (memoria de las extensiones y arranque), ni abre
- * Room, ni lee el llavero: sólo habla con la app por dos ficheros JSON en el contenedor del App
- * Group.
+ * The extension does NOT link the Kotlin framework (extension memory limits and startup), does
+ * not open Room and does not read the keychain: it only talks to the app through two JSON files in
+ * the App Group container.
  *
- * 1. `share-destinations.json` — lo escribe la app ([ExportShareDestinationsUseCase]): tableros con
- *    sus listas y tarjetas, categorías y notas, y carpetas de Bookmarks, para que la hoja enseñe
- *    los mismos destinos que la app sin red.
- * 2. `share-queue.json` — lo escribe la extensión: lo que el usuario ha guardado. La app lo pasa a
- *    Room al volver a primer plano ([ImportSharedItemsUseCase]) y la cola offline de siempre lo sube.
+ * 1. `share-destinations.json`: written by the app ([ExportShareDestinationsUseCase]): boards with
+ *    their lists and cards, categories and notes, and Bookmarks folders, so the sheet shows the
+ *    same destinations as the app, offline.
+ * 2. `share-queue.json`: written by the extension, with what the user saved. The app moves it into
+ *    Room when it returns to the foreground ([ImportSharedItemsUseCase]) and the usual offline
+ *    queue uploads it.
  *
- * Los nombres de los campos son los de `ShareStore.swift`: si se cambia uno, se cambian los dos.
+ * The field names are those of `ShareStore.swift`: if one is changed, change both.
  */
 
-/** Un tablero de Deck donde se pueden añadir tarjetas, con sus listas. */
+/** A Deck board where cards can be added, with its lists. */
 data class ShareBoard(val id: Int, val title: String, val color: String?, val stacks: List<ShareStack>)
 
 data class ShareStack(val id: Int, val title: String, val cards: List<ShareRef>)
 
-/** Una tarjeta o una nota: lo justo para elegirla en la hoja. */
+/** A card or a note: just enough to pick it in the sheet. */
 data class ShareRef(val id: Int, val title: String)
 
 data class ShareNoteRef(val id: Int, val title: String, val category: String)
 
 data class ShareFolder(val id: Int, val title: String, val depth: Int)
 
-/** Lo que la app deja a la extensión: los destinos de la cuenta con sesión abierta. */
+/** What the app leaves for the extension: the destinations of the signed-in account. */
 data class ShareDestinations(
-    /** Identifica la cuenta: lo que se guarde con otra cuenta no se importa. */
+    /** Identifies the account: whatever is saved under another account is not imported. */
     val account: String,
     val boards: List<ShareBoard>,
     val categories: List<String>,
@@ -107,10 +108,10 @@ enum class ShareQueueTarget(val key: String) {
 }
 
 /**
- * Una cosa guardada desde la extensión. Según [target] y [append] se usan unos campos u otros:
- * - Deck nueva: [boardId], [stackId], [title], [text] (descripción).
- * - Deck «Add to card»: [boardId], [stackId], [cardId], [text].
- * - Notes nueva: [category], [title], [text]. «Add to note»: [noteId], [text].
+ * Something saved from the extension. Depending on [target] and [append], different fields are used:
+ * - New Deck card: [boardId], [stackId], [title], [text] (description).
+ * - Deck "Add to card": [boardId], [stackId], [cardId], [text].
+ * - New note: [category], [title], [text]. "Add to note": [noteId], [text].
  * - Bookmarks: [url], [title], [folderId].
  */
 data class ShareQueueItem(
@@ -132,8 +133,8 @@ data class ShareQueueItem(
 private val lenientJson = Json { ignoreUnknownKeys = true; isLenient = true }
 
 /**
- * La cola de la extensión. Lo que no se entienda (un campo que falta, un destino desconocido) se
- * salta en vez de tirar la cola entera: un elemento roto no puede dejar los demás sin importar.
+ * The extension's queue. Whatever is not understood (a missing field, an unknown destination) is
+ * skipped instead of dropping the whole queue: one broken item cannot leave the rest unimported.
  */
 fun parseShareQueue(json: String): List<ShareQueueItem> {
     val root = runCatching { lenientJson.parseToJsonElement(json) }.getOrNull() ?: return emptyList()
@@ -166,7 +167,7 @@ fun parseShareQueue(json: String): List<ShareQueueItem> {
     }
 }
 
-/** [existing] con [addition] al final y una línea en blanco entre medias (igual que en Android). */
+/** [existing] with [addition] at the end and a blank line in between (same as on Android). */
 fun appendShared(existing: String?, addition: String): String {
     val base = existing.orEmpty().trimEnd()
     val extra = addition.trim()

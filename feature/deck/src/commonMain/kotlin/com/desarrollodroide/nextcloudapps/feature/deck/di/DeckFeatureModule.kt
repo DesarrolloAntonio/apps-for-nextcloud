@@ -36,8 +36,8 @@ val deckFeatureModule = module {
         )
     }
 
-    // `viewModel`, no `factory`: con `factory` cada rotación creaba otra instancia y volvía a
-    // recorrer TODOS los tableros en el `init` (ROT-02). Ver LoginModule para el mismo caso.
+    // `viewModel`, not `factory`: with `factory` every rotation created another instance and walked
+    // ALL the boards again in `init`.
     viewModel {
         UpcomingCardsViewModel(
             getUpcomingCardsUseCase = get(),

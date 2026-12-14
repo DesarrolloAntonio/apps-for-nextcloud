@@ -1,6 +1,6 @@
 package com.desarrollodroide.nextcloudapps.feature.deck.viewmodel
 
-import com.desarrollodroide.nextcloudapps.feature.deck.utils.cardTitleLimpio
+import com.desarrollodroide.nextcloudapps.feature.deck.utils.cleanCardTitle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import co.touchlab.kermit.Logger
@@ -34,16 +34,16 @@ data class UpcomingCardsUiState(
     val isLoading: Boolean = true,
     val expandedSections: Set<DateUtils.UpcomingCategory> = DateUtils.UpcomingCategory.entries.toSet(),
     /**
-     * Aviso para el usuario, o null (QA-A5-05).
+     * Message for the user, or null.
      *
-     * Todo lo que se hacía desde el ⋮ de *Upcoming* —marcar hecha, asignarse, archivar— fallaba
-     * **en silencio**: el error sólo iba al log, así que la tarjeta se quedaba igual sin ninguna
-     * explicación.
+     * Everything done from the ⋮ of *Upcoming* (mark done, assign to me, archive) used to fail
+     * **silently**: the error only went to the log, so the card stayed the same with no
+     * explanation.
      */
     val actionError: String? = null,
     /**
-     * F19 (QA 2026-11-13): Upcoming trae los tableros de uno en uno y la lista crecía (4 → 32
-     * tarjetas) sin ninguna señal de que aún faltaban. Mientras dure, una barra de progreso.
+     * Upcoming fetches the boards one by one and the list used to grow (4 → 32 cards) with no
+     * sign that more were coming. While it lasts, a progress bar is shown.
      */
     val isFetchingBoards: Boolean = false
 )
@@ -53,22 +53,22 @@ class UpcomingCardsViewModel(
     private val sessionUseCase: SessionUseCase,
     private val manageCardsUseCase: ManageCardsUseCase,
     private val observeBoardsUseCase: ObserveBoardsUseCase,
-    /** Dónde se recuerda qué secciones están plegadas. Null = sólo en memoria (tests antiguos). */
+    /** Where the collapsed sections are remembered. Null = in memory only (old tests). */
     private val settingsRepository: com.desarrollodroide.nextcloudapps.domain.repository.nextcloud.SettingsRepository? = null
 ) : ViewModel() {
 
     private val logger = Logger.withTag("UpcomingCardsViewModel")
 
-    // Autopass 2026-10-07: el plegado se recuerda (salir y volver, matar el proceso).
+    // The collapsed state is remembered (leaving and coming back, process death).
     private val _expandedSections = MutableStateFlow(
-        settingsRepository?.getCollapsedUpcomingSections().orEmpty().let { plegadas ->
-            DateUtils.UpcomingCategory.entries.filter { it.name !in plegadas }.toSet()
+        settingsRepository?.getCollapsedUpcomingSections().orEmpty().let { collapsed ->
+            DateUtils.UpcomingCategory.entries.filter { it.name !in collapsed }.toSet()
         }
     )
     private val _isLoading = MutableStateFlow(true)
-    /** F19: se están trayendo los tableros uno a uno; la lista va creciendo mientras tanto. */
+    /** The boards are being fetched one by one; the list keeps growing meanwhile. */
     private val _isFetchingBoards = MutableStateFlow(false)
-    /** QA-A5-05: aviso de la última acción del ⋮ que falló. */
+    /** Message for the last ⋮ action that failed. */
     private val _actionError = MutableStateFlow<String?>(null)
 
     private val upcomingCardsFlow = getUpcomingCardsUseCase.observeUpcomingCards()
@@ -97,8 +97,8 @@ class UpcomingCardsViewModel(
             next7DaysCards = grouped[DateUtils.UpcomingCategory.NEXT_7_DAYS] ?: emptyList(),
             laterCards = grouped[DateUtils.UpcomingCategory.LATER] ?: emptyList(),
             noDueDateCards = grouped[DateUtils.UpcomingCategory.NO_DUE_DATE] ?: emptyList(),
-            // Sólo se dice «cargando» mientras no haya nada que pintar: si Room ya tiene
-            // tarjetas de una visita anterior, se enseñan y la descarga va por detrás.
+            // Only say "loading" while there is nothing to show: if Room already has cards from
+            // a previous visit, they are shown and the download runs in the background.
             isLoading = isLoading && cards.isEmpty(),
             expandedSections = expandedSections,
             actionError = actionError,
@@ -115,30 +115,29 @@ class UpcomingCardsViewModel(
     }
 
     /**
-     * `DECK-UPCOMING-01` — trae las tarjetas de **todos** los tableros al abrir la pantalla.
+     * Fetches the cards of **all** boards when the screen opens.
      *
-     * Sin esto, *Upcoming cards* salía **vacío en una instalación nueva**: la lista sólo observa
-     * Room (`observeVisibleCards`), y las tarjetas sólo entraban en Room al abrir cada tablero
-     * uno por uno. O sea que la pantalla no enseñaba «lo que tienes pendiente» sino «lo que ya te
-     * habías descargado», y encima lo decía con el estado vacío —«No upcoming cards»—, que afirma
-     * lo contrario. Con la cuenta de pruebas la web enseñaba 3 tarjetas vencidas y la app, ninguna.
+     * Without this, *Upcoming cards* came up **empty on a fresh install**: the list only observes
+     * Room (`observeVisibleCards`), and cards only entered Room when each board was opened one by
+     * one. So the screen showed "what you have already downloaded" instead of "what is pending",
+     * and it did so with the empty state ("No upcoming cards"), which claims the opposite.
      *
-     * No hay endpoint de «todas mis tarjetas» en la API de Deck, así que hay que recorrer los
-     * tableros. Se usa `getStacksForBoard` y **no** `LoadBoardUseCase`: aquél sólo descarga, y éste
-     * además marca el tablero como disponible sin conexión — apuntar los 7 tableros a sincronización
-     * offline porque el usuario abrió una lista sería un efecto secundario que no ha pedido.
+     * The Deck API has no "all my cards" endpoint, so the boards have to be walked. It uses
+     * `getStacksForBoard` and **not** `LoadBoardUseCase`: the former only downloads, while the
+     * latter also marks the board as available offline, and enrolling every board in offline sync
+     * because the user opened a list would be a side effect they did not ask for.
      *
-     * Es de red y en serie a posta: son N peticiones, y no hace falta lanzarlas a la vez contra un
-     * Nextcloud doméstico, que suele ir justo de recursos.
-     * La lista no espera a que termine: lo que ya esté en Room se pinta desde el primer momento y
-     * el resto va apareciendo.
+     * It is network work and deliberately sequential: it is N requests, and there is no need to
+     * fire them all at once against a self-hosted Nextcloud, which is often short on resources.
+     * The list does not wait for it to finish: what is already in Room is shown right away and
+     * the rest appears as it arrives.
      */
     private var loadEveryBoardJob: kotlinx.coroutines.Job? = null
 
     /**
-     * F11 (QA 2026-11-13): en iOS el ViewModel es uno para toda la vida de la app, así que esto sólo
-     * corría al arrancar: una tarjeta borrada en otro dispositivo seguía en Upcoming hasta abrir su
-     * tablero. iOS lo llama al abrir la pantalla y al tirar para refrescar; Android, al tirar.
+     * On iOS there is one ViewModel for the whole life of the app, so this used to run only at
+     * startup: a card deleted on another device stayed in Upcoming until its board was opened.
+     * iOS calls it when the screen opens and on pull-to-refresh; Android, on pull-to-refresh.
      */
     fun refresh() {
         if (loadEveryBoardJob?.isActive == true) return
@@ -160,14 +159,14 @@ class UpcomingCardsViewModel(
         run {
             val boards = runCatching { observeBoardsUseCase.observeAvailableBoards().first() }
                 .getOrElse { e ->
-                    logger.e(e) { "No se pudieron leer los tableros para Upcoming" }
+                    logger.e(e) { "Could not read the boards for Upcoming" }
                     _isLoading.value = false
                     return@run
                 }
-            logger.d { "Upcoming: trayendo tarjetas de ${boards.size} tableros" }
+            logger.d { "Upcoming: fetching cards from ${boards.size} boards" }
             for (board in boards) {
                 observeBoardsUseCase.getStacksForBoard(board.id)
-                    .onFailure { e -> logger.w { "Upcoming: falló el tablero ${board.id}: ${e.message}" } }
+                    .onFailure { e -> logger.w { "Upcoming: board ${board.id} failed: ${e.message}" } }
             }
             _isLoading.value = false
         }
@@ -190,46 +189,43 @@ class UpcomingCardsViewModel(
         return getUpcomingCardsUseCase.getBoardIdForStack(stackId)
     }
 
-    // ===================== Acciones del menú de tarjeta (ABS-05c) =====================
+    // ===================== Card menu actions =====================
     //
-    // La web tiene menú ⋮ en *Upcoming cards* con las MISMAS acciones que en un tablero
-    // (comprobado en `/index.php/apps/deck/upcoming` el 2026-08-14: cambiar color, detalles,
-    // editar título, asignarme, marcar hecha, mover/copiar, archivar, borrar). La app pintaba ahí
-    // un ⋮ que no abría nada (`ABS-05`).
+    // The web has a ⋮ menu in *Upcoming cards* with the SAME actions as in a board (change
+    // color, details, edit title, assign to me, mark done, move/copy, archive, delete).
     //
-    // Lo que faltaba para cablearlo era el **tablero**: todas las operaciones de `ManageCardsUseCase`
-    // piden `boardId` + `stackId`, y una `Card` sólo lleva `stackId`. Se resuelve con
-    // `getBoardIdForStack`, que ya existía.
+    // Wiring it up needs the **board**: every `ManageCardsUseCase` operation takes `boardId` +
+    // `stackId`, and a `Card` only carries `stackId`. It is resolved with `getBoardIdForStack`.
 
     /**
-     * Ejecuta una acción sobre una tarjeta resolviendo antes su tablero.
+     * Runs an action on a card, resolving its board first.
      *
-     * Todas las acciones comparten el mismo preámbulo —sesión + `boardId`—, y ninguna refresca a
-     * mano: la lista sale de `observeVisibleCards()`, o sea de Room, así que la escritura la
-     * reemite sola. Refrescar aquí duplicaría la petición.
+     * All the actions share the same preamble (session + `boardId`), and none of them refreshes
+     * by hand: the list comes from `observeVisibleCards()`, i.e. from Room, so the write
+     * re-emits it on its own. Refreshing here would duplicate the request.
      */
     private fun onCard(card: Card, what: String, action: suspend (account: NextcloudAccount, boardId: Int) -> Result<*>) {
         viewModelScope.launch {
             val account = sessionUseCase.getCurrentSession() ?: run {
-                logger.w { "$what: sin sesión, se ignora" }
+                logger.w { "$what: no session, ignored" }
                 _actionError.value = "$what: you're not signed in"
                 return@launch
             }
             val boardId = runCatching { getUpcomingCardsUseCase.getBoardIdForStack(card.stackId) }
                 .getOrElse { e ->
-                    logger.e(e) { "$what: no se pudo resolver el tablero de la pila ${card.stackId}" }
+                    logger.e(e) { "$what: could not resolve the board of stack ${card.stackId}" }
                     _actionError.value = "$what: couldn't find the card's board"
                     return@launch
                 }
             action(account, boardId)
                 .onFailure { e ->
-                    logger.e(e) { "$what falló para la tarjeta ${card.id}" }
+                    logger.e(e) { "$what failed for card ${card.id}" }
                     _actionError.value = "$what failed: ${e.message ?: "unknown error"}"
                 }
         }
     }
 
-    /** El aviso ya se ha enseñado. */
+    /** The message has already been shown. */
     fun clearActionError() {
         _actionError.value = null
     }
@@ -240,7 +236,7 @@ class UpcomingCardsViewModel(
             boardId = boardId,
             stackId = card.stackId,
             cardId = card.id,
-            // `done` es una marca de tiempo, no un booleano: vacío = no hecha.
+            // `done` is a timestamp, not a boolean: empty = not done.
             isDone = !card.done.isNullOrEmpty()
         )
     }
@@ -263,7 +259,7 @@ class UpcomingCardsViewModel(
             boardId = boardId,
             stackId = card.stackId,
             cardId = card.id,
-            title = Patch.Set(cardTitleLimpio(newTitle)) // F5: un título es una línea
+            title = Patch.Set(cleanCardTitle(newTitle)) // a title is a single line
         )
     }
 
@@ -288,20 +284,20 @@ class UpcomingCardsViewModel(
             manageCardsUseCase.copyCardToBoard(account, card, targetBoardId, targetStackId)
         }
 
-    /** Tableros donde se puede mover/copiar. */
+    /** Boards where a card can be moved/copied. */
     fun getAvailableBoards(): Flow<List<Board>> = observeBoardsUseCase.observeAvailableBoards()
 
     /**
-     * Listas del tablero elegido en el diálogo de mover/copiar.
+     * Lists of the board chosen in the move/copy dialog.
      *
-     * Igual que en `BoardContentViewModel` (COMMON-13): si fallan, devolver una lista vacía sin más
-     * hace que el tablero parezca que no tiene columnas. Aquí se registra al menos el fallo.
+     * As in `BoardContentViewModel`: if they fail, silently returning an empty list makes the
+     * board look like it has no columns. Here the failure is at least reported.
      */
     suspend fun getStacksForBoard(boardId: Int): List<Stack> =
         observeBoardsUseCase.getStacksForBoard(boardId)
             .onFailure { e ->
-                logger.e(e) { "No se pudieron leer las listas del tablero $boardId" }
-                // F33 (QA 2026-11-13): sólo iba al log; el diálogo enseñaba un tablero sin listas.
+                logger.e(e) { "Could not read the lists of board $boardId" }
+                // Also show it to the user: otherwise the dialog would show a board without lists.
                 _actionError.value = "Couldn't load that board's lists: ${e.message ?: "network error"}"
             }
             .getOrDefault(emptyList())

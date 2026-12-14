@@ -14,12 +14,12 @@ import com.desarrollodroide.nextcloudapps.model.deck.Patch
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 
-/** La clave de cuenta que comparten la app y la extensión de iOS. */
+/** The account key shared by the app and the iOS extension. */
 fun NextcloudAccount.shareKey(): String = "$username@${serverUrl.trimEnd('/')}"
 
 /**
- * Los destinos de la hoja de compartir de iOS, sacados de la caché (sin red): ver
- * `ShareExtensionContract.kt`. `null` sin sesión — la extensión dice entonces «Open the app».
+ * The destinations of the iOS share sheet, taken from the cache (offline): see
+ * `ShareExtensionContract.kt`. `null` without a session; the extension then says "Open the app".
  */
 class ExportShareDestinationsUseCase(
     private val authRepository: AuthRepository,
@@ -30,8 +30,8 @@ class ExportShareDestinationsUseCase(
     suspend operator fun invoke(): ShareDestinations? {
         val account = authRepository.getCurrentSession() ?: return null
 
-        // Sólo los tableros donde se puede escribir: en uno de sólo lectura el servidor rechaza
-        // la tarjeta (mismo filtro que la hoja de Android).
+        // Only boards that can be written to: in a read-only one the server rejects
+        // the card (same filter as the Android sheet).
         val boards = observeBoards.observeAvailableBoards().first()
             .filter { it.deletedAt == 0 && (it.permissions.edit || it.owner.uid == account.username) }
             .map { board ->
@@ -66,7 +66,7 @@ class ExportShareDestinationsUseCase(
         )
     }
 
-    /** Las carpetas propias en árbol aplanado (las compartidas pueden no dejar escribir). */
+    /** Own folders as a flattened tree (shared ones may not allow writing). */
     private fun flattenOwnFolders(folders: List<Folder>, username: String, depth: Int = 0): List<ShareFolder> =
         folders.flatMap { folder ->
             if (folder.userId != null && folder.userId != username) {
@@ -79,13 +79,13 @@ class ExportShareDestinationsUseCase(
 }
 
 /**
- * Pasa a Room lo que se guardó desde la extensión de compartir de iOS. Va por los mismos casos de
- * uso que la app: sin red, cada cosa queda pendiente en su cola y la sube
- * `SyncAllPendingChangesUseCase`, que se lanza justo después.
+ * Moves into Room what was saved from the iOS share extension. It goes through the same use cases
+ * as the app: offline, each item stays pending in its queue and `SyncAllPendingChangesUseCase`,
+ * which is launched right afterwards, uploads it.
  *
- * Devuelve los ids de los elementos que ya no tienen que seguir en la cola: los guardados y los que
- * no se pueden guardar nunca (otra cuenta, datos que no valen). Lo que falla por otra cosa se queda
- * para la próxima vez.
+ * Returns the ids of the items that no longer have to stay in the queue: the saved ones and those
+ * that can never be saved (another account, invalid data). Whatever fails for another reason stays
+ * for next time.
  */
 class ImportSharedItemsUseCase(
     private val authRepository: AuthRepository,
@@ -115,7 +115,7 @@ class ImportSharedItemsUseCase(
                 Result.failure(e)
             }
             result.onSuccess { done += item.id }.onFailure { e ->
-                // Una validación que falla hoy fallará siempre: no se queda dando vueltas.
+                // A validation that fails today will always fail: it does not keep going around in circles.
                 if (e is IllegalArgumentException || e is NoSuchElementException) {
                     logger.w(e) { "Shared item ${item.id} can't be saved: dropped" }
                     done += item.id
@@ -177,8 +177,8 @@ class ImportSharedItemsUseCase(
             ).map { }
         }
         val noteId = item.noteId ?: return Result.failure(IllegalArgumentException("No note"))
-        // El texto del servidor si hay red (en la caché puede faltar lo último de la web); si no,
-        // el de la caché.
+        // The server text if there is a network (the cache may lack the latest from the web); if not,
+        // the cached one.
         val note = (if (noteId > 0) getNotes.getNote(account, noteId).getOrNull() else null)
             ?: getNotes.observeNotes(account).first().firstOrNull { it.id == noteId }
             ?: return Result.failure(NoSuchElementException("Note $noteId is gone"))

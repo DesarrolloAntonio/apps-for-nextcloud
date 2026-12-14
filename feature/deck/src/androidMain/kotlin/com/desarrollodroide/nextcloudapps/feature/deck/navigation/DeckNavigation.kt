@@ -31,8 +31,8 @@ fun NavGraphBuilder.deckNavGraph(
 
             DeckBoardsScreen(
                 viewModel = viewModel,
-                // Android abre el tablero por su cuenta (DeckAdaptiveScreen); este callback
-                // no se llega a invocar en ninguna plataforma. Ver la nota de abajo.
+                // Android opens the board by itself (DeckAdaptiveScreen); this callback is never invoked
+                // on any platform. See the note below.
                 onBoardClick = { },
                 onBackClick = {
                     navigator.navigateUp()
@@ -49,12 +49,11 @@ fun NavGraphBuilder.deckNavGraph(
             )
         }
         
-        // La ruta `boardDetail` vivía aquí, con `BoardWorkspaceScreen`. Borrada el 2026-08-10:
-        // era **inalcanzable**. Compilaba y estaba enganchada al grafo, pero el único camino para
-        // llegar era `onBoardClick` de `DeckBoardsScreen`… y el `actual` de Android
-        // (`DeckBoardsScreen.android.kt`) se lo come sin usarlo — el tablero lo abre
-        // `DeckAdaptiveScreen` con su propio navigator. El de iOS es un stub vacío. Con ella se van
-        // `navigateToBoardDetail`, `createBoardDetailRoute` y la constante `boardDetail`.
+        // The `boardDetail` route used to live here, with `BoardWorkspaceScreen`. It was removed because it
+        // was unreachable: it compiled and was wired into the graph, but the only way in was `onBoardClick`
+        // of `DeckBoardsScreen`, and the Android `actual` (`DeckBoardsScreen.android.kt`) ignores it. The
+        // board is opened by `DeckAdaptiveScreen` with its own navigator. The iOS one is an empty stub.
+        // `navigateToBoardDetail`, `createBoardDetailRoute` and the `boardDetail` constant went with it.
 
         composable(
             route = NavigationRoutes.Deck.boardDetails,

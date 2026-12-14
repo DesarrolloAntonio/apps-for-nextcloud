@@ -43,15 +43,15 @@ fun BookmarkGridCard(
     Card(
         modifier = modifier
             .fillMaxWidth()
-            // Mismo tag que la fila de lista: asi un test de "abrir el marcador N" vale en lista
-            // Y en rejilla sin duplicarse.
+            // Same tag as the list row: so a test for "open bookmark N" works in the list AND in
+            // the grid without duplicating.
             .testTag("bm_row_${bookmark.id}")
             .combinedClickable(
                 onClick = onClick,
                 onLongClick = onLongClick
             ),
-        // 28dp como la tarjeta de la lista: cambiar de rejilla a lista no puede cambiar la
-        // forma del mismo marcador.
+        // 28dp like the list card: switching from grid to list must not change the shape of
+        // the same bookmark.
         shape = RoundedCornerShape(28.dp),
         colors = CardDefaults.cardColors(
             containerColor = if (isSelected)
@@ -133,8 +133,8 @@ fun BookmarkGridCard(
                 }
             }
 
-            // Middle section with title and domain. Sin `weight`: un hijo con peso nunca pasa de su
-            // parte, y era justo lo que aplastaba el dominio. Lo centra el `SpaceBetween` de fuera.
+            // Middle section with title and domain. No `weight`: a child with weight never goes past
+            // its share, which is exactly what squashed the domain. The outer `SpaceBetween` centres it.
             Column {
                 Text(
                     text = bookmark.title.ifEmpty { getDomainFromUrl(bookmark.url) },
@@ -237,14 +237,15 @@ fun BookmarkGridCard(
 }
 
 /**
- * Cuadrada como mínimo, más alta si el contenido no cabe.
+ * At least square, taller if the content does not fit.
  *
- * Antes la tarjeta era `aspectRatio(1f)` a secas: con la letra del sistema grande (130 % en el
- * Pixel 6a, 2026-11-07) el título de dos líneas se comía el sitio y el dominio quedaba en un «.».
- * Con la letra normal todo cabe en el cuadrado y no cambia nada; con la grande la tarjeta crece.
+ * The card used to be a plain `aspectRatio(1f)`: with a large system font (130% on a Pixel 6a)
+ * the two-line title took all the room and the domain was left as a ".".
+ * With the normal font everything fits in the square and nothing changes; with a large one the
+ * card grows.
  *
- * Un `layout` y no `heightIn(min = …)` porque el mínimo es el ancho, que sólo se sabe al medir. Y
- * no intrínsecos: el favicon es un `SubcomposeAsyncImage`, que no los admite.
+ * A `layout` and not `heightIn(min = …)` because the minimum is the width, which is only known when
+ * measuring. And not intrinsics: the favicon is a `SubcomposeAsyncImage`, which does not support them.
  */
 private fun Modifier.squareOrTaller(): Modifier = layout { measurable, constraints ->
     if (!constraints.hasBoundedWidth) {

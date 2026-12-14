@@ -211,7 +211,7 @@ class DeckSyncManagerErrorTest {
     }
 }
 
-// Fake API que puede simular errores
+// Fake API that can simulate errors
 class ErrorDeckApi : DeckApi {
     val serverBoards = mutableListOf<BoardDTO>()
     val createdBoards = mutableListOf<BoardDTO>()

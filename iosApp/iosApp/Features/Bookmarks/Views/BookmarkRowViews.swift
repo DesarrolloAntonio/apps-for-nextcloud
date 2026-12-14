@@ -13,9 +13,9 @@ struct BookmarkGridCard: View {
     /// Optional callback when user wants to view bookmark detail.
     /// If nil, tapping the card opens the URL directly (legacy behavior).
     var onShowDetail: (() -> Void)? = nil
-    /// Abre la URL en el navegador. Paridad con Android, que sí tenía «Open in browser».
+    /// Opens the URL in the browser. Parity with Android, which has "Open in browser".
     var onOpenInBrowser: (() -> Void)? = nil
-    /// Abre el selector de carpeta destino. Paridad con Android («Move to folder»).
+    /// Opens the destination folder picker. Parity with Android ("Move to folder").
     var onMoveToFolder: (() -> Void)? = nil
     /// When true, the menu replaces Edit/Share with Restore + permanent delete copy.
     var trashMode: Bool = false
@@ -23,8 +23,8 @@ struct BookmarkGridCard: View {
     var onRestore: (() -> Void)? = nil
 
     var body: some View {
-        // `bm_row_{id}` — el mismo identificador que el `testTag` de Compose, para que un
-        // caso del plan de test se escriba una vez y valga en las dos plataformas.
+        // `bm_row_{id}` is the same identifier as Compose's `testTag`, so a test case
+        // is written once and works on both platforms.
         content
             .accessibilityIdentifier("bm_row_\(bookmark.id)")
     }
@@ -102,8 +102,8 @@ struct BookmarkGridCard: View {
             }
             .padding(15)
             .frame(maxWidth: .infinity, alignment: .leading)
-            // La rejilla SÍ necesita tarjeta —sin ella no se sabe dónde acaba cada una—, y en Mist
-            // esa tarjeta es la de cristal, la misma que las baldosas de la Home.
+            // The grid DOES need a card (without it you cannot tell where each one ends), and in Mist
+            // that card is the glass one, the same as the Home tiles.
             .mistCard(radius: 24)
         }
         .buttonStyle(.plain)
@@ -195,7 +195,7 @@ struct BookmarkGridCard: View {
         } label: {
             Image(systemName: "ellipsis")
                 .foregroundStyle(.secondary)
-                // 44pt touch target (24 was hard to hit by finger — reported 2026-07-16).
+                // 44pt touch target (24 was hard to hit by finger).
                 .frame(width: 44, height: 44)
                 .contentShape(Rectangle())
         }
@@ -213,35 +213,35 @@ struct BookmarkListRow: View {
     /// Optional callback when user wants to view bookmark detail.
     /// If nil, tapping the row opens the URL directly (legacy behavior).
     var onShowDetail: (() -> Void)? = nil
-    /// Abre la URL en el navegador. Paridad con Android, que sí tenía «Open in browser».
+    /// Opens the URL in the browser. Parity with Android, which has "Open in browser".
     var onOpenInBrowser: (() -> Void)? = nil
-    /// Abre el selector de carpeta destino. Paridad con Android («Move to folder»).
+    /// Opens the destination folder picker. Parity with Android ("Move to folder").
     var onMoveToFolder: (() -> Void)? = nil
     /// When true, the menu replaces Edit/Share with Restore + permanent delete copy.
     var trashMode: Bool = false
     /// Required when `trashMode == true`. Restores the bookmark from trash.
     var onRestore: (() -> Void)? = nil
 
-    /// El color de acento que el usuario elige en Ajustes.
+    /// The accent colour the user picks in Settings.
     ///
-    /// Se probó un color derivado del dominio —el mismo sitio, siempre el mismo tono— y se descartó:
-    /// es un color que NADIE ha elegido, y el día que un marcador tenga color propio, como ya lo
-    /// tienen los tableros de Deck, los dos pelearían. Cuando exista ese campo se añade aquí
-    /// delante; hasta entonces, un solo acento para todos.
+    /// A colour derived from the domain (the same site always getting the same tone) was tried and
+    /// dropped: it is a colour NOBODY chose, and the day a bookmark has its own colour, as Deck
+    /// boards already do, the two would fight. When that field exists it goes here first;
+    /// until then, a single accent for all.
     @EnvironmentObject private var themeManager: ThemeManager
     private var tint: Color { themeManager.accentColor }
 
-    /// La separa de la fila de arriba. La hairline va ARRIBA para que la primera fila del grupo
-    /// no deje una línea pegada al borde redondeado de la tarjeta.
+    /// Separates it from the row above. The hairline goes on TOP so that the first row of the group
+    /// does not leave a line stuck to the card's rounded edge.
     var showsTopSeparator: Bool = true
-    /// F22 (QA 2026-11-13): aún no ha subido; como las notas, lo dice con una etiqueta.
+    /// Not uploaded yet; like notes, it says so with a label.
     var isPending: Bool = false
 
     @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
-        // `bm_row_{id}` — el mismo identificador que el `testTag` de Compose, para que un
-        // caso del plan de test se escriba una vez y valga en las dos plataformas.
+        // `bm_row_{id}` is the same identifier as Compose's `testTag`, so a test case
+        // is written once and works on both platforms.
         content
             .accessibilityIdentifier("bm_row_\(bookmark.id)")
     }
@@ -279,16 +279,15 @@ struct BookmarkListRow: View {
                     }
                     .padding(.top, 3)
 
-                    // QA 2026-08-12: la fila de la lista se dejaba **la descripción y las
-                    // etiquetas**, que la tarjeta equivalente de Android (`BookmarkCard.kt`) sí
-                    // pinta — y las etiquetas las pinta hasta la tarjeta de rejilla de aquí al
-                    // lado, así que ni siquiera era coherente consigo misma. Sin esto, en la lista
-                    // no hay forma de ver de qué va un marcador ni cómo está clasificado.
+                    // The list row dropped **the description and the tags**, which the equivalent Android
+                    // card (`BookmarkCard.kt`) does draw, and even the grid card next to it draws the tags,
+                    // so it was not even consistent with itself. Without this, the list gives no way
+                    // to see what a bookmark is about or how it is classified.
                     if !bookmark.descriptionText.isEmpty {
                         Text(bookmark.descriptionText)
                             .font(.system(size: 13))
                             .foregroundStyle(s.secondary)
-                            .lineLimit(2)          // dos líneas, como Android
+                            .lineLimit(2)          // two lines, like Android
                             .multilineTextAlignment(.leading)
                             .fixedSize(horizontal: false, vertical: true)
                             .padding(.top, 6)
@@ -417,8 +416,8 @@ struct BookmarkListRow: View {
             .padding(.leading, 18)
             .padding(.trailing, 4)
             .frame(maxWidth: .infinity, alignment: .leading)
-            // Ya no lleva tarjeta propia: en Mist las filas van dentro de UN grupo de cristal
-            // (`MistGroup`) separadas por hairlines, no como tarjetas sueltas con aire entre ellas.
+            // No longer has a card of its own: in Mist the rows go inside ONE glass group
+            // (`MistGroup`) separated by hairlines, not as loose cards with space between them.
             .contentShape(Rectangle())
             .overlay(alignment: .top) {
                 if showsTopSeparator {

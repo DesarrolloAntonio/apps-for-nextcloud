@@ -5,19 +5,19 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
- * AND-15. Lo importante de estos tests no es el aviso: es que **NO** salte en las direcciones de
- * casa. Un falso positivo aquí asusta a quien lo está haciendo bien.
+ * What matters in these tests is not the warning itself: it is that it does **NOT** fire on home
+ * addresses. A false positive here scares someone who is doing it right.
  */
 class InsecureServerWarningTest {
 
     @Test
-    fun `no avisa con https`() {
+    fun `does not warn with https`() {
         assertFalse(isInsecurePublicServer("https://cloud.example.com"))
         assertFalse(isInsecurePublicServer("https://192.168.1.50:8085"))
     }
 
     @Test
-    fun `no avisa en direcciones de red local`() {
+    fun `does not warn on local network addresses`() {
         listOf(
             "http://192.168.1.50:8085",
             "http://10.0.0.5",
@@ -27,32 +27,32 @@ class InsecureServerWarningTest {
             "http://localhost:8080",
             "http://169.254.1.1",
             "http://nas.local",
-            "http://servidor.home.arpa",
-            "http://nas",                      // una sola etiqueta: solo resuelve en tu red
-            "http://100.101.102.103",          // rango de Tailscale
-            "http://nube.example.ts.net"      // nombre de Tailscale
-        ).forEach { assertFalse(isInsecurePublicServer(it), "no debería avisar en $it") }
+            "http://server.home.arpa",
+            "http://nas",                      // a single label: it only resolves on your network
+            "http://100.101.102.103",          // Tailscale range
+            "http://cloud.example.ts.net"      // Tailscale name
+        ).forEach { assertFalse(isInsecurePublicServer(it), "should not warn on $it") }
     }
 
     @Test
-    fun `avisa con http hacia internet`() {
+    fun `warns with http to the internet`() {
         listOf(
             "http://cloud.example.com",
             "http://cloud.example.com:8080",
-            "http://nube.midominio.es/nextcloud",
+            "http://cloud.mydomain.com/nextcloud",
             "http://8.8.8.8",
-            "http://172.32.0.1"   // justo fuera de 172.16-31
-        ).forEach { assertTrue(isInsecurePublicServer(it), "debería avisar en $it") }
+            "http://172.32.0.1"   // just outside 172.16-31
+        ).forEach { assertTrue(isInsecurePublicServer(it), "should warn on $it") }
     }
 
     @Test
-    fun `no se traga el usuario en la URL ni los espacios`() {
+    fun `does not choke on a user in the URL or on spaces`() {
         assertTrue(isInsecurePublicServer("  http://user@cloud.example.com  "))
         assertFalse(isInsecurePublicServer("http://user@192.168.1.50"))
     }
 
     @Test
-    fun `una URL vacía o a medio escribir no avisa`() {
+    fun `an empty or half-typed URL does not warn`() {
         assertFalse(isInsecurePublicServer(""))
         assertFalse(isInsecurePublicServer("http://"))
         assertFalse(isInsecurePublicServer("cloud.example.com"))

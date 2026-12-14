@@ -76,10 +76,8 @@ import androidx.compose.ui.tooling.preview.Preview
 import org.koin.compose.viewmodel.koinViewModel
 
 
-// QA-A1-04: el login era la única pantalla que no siguió el rediseño — azul de Nextcloud fijo
-// mientras el resto de la app es terracota (y cambia con la paleta que elija el usuario). El
-// degradado se calcula ahora del tema, oscureciendo el color primario, así vale en claro y en
-// oscuro y con las nueve paletas.
+// The gradient is computed from the theme by darkening the primary color, so it works in light and
+// dark and with all nine palettes (a fixed Nextcloud blue would clash with the rest of the app).
 @Composable
 private fun loginBackgroundBrush(): Brush {
     val base = MaterialTheme.colorScheme.primary
@@ -271,8 +269,8 @@ internal fun LoginScreen(
         )
     }
 
-    // Lector de QR. Va en un Dialog a pantalla completa y no en una hoja: la cámara necesita todo
-    // el alto, y con una hoja modal el usuario puede arrastrarla a medias y dejar media imagen.
+    // QR reader. It goes in a full-screen Dialog and not in a sheet: the camera needs the full
+    // height, and with a modal sheet the user can drag it halfway and leave half an image.
     if (showQrScanner) {
         Dialog(
             onDismissRequest = { showQrScanner = false },
@@ -280,9 +278,9 @@ internal fun LoginScreen(
         ) {
             QrLoginScanner(
                 onScanned = { scanned ->
-                    // Se cierra ANTES de procesar: si el enlace es bueno el login arranca ya, y si
-                    // es malo el mensaje tiene que verse en la pantalla de login, no detrás de la
-                    // cámara.
+                    // Closed BEFORE processing: if the link is good the login starts right away, and
+                    // if it is bad the message has to show on the login screen, not behind the
+                    // camera.
                     showQrScanner = false
                     onScannedLogin(scanned)
                 },
@@ -296,10 +294,10 @@ internal fun LoginScreen(
         ModalBottomSheet(
             onDismissRequest = onDismissWebView,
             sheetState = webViewSheetState,
-            // QA17-01-07: con los gestos de la hoja activos, el WebView no recibía los arrastres
-            // verticales: la página del login casi no se desplazaba (en horizontal «Log in» quedaba
-            // fuera) y arrastrar hacia abajo CERRABA la hoja y cancelaba el login. Se cierra con ✕
-            // o con Atrás, que siguen funcionando.
+            // With the sheet gestures enabled, the WebView did not receive vertical drags: the login
+            // page barely scrolled (in landscape "Log in" ended up off screen) and dragging down
+            // CLOSED the sheet and cancelled the login. It is closed with ✕ or Back, which still
+            // work.
             sheetGesturesEnabled = false,
             containerColor = MaterialTheme.colorScheme.surface,
             contentColor = MaterialTheme.colorScheme.onSurface,
@@ -437,7 +435,7 @@ private fun LoginCard(
     // through while Checking races the validator; letting them tap through on
     // an Invalid that retrying can't fix (not a Nextcloud, bad address) just
     // re-surfaces the same error. A retryable one (no network, timeout, 5xx)
-    // stays tappable: Connect validates again (QA-A1-02).
+    // stays tappable: Connect validates again.
     val inlineValidation = loginFormState.serverValidation
     val canConnect = loginFormState.serverUrl.isNotBlank() &&
             inlineValidation !is ServerValidationUiState.Checking &&
@@ -495,10 +493,9 @@ private fun LoginCard(
                 )
             )
 
-            // AND-15: aviso, no error. El servidor va por http:// y hacia una dirección de
-            // internet, así que la contraseña viaja legible. No bloquea el login: un servidor
-            // casero sin certificado es decisión del usuario. En direcciones de red local esto
-            // no aparece.
+            // A warning, not an error. The server uses http:// and an internet address, so the
+            // password travels in the clear. It does not block the login: a home server without a
+            // certificate is the user's decision. On local network addresses this does not show.
             if (loginFormState.insecureConnectionWarning) {
                 Row(
                     modifier = Modifier
@@ -534,9 +531,8 @@ private fun LoginCard(
                 colors = ButtonDefaults.buttonColors(
                     containerColor = MaterialTheme.colorScheme.primary,
                     contentColor = MaterialTheme.colorScheme.onPrimary,
-                    // F28 (QA 2026-11-13): un gris fijo al 30 % sobre el fondo oscuro parecía un botón
-                    // activo. Los valores de Material para «deshabilitado» se leen como tal en los
-                    // dos temas.
+                    // A fixed 30 % grey on the dark background looked like an active button. Material's
+                    // "disabled" values read as disabled in both themes.
                     disabledContainerColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f),
                     disabledContentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
                 ),
@@ -551,7 +547,7 @@ private fun LoginCard(
                         strokeWidth = 2.dp
                     )
                 } else {
-                    // F28: sin color propio, para que deshabilitado se vea apagado (contentColor del botón).
+                    // No color of its own, so the disabled state looks dimmed (the button's contentColor).
                     Text(
                         text = "Connect",
                         fontWeight = FontWeight.SemiBold
@@ -605,8 +601,8 @@ private fun LoginCard(
                 Text(text = "Login with Credentials")
             }
 
-            // Login por QR. Sólo donde hay lector: en iOS esta pantalla no se usa (el login es
-            // SwiftUI nativo) y el botón llevaría a una pantalla vacía.
+            // QR login. Only where there is a reader: on iOS this screen is not used (login is native
+            // SwiftUI) and the button would lead to an empty screen.
             if (isQrLoginScannerAvailable()) {
                 OutlinedButton(
                     onClick = onScanQr,
@@ -816,9 +812,8 @@ private fun CredentialsBottomSheet(
                 colors = ButtonDefaults.buttonColors(
                     containerColor = MaterialTheme.colorScheme.primary,
                     contentColor = MaterialTheme.colorScheme.onPrimary,
-                    // F28 (QA 2026-11-13): un gris fijo al 30 % sobre el fondo oscuro parecía un botón
-                    // activo. Los valores de Material para «deshabilitado» se leen como tal en los
-                    // dos temas.
+                    // A fixed 30 % grey on the dark background looked like an active button. Material's
+                    // "disabled" values read as disabled in both themes.
                     disabledContainerColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f),
                     disabledContentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
                 ),
@@ -833,7 +828,7 @@ private fun CredentialsBottomSheet(
                         strokeWidth = 2.dp
                     )
                 } else {
-                    // F28: sin color propio, para que deshabilitado se vea apagado (contentColor del botón).
+                    // No color of its own, so the disabled state looks dimmed (the button's contentColor).
                     Text(
                         text = "Sign In",
                         fontWeight = FontWeight.SemiBold
@@ -864,9 +859,9 @@ private fun StyledTextField(
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     keyboardActions: KeyboardActions = KeyboardActions.Default,
     /**
-     * Qué es este campo para el gestor de contraseñas del sistema. Sin esto Android no ofrece ni
-     * guardar ni rellenar — que es lo que pasaba: la app no guarda la contraseña **a propósito**
-     * (`COMMON-17`) pero tampoco dejaba que se ocupara quien debe. iOS ya lo hacía con sus
+     * What this field is for the system password manager. Without it Android offers neither to
+     * save nor to fill — the app does not store the password **on purpose** but was also not
+     * letting the one that should handle it do so. iOS already does it with its
      * `textContentType`.
      */
     contentType: ContentType? = null,
@@ -957,8 +952,8 @@ private fun StyledTextField(
                 errorBorderColor = MaterialTheme.colorScheme.error,
                 focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f),
                 unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f),
-                // El de Material (onSurfaceVariant entero) casi no se distingue del texto escrito: el
-                // ejemplo del servidor parecía un valor ya rellenado (prueba interna, 2026-11-11).
+                // Material's default (full onSurfaceVariant) is barely distinguishable from typed
+                // text: the server example looked like an already filled-in value.
                 focusedPlaceholderColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
                 unfocusedPlaceholderColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
             )
@@ -1036,15 +1031,14 @@ private fun FooterSection() {
             )
         }
 
-        // `ABS-04`: estos dos botones eran `onClick = { /* TODO */ }` — se pintaban y no hacían
-        // nada. Ahora cada uno sólo existe si hay URL que abrir (ver `AppLinks`); mientras no la
-        // haya, no se pinta. El separador «·» sólo tiene sentido si están los dos.
+        // Each button only exists if there is a URL to open (see `AppLinks`); without one it is not
+        // drawn. The "·" separator only makes sense if both are there.
         if (AppLinks.hasPrivacyPolicy || AppLinks.hasHelp) {
             val uriHandler = LocalUriHandler.current
             Row(
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
-                // F28 (QA 2026-11-13): sin centrar en vertical, el «·» (un Text suelto) quedaba arriba
-                // respecto a los dos TextButton, que son más altos.
+                // Without vertical centering, the "·" (a bare Text) sits higher than the two
+                // TextButtons, which are taller.
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 if (AppLinks.hasPrivacyPolicy) {

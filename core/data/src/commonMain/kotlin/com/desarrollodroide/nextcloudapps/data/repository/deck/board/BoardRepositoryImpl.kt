@@ -74,9 +74,9 @@ class BoardRepositoryImpl(
 
     private fun getBoardsEtag(): String? = settings.getStringOrNull(KEY_BOARDS_ETAG)
 
-    /** El ETag de la última descarga de la lista, pendiente de que esa descarga llegue a Room. */
-    private var etagPorGuardar: String? = null
-    private var hayEtagPorGuardar = false
+    /** The ETag of the last download of the list, pending until that download reaches Room. */
+    private var etagToSave: String? = null
+    private var hasEtagToSave = false
 
     private fun saveBoardsEtag(etag: String?) {
         if (etag.isNullOrBlank()) {
@@ -111,12 +111,12 @@ class BoardRepositoryImpl(
                 details = true,
                 ifNoneMatch = getBoardsEtag()
             )
-            // El ETag NO se guarda aquí: sólo cuando `mergeAndSaveBoards` ha metido esto en Room.
-            // Guardado antes, un sync cancelado entre medias (girar la pantalla, salir) dejaba el
-            // ETag nuevo con los datos viejos, y cada refresco siguiente daba 304 «using cached
-            // data» para siempre (autopass 2026-10-07, medido con un tablero renombrado en la web).
-            etagPorGuardar = response.etag
-            hayEtagPorGuardar = true
+            // The ETag is NOT saved here: only once `mergeAndSaveBoards` has put this into Room.
+            // Saved earlier, a sync cancelled in between (rotating the screen, leaving) left the new ETag
+            // with the old data, and every following refresh gave a 304 "using cached data" forever
+            // (seen with a board renamed on the web).
+            etagToSave = response.etag
+            hasEtagToSave = true
             val remoteBoardDomains = response.boards.map { it.toDomain() }
 
             Result.success(remoteBoardDomains)
@@ -146,19 +146,19 @@ class BoardRepositoryImpl(
             
             logger.d { "Boards to delete: $toDelete (merged: $mergedIds, local: $localIds)" }
             
-            // DATA-28: no barrer nunca un tablero que aún tiene trabajo del usuario sin subir.
+            // Never sweep a board that still has user work not uploaded.
             //
-            // «No está en la respuesta del servidor» no significa «lo han borrado» cuando el
-            // tablero todavía no ha llegado allí: uno creado sin cobertura tiene id negativo y
-            // obviamente no aparece, y uno con `PENDING_UPDATE` puede faltar por un fetch parcial o
-            // un permiso. Borrarlo se llevaba por cascade sus stacks y sus cards offline — el
-            // trabajo de una sesión entera sin red. El barrido solo debe tocar filas SYNCED con id
-            // del servidor; lo pendiente ya lo resuelve el drenaje.
+            // "It is not in the server response" does not mean "it was deleted" when the board has not
+            // reached there yet: one created offline has a negative id and obviously does not appear, and
+            // one with `PENDING_UPDATE` can be missing because of a partial fetch or a permission. Deleting
+            // it took its offline stacks and cards with it by cascade — the work of a whole session without
+            // network. The sweep must only touch SYNCED rows with a server id; what is pending is resolved
+            // by the drain.
             val localById = localBoards.associateBy { it.id }
             toDelete.forEach { boardId ->
                 val local = localById[boardId]
                 if (boardId < 0 || (local != null && local.syncStatus != SyncStatus.SYNCED)) {
-                    logger.d { "Board $boardId no está en el servidor pero tiene cambios pendientes: NO se borra" }
+                    logger.d { "Board $boardId is not on the server but has pending changes: NOT deleting it" }
                     return@forEach
                 }
                 logger.d { "Deleting board $boardId (not in server response)" }
@@ -172,17 +172,16 @@ class BoardRepositoryImpl(
             mergedBoards.forEach { boardEntity ->
                 val serverBoard = serverBoardsById[boardEntity.id]
 
-                // O5-P0-2, defensa en profundidad: AUSENCIA DE DATOS ≠ DATOS VACÍOS.
+                // Defense in depth: ABSENCE OF DATA ≠ EMPTY DATA.
                 //
-                // Si este tablero no viene en el snapshot del servidor, no sabemos nada de sus
-                // stacks, labels ni ACL — y antes eso se traducía en `emptyList()`, que aguas abajo
-                // significa "el servidor los ha borrado": saveBoardWithDetails borra ACL y labels
-                // incondicionalmente (:89, :95) y el barrido de huérfanos se llevaba todos los
-                // stacks, con sus cards por cascade. Un tablero que simplemente no venía en la
-                // respuesta quedaba vaciado.
+                // If this board is not in the server snapshot, we know nothing about its stacks, labels or
+                // ACL — and that used to become `emptyList()`, which downstream means "the server deleted
+                // them": saveBoardWithDetails deletes ACL and labels unconditionally and the orphan sweep took
+                // all the stacks, with their cards by cascade. A board that simply was not in the response
+                // ended up emptied.
                 //
-                // Sin información del servidor, lo único correcto es guardar el tablero y NO tocar
-                // sus relaciones.
+                // With no information from the server, the only correct thing is to save the board and NOT touch
+                // its relations.
                 if (serverBoard == null) {
                     logger.d { "Board ${boardEntity.id} not in server snapshot: saving it without touching its stacks/labels/ACL" }
                     upsertBoard(boardEntity)
@@ -228,9 +227,9 @@ class BoardRepositoryImpl(
                 }
             }
             
-            if (hayEtagPorGuardar) saveBoardsEtag(etagPorGuardar)
-            etagPorGuardar = null
-            hayEtagPorGuardar = false
+            if (hasEtagToSave) saveBoardsEtag(etagToSave)
+            etagToSave = null
+            hasEtagToSave = false
             Result.success(Unit)
         } catch (e: Exception) {
             logger.e("Failed to merge and save boards", e)
@@ -569,12 +568,12 @@ class BoardRepositoryImpl(
             upsertBoard(fixedBoard.toEntity().copy(syncStatus = SyncStatus.SYNCED))
             Result.success(fixedBoard)
         } catch (e: Exception) {
-            // QA-A5-07: un 403/401 NO es estar sin red — el servidor lo ha rechazado y reintentarlo
-            // no va a funcionar nunca. Encolarlo dejaba el tablero «Pending» para siempre, con su
-            // insignia y su reintento en cada sync. Es el mismo arreglo que ya tenían las columnas
-            // (ver `isAuthorizationFailure`), que nunca se aplicó a tableros ni a etiquetas.
+            // A 403/401 is NOT being offline — the server rejected it and retrying will never work.
+            // Queueing it left the board "Pending" forever, with its badge and a retry on every sync. Same
+            // fix the columns already had (see `isAuthorizationFailure`), which was never applied to boards
+            // or labels.
             if (e.isAuthorizationFailure()) {
-                logger.w(e) { "El servidor rechaza el cambio en el tablero $boardId" }
+                logger.w(e) { "The server rejects the change to board $boardId" }
                 return Result.failure(e)
             }
             val existingBoard = boardDao.getBoardById(boardId)
@@ -621,10 +620,10 @@ class BoardRepositoryImpl(
             boardDao.deleteBoardById(boardId)
             Result.success(Unit)
         } catch (e: Exception) {
-            // QA-A5-07: igual que arriba. Un borrado rechazado por permisos encolado es un
-            // tablero que desaparece de la pantalla y nunca se borra en el servidor.
+            // Same as above. A delete rejected for permissions and queued is a board that disappears
+            // from the screen and is never deleted on the server.
             if (e.isAuthorizationFailure()) {
-                logger.w(e) { "El servidor rechaza borrar el tablero $boardId" }
+                logger.w(e) { "The server rejects deleting board $boardId" }
                 return Result.failure(e)
             }
             if (existingBoard != null) {
@@ -724,18 +723,17 @@ class BoardRepositoryImpl(
     override suspend fun replacePendingBoard(oldId: Int, newBoard: Board) {
         val syncedBoard = newBoard.toEntity().copy(syncStatus = SyncStatus.SYNCED)
 
-        // DATA-10: si el servidor devuelve el MISMO id, no hay nada que reemplazar. Sin este
-        // guard se seguía adelante y el `deleteBoardById(oldId)` de abajo borraba el tablero
-        // recién re-apuntado, llevándose por CASCADE todas sus listas y tarjetas.
+        // If the server returns the SAME id, there is nothing to replace. Without this guard it went on
+        // and the `deleteBoardById(oldId)` below deleted the board just re-pointed, taking all its
+        // lists and cards with it by CASCADE.
         if (oldId == newBoard.id) {
             upsertBoard(syncedBoard)
             return
         }
 
-        // DATA-11: el tablero nuevo va PRIMERO. Antes se re-apuntaban los stacks a un boardId que
-        // todavía no existía en la tabla de boards: violación de FK, y con ella el riesgo de que
-        // el re-apuntado no llegue a aplicarse y los stacks se queden colgando del board viejo,
-        // que es justo el que se borra a continuación.
+        // The new board goes FIRST. Before, the stacks were re-pointed to a boardId that did not yet
+        // exist in the boards table: an FK violation, and with it the risk that the re-pointing is not
+        // applied and the stacks stay hanging from the old board, which is exactly the one deleted next.
         upsertBoard(syncedBoard)
 
         // Update child stacks to use new board ID BEFORE deleting old board
@@ -816,7 +814,7 @@ class BoardRepositoryImpl(
         }.onSuccess {
             boardDao.clearBoardEtag(boardId)
         }.onFailure { error ->
-            // A2: don't report success when the server rejected the change —
+            // Do not report success when the server rejected the change —
             // propagate the failure like shareBoard does above.
             return@withContext Result.failure(error)
         }
@@ -842,7 +840,7 @@ class BoardRepositoryImpl(
         }.onSuccess {
             boardDao.clearBoardEtag(boardId)
         }.onFailure { error ->
-            // A2: propagate failure instead of silently reporting success.
+            // Propagate the failure instead of silently reporting success.
             return@withContext Result.failure(error)
         }
         Result.success(Unit)
@@ -853,22 +851,22 @@ class BoardRepositoryImpl(
         boardId: Int,
         newOwnerUid: String
     ): Result<Unit> = withContext(Dispatchers.IO) {
-        // A1 (resuelto 2026-09-03): esto hacía un `updateBoard` con el título y el color que YA
-        // tenía, ignoraba `newOwnerUid` y devolvía `success` — la UI decía que había ido bien y no
-        // cambiaba nada. El endpoint de verdad es una ruta web, `PUT /boards/{id}/transferOwner`.
+        // This used to call `updateBoard` with the title and color it ALREADY had, ignored
+        // `newOwnerUid` and returned `success` — the UI said it went fine and nothing changed. The real
+        // endpoint is a web route, `PUT /boards/{id}/transferOwner`.
         //
-        // Sólo lo acepta el propietario actual (401 para el resto), y el servidor **no comprueba
-        // que el destinatario exista**: por eso el uid tiene que salir siempre del ACL del tablero
-        // —que es lo que hace la UI— y nunca de texto escrito a mano.
+        // Only the current owner can use it (401 for everyone else), and the server **does not check
+        // that the recipient exists**: so the uid must always come from the board's ACL —which is what
+        // the UI does— and never from hand-typed text.
         runCatching {
             deckApi.transferBoardOwner(boardId, newOwnerUid)
         }.onFailure { error ->
             return@withContext Result.failure(error)
         }
-        // El traspaso YA está hecho en el servidor y no se puede deshacer. Si el refresco de después
-        // falla (un corte de red entre las dos llamadas) lo que hay es una caché vieja, no un
-        // traspaso fallido: decir «ha fallado» empujaría a reintentarlo y el reintento se llevaría
-        // un 401, porque el tablero ya no es tuyo.
+        // The transfer is ALREADY done on the server and cannot be undone. If the refresh afterwards
+        // fails (a network cut between the two calls) what you have is a stale cache, not a failed
+        // transfer: saying "it failed" would push the user to retry and the retry would get a 401,
+        // because the board is no longer yours.
         runCatching { refreshBoard(account, boardId) }
         Result.success(Unit)
     }
@@ -966,8 +964,8 @@ class BoardRepositoryImpl(
 
             label
         }.recoverCatching { e ->
-            // QA-A5-07: 403/401 = el servidor dice que no. Encolarlo deja una etiqueta pendiente
-            // para siempre, reintentándose en cada sync contra un servidor que nunca va a aceptarla.
+            // A 403/401 = the server says no. Queueing it leaves a label pending forever, retried on every
+            // sync against a server that will never accept it.
             if (e.isAuthorizationFailure()) throw e
             logger.w(e) { "Failed to create label online, creating offline" }
             

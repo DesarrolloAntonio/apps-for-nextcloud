@@ -116,7 +116,7 @@ fun testNewsStatus(
 
 class FakeNewsRepository : NewsRepository {
 
-    /** QA-A13-04 */
+    /** The whole article. */
     override suspend fun getFullItem(account: NextcloudAccount, itemId: Long): NewsItem? = null
 
     // --- Configurable results ---
@@ -343,10 +343,10 @@ class FakeNewsRepository : NewsRepository {
         return markAllItemsReadResult
     }
 
-    /** QA-A4-01: alcance exacto. */
-    val marcadosPorId = mutableListOf<Long>()
+    /** Exact scope. */
+    val markedByIds = mutableListOf<Long>()
     override suspend fun markItemsRead(account: NextcloudAccount, itemIds: List<Long>): Result<Unit> {
-        marcadosPorId += itemIds
+        markedByIds += itemIds
         return Result.success(Unit)
     }
 
@@ -443,7 +443,7 @@ class FakeNewsPreferencesRepository : NewsPreferencesRepository {
         _dimReadArticles.value = enabled
     }
 
-    /** COMMON-31: «ocultar carpetas vacías», que antes no se guardaba. */
+    /** "Hide empty folders", which used to not be stored. */
     private val _hideEmptyFolders = MutableStateFlow(false)
     val setHideEmptyFoldersCalls = mutableListOf<Boolean>()
     override fun getHideEmptyFolders(): StateFlow<Boolean> = _hideEmptyFolders

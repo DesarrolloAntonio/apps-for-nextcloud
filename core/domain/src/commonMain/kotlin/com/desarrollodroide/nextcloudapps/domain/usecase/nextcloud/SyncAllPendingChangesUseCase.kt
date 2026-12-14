@@ -7,7 +7,7 @@ import com.desarrollodroide.nextcloudapps.domain.sync.NotesSyncManagerContract
 import com.desarrollodroide.nextcloudapps.domain.sync.SyncManager
 import kotlinx.coroutines.flow.first
 
-/** Lo que dejó [SyncAllPendingChangesUseCase]: cuántos cambios subió y qué módulos fallaron. */
+/** What [SyncAllPendingChangesUseCase] left behind: how many changes it uploaded and which modules failed. */
 data class PendingSyncOutcome(
     val synced: Int,
     val failedModules: List<String>
@@ -16,17 +16,18 @@ data class PendingSyncOutcome(
 }
 
 /**
- * Sube lo que quede en la cola sin red de **los cuatro módulos**, uno detrás de otro.
+ * Uploads whatever is left in the offline queue of **all four modules**, one after another.
  *
- * Cada módulo ya sabe subir lo suyo, pero sólo lo hacía desde su pantalla: un marcador guardado
- * sin red desde la hoja de compartir se quedaba en el móvil hasta abrir Bookmarks (visto en el
- * Pixel 6a, 2026-09-29). Esto no duplica esa lógica: llama a las mismas subidas que usan las
- * pantallas (los `SyncPending*UseCase` de cada módulo son envoltorios finos de estos mismos
- * gestores). Lo disparan fuera de ellas Android (WorkManager, cuando vuelve la red, aunque la app
- * esté cerrada) e iOS (al volver a primer plano y en segundo plano con `BGTaskScheduler`).
+ * Each module already knows how to upload its own data, but it only did so from its own screen: a
+ * bookmark saved offline from the share sheet stayed on the phone until Bookmarks was opened.
+ * This does not duplicate that logic: it calls the same uploads the screens use (the
+ * `SyncPending*UseCase` of each module are thin wrappers over these same managers). It is
+ * triggered outside the screens by Android (WorkManager, when the network comes back, even if the
+ * app is closed) and iOS (on returning to the foreground and in the background with
+ * `BGTaskScheduler`).
  *
- * Un módulo que falla no para a los demás. Es la pareja de [ObservePendingOfflineChangesUseCase]:
- * un módulo nuevo con cola offline tiene que entrar en los dos.
+ * A module that fails does not stop the others. It is the pair of
+ * [ObservePendingOfflineChangesUseCase]: a new module with an offline queue has to be added to both.
  */
 class SyncAllPendingChangesUseCase(
     private val authRepository: AuthRepository,
@@ -36,7 +37,7 @@ class SyncAllPendingChangesUseCase(
     private val bookmarksSyncManager: BookmarksSyncManagerContract,
     private val newsSyncManager: NewsSyncManagerContract
 ) {
-    /** Cuántos cambios quedan sin subir, sumando los cuatro módulos. 0 sin sesión. */
+    /** How many changes are still not uploaded, adding up the four modules. 0 without a session. */
     suspend fun pendingCount(): Int {
         val account = authRepository.getCurrentSession() ?: return 0
         return observePendingChanges(account).first()

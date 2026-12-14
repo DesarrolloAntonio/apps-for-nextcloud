@@ -41,7 +41,7 @@ interface BookmarkTagDao {
     @Query("DELETE FROM bookmark_tags")
     suspend fun deleteAll()
 
-    // ── Offline-first sync (F3.3) ──
+    // ── Offline-first sync ──
 
     /** All tags with a pending mutation queued for the sync drain (rename or delete). */
     @Query(

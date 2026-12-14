@@ -12,7 +12,7 @@ struct LoginView: View {
     @State private var showManualLogin = false
     @State private var showQrScanner = false
     @FocusState private var focusedField: LoginField?
-    /// El ojo del campo de contraseña, como en Android.
+    /// The eye button on the password field, as on Android.
     @State private var isPasswordVisible = false
 
     enum LoginField {
@@ -22,9 +22,8 @@ struct LoginView: View {
     var body: some View {
         GeometryReader { geometry in
             ZStack {
-                // El wash de Mist. Se van el degradado azul animado y las nubes flotantes: eran
-                // decoración atada al azul y sobre el lavanda no pegan (el lienzo tampoco las
-                // tiene). `FloatingCloudsView` se borró el 2026-09-11; está en el historial de git.
+                // The Mist wash. The animated blue gradient and the floating clouds are gone: they were
+                // tied to the blue and do not fit on the lavender (the design does not have them either).
                 MistBackground()
 
                 // Main content
@@ -65,9 +64,8 @@ struct LoginView: View {
         .fullScreenCover(isPresented: $showQrScanner) {
             QRScannerView(
                 onScanned: { scanned in
-                    // Se cierra ANTES de procesar: si el código es bueno el login arranca ya, y si
-                    // no lo es, el aviso tiene que verse en la pantalla de login y no detrás de la
-                    // cámara.
+                    // Close it BEFORE processing: if the code is good the login starts right away, and
+                    // if not, the warning has to show on the login screen and not behind the camera.
                     showQrScanner = false
                     viewModel.loginWithScannedLink(scanned)
                 },
@@ -87,8 +85,8 @@ struct LoginView: View {
     private var logoSection: some View {
         let s = MistScheme.current(colorScheme)
         return VStack(spacing: 14) {
-            // La marca del lienzo: un cuadrado de 92 con el degradado del hero, no un icono suelto
-            // con halo. Sobre el lavanda el halo blanco no se veía.
+            // The design's mark: a 92 pt square with the hero gradient, not a loose icon with a
+            // halo. On the lavender the white halo was not visible.
             Image(systemName: "cloud.fill")
                 .font(.system(size: 46, weight: .medium))
                 .foregroundStyle(.white)
@@ -108,7 +106,7 @@ struct LoginView: View {
         }
     }
 
-    /// El campo del lienzo: píldora de 52 con `fieldBg` y filo de tarjeta.
+    /// The design's field: a 52 pt pill with `fieldBg` and a card edge.
     private func mistField<Content: View>(
         systemImage: String,
         isFocused: Bool,
@@ -160,13 +158,13 @@ struct LoginView: View {
                 passwordField
 
                 // Remember me toggle
-                // El cambio se empuja a Kotlin EN EL MOMENTO, no al pulsar Connect.
+                // The change is pushed to Kotlin RIGHT AWAY, not when Connect is tapped.
                 //
-                // Antes el Toggle solo escribía en la `@Published` de Swift y el valor se mandaba a
-                // Kotlin al hacer login (`performLogin`). Mientras tanto, el observador del estado
-                // hace un «always sync» desde Kotlin en CADA emisión —y el estado emite al teclear
-                // usuario o contraseña—, así que devolvía el toggle a su sitio: lo desmarcabas,
-                // escribías una letra y volvía a marcarse. Era imposible entrar sin recordar sesión.
+                // The Toggle used to write only to Swift's `@Published` and the value was sent to
+                // Kotlin on login (`performLogin`). Meanwhile, the state observer does an "always sync"
+                // from Kotlin on EVERY emission (and the state emits when typing the username or
+                // password), so it put the toggle back: you unchecked it, typed a letter and it was
+                // checked again. It was impossible to sign in without remembering the session.
                 Toggle(isOn: Binding(
                     get: { viewModel.rememberSession },
                     set: { newValue in
@@ -174,25 +172,24 @@ struct LoginView: View {
                         viewModel.updateRememberSession(remember: newValue)
                     }
                 )) {
-                    // QA 2026-08-13: decía «Remember me» a secas y Antonio lo dio por roto —«el
-                    // pass no lo recuerda»—. No lo está: desde `COMMON-17` la contraseña **no se
-                    // guarda a propósito** (la sesión va con un app-password revocable; la primaria
-                    // abre el correo, los ficheros y los ajustes). Lo que fallaba era la etiqueta.
+                    // The label used to say just "Remember me" and looked broken ("the password is not
+                    // remembered"). It is not: the password is **deliberately not stored** (the session
+                    // uses a revocable app password; the primary password opens mail, files and
+                    // settings). Only the label was wrong.
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Remember username and server")
                             .font(.subheadline)
-                        // Sin prometer de más: el llavero la guarda **si el usuario acepta** cuando
-                        // iOS se lo ofrezca. Los campos ya llevan `textContentType`, que es lo que
-                        // dispara ese ofrecimiento.
+                        // Do not over-promise: the keychain stores it **if the user accepts** when iOS
+                        // offers it. The fields already carry `textContentType`, which is what triggers
+                        // that offer.
                         Text("Your password is never saved here — the iOS keychain can store it")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
-                    // «Cuesta pincharlo» (reportado 2026-09-10): fuera de un `Form`, SwiftUI NO cambia
-                    // un `Toggle` al tocar su texto — sólo responde el interruptor, que es pequeño,
-                    // mientras que el texto es lo grande y lo que invita a tocar. Medido con toques
-                    // de contacto real el 2026-09-11. El gesto va SÓLO en el texto: puesto sobre el
-                    // `Toggle` entero, tocar el interruptor lo cambiaría dos veces y se quedaría igual.
+                    // Outside a `Form`, SwiftUI does NOT toggle a `Toggle` when its text is tapped; only
+                    // the switch responds, which is small, while the text is the big part that invites
+                    // a tap. Measured with real touches. The gesture goes ONLY on the text: put on the
+                    // whole `Toggle`, tapping the switch would change it twice and leave it unchanged.
                     .contentShape(Rectangle())
                     .onTapGesture {
                         let newValue = !viewModel.rememberSession
@@ -201,8 +198,8 @@ struct LoginView: View {
                     }
                 }
                 .tint(accent)
-                // Identificador fijo para el test de UI: buscarlo por el texto visible ataba el
-                // test a la redacción, y al cambiarla en QA-17 habría dejado de encontrarlo.
+                // Fixed identifier for the UI test: finding it by the visible text tied the test to
+                // the wording, and changing the wording would have broken it.
                 .accessibilityIdentifier("rememberSessionToggle")
             }
 
@@ -231,7 +228,7 @@ struct LoginView: View {
                 .overlay { Capsule().strokeBorder(MistScheme.current(colorScheme).cardRim, lineWidth: 0.5) }
             }
 
-            // Login por QR: el de *Ajustes → Seguridad → Crear contraseña de aplicación*.
+            // QR login: the one from *Settings → Security → Create app password*.
             Button {
                 focusedField = nil
                 showQrScanner = true
@@ -260,8 +257,8 @@ struct LoginView: View {
                       isFocused: focusedField == .serverUrl,
                       hasError: viewModel.urlError) {
                 TextField("e.g. cloud.yourdomain.com", text: $viewModel.serverUrl)
-                    // Los UI tests lo buscan por aquí, no por el placeholder: al cambiar el
-                    // ejemplo (2026-11-11) el login de BaseUITest dejó de encontrar el campo.
+                    // The UI tests find it by this, not by the placeholder: changing the example
+                    // text made the BaseUITest login stop finding the field.
                     .accessibilityIdentifier("login_server")
                     .textContentType(.URL)
                     .autocapitalization(.none)
@@ -284,7 +281,7 @@ struct LoginView: View {
                     .foregroundStyle(.red)
             }
 
-            // AND-15: aviso, no error. En direcciones de red local no aparece.
+            // A warning, not an error. It does not appear for local network addresses.
             if viewModel.insecureConnectionWarning {
                 Label(
                     "This connection isn't encrypted. Anyone on the network between you and "
@@ -348,7 +345,7 @@ struct LoginView: View {
 
                     Button {
                         isPasswordVisible.toggle()
-                        // Cambiar de campo le quita el foco: se le devuelve para seguir escribiendo.
+                        // Changing field takes its focus away: give it back so typing can continue.
                         focusedField = .password
                     } label: {
                         Image(systemName: isPasswordVisible ? "eye.slash" : "eye")
@@ -434,10 +431,9 @@ struct LoginView: View {
             .font(.system(size: 13))
             .foregroundStyle(MistScheme.current(colorScheme).secondary)
 
-            // ABS-04: estos dos botones tenían un `// TODO` por cuerpo — se pintaban y no hacían
-            // nada. Ahora cada uno sólo existe si hay URL que abrir, y la fuente de verdad es la
-            // misma que en Compose (`AppLinks`, en core/model), para que las dos plataformas no
-            // se separen. Mientras no haya política publicada, no se pinta nada.
+            // These two buttons only exist when there is a URL to open, and the source of truth is
+            // the same as in Compose (`AppLinks`, in core/model) so that both platforms do not
+            // drift apart. While no policy is published, nothing is drawn.
             if AppLinks.shared.hasPrivacyPolicy || AppLinks.shared.hasHelp {
                 HStack(spacing: 16) {
                     if AppLinks.shared.hasPrivacyPolicy,
@@ -548,9 +544,9 @@ class LoginViewModelWrapper: ObservableObject {
     @Published var password: String = ""
     @Published var rememberSession: Bool = false
     @Published var urlError: Bool = false
-    /// AND-15: el servidor va por `http://` hacia una dirección de internet. Aviso, no error: no
-    /// bloquea el login. Lo decide Kotlin (`isInsecurePublicServer`) para que Android e iOS avisen
-    /// exactamente en los mismos casos.
+    /// The server is reached over `http://` at an internet address. A warning, not an error: it
+    /// does not block the login. Kotlin decides it (`isInsecurePublicServer`) so that Android and
+    /// iOS warn in exactly the same cases.
     @Published var insecureConnectionWarning: Bool = false
     @Published var usernameError: String?
     @Published var passwordError: String?
@@ -755,8 +751,8 @@ class LoginViewModelWrapper: ObservableObject {
         viewModel.performManualLogin()
     }
 
-    /// Empuja el toggle a Kotlin en cuanto el usuario lo cambia. Ver el comentario del Toggle:
-    /// sin esto el «always sync» del observador lo devolvía a su sitio en la siguiente emisión.
+    /// Pushes the toggle to Kotlin as soon as the user changes it. See the Toggle's comment:
+    /// without this, the observer's "always sync" put it back on the next emission.
     func updateRememberSession(remember: Bool) {
         viewModel.updateRememberSession(remember: remember)
     }
@@ -765,9 +761,8 @@ class LoginViewModelWrapper: ObservableObject {
         viewModel.toggleManualLogin()
     }
 
-    /// Entra con lo que haya leído la cámara. El texto es entrada no fiable — cualquiera puede
-    /// imprimir un QR —, así que quien decide si eso es un login es el parser de Kotlin, el mismo
-    /// que usa Android.
+    /// Takes whatever the camera read. The text is untrusted input (anyone can print a QR), so
+    /// whoever decides whether it is a login is the Kotlin parser, the same one Android uses.
     func loginWithScannedLink(_ raw: String) {
         viewModel.loginWithScannedLink(raw: raw)
     }

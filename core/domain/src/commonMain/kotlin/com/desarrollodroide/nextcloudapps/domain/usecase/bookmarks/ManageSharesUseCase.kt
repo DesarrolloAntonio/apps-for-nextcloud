@@ -84,15 +84,15 @@ class ManageSharesUseCase(
     }
     
     /**
-     * Lee el enlace público EXISTENTE de una carpeta. Nunca crea uno.
+     * Reads the EXISTING public link of a folder. It never creates one.
      *
-     * COMMON-10: antes, cualquier fallo al consultar el token —un timeout, un 500, un 401, no solo
-     * el 404 de "no hay enlace"— caía en `createPublicLink` y **publicaba la carpeta**. Y el único
-     * llamador es `loadPublicLink`, que se dispara al ABRIR el diálogo de compartir: bastaba un
-     * hipo de red mientras mirabas los permisos de una carpeta para dejarla accesible por URL.
+     * Any failure when querying the token (a timeout, a 500, a 401, not only the 404 of "there is no
+     * link") used to fall into `createPublicLink` and **publish the folder**. And the only caller is
+     * `loadPublicLink`, which fires when the share dialog is OPENED: a network hiccup while looking
+     * at a folder's permissions was enough to leave it accessible by URL.
      *
-     * Crear un enlace es una acción destructiva de privacidad y tiene que ser explícita: eso ya lo
-     * hace [createPublicLink], que es lo que invoca el usuario desde el toggle.
+     * Creating a link is a destructive privacy action and has to be explicit: that is what
+     * [createPublicLink] does, which is what the user invokes from the toggle.
      */
     suspend fun getPublicLink(
         account: NextcloudAccount,

@@ -38,8 +38,8 @@ fun NewsFeedEntity.toDomain(): NewsFeed = NewsFeed(
 )
 
 /**
- * Las imágenes se pasan a `https` aquí, al leer, y no al guardar: así valen también las filas que
- * ya están en la base, sin migración. El porqué, en `HtmlUtils.upgradeToHttps`.
+ * Images are upgraded to `https` here, when reading, and not when saving: that way rows already in
+ * the database are covered too, with no migration. The why is in `HtmlUtils.upgradeToHttps`.
  */
 fun NewsItemEntity.toDomain(): NewsItem = NewsItem(
     id = id,

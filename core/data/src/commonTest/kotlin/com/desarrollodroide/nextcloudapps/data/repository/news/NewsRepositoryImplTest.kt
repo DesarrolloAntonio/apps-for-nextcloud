@@ -247,11 +247,11 @@ class NewsRepositoryImplTest {
         assertTrue(result.isFailure)
     }
 
-    // ==================== fetchOlderItems (QA17-02-06) ====================
+    // ==================== fetchOlderItems ====================
 
     @Test
     fun fetchOlderItems_afterACutFirstSync_pagesOnFromTheOldestStoredItem() = runTest {
-        // La primera sincronización se cortó con el artículo 1000 como el más viejo guardado.
+        // The first sync was cut with article 1000 as the oldest one stored.
         fakeItemDao.minItemId = 1000
         fakeNewsApi.getItemsResponses = listOf(
             NewsItemResponseDTO(items = (999L downTo 800L).map { createTestItemDTO(id = it) }),
@@ -267,7 +267,7 @@ class NewsRepositoryImplTest {
 
     @Test
     fun fetchOlderItems_whenTheFirstSyncWasComplete_asksOnceAndSavesNothing() = runTest {
-        // La pareja: con la bajada completa, lo único que cuesta es una petición que viene vacía.
+        // The pair: with a complete download, all it costs is one request that comes back empty.
         fakeItemDao.minItemId = 500
         fakeNewsApi.getItemsResponses = listOf(NewsItemResponseDTO(items = emptyList()))
 
@@ -279,10 +279,10 @@ class NewsRepositoryImplTest {
     }
 
     /**
-     * F49 (campaña 2026-11-13): la primera sincronización se cortó DESPUÉS de guardar los feeds y
-     * ANTES del primer artículo. El ViewModel sólo repite la sincronización inicial si tampoco hay
-     * feeds, así que esto era lo único que podía completarla — y con cero artículos no hacía nada:
-     * News se quedaba vacío para siempre (medido en el emulador: 13 feeds, 0 artículos).
+     * The first sync was cut AFTER saving the feeds and BEFORE the first article. The ViewModel only
+     * repeats the initial sync if there are no feeds either, so this was the only thing that could
+     * complete it — and with zero articles it did nothing: News stayed empty forever (seen on the
+     * emulator: 13 feeds, 0 articles).
      */
     @Test
     fun fetchOlderItems_withNothingStored_pagesFromTheNewest() = runTest {
@@ -466,9 +466,9 @@ private class FakeNewsItemDao : NewsItemDao {
     override suspend fun updateMultipleStarredStatus(itemIds: List<Long>, starred: Boolean, syncStatus: NewsStarSyncStatus) {}
 
     /**
-     * DATA-15: compare-and-set. Sólo pasa a SYNCED si la fila **sigue** en el estado que se subió;
-     * si el usuario la tocó mientras volaba la petición, se queda pendiente. El fake tiene que
-     * modelarlo o los tests no verían la diferencia.
+     * Compare-and-set. It only becomes SYNCED if the row is **still** in the state that was uploaded;
+     * if the user touched it while the request was in flight, it stays pending. The fake has to model
+     * it or the tests would not see the difference.
      */
     val syncedGuarded = mutableListOf<Pair<List<Long>, Enum<*>>>()
     override suspend fun markReadSyncedIfUnchanged(
@@ -500,14 +500,14 @@ private class FakeNewsItemDao : NewsItemDao {
     override suspend fun getUnreadCountByFeed(accountId: String): List<FeedUnreadCount> = emptyList()
     override suspend fun getUnreadSyncedItemIds(accountId: String, feedId: Long): List<Long> = emptyList()
     override suspend fun markItemsAsRead(itemIds: List<Long>) {}
-    /** QA-A4-01: ids marcados con alcance exacto. */
-    val leidosPorId = mutableListOf<Long>()
-    override suspend fun marcarLeidosPendientes(
+    /** Ids marked with an exact scope. */
+    val readByExactIds = mutableListOf<Long>()
+    override suspend fun markPendingRead(
         accountId: String,
         itemIds: List<Long>,
         syncStatus: NewsReadSyncStatus
     ) {
-        leidosPorId += itemIds
+        readByExactIds += itemIds
     }
     override suspend fun getSyncedStarredCount(accountId: String): Int = 0
     override suspend fun getStarredSyncedItemIds(accountId: String): List<Long> = emptyList()
@@ -517,7 +517,7 @@ private class FakeNewsItemDao : NewsItemDao {
 }
 
 private class FakeNewsFeedDao : NewsFeedDao {
-    /** DATA-33: los feeds de una carpeta borrada se mueven a la raíz, no se quedan huérfanos. */
+    /** The feeds of a deleted folder are moved to the root, they do not stay orphaned. */
     val movedToRoot = mutableListOf<Long>()
     override suspend fun moveFeedsToRoot(accountId: String, folderId: Long) {
         movedToRoot.add(folderId)

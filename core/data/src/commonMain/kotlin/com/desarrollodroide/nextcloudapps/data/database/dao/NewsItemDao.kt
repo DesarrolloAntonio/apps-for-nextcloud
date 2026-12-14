@@ -22,13 +22,13 @@ interface NewsItemDao {
     // === Observe (source of truth for UI) ===
 
     /**
-     * Las listas de TODA la cuenta traen el cuerpo **recortado**.
+     * The account-wide lists carry a **truncated** body.
      *
-     * QA-A13-04: `SELECT *` sobre las tres consultas globales se traía el `body` entero de cada
-     * artículo: con la cuenta real son ~9.500 artículos y unos 50 MB de cuerpos en memoria, para
-     * pintar una vista previa de 100 caracteres. 500 bytes sobran para esa vista previa incluso
-     * quitando etiquetas HTML. El detalle **no** usa esta fila: `selectItem` va a buscar el
-     * artículo entero por id (ver `NewsViewModel.selectItem`).
+     * `SELECT *` on the three global queries loaded the whole `body` of every article: with a large
+     * account that is ~9,500 articles and about 50 MB of bodies in memory, just to draw a
+     * 100-character preview. 500 bytes is plenty for that preview even after stripping HTML tags. The
+     * detail screen does **not** use this row: `selectItem` fetches the whole article by id (see
+     * `NewsViewModel.selectItem`).
      */
     @Query("SELECT id, guid, guidHash, url, title, author, pubDate, substr(body, 1, 500) AS body, enclosureMime, enclosureLink, mediaThumbnail, mediaDescription, feedId, unread, starred, lastModified, fingerprint, rtl, accountId, cachedAt, readSyncStatus, starSyncStatus FROM news_items WHERE accountId = :accountId ORDER BY pubDate DESC")
     fun observeAllItems(accountId: String): Flow<List<NewsItemEntity>>
@@ -40,9 +40,9 @@ interface NewsItemDao {
     fun observeStarredItems(accountId: String): Flow<List<NewsItemEntity>>
 
     /**
-     * Feed y carpeta, recortados igual que las globales: un feed solo puede pesar lo mismo. Con la
-     * cuenta real dos feeds tienen ~5.400 y ~11.900 artículos y 43 MB de cuerpos cada uno; el
-     * `SELECT *` reventaba el heap de 256 MB del Pixel 6a al abrirlos (OOM en `nativeGetText`).
+     * Feed and folder, truncated like the global ones: a single feed can weigh just as much. With a
+     * large account two feeds have ~5,400 and ~11,900 articles and 43 MB of bodies each; `SELECT *`
+     * blew the 256 MB heap of a mid-range phone when opening them (OOM in `nativeGetText`).
      */
     @Query("SELECT id, guid, guidHash, url, title, author, pubDate, substr(body, 1, 500) AS body, enclosureMime, enclosureLink, mediaThumbnail, mediaDescription, feedId, unread, starred, lastModified, fingerprint, rtl, accountId, cachedAt, readSyncStatus, starSyncStatus FROM news_items WHERE accountId = :accountId AND feedId = :feedId ORDER BY pubDate DESC")
     fun observeItemsByFeed(accountId: String, feedId: Long): Flow<List<NewsItemEntity>>
@@ -71,8 +71,8 @@ interface NewsItemDao {
 
     // === Local state operations (optimistic update) ===
 
-    // DATA-31: cada operación toca SÓLO su columna. Marcar leído ya no puede borrar una estrella
-    // pendiente de subir, ni al revés.
+    // Each operation touches ONLY its own column. Marking as read can no longer erase a starred
+    // change that is pending upload, or the other way round.
 
     @Query("UPDATE news_items SET unread = :unread, readSyncStatus = :syncStatus WHERE id = :itemId")
     suspend fun updateReadStatus(itemId: Long, unread: Boolean, syncStatus: NewsReadSyncStatus)
@@ -87,15 +87,15 @@ interface NewsItemDao {
     suspend fun updateMultipleStarredStatus(itemIds: List<Long>, starred: Boolean, syncStatus: NewsStarSyncStatus)
 
     /**
-     * DATA-15: marca SYNCED **sólo si la fila sigue en el estado que se subió**.
+     * Marks SYNCED **only if the row is still in the state that was uploaded**.
      *
-     * El push tarda: se leen los pendientes, se llama al servidor y después se marcan como
-     * sincronizados. Si en esa ventana el usuario vuelve a tocar el artículo —lo marca como no
-     * leído, o le da a la estrella—, su fila pasa a `PENDING_UNREAD`/`PENDING_STAR`… y el marcado a
-     * ciegas de después la ponía **SYNCED igualmente**, borrando el cambio nuevo: nunca se subía y
-     * al siguiente pull el servidor lo revertía en pantalla. La condición `AND syncStatus = :expected`
-     * es un compare-and-set: si alguien cambió la fila mientras volábamos, no se toca y se queda
-     * pendiente para el siguiente push.
+     * The push takes time: the pending rows are read, the server is called and then they are marked
+     * as synced. If in that window the user touches the article again (marks it unread, or stars it),
+     * its row becomes `PENDING_UNREAD`/`PENDING_STAR`… and a blind mark afterwards would set it to
+     * **SYNCED anyway**, erasing the new change: it would never be uploaded and on the next pull the
+     * server would revert it on screen. The `AND syncStatus = :expected` condition is a
+     * compare-and-set: if someone changed the row while we were in flight, it is not touched and
+     * stays pending for the next push.
      */
     @Query("UPDATE news_items SET readSyncStatus = :newStatus WHERE id IN (:itemIds) AND readSyncStatus = :expected")
     suspend fun markReadSyncedIfUnchanged(
@@ -104,7 +104,7 @@ interface NewsItemDao {
         newStatus: NewsReadSyncStatus = NewsReadSyncStatus.SYNCED
     )
 
-    /** La pareja de [markReadSyncedIfUnchanged] para el eje de favoritos (DATA-15 + DATA-31). */
+    /** The counterpart of [markReadSyncedIfUnchanged] for the starred axis. */
     @Query("UPDATE news_items SET starSyncStatus = :newStatus WHERE id IN (:itemIds) AND starSyncStatus = :expected")
     suspend fun markStarSyncedIfUnchanged(
         itemIds: List<Long>,
@@ -116,14 +116,14 @@ interface NewsItemDao {
     suspend fun markAllAsRead(accountId: String, newestItemId: Long, syncStatus: NewsReadSyncStatus)
 
     /**
-     * Marca leídos **exactamente** estos artículos.
+     * Marks **exactly** these articles as read.
      *
-     * QA-A4-01: en *Starred* y en una búsqueda no hay feed ni carpeta, así que «marcar todo leído»
-     * caía en [markAllAsRead], que corta por id sobre TODA la cuenta — y el diálogo prometía
-     * «every article in "Starred"». Sin vuelta atrás. Aquí la lista de ids ES el alcance.
+     * In *Starred* and in a search there is no feed or folder, so "mark all read" fell back to
+     * [markAllAsRead], which cuts by id over the WHOLE account — and the dialog promised "every
+     * article in "Starred"". No way back. Here the list of ids IS the scope.
      */
     @Query("UPDATE news_items SET unread = 0, readSyncStatus = :syncStatus WHERE accountId = :accountId AND unread = 1 AND id IN (:itemIds)")
-    suspend fun marcarLeidosPendientes(accountId: String, itemIds: List<Long>, syncStatus: NewsReadSyncStatus)
+    suspend fun markPendingRead(accountId: String, itemIds: List<Long>, syncStatus: NewsReadSyncStatus)
 
     @Query("UPDATE news_items SET unread = 0, readSyncStatus = :syncStatus WHERE accountId = :accountId AND feedId = :feedId AND unread = 1 AND id <= :newestItemId")
     suspend fun markFeedAsRead(accountId: String, feedId: Long, newestItemId: Long, syncStatus: NewsReadSyncStatus)
@@ -140,11 +140,11 @@ interface NewsItemDao {
     @Query("SELECT MAX(lastModified) FROM news_items WHERE accountId = :accountId")
     suspend fun getMaxLastModified(accountId: String): Long?
 
-    /** El artículo más antiguo guardado: desde ahí sigue [NewsRepository.fetchOlderItems] (QA17-02-06). */
+    /** The oldest stored article: [NewsRepository.fetchOlderItems] continues from there. */
     @Query("SELECT MIN(id) FROM news_items WHERE accountId = :accountId")
     suspend fun getMinItemId(accountId: String): Long?
 
-    /** DATA-31: pendiente es tener algo por subir en **cualquiera** de los dos ejes. */
+    /** Pending means having something to upload on **either** of the two axes. */
     @Query("""
         SELECT * FROM news_items
         WHERE accountId = :accountId AND (readSyncStatus != 'SYNCED' OR starSyncStatus != 'SYNCED')

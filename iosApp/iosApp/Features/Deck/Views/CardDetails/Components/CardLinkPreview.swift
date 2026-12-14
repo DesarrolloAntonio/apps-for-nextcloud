@@ -1,22 +1,22 @@
 import SwiftUI
 import ComposeApp
 
-/// La vista previa del enlace que la tarjeta lleva en el título, como la de la web en la cabecera
-/// del diálogo de detalle: miniatura, título de la página, descripción y dominio. Al tocarla, abre.
+/// The link preview that the card carries in its title, like the web one in the header of the detail
+/// dialog: thumbnail, page title, description and domain. Tapping it opens the link.
 ///
-/// No pinta nada si la tarjeta no lleva enlace resuelto — que es la mayoría.
+/// Draws nothing if the card has no resolved link, which is the majority.
 ///
-/// **La miniatura la sirve Nextcloud, no la web enlazada**: `thumb` viene como
-/// `…/index.php/core/references/preview/<hash>`, o sea que va con la sesión y necesita la cabecera
-/// de autenticación, igual que los adjuntos. Por eso `AuthenticatedAsyncImage`.
+/// **The thumbnail is served by Nextcloud, not by the linked website**: `thumb` comes as
+/// `…/index.php/core/references/preview/<hash>`, so it goes with the session and needs the
+/// authentication header, like attachments. Hence `AuthenticatedAsyncImage`.
 struct CardLinkPreview: View {
     let card: Card
 
     @Environment(\.openURL) private var openURL
 
-    /// Alto de la tira y ancho de la miniatura, en paridad con Android (`CardLinkPreview.kt`).
-    /// Tiene que dar para dos líneas de título + dos de descripción + el dominio: con 104 SwiftUI
-    /// no las mete y recorta el título a media palabra en lugar de pasar a la segunda línea.
+    /// Height of the strip and width of the thumbnail, in parity with Android (`CardLinkPreview.kt`).
+    /// It has to fit two title lines + two description lines + the domain: with 104 SwiftUI
+    /// does not fit them and cuts the title mid-word instead of wrapping to the second line.
     private static let height: CGFloat = 124
     private static let thumbWidth: CGFloat = 124
 
@@ -24,7 +24,7 @@ struct CardLinkPreview: View {
         CardReferenceKt.cardReferenceOf(referenceData: card.referenceData)
     }
 
-    /// Sólo `http`/`https`: mismo guard que en la tarjeta del tablero (O5-P0-3).
+    /// Only `http`/`https`: same guard as on the board card.
     private var url: URL? {
         guard let link = reference?.link,
               let url = URL(string: link),
@@ -42,8 +42,8 @@ struct CardLinkPreview: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Open link: \(reference.title)")
-            // Dentro y no en quien lo llama: si no hay enlace esto no pinta nada, y unos márgenes
-            // puestos fuera dejarían el hueco igual.
+            // Inside and not in the caller: if there is no link this draws nothing, and margins
+            // set outside would leave the gap anyway.
             .padding(.horizontal, 16)
             .padding(.bottom, 8)
         }
@@ -57,8 +57,8 @@ struct CardLinkPreview: View {
                     url: thumb,
                     authHeader: KoinIOSHelperKt.koinHelper.getSessionInfo().authHeader,
                     contentMode: .fill,
-                    // Sin ruido mientras carga: la tira ya tiene su hueco, y un aspa de error donde
-                    // debería ir una miniatura queda peor que un espacio en blanco.
+                    // No noise while loading: the strip already has its space, and an error cross where
+                    // a thumbnail should be looks worse than blank space.
                     showLoadingIndicator: false,
                     showErrorIcon: false
                 )
@@ -73,9 +73,9 @@ struct CardLinkPreview: View {
                     .foregroundStyle(.primary)
                     .lineLimit(2)
 
-                // OJO: `description_`, con guión bajo. El `description` de Kotlin choca con el de
-                // NSObject, así que Kotlin/Native lo renombra. Escribir `reference.description`
-                // COMPILA y devuelve el `toString()` del objeto — un valor equivocado en silencio.
+                // CAREFUL: `description_`, with an underscore. Kotlin's `description` clashes with NSObject's,
+                // so Kotlin/Native renames it. Writing `reference.description` COMPILES and returns the
+                // object's `toString()`, a silently wrong value.
                 if let summary = reference.description_ {
                     Text(summary)
                         .font(.caption)

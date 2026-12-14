@@ -121,12 +121,11 @@ class DeckSyncManagerTest {
     }
     
     @Test
-    fun `un servidor mas nuevo NO descarta el renombrado del usuario`() = runTest {
-        // DATA-21: antes bastaba con que el servidor tuviera fecha posterior para tirar en silencio
-        // lo que el usuario había escrito sin cobertura. Y `lastModified` del tablero se mueve por
-        // cualquier actividad —alguien añade una tarjeta—, así que se perdían renombrados por
-        // motivos que no tenían nada que ver. Deck no tiene bandeja de conflictos: mientras no la
-        // haya, en un choque real gana lo que el usuario acaba de teclear.
+    fun `a newer server does NOT discard the rename made by the user`() = runTest {
+        // Before, it was enough for the server to have a later date to silently throw away what the user
+        // had written offline. And the board's `lastModified` moves with any activity —someone adds a
+        // card—, so renames were lost for reasons that had nothing to do with them. Deck has no conflict
+        // tray: until it does, in a real clash what the user just typed wins.
         val board = createTestBoard(id = 1, title = "Client Board", lastModified = 1000L)
         val serverBoard = createTestBoardDTO(id = 1, title = "Server Board", lastModified = 2000)
 
@@ -141,17 +140,17 @@ class DeckSyncManagerTest {
         assertTrue(result.isSuccess)
         assertTrue(
             fakeDeckApi.updatedBoards.isNotEmpty(),
-            "el renombrado del usuario tiene que subir, no descartarse en silencio"
+            "the user's rename has to upload, not be silently discarded"
         )
     }
 
     @Test
-    fun `un servidor mas nuevo SI se acepta cuando no toca lo que el usuario editó`() = runTest {
-        // El otro lado de DATA-21: si el servidor cambió por otra cosa (una tarjeta nueva mueve el
-        // lastModified del tablero) pero el título y el color siguen igual, no hay conflicto y se
-        // adopta el estado del servidor.
-        val board = createTestBoard(id = 1, title = "Mismo título", lastModified = 1000L)
-        val serverBoard = createTestBoardDTO(id = 1, title = "Mismo título", lastModified = 2000)
+    fun `a newer server IS accepted when it does not touch what the user edited`() = runTest {
+        // The other side: if the server changed for another reason (a new card moves the board's
+        // lastModified) but the title and color are the same, there is no conflict and the server state
+        // is adopted.
+        val board = createTestBoard(id = 1, title = "Same title", lastModified = 1000L)
+        val serverBoard = createTestBoardDTO(id = 1, title = "Same title", lastModified = 2000)
 
         fakeDeckApi.serverBoards.add(serverBoard)
         fakeBoardRepository.pendingUpdateBoards.add(board)
@@ -162,7 +161,7 @@ class DeckSyncManagerTest {
         )
 
         assertTrue(result.isSuccess)
-        assertTrue(fakeDeckApi.updatedBoards.isEmpty(), "no hay nada que subir")
+        assertTrue(fakeDeckApi.updatedBoards.isEmpty(), "there is nothing to upload")
         assertTrue(fakeBoardRepository.replacedBoards.isNotEmpty())
     }
     
@@ -235,22 +234,22 @@ class DeckSyncManagerTest {
     }
     
     @Test
-    fun `una asignacion en cola que el servidor ya tiene se tira sin mandarla`() = runTest {
-        // Card 818 del Pixel 6a (2026-09-11): la fila SYNCED del servidor y una copia PENDING_CREATE
-        // del mismo usuario. Mandarla daba 400 «already assigned» en cada Sync, para siempre.
+    fun `a queued assignment that the server already has is dropped without sending it`() = runTest {
+        // The SYNCED row from the server and a PENDING_CREATE copy of the same user. Sending it gave a
+        // 400 "already assigned" on every Sync, forever. (Seen on a device.)
         fakeCardRepository.pendingAssignUsers.add(pendingAssign(cardId = 818, uid = "testuser"))
         fakeCardRepository.assignedOnServer.add(818 to "testuser")
 
         val result = syncManager.syncPendingOperations(account = testAccount, serverBoards = null)
 
         assertTrue(result.isSuccess)
-        assertTrue(fakeDeckApi.assignedUsers.isEmpty(), "no se manda lo que el servidor ya tiene")
+        assertTrue(fakeDeckApi.assignedUsers.isEmpty(), "what the server already has is not sent")
         assertEquals(listOf(818 to "testuser"), fakeCardRepository.discardedPendingAssigns)
     }
 
     @Test
-    fun `una asignacion en cola que el servidor NO tiene se sigue mandando`() = runTest {
-        // La pareja negativa: sin ella, el test de arriba pasaría igual si el sync no mandara nada.
+    fun `a queued assignment that the server does NOT have is still sent`() = runTest {
+        // The negative pair: without it, the test above would pass just the same if the sync sent nothing.
         fakeCardRepository.pendingAssignUsers.add(pendingAssign(cardId = 818, uid = "testuser"))
 
         val result = syncManager.syncPendingOperations(account = testAccount, serverBoards = null)
@@ -475,10 +474,10 @@ class FakeMainBoardRepository : BoardRepository {
         syncedBoardIds.add(boardId)
     }
 
-    /** QA-A5-01: ids a los que se les deshizo el borrado. */
-    val borradosDeshechos = mutableListOf<Int>()
+    /** Ids whose delete was undone. */
+    val undoneBoardDeletes = mutableListOf<Int>()
     override suspend fun undoPendingBoardDelete(boardId: Int) {
-        borradosDeshechos += boardId
+        undoneBoardDeletes += boardId
     }
     
     override suspend fun deletePendingBoard(boardId: Int) {
@@ -562,7 +561,7 @@ class FakeMainBoardRepository : BoardRepository {
 // Fake Stack Repository
 class FakeMainStackRepository : StackRepository {
 
-    /** COMMON-8: contador de llamadas al barrido de ETag de stacks en el logout. */
+    /** Counter of calls to the stacks ETag sweep on logout. */
     var clearAllStacksEtagsCalls = 0
     override suspend fun clearAllStacksEtags() { clearAllStacksEtagsCalls++ }
     override suspend fun getStacks(account: NextcloudAccount, boardId: Int) = Result.success(emptyList<Stack>())
@@ -594,17 +593,17 @@ class FakeMainStackRepository : StackRepository {
 
     override suspend fun markStackAsSynced(stackId: Int) {}
 
-    /** QA-A5-02: listas a las que se les deshizo el borrado. */
-    val borradosDeListaDeshechos = mutableListOf<Int>()
+    /** Lists whose delete was undone. */
+    val undoneStackDeletes = mutableListOf<Int>()
     override suspend fun undoPendingStackDelete(stackId: Int) {
-        borradosDeListaDeshechos += stackId
+        undoneStackDeletes += stackId
     }
     override suspend fun replacePendingStack(oldId: Int, newStack: Stack) {}
     override suspend fun deletePendingStack(stackId: Int) {}
     override suspend fun clearStacksCache(boardId: Int) {}
     override suspend fun hasLocalCards(boardId: Int) = false
     override suspend fun getStackIdForCard(cardId: Int): Int = 1
-    /** DATA-20: los stacks que el móvil ya tiene guardados; un test los siembra para probar la adopción. */
+    /** The stacks the phone already has stored; a test seeds them to exercise adoption. */
     val localStacksByBoard = mutableMapOf<Int, MutableList<Stack>>()
     override suspend fun getLocalStackIds(boardId: Int): Set<Int> =
         (localStacksByBoard[boardId] ?: emptyList<Stack>()).map { it.id }.toSet()
@@ -653,7 +652,7 @@ class FakeMainCardRepository : CardRepository {
 
     // Assigned user sync methods
     val pendingAssignUsers = mutableListOf<AssignedUser>()
-    /** Card + usuario que ya tienen fila SYNCED, como si el refresco los hubiera traído del servidor. */
+    /** Card + user that already have a SYNCED row, as if the refresh had brought them from the server. */
     val assignedOnServer = mutableSetOf<Pair<Int, String>>()
     val discardedPendingAssigns = mutableListOf<Pair<Int, String>>()
     override suspend fun getPendingAssignUsers(): List<AssignedUser> = pendingAssignUsers.toList()

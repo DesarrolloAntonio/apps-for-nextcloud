@@ -32,9 +32,9 @@ class UpcomingCardsViewModelTest {
         Dispatchers.setMain(UnconfinedTestDispatcher())
         cardRepo = FakeCardRepository()
         useCase = GetUpcomingCardsUseCase(cardRepo)
-        // `ABS-05c` le añadió tres dependencias al ViewModel (menú de tarjeta + carga en frío).
-        // Aquí van con fakes vacíos: lo que este test mira son las secciones y el agrupado por
-        // fecha, no las acciones del menú.
+        // The ViewModel also takes three dependencies for the card menu and the cold load. Here they
+        // are empty fakes: this test looks at the sections and the grouping by date, not at the
+        // menu actions.
         val authRepo = FakeAuthRepository()
         val boardRepo = FakeBoardRepository()
         val stackRepo = FakeStackRepository()
@@ -166,30 +166,30 @@ class UpcomingCardsViewModelTest {
     // MARK: - toggleSection
 
     @Test
-    fun `una seccion plegada sigue plegada al volver a Upcoming`() = runTest {
-        // Autopass 2026-10-07: el plegado vivía sólo en el ViewModel; salir y volver o matar el
-        // proceso (el VM se crea de nuevo) desplegaba OVERDUE otra vez.
-        val ajustes = object : com.desarrollodroide.nextcloudapps.domain.repository.nextcloud.SettingsRepository by
+    fun `a collapsed section stays collapsed when returning to Upcoming`() = runTest {
+        // The collapsed state used to live only in the ViewModel: leaving and coming back, or the
+        // process dying (the VM is created again), expanded OVERDUE once more.
+        val settings = object : com.desarrollodroide.nextcloudapps.domain.repository.nextcloud.SettingsRepository by
             NoSettings() {
-            var guardadas: Set<String> = emptySet()
-            override fun getCollapsedUpcomingSections() = guardadas
-            override suspend fun setCollapsedUpcomingSections(sections: Set<String>) { guardadas = sections }
+            var saved: Set<String> = emptySet()
+            override fun getCollapsedUpcomingSections() = saved
+            override suspend fun setCollapsedUpcomingSections(sections: Set<String>) { saved = sections }
         }
         val authRepo = FakeAuthRepository()
         val boardRepo = FakeBoardRepository()
-        fun nuevo() = UpcomingCardsViewModel(
+        fun newViewModel() = UpcomingCardsViewModel(
             getUpcomingCardsUseCase = useCase,
             sessionUseCase = SessionUseCase(authRepo, boardRepo, MinimalFakeNewsRepository(), clearWebViewCookies = {}),
             manageCardsUseCase = ManageCardsUseCase(cardRepo),
             observeBoardsUseCase = ObserveBoardsUseCase(authRepo, boardRepo, FakeStackRepository()),
-            settingsRepository = ajustes
+            settingsRepository = settings
         )
-        nuevo().toggleSection(DateUtils.UpcomingCategory.OVERDUE)
+        newViewModel().toggleSection(DateUtils.UpcomingCategory.OVERDUE)
 
-        val otraVez = nuevo()
+        val again = newViewModel()
         val scope = kotlinx.coroutines.CoroutineScope(UnconfinedTestDispatcher())
-        val job = scope.launch { otraVez.uiState.collect {} }
-        assertFalse(otraVez.uiState.value.expandedSections.contains(DateUtils.UpcomingCategory.OVERDUE))
+        val job = scope.launch { again.uiState.collect {} }
+        assertFalse(again.uiState.value.expandedSections.contains(DateUtils.UpcomingCategory.OVERDUE))
         job.cancel()
     }
 
@@ -249,9 +249,9 @@ class UpcomingCardsViewModelTest {
     }
 
     @Test
-    fun `refresh vuelve a traer todos los tableros`() = runTest {
-        // F11 (QA 2026-11-13): en iOS el ViewModel vive lo que la app y sólo traía los tableros al
-        // arrancar; una tarjeta borrada en otro dispositivo seguía en Upcoming.
+    fun `refresh fetches all the boards again`() = runTest {
+        // On iOS the ViewModel lives as long as the app and only fetched the boards at startup; a
+        // card deleted on another device stayed in Upcoming.
         val authRepo = FakeAuthRepository().apply { currentSession = testAccount(); setSessionState(testAccount()) }
         val boardRepo = FakeBoardRepository().apply { boardsFlow.value = listOf(testBoard(id = 1), testBoard(id = 2)) }
         val stackRepo = FakeStackRepository()
@@ -261,7 +261,7 @@ class UpcomingCardsViewModelTest {
             manageCardsUseCase = ManageCardsUseCase(cardRepo),
             observeBoardsUseCase = ObserveBoardsUseCase(authRepo, boardRepo, stackRepo)
         )
-        assertEquals(listOf(1, 2), stackRepo.getStacksCalls, "al crearse trae los dos tableros")
+        assertEquals(listOf(1, 2), stackRepo.getStacksCalls, "on creation it fetches both boards")
 
         vm.refresh()
 
@@ -278,7 +278,7 @@ class UpcomingCardsViewModelTest {
     }
 }
 
-/** Un SettingsRepository que no hace nada: sólo para delegar en él lo que el test no mira. */
+/** A SettingsRepository that does nothing: only to delegate what the test does not look at. */
 private class NoSettings : com.desarrollodroide.nextcloudapps.domain.repository.nextcloud.SettingsRepository {
     private val f = kotlinx.coroutines.flow.MutableStateFlow(false)
     override fun getThemeMode() = kotlinx.coroutines.flow.MutableStateFlow(com.desarrollodroide.nextcloudapps.common.constants.ThemeMode.AUTO)

@@ -88,7 +88,7 @@ class FakeAuthRepository : AuthRepository {
     val validateServerCalls = mutableListOf<String>()
     val probeLoginEndpointCalls = mutableListOf<String>()
 
-    /** DATA-66: el canje del código de un solo uso por una contraseña de aplicación. */
+    /** Exchange of the one-time code for an app password. */
     val exchangeOneTimeCalls = mutableListOf<Triple<String, String, String>>()
     var exchangeOneTimeResult: Result<String> = Result.success("app-password-canjeada")
 
@@ -117,9 +117,9 @@ class FakeAuthRepository : AuthRepository {
     }
 
     /**
-     * El fake construye la cuenta **con lo que trae el `PollResponse`**, como hace el de verdad:
-     * la contraseña del QR se usa TAL CUAL como contraseña de aplicación, sin canjearla. Devolver
-     * siempre una cuenta fija escondía justo eso.
+     * The fake builds the account **from what the `PollResponse` carries**, like the real one: the
+     * QR password is used AS IS as the app password, without exchanging it. Always returning a
+     * fixed account would hide exactly that.
      */
     val createAccountCalls = mutableListOf<PollResponse>()
     var overrideCreatedAccount: NextcloudAccount? = null
@@ -150,7 +150,7 @@ class FakeAuthRepository : AuthRepository {
 
     override suspend fun getCurrentSession(): NextcloudAccount? = currentSession
 
-    /** DATA-44: un test puede hacer que guardar la sesión falle. */
+    /** A test can make saving the session fail. */
     var saveSessionResult: Result<Unit> = Result.success(Unit)
 
     override suspend fun saveSession(account: NextcloudAccount): Result<Unit> {

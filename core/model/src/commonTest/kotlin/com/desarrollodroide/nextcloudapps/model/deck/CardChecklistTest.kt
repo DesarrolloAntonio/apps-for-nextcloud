@@ -6,98 +6,98 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- * El contador «3/5» que la web de Deck enseña en la tarjeta y la app no tenía.
+ * The "3/5" counter that the Deck web UI shows on the card and the app did not have.
  */
 class CardChecklistTest {
 
     @Test
-    fun `cuenta marcadas y totales`() {
+    fun `counts checked and total`() {
         val progress = checklistProgressOf(
             """
-            Cosas que hacer:
-            - [x] comprar pan
-            - [ ] llamar al fontanero
-            - [X] pagar la luz
+            Things to do:
+            - [x] buy bread
+            - [ ] call the plumber
+            - [X] pay the electricity bill
             """.trimIndent()
         )
         assertEquals(ChecklistProgress(done = 2, total = 3), progress)
     }
 
     @Test
-    fun `sin casillas devuelve null y no un cero`() {
-        // La pareja negativa: «no es una lista» y «una lista con 0 hechas» se pintan distinto, así
-        // que no pueden colapsar al mismo valor.
-        assertNull(checklistProgressOf("Una descripción normal y corriente"))
+    fun `no checkboxes returns null and not a zero`() {
+        // The negative pair: "not a list" and "a list with 0 done" are drawn differently, so they
+        // must not collapse to the same value.
+        assertNull(checklistProgressOf("A perfectly ordinary description"))
         assertNull(checklistProgressOf(""))
         assertNull(checklistProgressOf(null))
         assertEquals(ChecklistProgress(0, 2), checklistProgressOf("- [ ] a\n- [ ] b"))
     }
 
     @Test
-    fun `acepta las variantes que la gente escribe de verdad`() {
+    fun `accepts the variants people really write`() {
         val progress = checklistProgressOf(
             """
-            * [x] con asterisco
-            + [ ] con más
-              - [x] con sangría
-            -  [ ] con dos espacios
+            * [x] with asterisk
+            + [ ] with plus
+              - [x] indented
+            -  [ ] with two spaces
             """.trimIndent()
         )
         assertEquals(ChecklistProgress(done = 2, total = 4), progress)
     }
 
     @Test
-    fun `un corchete en mitad de una frase no es una casilla`() {
-        assertNull(checklistProgressOf("Mira el punto [ ] del contrato"))
-        assertNull(checklistProgressOf("nota [x] importante"))
+    fun `a bracket in the middle of a sentence is not a checkbox`() {
+        assertNull(checklistProgressOf("Look at the [ ] item of the contract"))
+        assertNull(checklistProgressOf("note [x] important"))
     }
 
     @Test
-    fun `isComplete solo cuando estan todas`() {
+    fun `isComplete only when all are checked`() {
         assertTrue(checklistProgressOf("- [x] a\n- [x] b")!!.isComplete)
         assertEquals(false, checklistProgressOf("- [x] a\n- [ ] b")!!.isComplete)
     }
 
-    // ── QA-14: casillas clicables también en iOS ──────────────────────────
+    // ── Checkboxes are tappable on iOS too ────────────────────────────────
 
     @Test
-    fun `alternar una casilla cambia solo esa linea`() {
-        val texto = "Antes\n- [ ] uno\n- [x] dos\nDespues"
+    fun `toggling a checkbox changes only that line`() {
+        val text = "Before\n- [ ] one\n- [x] two\nAfter"
 
-        assertEquals("Antes\n- [x] uno\n- [x] dos\nDespues", toggleTaskAt(texto, 1))
-        assertEquals("Antes\n- [ ] uno\n- [ ] dos\nDespues", toggleTaskAt(texto, 2))
+        assertEquals("Before\n- [x] one\n- [x] two\nAfter", toggleTaskAt(text, 1))
+        assertEquals("Before\n- [ ] one\n- [ ] two\nAfter", toggleTaskAt(text, 2))
     }
 
     @Test
-    fun `alternar respeta el formato que escribio el usuario`() {
-        // Sangría, viñeta y espacios de más se conservan: la descripción es texto suyo, no nuestro.
-        assertEquals("   *  [x]  tarea", toggleTaskAt("   *  [ ]  tarea", 0))
-        assertEquals("+ [ ] tarea", toggleTaskAt("+ [x] tarea", 0))
+    fun `toggling keeps the format the user wrote`() {
+        // Indentation, bullet and extra spaces are kept: the description is the user's text, not ours.
+        assertEquals("   *  [x]  task", toggleTaskAt("   *  [ ]  task", 0))
+        assertEquals("+ [ ] task", toggleTaskAt("+ [x] task", 0))
     }
 
     @Test
-    fun `una linea que no es casilla no se toca`() {
-        // La pareja negativa: sin esto, `toggleTaskAt` podría reescribir cualquier línea.
-        val texto = "sólo texto\n| tabla | aquí |"
-        assertEquals(texto, toggleTaskAt(texto, 0))
-        assertEquals(texto, toggleTaskAt(texto, 1))
-        assertEquals(texto, toggleTaskAt(texto, 99), "un índice fuera de rango no puede reventar")
+    fun `a line that is not a checkbox is left alone`() {
+        // The negative pair: without this, `toggleTaskAt` could rewrite any line.
+        val text = "just text\n| table | here |"
+        assertEquals(text, toggleTaskAt(text, 0))
+        assertEquals(text, toggleTaskAt(text, 1))
+        assertEquals(text, toggleTaskAt(text, 99), "an out-of-range index must not crash")
     }
 
     @Test
-    fun `checklistLinesOf da el indice de linea real`() {
-        // El índice es lo que iOS le pasará luego a `toggleTaskAt`, así que tiene que ser el de la
-        // línea dentro del texto entero, no el de la casilla dentro de la lista.
-        val lineas = checklistLinesOf("titulo\n\n- [ ] uno\ntexto\n- [x] dos")
+    fun `checklistLinesOf gives the real line index`() {
+        // The index is what iOS will later pass to `toggleTaskAt`, so it has to be the one of the
+        // line inside the whole text, not the one of the checkbox inside the list.
+        val lines = checklistLinesOf("title\n\n- [ ] one\ntext\n- [x] two")
 
-        assertEquals(listOf(2, 4), lineas.map { it.lineIndex })
-        assertEquals(listOf(false, true), lineas.map { it.checked })
-        assertEquals(listOf("uno", "dos"), lineas.map { it.label })
+        assertEquals(listOf(2, 4), lines.map { it.lineIndex })
+        assertEquals(listOf(false, true), lines.map { it.checked })
+        assertEquals(listOf("one", "two"), lines.map { it.label })
     }
 
     @Test
-    fun `checklistLinesOf no ve casillas donde no las hay`() {
-        assertEquals(emptyList(), checklistLinesOf("un [ ] suelto en la frase"))
+    fun `checklistLinesOf does not see checkboxes where there are none`() {
+        assertEquals(emptyList(), checklistLinesOf("a loose [ ] in the sentence"))
         assertEquals(emptyList(), checklistLinesOf(null))
     }
 }

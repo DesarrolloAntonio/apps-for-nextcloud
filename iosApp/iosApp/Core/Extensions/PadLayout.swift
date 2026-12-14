@@ -1,20 +1,20 @@
 import SwiftUI
 import UIKit
 
-/// ¿Toca la interfaz de iPad (barra lateral + panel de detalle) o la de iPhone?
+/// Should the iPad interface (sidebar + detail pane) or the iPhone one be used?
 ///
-/// **No basta con `horizontalSizeClass == .regular`.** Un iPhone Plus o Pro Max **en horizontal**
-/// también reporta `.regular`, y ahí la app entera cambiaba de forma al girar el teléfono: la
-/// sección pasaba de estar apilada en el `NavigationStack` de la Home a presentarse en un
-/// `fullScreenCover` con `NavigationSplitView`. El síntoma que se veía era que, en horizontal, el
-/// botón de volver de una sección no volvía a la lista de esa sección sino a la Home de la app —
-/// porque ese botón cierra el cover, que en horizontal era toda la sección.
+/// **`horizontalSizeClass == .regular` is not enough.** An iPhone Plus or Pro Max **in landscape**
+/// also reports `.regular`, and the whole app used to change shape when the phone was rotated: the
+/// section went from being stacked in the Home `NavigationStack` to being presented in a
+/// `fullScreenCover` with a `NavigationSplitView`. The visible symptom was that, in landscape, the
+/// back button of a section did not return to that section's list but to the app Home,
+/// because that button closes the cover, which in landscape was the whole section.
 ///
-/// Se piden las **dos** cosas:
+/// **Both** conditions are required:
 ///
-/// - `userInterfaceIdiom == .pad` — un iPhone nunca usa la interfaz de dos paneles, gire como gire.
-/// - `horizontalSizeClass == .regular` — un iPad **sí** vuelve a la de un panel cuando la app está
-///   en una ventana estrecha de Split View o Slide Over, que es lo correcto: ahí no cabe.
+/// - `userInterfaceIdiom == .pad`: an iPhone never uses the two-pane interface, however it is rotated.
+/// - `horizontalSizeClass == .regular`: an iPad **does** go back to the one-pane one when the app is
+///   in a narrow Split View or Slide Over window, which is correct: it does not fit there.
 func isPadLayout(_ horizontalSizeClass: UserInterfaceSizeClass?) -> Bool {
     UIDevice.current.userInterfaceIdiom == .pad && horizontalSizeClass == .regular
 }

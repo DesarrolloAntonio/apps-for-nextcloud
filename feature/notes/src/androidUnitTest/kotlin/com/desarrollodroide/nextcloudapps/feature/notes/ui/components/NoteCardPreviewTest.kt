@@ -5,32 +5,32 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 
 /**
- * El preview de la tarjeta de nota. Sacado de la pasada de QA del 2026-08-11.
+ * The preview of the note card.
  */
 class NoteCardPreviewTest {
 
     @Test
-    fun `la linea en blanco de Markdown no parte el preview en dos`() {
-        // El caso real que lo destapó: la nota «1×30» del servidor empieza con línea en blanco,
-        // que es lo normal en Markdown. Sin colapsar, la segunda línea del preview quedaba vacía
-        // y el «…» de `maxLines = 2` aparecía SOLO, en una línea para él.
+    fun `the Markdown blank line does not split the preview in two`() {
+        // The real case that exposed it: a note "1×30" from the server starts with a blank line,
+        // which is normal in Markdown. Without collapsing, the second line of the preview was empty
+        // and the "…" of `maxLines = 2` appeared ALONE, on its own line.
         val preview = stripMarkdown("1×30\n\n11×30,66   \n367,26")
 
         assertEquals("1×30 11×30,66 367,26", preview)
-        assertFalse(preview.contains("\n"), "el preview es de una tirada, no puede llevar saltos")
+        assertFalse(preview.contains("\n"), "the preview is a single run, it cannot contain line breaks")
     }
 
     @Test
-    fun `sigue quitando el markdown`() {
-        // La pareja negativa: colapsar los blancos no puede haberse comido el resto del trabajo.
+    fun `it still strips the markdown`() {
+        // The negative pair: collapsing the blanks cannot have eaten the rest of the work.
         assertEquals(
-            "Titulo negrita cursiva codigo enlace",
-            stripMarkdown("# Titulo\n**negrita** _cursiva_ `codigo` [enlace](http://x.com)")
+            "Title bold italics code link",
+            stripMarkdown("# Title\n**bold** _italics_ `code` [link](http://x.com)")
         )
     }
 
     @Test
-    fun `las vinetas y las citas siguen desapareciendo`() {
-        assertEquals("uno dos citado", stripMarkdown("- uno\n- dos\n> citado"))
+    fun `bullets and quotes still disappear`() {
+        assertEquals("one two quoted", stripMarkdown("- one\n- two\n> quoted"))
     }
 }

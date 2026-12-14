@@ -1,20 +1,19 @@
 import SwiftUI
 import ComposeApp
 
-/// El título de la tarjeta, **editable en el sitio**.
+/// The card's title, **editable in place**.
 ///
-/// Hasta ahora el título sólo vivía en la barra de navegación, así que desde el detalle de la
-/// tarjeta se podía cambiar el color, la fecha y las etiquetas… pero no lo único que casi siempre
-/// se quiere cambiar: cómo se llama. Renombrar obligaba a volver al tablero y buscar el ⋯ de la
-/// tarjeta.
+/// The title used to live only in the navigation bar, so from the card detail you could change the
+/// colour, the date and the labels, but not the one thing you most often want to change: its name.
+/// Renaming meant going back to the board and finding the ⋯ of the card.
 ///
-/// Guarda al pulsar «done» en el teclado, al perder el foco y al salir de la pantalla — nunca en
-/// cada pulsación: cada guardado es un PUT contra el servidor.
+/// It saves when "done" is tapped on the keyboard, when focus is lost and when leaving the screen,
+/// never on every keystroke: each save is a PUT to the server.
 struct CardTitleField: View {
-    /// El título **en crudo**. No el resuelto: guardar el título resuelto de una tarjeta-enlace se
-    /// cargaría la URL.
+    /// The **raw** title. Not the resolved one: saving the resolved title of a link card would wipe
+    /// the URL.
     let title: String
-    /// Lo que se enseña cuando no se puede editar (tarjeta-enlace o archivada).
+    /// What is shown when it can't be edited (link card or archived).
     let resolvedTitle: String
     let isEditable: Bool
     let onCommit: (String) -> Void
@@ -25,21 +24,20 @@ struct CardTitleField: View {
     var body: some View {
         Group {
             if isEditable {
-                // `axis: .vertical`: un título largo se parte en varias líneas. Con el `TextField` de
-                // una línea se cortaba y había que ir con el cursor para leerlo entero.
+                // `axis: .vertical`: a long title wraps onto several lines. With the single-line `TextField` it
+                // was cut off and you had to move the cursor to read all of it.
                 TextField("Card title", text: $draft, axis: .vertical)
                     .font(.title3.weight(.semibold))
                     .textInputAutocapitalization(.sentences)
                     .submitLabel(.done)
                     .focused($isFocused)
-                    // Con `axis: .vertical` el Intro no dispara `onSubmit`: mete un salto de línea.
-                    // Un título no lleva saltos, así que el Intro se trata como «hecho» — quitar el
-                    // foco ya guarda (ver `onChange(of: isFocused)`). También vale para un texto
-                    // pegado con saltos.
+                    // With `axis: .vertical` Return doesn't trigger `onSubmit`: it inserts a line break. A title
+                    // has no line breaks, so Return is treated as "done": removing focus already saves (see
+                    // `onChange(of: isFocused)`). It also covers pasted text containing line breaks.
                     .onChange(of: draft) { _, newDraft in
                         guard newDraft.contains(where: \.isNewline) else { return }
-                        // Por espacios, no borrados: «uno⏎dos» pegado no debe quedar «unodos». El espacio
-                        // que deja el Intro al final lo recorta `commit()`.
+                        // Spaces, not deletion: a pasted "one⏎two" must not become "onetwo". The space left by a
+                        // trailing Return is trimmed by `commit()`.
                         draft = String(newDraft.map { $0.isNewline ? " " : $0 })
                         isFocused = false
                     }
@@ -62,22 +60,22 @@ struct CardTitleField: View {
             }
         }
         .onAppear { draft = title }
-        // Si la tarjeta cambia por fuera (sync, otra pantalla) se refresca — salvo mientras se
-        // escribe, que pisaría lo tecleado.
+        // If the card changes from outside (sync, another screen) the field refreshes, except while
+        // typing, which would overwrite what was typed.
         .onChange(of: title) { _, newTitle in
             if !isFocused { draft = newTitle }
         }
         .onChange(of: isFocused) { _, focused in
             if !focused { commit() }
         }
-        // El «atrás» del sistema no quita el foco antes de desmontar la vista: sin esto, salir con
-        // el teclado abierto se comía el cambio.
+        // The system "back" doesn't remove focus before tearing the view down: without this, leaving
+        // with the keyboard open swallowed the change.
         .onDisappear { commit() }
     }
 
     private func commit() {
         let trimmed = draft.trimmingCharacters(in: .whitespacesAndNewlines)
-        // Un título vacío no lo acepta el servidor: se vuelve al que había.
+        // The server doesn't accept an empty title: go back to the previous one.
         guard !trimmed.isEmpty else {
             draft = title
             return

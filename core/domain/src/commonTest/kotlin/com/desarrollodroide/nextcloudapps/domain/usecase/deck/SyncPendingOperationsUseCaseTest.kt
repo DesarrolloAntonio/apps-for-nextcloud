@@ -26,8 +26,8 @@ class SyncPendingOperationsUseCaseTest {
         syncManager = FakeSyncManager()
         stackRepository = FakeStackRepository()
         cardRepository = FakeCardRepository()
-        // DATA-22: descartar tableros, etiquetas y comentarios ya no cae en un `else` vacío, así
-        // que el use case necesita esos dos repositorios.
+        // Discarding boards, labels and comments no longer falls into an empty `else`, so
+        // the use case needs those two repositories.
         boardRepository = FakeBoardRepository()
         useCase = SyncPendingOperationsUseCase(
             syncManager, stackRepository, cardRepository,
@@ -131,17 +131,17 @@ class SyncPendingOperationsUseCaseTest {
     }
 
     @Test
-    fun `descartar un borrado de tablero DEVUELVE el tablero`() = runTest {
-        // QA-A5-01. Esto llamaba a `markBoardAsSynced`, que sólo cambia `syncStatus` y deja
-        // `deletedAt` puesto: como todas las consultas de la tabla filtran `deletedAt = 0`, el
-        // tablero seguía escondido, y en el siguiente sync `handleLocalDeletedRemoteActive` lo
-        // volvía a poner en PENDING_DELETE y acababa borrado en el servidor. El usuario descartaba
-        // el borrado y perdía el tablero igual, sin vuelta atrás.
+    fun `discarding a board delete BRINGS BACK the board`() = runTest {
+        // This used to call `markBoardAsSynced`, which only changes `syncStatus` and leaves
+        // `deletedAt` set: since all the table queries filter `deletedAt = 0`, the board stayed
+        // hidden, and on the next sync `handleLocalDeletedRemoteActive` put it back in
+        // PENDING_DELETE and it ended up deleted on the server. The user discarded the delete and
+        // lost the board anyway, with no way back.
         val operation = PendingSyncOperation(
             id = "op-board-del",
             type = PendingSyncOperationType.BOARD_DELETE,
-            title = "Tablero",
-            description = "Borrado sin red",
+            title = "Board",
+            description = "Deleted offline",
             entityId = 7,
             timestamp = 1000L
         )
@@ -149,20 +149,20 @@ class SyncPendingOperationsUseCaseTest {
         val result = useCase.discardPendingOperation(operation)
 
         assertTrue(result.isSuccess)
-        assertEquals(listOf(7), boardRepository.borradosDeshechos, "hay que quitar la marca de borrado")
-        assertTrue(boardRepository.marcadosSynced.isEmpty(), "con «synced» a secas el tablero se queda escondido")
+        assertEquals(listOf(7), boardRepository.undoneBoardDeletes, "the delete mark must be removed")
+        assertTrue(boardRepository.markedSynced.isEmpty(), "with a plain \"synced\" the board stays hidden")
     }
 
     @Test
-    fun `descartar un borrado de lista DEVUELVE la lista`() = runTest {
-        // QA-A5-02: misma forma que en tableros. Con «synced» a secas la lista se quedaba
-        // escondida (las consultas filtran `deletedAt = 0`) hasta que el siguiente sync del tablero
-        // la repusiera desde el servidor.
+    fun `discarding a list delete BRINGS BACK the list`() = runTest {
+        // Same shape as for boards. With a plain "synced" the list stayed hidden
+        // (the queries filter `deletedAt = 0`) until the next board sync brought it
+        // back from the server.
         val operation = PendingSyncOperation(
             id = "op-stack-del",
             type = PendingSyncOperationType.STACK_DELETE,
-            title = "Lista",
-            description = "Borrada sin red",
+            title = "List",
+            description = "Deleted offline",
             entityId = 5,
             timestamp = 1000L
         )
@@ -170,18 +170,18 @@ class SyncPendingOperationsUseCaseTest {
         val result = useCase.discardPendingOperation(operation)
 
         assertTrue(result.isSuccess)
-        assertEquals(listOf(5), stackRepository.borradosDeListaDeshechos)
+        assertEquals(listOf(5), stackRepository.undoneStackDeletes)
     }
 
     @Test
-    fun `descartar una EDICION de tablero conserva el cambio local y no toca el borrado`() = runTest {
-        // La pareja negativa: deshacer el borrado sólo vale para BOARD_DELETE; una edición
-        // descartada se queda como está, fuera de la cola.
+    fun `discarding a board EDIT keeps the local change and does not touch the delete`() = runTest {
+        // The negative pair: undoing the delete only applies to BOARD_DELETE; a discarded edit
+        // stays as it is, out of the queue.
         val operation = PendingSyncOperation(
             id = "op-board-upd",
             type = PendingSyncOperationType.BOARD_UPDATE,
-            title = "Tablero",
-            description = "Renombrado sin red",
+            title = "Board",
+            description = "Renamed offline",
             entityId = 7,
             timestamp = 1000L
         )
@@ -189,11 +189,11 @@ class SyncPendingOperationsUseCaseTest {
         val result = useCase.discardPendingOperation(operation)
 
         assertTrue(result.isSuccess)
-        assertEquals(listOf(7), boardRepository.marcadosSynced)
-        assertTrue(boardRepository.borradosDeshechos.isEmpty())
-        // Autopass 2026-10-07: sin invalidar el ETag, el siguiente refresco daba 304 y el título
-        // descartado se quedaba en el móvil para siempre (y viajaba en el siguiente PUT del tablero).
-        assertTrue(boardRepository.clearBoardsCacheCalled, "hay que volver a leer el tablero del servidor")
+        assertEquals(listOf(7), boardRepository.markedSynced)
+        assertTrue(boardRepository.undoneBoardDeletes.isEmpty())
+        // Without invalidating the ETag, the next refresh gave 304 and the discarded title stayed on
+        // the phone forever (and traveled in the next PUT of the board).
+        assertTrue(boardRepository.clearBoardsCacheCalled, "the board has to be read again from the server")
     }
 
     @Test
@@ -246,14 +246,14 @@ class SyncPendingOperationsUseCaseTest {
 
         assertTrue(result.isSuccess)
         assertEquals(listOf(99), stackRepository.syncedStackIds)
-        // Igual que con el tablero: sin invalidar el ETag del tablero, el nombre descartado se queda.
+        // Same as with the board: without invalidating the board ETag, the discarded name stays.
         assertEquals(10, stackRepository.clearStacksCacheBoardId)
     }
 
     @Test
-    fun `discardPendingOperation STACK_DELETE devuelve la lista`() = runTest {
-        // QA-A5-02: antes esto afirmaba `markStackAsSynced`, que deja `deletedAt` puesto y la lista
-        // escondida. Descartar un borrado tiene que devolver la lista, no sólo sacarla de la cola.
+    fun `discardPendingOperation STACK_DELETE brings back the list`() = runTest {
+        // This used to assert `markStackAsSynced`, which leaves `deletedAt` set and the list
+        // hidden. Discarding a delete has to bring the list back, not just take it out of the queue.
         val operation = PendingSyncOperation(
             id = "op6",
             type = PendingSyncOperationType.STACK_DELETE,
@@ -266,14 +266,14 @@ class SyncPendingOperationsUseCaseTest {
         val result = useCase.discardPendingOperation(operation)
 
         assertTrue(result.isSuccess)
-        assertEquals(listOf(99), stackRepository.borradosDeListaDeshechos)
+        assertEquals(listOf(99), stackRepository.undoneStackDeletes)
         assertTrue(stackRepository.syncedStackIds.isEmpty())
     }
 
     @Test
-    fun `discardPendingOperation USER_ASSIGN tira solo la asignacion en cola`() = runTest {
-        // Antes caía en el `else`: la papelera de «Pending Sync» no hacía nada. El uid con guiones
-        // bajos comprueba que se lee bien del id, que también los usa de separador.
+    fun `discardPendingOperation USER_ASSIGN drops only the queued assignment`() = runTest {
+        // It used to fall into the `else`: the trash button of "Pending Sync" did nothing. The uid
+        // with underscores checks that it is read correctly from the id, which uses them as separator too.
         val operation = userOperation(PendingSyncOperationType.USER_ASSIGN, cardId = 818, uid = "city_ville_1")
 
         val result = useCase.discardPendingOperation(operation)
@@ -284,7 +284,7 @@ class SyncPendingOperationsUseCaseTest {
     }
 
     @Test
-    fun `discardPendingOperation USER_UNASSIGN deja al usuario asignado`() = runTest {
+    fun `discardPendingOperation USER_UNASSIGN leaves the user assigned`() = runTest {
         val operation = userOperation(PendingSyncOperationType.USER_UNASSIGN, cardId = 818, uid = "city_ville_1")
 
         val result = useCase.discardPendingOperation(operation)
@@ -322,24 +322,24 @@ class SyncPendingOperationsUseCaseTest {
         assertTrue(stackRepository.deletedPendingStackIds.isEmpty())
     }
 
-    // ── El contador del tablero (autopass 2026-10-07, pasada iOS) ──
+    // ── The board counter ──
 
     @Test
-    fun `el contador del tablero cuenta una asignacion y una etiqueta sin red`() = runTest {
-        // Tras «Assign to me» sin red la lista de tableros decía 1 y el tablero 0: sólo contaba
-        // listas y tarjetas, no asignaciones, etiquetas ni comentarios.
+    fun `the board counter counts an assignment and a label made offline`() = runTest {
+        // After "Assign to me" offline the board list said 1 and the board 0: it only counted
+        // lists and cards, not assignments, labels or comments.
         cardRepository.allCards = listOf(testCard(id = 7, stackId = 10), testCard(id = 8, stackId = 99))
         cardRepository.pendingAssignUsers = listOf(
             com.desarrollodroide.nextcloudapps.model.deck.AssignedUser(
                 id = -1, cardId = 7,
-                participant = com.desarrollodroide.nextcloudapps.model.deck.Owner("yo", "yo", "yo")
+                participant = com.desarrollodroide.nextcloudapps.model.deck.Owner("me", "me", "me")
             )
         )
         cardRepository.pendingLabelAssignments = listOf(
             com.desarrollodroide.nextcloudapps.model.deck.PendingCardLabel(
                 cardId = 7, labelId = 3, cardTitle = "t", labelTitle = "l"
             ),
-            // La tarjeta 8 es de otro tablero: no cuenta aquí.
+            // Card 8 belongs to another board: it does not count here.
             com.desarrollodroide.nextcloudapps.model.deck.PendingCardLabel(
                 cardId = 8, labelId = 3, cardTitle = "t", labelTitle = "l"
             )

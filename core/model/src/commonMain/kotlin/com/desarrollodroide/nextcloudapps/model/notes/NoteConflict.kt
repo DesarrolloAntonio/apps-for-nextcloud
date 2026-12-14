@@ -1,21 +1,21 @@
 package com.desarrollodroide.nextcloudapps.model.notes
 
 /**
- * Una nota aparcada en un conflicto 412 diferido, **con las dos versiones**.
+ * A note parked in a deferred 412 conflict, **with both versions**.
  *
- * La bandeja de conflictos ofrece «quedarme la mía / la del servidor / las dos», y dos de esas tres
- * escriben en el servidor: es la única acción de la app que puede destruir texto del usuario. Hasta
- * el 2026-09-02 sólo se le enseñaba **el título de la nota**, así que se elegía a ciegas.
+ * The conflict tray offers "keep mine / the server's / both", and two of those three write to the
+ * server: it is the only action in the app that can destroy the user's text. It used to show only
+ * **the note title**, so the choice was made blind.
  *
- * Por eso existe este tipo en vez de reutilizar [Note]: el contenido remoto vive en la fila de Room
- * (`conflictRemoteContent`) y no en el modelo de dominio, y meterlo en [Note] habría añadido un
- * campo a un `data class` que Swift construye —los valores por defecto de Kotlin no cruzan a
- * Obj-C, así que los `doCopy(...)` de iOS se quedan cojos y Android compila igual, en silencio—.
+ * That is why this type exists instead of reusing [Note]: the remote content lives in the Room row
+ * (`conflictRemoteContent`) and not in the domain model, and putting it in [Note] would have added
+ * a field to a `data class` that Swift builds. Kotlin default values do not cross to Obj-C, so the
+ * iOS `doCopy(...)` calls would break while Android compiles fine, silently.
  */
 data class NoteConflict(
-    /** La nota tal y como está en el device: la versión **local**, la que el usuario escribió. */
+    /** The note as it is on the device: the **local** version, the one the user wrote. */
     val note: Note,
-    /** El cuerpo que tiene el **servidor**, guardado al detectar el 412. */
+    /** The body the **server** has, saved when the 412 was detected. */
     val remoteContent: String
 ) {
     val id: Int get() = note.id

@@ -29,8 +29,8 @@ fun NoteGridCard(
             .fillMaxWidth()
             .aspectRatio(1f)
             .clickable(onClick = onClick),
-        // 28dp como la tarjeta de la lista: eran 12 y cambiar de rejilla a lista cambiaba la
-        // forma de la misma nota.
+        // 28dp like the list card: it used to be 12 and switching from grid to list changed the
+        // shape of the same note.
         shape = RoundedCornerShape(28.dp),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainer
@@ -67,8 +67,8 @@ fun NoteGridCard(
                         Icon(
                             imageVector = if (note.favorite) Icons.Default.Star
                             else Icons.Outlined.StarBorder,
-                            // QA-A2-05: sin nombre, TalkBack lee «botón» y ya. Mismo texto que la
-                            // tarjeta de lista, que sí lo tenía.
+                            // Without a name, TalkBack reads just "button". Same text as the
+                            // list card, which did have it.
                             contentDescription = if (note.favorite) "Remove from favorites"
                             else "Add to favorites",
                             tint = if (note.favorite) MaterialTheme.colorScheme.primary
@@ -112,8 +112,8 @@ fun NoteGridCard(
                     Spacer(modifier = Modifier.width(1.dp))
                 }
 
-                // QA-A2-06: en la lista la nota de sólo lectura lleva su distintivo; en la rejilla
-                // se veía igual que una editable.
+                // In the list the read-only note carries its badge; in the grid
+                // it looked the same as an editable one.
                 if (note.readonly) {
                     Icon(
                         imageVector = Icons.Default.Lock,

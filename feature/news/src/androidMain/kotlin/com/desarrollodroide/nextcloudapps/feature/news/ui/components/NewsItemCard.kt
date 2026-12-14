@@ -71,9 +71,10 @@ fun NewsItemCard(
         val thumbnailUrl = remember(item) {
             getThumbnailUrl(item)
         }
-        // Una imagen que el tope de tamaño no deja bajar (`NEWS-IMG-1`) no deja hueco: la fila se pinta
-        // como un artículo sin imagen. Si la URL ya se rechazó antes, desde el primer fotograma; si no,
-        // en cuanto llega el rechazo. Cualquier otro fallo (sin red, 404) sigue con el icono de imagen
+        // An image the size cap does not let download leaves no gap: the row is drawn
+        // as an article without an image. If the URL was already rejected before, from the first frame;
+        // if not, as soon as the rejection arrives. Any other failure (no network, 404) keeps the broken
+        // image icon.
         // rota.
         var skippedBySizeCap by remember(thumbnailUrl) {
             mutableStateOf(thumbnailUrl != null && thumbnailUrl in OversizedImages.shared)
@@ -486,7 +487,7 @@ private fun ThumbnailImage(
             }
         },
         error = { state ->
-            // Rechazada por el tope: nada, ni el icono —la fila la quita en el fotograma siguiente—.
+            // Rejected by the cap: draw nothing, not even the icon (the row removes it on the next frame).
             if (!state.result.throwable.isImageTooLarge()) {
                 Box(
                     modifier = Modifier
@@ -581,11 +582,11 @@ private val previewItem = NewsItem(
     id = 1,
     guid = "g1",
     guidHash = "h1",
-    url = "https://example.org/articulo",
-    title = "Nextcloud 33 llega con inicio de sesión por QR de un solo uso",
-    author = "Redacción",
+    url = "https://example.org/article",
+    title = "Nextcloud 33 adds one-time QR sign-in",
+    author = "Editorial team",
     pubDate = 1_756_000_000L,
-    body = "El nuevo flujo canjea un token de un solo uso por una contraseña de aplicación.",
+    body = "The new flow exchanges a one-time token for an app password.",
     feedId = 7,
     unread = true
 )
@@ -598,7 +599,7 @@ fun NewsItemCardUnreadPreview() {
     }
 }
 
-// Leído y con la opción de atenuar: es el par que hay que mirar junto, se ajusta a ojo.
+// Read with the dim option on: this is the pair to look at together, tuned by eye.
 @Preview
 @Composable
 fun NewsItemCardReadDimmedPreview() {
@@ -613,7 +614,7 @@ fun NewsItemCardReadDimmedPreview() {
     }
 }
 
-// Favorito, sin miniaturas y con título largo: los tres casos que estiran la tarjeta.
+// Starred, no thumbnails and a long title: the three cases that stretch the card.
 @Preview
 @Composable
 fun NewsItemCardStarredNoThumbnailPreview() {
@@ -621,10 +622,10 @@ fun NewsItemCardStarredNoThumbnailPreview() {
         NewsItemCard(
             item = previewItem.copy(
                 starred = true,
-                title = "Un titular deliberadamente largo para comprobar dónde recorta la tarjeta " +
-                    "y si el resto de la fila sigue cuadrando"
+                title = "A deliberately long headline to check where the card truncates it " +
+                    "and whether the rest of the row still lines up"
             ),
-            feedTitle = "Un feed con nombre también largo",
+            feedTitle = "A feed with an equally long name",
             onClick = {},
             onStarClick = {},
             showThumbnails = false

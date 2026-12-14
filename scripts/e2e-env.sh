@@ -1,58 +1,58 @@
 #!/usr/bin/env bash
 #
-# Puente de credenciales E2E: e2e.properties → variables de entorno para XCUITest.
+# E2E credentials bridge: e2e.properties → environment variables for XCUITest.
 #
-# ¿Por qué hace falta? Las dos suites leen las credenciales de sitios distintos:
-#   - Android las recibe de Gradle, que ya lee `e2e.properties` (composeApp/build.gradle.kts).
-#   - iOS las lee de variables de entorno, porque Xcode no sabe nada de ese fichero.
-# La salida obvia sería pegarlas a mano en el scheme de Xcode, pero eso duplica los secretos en un
-# `.xcscheme` que SÍ está trackeado en git. Esto las pasa en tiempo de ejecución y no deja rastro.
+# Why it is needed: the two suites read the credentials from different places:
+#   - Android gets them from Gradle, which already reads `e2e.properties` (composeApp/build.gradle.kts).
+#   - iOS reads them from environment variables, because Xcode knows nothing about that file.
+# The obvious way out would be to paste them by hand into the Xcode scheme, but that duplicates the
+# secrets in an `.xcscheme` that IS tracked in git. This passes them at run time and leaves no trace.
 #
-# `xcodebuild` reenvía al proceso de test toda variable con prefijo `TEST_RUNNER_`, quitándoselo.
-# O sea que `TEST_RUNNER_E2E_USERNAME` llega a `E2ETestConfig.swift` como `E2E_USERNAME`.
+# `xcodebuild` forwards to the test process every variable with the `TEST_RUNNER_` prefix, removing it.
+# So `TEST_RUNNER_E2E_USERNAME` reaches `E2ETestConfig.swift` as `E2E_USERNAME`.
 #
-# Uso:
+# Usage:
 #   source scripts/e2e-env.sh
 #   xcodebuild test -project iosApp/iosApp.xcodeproj -scheme iosApp \
 #     -destination 'id=<UDID>' -only-testing:iosAppUITests/BookmarksShareUITest \
 #     -derivedDataPath /tmp/xcuitest-dd
 #
-# O de una vez:
+# Or in one go:
 #   scripts/e2e-env.sh xcodebuild test …
 #
-# Las credenciales tienen que ser **app-passwords** (Nextcloud → Ajustes → Seguridad → Dispositivos
-# y sesiones), no la contraseña de la cuenta: son revocables una a una, no permiten cambiar la
-# contraseña real, y funcionan aunque la cuenta tenga 2FA — con 2FA, la contraseña de la cuenta
-# devuelve 401 por Basic Auth.
+# The credentials have to be **app passwords** (Nextcloud → Settings → Security → Devices
+# and sessions), not the account password: they can be revoked one by one, they do not allow
+# changing the real password, and they work even if the account has 2FA — with 2FA, the account
+# password returns 401 on Basic Auth.
 #
-# Cómo preparar el servidor: composeApp/src/androidTest/…/e2e/deck/E2E_SERVER_SETUP.md.
+# How to prepare the server: composeApp/src/androidTest/…/e2e/deck/E2E_SERVER_SETUP.md.
 
-# OJO: `set -e` NO se pone aquí. Este fichero se usa con `source`, así que corre en la shell del
-# usuario: un `set -e` le cerraría el terminal entero al primer fallo.
+# NOTE: `set -e` is NOT used here. This file is used with `source`, so it runs in the user's shell:
+# a `set -e` would close the whole terminal on the first failure.
 set -u
 
-# La raíz sale de git y no de la ruta del script.
+# The root comes from git and not from the script path.
 #
-# Antes era `dirname "${BASH_SOURCE[0]}"`, y eso **sólo funciona en bash**. La shell por defecto de
-# macOS es **zsh**, donde `BASH_SOURCE` no existe: al hacer `source`, con `set -u` el script moría
-# con *«BASH_SOURCE[0]: parameter not set»* y, sin él, `dirname ""` daba `.` → `REPO_ROOT=/` →
-# «no existe //e2e.properties» → **exportaba 0 variables**. El síntoma no era ése, sino un test de
-# iOS fallando por credenciales, que es mucho peor de diagnosticar. (Pasó el 2026-08-14.)
+# `dirname "${BASH_SOURCE[0]}"` **only works in bash**. The default shell of macOS is **zsh**,
+# where `BASH_SOURCE` does not exist: when sourced, with `set -u` the script died with
+# *"BASH_SOURCE[0]: parameter not set"* and, without it, `dirname ""` gave `.` → `REPO_ROOT=/` →
+# "//e2e.properties does not exist" → **it exported 0 variables**. The symptom was not that, but an
+# iOS test failing because of credentials, which is much harder to diagnose.
 REPO_ROOT="$(git rev-parse --show-toplevel 2>/dev/null)"
 if [ -z "$REPO_ROOT" ]; then
-  echo "e2e-env: hay que ejecutarlo dentro del repositorio (git rev-parse falló)" >&2
+  echo "e2e-env: it has to run inside the repository (git rev-parse failed)" >&2
   return 1 2>/dev/null || exit 1
 fi
 PROPS="$REPO_ROOT/e2e.properties"
 
 if [[ ! -f "$PROPS" ]]; then
-  echo "e2e-env: no existe $PROPS" >&2
-  echo "         copia e2e.properties.example a e2e.properties y rellénalo." >&2
+  echo "e2e-env: $PROPS does not exist" >&2
+  echo "         copy e2e.properties.example to e2e.properties and fill it in." >&2
   return 1 2>/dev/null || exit 1
 fi
 
-# Sólo las claves que esperamos, y sin `eval`: el valor puede llevar cualquier cosa menos salto de
-# línea, y no queremos que un `$(…)` en una contraseña se ejecute.
+# Only the keys we expect, and without `eval`: the value can contain anything except a newline,
+# and we do not want a `$(…)` in a password to be executed.
 while IFS= read -r line; do
   [[ "$line" =~ ^[[:space:]]*# ]] && continue
   [[ "$line" != *=* ]] && continue
@@ -67,27 +67,27 @@ while IFS= read -r line; do
   esac
 done < "$PROPS"
 
-# Resumen sin secretos, para saber qué se ha cargado.
+# Summary without secrets, to know what was loaded.
 #
-# El `eval` es a propósito y está acotado: `$1` es siempre un nombre de variable **literal** de las
-# líneas de abajo, nunca entrada externa, y lo que se expande es el *nombre*, no el valor — la
-# contraseña no llega a pasar por el parser. La alternativa de bash, `${!1}`, no existe en zsh
-# (*bad substitution*), y zsh es la shell por defecto de macOS.
+# The `eval` is deliberate and bounded: `$1` is always a **literal** variable name from the
+# lines below, never external input, and what gets expanded is the *name*, not the value — the
+# password never goes through the parser. The bash alternative, `${!1}`, does not exist in zsh
+# (*bad substitution*), and zsh is the default shell of macOS.
 _e2e_state() {
   eval "_v=\${$1:-}"
   [ -n "$_v" ] && echo "ok" || echo "—"
 }
 {
-  echo "e2e-env: cargado desde e2e.properties"
-  echo "  servidor : ${TEST_RUNNER_E2E_SERVER_URL:-—}"
-  echo "  A (dueña)        : ${TEST_RUNNER_E2E_USERNAME:-—}   password: $(_e2e_state TEST_RUNNER_E2E_APP_PASSWORD)"
-  echo "  B (destinataria) : ${TEST_RUNNER_E2E_B_USERNAME:-—}   password: $(_e2e_state TEST_RUNNER_E2E_B_APP_PASSWORD)"
-  echo "  C (negativo)     : ${TEST_RUNNER_E2E_C_USERNAME:-—}   password: $(_e2e_state TEST_RUNNER_E2E_C_APP_PASSWORD)"
+  echo "e2e-env: loaded from e2e.properties"
+  echo "  server   : ${TEST_RUNNER_E2E_SERVER_URL:-—}"
+  echo "  A (owner)        : ${TEST_RUNNER_E2E_USERNAME:-—}   password: $(_e2e_state TEST_RUNNER_E2E_APP_PASSWORD)"
+  echo "  B (recipient)    : ${TEST_RUNNER_E2E_B_USERNAME:-—}   password: $(_e2e_state TEST_RUNNER_E2E_B_APP_PASSWORD)"
+  echo "  C (negative)     : ${TEST_RUNNER_E2E_C_USERNAME:-—}   password: $(_e2e_state TEST_RUNNER_E2E_C_APP_PASSWORD)"
   [[ -z "${TEST_RUNNER_E2E_C_USERNAME:-}" ]] && \
-    echo "  ⚠️  sin cuenta C: los tests SHR-07/08 (control negativo) se saltan, NO se dan por buenos."
+    echo "  ⚠️  no C account: the SHR-07/08 tests (negative control) are skipped, NOT counted as passing."
 } >&2
 
-# Si se pasan argumentos, se ejecutan con este entorno; si no, se asume `source`.
+# If arguments are given, they run with this environment; otherwise `source` is assumed.
 if [[ $# -gt 0 ]]; then
   exec "$@"
 fi

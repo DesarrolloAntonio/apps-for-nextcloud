@@ -649,7 +649,7 @@ internal class KtorDeckApi(
 
         val response = httpClient.put(url) {
             nextcloudHeaders(session)
-            // Con `color` explícito aunque sea null: ver `toRequestJson` (autopass 2026-10-07).
+            // With an explicit `color` even when null: see `toRequestJson`.
             setBody(requestBody.toRequestJson(json))
         }
         
@@ -1008,12 +1008,12 @@ internal class KtorDeckApi(
 
     override suspend fun transferBoardOwner(boardId: Int, newOwner: String) {
         val session = sessionProvider()
-        // Ruta web, igual que el clonado: no está bajo /api/v1.x.
+        // Web route, like the clone: it is not under /api/v1.x.
         val url = "${session.baseUrl}/index.php/apps/deck/boards/$boardId/transferOwner"
         logger.d { "🌐 API Request - PUT $url (newOwner=$newOwner)" }
 
         val response = httpClient.put(url) {
-            // Como el clonado: la cabecera OCS es la que salta el CSRF de la ruta web.
+            // Like the clone: the OCS header is what bypasses CSRF on the web route.
             nextcloudHeaders(session, includeOcsHeader = true)
             setBody(TransferBoardOwnerRequestDTO(newOwner = newOwner))
         }
@@ -1027,7 +1027,7 @@ internal class KtorDeckApi(
             logger.e { "Failed to transfer board owner. Status: ${response.status}, Error: $errorBody" }
             throw HttpException(
                 response.status.value,
-                // El 401 aquí no es «tu sesión ha caducado», es «no eres el propietario».
+                // A 401 here does not mean "your session expired", it means "you are not the owner".
                 if (response.status.value == 401) {
                     "Only the board owner can transfer ownership"
                 } else {

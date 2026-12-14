@@ -18,8 +18,8 @@ kotlin {
         }
 
         androidMain.dependencies {
-            // Login por QR. CameraX pone la vista previa y ZXing descodifica: es Java puro y no
-            // arrastra Play Services, que es lo que costaría ML Kit por lo mismo.
+            // QR login. CameraX provides the preview and ZXing decodes: it is plain Java and does
+            // not pull in Play Services, which is what ML Kit would cost for the same job.
             implementation(libs.androidx.activity.compose)
             implementation(libs.androidx.camera.camera2)
             implementation(libs.androidx.camera.lifecycle)

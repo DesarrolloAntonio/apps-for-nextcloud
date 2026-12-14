@@ -22,18 +22,18 @@ import com.desarrollodroide.nextcloudapps.model.deck.toggleTaskAt
 import com.mikepenz.markdown.m3.Markdown
 
 /**
- * Markdown de lectura con las casillas de tarea REALES.
+ * Reading Markdown with REAL task checkboxes.
  *
- * El `Markdown` de mikepenz pinta `- [ ]` como un checkbox y ahí acaba: es decorativo, no responde
- * al toque. En el Deck web se marcan con un clic, así que la app parecía rota. Aquí se interceptan
- * sólo las líneas de tarea y se pintan con un [Checkbox] de verdad; el resto va al renderer de
- * siempre, en bloques contiguos, para no romper tablas ni código.
+ * mikepenz's `Markdown` draws `- [ ]` as a checkbox and that is where it ends: it is decorative
+ * and does not respond to taps. On the Deck web they are ticked with a click, so the app looked
+ * broken. Here only the task lines are intercepted and drawn with a real [Checkbox]; the rest goes
+ * to the usual renderer, in contiguous blocks, so tables and code are not broken.
  *
- * Vive en `feature/ui` desde el 2026-11-13 (F15): Notes la necesitaba igual —en la web las casillas
- * de una nota se marcan con un toque y en la app no hacían nada—.
+ * It lives in `feature/ui` because both Deck and Notes need it: on the web the checkboxes of a
+ * note are ticked with a tap.
  *
- * @param onToggleTask null = sólo lectura (card archivada, nota de sólo lectura).
- * @param renderMarkdown cómo se pinta el Markdown que no es de tareas (Notes trae su tipografía).
+ * @param onToggleTask null = read-only (archived card, read-only note).
+ * @param renderMarkdown how non-task Markdown is drawn (Notes brings its own typography).
  */
 @Composable
 fun TaskListMarkdown(
@@ -51,8 +51,8 @@ fun TaskListMarkdown(
     }
 
     Column(modifier = modifier.fillMaxWidth()) {
-        // Los tramos que no son tareas se acumulan y se pintan de una vez: un `Markdown` por línea
-        // partiría párrafos y listas en trozos sueltos.
+        // Runs that are not tasks are accumulated and drawn at once: one `Markdown` per line would
+        // break paragraphs and lists into loose pieces.
         val pending = StringBuilder()
 
         @Composable

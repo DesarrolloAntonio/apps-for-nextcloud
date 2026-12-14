@@ -19,10 +19,10 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * `moveFeedsToRoot` contra una base de datos DE VERDAD.
+ * `moveFeedsToRoot` against a REAL database.
  *
- * Hace falta Room real: la clave ajena de `news_feeds.folderId` sólo existe aquí, y es justo lo que
- * rompía (QA-A4-09). Con el DAO de mentira de `commonTest` el fallo no se ve.
+ * Real Room is needed: the foreign key of `news_feeds.folderId` only exists here, and it is exactly
+ * what used to break. With the fake DAO in `commonTest` the failure does not show.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(AndroidJUnit4::class)
@@ -32,7 +32,7 @@ class NewsFeedDaoInstrumentedTest {
     private lateinit var feedDao: NewsFeedDao
     private lateinit var folderDao: NewsFolderDao
 
-    private val cuenta = "alice@https://cloud.test.com"
+    private val account = "alice@https://cloud.test.com"
 
     @Before
     fun setup() {
@@ -51,36 +51,36 @@ class NewsFeedDaoInstrumentedTest {
     }
 
     @Test
-    fun losFeedsDeUnaCarpetaBorradaSeQuedanEnLaRaiz() = runTest {
-        // QA-A4-09: esto ponía `folderId = 0`, y no hay ninguna carpeta 0: SQLite rechazaba la
-        // escritura («FOREIGN KEY constraint failed») DESPUÉS de que el servidor ya hubiera borrado
-        // la carpeta, así que los feeds se quedaban apuntando a una carpeta inexistente y
-        // desaparecían de la pantalla. Y aun pasando, la raíz se pinta con `folderId == null`.
-        folderDao.upsertFolders(listOf(NewsFolderEntity(id = 7, name = "Tecnología", accountId = cuenta)))
+    fun feedsOfDeletedFolderStayAtTheRoot() = runTest {
+        // This used to set `folderId = 0`, and there is no folder 0: SQLite rejected the write
+        // ("FOREIGN KEY constraint failed") AFTER the server had already deleted the folder, so the feeds
+        // kept pointing at a nonexistent folder and disappeared from the screen. And even if it went
+        // through, the root is drawn with `folderId == null`.
+        folderDao.upsertFolders(listOf(NewsFolderEntity(id = 7, name = "Technology", accountId = account)))
         feedDao.upsertFeeds(listOf(feed(id = 1, folderId = 7), feed(id = 2, folderId = 7)))
 
-        feedDao.moveFeedsToRoot(cuenta, folderId = 7)
+        feedDao.moveFeedsToRoot(account, folderId = 7)
 
-        val feeds = feedDao.getFeeds(cuenta)
+        val feeds = feedDao.getFeeds(account)
         assertEquals(2, feeds.size)
-        feeds.forEach { assertNull("la raíz es NULL, no 0", it.folderId) }
+        feeds.forEach { assertNull("the root is NULL, not 0", it.folderId) }
     }
 
     @Test
-    fun losFeedsDeOtraCarpetaNoSeTocan() = runTest {
-        // La pareja negativa: sin esto, «se quedan en la raíz» pasaría igual con un código que
-        // vaciara la carpeta de TODOS los feeds de la cuenta.
+    fun feedsOfOtherFoldersAreNotTouched() = runTest {
+        // The negative pair: without this, "they stay at the root" would pass just the same with code that
+        // emptied the folder of ALL the account's feeds.
         folderDao.upsertFolders(
             listOf(
-                NewsFolderEntity(id = 7, name = "Tecnología", accountId = cuenta),
-                NewsFolderEntity(id = 8, name = "Android", accountId = cuenta)
+                NewsFolderEntity(id = 7, name = "Technology", accountId = account),
+                NewsFolderEntity(id = 8, name = "Android", accountId = account)
             )
         )
         feedDao.upsertFeeds(listOf(feed(id = 1, folderId = 7), feed(id = 2, folderId = 8)))
 
-        feedDao.moveFeedsToRoot(cuenta, folderId = 7)
+        feedDao.moveFeedsToRoot(account, folderId = 7)
 
-        val feeds = feedDao.getFeeds(cuenta).associateBy { it.id }
+        val feeds = feedDao.getFeeds(account).associateBy { it.id }
         assertNull(feeds.getValue(1L).folderId)
         assertEquals(8L, feeds.getValue(2L).folderId)
     }
@@ -98,6 +98,6 @@ class NewsFeedDaoInstrumentedTest {
         pinned = false,
         updateErrorCount = 0,
         lastUpdateError = null,
-        accountId = cuenta
+        accountId = account
     )
 }

@@ -39,11 +39,11 @@ import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Instant
 
 /**
- * El valor de una fecha en el panel de atributos: la fecha en negrita y, al lado, cuánto queda
- * —«in 9 days»— en una pastilla teñida por proximidad (vencida → rojo, hoy → naranja…).
+ * A date's value in the attribute panel: the date in bold and, beside it, how long is left
+ * ("in 9 days") in a pill tinted by proximity (overdue = red, today = orange…).
  *
- * Es sólo el VALOR: ni cabecera ni botón de quitar. La fila del panel pone el icono y el nombre,
- * y de editar se encarga [CardDateTimePickerDialog], que también permite borrarla.
+ * It is only the VALUE: no header and no remove button. The panel row provides the icon and
+ * name, and [CardDateTimePickerDialog] handles editing, which also allows clearing it.
  */
 @Composable
 fun CardDateValue(
@@ -53,8 +53,8 @@ fun CardDateValue(
     val (backgroundColor, textColor) = DateColors.getDateColors(value)
     val relative = DateUtils.formatRelativeTime(value)
 
-    // FlowRow y la pastilla sin cortes: con la letra al 150 % no cabían las dos en una línea y la
-    // pastilla partía la palabra («tomor / row»). Ahora baja entera a la línea de abajo.
+    // FlowRow and the pill without cuts: at 150 % font scale both did not fit on one line and the
+    // pill split the word ("tomor / row"). Now it drops whole to the next line.
     FlowRow(
         modifier = modifier,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -85,11 +85,11 @@ fun CardDateValue(
 }
 
 /**
- * Elegir la fecha y la hora de una tarjeta: primero el calendario, luego el reloj.
+ * Picks the date and time of a card: the calendar first, then the clock.
  *
- * [onValueChange] recibe el instante en ISO-8601, o `null` al pulsar «Clear» — que el repositorio
- * convierte en `Patch.Set(null)`, distinto de «no toques esto» (ver CARD-PUT-001). El botón de
- * borrar sólo sale si ya había fecha.
+ * [onValueChange] receives the instant in ISO-8601, or `null` on "Clear", which the repository
+ * turns into `Patch.Set(null)`, different from "do not touch this". The clear button only
+ * appears if there was already a date.
  */
 @OptIn(ExperimentalMaterial3Api::class, kotlin.time.ExperimentalTime::class)
 @Composable
@@ -194,7 +194,7 @@ private fun parseDateTime(value: String?): LocalDateTime? {
     }
 }
 
-/** «dd/MM/yyyy, HH:mm». */
+/** "dd/MM/yyyy, HH:mm". */
 @OptIn(kotlin.time.ExperimentalTime::class)
 internal fun formatDisplayDate(dateString: String?): String {
     val localDateTime = parseDateTime(dateString) ?: return dateString.orEmpty()

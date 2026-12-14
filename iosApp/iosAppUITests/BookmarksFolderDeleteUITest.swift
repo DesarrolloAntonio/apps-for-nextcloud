@@ -1,34 +1,31 @@
 import XCTest
 
-/// `FLD-05` (lado iOS) — borrar una **subcarpeta** desde la barra lateral de Bookmarks.
+/// Deleting a **subfolder** from the Bookmarks sidebar (iOS side).
 ///
-/// ## Por qué existe
+/// ## Why it exists
 ///
-/// Lo reportó el usuario el 2026-08-20: fue a borrar una carpeta que está **dentro de otra** y «no
-/// hay manera». En Android la misma operación funciona de punta a punta —comprobado en el emulador
-/// el mismo día: `DELETE /folder/{id}` sale y la carpeta desaparece del servidor—, así que el fallo,
-/// si lo hay, es de iOS.
+/// A user reported that deleting a folder that is **inside another one** "doesn't work". On Android the same
+/// operation works end to end: `DELETE /folder/{id}` is sent and the folder disappears from the server. So if
+/// there is a bug, it is on iOS.
 ///
-/// Ningún test cubría esto. `FLD-05` estaba en el plan de test marcado ⬜, como otros 347 escenarios
-/// de los cinco planes.
+/// No test covered this.
 ///
-/// ## Qué mira, y por qué así
+/// ## What it checks, and why
 ///
-/// La sospecha concreta es el ⋮: en iOS la fila entera es un `Button` y el menú es un `Menu`
-/// **dentro de su label** (`BookmarksSidebarRows.swift`). Ese anidamiento es el caso clásico en el
-/// que el botón de fuera se traga el toque; está mitigado con `.buttonStyle(.borderless)`, que
-/// suele bastar, pero es lo primero que hay que descartar. Por eso el test **no** usa la pulsación
-/// larga: usa el ⋮ visible, que es lo que usa una persona.
+/// The concrete suspect is the ⋮ menu: on iOS the whole row is a `Button` and the menu is a `Menu` **inside its
+/// label** (`BookmarksSidebarRows.swift`). That nesting is the classic case where the outer button swallows the
+/// tap. It is mitigated with `.buttonStyle(.borderless)`, which usually is enough, but it is the first thing to
+/// rule out. That is why the test does **not** use a long press: it uses the visible ⋮, like a person would.
 ///
-/// El oráculo es doble a propósito: que la fila desaparezca de la pantalla **y** que el servidor ya
-/// no la devuelva. Sólo lo primero pasaría igual si la UI la ocultara sin borrar nada; sólo lo
-/// segundo no distingue «lo borró la app» de «lo borró el `tearDown`».
+/// The oracle is double on purpose: the row must disappear from the screen **and** the server must no longer
+/// return it. The first alone would pass if the UI hid the row without deleting anything; the second alone
+/// cannot tell "the app deleted it" from "`tearDown` deleted it".
 ///
-/// La carpeta se crea por API en cada ejecución (`QA_SUB_DEL_<n>`), así que el test se puede
-/// repetir y no depende de que nadie deje datos preparados en la cuenta.
+/// The folder is created through the API on every run (`QA_SUB_DEL_<n>`), so the test can be repeated and does
+/// not depend on anyone leaving data prepared in the account.
 final class BookmarksFolderDeleteUITest: BaseUITest {
 
-    /// Carpeta padre de la cuenta de pruebas.
+    /// Parent folder of the test account.
     private let parentFolderId = 6
     private var childFolderId: Int?
     private var childTitle = ""
@@ -66,21 +63,21 @@ final class BookmarksFolderDeleteUITest: BaseUITest {
 
     override func setUpWithError() throws {
         try super.setUpWithError()
-        XCTAssertTrue(E2ETestConfig.isConfigured, "Credenciales E2E sin configurar")
+        XCTAssertTrue(E2ETestConfig.isConfigured, "E2E credentials not configured")
         childTitle = "QA_SUB_DEL_\(Int(Date().timeIntervalSince1970) % 100000)"
         let created = request("POST", "/folder", body: "title=\(childTitle)&parent_folder=\(parentFolderId)")
         let item = created?["item"] as? [String: Any]
         childFolderId = item?["id"] as? Int
-        XCTAssertNotNil(childFolderId, "No se pudo crear la subcarpeta de prueba por API")
+        XCTAssertNotNil(childFolderId, "Could not create the test subfolder through the API")
     }
 
     override func tearDownWithError() throws {
-        // Si el test falló, la carpeta sigue ahí: se limpia para no dejar basura en la cuenta.
+        // If the test failed the folder is still there: clean it up so no junk is left in the account.
         if let id = childFolderId { _ = request("DELETE", "/folder/\(id)") }
         try super.tearDownWithError()
     }
 
-    /// ¿Sigue el servidor devolviendo la subcarpeta?
+    /// Does the server still return the subfolder?
     private func existsOnServer(_ id: Int) -> Bool {
         guard let root = request("GET", "/folder"), let data = root["data"] as? [[String: Any]] else {
             return false
@@ -95,9 +92,9 @@ final class BookmarksFolderDeleteUITest: BaseUITest {
         return walk(data)
     }
 
-    /// Qué filas de carpeta ve XCUITest ahora mismo. Va en el mensaje de fallo: un «no aparece»
-    /// sin decir qué SÍ aparece obliga a otra ejecución entera para averiguarlo.
-    /// Cuántas filas de carpeta hay ahora mismo. Sirve para saber si un padre está desplegado.
+    /// Which folder rows XCUITest sees right now. It goes in the failure message: a bare "not found"
+    /// without saying what IS there forces another full run to find out.
+    /// How many folder rows there are right now. Tells whether a parent is expanded.
     private func folderRowCount() -> Int {
         app.descendants(matching: .any)
             .matching(NSPredicate(format: "identifier BEGINSWITH 'bm_folder_row_'"))
@@ -117,61 +114,59 @@ final class BookmarksFolderDeleteUITest: BaseUITest {
 
         launchAppAuthenticated()
 
-        // La baldosa es un Button en SwiftUI, pero se busca por cualquier tipo: el
-        // identificador va en el contenedor y XCUITest lo expone según el estilo del botón.
+        // The tile is a Button in SwiftUI, but it is looked up with any type: the
+        // identifier is on the container and XCUITest exposes it depending on the button style.
         let bookmarks = app.descendants(matching: .any)["home_tile_bookmarks"].firstMatch
-        XCTAssertTrue(bookmarks.waitForExistence(timeout: timeout), "No se ve la baldosa de Bookmarks")
-        // Existir no basta: en el iPhone la rejilla todavía se está colocando y el primer `tap()`
-        // se pierde («Failed to not hittable»). Se espera a que sea pulsable de verdad.
+        XCTAssertTrue(bookmarks.waitForExistence(timeout: timeout), "The Bookmarks tile is not visible")
+        // Existing is not enough: on the iPhone the grid is still being laid out and the first `tap()`
+        // gets lost ("Failed to not hittable"). Wait until it is really tappable.
         let hittable = NSPredicate(format: "isHittable == true")
         expectation(for: hittable, evaluatedWith: bookmarks)
         waitForExpectations(timeout: timeout)
         bookmarks.tap()
 
-        // Desplegar la carpeta padre para que aparezca la hija.
+        // Expand the parent folder so the child appears.
         let chevron = app.buttons["bm_folder_chevron_\(parentFolderId)"]
         XCTAssertTrue(
             chevron.waitForExistence(timeout: longTimeout),
-            "No se ve el desplegable de la carpeta padre (bm_folder_chevron_\(parentFolderId))"
+            "The parent folder's expand control is not visible (bm_folder_chevron_\(parentFolderId))"
         )
-        // Cuántas carpetas raíz hay antes de desplegar: la referencia para saber si se desplegó.
+        // How many root folders there are before expanding: the reference to know whether it expanded.
         let raices = folderRowCount()
 
-        // La hija se renderiza justo debajo del padre, que está a la vista: no hay que buscarla
-        // desplazándose. Lo que sí hay que hacer es **esperar**, porque la carpeta se crea por API
-        // milisegundos antes de arrancar y la app pinta primero su copia local del árbol. Se
-        // reintenta desplegando, por si un refresco vuelve a plegar el padre.
+        // The child is rendered right under the parent, which is on screen: there is no need to scroll to find
+        // it. What is needed is to **wait**, because the folder is created through the API milliseconds before
+        // launch and the app first draws its local copy of the tree. Expanding is retried in case a refresh
+        // collapses the parent again.
         //
-        // Comprobado a mano en el simulador de iPhone (2026-08-20): crear una carpeta en el
-        // servidor y relanzar la app la enseña — o sea que esto es espera, no un fallo de la app.
+        // Checked by hand in the iPhone simulator: creating a folder on the server and relaunching the app shows
+        // it, so this is a wait and not an app bug.
         let row = app.buttons["bm_folder_row_\(childId)"]
 
-        // Primero: asegurarse de que el padre queda DESPLEGADO. El intento anterior reintentaba
-        // «si no está la hija, pulsa el chevron», y como la hija nunca estaba, lo que hacía era
-        // **alternar** desplegar/plegar cada cinco segundos: la mitad del tiempo estaba cerrado.
-        // Se comprueba por el número de filas de carpeta: con sólo las raíces, está plegado.
-        var intentos = 0
-        while folderRowCount() <= raices && intentos < 4 {
-            // Se pulsa por COORDENADA, no con `tap()` a secas. En el iPhone el chevron es un
-            // botón dentro del `Button` de la fila y XCUITest no llegaba a activarlo: el test se
-            // pasó minutos «desplegando» sin que el padre se abriera nunca, mientras que el mismo
-            // toque por píxeles (idb) sí lo abre. En el iPad `tap()` bastaba.
+        // First: make sure the parent ends up EXPANDED. The earlier attempt retried "if the child is missing,
+        // tap the chevron", and since the child was never there it **toggled** expand/collapse every five
+        // seconds, so it was closed half of the time. It is checked by the number of folder rows: with only the
+        // roots, it is collapsed.
+        var attempts = 0
+        while folderRowCount() <= raices && attempts < 4 {
+            // Tap by COORDINATE, not with a plain `tap()`. On the iPhone the chevron is a button inside the row's
+            // `Button` and XCUITest did not manage to activate it: the test spent minutes "expanding" without the
+            // parent ever opening, while the same tap by pixels (idb) does open it. On the iPad `tap()` was enough.
             if chevron.exists {
                 chevron.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
             }
             _ = app.buttons["bm_folder_row_\(childId)"].waitForExistence(timeout: 4)
-            intentos += 1
+            attempts += 1
         }
 
-        // Y ahora sólo esperar, sin volver a tocar el chevron: la carpeta se crea por API
-        // milisegundos antes de arrancar y la app pinta primero su copia local del árbol.
-        // Comprobado a mano en el simulador (2026-08-20): crear una carpeta en el servidor y
-        // relanzar la app la enseña, así que esto es espera y no un fallo de la app.
+        // Now just wait, without touching the chevron again: the folder is created through the API
+        // milliseconds before launch and the app first draws its local copy of the tree.
+        // Checked by hand in the simulator: creating a folder on the server and relaunching the app shows it,
+        // so this is a wait and not an app bug.
         if !row.waitForExistence(timeout: 30) {
-            // Relanzar la app. Comprobado a mano en el simulador: crear una carpeta en el servidor
-            // y **volver a abrir** la app la enseña. Al arrancar, la app pinta primero su copia
-            // local del árbol y refresca después, y la carpeta se crea segundos antes del primer
-            // arranque, así que a veces no llega a ese primer refresco.
+            // Relaunch the app. Checked by hand in the simulator: creating a folder on the server and **reopening**
+            // the app shows it. On launch the app first draws its local copy of the tree and refreshes afterwards,
+            // and the folder is created seconds before the first launch, so sometimes it misses that first refresh.
             app.terminate()
             app.launch()
             let bookmarks2 = app.descendants(matching: .any)["home_tile_bookmarks"].firstMatch
@@ -194,38 +189,38 @@ final class BookmarksFolderDeleteUITest: BaseUITest {
 
         XCTAssertTrue(
             row.waitForExistence(timeout: timeout),
-            "La subcarpeta '\(childTitle)' no aparece bajo su padre ni bajando la lista. " +
-                "Filas de carpeta visibles: \(visibleFolderRows())\n" +
-                "Árbol:\n\(String(app.debugDescription.prefix(3000)))"
+            "Subfolder '\(childTitle)' does not appear under its parent or when scrolling the list. " +
+                "Visible folder rows: \(visibleFolderRows())\n" +
+                "Tree:\n\(String(app.debugDescription.prefix(3000)))"
         )
 
-        // El ⋮ visible, no la pulsación larga: es lo que usa una persona, y es justo el control
-        // del que se sospecha.
+        // The visible ⋮, not the long press: it is what a person uses, and it is exactly the control under
+        // suspicion.
         let menu = app.buttons["bm_folder_menu_\(childId)"]
-        XCTAssertTrue(menu.waitForExistence(timeout: timeout), "La subcarpeta no tiene menú ⋮")
+        XCTAssertTrue(menu.waitForExistence(timeout: timeout), "The subfolder has no ⋮ menu")
         menu.tap()
 
         let delete = app.buttons["Delete"]
         XCTAssertTrue(
             delete.waitForExistence(timeout: timeout),
-            "El menú ⋮ de una subcarpeta no ofrece «Delete». Si la carpeta no fuera tuya esto es " +
-                "lo esperado (sólo «Details»), pero esta la acaba de crear el propio test."
+            "The ⋮ menu of a subfolder does not offer «Delete». If the folder were not yours this is " +
+                "expected (only «Details»), but this one was just created by the test itself."
         )
         delete.tap()
 
-        // El botón de confirmar dice lo que de verdad pasa: la carpeta va a la papelera.
+        // The confirm button says what really happens: the folder goes to the trash.
         let confirm = app.alerts.buttons["Move to trash"]
-        XCTAssertTrue(confirm.waitForExistence(timeout: timeout), "No sale el diálogo de confirmación")
+        XCTAssertTrue(confirm.waitForExistence(timeout: timeout), "The confirmation dialog does not show")
         confirm.tap()
 
         XCTAssertTrue(
             row.waitForNonExistence(timeout: longTimeout),
-            "La fila de la subcarpeta sigue en la barra lateral después de confirmar el borrado"
+            "The subfolder row is still in the sidebar after confirming the deletion"
         )
         XCTAssertFalse(
             existsOnServer(childId),
-            "La app quitó la carpeta de la pantalla pero el servidor sigue devolviéndola"
+            "The app removed the folder from the screen but the server still returns it"
         )
-        childFolderId = nil // ya borrada: que el tearDown no intente borrarla otra vez
+        childFolderId = nil // already deleted: keep tearDown from deleting it again
     }
 }

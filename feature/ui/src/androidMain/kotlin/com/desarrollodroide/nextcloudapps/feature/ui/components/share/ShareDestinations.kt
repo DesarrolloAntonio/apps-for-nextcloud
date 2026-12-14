@@ -3,22 +3,22 @@ package com.desarrollodroide.nextcloudapps.feature.ui.components.share
 import com.desarrollodroide.nextcloudapps.domain.usecase.share.appendShared
 
 /*
- * Lo que no depende de Android de las hojas de compartir: el id de los atajos de Direct Share,
- * añadir lo compartido al final de algo que ya existe y el título de una página. Separado de
- * ShareTargets.kt para poder probarlo sin dispositivo.
+ * The Android-independent parts of the share sheets: the id of the Direct Share shortcuts,
+ * appending what was shared to the end of something that already exists, and a page's title.
+ * Separate from ShareTargets.kt so it can be tested without a device.
  */
 
 private const val SHORTCUT_PREFIX = "share."
 
 /**
- * Id del atajo de Direct Share: `share.<destino>.<lo elegido>` — «share.deck.12.40» (tablero 12,
- * lista 40), «share.notes.Recetas», «share.bookmarks.7». Cambia si cambia el destino, como pide
- * Android (un id nunca se reutiliza para otra cosa).
+ * Id of the Direct Share shortcut: `share.<target>.<chosen item>` — "share.deck.12.40" (board 12,
+ * list 40), "share.notes.Recipes", "share.bookmarks.7". It changes if the target changes, as
+ * Android requires (an id is never reused for something else).
  */
 fun shareShortcutId(target: ShareTarget, destination: String): String =
     "$SHORTCUT_PREFIX${target.key}.$destination"
 
-/** El destino y lo elegido de un id de [shareShortcutId]; `null` si no es uno de los nuestros. */
+/** The target and chosen item of an id from [shareShortcutId]; `null` if it is not one of ours. */
 fun parseShareShortcutId(id: String): Pair<ShareTarget, String>? {
     if (!id.startsWith(SHORTCUT_PREFIX)) return null
     val rest = id.removePrefix(SHORTCUT_PREFIX)
@@ -26,7 +26,7 @@ fun parseShareShortcutId(id: String): Pair<ShareTarget, String>? {
     return target to rest.removePrefix("${target.key}.")
 }
 
-/** Destino de Deck en un atajo: tablero y lista. */
+/** Deck target in a shortcut: board and list. */
 fun deckShortcutDestination(boardId: Int, stackId: Int): String = "$boardId.$stackId"
 
 fun parseDeckShortcutDestination(destination: String): Pair<Int, Int>? {
@@ -38,9 +38,9 @@ fun parseDeckShortcutDestination(destination: String): Pair<Int, Int>? {
 }
 
 /**
- * [existing] con [addition] al final, separados por una línea en blanco. Es lo que hace «Add to
- * card» / «Add to note»: no se toca nada de lo que ya había. La misma regla que la importación de
- * la extensión de iOS, por eso vive en core/domain.
+ * [existing] with [addition] at the end, separated by a blank line. It is what "Add to card" /
+ * "Add to note" does: nothing that was already there is touched. The same rule as the iOS
+ * extension's import, which is why it lives in core/domain.
  */
 fun appendSharedText(existing: String?, addition: String): String = appendShared(existing, addition)
 
@@ -51,8 +51,8 @@ private val ogTitleRegexes = listOf(
 private val titleRegex = Regex("""<title[^>]*>([\s\S]*?)</title>""", RegexOption.IGNORE_CASE)
 
 /**
- * El título de una página HTML: el `og:title` si lo tiene (suele ser el limpio, sin « | Sitio») y
- * si no el `<title>`. `null` si no hay ninguno o está vacío.
+ * The title of an HTML page: the `og:title` if it has one (usually the clean one, without
+ * " | Site") and otherwise the `<title>`. `null` if there is none or it is empty.
  */
 fun extractHtmlTitle(html: String): String? {
     val raw = ogTitleRegexes.firstNotNullOfOrNull { it.find(html)?.groupValues?.get(1) }

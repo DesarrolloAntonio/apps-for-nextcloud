@@ -91,11 +91,11 @@ fun NewsArticlesPaneContent(
     onSyncPendingChanges: () -> Unit = {},
     onFeedChange: ((NewsFeed) -> Unit)? = null,
     /**
-     * Aviso de error, o null (QA-A13-02).
+     * Error message, or null.
      *
-     * Este panel no tenía **ninguna** UI de error: un refresco o un sync que fallan desde la lista
-     * de artículos no decían nada, y lo que se hace desde aquí —marcar leído, marcar todo leído—
-     * tampoco. El aviso que sí existía vivía en el panel de feeds, que en el teléfono ni se ve.
+     * This pane had **no** error UI: a refresh or sync that failed from the article list said
+     * nothing, and neither did the actions done from here (mark read, mark all read). The message
+     * that did exist lived in the feeds pane, which is not even visible on a phone.
      */
     error: String? = null
 ) {
@@ -135,8 +135,8 @@ fun NewsArticlesPaneContent(
     val nextFeed = if (currentFeedIndex in 0 until sortedFeeds.lastIndex) sortedFeeds[currentFeedIndex + 1] else null
 
     // Apply local in-memory filter when viewing a specific feed/folder
-    // QA-A4-11: sin feed ni carpeta lo que llega YA viene filtrado por el ViewModel, con la
-    // reposición de lo recién leído incluida; filtrar otra vez aquí la tiraba.
+    // With no feed or folder, what arrives is ALREADY filtered by the ViewModel, including the
+    // re-adding of just-read items; filtering again here dropped them.
     val displayedItems = remember(items, activeFilter, hasFeedOrFolder) {
         if (!hasFeedOrFolder) {
             items
@@ -213,12 +213,11 @@ fun NewsArticlesPaneContent(
                         }
                     },
                     actions = {
-                        // AND-759: el botón de sincronizar también aquí dentro, como en iOS
-                        // (`NewsArticlesView`): estando dentro de un feed es donde se marcan cosas
-                        // como leídas, y era donde más raro resultaba no tener dónde empujarlas.
+                        // The sync button is also here, as on iOS (`NewsArticlesView`): inside a feed is where
+                        // things get marked as read, and it felt odd to have nowhere to push them.
                         //
-                        // La condición lleva `|| isSyncing` a propósito, igual que iOS: sin eso el
-                        // botón desaparece a mitad de la animación en cuanto el contador baja a 0.
+                        // The condition includes `|| isSyncing` on purpose, as on iOS: without it the button
+                        // disappears halfway through the animation as soon as the counter drops to 0.
                         if (pendingSyncCount > 0 || isSyncing) {
                             SyncIconButton(
                                 isSyncing = isSyncing,
@@ -423,12 +422,11 @@ fun NewsArticlesPaneContent(
                     isLoading = isLoading,
                     isRefreshing = isRefreshing,
                     settings = settings,
-                    // Sin esto la lista filtraba por el término pero **no sabía que había uno**, así
-                    // que un feed con 34 artículos y una búsqueda sin resultados enseñaba «No
-                    // articles yet» —como si estuviera vacío—. El estado bueno («No results for
-                    // "x"») ya estaba escrito en `NewsListContent`; sólo faltaba pasarle el dato.
-                    // Y en el teléfono es peor: el buscador vive en el panel de al lado, así que
-                    // desde aquí ni se ve el término para poder borrarlo.
+                    // Without this the list filtered by the term but **did not know there was one**, so a feed
+                    // with 34 articles and a search with no results showed «No articles yet», as if it were
+                    // empty. The right state («No results for "x"») was already written in `NewsListContent`;
+                    // it only lacked the data. On a phone it is worse: the search box lives in the neighbouring
+                    // pane, so from here the term is not even visible to clear it.
                     searchQuery = searchQuery,
                     onItemClick = onItemClick,
                     onToggleItemRead = onToggleItemRead,
@@ -492,10 +490,10 @@ fun NewsArticlesPaneContent(
 
 
 /**
- * Banda discreta de error sobre la lista de artículos (QA-A13-02).
+ * Discreet error banner over the article list.
  *
- * La misma forma que la del panel de feeds: no tapa el contenido cacheado, dice lo que ha pasado y
- * ofrece reintentar. Los fallos de sincronización llevan la frase amable; el resto dice lo suyo.
+ * Same shape as the one in the feeds pane: it does not cover the cached content, says what
+ * happened and offers a retry. Sync failures carry the friendly phrase; the rest say their own.
  */
 @Composable
 private fun ErrorBand(

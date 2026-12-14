@@ -37,25 +37,25 @@ class SessionUseCase(
     val sessionState: StateFlow<NextcloudAccount?> = authRepository.sessionState
 
     /**
-     * `true` cuando el servidor rechaza la sesión guardada (401 a una petición firmada con ella):
-     * hay que volver a entrar. Ver [signInAgain].
+     * `true` when the server rejects the stored session (401 to a request signed with it):
+     * the user has to sign in again. See [signInAgain].
      */
     val sessionRejected: StateFlow<Boolean> = authRepository.sessionRejected
 
     /**
-     * Salida de una sesión rechazada (QA17-01-11): tira **sólo la sesión** y deja las bases locales.
+     * Exit from a rejected session: drops **only the session** and keeps the local databases.
      *
-     * No es [logout]: la app-password se revocó o caducó, pero lo más normal es que el usuario vuelva
-     * a entrar con la misma cuenta, y entonces sus cambios sin subir tienen que seguir ahí para
-     * subirse. Room guarda los datos por `usuario@servidor`, así que otra cuenta no los ve; se
-     * borran en el siguiente [logout].
+     * This is not [logout]: the app password was revoked or expired, but most likely the user will
+     * sign in again with the same account, and then their changes not yet uploaded have to still be
+     * there to be uploaded. Room stores the data per `user@server`, so another account does not see
+     * them; they are deleted on the next [logout].
      */
     suspend fun signInAgain() {
         logger.d { "Signing in again after the server rejected the session; local data kept" }
         try {
             clearWebViewCookies()
         } catch (e: Exception) {
-            logger.e(e) { "signInAgain: no se pudieron limpiar las cookies del WebView; se sigue" }
+            logger.e(e) { "signInAgain: could not clear the WebView cookies; continuing" }
         }
         authRepository.clearSession()
     }
@@ -74,53 +74,52 @@ class SessionUseCase(
     }
 
     /**
-     * Cierra la sesión y borra del dispositivo todo rastro de la cuenta anterior.
+     * Signs out and deletes from the device every trace of the previous account.
      *
-     * COMMON-7 — el ORDEN importa: las cachés se limpian ANTES de tirar la sesión. Al revés, un
-     * paso de limpieza que necesite la cuenta (o que dispare una lectura) se encuentra sin sesión.
+     * The ORDER matters: the caches are cleaned BEFORE dropping the session. The other way round, a
+     * cleanup step that needs the account (or that triggers a read) finds itself without a session.
      *
-     * COMMON-7 — cada paso va aislado: antes, un fallo en el primero abortaba todos los demás y
-     * dejaba media cuenta anterior en el disco. Un logout tiene que ser lo más completo posible
-     * aunque algo falle por el camino.
+     * Each step is isolated: before, a failure in the first one aborted all the others and left
+     * half of the previous account on disk. A logout has to be as complete as possible even if
+     * something fails along the way.
      *
-     * COMMON-8 — no basta con vaciar Room: el estado de sincronización vive en Settings y
-     * sobrevivía. Los ETag por tablero y el hash raíz de Bookmarks se limpian en
-     * [StackRepository.clearAllStacksEtags] y en el `clearLocalCache` de Bookmarks; sin eso, tras
-     * re-loguearse el servidor contestaba 304 sobre una base vacía y los tableros y bookmarks se
-     * veían VACÍOS.
+     * Emptying Room is not enough: the sync state lives in Settings and survived. The per-board
+     * ETags and the Bookmarks root hash are cleared in [StackRepository.clearAllStacksEtags] and in
+     * the Bookmarks `clearLocalCache`; without that, after logging in again the server answered 304
+     * on an empty database and the boards and bookmarks looked EMPTY.
      *
-     * PENDIENTE (no cubierto aquí): esto sigue destruyendo cambios offline pendientes sin avisar.
-     * Advertir antes necesita una confirmación en la UI; queda como item aparte del backlog.
+     * PENDING (not covered here): this still destroys pending offline changes without warning.
+     * Warning first needs a confirmation in the UI; it is left as a separate backlog item.
      */
     suspend fun logout() {
         logger.d { "Logging out user" }
 
-        // Room + estado de sync, cada uno aislado.
+        // Room + sync state, each one isolated.
         step("Deck database") { boardRepository.clearLocalCache() }
         step("Deck boards ETag") { boardRepository.clearBoardsCache() }
         step("Deck per-board stacks ETags") { stackRepository?.clearAllStacksEtags() }
         step("News database") { newsRepository.clearLocalCache() }
-        // A22: Notes and Bookmarks caches must not survive a logout either —
+        // Notes and Bookmarks caches must not survive a logout either —
         // they hold the previous account's data on the device.
         step("Notes database") { notesRepository?.clearLocalCache() }
         step("Bookmarks database + root hash") { bookmarksRepository?.clearLocalCache() }
 
-        // COMMON-16: sin esto la cookie de sesión del WebView sobrevivía, y al volver a "Añadir
-        // cuenta" la página de login salía YA autenticada como el usuario anterior.
+        // Without this the WebView session cookie survived, and on going back to "Add account" the
+        // login page came up ALREADY authenticated as the previous user.
         step("WebView cookies") { clearWebViewCookies() }
 
-        // La sesión, la última: cualquier limpieza de arriba puede necesitarla.
+        // The session goes last: any of the cleanups above may need it.
         step("session") { authRepository.clearSession() }
 
         logger.d { "Logout finished" }
     }
 
-    /** Ejecuta un paso del logout sin dejar que su fallo impida los siguientes. */
+    /** Runs a logout step without letting its failure prevent the following ones. */
     private inline fun step(what: String, block: () -> Unit) {
         try {
             block()
         } catch (e: Exception) {
-            logger.e(e) { "Logout: no se pudo limpiar $what; se continúa con el resto" }
+            logger.e(e) { "Logout: could not clean $what; continuing with the rest" }
         }
     }
     

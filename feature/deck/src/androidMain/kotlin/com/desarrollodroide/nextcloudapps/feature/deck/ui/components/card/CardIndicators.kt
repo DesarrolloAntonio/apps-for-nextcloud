@@ -93,7 +93,7 @@ private fun RegularCardIndicatorsContent(
         val attachmentCount = card.attachmentCount ?: 0
         val assignedUsers = card.assignedUsers
 
-        // Contador «3/5» de la lista de tareas que haya en la descripción, igual que la web.
+                // "3/5" counter of the task list in the description, like the web.
         val checklist = remember(card.description) { checklistProgressOf(card.description) }
 
         val showIndicators = (!isDone && card.duedate != null) ||
@@ -128,7 +128,7 @@ private fun RegularCardIndicatorsContent(
                     )
                 }
 
-                // Checklist «3/5»: sólo cuando la descripción tiene casillas de verdad.
+                // Checklist "3/5": only when the description really has checkboxes.
                 checklist?.let { ChecklistIndicator(progress = it) }
 
                 // Attachments indicator
@@ -356,8 +356,8 @@ private fun CompactDueDateIndicator(
 }
 
 /**
- * «3/5» de la lista de tareas de la descripción. Se pone verde cuando están todas, que es la señal
- * que de verdad busca el ojo al repasar un tablero.
+ * "3/5" of the task list in the description. It turns green when all are done, which is the
+ * signal the eye looks for when scanning a board.
  */
 @Composable
 private fun ChecklistIndicator(progress: com.desarrollodroide.nextcloudapps.model.deck.ChecklistProgress) {

@@ -19,7 +19,7 @@ data class BookmarksUiState(
     val error: String? = null,
     /** Number of bookmark mutations queued offline and waiting to sync (drives the sync badge). */
     val pendingSyncCount: Int = 0,
-    /** F22: marcadores que aún no han subido; su tarjeta dice «Pending». */
+    /** Bookmarks that have not been uploaded yet; their card says "Pending". */
     val pendingBookmarkIds: Set<Int> = emptySet(),
     val activeFilter: BookmarkFilter = BookmarkFilter.ALL,
     /**
@@ -69,12 +69,12 @@ data class BookmarksUiState(
     // Current account's username, to tell own folders from ones shared WITH me
     // (folder.userId == currentUserId → mine; different → foreign).
     val currentUserId: String? = null,
-    // Carpetas ajenas sobre las que el servidor SÍ da permiso de escritura, más sus descendientes.
+    // Folders owned by others on which the server DOES grant write permission, plus their descendants.
     //
-    // Ser el dueño no es lo mismo que poder tocarla: Nextcloud comparte cada carpeta con un
-    // `canWrite` propio (`GET /folder/{id}/shares`), y la web deja renombrar, mover y borrar dentro
-    // de una carpeta compartida con escritura. La app decidía «no eres el dueño ⇒ sólo Details»
-    // comparando nombres, así que esas carpetas salían muertas. Ver [BookmarksViewModel.canManageFolder].
+    // Being the owner is not the same as being able to change a folder: Nextcloud shares each folder
+    // with its own `canWrite` (`GET /folder/{id}/shares`), and the web lets you rename, move and
+    // delete inside a shared folder with write access. Comparing names alone ("not the owner means
+    // Details only") would leave those folders dead. See [BookmarksViewModel.canManageFolder].
     val writableSharedFolders: Set<Int> = emptySet()
 )
 
@@ -103,27 +103,20 @@ enum class BookmarkFilter {
     DUPLICATED,
     BROKEN_LINKS,
     /**
-     * Marcadores sin ninguna etiqueta — el «Untagged» de la web.
-     *
-     * Toda la pila existía desde hacía tiempo (`BookmarksApi(untagged=…)` → repositorio →
-     * `GetBookmarksUseCase.getUntaggedBookmarks()`) y **no la llamaba nadie**: el caso de uso
-     * estaba escrito y muerto. Faltaba sólo la entrada en la barra lateral. Salió comparando con
-     * la web, no leyendo el código — que es justo el punto ciego: el código enseña lo que la app
-     * tiene, no lo que le falta.
+     * Bookmarks without any tag: the web's "Untagged" view.
      */
     UNTAGGED,
     TRASH;
 
     /**
-     * ¿Esta vista hace caso al selector de orden?
+     * Does this view honour the sort selector?
      *
-     * QA-A3-13: *Recent* y *Frequently clicked* tienen un orden fijo por definición (fecha y
-     * clicks), y las vistas que vienen directas del servidor —compartidas, duplicados, enlaces
-     * rotos, papelera— se pintan tal cual llegan. En todas ellas el menú de orden se abría, la
-     * marca se movía de sitio… y la lista no cambiaba (medido en el emulador el 2026-09-12).
-     * Ahora el control no se ofrece donde no hace nada.
+     * *Recent* and *Frequently clicked* have a fixed order by definition (date and clicks), and the
+     * views that come straight from the server (shared, duplicates, broken links, trash) are shown
+     * as they arrive. In all of them the sort menu would open and the checkmark would move, but the
+     * list would not change. So the control is not offered where it does nothing.
      */
-    val admiteOrden: Boolean
+    val supportsSorting: Boolean
         get() = this == ALL || this == ROOT || this == ARCHIVED || this == UNTAGGED
 }
 

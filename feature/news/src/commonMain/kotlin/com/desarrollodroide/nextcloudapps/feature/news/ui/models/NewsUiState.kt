@@ -17,11 +17,11 @@ data class NewsUiState(
     val searchQuery: String = "",
     val currentFilter: NewsFilter = NewsFilter.ALL,
     /**
-     * La lista de artículos está a la vista (QA-A4-05).
+     * The article list is on screen.
      *
-     * Hace falta para distinguir el filtro **All** elegido por el usuario dentro de la lista —que
-     * tiene que enseñar la cuenta entera— del `ALL` por defecto de la pantalla de entrada, donde
-     * sólo se ven los feeds y cargar todos los artículos con su cuerpo sería tirar memoria.
+     * It tells apart the **All** filter the user picks inside the list (which has to show the whole
+     * account) from the default `ALL` of the entry screen, where only the feeds are visible and
+     * loading every article with its body would waste memory.
      */
     val articlesPaneVisible: Boolean = false,
     val totalUnreadCount: Int = 0,
@@ -98,31 +98,30 @@ sealed class NewsUiAction {
     data class MarkFeedRead(val feedId: Long, val newestItemId: Long) : NewsUiAction()
 
     /**
-     * «Marcar todo como leído» con una CARPETA seleccionada.
+     * "Mark all as read" with a FOLDER selected.
      *
-     * Existía el hueco: sin esta acción, las dos plataformas caían en [MarkAllRead], que corta por
-     * id sobre **toda la cuenta**. Marcar una carpeta de 20 artículos dejaba leída la cuenta entera,
-     * y el estado de no-leído no se puede recuperar.
+     * Without this action both platforms fell back to [MarkAllRead], which cuts by id over the
+     * **whole account**. Marking a folder of 20 articles would have marked everything as read, and
+     * the unread state cannot be recovered.
      */
     data class MarkFolderRead(val folderId: Long, val newestItemId: Long) : NewsUiAction()
 
     /**
-     * «Marcar todo como leído» en una vista **sin feed ni carpeta** pero filtrada: *Starred* o una
-     * búsqueda.
+     * "Mark all as read" in a view with **no feed or folder** but filtered: *Starred* or a search.
      *
-     * QA-A4-01: ahí se caía en [MarkAllRead], que corta por id sobre toda la cuenta, mientras el
-     * diálogo prometía «every article in "Starred"». El alcance ahora es la lista que se ve.
+     * It used to fall back to [MarkAllRead], which cuts by id over the whole account, while the dialog
+     * promised "every article in "Starred"". The scope is now the list that is on screen.
      */
     data class MarkItemsRead(val itemIds: List<Long>) : NewsUiAction()
 
-    /** La lista de artículos se ha abierto o cerrado (QA-A4-05). */
+    /** The article list was opened or closed. */
     data class SetArticlesPaneVisible(val visible: Boolean) : NewsUiAction()
     data class UpdateSearchQuery(val query: String) : NewsUiAction()
     data class UpdateFilter(val filter: NewsFilter) : NewsUiAction()
     data class CreateFeed(val url: String, val folderId: Long?) : NewsUiAction()
     data class DeleteFeed(val feedId: Long) : NewsUiAction()
     data class RenameFeed(val feedId: Long, val newTitle: String) : NewsUiAction()
-    /** Mover un feed a una carpeta; `folderId = null` lo saca a la raíz. */
+    /** Move a feed to a folder; `folderId = null` moves it to the root. */
     data class MoveFeed(val feedId: Long, val folderId: Long?) : NewsUiAction()
     data class CreateFolder(val name: String) : NewsUiAction()
     data class DeleteFolder(val folderId: Long) : NewsUiAction()

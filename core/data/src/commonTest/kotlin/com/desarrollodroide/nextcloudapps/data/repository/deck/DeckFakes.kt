@@ -40,29 +40,29 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
 
 /**
- * Harness de tests de Deck (`AND-29`).
+ * Deck test harness.
  *
- * Las rutas que **borran** datos de Deck —barrido de tableros huérfanos, limpieza de cards al
- * sincronizar un stack, sustitución de una card temporal por la real— nunca han tenido cobertura,
- * y no por pereza: `BoardRepositoryImpl` y `StackRepositoryImpl` reciben la `DeckDatabase` entera y
- * hacía falta falsear ~90 métodos de DAO repartidos en 9 interfaces. Cada arreglo de pérdida de
- * datos se ha ido verificando a mano en el emulador. Esto es lo que faltaba para poder escribirlos.
+ * The routes that **delete** Deck data —sweeping orphan boards, cleaning up cards when syncing a
+ * stack, replacing a temporary card with the real one— never had coverage, and not out of
+ * laziness: `BoardRepositoryImpl` and `StackRepositoryImpl` receive the whole `DeckDatabase`, and
+ * ~90 DAO methods spread over 9 interfaces had to be faked. Every fix for a data-loss bug had been
+ * verified by hand on the emulator. This is what was missing to be able to write them.
  *
- * Lo importante no es que compile, es que **se comporte como Room**:
+ * What matters is not that it compiles, it is that it **behaves like Room**:
  *
- * 1. **CASCADE.** El esquema encadena `board → stacks → cards → (comentarios, asignados, adjuntos,
- *    etiquetas de la card)`, y también `board → labels/acl` y `label → etiquetas de la card`.
- *    Un fake con mapas independientes deja pasar exactamente los bugs que buscamos: borrar un stack
- *    y que "sobrevivan" sus cards en el fake cuando en el móvil ya no están.
- * 2. **`@Insert(REPLACE)` es DELETE + INSERT.** Con las claves ajenas activadas —Room las activa—
- *    reinsertar una fila que ya existe **dispara la cascada** y se lleva por delante a sus hijos.
- *    Es el pisotón que documenta el propio `BoardDao.insertBoard`, y por el que existen los
- *    `insertXIfNotExists` y los `@Upsert`. Aquí se reproduce tal cual.
- * 3. **Los `observeX()` reaccionan.** Cualquier escritura despierta a los flows, como hace el
- *    invalidation tracker de Room.
+ * 1. **CASCADE.** The schema chains `board → stacks → cards → (comments, assignees, attachments,
+ *    card labels)`, and also `board → labels/acl` and `label → card labels`. A fake with
+ *    independent maps lets through exactly the bugs we are after: deleting a stack and having its
+ *    cards "survive" in the fake when on the phone they are gone.
+ * 2. **`@Insert(REPLACE)` is DELETE + INSERT.** With foreign keys enabled —Room enables them—
+ *    reinserting a row that already exists **fires the cascade** and takes its children with it.
+ *    It is the trampling that `BoardDao.insertBoard` itself documents, and the reason the
+ *    `insertXIfNotExists` and the `@Upsert` exist. It is reproduced here as it is.
+ * 3. **The `observeX()` react.** Any write wakes the flows, as Room's invalidation tracker does.
  *
- * Lo que **no** cubre: transacciones (no hay rollback), tipos/colaciones de SQLite, y el orden de
- * los `ORDER BY` solo se respeta donde el test lo mira. Para eso hace falta un test instrumentado.
+ * What it does **not** cover: transactions (there is no rollback), SQLite types/collations, and
+ * the order of the `ORDER BY` is only respected where the test looks at it. That needs an
+ * instrumented test.
  */
 class FakeDeckStore {
 
@@ -74,21 +74,21 @@ class FakeDeckStore {
     val comments = linkedMapOf<Int, CommentEntity>()
     val attachments = linkedMapOf<Int, AttachmentEntity>()
     val cardLabels = mutableSetOf<CardLabelCrossRef>()
-    /** Clave compuesta `cardId|participantUid`, que es por la que preguntan los DAO. */
+    /** Composite key `cardId|participantUid`, which is what the DAOs ask by. */
     val assignedUsers = linkedMapOf<String, AssignedUserEntity>()
     val cloneOps = mutableListOf<PendingCloneOpEntity>()
 
     private val revision = MutableStateFlow(0)
 
-    /** Despierta a los `observeX()`, igual que el invalidation tracker de Room tras un write. */
+    /** Wakes the `observeX()`, like Room's invalidation tracker after a write. */
     fun touch() {
         revision.value += 1
     }
 
-    /** Un flow que reemite el resultado de [query] con cada escritura. */
+    /** A flow that re-emits the result of [query] on every write. */
     fun <T> observe(query: () -> T): Flow<T> = revision.map { query() }
 
-    // ── Cascadas (ON DELETE CASCADE del esquema) ────────────────────────────────────────────────
+    // ── Cascades (ON DELETE CASCADE of the schema) ────────────────────────────────────────────
 
     fun deleteBoardCascade(boardId: Int) {
         stacks.values.filter { it.boardId == boardId }.map { it.id }.forEach { deleteStackCascade(it) }
@@ -120,7 +120,7 @@ class FakeDeckStore {
 
 class FakeBoardDao(private val store: FakeDeckStore) : BoardDao {
 
-    /** Ids borrados, en orden. Útil para distinguir "no lo tocó" de "lo borró y lo volvió a meter". */
+    /** Deleted ids, in order. Useful to tell "it did not touch it" from "it deleted it and put it back". */
     val deletedBoardIds = mutableListOf<Int>()
 
     private fun visible() = store.boards.values
@@ -164,9 +164,9 @@ class FakeBoardDao(private val store: FakeDeckStore) : BoardDao {
     override suspend fun insertBoards(boards: List<BoardEntity>) = boards.forEach { replace(it) }
 
     /**
-     * `@Insert(REPLACE)`: si la fila ya estaba, SQLite la **borra** antes de insertar la nueva, y con
-     * las claves ajenas activas eso arrastra stacks, etiquetas y ACL del tablero. Es justo lo que
-     * avisa el `@Deprecated` de `BoardDao.insertBoard`.
+     * `@Insert(REPLACE)`: if the row was already there, SQLite **deletes** it before inserting the new
+     * one, and with foreign keys on that drags along the board's stacks, labels and ACL. It is exactly
+     * what the `@Deprecated` on `BoardDao.insertBoard` warns about.
      */
     private fun replace(board: BoardEntity) {
         if (store.boards.containsKey(board.id)) store.deleteBoardCascade(board.id)
@@ -175,7 +175,7 @@ class FakeBoardDao(private val store: FakeDeckStore) : BoardDao {
     }
 
     override suspend fun updateBoard(board: BoardEntity) {
-        // @Update es un UPDATE de verdad: no toca a los hijos.
+        // @Update is a real UPDATE: it does not touch the children.
         if (store.boards.containsKey(board.id)) {
             store.boards[board.id] = board
             store.touch()
@@ -239,7 +239,7 @@ class FakeStackDao(private val store: FakeDeckStore) : StackDao {
 
     val deletedStackIds = mutableListOf<Int>()
 
-    /** Acceso directo por comodidad de los tests, igual que antes de compartir el harness. */
+    /** Direct access for the tests' convenience, as before the harness was shared. */
     val stacks: MutableMap<Int, StackEntity> get() = store.stacks
 
     private fun byBoard(boardId: Int) = store.stacks.values
@@ -339,9 +339,9 @@ class FakeCardDao(private val store: FakeDeckStore) : CardDao {
         store.observe { store.cards.values.filter { boardOf(it) == boardId } }
 
     /**
-     * `@Insert(REPLACE)`. Reinsertar una card que ya existe **borra la anterior**, y la cascada se
-     * lleva sus comentarios, asignados, adjuntos y etiquetas. Por eso el repositorio distingue entre
-     * crear y actualizar en vez de reinsertar siempre.
+     * `@Insert(REPLACE)`. Reinserting a card that already exists **deletes the previous one**, and the
+     * cascade takes its comments, assignees, attachments and labels with it. That is why the
+     * repository distinguishes between creating and updating instead of always reinserting.
      */
     override suspend fun insertCard(card: CardEntity) {
         if (store.cards.containsKey(card.id)) store.deleteCardCascade(card.id)
@@ -384,14 +384,14 @@ class FakeCardDao(private val store: FakeDeckStore) : CardDao {
 
     private fun count(status: SyncStatus) = store.cards.values.count { it.syncStatus == status }
 
-    /** COMMON-14: lo que el usuario puede ver — sin lo que está pendiente de borrarse. */
+    /** What the user can see — without what is pending delete. */
     private fun visible() = store.cards.values
         .filter { it.syncStatus != SyncStatus.PENDING_DELETE && it.deletedAt == 0 }
 
     /**
-     * Room sólo reemite una consulta cuando cambia una tabla que LEE. El store falso reemite con
-     * cualquier escritura, así que un test que necesite la invalidación por tabla pone aquí un flujo
-     * que sólo cambia cuando cambia `cards`.
+     * Room only re-emits a query when a table it READS changes. The fake store re-emits on any write,
+     * so a test that needs per-table invalidation puts here a flow that only changes when `cards`
+     * changes.
      */
     var visibleCardsFlowOverride: Flow<List<CardEntity>>? = null
 
@@ -419,7 +419,7 @@ class FakeLabelDao(private val store: FakeDeckStore) : LabelDao {
     val insertedCrossRefs = mutableListOf<CardLabelCrossRef>()
     val deletedCardLabelCardIds = mutableListOf<Int>()
 
-    /** Estado final de las relaciones card→etiquetas, para afirmar con qué **acaba** una card. */
+    /** Final state of the card→labels relations, to assert what a card **ends up** with. */
     val crossRefState: Map<Int, Set<Int>>
         get() = store.cardLabels.groupBy({ it.cardId }, { it.labelId }).mapValues { it.value.toSet() }
 
@@ -447,7 +447,7 @@ class FakeLabelDao(private val store: FakeDeckStore) : LabelDao {
     override suspend fun getLabelsForCard(cardId: Int): List<LabelEntity> =
         store.cardLabels.filter { it.cardId == cardId }.mapNotNull { store.labels[it.labelId] }
 
-    // insertLabel / insertLabels son @Upsert (arreglo C4): actualizan en su sitio, no borran.
+    // insertLabel / insertLabels are @Upsert: they update in place, they do not delete.
     override suspend fun insertLabel(label: LabelEntity) {
         insertedLabels.add(label)
         store.labels[label.id] = label
@@ -487,11 +487,11 @@ class FakeLabelDao(private val store: FakeDeckStore) : LabelDao {
     }
 
     override suspend fun reassignCardId(oldId: Int, newId: Int) {
-        val movidas = store.cardLabels.filter { it.cardId == oldId }
+        val moved = store.cardLabels.filter { it.cardId == oldId }
         store.cardLabels.removeAll { it.cardId == oldId }
-        movidas.forEach { vieja ->
-            store.cardLabels.removeAll { it.cardId == newId && it.labelId == vieja.labelId }
-            store.cardLabels.add(vieja.copy(cardId = newId))
+        moved.forEach { oldRelation ->
+            store.cardLabels.removeAll { it.cardId == newId && it.labelId == oldRelation.labelId }
+            store.cardLabels.add(oldRelation.copy(cardId = newId))
         }
         store.touch()
     }
@@ -503,9 +503,9 @@ class FakeLabelDao(private val store: FakeDeckStore) : LabelDao {
 
     override suspend fun insertCardLabelCrossRef(crossRef: CardLabelCrossRef) {
         insertedCrossRefs.add(crossRef)
-        // REPLACE de verdad: la clave primaria es (cardId, labelId), así que insertar sobre una
-        // fila existente la SUSTITUYE. Añadirla sin más duplicaba, y con `syncStatus` encima la
-        // copia vieja tapaba a la nueva.
+        // A real REPLACE: the primary key is (cardId, labelId), so inserting over an existing row
+        // REPLACES it. Just adding it duplicated it, and with `syncStatus` on top the old copy hid the
+        // new one.
         store.cardLabels.removeAll { it.cardId == crossRef.cardId && it.labelId == crossRef.labelId }
         store.cardLabels.add(crossRef)
         store.touch()
@@ -529,9 +529,9 @@ class FakeLabelDao(private val store: FakeDeckStore) : LabelDao {
         store.cardLabels.find { it.cardId == cardId && it.labelId == labelId }
 
     override suspend fun updateCardLabelSyncStatus(cardId: Int, labelId: Int, syncStatus: SyncStatus) {
-        val fila = store.cardLabels.find { it.cardId == cardId && it.labelId == labelId } ?: return
-        store.cardLabels.remove(fila)
-        store.cardLabels.add(fila.copy(syncStatus = syncStatus))
+        val row = store.cardLabels.find { it.cardId == cardId && it.labelId == labelId } ?: return
+        store.cardLabels.remove(row)
+        store.cardLabels.add(row.copy(syncStatus = syncStatus))
         store.touch()
     }
 
@@ -615,7 +615,7 @@ class FakeAclRuleDao(private val store: FakeDeckStore) : AclRuleDao {
 
 class FakeCommentDao(private val store: FakeDeckStore) : CommentDao {
 
-    /** Pares `(idViejo, idNuevo)` de `reassignCardId`, para el caso DATA-19. */
+    /** `(oldId, newId)` pairs of `reassignCardId`. */
     val reassigned = mutableListOf<Pair<Int, Int>>()
 
     override fun observeCommentsByCardId(cardId: Int): Flow<List<CommentEntity>> =
@@ -696,9 +696,9 @@ class FakeAssignedUserDao(private val store: FakeDeckStore) : AssignedUserDao {
     val insertedUsers = mutableListOf<AssignedUserEntity>()
 
     override suspend fun reassignCardId(oldId: Int, newId: Int) {
-        store.assignedUsers.values.filter { it.cardId == oldId }.forEach { fila ->
-            store.assignedUsers.remove(key(fila.cardId, fila.participantUid))
-            store.assignedUsers[key(newId, fila.participantUid)] = fila.copy(cardId = newId)
+        store.assignedUsers.values.filter { it.cardId == oldId }.forEach { row ->
+            store.assignedUsers.remove(key(row.cardId, row.participantUid))
+            store.assignedUsers[key(newId, row.participantUid)] = row.copy(cardId = newId)
         }
     }
 
@@ -781,7 +781,7 @@ class FakeAssignedUserDao(private val store: FakeDeckStore) : AssignedUserDao {
     override fun observeAssignedUsersBySyncStatus(syncStatus: SyncStatus): Flow<List<AssignedUserEntity>> =
         store.observe { store.assignedUsers.values.filter { it.syncStatus == syncStatus } }
 
-    // Ojo: "pending" aquí es «distinto de SYNCED», que es como está escrita la consulta real.
+    // Note: "pending" here is "different from SYNCED", which is how the real query is written.
     override suspend fun getPendingAssignedUsers(syncStatus: SyncStatus): List<AssignedUserEntity> =
         store.assignedUsers.values.filter { it.syncStatus != syncStatus }
 
@@ -866,9 +866,9 @@ class FakePendingCloneOpDao(private val store: FakeDeckStore) : PendingCloneOpDa
 // ── DeckDatabase ────────────────────────────────────────────────────────────────────────────────
 
 /**
- * Base de datos falsa completa: los 9 DAO sobre un mismo [FakeDeckStore], así que las cascadas
- * cruzan de una tabla a otra igual que en el móvil. Los repositorios de Deck reciben la base entera,
- * de modo que basta con `Repo(api, FakeDeckDatabase(), settings)`.
+ * The complete fake database: the 9 DAOs over one [FakeDeckStore], so cascades cross from one
+ * table to another just as on the phone. The Deck repositories receive the whole database, so
+ * `Repo(api, FakeDeckDatabase(), settings)` is enough.
  */
 @Suppress("NOTHING_TO_OVERRIDE")
 class FakeDeckDatabase(val store: FakeDeckStore = FakeDeckStore()) : DeckDatabase() {
@@ -897,7 +897,7 @@ class FakeDeckDatabase(val store: FakeDeckStore = FakeDeckStore()) : DeckDatabas
     override fun clearAllTables() {}
 }
 
-/** Lo último que se envió en un PUT de card, para comprobar el merge de `Patch<T>`. */
+/** The last thing sent in a card PUT, to check the `Patch<T>` merge. */
 data class UpdateCardArgs(
     val title: String?,
     val description: String?,
@@ -911,7 +911,7 @@ data class UpdateCardArgs(
 
 // ── DeckApi ─────────────────────────────────────────────────────────────────────────────────────
 
-/** API falsa de Deck: por defecto todo lanza; cada test rellena solo lo que su ruta llama. */
+/** Fake Deck API: everything throws by default; each test fills in only what its route calls. */
 class FakeDeckApi : DeckApi {
     var getCardResult: CardDTO? = null
     var createCardResult: CardDTO? = null
@@ -922,16 +922,16 @@ class FakeDeckApi : DeckApi {
     var assignUserResult: AssignedUserDTO? = null
     var assignLabelSuccess: Boolean = false
     var removeLabelSuccess: Boolean = false
-    /** Si están puestos, las etiquetas de tarjeta lanzan esto (QA-A13-05). */
+    /** If set, card label calls throw this. */
     var assignLabelError: Throwable? = null
     var removeLabelError: Throwable? = null
-    /** Si están puestos, esas llamadas lanzan esto. Para los tests de 403 (QA-A5-09). */
+    /** If set, those calls throw this. For the 403 tests. */
     var createCardError: Throwable? = null
     var reorderCardError: Throwable? = null
 
     /**
-     * QA17-07b-08: como el servidor de verdad, una llamada con el id temporal de una tarjeta que aún
-     * no ha subido vuelve con 403.
+     * Like the real server: a call with the temporary id of a card that has not uploaded yet returns
+     * 403.
      */
     var rechazaIdsTemporales = false
 
@@ -1018,7 +1018,7 @@ class FakeDeckApi : DeckApi {
     }
     override suspend fun createBoard(title: String, color: String): BoardDTO = throw NotImplementedError()
     override suspend fun getBoard(boardId: Int, ifNoneMatch: String?): BoardDTO = throw NotImplementedError()
-    /** Si están puestos, esas llamadas lanzan esto. Para los tests de 403 (QA-A5-07). */
+    /** If set, those calls throw this. For the 403 tests. */
     var updateBoardError: Throwable? = null
     var deleteBoardError: Throwable? = null
 
@@ -1031,10 +1031,10 @@ class FakeDeckApi : DeckApi {
     override suspend fun addAcl(boardId: Int, type: Int, participant: String, permissionEdit: Boolean, permissionShare: Boolean, permissionManage: Boolean): AclRuleDTO = throw NotImplementedError()
     override suspend fun updateAcl(boardId: Int, aclId: Int, permissionEdit: Boolean?, permissionShare: Boolean?, permissionManage: Boolean?): AclRuleDTO = throw NotImplementedError()
     override suspend fun deleteAcl(boardId: Int, aclId: Int) = throw NotImplementedError()
-    /** Respuesta de `GET /boards/{id}/stacks`: la usan los tests de `StackRepositoryImpl`. */
+    /** Response of `GET /boards/{id}/stacks`: used by the `StackRepositoryImpl` tests. */
     var getStacksResult: StacksResponse? = null
 
-    /** Si está puesto, `getStacks` lanza esto (p. ej. sin red). */
+    /** If set, `getStacks` throws this (e.g. no network). */
     var getStacksError: Throwable? = null
     override suspend fun getStacks(boardId: Int, modifiedSince: String?, ifNoneMatch: String?): StacksResponse {
         getStacksError?.let { throw it }
@@ -1042,7 +1042,7 @@ class FakeDeckApi : DeckApi {
     }
     override suspend fun getArchivedStacks(boardId: Int): List<StackDTO> = throw NotImplementedError()
     override suspend fun getStack(boardId: Int, stackId: Int, ifNoneMatch: String?): StackDTO = throw NotImplementedError()
-    /** Si está puesto, `createStack` lanza esto en vez de responder. Para los tests de 403. */
+    /** If set, `createStack` throws this instead of answering. For the 403 tests. */
     var createStackError: Throwable? = null
 
     override suspend fun createStack(boardId: Int, title: String, order: Int?): StackDTO =
@@ -1060,7 +1060,7 @@ class FakeDeckApi : DeckApi {
     override suspend fun deleteLabel(boardId: Int, labelId: Int) = throw NotImplementedError()
     override suspend fun cloneBoard(boardId: Int, withCards: Boolean, withAssignments: Boolean, withLabels: Boolean, withDueDate: Boolean, moveCardsToLeftStack: Boolean, restoreArchivedCards: Boolean): BoardDTO = throw NotImplementedError()
 
-    /** Lo último que se pidió traspasar, para poder comprobar que llega el uid bueno. */
+    /** The last transfer requested, to check that the right uid arrives. */
     var lastTransferOwner: Pair<Int, String>? = null
     var transferOwnerError: Throwable? = null
 
@@ -1072,14 +1072,14 @@ class FakeDeckApi : DeckApi {
 
 // ── ActivityApi ─────────────────────────────────────────────────────────────────────────────────
 
-/** `BoardRepositoryImpl` lo pide por constructor pero no lo usa en las rutas de sincronización. */
+/** `BoardRepositoryImpl` asks for it in its constructor but does not use it in the sync routes. */
 class StubActivityApi : ActivityApi {
     override suspend fun getBoardActivity(boardId: Int): List<ActivityDTO> = emptyList()
     override suspend fun getCardActivity(cardId: Int): List<ActivityDTO> = emptyList()
 }
 
 // ── Constructoras ───────────────────────────────────────────────────────────────────────────────
-// Entidades con valores por defecto razonables: el test solo nombra lo que le importa.
+// Entities with reasonable default values: the test only names what matters to it.
 
 fun deckBoard(
     id: Int,

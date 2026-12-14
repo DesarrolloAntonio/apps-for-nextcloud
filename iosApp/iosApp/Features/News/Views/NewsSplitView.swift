@@ -24,8 +24,8 @@ struct NewsSplitView: View {
     @State private var scrollToFeedId: Int64?
     @State private var feedToRename: NewsFeed?
     @State private var feedToMove: NewsFeed?
-    /// Darse de baja de un feed no se puede deshacer. En el iPad se hacía **sin preguntar**,
-    /// mientras el iPhone y Android sí confirmaban.
+    /// Unsubscribing from a feed cannot be undone, so on iPad it asks first, as iPhone and Android
+    /// do.
     @State private var feedToUnsubscribe: NewsFeed?
     /// Sync local search text with ViewModel for global article search
     private func syncSearchQuery() {
@@ -51,7 +51,7 @@ struct NewsSplitView: View {
             detailContent
         }
         .navigationSplitViewStyle(.balanced)
-        // Un solo fondo para todos los paneles: con uno por panel se veía un corte en el separador.
+        // One background for all panes: one per pane showed a cut at the separator.
         .mistSharedCanvas(tint: nil)
         .onChange(of: viewModel.selectedFeed?.id) { _, _ in
             // Kotlin ViewModel auto-selects after sync — sync to local SwiftUI state
@@ -137,7 +137,7 @@ struct NewsSplitView: View {
 
     private var sidebarContent: some View {
         ScrollViewReader { proxy in
-            // Mismos grupos de cristal que el iPhone. Ver `NewsFeedsView.feedsContent`.
+            // Same glass groups as the iPhone. See `NewsFeedsView.feedsContent`.
             ScrollView {
                 VStack(spacing: 0) {
                     if viewModel.isLoading && viewModel.feeds.isEmpty {
@@ -163,7 +163,8 @@ struct NewsSplitView: View {
                 .padding(.bottom, 40)
             }
             .scrollIndicators(.hidden)
-            // Sin fondo propio (como Deck). La barra lateral del sistema es de cristal y lo de detrás pasa por debajo; un fondo opaco aquí la tapaba.
+            // No background of its own (like Deck). The system sidebar is glass and what is behind it shows
+            // through; an opaque background here would cover it.
             .refreshable {
                 await viewModel.refresh()
             }
@@ -302,7 +303,7 @@ struct NewsSplitView: View {
 
     @ViewBuilder
     private var syncingIndicator: some View {
-        // Con el aviso grande a la vista, éste sobra.
+        // With the large notice in view, this one is redundant.
         if (viewModel.isLoading || viewModel.isRefreshing) && !viewModel.showsSyncBanner {
             HStack(spacing: 5) {
                 ProgressView().controlSize(.mini)
@@ -339,8 +340,8 @@ struct NewsSplitView: View {
                 )
             }
         } else {
-            // Sin fondo propio, el panel se quedaba en el blanco del sistema mientras se bajaban
-            // los feeds, y sin ninguna señal de que estaba cargando (reportado 2026-09-29).
+            // No background of its own: the pane would stay system white while the feeds download, with no
+            // sign that it is loading.
             Group {
                 if viewModel.isLoading || viewModel.initialSyncProgress != nil {
                     NewsLoadingView(initialSyncProgress: viewModel.initialSyncProgress)

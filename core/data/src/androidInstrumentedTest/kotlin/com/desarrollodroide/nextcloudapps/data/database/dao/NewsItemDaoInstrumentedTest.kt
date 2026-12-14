@@ -21,10 +21,10 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * El recorte del cuerpo en las listas de toda la cuenta (QA-A13-04).
+ * The body truncation in the account-wide lists.
  *
- * Hace falta Room de verdad: lo que se prueba es el `substr` de la consulta, que el DAO de mentira
- * no tiene.
+ * Real Room is needed: what is tested is the `substr` of the query, which the fake DAO does not
+ * have.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(AndroidJUnit4::class)
@@ -33,8 +33,8 @@ class NewsItemDaoInstrumentedTest {
     private lateinit var database: NewsDatabase
     private lateinit var itemDao: NewsItemDao
 
-    private val cuenta = "alice@https://cloud.test.com"
-    private val cuerpoLargo = "x".repeat(20_000)
+    private val account = "alice@https://cloud.test.com"
+    private val longBody = "x".repeat(20_000)
 
     @Before
     fun setup() {
@@ -44,7 +44,7 @@ class NewsItemDaoInstrumentedTest {
             .setQueryCoroutineContext(Dispatchers.IO)
             .build()
         itemDao = database.newsItemDao()
-        // La tabla tiene clave ajena contra `news_feeds`: sin el feed, el insert revienta.
+        // The table has a foreign key to `news_feeds`: without the feed, the insert blows up.
         kotlinx.coroutines.runBlocking {
             database.newsFeedDao().upsertFeeds(
                 listOf(
@@ -61,7 +61,7 @@ class NewsItemDaoInstrumentedTest {
                         pinned = false,
                         updateErrorCount = 0,
                         lastUpdateError = null,
-                        accountId = cuenta
+                        accountId = account
                     )
                 )
             )
@@ -74,32 +74,32 @@ class NewsItemDaoInstrumentedTest {
     }
 
     @Test
-    fun lasListasDeTodaLaCuentaTraenElCuerpoRecortado() = runTest {
-        // Con la cuenta real son ~9.500 artículos: 11,5 MB de cuerpos para pintar vistas previas de
-        // 100 caracteres. Medido en el emulador sobre la base de datos de verdad: 11.500.796 bytes
-        // enteros frente a 1.042.132 recortados.
+    fun accountWideListsCarryTruncatedBody() = runTest {
+        // With a large account that is ~9,500 articles: 11.5 MB of bodies to draw previews of 100
+        // characters. Measured on the emulator on the real database: 11,500,796 bytes whole against
+        // 1,042,132 truncated.
         itemDao.upsertItems(listOf(item(id = 1, unread = true, starred = true)))
 
-        val todos = itemDao.observeAllItems(cuenta).first()
-        val sinLeer = itemDao.observeUnreadItems(cuenta).first()
-        val favoritos = itemDao.observeStarredItems(cuenta).first()
+        val allItems = itemDao.observeAllItems(account).first()
+        val unreadItems = itemDao.observeUnreadItems(account).first()
+        val starredItems = itemDao.observeStarredItems(account).first()
 
-        listOf(todos, sinLeer, favoritos).forEach { lista ->
-            assertEquals(1, lista.size)
-            assertEquals(500, lista.first().body!!.length)
+        listOf(allItems, unreadItems, starredItems).forEach { list ->
+            assertEquals(1, list.size)
+            assertEquals(500, list.first().body!!.length)
         }
     }
 
     @Test
-    fun elArticuloPedidoPorIdConserva_TODO_elCuerpo() = runTest {
-        // La pareja negativa: el detalle lee por id y ahí no se puede recortar nada, o el artículo
-        // saldría cortado a media frase.
+    fun articleRequestedByIdKeepsTheWholeBody() = runTest {
+        // The negative pair: the detail reads by id and nothing can be truncated there, or the article
+        // would come out cut in mid-sentence.
         itemDao.upsertItems(listOf(item(id = 1, unread = true, starred = false)))
 
-        val entero = itemDao.getItemById(1, cuenta)
+        val fullItem = itemDao.getItemById(1, account)
 
-        assertTrue(entero != null)
-        assertEquals(cuerpoLargo.length, entero!!.body!!.length)
+        assertTrue(fullItem != null)
+        assertEquals(longBody.length, fullItem!!.body!!.length)
     }
 
     private fun item(id: Long, unread: Boolean, starred: Boolean) = NewsItemEntity(
@@ -107,10 +107,10 @@ class NewsItemDaoInstrumentedTest {
         guid = "guid-$id",
         guidHash = "hash-$id",
         url = "https://example.com/$id",
-        title = "Artículo $id",
+        title = "Article $id",
         author = "Alguien",
         pubDate = 1_000L,
-        body = cuerpoLargo,
+        body = longBody,
         enclosureMime = null,
         enclosureLink = null,
         mediaThumbnail = null,
@@ -121,7 +121,7 @@ class NewsItemDaoInstrumentedTest {
         lastModified = 1_000L,
         fingerprint = "fp-$id",
         rtl = false,
-        accountId = cuenta,
+        accountId = account,
         readSyncStatus = NewsReadSyncStatus.SYNCED,
         starSyncStatus = NewsStarSyncStatus.SYNCED
     )

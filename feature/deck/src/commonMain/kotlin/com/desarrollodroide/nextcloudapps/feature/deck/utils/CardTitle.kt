@@ -1,8 +1,8 @@
 package com.desarrollodroide.nextcloudapps.feature.deck.utils
 
 /**
- * Un título de tarjeta es una línea (F5, QA 2026-11-13): un Intro en el campo lo guardaba con salto
- * de línea («SYNC_A1ios_and\n» en el servidor). Los saltos —también los de un texto pegado— se
- * vuelven espacios y se recortan los bordes antes de mandarlo.
+ * A card title is a single line: an Enter in the field used to save it with a trailing newline.
+ * Line breaks, including those of pasted text, become spaces and the edges are trimmed before
+ * sending it.
  */
-internal fun cardTitleLimpio(raw: String): String = raw.replace(Regex("[\\r\\n]+"), " ").trim()
+internal fun cleanCardTitle(raw: String): String = raw.replace(Regex("[\\r\\n]+"), " ").trim()

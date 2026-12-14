@@ -36,7 +36,7 @@ class CardDetailE2ETest : CardDetailE2EBase() {
         private const val FILTER_BOARD = "filter_tests"
         private const val CARD_BOARD = "card_tests"
 
-        /** Tarjetas de la columna propia sembrada en `filter_tests` (ver [openSeededColumn]). */
+        /** Cards of the seeded own column on `filter_tests` (see [openSeededColumn]). */
         private const val SIMPLE = "Det Simple"
         private const val BUG = "Det Bug"
         private const val BOTH_LABELS = "Det Both Labels"
@@ -46,13 +46,13 @@ class CardDetailE2ETest : CardDetailE2EBase() {
     }
 
     /**
-     * Para los tests que sólo LEEN el detalle: columna propia `QA_E2E_CardDetail_<n>` en
-     * `filter_tests` (que es donde están las etiquetas Bug/Feature), sembrada por API con seis
-     * tarjetas de configuración conocida, y borrada en `tearDown`.
+     * For tests that only READ the detail: an own column `QA_E2E_CardDetail_<n>` on
+     * `filter_tests` (where the Bug/Feature labels are), seeded through the API with six cards of
+     * known configuration and deleted in `tearDown`.
      *
-     * Antes leían la columna «main», la de 11 tarjetas que también usan `FilterE2ETest` y
-     * `CardAttributesE2ETest`: cualquier resto que dejara otra suite les cambiaba el contenido, y
-     * en una columna tan larga el ⋮ de la tarjeta se buscaba bajando y caducaba (StaleObject).
+     * The tests don't read the shared "main" column (11 cards, also used by `FilterE2ETest` and
+     * `CardAttributesE2ETest`): leftovers from another suite would change its content, and in such a
+     * long column the card's ⋮ was searched for by scrolling and went stale (StaleObject).
      */
     private fun openSeededColumn() {
         val col = createOwnColumns(FILTER_BOARD).first()
@@ -96,9 +96,10 @@ class CardDetailE2ETest : CardDetailE2EBase() {
     private fun generateCardName(): String = "DETAIL_${System.currentTimeMillis().toString().takeLast(6)}"
 
     /**
-     * Crea la columna propia del test en `card_tests` por API (antes de lanzar la app), abre el
-     * tablero y la deja a la vista. Las tarjetas que cree el test van ahí y se borran con ella en
-     * `tearDown`, pase lo que pase: ya no hay `DETAIL_*` sueltas en `stack1` (ver [DeckTestApi]).
+     * Creates the test's own column on `card_tests` through the API (before launching the app),
+     * opens the board and brings the column into view. Cards created by the test go there and are
+     * deleted with it in `tearDown`, whatever happens: no stray `DETAIL_*` cards are left in `stack1`
+     * (see [DeckTestApi]).
      */
     private fun openOwnColumn() {
         createOwnColumns(CARD_BOARD)
@@ -107,22 +108,22 @@ class CardDetailE2ETest : CardDetailE2EBase() {
         requireColumnShown()
     }
 
-    /** Crea una tarjeta en la columna propia y falla si no aparece en ella. */
+    /** Creates a card in the own column and fails if it doesn't show up there. */
     private fun createCard(cardName: String) = createCardInColumn(cardName)
 
     // ==================== READ-ONLY TESTS (filter_tests board) ====================
 
     /**
-     * QA17-03-05: cerrar la tarjeta con el **Atrás del sistema** y volver a abrir la misma.
+     * Closes the card with the **system Back** and opens the same one again.
      *
-     * El Atrás lo resolvía el NavHost interno sin avisar a quien guarda la tarjeta abierta, así que
-     * el segundo intento ponía el mismo id y no se abría nada. `openCardDetail` falla con su propio
-     * mensaje si el detalle no aparece.
+     * The internal NavHost used to handle Back without telling whoever stores the open card, so the
+     * second attempt set the same id and nothing opened. `openCardDetail` fails with its own
+     * message if the detail doesn't appear.
      */
     @Test
     fun cardDetail_closedWithSystemBack_opensAgain() {
-        // Columna con una sola tarjeta (la que crea el test): en «filter_tests» la columna de 11
-        // tarjetas no volvía arriba y el test no llegaba ni a la primera comprobación.
+        // Column with a single card (the one the test creates): in "filter_tests" the 11-card column
+        // did not scroll back to the top and the test never reached its first check.
         openOwnColumn()
         val cardName = generateCardName()
         createCard(cardName)
@@ -130,7 +131,7 @@ class CardDetailE2ETest : CardDetailE2EBase() {
         openCardDetail(cardName)
         device.pressBack()
         assertTrue(
-            "El Atrás del sistema debería volver al tablero",
+            "System Back should return to the board",
             device.wait(Until.gone(By.res("card_tab_details")), TIMEOUT)
         )
 
@@ -176,8 +177,8 @@ class CardDetailE2ETest : CardDetailE2EBase() {
         // Details tab (default) — verify key sections
         val detailsTab = device.findObject(By.res("card_tab_details"))
         assertNotNull("Details tab should exist", detailsTab)
-        // «Active Simple» no tiene nada, así que sus atributos son chips, no filas: el de
-        // etiquetas es el que abre su diálogo.
+        // "Active Simple" has nothing, so its attributes are chips, not rows: the labels one is
+        // the one that opens its dialog.
         assertTrue(
             "Labels chip should be visible",
             findResScrollingUp("card_attr_add_labels")
@@ -185,7 +186,7 @@ class CardDetailE2ETest : CardDetailE2EBase() {
 
         // Files tab — verify empty state
         selectTab("Files")
-        // Con plazo de red: la pestaña pide los adjuntos al servidor antes de pintar el vacío.
+        // With a network timeout: the tab asks the server for attachments before drawing the empty state.
         assertTrue("'No attachments yet' should be visible", waitForText("No attachments yet", 20_000))
 
         // Comments tab — verify empty state
@@ -324,18 +325,17 @@ class CardDetailE2ETest : CardDetailE2EBase() {
             ?: throw AssertionError("Could not find 'Mark as done' button")
         markDoneButton.click()
 
-        // Con plazo y SIN desplazarse. Marcar hecha es un round-trip contra el servidor: a
-        // mano tarda unos ocho segundos, y los 3 000 fijos de antes se quedaban cortos. Y
-        // `findTextWithScroll` encima bajaba la página, dejando el botón fuera de pantalla
-        // justo cuando iba a cambiar de rótulo.
+        // With a timeout and WITHOUT scrolling. Marking as done is a server round-trip: it takes about
+        // eight seconds by hand, so a fixed 3 000 ms was too short. And `findTextWithScroll` would
+        // scroll the page and leave the button off screen just as its label changed.
         assertTrue(
             "'Completed' should be visible after marking done",
             waitForText("Completed", timeoutMs = 20_000)
         )
 
-        // Desmarcar es volver a pulsar el MISMO botón, que ahora pone «Completed». Ya no hay
-        // una X aparte («Unmark as done»): la acción principal es un botón partido encima de
-        // las pestañas y alterna, en vez de vivir dentro de la pestaña Details.
+        // Unmarking means pressing the SAME button again, which now reads "Completed". There is no
+        // separate X ("Unmark as done"): the main action is a split button above the tabs and it
+        // toggles, instead of living inside the Details tab.
         val unmarkButton = device.wait(Until.findObject(By.text("Completed")), TIMEOUT)
             ?: throw AssertionError("Could not find 'Completed' button to unmark")
         unmarkButton.click()
@@ -365,28 +365,28 @@ class CardDetailE2ETest : CardDetailE2EBase() {
         // Scroll to description section
         findTextWithScroll("Description")
 
-        // El lápiz de la FILA «Description» (mismo alto que el rótulo), comprobando que entra en
-        // edición —el lápiz pasa a ser «Save»— antes de seguir.
+        // The pencil of the "Description" ROW (same height as the label), checking that it enters
+        // edit mode (the pencil becomes "Save") before going on.
         //
-        // ⚠️ En esta pantalla el árbol de accesibilidad que ve el test se queda VIEJO tras el toque:
-        // la captura enseña el modo edición y `findObject` sigue viendo «Edit» y el texto de vacío
-        // (medido 2026-10-09; un `uiautomator dump` desde la shell sí ve el cambio). Por eso se
-        // limpia la caché de UiAutomation antes de cada búsqueda que depende del cambio. Sin esto,
-        // el reintento volvía a «pulsar Edit» —que ya era ✓ Save— y salía del modo edición.
-        val rotulo = device.wait(Until.findObject(By.text("Description")), TIMEOUT)
-            ?: throw AssertionError("No se ve la sección Description")
-        val y = rotulo.visibleBounds.centerY()
+        // ⚠️ On this screen the accessibility tree the test sees goes STALE after the tap: the
+        // screenshot shows edit mode and `findObject` still sees "Edit" and the empty text (a
+        // `uiautomator dump` from the shell does see the change). So the UiAutomation cache is cleared
+        // before each lookup that depends on the change. Without this, the retry would "tap Edit" again
+        // (which was already ✓ Save) and leave edit mode.
+        val descriptionLabel = device.wait(Until.findObject(By.text("Description")), TIMEOUT)
+            ?: throw AssertionError("The Description section is not visible")
+        val y = descriptionLabel.visibleBounds.centerY()
         val editButton = device.findObjects(By.desc("Edit")).firstOrNull {
             Math.abs(it.visibleBounds.centerY() - y) < 80
         } ?: throw AssertionError("Could not find Edit button for description")
         editButton.click()
         assertTrue(
-            "La descripción debería entrar en edición al pulsar el lápiz",
+            "The description should enter edit mode when the pencil is tapped",
             waitFresh(By.desc("Save")) != null
         )
 
-        // Por tag: el «primer EditText» de la pantalla es el TÍTULO de la tarjeta (cabecera), y
-        // así acababa la descripción escrita en el título (autopass 2026-10-07).
+        // By tag: the screen's "first EditText" is the card TITLE (header), and that is how the
+        // description ended up typed into the title.
         val descField = waitFresh(By.res("card_description_input")) ?: run {
             takeScreenshot("desc_field_missing")
             throw AssertionError("Could not find description text field (card_description_input)")
@@ -396,9 +396,9 @@ class CardDetailE2ETest : CardDetailE2EBase() {
         typeTextViaShell(testDescription)
         waitFor(500)
 
-        // SIN Atrás: con la descripción a medias el Atrás no esconde el teclado, abre «Discard
-        // changes?» (medido 2026-10-09). El ✓ está en la cabecera de la sección, por encima del
-        // teclado, así que se pulsa directamente.
+        // WITHOUT Back: with a half-written description Back doesn't hide the keyboard, it opens
+        // "Discard changes?". The ✓ is in the section header, above the keyboard, so it is tapped
+        // directly.
 
         // Click save button (checkmark icon, contentDescription "Save")
         val saveButton = waitFresh(By.desc("Save")) ?: run {
@@ -456,10 +456,10 @@ class CardDetailE2ETest : CardDetailE2EBase() {
      */
     @Test
     fun cardDetail_showsAttachment() {
-        // Lee la tarjeta sembrada «Card With Image» de la columna «view options» (nadie escribe en
-        // ella). Sin columna propia: subir un adjunto por API dejaría un fichero en Files.
-        // Se busca DENTRO de esa columna; antes se deslizaba a ciegas «a la siguiente» y el ⋮ se
-        // buscaba en toda la pantalla.
+        // Reads the seeded card "Card With Image" of the "view options" column (nobody writes to it).
+        // No own column: uploading an attachment through the API would leave a file in Files.
+        // The search happens INSIDE that column; blindly swiping "to the next one" would look for the
+        // ⋮ on the whole screen.
         val boardId = DeckTestApi.boardId(FILTER_BOARD)
         activeColumn = DeckTestApi.stacks(boardId).keys.first { it.trim() == "view options" }
         launchAppAuthenticated()
@@ -534,19 +534,18 @@ class CardDetailE2ETest : CardDetailE2EBase() {
         selectTab("Comments")
         waitFor(1000)
 
-        // El estado vacío no sale hasta que la pestaña termina de pedir los comentarios al
-        // servidor, y eso son los mismos ~8 s que el resto de round-trips. Con los 5 s de
-        // `TIMEOUT` se comprobaba mientras aún cargaba.
+        // The empty state doesn't show until the tab has finished asking the server for comments, which
+        // takes the same ~8 s as the other round-trips. With the 5 s `TIMEOUT` it was checked while
+        // still loading.
         assertTrue(
             "'No comments yet' should be visible initially",
             waitForText("No comments yet", timeoutMs = 20_000)
         )
 
         // Find comment input and type text
-        // Por tag, NO por «el primer EditText»: en el detalle hay DOS campos de texto —el
-        // título de la tarjeta, en la cabecera, es un `BasicTextField`—, y el primero es ése.
-        // Así es como el comentario acababa escrito en el título y quedaban tarjetas llamadas
-        // «E2E test comment 1788884070694» en `card_tests`.
+        // By tag, NOT "the first EditText": the detail has TWO text fields (the card title in the
+        // header is a `BasicTextField`) and the first one is that. Otherwise the comment ends up typed
+        // into the title and cards named "E2E test comment <timestamp>" are left in `card_tests`.
         val commentField = device.wait(
             Until.findObject(By.res("card_comment_input")),
             TIMEOUT
@@ -561,54 +560,51 @@ class CardDetailE2ETest : CardDetailE2EBase() {
             ?: throw AssertionError("Could not find Send button")
         sendButton.click()
 
-        // Con plazo y SIN desplazarse: publicar el comentario va al servidor y tarda unos seis
-        // segundos. `findTextContainsWithScroll` además bajaba la página hasta tres veces, y
-        // con eso el icono de borrar del comentario se quedaba fuera de pantalla — de ahí el
-        // «Could not find Delete button on comment», que no tenía nada que ver con borrar.
+        // With a timeout and WITHOUT scrolling: posting the comment goes to the server and takes about
+        // six seconds. `findTextContainsWithScroll` would also scroll the page up to three times, and
+        // the comment's delete icon would end up off screen, giving a misleading "Could not find
+        // Delete button on comment".
         assertTrue(
             "Comment text should be visible after sending",
             waitForTextContains(commentText)
         )
 
-        // Verify "No comments yet" is gone. Con plazo: el texto del comentario lo encuentra
-        // `waitForTextContains` ya en el CAMPO, antes de que el envío vuelva del servidor, y en
-        // ese instante el estado vacío sigue ahí (rojo del autopass 2026-10-07; a mano, al
-        // llegar la respuesta desaparece).
+        // Verify "No comments yet" is gone. With a timeout: `waitForTextContains` finds the comment
+        // text already in the FIELD, before the send returns from the server, and at that moment the
+        // empty state is still there.
         assertTrue(
             "'No comments yet' should be hidden after adding a comment",
             device.wait(Until.gone(By.text("No comments yet")), 20_000)
         )
 
-        // ¡Ojo! «Delete» es también la descripción de la tecla de borrar de Gboard, y el
-        // teclado sigue abierto tras enviar: `By.desc("Delete")` tocaba la TECLA y el diálogo
-        // no salía nunca (medido con grabación de pantalla, autopass 2026-10-07). Se acota al
-        // paquete de la app.
-        val borrarDelComentario = By.desc("Delete").pkg(
+        // Careful! "Delete" is also the description of Gboard's delete key, and the keyboard is still
+        // open after sending: `By.desc("Delete")` would tap the KEY and the dialog would never show.
+        // The search is limited to the app package.
+        val commentDeleteSelector = By.desc("Delete").pkg(
             androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext.packageName
         )
-        // Delete the comment. Con plazo largo: la fila del comentario acaba de llegar del
-        // servidor y sus acciones tardan un poco más en estar en el árbol que su texto.
+        // Delete the comment. With a long timeout: the comment row has just arrived from the server
+        // and its actions take a bit longer to be in the tree than its text.
         val limite = System.currentTimeMillis() + 20_000
-        var deleteButton = device.findObject(borrarDelComentario)
+        var deleteButton = device.findObject(commentDeleteSelector)
         while (deleteButton == null && System.currentTimeMillis() < limite) {
             device.waitForIdle(500)
-            deleteButton = device.findObject(borrarDelComentario)
+            deleteButton = device.findObject(commentDeleteSelector)
         }
         if (deleteButton == null) {
             takeScreenshot("comment_delete_not_found")
             throw AssertionError("Could not find Delete button on comment")
         }
-        // Wait for confirmation dialog to appear (title: "Delete comment"). Se reintenta: la
-        // fila del comentario se vuelve a pintar cuando llega la respuesta del servidor (la
-        // optimista se sustituye por la real) y un toque en ese momento cae en la fila vieja
-        // — a mano el diálogo sale siempre (autopass 2026-10-07).
+        // Wait for confirmation dialog to appear (title: "Delete comment"). Retried: the comment row
+        // is redrawn when the server response arrives (the optimistic one is replaced by the real
+        // one) and a tap at that moment lands on the old row.
         var dialogTitle: androidx.test.uiautomator.UiObject2? = null
         repeat(3) {
             if (dialogTitle != null) return@repeat
             try {
-                (device.findObject(borrarDelComentario) ?: deleteButton).click()
+                (device.findObject(commentDeleteSelector) ?: deleteButton).click()
             } catch (e: androidx.test.uiautomator.StaleObjectException) {
-                // se busca de nuevo en la siguiente vuelta
+                // searched again on the next loop
             }
             dialogTitle = device.wait(Until.findObject(By.text("Delete comment")), 5_000)
         }

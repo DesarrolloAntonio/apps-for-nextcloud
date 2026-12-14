@@ -27,23 +27,23 @@ import com.desarrollodroide.nextcloudapps.model.deck.Card
 import com.desarrollodroide.nextcloudapps.model.deck.cardReferenceOf
 
 /**
- * Alto de la tira. Tiene que dar para dos líneas de título + dos de descripción + el dominio:
- * con 104dp iOS recortaba el título a media palabra en vez de pasar a la segunda línea.
+ * Height of the strip. It has to fit two lines of title + two of description + the domain:
+ * at 104dp iOS cut the title mid-word instead of wrapping to the second line.
  */
 private val PreviewHeight = 124.dp
 
-/** Ancho de la miniatura. La web le da bastante más, pero ahí sobra sitio y en un móvil no. */
+/** Width of the thumbnail. The web gives it much more, but there is room to spare there and not on a phone. */
 private val ThumbWidth = 124.dp
 
 /**
- * La vista previa del enlace que la tarjeta lleva en el título, como la de la web en la cabecera
- * del diálogo de detalle: miniatura, título de la página, descripción y dominio. Al tocarla, abre.
+ * The preview of the link the card carries in its title, like the web's in the detail dialog
+ * header: thumbnail, page title, description and domain. Tapping it opens the link.
  *
- * No pinta nada si la tarjeta no lleva enlace resuelto — que es la mayoría.
+ * Draws nothing if the card has no resolved link, which is most of them.
  *
- * **La miniatura la sirve Nextcloud, no la web enlazada**: `thumb` viene como
- * `…/index.php/core/references/preview/<hash>`, o sea que va con la sesión y necesita la cabecera
- * de autenticación, igual que los adjuntos. Por eso `AuthenticatedAsyncImage` y no una carga pelada.
+ * **The thumbnail is served by Nextcloud, not by the linked site**: `thumb` comes as
+ * `…/index.php/core/references/preview/<hash>`, so it needs the session and the authentication
+ * header, like attachments. Hence `AuthenticatedAsyncImage` and not a bare load.
  */
 @Composable
 fun CardLinkPreview(
@@ -57,12 +57,11 @@ fun CardLinkPreview(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 8.dp)
-            // La altura fija es para la miniatura. Sin ella, la tarjeta se ajusta al texto: con
-            // `height` a secas un enlace sin og:image dejaba un hueco vacío debajo del dominio
-            // (CARD-11, autopass 2026-10-07).
+            // The fixed height is for the thumbnail. Without it the card fits the text: with a plain
+            // `height`, a link without og:image left an empty gap under the domain.
             .then(if (reference.imageUrl != null) Modifier.height(PreviewHeight) else Modifier)
-            // `openUrl` (core/common) y no `uriHandler.openUri`: la URL sale de una tarjeta que
-            // puede haber escrito cualquiera, y allí está la allowlist http/https (O5-P0-3).
+            // `openUrl` (core/common) and not `uriHandler.openUri`: the URL comes from a card that anyone
+            // may have written, and that is where the http/https allowlist lives.
             .clickable { openUrl(reference.link) },
         shape = RoundedCornerShape(12.dp),
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -78,8 +77,8 @@ fun CardLinkPreview(
                     modifier = Modifier
                         .width(ThumbWidth)
                         .fillMaxHeight(),
-                    // Sin ruido mientras carga: la tira ya tiene su hueco reservado, y un aspa de
-                    // error donde debería ir una miniatura queda peor que un espacio en blanco.
+                    // No noise while loading: the strip already has its space reserved, and an error cross where
+                    // a thumbnail should go looks worse than a blank space.
                     showLoadingIndicator = false,
                     showErrorIcon = false
                 )
@@ -123,10 +122,11 @@ fun CardLinkPreview(
 }
 
 /**
- * El dominio, que es lo que la web enseña debajo de la descripción.
+ * The domain, which is what the web shows under the description.
  *
- * No sube a `core/model` a posta: en Swift esto es `URL.host`, que ya lo hace mejor, y añadir una
- * función al framework obligaría a un enlace de Kotlin/Native de ~15 minutos para no ganar nada.
+ * It is deliberately not in `core/model`: in Swift this is `URL.host`, which does it better,
+ * and adding a function to the framework would force a ~15 minute Kotlin/Native link for
+ * nothing.
  */
 private fun hostOf(link: String): String =
     link.substringAfter("://")

@@ -7,14 +7,14 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 /**
- * El título de la página de [url] para la hoja de compartir, cuando la app de origen no lo manda
- * (Chrome sí lo pone en `EXTRA_SUBJECT`; muchas otras sólo mandan la URL).
+ * The title of the page at [url] for the share sheet, when the source app does not send it
+ * (Chrome does put it in `EXTRA_SUBJECT`; many others only send the URL).
  *
- * Con un `HttpURLConnection` suelto y no con el cliente de Ktor de la app a propósito: ése lleva
- * las credenciales de Nextcloud, y aquí se habla con una web cualquiera.
+ * It uses a plain `HttpURLConnection` and not the app's Ktor client on purpose: that one carries
+ * the Nextcloud credentials, and here we are talking to an arbitrary website.
  *
- * Nunca hace esperar: como mucho [timeoutMs], sólo lee el principio de la página y cualquier fallo
- * (sin red, no es HTML, redirección rara) es `null` y la hoja se queda con lo que tenía.
+ * It never makes the user wait: at most [timeoutMs], it only reads the start of the page, and any
+ * failure (no network, not HTML, odd redirect) is `null` and the sheet keeps what it had.
  */
 suspend fun fetchLinkTitle(url: String, timeoutMs: Long = 2_500): String? = withContext(Dispatchers.IO) {
     withTimeoutOrNull(timeoutMs) {
@@ -25,7 +25,7 @@ suspend fun fetchLinkTitle(url: String, timeoutMs: Long = 2_500): String? = with
                 connection.readTimeout = timeoutMs.toInt()
                 connection.instanceFollowRedirects = true
                 connection.setRequestProperty("Accept", "text/html")
-                // Hay webs que a un cliente sin User-Agent le sirven una página de error.
+                // Some sites serve an error page to a client without a User-Agent.
                 connection.setRequestProperty("User-Agent", "Mozilla/5.0 (Android) NextcloudApps")
                 if (connection.responseCode !in 200..299) return@runCatching null
                 if (connection.contentType?.contains("html", ignoreCase = true) == false) return@runCatching null
@@ -36,7 +36,7 @@ suspend fun fetchLinkTitle(url: String, timeoutMs: Long = 2_500): String? = with
                         val n = stream.read(buffer, read, MAX_BYTES - read)
                         if (n < 0) break
                         read += n
-                        // El título está en el <head>: en cuanto ha pasado, no hace falta más.
+                        // The title is in the <head>: once it has gone by, nothing more is needed.
                         if (String(buffer, 0, read, Charsets.UTF_8).contains("</head>", ignoreCase = true)) break
                     }
                     String(buffer, 0, read, Charsets.UTF_8)

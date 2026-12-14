@@ -5,29 +5,30 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
     <!--
-        CAMERA: sólo para leer el QR de login (Ajustes → Seguridad → Crear contraseña de
-        aplicación). Se pide en el momento de abrir el lector, no al arrancar.
+        CAMERA: only to read the login QR (Settings → Security → Create app password). It is
+        requested when the scanner is opened, not at startup.
 
-        `required="false"` a propósito: sin esto, Play Store dejaría de ofrecer la app a los
-        dispositivos sin cámara (Chromebooks, tablets baratas, Android TV). El QR es un atajo, no
-        el único login — la app funciona entera sin cámara.
+        `required="false"` on purpose: without it, the Play Store would stop offering the app to
+        devices without a camera (Chromebooks, cheap tablets, Android TV). The QR is a shortcut,
+        not the only login — the app works entirely without a camera.
     -->
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
 
     <!--
-        networkSecurityConfig: el tráfico sin cifrar se permite desde res/xml, no con el atributo
-        `usesCleartextTraffic`, que Google va a deprecar. Mismo comportamiento; el motivo y por qué
-        no se puede acotar a redes locales están explicados en el propio XML. El aviso al usuario
-        cuando el servidor es de internet y va por http:// vive en el formulario de login (AND-15).
+        networkSecurityConfig: unencrypted traffic is allowed from res/xml, not with the
+        `usesCleartextTraffic` attribute, which Google is going to deprecate. Same behavior; the
+        reason and why it can't be limited to local networks are explained in the XML itself. The
+        warning to the user when the server is on the internet and uses http:// lives in the login
+        form.
 
         allowBackup=false: prevents auto-backup to Google Drive from including the
-        plaintext SavedCredentials JSON in Settings (see SECURITY_AUDIT M1.1).
+        plaintext SavedCredentials JSON in Settings.
 
-        dataExtractionRules (AND-16): allowBackup solo cubre la nube. Desde Android 12 la
-        TRANSFERENCIA ENTRE MÓVILES tiene su propio canal, y sin estas reglas se copiaban las
-        cuatro bases de Room y las preferencias al teléfono nuevo. Ver res/xml.
+        dataExtractionRules: allowBackup only covers the cloud. Since Android 12, TRANSFER BETWEEN
+        PHONES has its own channel, and without these rules the four Room databases and the
+        preferences were copied to the new phone. See res/xml.
     -->
     <application
         android:name=".NextcloudApplication"
@@ -48,17 +49,16 @@
 
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-            <!-- Direct Share: los atajos al último destino de cada hoja de compartir. -->
+            <!-- Direct Share: shortcuts to the last destination of each share sheet. -->
             <meta-data
                 android:name="android.app.shortcuts"
                 android:resource="@xml/shortcuts" />
         </activity>
 
         <!--
-            Las tres entradas de la hoja de compartir («Save to Bookmarks», «Save to Notes»,
-            «Add to Deck»): salen encima de la app de la que vienes (transparentes) y no dejan rastro
-            en recientes ni arrastran la tarea principal (`taskAffinity` vacía). Ver
-            ShareToBookmarksActivity.
+            The three share sheet entries ("Save to Bookmarks", "Save to Notes", "Add to Deck"):
+            they appear on top of the app you come from (transparent) and leave no trace in recents
+            nor drag the main task (empty `taskAffinity`). See ShareToBookmarksActivity.
         -->
         <activity
             android:name=".share.ShareToBookmarksActivity"

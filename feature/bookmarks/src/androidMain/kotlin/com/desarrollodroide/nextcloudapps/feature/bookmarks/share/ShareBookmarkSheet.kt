@@ -24,8 +24,8 @@ import com.desarrollodroide.nextcloudapps.feature.ui.components.share.ShareSecti
 import com.desarrollodroide.nextcloudapps.feature.ui.components.share.ShareSheet
 
 /**
- * La hoja que sale encima de la app desde la que se comparte (Chrome, por ejemplo): título
- * editable, la dirección y la carpeta donde se guarda. Guardar cierra; no abre la app.
+ * The sheet shown on top of the app the link is shared from (Chrome, for example): editable
+ * title, the address and the folder to save it in. Saving closes it; it does not open the app.
  */
 @Composable
 fun ShareBookmarkSheet(

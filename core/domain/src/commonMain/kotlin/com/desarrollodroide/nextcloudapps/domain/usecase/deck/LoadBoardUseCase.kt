@@ -33,58 +33,58 @@ class LoadBoardUseCase(
         // Mark board as offline
         preferencesRepository.addOfflineBoard(boardId)
 
-        // Se calcula SIEMPRE (no solo en la rama de caché): abajo decide si un fallo de red debe
-        // propagarse o si hay datos locales con los que seguir funcionando.
+        // ALWAYS computed (not only in the cache branch): below it decides whether a network failure
+        // must be propagated or whether there is local data to keep working with.
         val hasLocalCards = stackRepository.hasLocalCards(boardId)
 
-        // **QA-12 RESUELTO (2026-09-03).** Aquí había un atajo: si el último `syncBoards` había
-        // devuelto 304 y ya había cards en Room, se daba por bueno el contenido del tablero y **no
-        // se pedían los stacks**. El comentario que lo justificaba decía que «el ETag de
-        // `/boards?details=true` cubre lo que hay dentro del tablero».
+        // There used to be a shortcut here: if the last `syncBoards` had returned 304 and there were
+        // already cards in Room, the board content was taken as good and **the stacks were not
+        // requested**. The comment that justified it said "the ETag of `/boards?details=true` covers
+        // what is inside the board".
         //
-        // No lo cubre, y la medición de entonces se quedó a medias. Contra el NAS, hoy:
+        // It does not, and the measurement behind that claim was incomplete. Against the server:
         //
-        //   GET /boards?details=true  → los `stacks` vienen **sin la clave `cards`**.
-        //   GET /boards/{id}/stacks   → las cards vienen **con sus `labels`**.
+        //   GET /boards?details=true  → the `stacks` come **without the `cards` key**.
+        //   GET /boards/{id}/stacks   → the cards come **with their `labels`**.
         //
-        // Es decir: la respuesta que el atajo daba por suficiente **no contiene ni una tarjeta ni
-        // una etiqueta**. Da igual que su ETag cambie: por ahí no entra nada. La única llamada que
-        // trae las etiquetas es justo la que el atajo se saltaba.
+        // That is, the response the shortcut took as sufficient **contains neither a card nor a
+        // label**. It does not matter that its ETag changes: nothing comes in that way. The only call
+        // that brings the labels is exactly the one the shortcut skipped.
         //
-        // Eso explica el síntoma que QA-12 daba por «una escritura anterior se dejó las
-        // etiquetas»: 125 cards en Room y **0 filas** en `card_label_cross_ref`. La escritura
-        // estaba bien —forzando un «Refresh board» aparecen al instante—; lo que no ocurría nunca
-        // era la **lectura**. Con las etiquetas ausentes de Room, en Android no se pintaban en las
-        // tarjetas del tablero y las secciones «Tags» y «Assigned Users» del panel de filtros **no
-        // llegaban a existir** (se derivan de `card.labels`), mientras iOS sí las tenía.
+        // That explains the symptom that looked like "an earlier write dropped the labels": 125 cards
+        // in Room and **0 rows** in `card_label_cross_ref`. The write was fine (forcing a "Refresh
+        // board" makes them appear at once); what never happened was the **read**. With the labels
+        // missing from Room, on Android they were not drawn on the board cards and the "Tags" and
+        // "Assigned Users" sections of the filter panel **did not even exist** (they are derived from
+        // `card.labels`), while iOS did have them.
         //
-        // El atajo se quita entero. No hace falta ninguna heurística: `getStacks` **ya** manda su
-        // propio `If-None-Match` y devuelve `NotModifiedException` si el servidor contesta 304, así
-        // que la petición condicional ya existe y está a la granularidad correcta. Ahorrar ese 304
-        // costaba una funcionalidad completa.
+        // So the shortcut is removed entirely. No heuristic is needed: `getStacks` **already** sends
+        // its own `If-None-Match` and returns `NotModifiedException` if the server answers 304, so the
+        // conditional request already exists and is at the right granularity. Saving that 304 cost a
+        // whole feature.
         if (forceRefresh) {
             logger.d { "🔄 Force-refreshing stacks for board $boardId" }
         } else {
-            logger.d { "🔄 Fetching stacks for board $boardId (el ETag de stacks decide)" }
+            logger.d { "🔄 Fetching stacks for board $boardId (the stacks ETag decides)" }
         }
 
         val fetch = stackRepository.getStacks(account, boardId)
 
-        // COMMON-9: antes el Result se descartaba y esto devolvía SIEMPRE éxito, así que abrir un
-        // tablero sin red mostraba una pantalla vacía sin un solo aviso — y el `.onFailure` del
-        // ViewModel era código muerto.
+        // The Result used to be discarded and this ALWAYS returned success, so opening a board
+        // offline showed an empty screen without a single warning, and the ViewModel's `.onFailure`
+        // was dead code.
         //
-        // El matiz importa: si hay cards en Room, un fallo de red NO es un error para el usuario;
-        // es el comportamiento offline-first, y propagarlo convertiría un tablero perfectamente
-        // usable en una pantalla de error. Solo se propaga cuando no hay nada que mostrar.
+        // The nuance matters: if there are cards in Room, a network failure is NOT an error for the
+        // user; it is the offline-first behaviour, and propagating it would turn a perfectly usable
+        // board into an error screen. It is only propagated when there is nothing to show.
         return fetch.fold(
             onSuccess = { Result.success(Unit) },
             onFailure = { error ->
                 if (hasLocalCards) {
-                    logger.d { "getStacks falló para el board $boardId pero hay caché local; se sigue offline: ${error.message}" }
+                    logger.d { "getStacks failed for board $boardId but a local cache exists: ${error.message}" }
                     Result.success(Unit)
                 } else {
-                    logger.w(error) { "getStacks falló para el board $boardId y no hay caché local" }
+                    logger.w(error) { "getStacks failed for board $boardId and there is no local cache" }
                     Result.failure(error)
                 }
             }

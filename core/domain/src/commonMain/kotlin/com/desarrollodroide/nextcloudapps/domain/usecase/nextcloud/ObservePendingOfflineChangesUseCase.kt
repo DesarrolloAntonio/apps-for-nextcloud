@@ -10,12 +10,12 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOf
 
 /**
- * Cuántos cambios hechos sin red siguen sin llegar al servidor, sumando **los cuatro módulos**.
+ * How many changes made offline still have not reached the server, adding up **all four modules**.
  *
- * Lo usa el aviso del logout (COMMON-7): cerrar sesión borra las bases locales y, con ellas, esa
- * cola. Antes la suma vivía en `SettingsViewModel` y **se había quedado sin News** (QA-A1-01,
- * 2026-09-11): con un artículo marcado leído sin red, el diálogo no avisaba y la marca se perdía.
- * Un módulo nuevo con cola offline tiene que entrar aquí.
+ * The logout warning uses it: signing out deletes the local databases and, with them, that queue.
+ * The sum used to live in `SettingsViewModel` and **had left News out**: with an article marked
+ * read offline, the dialog did not warn and the mark was lost.
+ * A new module with an offline queue has to be added here.
  */
 class ObservePendingOfflineChangesUseCase(
     private val deckSyncManager: SyncManager,
@@ -24,13 +24,13 @@ class ObservePendingOfflineChangesUseCase(
     private val newsSyncManager: NewsSyncManagerContract
 ) {
     /**
-     * @param includeNews `false` para el disparador de la subida automática con la app abierta.
-     * News llena su cola **sólo con leer**: cada artículo que pasa al hacer scroll queda pendiente.
-     * Si eso programa la subida, la lista se sincroniza sin parar mientras lees (2026-10-21). News
-     * sube lo suyo al cambiar de feed o carpeta y al pasar la app a segundo plano.
+     * @param includeNews `false` for the trigger of the automatic upload while the app is open.
+     * News fills its queue **just by reading**: every article that scrolls past becomes pending.
+     * If that schedules the upload, the list syncs non-stop while you read. News uploads its own
+     * changes when switching feed or folder and when the app goes to the background.
      */
     operator fun invoke(account: NextcloudAccount, includeNews: Boolean = true): Flow<Int> = combine(
-        // La cola de Deck es global; las otras tres van por cuenta.
+        // The Deck queue is global; the other three are per account.
         deckSyncManager.observePendingSyncCount(),
         notesSyncManager.observePendingSyncCount(account),
         bookmarksSyncManager.observePendingSyncCount(account),

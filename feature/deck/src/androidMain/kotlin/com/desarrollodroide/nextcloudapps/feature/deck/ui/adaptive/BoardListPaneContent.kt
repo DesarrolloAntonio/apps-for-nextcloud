@@ -110,13 +110,11 @@ fun BoardListPaneContent(
                             }
                         },
                         actions = {
-                            // QA-A13-06: esto estaba escondido en tablet «porque ya está en el
-                            // panel del tablero», y no es lo mismo: el del tablero cuenta SÓLO las
-                            // columnas y tarjetas del tablero abierto
-                            // (`observePendingSyncCountForBoard`). Con un tablero renombrado o
-                            // borrado sin red —o una etiqueta— el contador de allí es 0, el botón
-                            // no sale, y en la tablet no quedaba NINGUNA forma de ver esa cola ni
-                            // de descartarla. Aquí el contador es el de toda la app.
+                            // This used to be hidden on tablets because the board pane already has it, but it is not
+                            // the same: the board one counts ONLY the columns and cards of the open board
+                            // (`observePendingSyncCountForBoard`). With a board renamed or deleted offline, or a label,
+                            // that counter is 0, the button does not show, and on a tablet there was NO way to see that
+                            // queue or discard it. Here the counter covers the whole app.
                             if (pendingSyncCount > 0) {
                                 BadgedBox(
                                     badge = {
@@ -143,8 +141,8 @@ fun BoardListPaneContent(
                                 }
                             }
 
-                            // AND-51: en el teléfono esto es un FAB; en tablet el FAB caería DENTRO
-                            // del panel de lista, tapando filas, y aquí arriba sobra sitio.
+                            // On the phone this is a FAB; on a tablet the FAB would fall INSIDE the list pane, covering
+                            // rows, and there is plenty of room up here.
                             if (isExpanded) {
                                 FilledIconButton(
                                     onClick = { showCreateBoardDialog = true },
@@ -196,7 +194,7 @@ fun BoardListPaneContent(
                     selectedBoardId = selectedBoardId,
                     isUpcomingSelected = isUpcomingSelected,
                     topPadding = if (backdropBlur.isSupported) topInset else 0.dp,
-                    bottomPadding = if (isExpanded) 0.dp else 88.dp, // AND-51: hueco para el FAB
+                    bottomPadding = if (isExpanded) 0.dp else 88.dp, // room for the FAB
                     onBoardClick = onBoardClick,
                     onBoardMenuAction = { board, action ->
                         when (action) {

@@ -138,7 +138,7 @@ class NewsViewModel(
                                 onFailure = { exception ->
                                     _uiState.update {
                                         it.copy(
-                                            error = aviso("Failed to sync", exception),
+                                            error = notice("Failed to sync", exception),
                                             isLoading = false,
                                             initialSyncProgress = null
                                         )
@@ -148,8 +148,8 @@ class NewsViewModel(
                         } else {
                             autoSelectFirstUnreadFeed()
                             _uiState.update { it.copy(isLoading = false) }
-                            // QA17-02-06: si la primera sincronización se cortó, aquí se completa
-                            // (de fondo: hay datos en pantalla).
+                            // if the first sync was interrupted, it is completed here
+                            // (in the background: there is data on screen).
                             viewModelScope.launch { syncNewsUseCase.fetchOlderItems(account) }
                         }
                     },
@@ -259,13 +259,12 @@ class NewsViewModel(
         viewModelScope.launch {
             // Clear sticky IDs on refresh so marked items disappear
             //
-            // Y con el filtro «sin leer» hay que soltar además los artículos repuestos: lo que se
-            // acaba de leer se mantiene en pantalla a partir de la lista anterior (ver
-            // `observeItems`), así que vaciar sólo el sticky los dejaría ahí para siempre.
+            // With the "unread" filter the restored articles must also be dropped: what was just read is kept
+            // on screen from the previous list (see `observeItems`), so emptying only the sticky set would
+            // leave them there forever.
             //
-            // Se filtran, NO se vacía la lista: Room sólo reemite si algo cambia en la tabla, así
-            // que un refresh que no trae nada nuevo dejaría la pantalla en blanco hasta el
-            // siguiente cambio.
+            // They are filtered, the list is NOT emptied: Room only re-emits if something changes in the
+            // table, so a refresh that brings nothing new would leave the screen blank until the next change.
             _uiState.update {
                 it.copy(
                     isRefreshing = true,
@@ -299,7 +298,7 @@ class NewsViewModel(
                             onFailure = { exception ->
                                 _uiState.update {
                                     it.copy(
-                                        error = aviso("Failed to sync", exception),
+                                        error = notice("Failed to sync", exception),
                                         isRefreshing = false,
                                         initialSyncProgress = null
                                     )
@@ -307,8 +306,7 @@ class NewsViewModel(
                             }
                         )
                     } else {
-                        // QA17-02-06: completa una primera sincronización cortada; el spinner
-                        // del pull la cubre.
+                        // completes an interrupted first sync; the pull spinner covers it.
                         syncNewsUseCase.fetchOlderItems(account)
                         _uiState.update { it.copy(isRefreshing = false) }
                     }
@@ -316,7 +314,7 @@ class NewsViewModel(
                 onFailure = { exception ->
                     _uiState.update {
                         it.copy(
-                            error = aviso("Failed to sync", exception),
+                            error = notice("Failed to sync", exception),
                             isRefreshing = false
                         )
                     }
@@ -381,22 +379,20 @@ class NewsViewModel(
             )
             // Quick filter without feed/folder: load only matching items from Room.
             //
-            // La consulta devuelve SÓLO lo no leído, así que al marcar un artículo como leído el
-            // Flow reemite sin él y la lista encoge bajo el dedo (iPad, filtro «solo sin leer»: al
-            // volver del detalle el scroll se iba al principio). Eso se arregla más abajo,
-            // reponiendo en memoria lo que acaba de desaparecer, y NO cargándolo todo como hace
-            // STARRED: en la cuenta de Antonio son 9.470 artículos con 50 MB de `body` frente a los
-            // 4.337 sin leer, y este es el filtro que más se usa.
+            // The query returns ONLY unread items, so when an article is marked read the Flow re-emits
+            // without it and the list shrinks under the finger (on iPad, with the "unread only" filter, the
+            // scroll jumped to the top when coming back from the detail). This is fixed below by restoring in
+            // memory what has just disappeared, and NOT by loading everything as STARRED does: a big account
+            // can have thousands of articles with tens of MB of `body`, and this is the most used filter.
             currentFilter == NewsFilter.UNREAD -> getNewsItemsUseCase.observeUnreadItems(account)
             // Load all items and filter in memory so unstarred items remain visible via stickyStarredIds
             currentFilter == NewsFilter.STARRED -> getNewsItemsUseCase.observeItems(account)
-            // QA-A4-05: sin feed ni carpeta, el filtro «All» caía en el `else` de abajo y **vaciaba
-            // la lista**: la pantalla decía «No articles yet» con «2001 unread» en la cabecera
-            // (medido en el emulador el 2026-09-12). Es el filtro de la vista global, no una
-            // ausencia de filtro: se carga la cuenta entera, igual que STARRED.
+            // With no feed or folder, the "All" filter used to fall into the `else` below and **empty the
+            // list**: the screen said "No articles yet" with "2001 unread" in the header. It is the filter of
+            // the global view, not the absence of a filter: load the whole account, like STARRED.
             currentFilter == NewsFilter.ALL && _uiState.value.articlesPaneVisible ->
                 getNewsItemsUseCase.observeItems(account)
-            // Sin selección y sin filtro → sólo la lista de feeds, no hacen falta artículos
+            // No selection and no filter: only the feed list, no articles needed
             else -> {
                 observeItemsJob = null
                 _uiState.update { it.copy(items = emptyList()) }
@@ -412,23 +408,22 @@ class NewsViewModel(
                 // Apply in-memory filter for sticky IDs (items stay visible until refresh)
                 val filteredByType = when (state.currentFilter) {
                     NewsFilter.ALL -> items
-                    // Lo que estaba en pantalla y ya no llega es que se acaba de leer: se repone,
-                    // marcado como leído, para que la lista no encoja bajo el dedo mientras lees.
+                    // Whatever was on screen and no longer arrives has just been read: put it back, marked as read,
+                    // so the list does not shrink under the finger while you read.
                     //
-                    // El `sticky` de `updateFilter` no cubría esto: se siembra de los items YA
-                    // cargados, y entrando por el filtro rápido no hay ninguno (sin feed ni carpeta
-                    // el `else` de arriba deja `items` vacío), así que quedaba vacío. Y aunque no lo
-                    // estuviera, filtrar no sirve de nada cuando el artículo ni siquiera llega
-                    // desde Room.
+                    // The `sticky` set of `updateFilter` did not cover this: it is seeded from the items ALREADY
+                    // loaded, and entering through the quick filter there are none (with no feed or folder the `else`
+                    // above leaves `items` empty), so it stayed empty. And even if it were not, filtering is useless
+                    // when the article does not even arrive from Room.
                     //
-                    // Desaparecen de verdad al cambiar de filtro, de feed o al refrescar, que es
-                    // cuando `items` se vacía y esta reposición no tiene de dónde tirar.
+                    // They disappear for real when the filter or feed changes, or on refresh, when `items` is
+                    // emptied and this restoration has nothing to pull from.
                     NewsFilter.UNREAD -> {
-                        val llegan = items.mapTo(HashSet()) { it.id }
-                        val reciénLeídos = state.items
-                            .filter { it.id !in llegan }
+                        val arriving = items.mapTo(HashSet()) { it.id }
+                        val justRead = state.items
+                            .filter { it.id !in arriving }
                             .map { it.copy(unread = false) }
-                        (items + reciénLeídos).sortedByDescending { it.pubDate ?: 0L }
+                        (items + justRead).sortedByDescending { it.pubDate ?: 0L }
                     }
                     NewsFilter.STARRED -> items.filter {
                         it.starred || state.stickyStarredIds.contains(it.id)
@@ -449,13 +444,13 @@ class NewsViewModel(
 
                 // Keep selectedItem in sync with latest data from Room.
                 //
-                // QA17-02-03: las listas de toda la cuenta (Starred, Unread, All, búsqueda) traen el
-                // cuerpo cortado a 500 caracteres. Si el artículo abierto ya tiene el cuerpo entero
-                // (`selectItem` lo completa), de la fila sólo se toma lo que cambia —leído, estrella—:
-                // antes la fila cortada lo pisaba y el artículo se quedaba en tres líneas.
+                // Account-wide lists (Starred, Unread, All, search) carry the body cut to 500 characters. If the
+                // open article already has its full body (`selectItem` completes it), only what changes is taken
+                // from the row (read, star); otherwise the truncated row would overwrite it and the article would
+                // shrink to three lines.
                 val updatedSelectedItem = state.selectedItem?.let { selected ->
-                    val fila = items.find { it.id == selected.id } ?: return@let selected
-                    if ((fila.body?.length ?: 0) < (selected.body?.length ?: 0)) fila.copy(body = selected.body) else fila
+                    val row = items.find { it.id == selected.id } ?: return@let selected
+                    if ((row.body?.length ?: 0) < (selected.body?.length ?: 0)) row.copy(body = selected.body) else row
                 }
 
                 _uiState.update {
@@ -526,9 +521,9 @@ class NewsViewModel(
     }
 
     private fun selectItem(item: NewsItem) {
-        // Se pinta ya con lo que trae la lista —el título y la vista previa son correctos— y se
-        // completa con el cuerpo entero en cuanto Room lo devuelve (QA-A13-04): las listas de toda
-        // la cuenta traen el cuerpo recortado para no cargar ~50 MB de texto que nadie lee.
+        // Draw right away with what the list carries (title and preview are correct) and complete it with
+        // the full body as soon as Room returns it: account-wide lists carry a truncated body so we do not
+        // load ~50 MB of text nobody reads.
         _uiState.update { it.copy(selectedItem = item) }
         viewModelScope.launch {
             val account = sessionUseCase.getCurrentSession() ?: return@launch
@@ -567,7 +562,7 @@ class NewsViewModel(
                 },
                 onFailure = { exception ->
                     _uiState.update {
-                        it.copy(error = aviso("Failed to update item", exception))
+                        it.copy(error = notice("Failed to update item", exception))
                     }
                 }
             )
@@ -590,10 +585,9 @@ class NewsViewModel(
             }
         }
 
-        // La estrella se pinta ya, sin esperar a Room. Desde Unread, el artículo abierto se marca
-        // leído y sale de la consulta, así que Room no vuelve a emitirlo y `selectedItem` se quedaba
-        // con la estrella vieja: el icono no cambiaba y cada toque volvía a mandar «destacar»
-        // (prueba interna de Play, 2026-11-11).
+        // The star is drawn right away, without waiting for Room. From Unread, the open article is marked
+        // read and leaves the query, so Room does not emit it again and `selectedItem` kept the old star:
+        // the icon did not change and every tap sent "star" again.
         setStarredLocally(itemId, starred = !isCurrentlyStarred)
 
         viewModelScope.launch {
@@ -605,7 +599,7 @@ class NewsViewModel(
                 onFailure = { exception ->
                     setStarredLocally(itemId, starred = isCurrentlyStarred)
                     _uiState.update {
-                        it.copy(error = aviso("Failed to update item", exception))
+                        it.copy(error = notice("Failed to update item", exception))
                     }
                 }
             )
@@ -632,7 +626,7 @@ class NewsViewModel(
                 },
                 onFailure = { exception ->
                     _uiState.update {
-                        it.copy(error = aviso("Failed to mark all as read", exception))
+                        it.copy(error = notice("Failed to mark all as read", exception))
                     }
                 }
             )
@@ -640,12 +634,13 @@ class NewsViewModel(
     }
 
     /**
-     * Un aviso sin el prefijo repetido (QA-A13-03).
+     * A warning without the repeated prefix.
      *
-     * La capa de red ya dice «Failed to create feed: 404 Not Found» y aquí se volvía a anteponer lo
-     * mismo: en pantalla salía **«Failed to create feed: Failed to create feed: 404 Not Found»**.
+     * The network layer already says "Failed to create feed: 404 Not Found" and this used to prepend
+     * the same text again, so the screen showed "Failed to create feed: Failed to create feed: 404
+     * Not Found".
      */
-    private fun aviso(queFallo: String, error: Throwable): String {
+    private fun notice(queFallo: String, error: Throwable): String {
         val detalle = error.message?.takeIf { it.isNotBlank() } ?: return queFallo
         return if (detalle.startsWith(queFallo, ignoreCase = true)) detalle else "$queFallo: $detalle"
     }
@@ -653,8 +648,8 @@ class NewsViewModel(
     private fun setArticlesPaneVisible(visible: Boolean) {
         if (_uiState.value.articlesPaneVisible == visible) return
         _uiState.update { it.copy(articlesPaneVisible = visible) }
-        // Con «All» el observador depende de esto: al abrir la lista hay que empezar a mirar, y al
-        // cerrarla, dejar de cargar la cuenta entera.
+        // With "All" the observer depends on this: when the list opens we must start watching, and when
+        // it closes, stop loading the whole account.
         observeItems()
     }
 
@@ -667,7 +662,7 @@ class NewsViewModel(
                 onSuccess = { pushPendingSilently() },
                 onFailure = { exception ->
                     _uiState.update {
-                        it.copy(error = aviso("Failed to mark as read", exception))
+                        it.copy(error = notice("Failed to mark as read", exception))
                     }
                 }
             )
@@ -685,7 +680,7 @@ class NewsViewModel(
                 },
                 onFailure = { exception ->
                     _uiState.update {
-                        it.copy(error = aviso("Failed to mark feed as read", exception))
+                        it.copy(error = notice("Failed to mark feed as read", exception))
                     }
                 }
             )
@@ -693,10 +688,10 @@ class NewsViewModel(
     }
 
     /**
-     * IOS-9: marcar leída UNA carpeta. La cadena `markFolderRead` estaba completa de la API al
-     * repositorio (`NewsRepositoryImpl:393`) y no la llamaba nadie: las dos plataformas caían en
-     * `markAllRead`, que corta por id sobre toda la cuenta. Pulsar «mark all as read» dentro de una
-     * carpeta dejaba leída la cuenta entera, sin deshacer.
+     * Marks ONE folder as read. The `markFolderRead` chain was complete from the API to the repository
+     * (`NewsRepositoryImpl`) and nothing called it: both platforms fell back to `markAllRead`, which
+     * cuts by id over the whole account. Tapping "mark all as read" inside a folder marked the whole
+     * account as read, with no undo.
      */
     private fun markFolderRead(folderId: Long, newestItemId: Long) {
         val account = currentAccount ?: return
@@ -706,7 +701,7 @@ class NewsViewModel(
                 onSuccess = { pushPendingSilently() },
                 onFailure = { exception ->
                     _uiState.update {
-                        it.copy(error = aviso("Failed to mark folder as read", exception))
+                        it.copy(error = notice("Failed to mark folder as read", exception))
                     }
                 }
             )
@@ -744,8 +739,8 @@ class NewsViewModel(
                 selectedFeed = null,
                 selectedFolder = null,
                 selectedItem = null,
-                // Se empieza limpio, como en selectFeed/selectFolder: si no, los artículos repuestos
-                // por el filtro «sin leer» sobrevivirían al cambio de filtro.
+                // Start clean, as in selectFeed/selectFolder: otherwise the articles restored by the
+                // "unread only" filter would survive the filter change.
                 items = emptyList(),
                 stickyUnreadIds = newStickyUnreadIds,
                 stickyStarredIds = newStickyStarredIds
@@ -769,7 +764,7 @@ class NewsViewModel(
                 onFailure = { exception ->
                     _uiState.update {
                         it.copy(
-                            error = aviso("Failed to create feed", exception),
+                            error = notice("Failed to create feed", exception),
                             isLoading = false
                         )
                     }
@@ -796,7 +791,7 @@ class NewsViewModel(
                 onFailure = { exception ->
                     _uiState.update {
                         it.copy(
-                            error = aviso("Failed to delete feed", exception),
+                            error = notice("Failed to delete feed", exception),
                             isLoading = false
                         )
                     }
@@ -815,7 +810,7 @@ class NewsViewModel(
                 },
                 onFailure = { exception ->
                     _uiState.update {
-                        it.copy(error = aviso("Failed to rename feed", exception))
+                        it.copy(error = notice("Failed to rename feed", exception))
                     }
                 }
             )
@@ -823,11 +818,10 @@ class NewsViewModel(
     }
 
     /**
-     * Mueve un feed a otra carpeta (o lo saca a la raíz con `folderId = null`).
+     * Moves a feed to another folder (or to the root with `folderId = null`).
      *
-     * La ruta existía entera —API, repositorio y caso de uso— y **no la llamaba nadie**: no había
-     * ni acción ni UI. Sin ella, un feed metido en la carpeta equivocada al darlo de alta se
-     * quedaba ahí para siempre desde la app.
+     * The whole path existed (API, repository and use case) but **nothing called it**: there was no
+     * action or UI. Without it, a feed put in the wrong folder when it was added stayed there forever.
      */
     private fun moveFeed(feedId: Long, folderId: Long?) {
         val account = currentAccount ?: return
@@ -835,11 +829,11 @@ class NewsViewModel(
         viewModelScope.launch {
             manageNewsFeedsUseCase.moveFeed(account, feedId, folderId).fold(
                 onSuccess = {
-                    // Los Flow de Room reemiten solos tras persistir.
+                    // Room's Flows re-emit by themselves after persisting.
                 },
                 onFailure = { exception ->
                     _uiState.update {
-                        it.copy(error = aviso("Failed to move feed", exception))
+                        it.copy(error = notice("Failed to move feed", exception))
                     }
                 }
             )
@@ -860,7 +854,7 @@ class NewsViewModel(
                 onFailure = { exception ->
                     _uiState.update {
                         it.copy(
-                            error = aviso("Failed to create folder", exception),
+                            error = notice("Failed to create folder", exception),
                             isLoading = false
                         )
                     }
@@ -887,7 +881,7 @@ class NewsViewModel(
                 onFailure = { exception ->
                     _uiState.update {
                         it.copy(
-                            error = aviso("Failed to delete folder", exception),
+                            error = notice("Failed to delete folder", exception),
                             isLoading = false
                         )
                     }
@@ -906,7 +900,7 @@ class NewsViewModel(
                 },
                 onFailure = { exception ->
                     _uiState.update {
-                        it.copy(error = aviso("Failed to rename folder", exception))
+                        it.copy(error = notice("Failed to rename folder", exception))
                     }
                 }
             )
@@ -923,8 +917,8 @@ class NewsViewModel(
             val settings = NewsSettings(
                 showThumbnails = newsPreferencesUseCase.getShowThumbnails().value,
                 dimReadArticles = newsPreferencesUseCase.getDimReadArticles().value,
-                // COMMON-31: faltaba aquí y en updateSettings, así que el interruptor funcionaba
-                // hasta que cerrabas la app y volvía solo a su sitio.
+                // Missing here and in updateSettings, so the switch worked until you closed the app and then
+                // went back to its old value.
                 hideEmptyFolders = newsPreferencesUseCase.getHideEmptyFolders().value,
                 imagePosition = ImagePosition.entries.find {
                     it.name == newsPreferencesUseCase.getImagePosition().value
@@ -1036,16 +1030,14 @@ class NewsViewModel(
     }
 
     /**
-     * Cuántos pushes hay en vuelo ahora mismo.
+     * How many pushes are in flight right now.
      *
-     * AND-727: `isSyncing` era un booleano que escribían **dos caminos independientes** —el push
-     * silencioso de cambiar de feed y el botón—, y el segundo en terminar lo apagaba aunque el
-     * primero siguiera subiendo. Cambiar de feed a mitad de una sincronización dejaba justo eso: la
-     * rueda parada, la cola llena y el botón ahí plantado. Con un contador, el indicador se apaga
-     * cuando no queda **ninguno** en vuelo.
+     * `isSyncing` used to be a boolean written by **two independent paths** (the silent push when
+     * switching feed, and the button), and whichever finished second switched it off even if the first
+     * was still uploading. With a counter, the indicator goes off only when **none** is in flight.
      *
-     * No hace falta que sea atómico: `viewModelScope` despacha en el hilo principal, así que estas
-     * dos líneas nunca se solapan.
+     * It does not need to be atomic: `viewModelScope` dispatches on the main thread, so these two lines
+     * never overlap.
      */
     private var syncsInFlight = 0
 
@@ -1070,11 +1062,11 @@ class NewsViewModel(
         viewModelScope.launch {
             val startedAt = TimeSource.Monotonic.markNow()
             beginSync()
-            // El `finally` no es adorno: si esto se cancela (salir de la pantalla a mitad) o algo
-            // revienta fuera del `fold`, el indicador se quedaba girando para siempre.
+            // The `finally` is not decoration: if this is cancelled (leaving the screen midway) or something
+            // blows up outside the `fold`, the indicator would keep spinning forever.
             try {
-                // AND-727: `waitForInFlight` — si hay un push de fondo corriendo, el toque espera
-                // su turno en vez de volver con un `success(0)` inmediato que no sube nada.
+                // `waitForInFlight`: if a background push is running, the tap waits its turn instead of
+                // returning an immediate `success(0)` that uploads nothing.
                 newsSyncManager.pushPendingChanges(account.id, waitForInFlight = true).fold(
                     onSuccess = { count ->
                         logger.d { "Manual sync pushed $count items" }
@@ -1089,11 +1081,10 @@ class NewsViewModel(
                     }
                 )
             } finally {
-                // AND-759: empujar dos o tres cambios tarda menos de lo que el ojo registra, así
-                // que el indicador aparecía y desaparecía en el mismo parpadeo — de ahí el «no
-                // parece que se anime al pulsar». Se le deja un mínimo visible: si ha ido rápido,
-                // se completa hasta [MIN_SYNC_FEEDBACK]. No retrasa nada real, sólo el momento en
-                // que la rueda deja de girar.
+                // Pushing two or three changes takes less than the eye can register, so the indicator
+                // appeared and disappeared in the same blink. Keep it visible for a minimum: if it was fast,
+                // pad it up to [MIN_SYNC_FEEDBACK]. This delays nothing real, only the moment the spinner
+                // stops.
                 val elapsed = startedAt.elapsedNow()
                 if (elapsed < MIN_SYNC_FEEDBACK) {
                     delay(MIN_SYNC_FEEDBACK - elapsed)
@@ -1175,11 +1166,10 @@ class NewsViewModel(
     private var pushPendingSoonJob: Job? = null
 
     /**
-     * F4 (QA 2026-11-13): leído y destacado de UN artículo se quedaban sólo en Room hasta la
-     * siguiente sincronización — en otro dispositivo, o en la web, la estrella no aparecía (medido:
-     * más de 30 s en Android e iOS, hasta tirar de «refrescar»). El resto de acciones de News ya
-     * subían al momento. Se espera un poco y se agrupa: leer bajando por la lista marca decenas
-     * seguidas y no hace falta una petición por artículo.
+     * Read and starred state of ONE article used to stay only in Room until the next sync, so on another
+     * device or on the web the star did not show up for 30 s or more (until a manual refresh). The other
+     * News actions already uploaded right away. We wait a little and batch: reading down the list marks
+     * dozens in a row, and one request per article is not needed.
      */
     private fun pushPendingSoon() {
         pushPendingSoonJob?.cancel()
@@ -1271,10 +1261,10 @@ class NewsViewModel(
          *  into a single reload. */
         const val SEARCH_DEBOUNCE_MS = 300L
 
-        /** Ver [pushPendingSoon]: agrupa una ráfaga de leídos/destacados en una sola subida. */
+        /** See [pushPendingSoon]: groups a burst of read/starred changes into a single upload. */
         const val PUSH_PENDING_DEBOUNCE_MS = 1_500L
     }
 }
 
-/** AND-759: lo que dura como mínimo la rueda girando, para que dé tiempo a verla. */
+/** Minimum time the spinner keeps turning, so it is visible. */
 private val MIN_SYNC_FEEDBACK = 600.milliseconds

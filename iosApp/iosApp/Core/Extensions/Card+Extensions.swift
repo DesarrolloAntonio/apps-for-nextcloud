@@ -38,8 +38,8 @@ extension Card {
             commentsCount: commentsCount,
             overdue: overdue,
             etag: etag,
-            // Ojo: `doCopy` lleva TODOS los parámetros a mano, así que cada campo nuevo del `Card`
-            // de Kotlin hay que añadirlo aquí o Xcode deja de compilar.
+            // Careful: `doCopy` takes ALL the parameters by hand, so every new field of the Kotlin `Card` has to be
+            // added here or Xcode stops compiling.
             referenceData: referenceData
         )
     }

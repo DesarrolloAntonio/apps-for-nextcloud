@@ -63,11 +63,11 @@ fun NotesSidebarPaneContent(
     val totalCount = notes.size
     val favoritesCount = notes.count { it.favorite }
 
-    // En tablet los dos paneles están pegados y cada uno desenfoca SU propio contenido: la barra
-    // de la izquierda salía de un tono distinto que la de la derecha y el corte entre las dos era
-    // una línea vertical recta a media cabecera. Aquí el desenfoque además no aporta —la barra
-    // lateral apenas tiene contenido que pasar por debajo—, así que en expanded se apaga y las dos
-    // cabeceras quedan del mismo color.
+    // On tablet the two panes are side by side and each one blurs ITS OWN content: the bar
+    // on the left came out a different tone than the one on the right and the seam between the two was
+    // a straight vertical line in the middle of the header. Here the blur adds nothing anyway (the sidebar
+    // has hardly any content to pass underneath), so in expanded it is turned off and both
+    // headers end up the same color.
     val backdropBlur = rememberBackdropBlurState(enabled = !isExpanded)
 
     Surface(
@@ -155,12 +155,12 @@ fun NotesSidebarPaneContent(
                                 }
                             }
                         }
-                        // AND-51: la barra lateral se queda sin acción de crear a propósito.
-                        // Una categoría de Notes no es un objeto que se cree: nace al asignarle un
-                        // nombre a una nota (ver `CategoryDialog`), y la lista de aquí se deriva de
-                        // las notas — una categoría vacía ni siquiera es representable. Así que no
-                        // hay nada que crear desde este panel. (En Bookmarks sí: sus carpetas son
-                        // objetos reales y pueden estar vacías, por eso su sidebar sí lleva '+'.)
+                        // The sidebar has no create action, on purpose.
+                        // A Notes category is not an object you create: it is born when a name is assigned to
+                        // a note (see `CategoryDialog`), and the list here is derived from
+                        // the notes, so an empty category is not even representable. So there
+                        // is nothing to create from this pane. (In Bookmarks there is: its folders are
+                        // real objects and can be empty, which is why its sidebar does carry a '+'.)
                     },
                     colors = TopAppBarDefaults.topAppBarColors(
                         containerColor = Color.Transparent,
@@ -250,15 +250,15 @@ fun NotesSidebarPaneContent(
                     // through "All Notes").
                     val uncategorizedCount = notes.count { it.category.isBlank() }
                     val showUncategorized = uncategorizedCount > 0
-                    // El guard era `categories.isNotEmpty()`, que se comía justo el caso que esta
-                    // sección existe para cubrir: si NINGUNA nota tiene categoría, `categories` va
-                    // vacía, y con ella se iba también la fila «Uncategorized» — las notas sin
-                    // categoría quedaban accesibles sólo por «All Notes», que es literalmente lo que
-                    // el comentario de arriba dice que no debe pasar.
+                    // The guard used to be `categories.isNotEmpty()`, which ate exactly the case this
+                    // section exists to cover: if NO note has a category, `categories` is
+                    // empty, and the "Uncategorized" row went with it, so the notes without a
+                    // category were reachable only through "All Notes", which is literally what
+                    // the comment above says must not happen.
                     //
-                    // Lo delata el propio código de más abajo: `if (categories.isEmpty()) Single`
-                    // dentro de un bloque que sólo corre cuando NO está vacía. Esa rama era
-                    // inalcanzable, y es la forma que tenía que tener la fila cuando va sola.
+                    // The code further below gives it away: `if (categories.isEmpty()) Single`
+                    // inside a block that only runs when it is NOT empty. That branch was
+                    // unreachable, and it is the shape the row has to have when it is alone.
                     if (categories.isNotEmpty() || showUncategorized) {
                         item {
                             Spacer(modifier = Modifier.height(16.dp))
@@ -314,13 +314,13 @@ fun NotesSidebarPaneContent(
 
 // region Previews
 private val previewNotes = listOf(
-    Note(1, "Reunión del lunes", "Repasar el backlog", "Trabajo", true, 1_756_000_000L),
-    Note(2, "Lista de la compra", "Pan, café, y fruta", "", false, 1_755_900_000L),
-    Note(3, "Idea de app", "Una app para gestionar notas", "Personal", false, 1_755_800_000L),
-    Note(4, "Vacaciones", "Reservar hotel", "Personal", true, 1_755_700_000L)
+    Note(1, "Monday meeting", "Review the backlog", "Work", true, 1_756_000_000L),
+    Note(2, "Shopping list", "Bread, coffee, and fruit", "", false, 1_755_900_000L),
+    Note(3, "App idea", "An app to manage notes", "Personal", false, 1_755_800_000L),
+    Note(4, "Vacations", "Book the hotel", "Personal", true, 1_755_700_000L)
 )
 
-@Preview(name = "Sidebar - Teléfono", device = "spec:width=411dp,height=891dp,dpi=420")
+@Preview(name = "Sidebar - Phone", device = "spec:width=411dp,height=891dp,dpi=420")
 @Composable
 fun NotesSidebarPanePhonePreview() {
     MaterialTheme {

@@ -64,7 +64,7 @@ import com.desarrollodroide.nextcloudapps.model.bookmarks.Folder
 @Composable
 fun BookmarksContentPaneContent(
     bookmarks: List<Bookmark>,
-    /** F22: marcadores sin subir (etiqueta «Pending»). */
+    /** Bookmarks not uploaded yet ("Pending" label). */
     pendingBookmarkIds: Set<Int> = emptySet(),
     folders: List<Folder>,
     currentFolderChildren: List<Folder>,
@@ -105,9 +105,9 @@ fun BookmarksContentPaneContent(
     onRestoreFolder: (Folder) -> Unit = {},
     /** Invoked when the user confirms emptying the trash. */
     onEmptyTrash: () -> Unit = {},
-    /** Mensaje pendiente de mostrar en el snackbar, o null. Ver [onSnackbarShown]. */
+    /** Pending snackbar message, or null. Ver [onSnackbarShown]. */
     snackbarMessage: String? = null,
-    /** Se invoca cuando el snackbar ya se ha mostrado, para que el VM limpie el mensaje. */
+    /** Called once the snackbar has been shown, so the VM clears the message. */
     onSnackbarShown: () -> Unit = {},
     /** Monotonic counter; when it changes, the list scrolls to the first item. */
     scrollToTopEvent: Int = 0
@@ -130,11 +130,10 @@ fun BookmarksContentPaneContent(
         onClearSelection()
     }
 
-    // QA-A3-14: el atrás del SISTEMA se iba directo al scaffold, que devuelve el panel de la barra
-    // lateral pero **no toca el ViewModel**: la carpeta seguía seleccionada por dentro. Con la raíz
-    // en pantalla, «New folder» creaba dentro de la última carpeta abierta —comprobado en el
-    // emulador el 2026-09-12: `QA_A3_Carpeta` acabó dentro de *Downloads*— y lo mismo el marcador
-    // nuevo. Ahora hace exactamente lo que la flecha: subir de carpeta y, si no hay padre, volver.
+    // SYSTEM back used to go straight to the scaffold, which returns the sidebar pane but **does not
+    // touch the ViewModel**: the folder stayed selected internally. With the root on screen,
+    // "New folder" created inside the last opened folder, and so did a new bookmark. Now it does
+    // exactly what the arrow does: go up a folder and, if there is no parent, go back.
     BackHandler(enabled = !isBulkMode && onBackClick != null) {
         if (!onNavigateUp()) {
             onBackClick?.invoke()
@@ -153,10 +152,8 @@ fun BookmarksContentPaneContent(
     // Snackbar
     val snackbarHostState = remember { SnackbarHostState() }
 
-    // AND-4: el SnackbarHost estaba montado pero NADIE lo alimentaba, así que los 46
-    // showSnackbar() del BookmarksViewModel —incluidos todos los errores de acción y el aviso
-    // de que el servidor no vació la papelera— no llegaban nunca al usuario en Android.
-    // clearSnackbar() existía en el VM y no lo llamaba nadie.
+    // Feed the SnackbarHost from the ViewModel's snackbar messages, including every action error
+    // and the notice that the server did not empty the trash, then clear the message in the VM.
     LaunchedEffect(snackbarMessage) {
         snackbarMessage?.let { message ->
             snackbarHostState.showSnackbar(message)
@@ -173,8 +170,8 @@ fun BookmarksContentPaneContent(
         activeFilter == BookmarkFilter.ARCHIVED -> "Archived"
         activeFilter == BookmarkFilter.DUPLICATED -> "Duplicated"
         activeFilter == BookmarkFilter.BROKEN_LINKS -> "Broken Links"
-        // QA-A3-12: era el único filtro sin título, así que la barra decía «Bookmarks» y no había
-        // forma de saber que estabas en una vista filtrada.
+        // Every filter needs its own title, otherwise the bar says "Bookmarks" and there is no way
+        // to tell you are in a filtered view.
         activeFilter == BookmarkFilter.UNTAGGED -> "Untagged"
         activeFilter == BookmarkFilter.TRASH -> "Trash"
         selectedFolder != null -> selectedFolder.title
@@ -192,9 +189,9 @@ fun BookmarksContentPaneContent(
             topBar = {
                 BackdropBlurTopBar(state = backdropBlur) {
                 Column {
-                    // AND-749: pararrayos del foco. Va el PRIMERO a propósito — la captura
-                    // automática del pane cae aquí en vez de en el buscador, y así el teclado
-                    // no se abre solo al entrar.
+                    // Focus lightning rod. It goes FIRST on purpose: the pane's automatic focus
+                    // capture lands here instead of on the search field, so the keyboard does not
+                    // open by itself on entry.
                     FocusSink()
                     if (isBulkMode) {
                         BulkEditingBar(
@@ -227,19 +224,16 @@ fun BookmarksContentPaneContent(
                                 }
                             },
                             navigationIcon = {
-                                // AND-750: la flecha sube por la jerarquía de carpetas, y cuando no
-                                // hay padre recurre a `onBackClick` — que en tablet es null porque
-                                // los dos paneles ya están a la vista. Antes eso no se notaba: la
-                                // pila SIEMPRE tenía algo, porque cada salto desde la barra lateral
-                                // se apilaba (justamente el bug). Ahora una carpeta de primer nivel
-                                // deja la pila vacía, así que sin este guard la flecha quedaría ahí
-                                // sin hacer nada. Se muestra sólo si tiene a dónde ir.
+                                // The arrow goes up the folder hierarchy, and when there is no parent it
+                                // falls back to `onBackClick`, which is null on tablets because both
+                                // panes are already visible. A top-level folder leaves the stack
+                                // empty, so without this guard the arrow would sit there doing
+                                // nothing. It is shown only if it has somewhere to go.
                                 val canGoUp = selectedFolder != null &&
                                     (folderStack.isNotEmpty() || onBackClick != null)
                                 if (canGoUp) {
-                                    // La flecha va en `FilledIconButton` como en Notes, Deck y
-                                    // News: Bookmarks era la única con un `IconButton` pelado,
-                                    // sin el círculo de fondo.
+                                    // The arrow is a `FilledIconButton`, as in Notes, Deck and News,
+                                    // so it has the background circle.
                                     FilledIconButton(
                                         onClick = {
                                             if (!onNavigateUp()) {
@@ -362,10 +356,10 @@ fun BookmarksContentPaneContent(
                                 }
 
                                 // Sort button (opens a dropdown)
-                                // QA-A3-13: sólo donde el orden se aplica de verdad. En Recent,
-                                // Frequently clicked y las vistas que vienen directas del servidor
-                                // el menú se abría, la marca se movía y la lista no cambiaba.
-                                if (activeFilter.admiteOrden) {
+                                // Only where the sort order really applies. In Recent, Frequently
+                                // clicked and the views that come straight from the server the menu
+                                // would open and the list would not change.
+                                if (activeFilter.supportsSorting) {
                                 FilledIconButton(
                                     onClick = { showSortMenu = true },
                                     colors = IconButtonDefaults.filledIconButtonColors(
@@ -407,8 +401,8 @@ fun BookmarksContentPaneContent(
                                                 onSortByChange(sort)
                                                 showSortMenu = false
                                             },
-                                            // El tag sale del enum: si manana se anade un orden,
-                                            // se etiqueta solo y ningun test se queda ciego.
+                                            // The tag comes from the enum: if a sort order is added later,
+                                            // it is tagged automatically and no test is left blind.
                                             modifier = Modifier.testTag(
                                                 "bm_sort_option_" + sort.name.lowercase()
                                             )
@@ -459,10 +453,10 @@ fun BookmarksContentPaneContent(
                                 }
                             },
                             colors = TextFieldDefaults.colors(
-                                // AND-746: era `surface.copy(alpha = 0.9f)`, que en M3 queda a un
-                                // paso indistinguible del `background` del Surface de detrás — la
-                                // barra desaparecía. Deck, News y Notes usan `surfaceContainer`,
-                                // que es el rol pensado para esto; Bookmarks era el único distinto.
+                                // `surface.copy(alpha = 0.9f)` is nearly indistinguishable from the
+                                // `background` of the Surface behind it in M3, so the bar would
+                                // disappear. Deck, News and Notes use `surfaceContainer`, the role
+                                // meant for this.
                                 focusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
                                 unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
                                 focusedIndicatorColor = Color.Transparent,
@@ -483,11 +477,9 @@ fun BookmarksContentPaneContent(
                             ) {
                                 items(displayTags) { tag ->
                                     val on = selectedTags.contains(tag)
-                                    // Colores por defecto (`secondaryContainer`) y la marca de
-                                    // verificación, como los chips de categoría de Notes. Estaban
-                                    // pintados con `primary`/`onPrimary`: una etiqueta elegida
-                                    // pesaba en la pantalla más que el propio marcador, y era el
-                                    // único chip de la app que lo hacía.
+                                    // Default colors (`secondaryContainer`) and a checkmark, like the
+                                    // category chips in Notes. Painting them with `primary`/`onPrimary`
+                                    // made a selected tag weigh more on screen than the bookmark itself.
                                     FilterChip(
                                         selected = on,
                                         onClick = { onTagToggled(tag) },
@@ -511,20 +503,18 @@ fun BookmarksContentPaneContent(
             },
             floatingActionButton = {
                 AnimatedVisibility(
-                    // Dentro de la PAPELERA no se crea nada: el marcador se crearía en la raíz
-                    // y desaparecería de la pantalla en el acto. Es además la regla que ya sigue el
-                    // estado vacío de las vistas calculadas (`EmptyBookmarksContent` no ofrece
-                    // añadir en Broken links / Shared / Duplicated).
+                    // Nothing is created inside the TRASH: the bookmark would be created in the root
+                    // and vanish from the screen at once. It is also the rule the empty state of the
+                    // computed views already follows (`EmptyBookmarksContent` does not offer adding
+                    // in Broken links / Shared / Duplicated).
                     visible = showFab && !isLoading && error == null && !isBulkMode &&
                         activeFilter != BookmarkFilter.TRASH,
                     enter = fadeIn() + slideInVertically(initialOffsetY = { it * 2 }),
                     exit = fadeOut() + slideOutVertically(targetOffsetY = { it * 2 })
                 ) {
-                    // AND-747: este era el único FAB de la app pintado con `primary`/`onPrimary`
-                    // (azul oscuro, icono blanco). El resto va por `AppCreateFab`, que usa
-                    // `primaryContainer`, así que al entrar en una carpeta de Bookmarks el botón
-                    // cambiaba de color de golpe. Un mismo gesto no puede cambiar de aspecto según
-                    // la pantalla: se unifica en el componente compartido.
+                    // Use the shared `AppCreateFab` (`primaryContainer`) like the rest of the app, so
+                    // the button does not change color when entering a Bookmarks folder. The same
+                    // gesture must not look different from screen to screen.
                     AppCreateFab(
                         modifier = Modifier.testTag("bm_fab_add"),
                         contentDescription = "Add Bookmark",
@@ -548,12 +538,11 @@ fun BookmarksContentPaneContent(
                 // error overlays need their own top-inset padding to stay visible
                 // instead of sitting hidden behind the TopAppBar + search bar.
                 val overlayTopPadding = if (backdropBlur.isSupported) topInset else 0.dp
-                // Buscar tiene que estrechar TAMBIÉN las tarjetas de carpeta. En *Trash* y
-                // en *Shared with you* no se filtraban: escribías cualquier cosa en el buscador
-                // y seguían saliendo las ~40 carpetas borradas, tapando los marcadores que sí
-                // coincidían (medido el 2026-09-02). En el resto de vistas se escondían enteras
-                // al buscar; estrecharlas es mejor, y es lo que hace la web.
-                val carpetasVisibles = if (searchQuery.isBlank()) currentFolderChildren
+                // Searching has to narrow the folder cards TOO. In *Trash* and *Shared with you* they
+                // were not filtered: whatever you typed, the ~40 deleted folders kept showing and
+                // covered the bookmarks that did match. In the other views they were hidden
+                // entirely while searching; narrowing them is better, and it is what the web does.
+                val visibleFolders = if (searchQuery.isBlank()) currentFolderChildren
                     else currentFolderChildren.filter { it.title.contains(searchQuery, ignoreCase = true) }
                 when {
                     isLoading && bookmarks.isEmpty() -> {
@@ -587,10 +576,10 @@ fun BookmarksContentPaneContent(
                     // `currentFolderChildren` with the shared folders — in that case we want
                     // the folder cards to render, not the empty state.
                     //
-                    // Se mira `carpetasVisibles`, no la lista entera: buscando algo que no está,
-                    // las carpetas ya no cuentan y así sale el "no hay resultados" con el término,
-                    // en vez de una pantalla con 40 carpetas y ningún marcador.
-                    bookmarks.isEmpty() && carpetasVisibles.isEmpty() && !isLoading -> {
+                    // Look at `visibleFolders`, not the whole list: when searching for something that
+                    // is not there, the folders no longer count, so "no results" shows with the
+                    // search term instead of a screen with 40 folders and no bookmark.
+                    bookmarks.isEmpty() && visibleFolders.isEmpty() && !isLoading -> {
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
@@ -633,7 +622,7 @@ fun BookmarksContentPaneContent(
                             //  - SHARED_WITH_YOU → folders other users shared with me
                             //  - TRASH → deleted folders awaiting restore/permanent delete
                             // On tablet the sidebar already shows folders, so the detail pane omits them.
-                            val showFolders = carpetasVisibles.isNotEmpty() && when (activeFilter) {
+                            val showFolders = visibleFolders.isNotEmpty() && when (activeFilter) {
                                 // Shared / Trash folders don't appear in the sidebar, so they must
                                 // render here on EVERY layout — including tablet/expanded, where the
                                 // detail pane otherwise omits folders. (This was the "Shared with you
@@ -641,7 +630,7 @@ fun BookmarksContentPaneContent(
                                 BookmarkFilter.SHARED_WITH_YOU,
                                 BookmarkFilter.TRASH -> true
                                 // Browsing INSIDE a folder shows its subfolders as cards on EVERY
-                                // layout (phone AND tablet — iOS parity, pedido 2026-07-16). The flat
+                                // layout (phone AND tablet — iOS parity). The flat
                                 // "All bookmarks" root still omits them (redundant with the sidebar +
                                 // the flat list already includes their bookmarks).
                                 BookmarkFilter.ALL -> selectedFolder != null &&
@@ -664,7 +653,7 @@ fun BookmarksContentPaneContent(
                                 ) {
                                     if (showFolders) {
                                         items(
-                                            items = carpetasVisibles,
+                                            items = visibleFolders,
                                             key = { "folder_${it.id}" }
                                         ) { folder ->
                                             FolderCard(
@@ -722,15 +711,14 @@ fun BookmarksContentPaneContent(
                                 // visible instead of hidden below the fold.
                                 LaunchedEffect(scrollToTopEvent) {
                                     if (scrollToTopEvent > 0) {
-                                        val antes = listState.layoutInfo.totalItemsCount
+                                        val countBefore = listState.layoutInfo.totalItemsCount
                                         listState.animateScrollToItem(0)
-                                        // El evento llega antes de que Room emita la fila nueva, y al
-                                        // insertarse arriba la lista conserva el primer elemento que
-                                        // tenía: el marcador nuevo quedaba por encima, tapado por la
-                                        // cabecera (autopass 2026-10-07, visto en BookmarksTrashE2ETest).
-                                        // Se espera a que cambie el número de filas y se vuelve arriba.
+                                        // The event arrives before Room emits the new row, and when the row
+                                        // is inserted at the top the list keeps the first item it had: the
+                                        // new bookmark would end up above it, hidden by the header. Wait
+                                        // until the number of rows changes, then scroll to the top again.
                                         kotlinx.coroutines.withTimeoutOrNull(5_000L) {
-                                            while (listState.layoutInfo.totalItemsCount == antes) {
+                                            while (listState.layoutInfo.totalItemsCount == countBefore) {
                                                 kotlinx.coroutines.delay(50)
                                             }
                                         }
@@ -751,7 +739,7 @@ fun BookmarksContentPaneContent(
                                 ) {
                                     if (showFolders) {
                                         items(
-                                            items = carpetasVisibles,
+                                            items = visibleFolders,
                                             key = { "folder_${it.id}" }
                                         ) { folder ->
                                             FolderCard(
@@ -779,8 +767,8 @@ fun BookmarksContentPaneContent(
                                             onLongClick = { onBookmarkLongClick(bookmark.id) },
                                             onActionClick = { onActionClick(it) },
                                             inTrash = activeFilter == BookmarkFilter.TRASH,
-                                            // Misma acción que los chips de arriba: la etiqueta
-                                            // entra y sale del filtro.
+                                            // Same action as the chips above: the tag
+                                            // enters and leaves the filter.
                                             onTagClick = onTagToggled
                                         )
                                     }

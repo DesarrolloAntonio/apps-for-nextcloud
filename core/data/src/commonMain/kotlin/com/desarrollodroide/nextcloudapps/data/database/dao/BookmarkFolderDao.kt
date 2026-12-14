@@ -27,15 +27,15 @@ interface BookmarkFolderDao {
     suspend fun getFolders(accountId: String): List<BookmarkFolderEntity>
 
     /**
-     * Ids de las carpetas SINCRONIZADAS de una cuenta: las únicas podables.
+     * Ids of the SYNCED folders of an account: the only ones that can be pruned.
      *
-     * DATA-8. Una carpeta con mutación local pendiente (creada, renombrada o borrada sin red)
-     * nunca es candidata: podarla destruiría trabajo que aún no ha llegado al servidor.
+     * A folder with a pending local mutation (created, renamed or deleted offline) is never a
+     * candidate: pruning it would destroy work that has not reached the server yet.
      */
     @Query("SELECT id FROM bookmark_folders WHERE accountId = :accountId AND syncStatus = 'SYNCED'")
     suspend fun getSyncedFolderIds(accountId: String): List<Int>
 
-    /** Borra las carpetas indicadas de una cuenta (poda de lo que ya no existe en el servidor). */
+    /** Deletes the given folders of an account (pruning what no longer exists on the server). */
     @Query("DELETE FROM bookmark_folders WHERE accountId = :accountId AND id IN (:ids)")
     suspend fun deleteFoldersByIds(accountId: String, ids: List<Int>)
 
@@ -57,7 +57,7 @@ interface BookmarkFolderDao {
     @Query("DELETE FROM bookmark_folders")
     suspend fun deleteAll()
 
-    // ── Offline-first sync (F3.2) ──
+    // ── Offline-first sync ──
 
     /** All folders with a pending mutation queued for the sync drain. */
     @Query(

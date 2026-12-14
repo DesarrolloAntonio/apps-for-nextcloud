@@ -47,8 +47,8 @@ class NewsViewModelWrapper: ObservableObject {
     var pendingSyncCount: Int { Int(uiState.pendingSyncCount) }
     var isSyncing: Bool { uiState.isSyncing }
     var initialSyncProgress: Int? { uiState.initialSyncProgress?.intValue }
-    /// Aviso grande de sincronización sobre la lista de feeds (ver `NewsSyncBanner`): en la descarga
-    /// completa de artículos, o en la carga inicial cuando los feeds ya se pintan.
+    /// Large sync notice over the feed list (see `NewsSyncBanner`): during the full article
+    /// download, or during the initial load when the feeds are already drawn.
     var showsSyncBanner: Bool {
         initialSyncProgress != nil || (isLoading && !uiState.feeds.isEmpty)
     }
@@ -163,8 +163,8 @@ class NewsViewModelWrapper: ObservableObject {
 
     func refresh() async {
         helper.newsRefresh()
-        // IOS-19: esperar a que termine de verdad, no medio segundo a ciegas. News sí tiene un
-        // flag propio de refresco, así que se miran los dos.
+        // Wait for it to really finish, not half a second blindly. News has its own refresh flag,
+        // so both are checked.
         await awaitLoadingFinished { [weak self] in
             (self?.isRefreshing ?? false) || (self?.isLoading ?? false)
         }
@@ -218,7 +218,7 @@ class NewsViewModelWrapper: ObservableObject {
         helper.newsRenameFeed(feedId: feedId, newTitle: newTitle)
     }
 
-    /// `folderId == nil` saca el feed a la raíz.
+    /// `folderId == nil` moves the feed to the root.
     func moveFeed(feedId: Int64, folderId: Int64?) {
         helper.newsMoveFeed(feedId: feedId, folderId: folderId.map { KotlinLong(value: $0) })
     }
@@ -257,8 +257,8 @@ class NewsViewModelWrapper: ObservableObject {
         helper.newsMarkFeedRead(feedId: feedId, newestItemId: newestId)
     }
 
-    /// IOS-9: marcar leída UNA carpeta. Antes esta rama llamaba a `markAllRead()`, que corta por
-    /// id sobre toda la cuenta: pulsarlo dentro de una carpeta dejaba leída la cuenta entera.
+    /// Marks ONE folder as read. This branch used to call `markAllRead()`, which cuts by id over
+    /// the whole account: tapping it inside a folder marked the entire account as read.
     func markFolderRead(folderId: Int64) {
         guard let newestId = items.map({ $0.id }).max() else { return }
         helper.newsMarkFolderRead(folderId: folderId, newestItemId: newestId)

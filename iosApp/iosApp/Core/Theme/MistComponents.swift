@@ -1,16 +1,16 @@
 import SwiftUI
 
-/// Los primitivos de contenido de la dirección **Mist**, transcritos del lienzo
-/// (`GroupLabel`, `Inset`, `SetRow4`, `Chip` de `ios4.jsx` / `ios4-settings.jsx`).
+/// The content primitives of the **Mist** direction, transcribed from the design canvas
+/// (`GroupLabel`, `Inset`, `SetRow4`, `Chip` from `ios4.jsx` / `ios4-settings.jsx`).
 ///
-/// Los colores y las medidas salen todos de `MistScheme`: aquí no se escribe ni un hex ni un radio
-/// suelto. Lo que el lienzo dibuja como chrome nativo —barra, botones de barra, búsqueda— no está
-/// aquí ni lo va a estar: eso lo pone iOS.
+/// Colours and sizes all come from `MistScheme`: no hex value or loose radius is written here.
+/// What the canvas draws as native chrome (bar, bar buttons, search) is not here and never will be:
+/// iOS provides it.
 
-// MARK: - Cabecera de grupo
+// MARK: - Group header
 
-/// El `GroupLabel`: mayúsculas pequeñas sobre el grupo, sin caja. Admite algo a la derecha —el
-/// lienzo lo usa para el «Show/Hide» de los tableros archivados y para los contadores.
+/// The `GroupLabel`: small caps above the group, no box. It accepts something on the right (the
+/// canvas uses it for the "Show/Hide" of archived boards and for counters).
 struct MistGroupLabel<Trailing: View>: View {
     @Environment(\.colorScheme) private var colorScheme
     let text: String
@@ -43,9 +43,9 @@ extension MistGroupLabel where Trailing == EmptyView {
     }
 }
 
-// MARK: - Grupo
+// MARK: - Group
 
-/// El `Inset`: la tarjeta de cristal que agrupa filas, ya con su margen lateral.
+/// The `Inset`: the glass card that groups rows, with its side margin already applied.
 struct MistGroup<Content: View>: View {
     var radius: CGFloat = MistScheme.cardRadius
     @ViewBuilder var content: () -> Content
@@ -58,16 +58,16 @@ struct MistGroup<Content: View>: View {
     }
 }
 
-// MARK: - Fila
+// MARK: - Row
 
-/// El cuadradito de color que abre cada fila (34×34, radio 11 en el lienzo).
+/// The small coloured square that opens each row (34×34, radius 11 in the canvas).
 struct MistIconTile: View {
     @Environment(\.colorScheme) private var colorScheme
     let systemImage: String
     var accent: MistAccent = .lilac
     var danger: Bool = false
-    /// Color libre en lugar de una pareja del lienzo: el de una etiqueta de Deck, que lo elige el
-    /// usuario. Lámina diluida y glifo con `mistInk`, igual que las parejas.
+    /// Free colour instead of a canvas pair: the colour of a Deck label, which the user picks.
+    /// Diluted sheet and glyph in `mistInk`, like the pairs.
     var color: Color? = nil
     var size: CGFloat = 34
 
@@ -90,8 +90,8 @@ struct MistIconTile: View {
     }
 }
 
-/// Avatar de persona: la inicial sobre una pareja tonal, del tamaño de `MistIconTile` para que las
-/// filas de personas casen con las de icono.
+/// Person avatar: the initial on a tonal pair, the size of `MistIconTile` so that person rows line
+/// up with icon rows.
 struct MistAvatar: View {
     @Environment(\.colorScheme) private var colorScheme
     let name: String
@@ -108,10 +108,10 @@ struct MistAvatar: View {
     }
 }
 
-/// El `SetRow4`: icono, título, subtítulo y lo que vaya al final.
+/// The `SetRow4`: icon, title, subtitle and whatever goes at the end.
 ///
-/// La hairline va metida 62 pt —no de lado a lado— para que arranque bajo el texto y no bajo el
-/// icono, que es como separa iOS sus listas agrupadas.
+/// The hairline is inset 62 pt (not edge to edge) so that it starts under the text and not under
+/// the icon, which is how iOS separates its grouped lists.
 struct MistRow<Trailing: View>: View {
     @Environment(\.colorScheme) private var colorScheme
 
@@ -119,20 +119,20 @@ struct MistRow<Trailing: View>: View {
     var subtitle: String?
     var systemImage: String
     var accent: MistAccent = .lilac
-    /// Color libre para el cuadradito (ver `MistIconTile.color`).
+    /// Free colour for the small square (see `MistIconTile.color`).
     var tileColor: Color?
-    /// Si llega, la fila abre con el avatar de esa persona en vez del cuadradito de icono.
+    /// If set, the row opens with that person's avatar instead of the icon square.
     var avatar: String?
     var danger: Bool = false
     var isLast: Bool = false
-    /// Identificadores para XCUITest. Van en los `Text`, no en la fila: las suites los buscan con
-    /// `app.staticTexts[...]`. Mismo par que el row de Android (`titleTestTag`/`subtitleTestTag`).
+    /// Identifiers for XCUITest. They go on the `Text`s, not on the row: the suites look them up with
+    /// `app.staticTexts[...]`. Same pair as the Android row (`titleTestTag`/`subtitleTestTag`).
     var titleIdentifier: String?
     var subtitleIdentifier: String?
     var action: (() -> Void)?
-    /// Acción al tocar el icono, el texto o el hueco — **todo menos lo de la derecha**. Es para
-    /// filas cuyo `trailing` ya es un control (un interruptor): con `action` la fila entera sería
-    /// un botón y el control quedaría debajo. No se combina con `action`.
+    /// Action when tapping the icon, the text or the gap: **everything except the trailing part**. It is for
+    /// rows whose `trailing` is already a control (a switch): with `action` the whole row would be
+    /// a button and the control would end up underneath. Not combined with `action`.
     var labelAction: (() -> Void)?
     @ViewBuilder var trailing: () -> Trailing
 
@@ -193,7 +193,7 @@ struct MistRow<Trailing: View>: View {
         }
     }
 
-    /// Icono, textos y el hueco hasta lo de la derecha — la zona de `labelAction`.
+    /// Icon, texts and the gap up to the trailing part: the `labelAction` area.
     @ViewBuilder
     private var label: some View {
         let s = MistScheme.current(colorScheme)
@@ -216,8 +216,8 @@ struct MistRow<Trailing: View>: View {
                         .foregroundStyle(s.secondary)
                         .multilineTextAlignment(.leading)
                         .lineLimit(1)
-                        // `.tail` y no `.middle`: si no cabe se prefiere perder el final (puerto,
-                        // ruta) y conservar el host, que es lo que identifica al servidor.
+                        // `.tail` and not `.middle`: when it does not fit, losing the end (port,
+                        // path) and keeping the host is preferred, since the host identifies the server.
                         .truncationMode(.tail)
                         .accessibilityIdentifier(subtitleIdentifier ?? "")
                 }
@@ -225,7 +225,7 @@ struct MistRow<Trailing: View>: View {
 
             Spacer(minLength: 8)
         }
-        // Condicional a propósito: un `onTapGesture` vacío se comería el toque del `Button` de
+        // Conditional on purpose: an empty `onTapGesture` would swallow the `Button` tap of
         // `action`.
         if let labelAction {
             row.contentShape(Rectangle()).onTapGesture(perform: labelAction)
@@ -253,9 +253,9 @@ extension MistRow where Trailing == EmptyView {
     }
 }
 
-/// Fila con interruptor. **Conmuta la fila entera**, no sólo el interruptor: con un `Toggle` fuera
-/// de un `Form`, tocar el texto no hace nada, y en el login eso se leyó como «cuesta pincharlo»
-/// (2026-09-11). El interruptor queda fuera de la zona de `labelAction`, así que no conmuta dos veces.
+/// Row with a switch. **It toggles the whole row**, not only the switch: with a `Toggle` outside
+/// a `Form`, tapping the text does nothing, and on the login screen that read as "hard to tap".
+/// The switch sits outside the `labelAction` area, so it does not toggle twice.
 struct MistToggleRow: View {
     let title: String
     var subtitle: String? = nil
@@ -272,7 +272,7 @@ struct MistToggleRow: View {
     }
 }
 
-/// El pie de un grupo: la nota que explica el grupo, debajo de la tarjeta — el footer de un `Form`.
+/// The footer of a group: the note that explains the group, below the card, like the footer of a `Form`.
 struct MistGroupFooter: View {
     @Environment(\.colorScheme) private var colorScheme
     let text: String
@@ -304,7 +304,7 @@ private struct MistRowStyle: ButtonStyle {
 
 // MARK: - Chip
 
-/// El `Chip` tonal: etiquetas, contadores y marcas cortas.
+/// The tonal `Chip`: labels, counters and short marks.
 struct MistChip: View {
     @Environment(\.colorScheme) private var colorScheme
     let text: String
@@ -328,7 +328,7 @@ struct MistChip: View {
     }
 }
 
-/// El chevron de «esto lleva a algún sitio».
+/// The "this leads somewhere" chevron.
 struct MistDisclosure: View {
     @Environment(\.colorScheme) private var colorScheme
 
@@ -339,11 +339,11 @@ struct MistDisclosure: View {
     }
 }
 
-// MARK: - Tarjeta destacada
+// MARK: - Featured card
 
-/// El hero del lienzo: la cifra manda. Kicker arriba, el número en grande, la frase al lado y el
-/// chevron en un botón redondo. Es la variante «number» — la de fila con chevron sigue viviendo en
-/// `AppHeroFilterCard`, que la usan Deck y News.
+/// The canvas hero: the figure leads. Kicker on top, the number big, the phrase beside it and the
+/// chevron in a round button. It is the "number" variant; the chevron-row one still lives in
+/// `AppHeroFilterCard`, which Deck and News use.
 struct MistHeroCard: View {
     let kicker: String
     let count: Int
@@ -399,10 +399,10 @@ struct MistHeroCard: View {
     }
 }
 
-// MARK: - Tarjeta de acceso rápido
+// MARK: - Quick access card
 
-/// La celda de la rejilla de «Quick access»: círculo de color con el glifo, etiqueta corta y, si
-/// lo hay, el contador. Va en rejilla de dos columnas, así que la etiqueta tiene que ser breve.
+/// The cell of the "Quick access" grid: coloured circle with the glyph, a short label and, if there
+/// is one, the counter. It sits in a two-column grid, so the label has to be short.
 struct MistQuickCard: View {
     @Environment(\.colorScheme) private var colorScheme
     let title: String
@@ -448,10 +448,10 @@ struct MistQuickCard: View {
     }
 }
 
-// MARK: - Fila de glifo
+// MARK: - Glyph row
 
-/// La otra forma de fila del lienzo: sin cuadradito de color, con el glifo en una columna de 24.
-/// Es la que usan «Manage» y las carpetas.
+/// The other row shape of the canvas: no coloured square, with the glyph in a 24-wide column.
+/// It is the one "Manage" and the folders use.
 struct MistGlyphRow<Trailing: View>: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.appAccent) private var accent
@@ -462,8 +462,8 @@ struct MistGlyphRow<Trailing: View>: View {
     var glyphSize: CGFloat = 19
     var isSelected: Bool = false
     var selectionColor: Color?
-    /// La hairline va ARRIBA, no abajo: dentro de un grupo la primera fila no la lleva y así no
-    /// queda una línea pegada al borde redondeado de la tarjeta.
+    /// The hairline goes on TOP, not below: inside a group the first row does not have one, so no
+    /// line is left stuck to the rounded edge of the card.
     var showsTopSeparator: Bool = true
     var leadingInset: CGFloat = 0
     var action: (() -> Void)?
@@ -550,7 +550,7 @@ extension MistGlyphRow where Trailing == EmptyView {
     }
 }
 
-/// El contador tonal (`I2Count`): la cifra en el color de la sección sobre una lámina del mismo.
+/// The tonal counter (`I2Count`): the figure in the section colour on a sheet of the same colour.
 struct MistCount: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.appAccent) private var accent
@@ -560,7 +560,7 @@ struct MistCount: View {
     var body: some View {
         let s = MistScheme.current(colorScheme)
         let t = tint ?? accent
-        // La cifra real, sin tope en «999+» (decisión del usuario, 2026-09-25).
+        // The real figure, with no "999+" cap (the user's decision).
         Text(value.formatted())
             .font(.system(size: 13, weight: .semibold))
             .foregroundStyle(t.mistInk(dark: s.isDark))
@@ -570,13 +570,13 @@ struct MistCount: View {
     }
 }
 
-// MARK: - Insignia de sitio
+// MARK: - Site badge
 
-/// La insignia del lienzo: la inicial del dominio sobre una lámina de color.
+/// The canvas badge: the domain's initial on a coloured sheet.
 ///
-/// Bookmarks **no tiene favicons** —`FaviconAsyncImage` sólo lo usa News, y la fila pintaba un
-/// globo idéntico para todos—, así que el color se deriva del propio dominio: el mismo sitio sale
-/// siempre del mismo tono y la lista deja de ser una columna de iconos iguales.
+/// Bookmarks **has no favicons** (`FaviconAsyncImage` is only used by News, and the row drew an
+/// identical globe for every bookmark), so the colour is derived from the domain itself: the same
+/// site always gets the same hue and the list stops being a column of identical icons.
 struct MistSiteBadge: View {
     @Environment(\.colorScheme) private var colorScheme
     let host: String
@@ -597,7 +597,7 @@ struct MistSiteBadge: View {
             }
     }
 
-    /// El dominio a secas: sin esquema, sin ruta y sin los prefijos que no distinguen nada.
+    /// The bare domain: no scheme, no path and none of the prefixes that distinguish nothing.
     static func cleanHost(_ url: String) -> String {
         var h = url.lowercased()
         for scheme in ["https://", "http://"] where h.hasPrefix(scheme) {
@@ -612,8 +612,8 @@ struct MistSiteBadge: View {
         return h
     }
 
-    /// Hash propio y estable. `hashValue` de Swift lleva una semilla aleatoria por proceso, así
-    /// que con él cada marcador cambiaría de color al reabrir la app.
+    /// Own stable hash. Swift's `hashValue` carries a random per-process seed, so with it
+    /// every bookmark would change colour when the app is reopened.
     private static func bucket(_ s: String) -> Int {
         var acc = 5381
         for byte in s.utf8 { acc = (acc &* 33 &+ Int(byte)) & 0xFFFFFF }
@@ -621,7 +621,7 @@ struct MistSiteBadge: View {
     }
 }
 
-/// La línea de datos bajo el título: trozos separados por un punto medio apagado.
+/// The data line under the title: pieces separated by a muted middle dot.
 struct MistMetaLine: View {
     @Environment(\.colorScheme) private var colorScheme
     let parts: [String]
@@ -638,9 +638,9 @@ struct MistMetaLine: View {
                     .foregroundStyle(s.secondary)
                     .lineLimit(1)
                     .truncationMode(.tail)
-                    // Sólo el primer trozo —el dominio— cede sitio. Sin esto los trozos cortos
-                    // («1 click») se llevaban su parte y el dominio se truncaba con hueco de sobra
-                    // a la derecha.
+                    // Only the first piece (the domain) gives up space. Without this, short pieces
+                    // ("1 click") took their share and the domain was truncated while leaving spare room
+                    // on the right.
                     .fixedSize(horizontal: index > 0, vertical: false)
             }
         }
@@ -651,15 +651,15 @@ struct MistMetaLine: View {
 
 // MARK: - Segmented
 
-/// El `Segmented` del lienzo: píldora con el indicador deslizante. Sustituye a las pestañas con
-/// subrayado en el detalle de card.
+/// The canvas `Segmented`: a pill with a sliding indicator. It replaces the underlined tabs
+/// in the card detail.
 struct MistSegmented<Item: Hashable>: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.appAccent) private var accent
     let items: [Item]
     @Binding var selection: Item
     let title: (Item) -> String
-    /// Contador opcional junto al título — el lienzo no lo tiene, la app sí (ficheros, comentarios).
+    /// Optional counter next to the title. The canvas does not have it, the app does (files, comments).
     var badge: (Item) -> Int = { _ in 0 }
     var tint: Color?
 
@@ -710,13 +710,13 @@ struct MistSegmented<Item: Hashable>: View {
     }
 }
 
-// MARK: - Botón ⋯
+// MARK: - ⋯ button
 
-/// El ⋯ que ocupa el sitio del chevron: **mismo hueco visible** (22 pt) para no robar ancho al
-/// nombre de la fila, pero con una diana de ~38 pt por el `contentShape` ensanchado.
+/// The ⋯ that takes the place of the chevron: **same visible gap** (22 pt) so it does not steal width
+/// from the row name, but with a ~38 pt target thanks to the widened `contentShape`.
 ///
-/// Nace en la barra lateral de News (2026-09-11): el menú del feed en pulsación larga no se
-/// descubría, y un ⋯ de 36 pt más el chevron volvía a truncar los nombres en el iPad.
+/// Added to the News sidebar: the feed menu on long press was not
+/// discoverable, and a 36 pt ⋯ plus the chevron truncated names again on the iPad.
 struct MistMoreMenu<Content: View>: View {
     @Environment(\.colorScheme) private var colorScheme
     @ViewBuilder var content: () -> Content
@@ -736,10 +736,10 @@ struct MistMoreMenu<Content: View>: View {
     }
 }
 
-// MARK: - Píldora «Add …»
+// MARK: - "Add …" pill
 
-/// La píldora de «añadir» del lienzo (`06 — Deck · Card`: «Add start date», «Add colour»): un
-/// atributo que no está puesto no ocupa una fila entera diciendo «None», se ofrece como acción.
+/// The canvas "add" pill (`06 — Deck · Card`: "Add start date", "Add colour"): an
+/// attribute that is not set does not take a whole row saying "None", it is offered as an action.
 struct MistAddPill: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.appAccent) private var accent

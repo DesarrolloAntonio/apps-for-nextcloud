@@ -195,11 +195,11 @@ class MinimalFakeBoardRepository : BoardRepository {
 
 class FakeNewsRepository : NewsRepository {
 
-    /** QA-A13-04. Lo que devuelve Room con el cuerpo entero, por id. */
+    /** What Room returns with the full body, by id. */
     val fullItems = mutableMapOf<Long, NewsItem>()
     override suspend fun getFullItem(account: NextcloudAccount, itemId: Long): NewsItem? = fullItems[itemId]
 
-    /** QA17-02-06 */
+    /** Calls to fetchOlderItems. */
     var fetchOlderItemsCalls = 0
     override suspend fun fetchOlderItems(account: NextcloudAccount): Result<Int> {
         fetchOlderItemsCalls++
@@ -221,7 +221,7 @@ class FakeNewsRepository : NewsRepository {
     var deleteFeedResult: Result<Unit> = Result.success(Unit)
     var renameFeedResult: Result<Unit> = Result.success(Unit)
     var moveFeedResult: Result<Unit> = Result.success(Unit)
-    /** Lo último que se pidió mover, para comprobar que llega el `folderId` bueno. */
+    /** The last thing asked to move, to check that the right `folderId` arrives. */
     var lastMoveFeed: Pair<Long, Long?>? = null
     var markFeedReadResult: Result<Unit> = Result.success(Unit)
     var markItemReadResult: Result<Unit> = Result.success(Unit)
@@ -330,10 +330,10 @@ class FakeNewsRepository : NewsRepository {
         return markAllItemsReadResult
     }
 
-    /** QA-A4-01: alcance exacto. */
-    val marcadosPorId = mutableListOf<Long>()
+    /** Exact scope of the items marked read. */
+    val markedByIds = mutableListOf<Long>()
     override suspend fun markItemsRead(account: NextcloudAccount, itemIds: List<Long>): Result<Unit> {
-        marcadosPorId += itemIds
+        markedByIds += itemIds
         return Result.success(Unit)
     }
 
@@ -383,7 +383,7 @@ class FakeNewsPreferencesRepository : NewsPreferencesRepository {
     override fun getDimReadArticles(): StateFlow<Boolean> = _dimReadArticles
     override suspend fun setDimReadArticles(enabled: Boolean) { _dimReadArticles.value = enabled }
 
-    /** COMMON-31: «ocultar carpetas vacías», que antes no se guardaba. */
+    /** "Hide empty folders", which used to not be saved. */
     private val _hideEmptyFolders = MutableStateFlow(false)
     val setHideEmptyFoldersCalls = mutableListOf<Boolean>()
     override fun getHideEmptyFolders(): StateFlow<Boolean> = _hideEmptyFolders
@@ -428,17 +428,17 @@ class FakeNewsSyncManager : NewsSyncManagerContract {
     val pushPendingCalls = mutableListOf<String>()
     val fullSyncCalls = mutableListOf<String>()
 
-    /** AND-727: qué valor de `waitForInFlight` trajo cada llamada, en orden. */
+    /** Which `waitForInFlight` value each call brought, in order. */
     val pushPendingWaitFlags = mutableListOf<Boolean>()
 
     /**
-     * Si se rellena, el push se **queda colgado** hasta que el test lo complete. Sirve para tener
-     * un push «en vuelo» de verdad y comprobar qué hace el indicador mientras tanto (AND-727).
+     * If set, the push **hangs** until the test completes it. It gives a really "in flight" push, to check
+     * what the indicator does meanwhile.
      *
-     * Con la puerta puesta, la fake imita el cerrojo del [NewsSyncManager] de verdad, que es lo
-     * único que hace interesante al caso: el que se encuentra un push en vuelo **se rinde y vuelve
-     * en el acto** con `success(0)` salvo que traiga `waitForInFlight`. Sin esto, en el test los
-     * dos pushes se quedaban esperando la misma puerta y no se reproducía nada.
+     * With the gate set, the fake mimics the lock of the real [NewsSyncManager], which is the only
+     * interesting part: whoever finds a push in flight **gives up and returns at once** with
+     * `success(0)` unless it brings `waitForInFlight`. Without this, in the test both pushes would wait
+     * on the same gate and nothing would be reproduced.
      */
     var pushGate: CompletableDeferred<Unit>? = null
     private var pushInFlight = false

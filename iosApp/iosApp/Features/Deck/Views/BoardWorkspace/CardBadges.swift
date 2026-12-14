@@ -26,7 +26,7 @@ struct UserAvatarView: View {
             Circle()
                 .fill(Color(hex: stringToColor(user.uid)))
 
-            // Misma inicial que Android: si no hay nombre visible, la del `uid` — antes salía «?».
+            // Same initial as Android: if there is no visible name, the one from the `uid`.
             Text(UserColorsKt.userInitial(displayName: user.displayname, uid: user.uid))
                 .font(.system(size: size * 0.45, weight: .semibold))
                 .foregroundStyle(.white)
@@ -38,13 +38,13 @@ struct UserAvatarView: View {
         )
     }
 
-    /// QA 2026-08-12. Esto usaba `string.hashValue` con su propia paleta de 8 colores, y tenía dos
-    /// problemas: no coincidía con la de Android **y**, peor, en Swift `hashValue` va con una
-    /// **semilla aleatoria por proceso**, así que el color de una persona cambiaba en cada arranque
-    /// de la app. Un color que cambia no identifica a nadie.
+    /// This used to use `string.hashValue` with its own 8-colour palette, which had two
+    /// problems: it did not match Android's **and**, worse, in Swift `hashValue` carries a
+    /// **random per-process seed**, so a person's colour changed on every launch
+    /// of the app. A colour that changes does not identify anyone.
     ///
-    /// Ahora lo calcula `UserColorsKt.userColorHex` (`core/model`), que es la misma función que usa
-    /// Android: misma paleta, mismo hash, mismo color para la misma persona en las dos plataformas.
+    /// It is now computed by `UserColorsKt.userColorHex` (`core/model`), the same function
+    /// Android uses: same palette, same hash, same colour for the same person on both platforms.
     private func stringToColor(_ string: String) -> String {
         UserColorsKt.userColorHex(uid: string)
     }

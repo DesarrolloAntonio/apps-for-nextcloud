@@ -9,22 +9,22 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 
 /**
- * Ver la nota de política en `DeckDatabaseFactory`.
+ * See the policy note in `DeckDatabaseFactory`.
  *
- * v1 → v2 (`DATA-31`): el `syncStatus` único de `news_items` se parte en `readSyncStatus` +
- * `starSyncStatus`. El motivo del cambio es justo lo que hace que la migración no pueda ser un
- * simple `ADD COLUMN`: **un artículo puede tener a la vez un cambio de leído y uno de favorito
- * pendientes**, y con un único campo el segundo pisaba al primero.
+ * v1 → v2: the single `syncStatus` of `news_items` is split into `readSyncStatus` +
+ * `starSyncStatus`. The reason for the change is also why the migration cannot be a plain
+ * `ADD COLUMN`: **an article can have a pending read change and a pending starred change at the
+ * same time**, and with a single field the second one overwrote the first.
  *
- * Se recrea la tabla en vez de `ADD COLUMN` + `DROP COLUMN` por dos razones:
- * 1. Las dos columnas nuevas son `NOT NULL`. `ADD COLUMN NOT NULL` exige un `DEFAULT`, que queda
- *    grabado en el esquema, y entonces el `TableInfo` deja de casar con el que Room espera (que no
- *    tiene default) — la migración "funcionaría" y el arranque siguiente petaría por validación.
- * 2. El `CREATE TABLE` de abajo está copiado literal de `schemas/…NewsDatabase/2.json`, así que el
- *    resultado es idéntico al de una instalación limpia, columna por columna.
+ * The table is recreated instead of `ADD COLUMN` + `DROP COLUMN` for two reasons:
+ * 1. The two new columns are `NOT NULL`. `ADD COLUMN NOT NULL` requires a `DEFAULT`, which gets
+ *    recorded in the schema, and then the `TableInfo` no longer matches what Room expects (which
+ *    has no default): the migration would "work" and the next launch would fail validation.
+ * 2. The `CREATE TABLE` below is copied verbatim from `schemas/…NewsDatabase/2.json`, so the
+ *    result is identical to a clean install, column by column.
  *
- * `news_items` es la tabla HIJA de la FK (referencia a `news_feeds`), así que soltarla y recrearla
- * no arrastra a nadie por CASCADE.
+ * `news_items` is the CHILD table of the FK (it references `news_feeds`), so dropping and
+ * recreating it does not take anything else with it through CASCADE.
  */
 val NEWS_MIGRATION_1_2: Migration = object : Migration(1, 2) {
     override fun migrate(connection: SQLiteConnection) {
@@ -42,8 +42,8 @@ val NEWS_MIGRATION_1_2: Migration = object : Migration(1, 2) {
                 "ON UPDATE NO ACTION ON DELETE CASCADE )"
         )
 
-        // El enum viejo (`NewsSyncStatus`) tenía los cinco valores en un solo eje. Cada pendiente se
-        // reparte a su columna; lo que no era de ese eje queda SYNCED, que es lo que de verdad era.
+        // The old enum (`NewsSyncStatus`) had all five values on a single axis. Each pending value goes to
+        // its own column; anything that did not belong to that axis becomes SYNCED, which is what it was.
         connection.execSQL(
             "INSERT INTO `news_items_new` (" +
                 "`id`, `guid`, `guidHash`, `url`, `title`, `author`, `pubDate`, `body`, " +
@@ -64,7 +64,7 @@ val NEWS_MIGRATION_1_2: Migration = object : Migration(1, 2) {
         connection.execSQL("DROP TABLE `news_items`")
         connection.execSQL("ALTER TABLE `news_items_new` RENAME TO `news_items`")
 
-        // Los índices se van con la tabla vieja; hay que recrearlos todos, no sólo los dos nuevos.
+        // The indexes go away with the old table; all of them have to be recreated, not just the two new ones.
         connection.execSQL("CREATE INDEX IF NOT EXISTS `index_news_items_feedId` ON `news_items` (`feedId`)")
         connection.execSQL("CREATE INDEX IF NOT EXISTS `index_news_items_unread` ON `news_items` (`unread`)")
         connection.execSQL("CREATE INDEX IF NOT EXISTS `index_news_items_starred` ON `news_items` (`starred`)")

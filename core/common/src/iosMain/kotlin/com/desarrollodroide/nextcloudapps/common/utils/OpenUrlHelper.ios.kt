@@ -6,9 +6,9 @@ import platform.UIKit.UIApplication
 actual fun openUrl(url: String) {
     val nsUrl = NSURL.URLWithString(url) ?: return
 
-    // Mismo guard que el actual de Android: solo las URLs web pueden salir de la app.
-    // Los enlaces de bookmarks y de artículos son CONTENIDO REMOTO, así que un
-    // `javascript:` o un esquema de otra app no puede llegar nunca a openURL.
+    // Same guard as on Android: only web URLs may leave the app.
+    // Bookmark and article links are REMOTE CONTENT, so a `javascript:` URL or another app's
+    // scheme must never reach openURL.
     val scheme = nsUrl.scheme?.lowercase()
     if (scheme != "http" && scheme != "https") return
 

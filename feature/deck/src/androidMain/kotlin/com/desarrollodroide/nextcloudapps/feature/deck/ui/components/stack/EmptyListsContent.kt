@@ -26,7 +26,7 @@ import androidx.compose.ui.tooling.preview.Preview
 @Composable
 fun EmptyListsContent(
     onAddStack: () -> Unit,
-    /** `manage` del tablero: sin él no se puede crear una columna, así que no se ofrece. */
+    /** `manage` on the board: without it a column cannot be created, so it is not offered. */
     canManage: Boolean = true
 ) {
     Box(
@@ -54,7 +54,7 @@ fun EmptyListsContent(
                 text = if (canManage) {
                     "Create your first list to start adding cards"
                 } else {
-                    // Sin `manage` no puede crearla: decirle «crea la primera» sería mandarle a un 403.
+                    // Without `manage` they cannot create it: saying "create the first one" would lead to a 403.
                     "This board has no lists yet, and you don't have permission to add one"
                 },
                 style = MaterialTheme.typography.bodyMedium,
@@ -79,9 +79,9 @@ fun EmptyListsContent(
 }
 
 /**
- * Un tablero que se queda sin columnas **porque el buscador no encuentra nada** no es un tablero
- * vacío. Enseñar ahí «No lists yet» + «Add List» es mentira y encima invita a crear una columna que
- * no hace falta: el tablero tiene sus columnas, están filtradas.
+ * A board that has no columns **because the search finds nothing** is not an empty board.
+ * Showing "No lists yet" + "Add List" there is wrong and invites creating a column that is not
+ * needed: the board has its columns, they are just filtered out.
  */
 @Composable
 fun NoSearchResultsContent(query: String) {

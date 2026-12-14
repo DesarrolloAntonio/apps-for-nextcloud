@@ -4,13 +4,13 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-/** Sacado de la pasada de QA del 2026-08-11. Ver el KDoc de `decodeEntities`. */
+/** See the KDoc of `decodeEntities`. */
 class HtmlUtilsTest {
 
     @Test
-    fun `la comilla con cero de relleno tambien se decodifica`() {
-        // El caso real: en la lista de News se leía «Marvel&#039;s» tal cual. La lista literal
-        // sólo traía `&#39;`, sin el cero.
+    fun `a quote with a padding zero is decoded too`() {
+        // The real case: the News list showed "Marvel&#039;s" as is. The literal list only had
+        // `&#39;`, without the zero.
         assertEquals(
             "Marvel's Wolverine",
             HtmlUtils.decodeHtmlEntities("Marvel&#039;s Wolverine")
@@ -19,24 +19,24 @@ class HtmlUtilsTest {
     }
 
     @Test
-    fun `las numericas habituales de los feeds`() {
-        // Comilla tipográfica, guión largo y puntos suspensivos: pan de cada día en RSS.
-        // Ojo: `&#8217;` es U+2019 (’), NO el apóstrofo recto — no hay que «corregirlo» a ' .
+    fun `the numeric entities feeds usually send`() {
+        // Typographic quote, em dash and ellipsis: everyday RSS content.
+        // Note: `&#8217;` is U+2019 (’), NOT the straight apostrophe — do not "fix" it to ' .
         assertEquals("it’s", HtmlUtils.decodeHtmlEntities("it&#8217;s"))
         assertEquals("a—b", HtmlUtils.decodeHtmlEntities("a&#8212;b"))
         assertEquals("y…", HtmlUtils.decodeHtmlEntities("y&#8230;"))
-        // Hexadecimal, en minúscula y en mayúscula — el mismo U+2019.
+        // Hexadecimal, lowercase and uppercase — the same U+2019.
         assertEquals("it’s", HtmlUtils.decodeHtmlEntities("it&#x2019;s"))
         assertEquals("it’s", HtmlUtils.decodeHtmlEntities("it&#X2019;s"))
     }
 
     @Test
-    fun `fuera del BMP sale el emoji entero`() {
+    fun `an emoji outside the BMP comes out whole`() {
         assertEquals("🎉", HtmlUtils.decodeHtmlEntities("&#127881;"))
     }
 
     @Test
-    fun `las de nombre siguen funcionando`() {
+    fun `named entities still work`() {
         assertEquals(
             "a & b < c > d \"e\" 'f' g",
             HtmlUtils.decodeHtmlEntities("a &amp; b &lt; c &gt; d &quot;e&quot; &apos;f&apos;&nbsp;g")
@@ -44,90 +44,90 @@ class HtmlUtilsTest {
     }
 
     @Test
-    fun `un amp escapado no se decodifica dos veces`() {
-        // `&amp;#39;` es el TEXTO «&#39;», no una comilla. Decodificando `&amp;` primero se
-        // convertiría en `&#39;` y la pasada siguiente lo volvería «'», perdiendo el original.
+    fun `an escaped amp is not decoded twice`() {
+        // `&amp;#39;` is the TEXT "&#39;", not a quote. Decoding `&amp;` first would turn it into
+        // `&#39;` and the next pass would make it "'", losing the original.
         assertEquals("&#39;", HtmlUtils.decodeHtmlEntities("&amp;#39;"))
     }
 
     @Test
-    fun `lo que no es una entidad se queda como esta`() {
-        // La pareja negativa: la expresión regular no puede comerse texto normal.
-        assertEquals("100% & #39 sin punto y coma", HtmlUtils.decodeHtmlEntities("100% &amp; #39 sin punto y coma"))
+    fun `what is not an entity stays as it is`() {
+        // The negative counterpart: the regular expression must not eat normal text.
+        assertEquals("100% & #39 no semicolon", HtmlUtils.decodeHtmlEntities("100% &amp; #39 no semicolon"))
         assertEquals("&#;", HtmlUtils.decodeHtmlEntities("&#;"))
     }
 
-    // --- QA 2026-08-12: imágenes por http que iOS no llegaba ni a pedir (ATS) ---
+    // --- http images that iOS would not even request (ATS) ---
 
     @Test
-    fun `una imagen por http sube a https`() {
+    fun `an http image is upgraded to https`() {
         assertEquals(
-            "https://www.ejemplo.com/foto.jpg",
-            HtmlUtils.upgradeToHttps("http://www.ejemplo.com/foto.jpg")
+            "https://www.example.com/foto.jpg",
+            HtmlUtils.upgradeToHttps("http://www.example.com/foto.jpg")
         )
     }
 
     @Test
-    fun `lo que ya va por https o no es http se queda igual`() {
-        // Sin esta pareja no se distingue «sube el esquema» de «devuelve https siempre».
+    fun `what is already https or is not http stays the same`() {
+        // Without this counterpart "upgrades the scheme" cannot be told from "always returns https".
         assertEquals("https://a.com/f.jpg", HtmlUtils.upgradeToHttps("https://a.com/f.jpg"))
         assertEquals("data:image/png;base64,AAA", HtmlUtils.upgradeToHttps("data:image/png;base64,AAA"))
-        assertEquals("/relativa/f.jpg", HtmlUtils.upgradeToHttps("/relativa/f.jpg"))
+        assertEquals("/relative/f.jpg", HtmlUtils.upgradeToHttps("/relative/f.jpg"))
         assertEquals(null, HtmlUtils.upgradeToHttps(null))
     }
 
     @Test
-    fun `un host de la red local se deja en http`() {
-        // Ahí no puede haber certificado público: subirlo rompería en Android lo que hoy se ve.
+    fun `a local network host is left on http`() {
+        // There can be no public certificate there: upgrading would break on Android what shows today.
         assertEquals("http://192.168.1.50/f.jpg", HtmlUtils.upgradeToHttps("http://192.168.1.50/f.jpg"))
         assertEquals("http://10.0.0.8:8080/f.jpg", HtmlUtils.upgradeToHttps("http://10.0.0.8:8080/f.jpg"))
         assertEquals("http://172.20.1.1/f.jpg", HtmlUtils.upgradeToHttps("http://172.20.1.1/f.jpg"))
         assertEquals("http://localhost/f.jpg", HtmlUtils.upgradeToHttps("http://localhost/f.jpg"))
         assertEquals("http://nas.local/f.jpg", HtmlUtils.upgradeToHttps("http://nas.local/f.jpg"))
-        // …pero una IP pública sí sube: el rango 172 privado es sólo 16-31.
+        // …but a public IP is upgraded: the private 172 range is only 16-31.
         assertEquals("https://172.32.1.1/f.jpg", HtmlUtils.upgradeToHttps("http://172.32.1.1/f.jpg"))
     }
 
     @Test
-    fun `en un cuerpo HTML sube el src y no toca el resto`() {
-        // El caso real: el mismo `img` traía `src` por http y `srcset` por https.
-        val html = """<img decoding="async" src="http://ejemplo.com/a.jpg" alt="X" """ +
-            """srcset="https://ejemplo.com/a.jpg 663w"><a href="http://ejemplo.com/post">ver</a>"""
+    fun `in an HTML body the src is upgraded and the rest is untouched`() {
+        // The real case: the same `img` had `src` over http and `srcset` over https.
+        val html = """<img decoding="async" src="http://example.com/a.jpg" alt="X" """ +
+            """srcset="https://example.com/a.jpg 663w"><a href="http://example.com/post">ver</a>"""
         val out = HtmlUtils.upgradeHtmlImagesToHttps(html)!!
 
-        assertTrue(out.contains("""src="https://ejemplo.com/a.jpg""""), "el src tenía que subir")
-        assertTrue(out.contains("""alt="X""""), "no se puede perder el resto de la etiqueta")
+        assertTrue(out.contains("""src="https://example.com/a.jpg""""), "the src had to be upgraded")
+        assertTrue(out.contains("""alt="X""""), "the rest of the tag must not be lost")
         assertTrue(
-            out.contains("""href="http://ejemplo.com/post""""),
-            "un enlace normal no es una imagen: se queda como está"
+            out.contains("""href="http://example.com/post""""),
+            "a normal link is not an image: it stays as it is"
         )
     }
 
     @Test
-    fun `una etiqueta cortada al final del cuerpo no sale en la vista previa`() {
-        // El caso real (Xataka, 2026-11-11): la lista trae el cuerpo cortado a 500 caracteres.
-        val cortado = "<p>Seagate combina un <a href=\"x\">disco</a> con <a target=\"_blank\" rel=\"noref"
-        assertEquals("Seagate combina un disco con", HtmlUtils.stripHtmlTagsForPreview(cortado))
+    fun `a tag cut at the end of the body does not show in the preview`() {
+        // The real case: the list carries the body cut to 500 characters.
+        val cut = "<p>Seagate combines a <a href=\"x\">disk</a> with <a target=\"_blank\" rel=\"noref"
+        assertEquals("Seagate combines a disk with", HtmlUtils.stripHtmlTagsForPreview(cut))
     }
 
     @Test
-    fun `un menor que suelto en el texto no se come el resto`() {
-        // Pareja negativa: un `<` del propio texto llega escapado (`&lt;`) y se decodifica después
-        // de quitar etiquetas, así que el corte no se lleva el resto de la frase.
-        assertEquals("si a < b entonces sí", HtmlUtils.stripHtmlTagsForPreview("si a &lt; b entonces sí"))
+    fun `a stray less-than sign in the text does not swallow the rest`() {
+        // Negative counterpart: a `<` in the text itself arrives escaped (`&lt;`) and is decoded
+        // after the tags are stripped, so the cut does not take the rest of the sentence.
+        assertEquals("if a < b then yes", HtmlUtils.stripHtmlTagsForPreview("if a &lt; b then yes"))
     }
 
     @Test
-    fun `una entidad cortada al final del cuerpo no sale en la vista previa`() {
-        // F42 (QA 2026-11-13, Xataka): «llegada de 'GTA VI&» con el ampersand colgando.
-        val cortado = "<p>Quedan unos días para la llegada de &#039;<a href=\"x\">GTA VI&#03"
-        assertEquals("Quedan unos días para la llegada de 'GTA VI", HtmlUtils.stripHtmlTagsForPreview(cortado))
+    fun `an entity cut at the end of the body does not show in the preview`() {
+        // "arrival of 'GTA VI&" with the ampersand dangling.
+        val cut = "<p>A few days left for the arrival of &#039;<a href=\"x\">GTA VI&#03"
+        assertEquals("A few days left for the arrival of 'GTA VI", HtmlUtils.stripHtmlTagsForPreview(cut))
     }
 
     @Test
-    fun `una entidad completa al final se decodifica`() {
-        // Pareja: la que llega entera no se toca, se traduce.
-        assertEquals("pan & vino", HtmlUtils.stripHtmlTagsForPreview("pan &amp; vino"))
+    fun `a complete entity at the end is decoded`() {
+        // Counterpart: one that arrives whole is not removed, it is decoded.
+        assertEquals("bread & wine", HtmlUtils.stripHtmlTagsForPreview("bread &amp; wine"))
         assertEquals("GTA VI'", HtmlUtils.stripHtmlTagsForPreview("GTA VI&#039;"))
     }
 }

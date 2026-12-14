@@ -56,15 +56,15 @@ fun SwipeableNewsItemCard(
     var offsetX by remember { mutableFloatStateOf(0f) }
     var actionTriggered by remember { mutableStateOf(false) }
 
-    // QA-A4-03: el bloque de gestos sólo se reinicia cuando cambian las dos acciones configuradas,
-    // así que se quedaba con el `item` y los callbacks de la PRIMERA composición: tras deslizar una
-    // vez, el segundo deslizamiento sobre la misma tarjeta repetía la acción con el estado viejo —no
-    // se podía quitar la estrella ni volver a no-leído deslizando—. Con `rememberUpdatedState` el
-    // gesto lee siempre lo último sin recrear el `pointerInput` a cada recomposición.
-    val itemActual by rememberUpdatedState(item)
-    val alMarcarLeido by rememberUpdatedState(onToggleRead)
-    val alDarEstrella by rememberUpdatedState(onStarClick)
-    val alCompartir by rememberUpdatedState(onShare)
+    // The gesture block only restarts when the two configured actions change, so it kept the
+    // `item` and callbacks of the FIRST composition: after one swipe, a second swipe on the same
+    // card repeated the action with stale state (you could not unstar or mark as unread by
+    // swiping). With `rememberUpdatedState` the gesture always reads the latest values without
+    // recreating the `pointerInput` on every recomposition.
+    val latestItem by rememberUpdatedState(item)
+    val latestOnToggleRead by rememberUpdatedState(onToggleRead)
+    val latestOnStarClick by rememberUpdatedState(onStarClick)
+    val latestOnShare by rememberUpdatedState(onShare)
 
     val animatedOffsetX by animateFloatAsState(
         targetValue = offsetX,
@@ -115,14 +115,14 @@ fun SwipeableNewsItemCard(
                                 when {
                                     offsetX > 0 && swipeRightAction != NewsSwipeAction.NONE -> {
                                         executeSwipeAction(
-                                            swipeRightAction, itemActual,
-                                            alMarcarLeido, alDarEstrella, alCompartir
+                                            swipeRightAction, latestItem,
+                                            latestOnToggleRead, latestOnStarClick, latestOnShare
                                         )
                                     }
                                     offsetX < 0 && swipeLeftAction != NewsSwipeAction.NONE -> {
                                         executeSwipeAction(
-                                            swipeLeftAction, itemActual,
-                                            alMarcarLeido, alDarEstrella, alCompartir
+                                            swipeLeftAction, latestItem,
+                                            latestOnToggleRead, latestOnStarClick, latestOnShare
                                         )
                                     }
                                 }

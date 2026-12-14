@@ -117,24 +117,24 @@ class ManageSharesUseCaseTest {
 
     @Test
     fun `getPublicLink NEVER creates a link when the read fails`() = runTest {
-        // COMMON-10. Este test aseveraba justo lo contrario —que un fallo de lectura creara el
-        // enlace— y con ello consagraba el bug: cualquier hipo de red al abrir el diálogo de
-        // compartir publicaba la carpeta. Crear es una acción de privacidad y debe ser explícita.
+        // This test used to assert exactly the opposite (that a read failure creates the link),
+        // and so it enshrined the bug: any network hiccup when opening the share dialog published
+        // the folder. Creating is a privacy action and must be explicit.
         repository.getFolderPublicTokenResult = Result.failure(RuntimeException("Not found"))
         repository.createFolderPublicTokenResult = Result.success("new-token")
 
         val result = useCase.getPublicLink(account, folderId = 1)
 
-        assertTrue(result.isFailure, "getPublicLink se inventó un éxito al fallar la lectura")
+        assertTrue(result.isFailure, "getPublicLink invented a success when the read failed")
         assertTrue(
             repository.createFolderPublicTokenCalls.isEmpty(),
-            "getPublicLink PUBLICÓ la carpeta al fallar la lectura del token"
+            "getPublicLink PUBLISHED the folder when reading the token failed"
         )
     }
 
     @Test
     fun `getPublicLink does not create a link on a transient network error`() = runTest {
-        // El caso que de verdad muerde: no es un 404, es un timeout mirando los permisos.
+        // The case that really bites: it is not a 404, it is a timeout while looking at the permissions.
         repository.getFolderPublicTokenResult = Result.failure(RuntimeException("timeout"))
 
         useCase.getPublicLink(account, folderId = 1)

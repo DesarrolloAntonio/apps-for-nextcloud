@@ -1,16 +1,16 @@
 import SwiftUI
 
-/// La fecha de una tarjeta (vencimiento o inicio), como **una fila** que abre un calendario.
+/// A card date (due or start), as **one row** that opens a calendar.
 ///
-/// Antes cada fecha era una caja con un `DatePicker` en línea. Tenía dos problemas serios:
+/// Each date used to be a box with an inline `DatePicker`, which had two serious problems:
 ///
-/// 1. **Escribía en cada giro de la rueda.** El `set:` del binding llamaba a `onChange` en cada
-///    cambio del selector, así que mover el minuto de 00 a 45 disparaba decenas de PUT contra el
-///    servidor. Ahora se escribe **una vez**, al pulsar «Save».
-/// 2. Ocupaba una caja entera para decir «no hay fecha».
+/// 1. **It wrote on every turn of the wheel.** The binding's `set:` called `onChange` on every picker
+///    change, so moving the minute from 00 to 45 fired dozens of PUTs against the server. Now it
+///    writes **once**, on tapping "Save".
+/// 2. It took a whole box just to say "no date".
 ///
-/// La hoja trae además los atajos que tiene la web (hoy, mañana, la semana que viene), que es como
-/// se pone el 90 % de las fechas.
+/// The sheet also brings the shortcuts the web has (today, tomorrow, next week), which is how 90 % of
+/// dates get set.
 struct CardDateRow: View {
     enum Kind {
         case due
@@ -24,18 +24,18 @@ struct CardDateRow: View {
     let kind: Kind
     let value: String?
     let isArchived: Bool
-    /// `nil` borra la fecha (`Patch.Set(null)` en el lado compartido, CARD-PUT-001).
+    /// `nil` clears the date (`Patch.Set(null)` on the shared side).
     let onChange: (String?) -> Void
-    /// Sin fecha puesta, se pinta como píldora «Add …» en vez de como fila con «None». La hoja
-    /// del editor es la misma en los dos casos.
+    /// With no date set, it is drawn as an "Add …" pill instead of a row with "None". The editor
+    /// sheet is the same in both cases.
     var asPill: Bool = false
 
     @State private var showEditor = false
 
     private var currentDate: Date? { Self.parse(value) }
 
-    /// Sólo la fecha de vencimiento se pone en rojo: una fecha de inicio pasada sólo quiere decir
-    /// que la tarea ya empezó.
+    /// Only the due date turns red: a start date in the past just means the task has already
+    /// begun.
     private var isOverdue: Bool {
         guard kind == .due, let currentDate else { return false }
         return currentDate < Date()
@@ -95,7 +95,7 @@ struct CardDateRow: View {
     }
 }
 
-/// La hoja de edición de una fecha: atajos, calendario y un guardado explícito.
+/// The sheet for editing a date: shortcuts, calendar and an explicit save.
 private struct CardDateEditorSheet: View {
     let title: String
     let initialDate: Date?
@@ -106,7 +106,7 @@ private struct CardDateEditorSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var date: Date = Date()
 
-    /// Los mismos atajos que ofrece la web, con la hora ya puesta a una razonable.
+    /// The same shortcuts the web offers, with a reasonable time already set.
     private var shortcuts: [(String, Date)] {
         let calendar = Calendar.current
         let today = calendar.date(bySettingHour: 18, minute: 0, second: 0, of: Date()) ?? Date()
@@ -174,8 +174,8 @@ private struct CardDateEditorSheet: View {
         .presentationDetents([.medium, .large])
     }
 
-    /// Sin fecha previa se propone hoy a las 18:00 y no «ahora mismo»: una fecha de vencimiento a
-    /// las 13:07 no se la pone nadie a mano.
+    /// With no previous date it proposes today at 18:00 and not "right now": nobody sets a due date
+    /// of 13:07 by hand.
     private var defaultDate: Date {
         Calendar.current.date(bySettingHour: 18, minute: 0, second: 0, of: Date()) ?? Date()
     }

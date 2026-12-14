@@ -107,15 +107,15 @@ fun NotesAdaptiveScreen(
         WindowSizeClass.WIDTH_DP_EXPANDED_LOWER_BOUND
     )
 
-    // AND-755: DOS paneles en tablet — barra lateral + lista —, con el editor EMPUJADO encima de
-    // la lista, igual que el `NotesSplitView` de iOS.
+    // TWO panes on tablet (sidebar + list), with the editor PUSHED on top of
+    // the list, the same as iOS's `NotesSplitView`.
     //
-    // Antes esto forzaba `maxHorizontalPartitions = 3` para imitar un split view de tres columnas
-    // que en iOS ya no existe: allí se quitó en IOS-64/IOS-65 porque en el iPad vertical no caben
-    // tres columnas en 820 pt y el sistema escondía la barra lateral por su cuenta. El resto de la
-    // app (Deck, News, Bookmarks) siempre fue de dos, así que Notes era la única distinta en las
-    // dos plataformas. Sin el override, `calculatePaneScaffoldDirective` ya da 2 particiones en
-    // expanded y 1 en compacto, que es justo lo que se quiere.
+    // This used to force `maxHorizontalPartitions = 3` to imitate a three-column split view
+    // that no longer exists on iOS: it was removed there because on a portrait iPad three
+    // columns do not fit in 820 pt and the system hid the sidebar on its own. The rest of the
+    // app (Deck, News, Bookmarks) always had two, so Notes was the only one that differed on
+    // both platforms. Without the override, `calculatePaneScaffoldDirective` already gives 2 partitions in
+    // expanded and 1 in compact, which is exactly what is wanted.
     val directive = calculatePaneScaffoldDirective(windowAdaptiveInfo)
 
     val navigator = rememberListDetailPaneScaffoldNavigator<NotesDetailPaneContent>(
@@ -123,47 +123,47 @@ fun NotesAdaptiveScreen(
     )
     val scope = rememberCoroutineScope()
 
-    // AND-755: ya NO se preselecciona la primera nota al entrar en tablet.
+    // The first note is NOT preselected anymore when entering on a tablet.
     //
-    // Aquello existía porque con tres columnas la tercera (el editor) se quedaba en blanco nada
-    // más entrar, y un panel vacío parece una app rota. Con dos columnas no hay tercera: el detalle
-    // ES la lista, y el editor sólo aparece cuando eliges una nota — igual que en iOS, donde el
-    // `detail` del split view arranca en `NotesListView` sin abrir nada.
+    // That existed because with three columns the third (the editor) stayed blank right
+    // after entering, and an empty pane looks like a broken app. With two columns there is no third: the detail
+    // IS the list, and the editor only appears when you pick a note, like on iOS, where the
+    // split view's `detail` starts on `NotesListView` without opening anything.
     //
-    // Esto deja sin sentido a AND-752 ("al cambiar de categoría, posicionarse en la primera nota"):
-    // ya no hay editor que reposicionar, cambiar de categoría simplemente cambia la lista.
+    // This makes "on category change, jump to the first note" pointless:
+    // there is no editor to reposition, changing category simply changes the list.
 
-    // AND-3: no navegar hacia atrás hasta que el guardado haya terminado BIEN.
+    // Do not navigate back until saving has finished SUCCESSFULLY.
     //
-    // `saveNote()` lanza una corrutina y vuelve enseguida, así que antes se hacía `navigateBack()`
-    // a ciegas: si el guardado fallaba (nota readonly, título vacío, servidor caído) el usuario ya
-    // estaba fuera del editor y el borrador se había perdido. El error solo se escribía en
-    // `snackbarMessage`, que hasta AND-4 tampoco se pintaba en Android: se perdía en silencio.
+    // `saveNote()` launches a coroutine and returns right away, so `navigateBack()` used to be called
+    // blindly: if saving failed (read-only note, empty title, server down) the user was already
+    // out of the editor and the draft was lost. The error was only written to
+    // `snackbarMessage`, which also was not drawn on Android at the time: it was lost silently.
     //
-    // El VM solo pone `isEditing = false` en la rama de éxito, así que esa transición es la señal
-    // fiable de "guardado". En el camino de error `isEditing` sigue true y el editor se queda
-    // abierto con lo escrito, que es justo lo que se quiere.
+    // The VM only sets `isEditing = false` in the success branch, so that transition is the reliable
+    // "saved" signal. On the error path `isEditing` stays true and the editor stays
+    // open with what was typed, which is exactly what is wanted.
     var awaitingSaveResult by remember { mutableStateOf(false) }
     LaunchedEffect(uiState.isEditing) {
         if (awaitingSaveResult && !uiState.isEditing) {
             awaitingSaveResult = false
-            // AND-755: el editor se empuja también en tablet, así que guardar siempre vuelve atrás
-            // (antes en expanded se quedaba fijo en la tercera columna y no había de dónde volver).
-            // QA17-06-03: `PopLatest`, por lo mismo que en `closeEditor`.
+            // The editor is also pushed on tablet, so saving always goes back
+            // (before, on expanded it stayed fixed in the third column and there was nowhere to go back to).
+            // `PopLatest`, for the same reason as in `closeEditor`.
             navigator.navigateBack(BackNavigationBehavior.PopLatest)
         }
     }
-    // AND-2: el scaffold guarda su destino, el ViewModel no.
+    // The scaffold stores its destination, the ViewModel does not.
     //
-    // `NotesDetailPaneContent.NoteDetail` es Parcelable y el navigator lo restaura tal cual tras
-    // una muerte del proceso (Android mata la app en cuanto pasa a segundo plano con poca RAM).
-    // El ViewModel, en cambio, vuelve de cero con `isEditing = false`, así que el usuario aterrizaba
-    // en el pane del editor SIN editor: un pane en blanco del que solo se salía con el botón atrás.
-    // El `noteId` estaba ahí guardado desde el principio; simplemente nadie lo leía.
+    // `NotesDetailPaneContent.NoteDetail` is Parcelable and the navigator restores it as is after
+    // a process death (Android kills the app as soon as it goes to the background with low RAM).
+    // The ViewModel, on the other hand, comes back from zero with `isEditing = false`, so the user landed
+    // on the editor pane WITHOUT an editor: a blank pane that could only be left with the back button.
+    // The `noteId` was stored there all along; simply nobody read it.
     //
-    // Se hace una sola vez por composición (`remember`, NO `rememberSaveable`: tras la muerte del
-    // proceso tiene que volver a valer `false` o no restauraría nada) y solo si NO se está editando,
-    // para no pelearse con la vuelta atrás que dispara un guardado correcto.
+    // It is done once per composition (`remember`, NOT `rememberSaveable`: after process death
+    // it has to be `false` again or it would restore nothing) and only if NOT editing,
+    // so as not to fight with the back navigation that a successful save triggers.
     var hasRestoredEditor by remember { mutableStateOf(false) }
     LaunchedEffect(uiState.allNotes) {
         if (hasRestoredEditor) return@LaunchedEffect
@@ -173,50 +173,50 @@ fun NotesAdaptiveScreen(
         }
         val restored = navigator.currentDestination?.contentKey as? NotesDetailPaneContent.NoteDetail
             ?: return@LaunchedEffect
-        // Esperar a que Room haya emitido: con la lista vacía no se puede saber todavía si la nota
-        // existe, y darla por perdida aquí cerraría el editor de una nota que sí está.
+        // Wait for Room to have emitted: with an empty list we cannot yet know whether the note
+        // exists, and giving it up for lost here would close the editor of a note that does exist.
         if (uiState.allNotes.isEmpty()) return@LaunchedEffect
         hasRestoredEditor = true
         val note = uiState.allNotes.firstOrNull { it.id == restored.noteId }
         if (note != null) {
             viewModel.startEditing(note)
         } else {
-            // La nota ya no existe (borrada en otro sitio), o era una nota nueva sin guardar
-            // (`noteId = -1`), cuyo borrador murió con el proceso. Volver a la lista.
-            // AND-755: ahora también en tablet, donde el editor ya no es una columna fija.
+            // The note no longer exists (deleted elsewhere), or it was a new unsaved note
+            // (`noteId = -1`) whose draft died with the process. Back to the list.
+            // Also on tablet, where the editor is no longer a fixed column.
             navigator.navigateBack()
         }
     }
 
-    // Autopass 2026-10-07: si el ViewModel cierra el editor porque la nota se borró en el servidor,
-    // el scaffold seguía en el destino NoteDetail (panel vacío). Se vuelve a la lista. El borrado
-    // propio ya navega en `onConfirm`, así que para entonces el destino ya no es NoteDetail.
-    // Sólo en la transición editando → no editando (la restauración de AND-2 ya vuelve ella sola
-    // cuando la nota no existe, y no queremos dos «atrás»), y nunca tras un guardado (lo lleva
-    // `awaitingSaveResult`).
-    var editabaAntes by remember { mutableStateOf(uiState.isEditing) }
+    // If the ViewModel closes the editor because the note was deleted on the server,
+    // the scaffold stayed on the NoteDetail destination (empty pane). Go back to the list. Our own
+    // delete already navigates in `onConfirm`, so by then the destination is no longer NoteDetail.
+    // Only on the editing → not editing transition (the restoration above already goes back by itself
+    // when the note does not exist, and we do not want two "backs"), and never after a save (that is
+    // handled by `awaitingSaveResult`).
+    var wasEditing by remember { mutableStateOf(uiState.isEditing) }
     LaunchedEffect(uiState.isEditing, uiState.allNotes) {
-        val acabaDeCerrarse = editabaAntes && !uiState.isEditing
-        editabaAntes = uiState.isEditing
-        if (!acabaDeCerrarse || awaitingSaveResult) return@LaunchedEffect
-        // Y sólo cuando lo ha cerrado ESTO: el borrado propio ya navega en `onConfirm`.
+        val justClosed = wasEditing && !uiState.isEditing
+        wasEditing = uiState.isEditing
+        if (!justClosed || awaitingSaveResult) return@LaunchedEffect
+        // And only when THIS closed it: our own delete already navigates in `onConfirm`.
         if (uiState.snackbarMessage != NotesViewModel.NOTE_DELETED_ON_SERVER) return@LaunchedEffect
-        val abierta = navigator.currentDestination?.contentKey as? NotesDetailPaneContent.NoteDetail
+        val openDetail = navigator.currentDestination?.contentKey as? NotesDetailPaneContent.NoteDetail
             ?: return@LaunchedEffect
-        if (abierta.noteId > 0 && uiState.allNotes.isNotEmpty() &&
-            uiState.allNotes.none { it.id == abierta.noteId }
+        if (openDetail.noteId > 0 && uiState.allNotes.isNotEmpty() &&
+            uiState.allNotes.none { it.id == openDetail.noteId }
         ) {
             navigator.navigateBack(BackNavigationBehavior.PopLatest)
         }
     }
 
-    // En tablet el panel de detalle arranca SIEMPRE en la lista de notas, nunca en un editor
-    // (AND-755). Sin esto el detalle sale vacío hasta que tocas algo en la barra lateral.
+    // On tablet the detail pane ALWAYS starts on the notes list, never on an editor.
+    // Without this the detail comes out empty until you tap something in the sidebar.
     LaunchedEffect(isExpanded) {
         if (!isExpanded) {
-            // QA17-06-03: al volver a un panel ese destino sobra —en estilo Compact el panel de
-            // detalle es el EDITOR—, y dejarlo puesto pintaba «Select a note» a pantalla completa
-            // encima de la lista (medido).
+            // When going back to a pane that destination is redundant (in Compact style the detail pane
+            // is the EDITOR), and leaving it set drew "Select a note" full screen
+            // on top of the list.
             if (navigator.currentDestination?.contentKey is NotesDetailPaneContent.NotesList) {
                 navigator.navigateBack(BackNavigationBehavior.PopLatest)
             }
@@ -230,17 +230,17 @@ fun NotesAdaptiveScreen(
         }
     }
 
-    // AND-4, la mitad que faltaba: el SnackbarHost vive AQUÍ, no dentro de un panel.
+    // The SnackbarHost lives HERE, not inside a pane.
     //
-    // Estaba sólo en `NotesContentPaneContent`, o sea en el panel de la LISTA. En el teléfono el
-    // scaffold compone un panel cada vez, así que con el editor abierto ese host no existe: los
-    // mensajes de `saveNote` en su rama de error —justo los que motivaron `mensajeDeError`, el
-    // «423 Locked» que reportaste el 2026-08-21— no se pintaban. Y como nadie llamaba a
-    // `onSnackbarShown`, el mensaje se quedaba en el estado y saltaba MÁS TARDE, al volver a la
-    // lista, descolgado de lo que lo provocó.
+    // It used to be only in `NotesContentPaneContent`, that is, in the LIST pane. On the phone the
+    // scaffold composes one pane at a time, so with the editor open that host does not exist: the
+    // messages from `saveNote` on its error branch (exactly the ones that motivated `errorMessage`, the
+    // "423 Locked") were not drawn. And since nobody called
+    // `onSnackbarShown`, the message stayed in the state and popped up LATER, when going back to the
+    // list, detached from what caused it.
     //
-    // Guardar falla dejando `isEditing = true` a propósito (AND-3), o sea que el usuario se
-    // quedaba en el editor mirando una pantalla que no decía absolutamente nada.
+    // Saving fails leaving `isEditing = true` on purpose, so the user
+    // stayed in the editor looking at a screen that said absolutely nothing.
     val snackbarHostState = remember { SnackbarHostState() }
     LaunchedEffect(uiState.snackbarMessage) {
         uiState.snackbarMessage?.let { message ->
@@ -266,7 +266,7 @@ fun NotesAdaptiveScreen(
     // Sidebar (categories screen → list); persisted in settings (uiState.listStyle,
     // default Compact). Tablet always uses the 3-pane sidebar layout, so the setting only
     // applies when NOT expanded. In Compact the editor lives in the Detail pane (one hop
-    // from the list); en tablet se empuja sobre la lista (AND-755).
+    // from the list); on tablet it is pushed on top of the list.
     val useCompactStyle = !isExpanded && uiState.listStyle == NotesListStyle.COMPACT
 
     // Flip the persisted style (phone only). The toggle lives in the Notes top bar, on
@@ -277,13 +277,13 @@ fun NotesAdaptiveScreen(
             else NotesListStyle.COMPACT
         )
     }
-    // AND-755: dónde vive el editor.
+    // Where the editor lives.
     //
-    // En tablet (dos paneles a la vista) y en Compact va en `Detail`. En el estilo Sidebar de
-    // TELÉFONO tiene que seguir en `Extra`, y esto no es capricho: con un solo panel a la vista,
-    // navegar a `Detail` estando YA en `Detail` no apila, SUSTITUYE. El resultado era que el
-    // atrás del editor se saltaba la lista de la categoría y aterrizaba en la barra lateral.
-    // Con roles distintos (List → Detail → Extra) cada paso es una entrada real del historial.
+    // On tablet (two panes in view) and in Compact it goes in `Detail`. In the phone SIDEBAR
+    // style it has to stay in `Extra`, and this is not a whim: with a single pane in view,
+    // navigating to `Detail` while ALREADY in `Detail` does not stack, it REPLACES. The result was
+    // that the editor's back skipped the category list and landed on the sidebar.
+    // With distinct roles (List → Detail → Extra) each step is a real history entry.
     val editorInDetail = isExpanded || useCompactStyle
     val editorRole = if (editorInDetail) {
         ListDetailPaneScaffoldRole.Detail
@@ -303,31 +303,31 @@ fun NotesAdaptiveScreen(
         }
     }
 
-    // Salir del editor guardando. Lo comparten la flecha de la barra y el atrás del sistema, que
-    // antes hacían cosas distintas: la flecha llamaba a `cancelEditing()` (tiraba el borrador) y el
-    // gesto lo capturaba el scaffold sin avisar al ViewModel (lo conservaba). Una sola ruta.
+    // Leave the editor saving. Shared by the bar arrow and the system back, which
+    // used to do different things: the arrow called `cancelEditing()` (threw the draft away) and the
+    // gesture was captured by the scaffold without telling the ViewModel (it kept it). One single path.
     val closeEditor: () -> Unit = {
         awaitingSaveResult = false
         viewModel.closeEditorSaving()
-        // QA17-06-03: `PopLatest`. El `navigateBack()` por defecto es `PopUntilScaffoldValueChange` y
-        // en dos paneles la lista y el editor valen lo mismo, así que no encontraba nada que sacar y
-        // vaciaba el historial, dejando el panel sin destino al volver a un panel.
+        // `PopLatest`. The default `navigateBack()` is `PopUntilScaffoldValueChange` and
+        // with two panes the list and the editor are worth the same, so it found nothing to pop and
+        // emptied the history, leaving the pane without a destination when going back to a pane.
         scope.launch { navigator.navigateBack(BackNavigationBehavior.PopLatest) }
     }
 
-    // The editor content. Siempre en el panel de detalle (AND-755).
+    // The editor content. Always in the detail pane.
     val editorPane: @Composable () -> Unit = {
         if (uiState.isEditing) {
-            // El atrás del sistema tiene que guardar igual que la flecha; si no, el mismo gesto
-            // hace una cosa u otra según dónde lo hagas.
+            // The system back has to save just like the arrow; otherwise the same gesture
+            // does one thing or another depending on where you do it.
             BackHandler { closeEditor() }
-            // COMMON-6, la otra mitad: quién se está editando lo dice `editingNoteId`, no
-            // `selectedNote`. `selectedNote` es además "qué fila va resaltada en la lista", y
-            // selectCategory/toggleFavoritesFilter lo ponen a null — clics normales en la tablet,
-            // donde la barra lateral está a la vista A LA VEZ que el editor. Con eso el editor de
-            // una nota existente pasaba a anunciarse como «New Note» y **perdía los botones de
-            // estrella y papelera** a media escritura. El guardado ya ramificaba bien; lo que
-            // faltaba era que la pantalla contase lo mismo.
+            // Who is being edited is told by `editingNoteId`, not
+            // `selectedNote`. `selectedNote` is also "which row is highlighted in the list", and
+            // selectCategory/toggleFavoritesFilter set it to null: normal clicks on the tablet,
+            // where the sidebar is in view AT THE SAME TIME as the editor. With that, the editor of
+            // an existing note started announcing itself as "New Note" and **lost the star and
+            // trash buttons** mid-typing. Saving already branched correctly; what
+            // was missing was for the screen to tell the same story.
             val editedNote = uiState.editingNoteId?.let { id ->
                 uiState.allNotes.firstOrNull { it.id == id }
             }
@@ -346,12 +346,12 @@ fun NotesAdaptiveScreen(
                     viewModel.showCategoryDialog(true)
                 },
                 onSave = {
-                    // AND-3: la vuelta atrás la dispara el LaunchedEffect de arriba, y SOLO si el
-                    // guardado termina bien.
+                    // The way back is triggered by the LaunchedEffect above, and ONLY if the
+                    // save finishes well.
                     awaitingSaveResult = true
                     viewModel.saveNote()
                 },
-                // La flecha de atrás GUARDA (`closeEditorSaving`), no descarta. Ver el KDoc de
+                // The back arrow SAVES (`closeEditorSaving`), it does not discard. See the KDoc of
                 // `NoteEditor.onClose`.
                 onClose = closeEditor,
                 onToggleFavorite = editedNote?.let { note ->
@@ -360,15 +360,15 @@ fun NotesAdaptiveScreen(
                 onDelete = editedNote?.let { note ->
                     { noteToDelete = note }
                 },
-                // AND-755: el editor siempre se empuja, también en tablet, así que siempre hay
-                // de dónde volver. Antes en expanded era una columna fija y la flecha sobraba.
+                // The editor is always pushed, also on tablet, so there is always somewhere
+                // to go back to. Before, on expanded it was a fixed column and the arrow was unnecessary.
                 showBackButton = true
             )
         } else {
-            // Red de seguridad de AND-2: si por lo que sea se llega aquí sin editor —el estado
-            // llega un frame tarde, la nota se borró desde otro dispositivo, una restauración que
-            // no cuadró— se pinta el estado vacío. Antes esta rama no existía fuera de tablet y el
-            // pane se quedaba literalmente en blanco, que es indistinguible de una app rota.
+            // Safety net: if for whatever reason we get here without an editor (the state
+            // arrives a frame late, the note was deleted from another device, a restoration that
+            // did not add up) the empty state is drawn. This branch used to not exist outside tablet and the
+            // pane stayed literally blank, which is indistinguishable from a broken app.
             EmptyNotesDetailPane()
         }
     }
@@ -410,7 +410,7 @@ fun NotesAdaptiveScreen(
                 onDeleteClick = { noteToDelete = it },
                 onCategoryClick = { note ->
                     // Stage the note for editing so the picked category is
-                    // persisted via saveNote (selectNote alone discarded it — A8).
+                    // persisted via saveNote (selectNote alone discarded it).
                     viewModel.startEditing(note)
                     saveCategoryOnPick = true
                     viewModel.showCategoryDialog(true)
@@ -449,11 +449,11 @@ fun NotesAdaptiveScreen(
                         showFavoritesOnly = uiState.showFavoritesOnly,
                         notes = uiState.allNotes,
                         isExpanded = isExpanded,
-                        // Tocar un filtro con el editor abierto SUSTITUYE el panel de detalle por
-                        // la lista (con AND-755 son dos paneles, no tres: el editor no se queda
-                        // al lado). Si no se cierra el editor, el ViewModel se queda con
-                        // `isEditing = true` y un borrador colgando de una pantalla que ya no está.
-                        // Se cierra GUARDANDO, igual que el atrás.
+                        // Tapping a filter with the editor open REPLACES the detail pane with
+                        // the list (with two panes, not three: the editor does not stay
+                        // beside it). If the editor is not closed, the ViewModel is left with
+                        // `isEditing = true` and a draft hanging from a screen that is no longer there.
+                        // It is closed SAVING, like the back.
                         onAllNotesClick = {
                             if (uiState.isEditing) viewModel.closeEditorSaving()
                             viewModel.selectCategory(null)
@@ -493,7 +493,7 @@ fun NotesAdaptiveScreen(
                         isRefreshing = uiState.isRefreshing,
                         onRefresh = { viewModel.refresh() },
                         // Phone Sidebar entry → offer "switch to Compact". Hidden on tablet
-                        // (the setting is phone-only; tablet siempre va en dos paneles).
+                        // (the setting is phone-only; tablet always goes in two panes)
                         onToggleListStyle = if (!isExpanded) onToggleListStyle else null
                     )
                 }
@@ -505,18 +505,18 @@ fun NotesAdaptiveScreen(
                     // Compact: the editor lives here (one hop from the list).
                     editorPane()
                 } else {
-                    // AND-755: en TABLET este panel es la lista O el editor, según a dónde haya
-                    // navegado el scaffold: es lo que hace que el editor se empuje encima de la
-                    // lista en vez de ocupar una tercera columna — el gemelo del `NavigationStack`
-                    // que iOS mete en el `detail` de su split view. En el teléfono no, que ahí el
-                    // editor va en `Extra` (ver `editorRole`).
+                    // On TABLET this pane is the list OR the editor, depending on where the
+                    // scaffold navigated: that is what makes the editor get pushed on top of the
+                    // list instead of taking a third column, the twin of the `NavigationStack`
+                    // that iOS puts in the `detail` of its split view. Not on the phone, where the
+                    // editor goes in `Extra` (see `editorRole`).
                     val onDetail = isExpanded &&
                         navigator.currentDestination?.contentKey is NotesDetailPaneContent.NoteDetail
                     if (onDetail) {
                         editorPane()
                     } else {
-                        // La lista filtrada por la barra lateral (sin chips). En tablet los dos
-                        // paneles conviven, así que no hay atrás; en el teléfono sí.
+                        // The list filtered by the sidebar (no chips). On tablet the two
+                        // panes coexist, so there is no back; on the phone there is.
                         notesListPane(false, if (isExpanded) null else {
                             {
                                 viewModel.selectCategory(null)
@@ -529,8 +529,8 @@ fun NotesAdaptiveScreen(
         },
         extraPane = {
             AnimatedPane {
-                // Sólo el estilo Sidebar de teléfono: ahí el editor necesita su propio rol para
-                // que el atrás vuelva a la lista de la categoría y no a la barra lateral.
+                // Only the phone Sidebar style: there the editor needs its own role so that
+                // back returns to the category list and not to the sidebar.
                 if (!editorInDetail) editorPane()
             }
         }
@@ -547,15 +547,15 @@ fun NotesAdaptiveScreen(
         DeleteNoteDialog(
             noteTitle = note.title,
             onConfirm = {
-                // Borrar desde DENTRO del editor cierra el editor en el ViewModel, pero el scaffold
-                // seguía plantado en el destino NoteDetail: quedaba el panel vacío de la red de
-                // seguridad de AND-2, indistinguible de una app rota, y había que darle al atrás a
-                // mano. Sólo se vuelve si lo borrado era lo que estaba abierto — desde la lista de
-                // la tablet se borra OTRA nota y ahí no hay que mover nada.
-                val cerrabaElEditor = uiState.editingNoteId == note.id
+                // Deleting from INSIDE the editor closes the editor in the ViewModel, but the scaffold
+                // stayed planted on the NoteDetail destination: the empty pane of the safety net was left,
+                // indistinguishable from a broken app, and you had to press back
+                // by hand. It only goes back if what was deleted was what was open: from the list of the
+                // tablet ANOTHER note is deleted and nothing has to move there.
+                val closedTheEditor = uiState.editingNoteId == note.id
                 viewModel.deleteNote(note.id)
                 noteToDelete = null
-                if (cerrabaElEditor) scope.launch { navigator.navigateBack() }
+                if (closedTheEditor) scope.launch { navigator.navigateBack() }
             },
             onDismiss = { noteToDelete = null }
         )
@@ -576,7 +576,7 @@ fun NotesAdaptiveScreen(
         )
     }
 
-    // Conflict resolution tray (offline-first F2)
+    // Conflict resolution tray
     if (showConflicts && uiState.conflicts.isNotEmpty()) {
         NoteConflictSheet(
             conflicts = uiState.conflicts,

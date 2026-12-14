@@ -15,8 +15,8 @@ struct NewsFeedsView: View {
     @State private var showAllArticles = false
     @State private var expandedFolders: Set<Int64> = []
 
-    /// IOS-15: borrar un feed o una carpeta de News es **irreversible** —se van sus artículos— y no
-    /// pedía ninguna confirmación: un roce en el menú contextual y adiós. Android sí confirma.
+    /// Deleting a feed or a News folder is **irreversible** (its articles go with it) and used to
+    /// ask for no confirmation: one brush on the context menu and it was gone. Android confirms.
     private enum PendingDeletion: Identifiable {
         case feed(NewsFeed)
         case folder(NewsFolder)
@@ -38,8 +38,8 @@ struct NewsFeedsView: View {
         var message: String {
             switch self {
             case .feed:
-                // Sí se puede deshacer: te vuelves a suscribir con la misma URL. Es el texto que
-                // ya usan Android y el iPad.
+                // It can be undone: you subscribe again with the same URL. It is the text Android and
+                // the iPad already use.
                 return "\"\(name)\" and its articles will be removed from the server. " +
                     "You can subscribe again with the same URL."
             case .folder:
@@ -104,9 +104,9 @@ struct NewsFeedsView: View {
 
     @ViewBuilder
     private var feedsContent: some View {
-        // Grupos de cristal del lienzo (`V4News`) en un `ScrollView`, no un `List`: esta lista no
-        // usa `swipeActions` (sus acciones van en la pulsación larga), así que no hay nada que
-        // retenga el `List`, y con él no había forma de agrupar varias filas en una tarjeta.
+        // The design's glass groups (`V4News`) in a `ScrollView`, not a `List`: this list does not
+        // use `swipeActions` (its actions are on long press), so nothing needs the `List`, and
+        // with it there was no way to group several rows in one card.
         ScrollView {
             VStack(spacing: 0) {
                 if viewModel.isLoading && viewModel.feeds.isEmpty {
@@ -134,8 +134,8 @@ struct NewsFeedsView: View {
         .scrollIndicators(.hidden)
         .background { MistBackground() }
         .navigationTitle("News")
-        // Título grande, como «Boards», «Bookmarks» y «Notes» en el iPhone. Sin esto heredaba el
-        // `.inline` de Home y News era la única de las cuatro con el título pequeño centrado.
+        // Large title, like "Boards", "Bookmarks" and "Notes" on iPhone. Without this it inherited
+        // Home's `.inline` and News was the only one of the four with a small centred title.
         .navigationBarTitleDisplayMode(.large)
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
@@ -273,7 +273,7 @@ struct NewsFeedsView: View {
                             viewModel.selectFeed(feed)
                             selectedFeed = feed
                         },
-                        // IOS-15: borrar un feed o una carpeta es irreversible y no pedía nada.
+                        // Deleting a feed or a folder is irreversible, so it asks first.
                         onDeleteFolder: { pendingDeletion = .folder(folder) },
                         onDeleteFeed: { feed in pendingDeletion = .feed(feed) },
                         onRenameFeed: { feed in feedToRename = feed },
@@ -312,11 +312,11 @@ struct NewsFeedsView: View {
         }
     }
 
-    /// «Syncing feeds…» — antes era la cabecera entera de la sección; ahora va a la derecha de la
-    /// etiqueta del primer grupo, que es donde el lienzo pone lo accesorio.
+    /// "Syncing feeds…": it used to be the whole section header; now it goes to the right of the
+    /// first group's label, which is where the design puts accessories.
     @ViewBuilder
     private var syncingIndicator: some View {
-        // Con el aviso grande a la vista, éste sobra.
+        // With the large notice in view, this one is redundant.
         if (viewModel.isLoading || viewModel.isRefreshing) && !viewModel.showsSyncBanner {
             HStack(spacing: 5) {
                 ProgressView().controlSize(.mini)

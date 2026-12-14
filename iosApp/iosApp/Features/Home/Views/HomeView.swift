@@ -2,32 +2,32 @@ import SwiftUI
 
 /// Home screen with grid of available Nextcloud apps.
 ///
-/// Rediseño «Mist» (lienzo `Estilo E - Mist` de Claude Design): fondo lavanda con manchas de
-/// color, tarjetas de cristal y radios grandes — todo en `Core/Theme/MistTheme.swift`.
-/// **La navegación se queda nativa**: la `NavigationStack`, el `.toolbar` y sus botones no los
-/// toca el rediseño.
+/// "Mist" redesign: lavender background with colour blobs, glass cards and large radii, all in
+/// `Core/Theme/MistTheme.swift`.
+/// **Navigation stays native**: the `NavigationStack`, the `.toolbar` and its buttons are not
+/// touched by the redesign.
 struct HomeView: View {
     @EnvironmentObject private var authManager: AuthManager
-    /// El color de acento que el usuario elige en Ajustes. Sigue mandando en la barra nativa; el
-    /// contenido, en cambio, va con los tokens de Mist.
+    /// The accent colour the user picks in Settings. It still drives the native bar; the content uses
+    /// the Mist tokens instead.
     @EnvironmentObject private var themeManager: ThemeManager
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.colorScheme) private var colorScheme
     @State private var selectedApp: NextcloudApp?
     @State private var showSettings = false
 
-    /// Adaptive grid columns: 2 en iPhone, más en iPad. El hueco es el `tileGap` del lienzo.
+    /// Adaptive grid columns: 2 on iPhone, more on iPad. The gap is the design's `tileGap`.
     private var columns: [GridItem] {
         [GridItem(.adaptive(minimum: 160), spacing: MistScheme.tileGap)]
     }
 
     var body: some View {
-        // C9 fix: ONE stable root for every size class. The NavigationStack with
+        // ONE stable root for every size class. The NavigationStack with
         // the grid is ALWAYS present; the selected app is pushed onto it on iPhone,
         // or presented in a fullScreenCover on iPad (a separate hierarchy, so the
         // iPad NavigationSplitView is not nested inside a NavigationStack). The root
-        // no longer swaps by size class, so rotating the iPad no longer tears down
-        // and rebuilds the whole tree.
+        // does not swap by size class, so rotating the iPad does not tear down
+        // and rebuild the whole tree.
         NavigationStack {
             ZStack {
                 MistBackground()
@@ -47,8 +47,8 @@ struct HomeView: View {
                         }
                         .padding(.horizontal, MistScheme.pad)
 
-                        // «More apps» va a ancho completo debajo de la rejilla, no como una celda
-                        // más: en el lienzo es una fila punteada, no una tarjeta de app.
+                        // "More apps" goes full width below the grid, not as one more cell: in the design it is a
+                        // dotted row, not an app card.
                         MoreAppsCard()
                             .padding(.horizontal, MistScheme.pad)
                             .padding(.top, 14)
@@ -80,8 +80,8 @@ struct HomeView: View {
                         Image(systemName: "gearshape")
                             .foregroundStyle(.primary)
                     }
-                    // Mismo identificador que en Compose (`home_settings`), para que las dos
-                    // suites seleccionen igual y no haya que buscar por icono ni por píxeles.
+                    // Same identifier as in Compose (`home_settings`), so both suites select the same way and
+                    // there is no need to search by icon or by pixels.
                     .accessibilityIdentifier("home_settings")
                 }
             }
@@ -113,9 +113,9 @@ struct HomeView: View {
 
     // MARK: - Size-class-aware presentation routing
 
-    /// iPhone push: el iPhone SIEMPRE apila la sección en el stack de la Home, en vertical y en
-    /// horizontal. Ojo con `horizontalSizeClass` a secas: un Pro Max en horizontal reporta
-    /// `.regular` y la sección se reconstruía como cover de iPad al girar. Ver `isPadLayout`.
+    /// iPhone push: the iPhone ALWAYS stacks the section on the Home stack, in portrait and in
+    /// landscape. Beware of a bare `horizontalSizeClass`: a Pro Max in landscape reports `.regular`
+    /// and the section would be rebuilt as an iPad cover on rotation. See `isPadLayout`.
     /// Compact width pushes the selected app onto the home stack, so every
     /// app (Deck/Bookmarks/News/Notes) slides in from the right. Each app's RootView
     /// renders a plain pushable view on iPhone (no nested NavigationStack of its own).
@@ -131,13 +131,12 @@ struct HomeView: View {
     private var coverBinding: Binding<NextcloudApp?> {
         Binding(
             get: { isPadLayout(horizontalSizeClass) ? selectedApp : nil },
-            // Al estrechar la ventana del iPad (Split View, ventana a 1/3) el cover se cierra
-            // porque el `get` pasa a `nil`, y SwiftUI escribía ese `nil` aquí: la sección abierta
-            // se perdía y volvías a la Home (iPad A16, 2026-10-07). Ese `nil` no es un «atrás» del
-            // usuario —el cover sólo se cierra con su botón, que pone `selectedApp` a mano—, así
-            // que se ignora y la sección sigue abierta, ahora apilada. La clase de tamaño se mira
-            // en la ventana, no en `horizontalSizeClass`: este cierre lo captura con el valor de
-            // antes del cambio (todavía `.regular`).
+            // When the iPad window narrows (Split View, 1/3 window) the cover closes because the `get`
+            // becomes `nil`, and SwiftUI would write that `nil` here: the open section was lost and you ended up
+            // back on Home. That `nil` is not a user "back" (the cover only closes with its own button, which
+            // sets `selectedApp` by hand), so it is ignored and the section stays open, now stacked. The size
+            // class is read from the window, not from `horizontalSizeClass`: this closure captures the value from
+            // before the change (still `.regular`).
             set: { newValue in
                 if newValue == nil && Self.keyWindowIsCompact() { return }
                 selectedApp = newValue
@@ -145,7 +144,7 @@ struct HomeView: View {
         )
     }
 
-    /// Clase de tamaño horizontal de la ventana en este instante (UIKit, no el entorno capturado).
+    /// Horizontal size class of the window right now (UIKit, not the captured environment).
     private static func keyWindowIsCompact() -> Bool {
         let window = UIApplication.shared.connectedScenes
             .compactMap { $0 as? UIWindowScene }
@@ -201,9 +200,9 @@ struct HomeView: View {
 
 // MARK: - App Card
 
-/// Baldosa de app en cristal: marca redonda con el color de la app muy diluido, nombre y
-/// descripción. El alto es fijo para que las dos columnas casen aunque una descripción ocupe una
-/// línea y la otra dos.
+/// Glass app tile: round mark with the app colour heavily diluted, name and description. The
+/// height is fixed so the two columns line up even if one description takes one line and the other
+/// two.
 struct AppCard: View {
     @Environment(\.colorScheme) private var colorScheme
     let app: NextcloudApp
@@ -241,8 +240,8 @@ struct AppCard: View {
             .mistCard()
         }
         .buttonStyle(ScaleButtonStyle())
-        // Mismo identificador que en Compose (`home_tile_deck`, …). Ver `NextcloudApp.testIdentifier`:
-        // este enum es de Swift, no el de Kotlin, aunque se llamen igual.
+        // Same identifier as in Compose (`home_tile_deck`, …). See `NextcloudApp.testIdentifier`:
+        // this enum is the Swift one, not the Kotlin one, even though they share a name.
         .accessibilityIdentifier(app.testIdentifier)
         .disabled(!app.isAvailable)
     }
@@ -250,8 +249,8 @@ struct AppCard: View {
 
 // MARK: - More Apps
 
-/// Fila punteada de «lo que aún no está». No lleva cristal a propósito: en el lienzo es un hueco
-/// marcado, no una tarjeta más, y con cristal competiría con las cuatro apps de verdad.
+/// Dotted row for "what is not there yet". It has no glass on purpose: in the design it is a marked
+/// gap, not one more card, and with glass it would compete with the four real apps.
 struct MoreAppsCard: View {
     @Environment(\.colorScheme) private var colorScheme
 

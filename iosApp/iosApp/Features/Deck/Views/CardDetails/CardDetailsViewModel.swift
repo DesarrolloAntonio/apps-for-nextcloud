@@ -6,7 +6,7 @@ class CardDetailsViewModelWrapper: ObservableObject {
     @Published var card: Card
     @Published var error: String?
     @Published var newCommentText: String = ""
-    /// El nombre de la columna donde está la tarjeta, para poder decir en la cabecera dónde vive.
+    /// The name of the column the card is in, so the header can say where it lives.
     @Published private(set) var stackTitle: String?
 
     @Published private(set) var attachments: [Attachment] = []
@@ -15,8 +15,8 @@ class CardDetailsViewModelWrapper: ObservableObject {
     @Published private(set) var isLoadingAttachments = false
     @Published private(set) var isLoadingComments = false
     @Published private(set) var isLoadingActivity = false
-    /// F31 (QA 2026-11-13): la carga falló (normalmente sin red). Sin esto la pestaña decía «No Comments»
-    /// —como si la tarjeta no tuviera— porque los errores de red se callan a propósito (no son alertas).
+    /// The load failed (usually offline). Without this the tab said "No Comments", as if the card had none,
+    /// because network errors are silenced on purpose (they are not alerts).
     @Published private(set) var attachmentsLoadFailed = false
     @Published private(set) var commentsLoadFailed = false
     @Published private(set) var activityLoadFailed = false
@@ -61,9 +61,8 @@ class CardDetailsViewModelWrapper: ObservableObject {
 
     // MARK: - Card Actions
 
-    /// Renombrar la tarjeta desde su propio detalle. Antes sólo se podía desde el ⋯ de la tarjeta
-    /// en el tablero, así que la pantalla que existe para editarla era justo la que no dejaba
-    /// cambiarle el nombre.
+    /// Renames the card from its own detail. It used to be possible only from the card's ⋯ on the board, so
+    /// the screen that exists to edit it was the one that did not let you change its name.
     func updateTitle(_ newTitle: String) {
         let trimmed = newTitle.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, trimmed != card.title else { return }
@@ -123,7 +122,7 @@ class CardDetailsViewModelWrapper: ObservableObject {
         self.card = card.copyWith(duedate: date)
     }
 
-    /// `date == nil` clears the start date (`Patch.Set(null)` on the shared side, CARD-PUT-001).
+    /// `date == nil` clears the start date (`Patch.Set(null)` on the shared side).
     func updateStartDate(_ date: String?) {
         viewModel.updateCardStartDate(cardId: card.id, stackId: card.stackId, startDate: date)
         self.card = card.copyWith(startdate: date)
@@ -163,10 +162,10 @@ class CardDetailsViewModelWrapper: ObservableObject {
         }
     }
 
-    /// Borra un adjunto y refresca la lista.
+    /// Deletes an attachment and refreshes the list.
     ///
-    /// La pestaña era de **sólo lectura** en iOS: se podía subir un fichero y no quitarlo. Android
-    /// lo tenía desde el principio.
+    /// The tab used to be **read-only** on iOS: a file could be uploaded but not removed. Android had it from
+    /// the start.
     func deleteAttachment(_ attachment: Attachment) {
         Task {
             do {
@@ -175,7 +174,7 @@ class CardDetailsViewModelWrapper: ObservableObject {
                     stackId: card.stackId,
                     attachmentId: attachment.id
                 )
-                // Fuera de la lista al momento; la recarga confirma contra el servidor.
+                // Out of the list right away; the reload confirms against the server.
                 self.attachments.removeAll { $0.id == attachment.id }
                 self.isLoadingAttachments = false
                 self.loadAttachments()

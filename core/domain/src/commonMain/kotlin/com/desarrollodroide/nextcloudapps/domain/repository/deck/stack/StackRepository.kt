@@ -69,18 +69,18 @@ interface StackRepository {
     fun observeAllPendingDeleteStacks(): Flow<List<Stack>>
 
     /**
-     * Escribe en local, de una vez, el orden que acaba de dejar el usuario (posición = índice).
-     * Se llama antes de subir el reordenado: si no, cada respuesta del servidor llegaba por
-     * separado y la pantalla pasaba por órdenes intermedios (la columna «volvía» y luego saltaba).
+     * Writes locally, in one go, the order the user has just left (position = index).
+     * It is called before uploading the reorder: otherwise each server response arrived separately
+     * and the screen went through intermediate orders (the column "went back" and then jumped).
      */
     suspend fun applyLocalOrder(boardId: Int, orderedStackIds: List<Int>) {}
 
     suspend fun markStackAsSynced(stackId: Int)
 
-    /** Como `BoardRepository.discardPendingBoardUpdate`, para una lista. */
+    /** Like `BoardRepository.discardPendingBoardUpdate`, for a list. */
     suspend fun discardPendingStackUpdate(stackId: Int) = markStackAsSynced(stackId)
 
-    /** Deshace un borrado local pendiente: la lista vuelve a estar (QA-A5-02). */
+    /** Undoes a pending local delete: the list is back. */
     suspend fun undoPendingStackDelete(stackId: Int)
     suspend fun replacePendingStack(oldId: Int, newStack: Stack)
     suspend fun deletePendingStack(stackId: Int)
@@ -92,13 +92,13 @@ interface StackRepository {
     suspend fun clearStacksCache(boardId: Int)
 
     /**
-     * Borra los ETag de stacks de TODOS los tableros (`deck_stacks_etag_*`).
+     * Deletes the stack ETags of ALL boards (`deck_stacks_etag_*`).
      *
-     * COMMON-8: esos ETag viven en Settings, no en Room, así que `clearLocalCache()` vacía la base
-     * de datos y los deja intactos. Tras un logout + login, el cliente sigue mandando el
-     * `If-None-Match` de la sesión anterior, el servidor responde 304 y los tableros se ven VACÍOS
-     * hasta que algo invalide la caché. [clearStacksCache] no sirve aquí porque necesita el id de
-     * cada tablero y para entonces la tabla de boards ya está borrada.
+     * Those ETags live in Settings, not in Room, so `clearLocalCache()` empties the database and
+     * leaves them intact. After a logout + login, the client still sends the `If-None-Match` of the
+     * previous session, the server answers 304 and the boards look EMPTY until something invalidates
+     * the cache. [clearStacksCache] does not work here because it needs the id of each board, and by
+     * then the boards table is already deleted.
      */
     suspend fun clearAllStacksEtags()
 
@@ -115,12 +115,12 @@ interface StackRepository {
     suspend fun getStackIdForCard(cardId: Int): Int
 
     /**
-     * Ids de los stacks que este tablero tiene guardados en el móvil.
+     * Ids of the stacks this board has stored on the phone.
      *
-     * DATA-20: al drenar una columna creada sin conexión hay que mirar si el servidor ya tiene una
-     * igual (el POST anterior pudo llegar y perderse la respuesta) y adoptarla en vez de duplicar.
-     * Un stack del servidor que YA es una fila local no vale como gemelo: adoptarlo fusionaría dos
-     * columnas distintas en una.
+     * When draining a column created offline we have to check whether the server already has an
+     * identical one (the earlier POST may have arrived and the response got lost) and adopt it
+     * instead of duplicating. A server stack that is ALREADY a local row does not count as a twin:
+     * adopting it would merge two different columns into one.
      */
     suspend fun getLocalStackIds(boardId: Int): Set<Int>
 }

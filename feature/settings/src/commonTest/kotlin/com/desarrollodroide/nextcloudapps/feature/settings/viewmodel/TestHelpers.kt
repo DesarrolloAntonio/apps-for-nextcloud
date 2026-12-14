@@ -21,10 +21,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.flowOf
 
-// Los fakes no se comparten entre módulos (los source sets de test no se ven de uno a otro), así
-// que Settings lleva los suyos. Copiados de los de login/notes, recortados a lo que usa
-// `SettingsViewModel`: ajustes de apariencia, la sesión, el logout y los cuatro contadores de
-// pendientes.
+// Fakes are not shared between modules (test source sets cannot see each other), so Settings
+// carries its own. Copied from the login/notes ones and cut down to what `SettingsViewModel`
+// uses: appearance settings, the session, logout and the four pending counters.
 
 // =============================================================================
 // Test data factories
@@ -63,7 +62,7 @@ class FakeSettingsRepository(
     private val compactView = MutableStateFlow(false)
     private val notesListStyle = MutableStateFlow(NotesListStyle.COMPACT)
 
-    /** Cada escritura en orden, para comprobar qué se ha tocado y qué no. */
+    /** Every write in order, to check what was touched and what was not. */
     val setThemeModeCalls = mutableListOf<ThemeMode>()
     val setUseDynamicColorsCalls = mutableListOf<Boolean>()
     val setSeedColorCalls = mutableListOf<Int?>()
@@ -96,7 +95,7 @@ class FakeSettingsRepository(
 }
 
 // =============================================================================
-// FakeAuthRepository (lo justo para SessionUseCase)
+// FakeAuthRepository (just enough for SessionUseCase)
 // =============================================================================
 
 class FakeAuthRepository : AuthRepository {
@@ -140,22 +139,22 @@ class FakeAuthRepository : AuthRepository {
 }
 
 // =============================================================================
-// Minimal FakeBoardRepository (sólo para SessionUseCase.logout)
+// Minimal FakeBoardRepository (only for SessionUseCase.logout)
 // =============================================================================
 
 class MinimalFakeBoardRepository : BoardRepository {
     var clearLocalCacheCalls = 0
 
-    /** COMMON-7: un paso de la limpieza que revienta. */
+    /** A cleanup step that blows up. */
     var clearLocalCacheThrows = false
 
-    /** Si está puesto, borrar la base de Deck no termina hasta que el test lo complete. */
+    /** If set, deleting the Deck database does not finish until the test completes it. */
     var clearLocalCacheGate: CompletableDeferred<Unit>? = null
 
     override suspend fun clearLocalCache() {
         clearLocalCacheCalls++
         clearLocalCacheGate?.await()
-        if (clearLocalCacheThrows) throw IllegalStateException("la base de Deck no se deja borrar")
+        if (clearLocalCacheThrows) throw IllegalStateException("the Deck database cannot be deleted")
     }
     override suspend fun clearBoardsCache() {}
 
@@ -240,7 +239,7 @@ class MinimalFakeBoardRepository : BoardRepository {
 }
 
 // =============================================================================
-// Minimal FakeNewsRepository (sólo para SessionUseCase.logout)
+// Minimal FakeNewsRepository (only for SessionUseCase.logout)
 // =============================================================================
 
 class MinimalFakeNewsRepository : NewsRepository {
@@ -304,10 +303,10 @@ class MinimalFakeNewsRepository : NewsRepository {
 }
 
 // =============================================================================
-// Los cuatro contadores de pendientes (ObservePendingOfflineChangesUseCase)
+// The four pending counters (ObservePendingOfflineChangesUseCase)
 // =============================================================================
 
-/** Deck: la cola es global, no va por cuenta. */
+/** Deck: the queue is global, not per account. */
 class FakeDeckSyncManager : SyncManager {
     val pendingCount = MutableStateFlow(0)
 
@@ -343,7 +342,7 @@ class FakeBookmarksSyncManager : BookmarksSyncManagerContract {
     override fun observePendingSyncCount(account: NextcloudAccount): Flow<Int> = pendingCount
 }
 
-/** News va por `account.id`, no por la cuenta entera. */
+/** News goes by `account.id`, not by the whole account. */
 class FakeNewsSyncManager : NewsSyncManagerContract {
     val pendingCount = MutableStateFlow(0)
     val observedAccountIds = mutableListOf<String>()

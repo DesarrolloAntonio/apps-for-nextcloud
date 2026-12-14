@@ -3,18 +3,17 @@ import ComposeApp
 
 /// iPad split view for Notes.
 /// Sidebar: Quick Access filters (All, Favorites) + Categories
-/// Detail: la lista de notas, y el editor **empujado** encima al elegir una.
+/// Detail: the notes list, with the editor **pushed** on top when one is picked.
 ///
-/// **IOS-64 / IOS-65 — por qué son DOS columnas y no tres.** Notes era la única sección con tres
-/// (barra lateral + lista + detalle), y de ahí venían los dos fallos: en el iPad **vertical** no
-/// caben tres columnas en 820 pt, así que iPadOS escondía la barra lateral por su cuenta —había que
-/// sacarla con el botón— y sólo podía volver **superpuesta** encima de la lista. `columnVisibility
-/// = .all` no lo arregla: es una petición que el sistema reescribe cuando no hay sitio.
+/// **Why there are TWO columns and not three.** Notes was the only section with three
+/// (sidebar + list + detail), and that caused two problems: on a **portrait** iPad three columns
+/// do not fit in 820 pt, so iPadOS hid the sidebar on its own (it had to be pulled out with the
+/// button) and it could only come back **overlaid** on the list. `columnVisibility
+/// = .all` does not fix it: it is a request that the system rewrites when there is no room.
 ///
-/// Con dos columnas el problema desaparece de raíz y Notes se comporta como Deck, News y Bookmarks,
-/// que siempre fueron de dos. El editor se empuja sobre la lista igual que en el iPhone —de hecho
-/// se reutiliza `NotesListView`, que ya trae esa navegación depurada, incluido el guardar-al-volver
-/// de `IOS-33`.
+/// With two columns the problem goes away at the root and Notes behaves like Deck, News and Bookmarks,
+/// which were always two. The editor is pushed over the list just like on iPhone; in fact
+/// `NotesListView` is reused, which already has that navigation worked out, including save-on-back.
 struct NotesSplitView: View {
     @Environment(\.appAccent) private var accent
     var onDismiss: (() -> Void)?
@@ -24,12 +23,12 @@ struct NotesSplitView: View {
     @State private var columnVisibility: NavigationSplitViewVisibility = .all
     @State private var showConflicts: Bool = false
 
-    /// Ver la nota en `NotesSidebarListView`: la barra lateral tenía el mismo hueco.
+    /// See the note in `NotesSidebarListView`: the sidebar had the same gap.
     private var isInitialLoad: Bool { viewModel.isLoading && viewModel.allNotes.isEmpty }
 
     var body: some View {
-        // IOS-4: los VM compartidos solo reportan las escrituras por `snackbarMessage` y ninguna
-        // vista lo leía. Ver `AppSnackbar`.
+        // The shared view models only report writes through `snackbarMessage` and no
+        // view read it. See `AppSnackbar`.
         snackbarContent
             .appSnackbar(message: viewModel.snackbarMessage) { viewModel.clearSnackbar() }
     }
@@ -39,22 +38,22 @@ struct NotesSplitView: View {
         NavigationSplitView(columnVisibility: $columnVisibility) {
             sidebarContent
         } detail: {
-            // `NotesListView` es la misma lista del iPhone: trae el push del editor, el
-            // guardar-al-volver y el reabrir-la-misma-nota ya resueltos. Sin chips, porque las
-            // categorías ya están en la barra lateral.
+            // `NotesListView` is the same list as on iPhone: it already has the editor push,
+            // save-on-back and reopening the same note sorted out. No chips, because the
+            // categories are already in the sidebar.
             NavigationStack {
                 NotesListView(
                     viewModel: viewModel,
                     showChips: false,
                     rootTitle: "All notes",
-                    // El ⚠️ ya está en la barra lateral; aquí sería el segundo.
+                    // The ⚠️ is already in the sidebar; here it would be the second one.
                     showConflictsButton: false,
                     usesLargeTitle: false
                 )
             }
         }
         .navigationSplitViewStyle(.balanced)
-        // Un solo fondo para todos los paneles: con uno por panel se veía un corte en el separador.
+        // A single background for all panes: with one per pane there was a cut at the divider.
         .mistSharedCanvas(tint: nil)
         .errorAlert(error: $viewModel.error)
         .sheet(isPresented: $showConflicts) {
@@ -64,9 +63,9 @@ struct NotesSplitView: View {
 
     // MARK: - Sidebar
 
-    /// Misma estructura que la barra de Bookmarks —hero, «Quick access», grupos de cristal— en vez
-    /// de una `List(.sidebar)`: la lista nativa metía el doble de margen y pintaba la cabecera y las
-    /// filas a su manera, y Notes era la única barra lateral que no se parecía a las otras tres.
+    /// Same structure as the Bookmarks sidebar (hero, "Quick access", glass groups) instead of
+    /// a `List(.sidebar)`: the native list added double the margin and drew the header and the
+    /// rows its own way, and Notes was the only sidebar that did not look like the other three.
     private var sidebarContent: some View {
         ScrollView {
             VStack(spacing: 0) {
@@ -109,9 +108,9 @@ struct NotesSplitView: View {
                     .padding(.bottom, 14)
                 }
 
-                // El guard mira TAMBIÉN las notas sueltas: sin categorías pero con notas sin
-                // clasificar la sección desaparecía entera y esas notas sólo se alcanzaban por
-                // «All notes» (el mismo fallo que Android arregló en su día).
+                // The guard ALSO looks at loose notes: with no categories but with uncategorised notes the
+                // whole section used to disappear and those notes could only be reached through
+                // "All notes" (the same bug Android fixed earlier).
                 if !viewModel.categories.isEmpty || viewModel.uncategorizedCount > 0 {
                     MistGroupLabel("Categories")
                     MistGroup {
@@ -127,7 +126,7 @@ struct NotesSplitView: View {
                         if viewModel.uncategorizedCount > 0 {
                             NotesSidebarCategoryRow(
                                 category: "Uncategorized",
-                                // "" es el centinela de «sin categoría»; nil sería «todas».
+                                // "" is the sentinel for "no category"; nil would be "all".
                                 isSelected: viewModel.selectedCategory == "",
                                 count: viewModel.uncategorizedCount,
                                 icon: "tag.slash.fill",
@@ -141,19 +140,19 @@ struct NotesSplitView: View {
             .padding(.bottom, 40)
         }
         .scrollIndicators(.hidden)
-        // Sin fondo propio (como Deck). La barra lateral del sistema es de cristal y lo de detrás
-        // pasa por debajo; un fondo opaco aquí la tapaba.
+        // No background of its own (like Deck). The system sidebar is glass and what is behind it
+        // shows through; an opaque background here covered it.
         .navigationTitle("Notes")
-        // En la barra, como «Boards», «Bookmarks» y «News»: el título grande era sólo de Notes.
+        // In the bar, like "Boards", "Bookmarks" and "News": the large title was only on Notes.
         .navigationBarTitleDisplayMode(.inline)
-        // Aquí NO va `.searchable`. En el iPad las dos columnas se ven a la vez y `NotesListView`
-        // —que es la del iPhone, reutilizada como panel derecho desde IOS-64/65— ya trae la suya
-        // atada a `$viewModel.searchQuery`. Al estar las dos sobre el mismo estado salían dos
-        // barras espejo: escribías en una y la otra se rellenaba sola.
+        // NO `.searchable` here. On iPad both columns are visible at once and `NotesListView`
+        // (the iPhone one, reused as the right pane) already has its own bound to
+        // `$viewModel.searchQuery`. With both on the same state there were two mirrored
+        // bars: you typed in one and the other filled itself in.
         //
-        // Se queda la del panel derecho porque es donde están las notas: escribes y los resultados
-        // salen en esa misma columna. Esta barra lateral lista categorías, y un «Search» encima de
-        // categorías da a entender que busca categorías.
+        // The one in the right pane stays because that is where the notes are: you type and the results
+        // appear in that same column. This sidebar lists categories, and a "Search" above
+        // categories suggests it searches categories.
         .toolbar { sidebarToolbarContent }
         .refreshable {
             await viewModel.refresh()
@@ -172,7 +171,7 @@ struct NotesSplitView: View {
                 }
             }
         }
-        // Offline-first (F2): sync + conflict indicators on the iPad sidebar (home) toolbar.
+        // Offline-first: sync + conflict indicators on the iPad sidebar (home) toolbar.
         if viewModel.pendingSyncCount > 0 {
             ToolbarItem(placement: .topBarTrailing) {
                 Button {

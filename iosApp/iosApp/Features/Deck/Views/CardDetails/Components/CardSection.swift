@@ -9,8 +9,8 @@ struct CardSection<Content: View>: View {
         }
         .padding(18)
         .frame(maxWidth: .infinity, alignment: .leading)
-        // El `CardPanel` del lienzo: cristal y radio grande, la misma superficie que los grupos
-        // del resto de la app.
+        // The design's `CardPanel`: glass and a large radius, the same surface as the groups in the
+        // rest of the app.
         .mistCard(radius: MistScheme.cardRadius)
     }
 }

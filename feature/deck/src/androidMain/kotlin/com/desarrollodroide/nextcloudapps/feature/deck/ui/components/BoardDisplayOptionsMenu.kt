@@ -26,14 +26,14 @@ fun BoardDisplayOptionsMenu(
     onToggleArchivedCards: () -> Unit,
     onToggleCompactMode: () -> Unit,
     onToggleCardCoverImages: () -> Unit,
-    /** Null = sin la opción: mover columnas pide `manage` y sin él el servidor da 403. */
+    /** Null = no such option: moving columns needs `manage`, and without it the server returns 403. */
     onReorderStacks: (() -> Unit)? = null,
-    /** AND-754: recargar el tablero contra el servidor. Null = sin acción de refresco. */
+    /** Reload the board from the server. Null = no refresh action. */
     onRefresh: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     /**
-     * Sin el círculo relleno de fondo. Dentro de la barra de acciones del tablero los otros tres
-     * iconos van planos, y el ⋮ con su `FilledIconButton` cantaba como si fuese otra cosa.
+     * Without the filled background circle. Inside the board action bar the other three icons are
+     * flat, and the ⋮ with its `FilledIconButton` looked like something else.
      */
     plain: Boolean = false
 ) {
@@ -99,7 +99,7 @@ private fun ColumnScope.ViewMenuContent(
     onToggleArchivedCards: () -> Unit,
     onToggleCompactMode: () -> Unit,
     onToggleCardCoverImages: () -> Unit,
-    /** Null = sin la opción: mover columnas pide `manage` y sin él el servidor da 403. */
+    /** Null = no such option: moving columns needs `manage`, and without it the server returns 403. */
     onReorderStacks: (() -> Unit)? = null,
     onRefresh: (() -> Unit)? = null
 ) {
@@ -172,8 +172,8 @@ private fun ColumnScope.ViewMenuContent(
         )
     }
 
-    // AND-754: recargar contra el servidor. Aquí y no como pull-to-refresh porque el gesto
-    // vertical ya lo tienen las columnas del kanban y el drag & drop de tarjetas.
+    // Reload from the server. This is a menu item and not pull-to-refresh because the vertical
+    // gesture already belongs to the kanban columns and the card drag & drop.
     onRefresh?.let { refresh ->
         ViewMenuItem(
             text = "Refresh board",

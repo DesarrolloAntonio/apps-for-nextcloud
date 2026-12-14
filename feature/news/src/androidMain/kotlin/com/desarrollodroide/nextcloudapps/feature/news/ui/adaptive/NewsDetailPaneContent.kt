@@ -259,10 +259,9 @@ fun ArticleDetailPane(
 
                         // Open in browser
                         IconButton(
-                            // O5-P0-3: la URL del artículo es contenido remoto (viene del
-                            // feed RSS), así que pasa por la allowlist http/https de openUrl
-                            // en vez de por uriHandler.openUri, que la mandaría cruda a
-                            // startActivity.
+                            // The article URL is remote content (it comes from the RSS feed), so it goes through
+                            // openUrl's http/https allowlist instead of uriHandler.openUri, which would pass it raw
+                            // to startActivity.
                             onClick = { item.url?.let { openUrl(it) } },
                             enabled = item.url != null
                         ) {
@@ -291,7 +290,7 @@ fun ArticleDetailPane(
                 NewsDetailContent(
                     item = item,
                     feedTitle = feedTitle,
-                    onOpenInBrowser = { url -> openUrl(url) },  // O5-P0-3: idem, contenido remoto
+                    onOpenInBrowser = { url -> openUrl(url) },  // Same: remote content
                     contentPadding = if (backdropBlur.isSupported) {
                         PaddingValues(top = topInset, bottom = bottomInset)
                     } else {

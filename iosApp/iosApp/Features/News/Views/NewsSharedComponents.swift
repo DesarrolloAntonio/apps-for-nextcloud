@@ -33,11 +33,10 @@ struct NewsLoadingView: View {
 
 // MARK: - Sync Banner
 
-/// Aviso grande de «descargando artículos» encima de la lista de feeds. Los feeds llegan en un
-/// segundo y los artículos tardan bastante más; el «Syncing…» de 11 pt al lado de la etiqueta del
-/// grupo no se veía, y la lista parecía cargada y vacía. Sólo se enseña en la sincronización
-/// completa (`initialSyncProgress != nil`) o en la carga inicial; un refresco normal sigue con el
-/// indicador pequeño.
+/// Large "downloading articles" notice above the feed list. Feeds arrive in a second and articles
+/// take much longer; the 11 pt "Syncing…" next to the group label went unnoticed, and the list looked
+/// loaded and empty. It is only shown during the full sync (`initialSyncProgress != nil`) or the
+/// initial load; a normal refresh keeps the small indicator.
 struct NewsSyncBanner: View {
     let progress: Int?
 
@@ -131,11 +130,11 @@ struct NewsQuickFiltersSection<Content: View>: View {
         self.additionalContent = additionalContent
     }
 
-    /// «Quick access» del lienzo (`V4News`): **dos filas compactas** en un grupo de cristal.
+    /// "Quick access" of the design (`V4News`): **two compact rows** in a glass group.
     ///
-    /// Eran dos `AppHeroFilterCard` —tarjetas de degradado a todo lo ancho, azul y naranja— que el
-    /// lienzo usa en Bookmarks y Deck, pero NO en News: aquí se comían media barra lateral para
-    /// decir dos cifras. El mismo error que se corrigió en el sidebar de Notes.
+    /// Not two `AppHeroFilterCard`s (full-width gradient cards, blue and orange) like the design uses in
+    /// Bookmarks and Deck: in News they would take half the sidebar to show two numbers. The same applies
+    /// to the Notes sidebar.
     var body: some View {
         VStack(spacing: 0) {
             MistGroupLabel("Quick access")

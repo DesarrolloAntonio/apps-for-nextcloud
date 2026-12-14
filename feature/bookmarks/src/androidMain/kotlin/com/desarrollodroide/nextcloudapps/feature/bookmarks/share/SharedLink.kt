@@ -2,14 +2,14 @@ package com.desarrollodroide.nextcloudapps.feature.bookmarks.share
 
 import com.desarrollodroide.nextcloudapps.feature.ui.components.share.parseSharedText
 
-/** Lo que llega al compartir con «Save to Bookmarks»: la dirección y, si viene, su título. */
+/** What arrives when sharing to "Save to Bookmarks": the address and, if present, its title. */
 data class SharedLink(val url: String, val title: String?)
 
 /**
- * El enlace de un `ACTION_SEND` de texto (ver [parseSharedText]). El título sale del asunto o, si
- * no hay, de lo que acompaña a la URL en el texto.
+ * The link from a text `ACTION_SEND` (see [parseSharedText]). The title comes from the subject or,
+ * if there is none, from what accompanies the URL in the text.
  *
- * Devuelve `null` si en lo compartido no hay ninguna URL: no hay nada que guardar como marcador.
+ * Returns `null` if the shared content has no URL: there is nothing to save as a bookmark.
  */
 fun parseSharedLink(text: String?, subject: String?): SharedLink? {
     val shared = parseSharedText(text, subject) ?: return null

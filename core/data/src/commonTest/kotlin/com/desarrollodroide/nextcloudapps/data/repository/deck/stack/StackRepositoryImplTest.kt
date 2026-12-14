@@ -22,10 +22,10 @@ import kotlin.test.assertTrue
 import kotlin.test.assertNull
 
 /**
- * `DATA-23`: mover una card de un stack a otro **en el servidor** hacía que la app la borrase y la
- * volviese a crear, y por CASCADE se llevaba sus comentarios. La card reaparecía, así que lo único
- * que notaba el usuario es que sus comentarios se habían esfumado — y solo a veces, porque dependía
- * del orden en que se recorrieran los stacks.
+  * Moving a card from one stack to another **on the server** made the app delete it and create it
+  * again, and by CASCADE it took its comments with it. The card reappeared, so the only thing the
+  * user noticed was that their comments had vanished — and only sometimes, because it depended on
+  * the order in which the stacks were traversed.
  */
 class StackRepositoryImplTest {
 
@@ -72,25 +72,25 @@ class StackRepositoryImplTest {
         overdue = 0
     )
 
-    // ── COMMON-9: un tablero cuyas tarjetas nunca se descargaron no se enseña como vacío ──
+    // ── A board whose cards were never downloaded is not shown as empty ──
 
     @Test
-    fun `sin red un tablero nunca descargado da error aunque sus listas vengan de la lista de tableros`() = runTest {
-        // Autopass 2026-10-07, medido: las listas llegan con `GET /boards?details=true` (sin
-        // tarjetas). Abrir sin red un tablero que nunca se había abierto enseñaba sus listas
-        // VACÍAS («No cards yet») en vez de un error con «Retry»: el servidor tenía una tarjeta.
+    fun `offline a board never downloaded gives an error even if its lists come from the board list`() = runTest {
+        // The lists arrive with `GET /boards?details=true` (without cards). Opening offline a board that
+        // had never been opened showed its lists EMPTY ("No cards yet") instead of an error with "Retry":
+        // the server had a card.
         db.store.boards[1] = com.desarrollodroide.nextcloudapps.data.repository.deck.deckBoard(1)
         db.store.stacks[10] = com.desarrollodroide.nextcloudapps.data.repository.deck.deckStack(10, 1)
         api.getStacksError = RuntimeException("Unable to resolve host")
 
         val result = repository.getStacks(stackTestAccount, boardId = 1)
 
-        assertTrue(result.isFailure, "no hay nada descargado de este tablero: es un error, no un tablero vacío")
+        assertTrue(result.isFailure, "nothing has been downloaded for this board: it is an error, not an empty board")
     }
 
     @Test
-    fun `sin red un tablero ya descargado sigue saliendo de la cache`() = runTest {
-        // La pareja: con sus tarjetas en Room (se abrió alguna vez con red), sin red se enseña.
+    fun `offline a board already downloaded is still served from the cache`() = runTest {
+        // The pair: with its cards in Room (it was opened at some point with network), it is shown offline.
         db.store.boards[1] = com.desarrollodroide.nextcloudapps.data.repository.deck.deckBoard(1)
         db.store.stacks[10] = com.desarrollodroide.nextcloudapps.data.repository.deck.deckStack(10, 1)
         db.store.cards[100] = com.desarrollodroide.nextcloudapps.data.repository.deck.deckCard(100, stackId = 10)
@@ -98,18 +98,18 @@ class StackRepositoryImplTest {
 
         val result = repository.getStacks(stackTestAccount, boardId = 1)
 
-        assertTrue(result.isSuccess, "offline-first: lo descargado se enseña: ${result.exceptionOrNull()}")
+        assertTrue(result.isSuccess, "offline-first: what was downloaded is shown: ${result.exceptionOrNull()}")
     }
 
     @Test
-    fun `DATA-23 una card movida de stack en el servidor conserva sus comentarios`() = runTest {
+    fun `a card moved between stacks on the server keeps its comments`() = runTest {
         db.store.boards[1] = deckBoard(1)
-        db.store.stacks[10] = deckStack(10, boardId = 1, title = "Por hacer", order = 0)
+        db.store.stacks[10] = deckStack(10, boardId = 1, title = "To do", order = 0)
         db.store.stacks[11] = deckStack(11, boardId = 1, title = "Hecho", order = 1)
         db.store.cards[100] = deckCard(100, stackId = 10, title = "Comprar pan")
-        db.store.comments[1000] = deckComment(1000, cardId = 100, message = "En la panadería de abajo")
+        db.store.comments[1000] = deckComment(1000, cardId = 100, message = "At the bakery downstairs")
 
-        // El servidor la devuelve ya en el stack 11: alguien la movió desde la web.
+        // The server returns it now in stack 11: someone moved it from the web.
         val fromServer = listOf(
             stackDto(10, 1, emptyList()),
             stackDto(11, 1, listOf(cardDto(100, stackId = 11, title = "Comprar pan")))
@@ -117,36 +117,36 @@ class StackRepositoryImplTest {
 
         repository.mergeAndSaveStacksInTransaction(fromServer, boardId = 1)
 
-        assertNotNull(db.store.cards[100], "la card solo ha cambiado de sitio, no se ha borrado")
+        assertNotNull(db.store.cards[100], "the card has only moved, it was not deleted")
         assertNotNull(
             db.store.comments[1000],
-            "el comentario se perdía por CASCADE al borrar y recrear la card"
+            "the comment was lost by CASCADE when deleting and recreating the card"
         )
     }
 
     @Test
-    fun `una card borrada de verdad en el servidor si se limpia`() = runTest {
+    fun `a card really deleted on the server IS cleaned up`() = runTest {
         db.store.boards[1] = deckBoard(1)
         db.store.stacks[10] = deckStack(10, boardId = 1)
-        db.store.cards[100] = deckCard(100, stackId = 10, title = "Ya no existe")
+        db.store.cards[100] = deckCard(100, stackId = 10, title = "No longer exists")
         db.store.comments[1000] = deckComment(1000, cardId = 100)
 
         val fromServer = listOf(stackDto(10, 1, emptyList())).map { it.toDomain() }
 
         repository.mergeAndSaveStacksInTransaction(fromServer, boardId = 1)
 
-        assertNull(db.store.cards[100], "el servidor ya no la tiene en ningún stack")
+        assertNull(db.store.cards[100], "the server no longer has it in any stack")
         assertNull(db.store.comments[1000])
     }
 
     @Test
-    fun `una card creada sin conexion no la barre la sincronizacion`() = runTest {
+    fun `a card created offline is not swept by the sync`() = runTest {
         db.store.boards[1] = deckBoard(1)
         db.store.stacks[10] = deckStack(10, boardId = 1)
         db.store.cards[-2] = deckCard(
             -2,
             stackId = 10,
-            title = "Escrita en el metro",
+            title = "Written on the subway",
             syncStatus = SyncStatus.PENDING_CREATE
         )
 
@@ -154,10 +154,10 @@ class StackRepositoryImplTest {
 
         repository.mergeAndSaveStacksInTransaction(fromServer, boardId = 1)
 
-        assertNotNull(db.store.cards[-2], "todavía no ha llegado al servidor: no puede estar en su respuesta")
+        assertNotNull(db.store.cards[-2], "it has not reached the server yet: it cannot be in its response")
     }
 
-    // ── QA 2026-08-13: un 403 no es estar sin red ────────────────────────────
+    // ── A 403 is not being offline ────────────────────────────
 
     private val stackTestAccount = NextcloudAccount(
         id = "test-id",
@@ -171,53 +171,53 @@ class StackRepositoryImplTest {
     )
 
     @Test
-    fun `si el servidor rechaza por permisos la columna NO se encola`() = runTest {
-        // El caso real: cuenta con `edit` pero sin `manage` en un tablero compartido. Antes esto
-        // caía en el `catch` genérico, se guardaba como PENDING_CREATE y se quedaba «pendiente»
-        // para siempre reintentando contra un servidor que siempre iba a decir que no.
+    fun `if the server rejects the column for permissions it is NOT queued`() = runTest {
+        // The real case: an account with `edit` but not `manage` on a shared board. Before, this
+        // fell into the generic `catch`, was saved as PENDING_CREATE and stayed "pending" forever,
+        // retrying against a server that would always say no.
         api.createStackError = HttpException(403, "Forbidden")
 
         val result = repository.createStack(stackTestAccount, boardId = 1, title = "Nueva", order = 0)
 
-        assertTrue(result.isFailure, "un 403 tiene que llegar al usuario como fallo")
+        assertTrue(result.isFailure, "a 403 has to reach the user as a failure")
         assertTrue(
             db.store.stacks.values.none { it.syncStatus == SyncStatus.PENDING_CREATE },
-            "no puede quedarse encolada: ese reintento no va a funcionar nunca"
+            "it cannot stay queued: that retry will never work"
         )
     }
 
     @Test
-    fun `sin red la columna SI se encola`() = runTest {
-        // La pareja negativa. Sin esto, `createStack` podría fallar siempre y el test de arriba
-        // seguiría pasando — y habríamos roto el modo offline, que es lo que sí debe encolar.
+    fun `with no network the column IS queued`() = runTest {
+        // The negative pair. Without this, `createStack` could always fail and the test above would
+        // keep passing — and we would have broken offline mode, which is what should queue.
         api.createStackError = RuntimeException("Connection refused")
 
         val result = repository.createStack(stackTestAccount, boardId = 1, title = "Nueva", order = 0)
 
-        assertTrue(result.isSuccess, "sin red se sigue trabajando: es una app offline-first")
+        assertTrue(result.isSuccess, "work continues offline: this is an offline-first app")
         assertTrue(
             db.store.stacks.values.any { it.syncStatus == SyncStatus.PENDING_CREATE },
-            "tenía que quedarse pendiente para subirla luego"
+            "it had to stay pending to be uploaded later"
         )
     }
 
     @Test
-    fun `sin red dos columnas seguidas quedan en el orden en que se crearon`() = runTest {
-        // Medido 2026-10-08: las dos salían con `order = 999` (el valor por defecto del caso de
-        // uso) y el empate ponía la SEGUNDA delante. La columna recién creada aparecía antes que
-        // la anterior, y el E2E «Stack B should exist locally» la buscaba donde no estaba.
+    fun `offline two columns in a row stay in the order they were created`() = runTest {
+        // Both came out with `order = 999` (the use case default) and the tie put the SECOND one in front.
+        // The newly created column appeared before the previous one, and the E2E "Stack B should exist
+        // locally" looked for it where it was not.
         api.createStackError = RuntimeException("Connection refused")
 
         val a = repository.createStack(stackTestAccount, boardId = 1, title = "A", order = 999).getOrThrow()
         val b = repository.createStack(stackTestAccount, boardId = 1, title = "B", order = 999).getOrThrow()
 
-        val enPantalla = db.stackDao().getStacksByBoardId(1).map { it.title }
-        assertTrue(b.order > a.order, "B se creó después: va detrás (A=${a.order}, B=${b.order})")
-        assertTrue(enPantalla == listOf("A", "B"), "el orden de la pantalla es el de creación: $enPantalla")
+        val onScreen = db.stackDao().getStacksByBoardId(1).map { it.title }
+        assertTrue(b.order > a.order, "B was created later: it goes behind (A=${a.order}, B=${b.order})")
+        assertTrue(onScreen == listOf("A", "B"), "the screen order is the creation order: $onScreen")
     }
 
     @Test
-    fun `el orden local se escribe entero con la posicion de cada columna`() = runTest {
+    fun `the local order is written in full with the position of each column`() = runTest {
         api.createStackError = RuntimeException("Connection refused")
         val a = repository.createStack(stackTestAccount, boardId = 1, title = "A", order = 0).getOrThrow()
         val b = repository.createStack(stackTestAccount, boardId = 1, title = "B", order = 0).getOrThrow()
@@ -227,7 +227,7 @@ class StackRepositoryImplTest {
 
         assertTrue(
             db.stackDao().getStacksByBoardId(1).map { it.title } == listOf("C", "A", "B"),
-            "la pantalla tiene que ver ya el orden nuevo"
+            "the screen has to see the new order already"
         )
     }
 }

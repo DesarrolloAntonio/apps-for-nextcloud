@@ -22,7 +22,7 @@ data class BookmarkFolderEntity @OptIn(ExperimentalTime::class) constructor(
     val userId: String? = null,
     val accountId: String,
     val cachedAt: Long = Clock.System.now().toEpochMilliseconds(),
-    // Offline-first (F3). Defaults SYNCED so rows pulled from the server are clean.
+    // Offline-first. Defaults SYNCED so rows pulled from the server are clean.
     @ColumnInfo(defaultValue = "SYNCED")
     val syncStatus: BookmarksSyncStatus = BookmarksSyncStatus.SYNCED
 )

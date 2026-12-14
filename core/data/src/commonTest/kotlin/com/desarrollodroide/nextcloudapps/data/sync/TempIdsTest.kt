@@ -6,33 +6,32 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
- * DATA-13. El bug era de resolución: los ids salían de `epochSeconds`, así que dos entidades
- * creadas en el mismo segundo compartían id y el `onConflict = REPLACE` de Room hacía que la
- * segunda borrase a la primera.
+ * The bug was one of resolution: ids came from `epochSeconds`, so two entities created in the
+ * same second shared an id and Room's `onConflict = REPLACE` made the second one delete the first.
  */
 class TempIdsTest {
 
     @Test
-    fun `mil ids seguidos son todos distintos`() {
-        // Se generan en el mismo milisegundo, que es exactamente el caso que fallaba.
+    fun `a thousand consecutive ids are all distinct`() {
+        // They are generated in the same millisecond, which is exactly the case that failed.
         val ids = (1..1000).map { TempIds.next() }
-        assertEquals(1000, ids.toSet().size, "hay ids repetidos: dos entidades se pisarían en Room")
+        assertEquals(1000, ids.toSet().size, "there are repeated ids: two entities would overwrite each other in Room")
     }
 
     @Test
-    fun `siempre negativos y nunca -1`() {
+    fun `always negative and never -1`() {
         repeat(500) {
             val id = TempIds.next()
-            assertTrue(id < 0, "un id temporal tiene que ser negativo para distinguirlo del servidor")
-            // -1 significa «carpeta raíz» en Bookmarks; usarlo como id temporal sería un desastre.
-            assertTrue(id != -1, "-1 está reservado")
+            assertTrue(id < 0, "a temporary id has to be negative to tell it apart from the server's")
+            // -1 means "root folder" in Bookmarks; using it as a temporary id would be a disaster.
+            assertTrue(id != -1, "-1 is reserved")
         }
     }
 
     @Test
-    fun `isTemp distingue lo local de lo del servidor`() {
+    fun `isTemp tells local from server`() {
         assertTrue(TempIds.isTemp(TempIds.next()))
-        assertFalse(TempIds.isTemp(42), "un id del servidor no es temporal")
-        assertFalse(TempIds.isTemp(-1), "-1 es la carpeta raíz, no una entidad pendiente")
+        assertFalse(TempIds.isTemp(42), "a server id is not temporary")
+        assertFalse(TempIds.isTemp(-1), "-1 is the root folder, not a pending entity")
     }
 }

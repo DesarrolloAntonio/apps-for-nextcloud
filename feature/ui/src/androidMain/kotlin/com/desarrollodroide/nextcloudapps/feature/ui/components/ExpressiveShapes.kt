@@ -16,32 +16,31 @@ import kotlin.math.pow
 import kotlin.math.sin
 
 /**
- * Formas de Material 3 Expressive, generadas punto a punto.
+ * Material 3 Expressive shapes, generated point by point.
  *
- * **`MaterialShapes` SÍ existe** en el material3 que usamos (`MaterialShapes.Clover4Leaf`,
- * `Cookie9Sided`, `Sunny`, `Burst`, `Pentagon`, `Flower`, `Square`…, con `@OptIn`
- * `ExperimentalMaterial3ExpressiveApi`). Una versión anterior de este comentario decía lo
- * contrario «comprobado desempaquetando el AAR»: el AAR de `material3-android` es un stub de
- * 273 bytes —las clases reales viven en los artefactos KMP— así que aquella comprobación no
- * probaba nada. Se verificó de verdad compilando.
+ * **`MaterialShapes` DOES exist** in the material3 version we use (`MaterialShapes.Clover4Leaf`,
+ * `Cookie9Sided`, `Sunny`, `Burst`, `Pentagon`, `Flower`, `Square`…, with `@OptIn`
+ * `ExperimentalMaterial3ExpressiveApi`). Note that the `material3-android` AAR is a 273-byte
+ * stub — the real classes live in the KMP artifacts — so unpacking the AAR proves nothing; check
+ * by compiling.
  *
- * Aun así se generan aquí, y el motivo es la fidelidad: el lienzo define cada forma con unos
- * parámetros concretos (galleta de 9 lóbulos a 0.07 de amplitud, sol de 12 a 0.055…) que las
- * de la librería no reproducen. Emitiendo el mismo número de vértices en todas, morfear es un
- * `lerp` entre dos listas de puntos — que es el mismo truco que usa M3.
+ * They are still generated here, for fidelity: the design defines each shape with specific
+ * parameters (a 9-lobe cookie at 0.07 amplitude, a 12-lobe sun at 0.055…) that the library's
+ * shapes do not reproduce. Since every shape emits the same number of vertices, morphing is a
+ * `lerp` between two lists of points — the same trick M3 uses.
  *
- * Si algún día pesa más estar en la API oficial que clavar el diseño, el cambio es
- * `MaterialShapes` + `Morph` de `androidx.graphics.shapes`.
+ * If being on the official API ever matters more than nailing the design, the change is
+ * `MaterialShapes` + `Morph` from `androidx.graphics.shapes`.
  *
- * Las [STEPS] aristas rectas se notarían en una forma a pantalla completa; a los 80dp de
- * las baldosas de Home no se distinguen de una curva.
+ * The [STEPS] straight edges would be noticeable on a full-screen shape; at the 80dp of the Home
+ * tiles they cannot be told from a curve.
  */
 private const val STEPS = 72
 
 /**
- * Perfil lobulado: un radio base que oscila con un coseno. [lobes] es cuántos lóbulos,
- * [amp] cuánto sobresalen (fracción del radio) y [rot] gira la forma para que un lóbulo
- * caiga donde toca (p. ej. el pentágono con la punta arriba).
+ * Lobed profile: a base radius that oscillates with a cosine. [lobes] is how many lobes, [amp]
+ * how far they stick out (a fraction of the radius) and [rot] rotates the shape so a lobe lands
+ * where it should (e.g. the pentagon with its tip up).
  */
 private fun lobed(size: Float, lobes: Int, amp: Float, rot: Float = 0f): FloatArray {
     val c = size / 2f
@@ -58,8 +57,8 @@ private fun lobed(size: Float, lobes: Int, amp: Float, rot: Float = 0f): FloatAr
 }
 
 /**
- * Superelipse |x|^n + |y|^n = 1. Con [n] = 4 sale el squircle; bajándolo a ~1.35 se
- * convierte en un rombo de lados abombados, y subiéndolo a 6 en un rectángulo casi recto.
+ * Superellipse |x|^n + |y|^n = 1. With [n] = 4 it gives the squircle; lowering it to ~1.35 turns
+ * it into a diamond with bulging sides, and raising it to 6 into an almost straight rectangle.
  */
 private fun superellipse(size: Float, n: Float, rot: Float = 0f): FloatArray {
     val c = size / 2f
@@ -75,7 +74,7 @@ private fun superellipse(size: Float, n: Float, rot: Float = 0f): FloatArray {
     return out
 }
 
-/** Las formas del lienzo, con sus parámetros exactos. */
+/** The shapes of the design, with their exact parameters. */
 enum class ExpressiveShape {
     Circle,
     Clover,
@@ -102,15 +101,15 @@ enum class ExpressiveShape {
     }
 }
 
-/** La forma quieta, sin morfeo — azúcar sobre [MorphingShape] para no repetir `(x, x, 0f)`. */
+/** The still shape, with no morphing — sugar over [MorphingShape] to avoid repeating `(x, x, 0f)`. */
 fun ExpressiveShape.asShape(): Shape = MorphingShape(this, this, 0f)
 
 /**
- * [Shape] a medio camino entre [from] y [to]. Con [progress] a 0 dibuja la primera, a 1 la
- * segunda, y animando ese float se obtiene el morfeo de M3 Expressive.
+ * A [Shape] halfway between [from] and [to]. With [progress] at 0 it draws the first, at 1 the
+ * second, and animating that float gives the M3 Expressive morph.
  *
- * La forma se inscribe siempre en un cuadrado centrado (el lado menor), porque un lobulado
- * estirado deja de leerse como la forma que es.
+ * The shape is always inscribed in a centered square (the shorter side), because a stretched
+ * lobed shape stops reading as the shape it is.
  */
 @Immutable
 class MorphingShape(

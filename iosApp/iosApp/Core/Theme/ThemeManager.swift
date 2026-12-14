@@ -79,16 +79,15 @@ class ThemeManager: ObservableObject {
 
     /// Apply the current theme mode to the app window.
     ///
-    /// IOS-67 — antes cogía `connectedScenes.first` y `scene.windows.first`. Ninguna de las dos es
-    /// necesariamente la ventana que estás mirando: `connectedScenes` no tiene orden garantizado y
-    /// puede traer escenas en segundo plano o desconectadas, y `windows.first` puede ser un teclado
-    /// o una ventana auxiliar. En el iPhone colaba de casualidad —una escena, una ventana—, pero en
-    /// el iPad la app se quedaba en claro con el ajuste puesto en oscuro: el override se le estaba
-    /// poniendo a la ventana equivocada.
+    /// It used to take `connectedScenes.first` and `scene.windows.first`. Neither is necessarily
+    /// the window you are looking at: `connectedScenes` has no guaranteed order and can include
+    /// background or disconnected scenes, and `windows.first` can be a keyboard or an auxiliary
+    /// window. On iPhone it worked by chance (one scene, one window), but on iPad the app stayed
+    /// light with the setting on dark: the override was being applied to the wrong window.
     ///
-    /// Se aplica a TODAS las ventanas de las escenas en primer plano, no sólo a la principal: en el
-    /// iPad puede haber más de una ventana de la misma app y no tiene sentido que una salga en claro
-    /// y la otra en oscuro.
+    /// It is applied to ALL the windows of the foreground scenes, not only the main one: on iPad
+    /// there can be more than one window of the same app, and it makes no sense for one to be light
+    /// and the other dark.
     func applyTheme(animated: Bool = true) {
         let style = themeMode.userInterfaceStyle
         let windows = UIApplication.shared.connectedScenes

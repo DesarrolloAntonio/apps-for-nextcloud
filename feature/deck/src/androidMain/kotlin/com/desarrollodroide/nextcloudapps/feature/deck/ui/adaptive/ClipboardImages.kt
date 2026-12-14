@@ -19,12 +19,12 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-/** Un fichero listo para subir como adjunto. */
+/** A file ready to be uploaded as an attachment. */
 data class PickedFile(
     val fileName: String,
     val bytes: ByteArray
 ) {
-    // data class + ByteArray: equals/hashCode a mano o compara referencias.
+    // data class + ByteArray: equals/hashCode by hand, or it compares references.
     override fun equals(other: Any?): Boolean =
         this === other || (other is PickedFile && fileName == other.fileName && bytes.contentEquals(other.bytes))
 
@@ -32,12 +32,12 @@ data class PickedFile(
 }
 
 /**
- * ¿Hay una imagen en el portapapeles ahora mismo?
+ * Is there an image on the clipboard right now?
  *
- * Mira sólo la **descripción** del clip, que es barata; leer los bytes se deja para
- * cuando el usuario le dé al botón. Se recalcula al volver a primer plano porque
- * desde Android 10 `primaryClip` devuelve null si la app no tiene el foco: lo normal
- * es copiar en otra app y volver, y ahí es donde hay que preguntar otra vez.
+ * It looks only at the clip **description**, which is cheap; reading the bytes is left for when
+ * the user taps the button. It is recomputed on return to the foreground because since Android 10
+ * `primaryClip` returns null if the app does not have focus: the usual flow is to copy in another
+ * app and come back, and that is when it has to ask again.
  */
 @Composable
 fun rememberClipboardHasImage(): Boolean {
@@ -69,8 +69,8 @@ fun rememberClipboardHasImage(): Boolean {
 }
 
 /**
- * Lee la imagen del portapapeles. Devuelve null si no hay ninguna, si no se puede
- * abrir o si viene vacía — el llamante lo cuenta como «no se pudo pegar».
+ * Reads the image from the clipboard. Returns null if there is none, if it cannot be opened or
+ * if it is empty; the caller counts that as "could not paste".
  */
 fun readClipboardImage(context: Context): PickedFile? {
     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return null
@@ -91,7 +91,7 @@ fun readClipboardImage(context: Context): PickedFile? {
     return PickedFile(fileName = "Clipboard_$stamp.$extension", bytes = bytes)
 }
 
-/** Lee el fichero elegido en el selector del sistema, con su nombre real si lo trae. */
+/** Reads the file chosen in the system picker, with its real name if it has one. */
 fun readPickedFile(context: Context, uri: Uri): PickedFile? {
     val bytes = runCatching {
         context.contentResolver.openInputStream(uri)?.use { it.readBytes() }

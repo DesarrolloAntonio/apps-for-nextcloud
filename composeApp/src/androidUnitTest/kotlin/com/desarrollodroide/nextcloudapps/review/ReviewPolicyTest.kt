@@ -9,7 +9,7 @@ class ReviewPolicyTest {
 
     private val day0 = 20_000L
 
-    /** Abre la app los días indicados (relativos a [day0]) partiendo de cero. */
+    /** Opens the app on the given days (relative to [day0]) starting from zero. */
     private fun usedOn(vararg days: Int): ReviewState =
         days.fold(ReviewState()) { state, d -> ReviewPolicy.recordUse(state, day0 + d) }
 

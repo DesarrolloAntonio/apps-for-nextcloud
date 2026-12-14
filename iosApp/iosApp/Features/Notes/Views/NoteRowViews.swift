@@ -13,16 +13,16 @@ struct NoteListRow: View {
     let onEdit: () -> Void
     let onDelete: () -> Void
     let onChangeCategory: () -> Void
-    /// Aún no ha subido al servidor.
+    /// Not uploaded to the server yet.
     var isPending: Bool = false
-    /// F9 (QA 2026-11-13): en Android la fila decía «Conflict»; en iOS sólo había el aviso de arriba.
+    /// Android's row said "Conflict"; on iOS there was only the banner at the top.
     var hasConflict: Bool = false
 
-    /// El color de acento de Ajustes, como en Bookmarks.
+    /// The accent colour from Settings, as in Bookmarks.
     @EnvironmentObject private var themeManager: ThemeManager
 
-    /// La separa de la fila de arriba dentro del grupo. Va ARRIBA, como en `BookmarkListRow`, para
-    /// que la primera fila no deje una línea pegada al borde redondeado.
+    /// Separates it from the row above inside the group. It goes on TOP, as in `BookmarkListRow`, so
+    /// the first row doesn't leave a line stuck to the rounded edge.
     var showsTopSeparator: Bool = true
 
     @Environment(\.colorScheme) private var colorScheme
@@ -31,12 +31,12 @@ struct NoteListRow: View {
         let s = MistScheme.current(colorScheme)
         let tint = note.favorite ? Color.yellow : themeManager.accentColor
         return Button(action: onTap) {
-            // Misma anatomía que la fila de Bookmarks: lámina de 40 a la izquierda, título de 15
-            // seminegrita, línea de metadatos y el ⋯ con su diana de 44. Antes cada nota era una
-            // tarjeta suelta con aire alrededor; ahora van todas en UN grupo con hairlines.
+            // Same anatomy as the Bookmarks row: a 40 pt plate on the left, a 15 pt semibold title, a
+            // metadata line and the ⋯ with its 44 pt target. All notes live in ONE group with hairlines
+            // rather than each being a loose card with space around it.
             HStack(alignment: .top, spacing: 16) {
-                // `text.badge.star` para las favoritas: se distinguen de un vistazo aunque la
-                // estrella que se toca sea la de la derecha.
+                // `text.badge.star` for favourites: they stand out at a glance even though the star you tap
+                // is the one on the right.
                 Image(systemName: note.favorite ? "text.badge.star" : "note.text")
                     .font(.system(size: 17, weight: .semibold))
                     .foregroundStyle(tint)
@@ -91,7 +91,7 @@ struct NoteListRow: View {
             .padding(.leading, 18)
             .padding(.trailing, 4)
             .frame(maxWidth: .infinity, alignment: .leading)
-            // En el iPad es lo único que dice qué nota estás viendo en el otro panel.
+            // On iPad it is the only thing that says which note you are viewing in the other pane.
             .background { if isSelected { Rectangle().fill(accent.opacity(0.16)) } }
             .contentShape(Rectangle())
             .overlay(alignment: .top) {
@@ -139,7 +139,7 @@ struct NoteListRow: View {
         } label: {
             Image(systemName: "ellipsis")
                 .foregroundStyle(MistScheme.current(colorScheme).tertiary)
-                // Diana de 44, como en Bookmarks: con 20 había que acertar con la punta del dedo.
+                // 44 pt target, as in Bookmarks: with 20 you had to hit it with the tip of your finger.
                 .frame(width: 44, height: 44)
                 .contentShape(Rectangle())
         }
@@ -158,9 +158,9 @@ struct NoteGridCard: View {
     let onEdit: () -> Void
     let onDelete: () -> Void
     let onChangeCategory: () -> Void
-    /// Aún no ha subido al servidor.
+    /// Not uploaded to the server yet.
     var isPending: Bool = false
-    /// F9 (QA 2026-11-13): en Android la fila decía «Conflict»; en iOS sólo había el aviso de arriba.
+    /// Android's row said "Conflict"; on iOS there was only the banner at the top.
     var hasConflict: Bool = false
 
     var body: some View {
@@ -198,8 +198,8 @@ struct NoteGridCard: View {
                         MistChip("Pending", accent: .gold)
                     }
                     if !note.category.isEmpty {
-                        // Una sola línea: en la columna estrecha del iPhone «QA_IOS_Cat» partía en
-                        // dos con guion dentro de la cápsula.
+                        // A single line: in the narrow iPhone column "QA_IOS_Cat" broke in two with a hyphen inside the
+                        // capsule.
                         Text(note.category)
                             .font(.caption2)
                             .fontWeight(.medium)
@@ -222,8 +222,8 @@ struct NoteGridCard: View {
             }
             .padding(15)
             .frame(maxWidth: .infinity, minHeight: 160, alignment: .topLeading)
-            // La rejilla SÍ necesita tarjeta —si no, no se sabe dónde acaba cada nota—, y en Mist
-            // esa tarjeta es la de cristal.
+            // The grid DOES need a card (otherwise you can't tell where each note ends), and in Mist that
+            // card is the glass one.
             .background {
                 if isSelected {
                     RoundedRectangle(cornerRadius: 26, style: .continuous)
@@ -259,21 +259,21 @@ struct NoteGridCard: View {
 enum NoteContentUtils {
     /// Strips common markdown for a clean text preview.
     ///
-    /// Gemelo de `stripMarkdown` en `NoteCard.kt` (androidMain). Si tocas una, toca la otra: hay
-    /// tests del lado Android en `StripMarkdownTest`.
+    /// Twin of `stripMarkdown` in `NoteCard.kt` (androidMain). If you change one, change the other:
+    /// the Android side has tests in `StripMarkdownTest`.
     static func preview(of content: String) -> String {
         var s = content
         let patterns: [(String, String)] = [
-            // Vallas de bloque de código: fuera; el código se queda.
+            // Code block fences: removed; the code stays.
             ("(?m)^```.*$", ""),
             ("(?m)^#{1,6}\\s+", ""),
-            // Casillas de tarea ANTES que las viñetas, o queda un "[ ]" suelto.
+            // Task checkboxes BEFORE bullets, or a stray "[ ]" is left.
             ("(?m)^\\s*[-*+]\\s+\\[[ xX]\\]\\s*", ""),
             ("(?m)^\\s*[-*+]\\s+", ""),
             ("(?m)^\\s*\\d+\\.\\s+", ""),
             ("(?m)^\\s*>\\s?", ""),
-            // Tablas: la fila separadora no dice nada; en las demás las tuberías pasan a espacios.
-            // Sin esto el resumen salía "… | a | b | |---|---| | 1 | 2 | …".
+            // Tables: the separator row says nothing; in the other rows the pipes become spaces. Without
+            // this the summary read "… | a | b | |---|---| | 1 | 2 | …".
             ("(?m)^\\s*\\|?[\\s:|-]*-[\\s:|-]*\\|?\\s*$", ""),
             ("(?m)^\\s*\\|(.*)\\|\\s*$", "$1"),
             ("\\|", " "),
@@ -282,10 +282,9 @@ enum NoteContentUtils {
             ("\\*(.+?)\\*", "$1"),
             ("~~(.+?)~~", "$1"),
             ("`+([^`]*)`+", "$1"),
-            // El guion bajo sólo marca énfasis FUERA de una palabra. La regla vieja
-            // (`_{1,3}([^_]+)_{1,3}`) se comía los de dentro y `OFFLINE_EDIT_BACK` se pintaba
-            // `OFFLINEEDITBACK` (medido en device el 2026-09-02). CommonMark tampoco admite el
-            // énfasis intrapalabra con `_`.
+            // An underscore only marks emphasis OUTSIDE a word. The old rule (`_{1,3}([^_]+)_{1,3}`) ate the
+            // inner ones, and `OFFLINE_EDIT_BACK` was drawn as `OFFLINEEDITBACK`. CommonMark doesn't allow
+            // intraword emphasis with `_` either.
             ("(?<![\\p{L}\\p{N}_])__(.+?)__(?![\\p{L}\\p{N}_])", "$1"),
             ("(?<![\\p{L}\\p{N}_])_(.+?)_(?![\\p{L}\\p{N}_])", "$1")
         ]
@@ -313,10 +312,10 @@ enum NoteContentUtils {
 }
 
 
-// MARK: - Superficie de la nota
+// MARK: - Note surface
 
-/// Aplica el cristal de Mist **sólo cuando la nota no está seleccionada**: la lámina del acento
-/// tiene que ganarle al material, no mezclarse con él.
+/// Applies the Mist glass **only when the note is not selected**: the accent plate has to win over
+/// the material, not blend with it.
 private struct NoteCardSurface: ViewModifier {
     let isSelected: Bool
     let radius: CGFloat

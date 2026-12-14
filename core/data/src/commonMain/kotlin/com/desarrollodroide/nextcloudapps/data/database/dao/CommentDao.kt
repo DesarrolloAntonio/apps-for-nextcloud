@@ -41,12 +41,11 @@ interface CommentDao {
     suspend fun updateCommentMessage(commentId: Int, message: String, syncStatus: SyncStatus)
 
     /**
-     * DATA-19: re-apunta los comentarios de una card temporal a su id real.
+     * Re-points the comments of a temporary card to its real id.
      *
-     * `replacePendingCard` borraba la card vieja antes de insertar la nueva, y como los comentarios
-     * tienen `onDelete = CASCADE`, el borrado **se los llevaba por delante**: un comentario escrito
-     * sin conexión sobre una card creada sin conexión desaparecía justo al sincronizar, que es el
-     * momento en que el usuario da por hecho que ya está a salvo.
+     * `replacePendingCard` deleted the old card before inserting the new one, and since comments have
+     * `onDelete = CASCADE`, the delete **took them with it**: a comment written offline on a card
+     * created offline vanished right when syncing, which is the moment the user assumes it is safe.
      */
     @Query("UPDATE comments SET cardId = :newId WHERE cardId = :oldId")
     suspend fun reassignCardId(oldId: Int, newId: Int)

@@ -26,12 +26,12 @@ import com.desarrollodroide.nextcloudapps.feature.ui.components.share.shareShort
 import com.desarrollodroide.nextcloudapps.theme.AppTheme
 import org.koin.android.ext.android.get
 
-/** «Add to Deck» en la hoja de compartir. Ver ShareToBookmarksActivity. */
+/** "Add to Deck" in the share sheet. See ShareToBookmarksActivity. */
 class ShareToDeckActivity : ShareSheetActivity() {
 
     private val prefs by lazy { getSharedPreferences(SHARE_PREFS, Context.MODE_PRIVATE) }
 
-    /** Tablero y lista del atajo de Direct Share, si se ha entrado por uno. Manda sobre «la última». */
+    /** Board and stack of the Direct Share shortcut, if it was entered through one. Wins over "the last one". */
     private val fromShortcut by lazy {
         intent.shareShortcutDestination(ShareTarget.DECK)?.let(::parseDeckShortcutDestination)
     }
@@ -64,7 +64,7 @@ class ShareToDeckActivity : ShareSheetActivity() {
                 val state by viewModel.state.collectAsState()
                 LaunchedEffect(state) {
                     val ready = state as? ShareCardState.Ready
-                    // El tablero del atajo ya no está (archivado, sin permiso): fuera el atajo.
+                    // The shortcut's board is gone (archived, no permission): drop the shortcut.
                     val shortcut = fromShortcut
                     if (ready != null && shortcut != null && ready.boards.isNotEmpty() &&
                         ready.boards.none { it.id == shortcut.first }

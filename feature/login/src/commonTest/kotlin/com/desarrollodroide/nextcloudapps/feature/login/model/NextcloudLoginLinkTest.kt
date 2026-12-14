@@ -7,14 +7,14 @@ import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
 /**
- * Login por QR. Lo que importa aquí no es el camino feliz —ese es un `split`— sino que el parser
- * aguante las dos formas que Nextcloud produce de verdad y que no se trague basura.
+ * QR login. What matters here is not the happy path — that is a `split` — but that the parser
+ * handles the two forms Nextcloud really produces and does not swallow garbage.
  */
 class NextcloudLoginLinkTest {
 
     @Test
-    fun `lee el QR tal y como lo genera el servidor`() {
-        // Formato exacto de `AuthTokenSetupDialog.vue → qrUrl()`: user, password, server.
+    fun `reads the QR as the server generates it`() {
+        // Exact format of `AuthTokenSetupDialog.vue → qrUrl()`: user, password, server.
         val link = parseNextcloudLoginLink(
             "nc://login/user:antonio&password:abcde-12345-fghij&server:https://cloud.example.com"
         )
@@ -23,66 +23,66 @@ class NextcloudLoginLinkTest {
         assertEquals("antonio", valid.loginName)
         assertEquals("abcde-12345-fghij", valid.password)
         assertEquals("https://cloud.example.com", valid.serverUrl)
-        // La pareja del test de abajo: aquí la contraseña ya es de aplicación y se usa tal cual.
+        // The counterpart of the test below: here the password is already an app password and is used as is.
         assertFalse(valid.isOneTimeCode)
     }
 
     @Test
-    fun `lee el QR de inicio de sesion de un solo uso`() {
-        // El QR real de un Nextcloud 34.0.2 sale con `onetime-login`, no con `login`. Aceptar solo
-        // `nc://login/` lo mandaba a NotALoginLink: «ese código no es de Nextcloud» sobre un código
-        // que era perfecto.
+    fun `reads the one-time login QR`() {
+        // The real QR of a Nextcloud 34.0.2 comes with `onetime-login`, not `login`. Accepting only
+        // `nc://login/` sent it to NotALoginLink: "that code is not from Nextcloud" on a code that
+        // was perfectly fine.
         val link = parseNextcloudLoginLink(
             "nc://onetime-login/user:Marta&password:AAAAA-BBBBB-CCCCC-DDDDD-EEEEE" +
-                "&server:https://nube.example.ts.net:8086"
+                "&server:https://cloud.example.ts.net:8086"
         )
 
         val valid = assertIs<NextcloudLoginLink.Valid>(link)
         assertEquals("Marta", valid.loginName)
         assertEquals("AAAAA-BBBBB-CCCCC-DDDDD-EEEEE", valid.password)
-        assertEquals("https://nube.example.ts.net:8086", valid.serverUrl)
-        // Y lo importante: esa contraseña NO es de aplicación, hay que canjearla antes de usarla.
+        assertEquals("https://cloud.example.ts.net:8086", valid.serverUrl)
+        // And the important part: that password is NOT an app password, it must be exchanged before use.
         assertTrue(valid.isOneTimeCode)
     }
 
     @Test
-    fun `lee tambien el orden del Login Flow v1`() {
-        // El manual documenta el redirect al revés: server, user, password. Si parseáramos por
-        // posición en vez de por clave, esto saldría con los campos cruzados.
+    fun `also reads the Login Flow v1 order`() {
+        // The manual documents the redirect the other way round: server, user, password. If we
+        // parsed by position instead of by key, the fields would come out crossed.
         val link = parseNextcloudLoginLink(
-            "nc://login/server:https://nube.midominio.es/nextcloud&user:pepe&password:secreto"
+            "nc://login/server:https://cloud.mydomain.com/nextcloud&user:joe&password:secret"
         )
 
         val valid = assertIs<NextcloudLoginLink.Valid>(link)
-        assertEquals("pepe", valid.loginName)
-        assertEquals("secreto", valid.password)
-        assertEquals("https://nube.midominio.es/nextcloud", valid.serverUrl)
+        assertEquals("joe", valid.loginName)
+        assertEquals("secret", valid.password)
+        assertEquals("https://cloud.mydomain.com/nextcloud", valid.serverUrl)
     }
 
     @Test
-    fun `decodifica el urlencode de PHP con el mas como espacio`() {
+    fun `decodes PHP urlencode with plus as a space`() {
         val link = parseNextcloudLoginLink(
-            "nc://login/user:mi+usuario&password:con%20espacio%26y%26ampersands&server:https://a.b"
+            "nc://login/user:my+user&password:with%20space%26and%26ampersands&server:https://a.b"
         )
 
         val valid = assertIs<NextcloudLoginLink.Valid>(link)
-        assertEquals("mi usuario", valid.loginName)
-        // El `%26` NO puede haber partido el campo: se separa por `&` antes de decodificar.
-        assertEquals("con espacio&y&ampersands", valid.password)
+        assertEquals("my user", valid.loginName)
+        // The `%26` must NOT have split the field: it is split on `&` before decoding.
+        assertEquals("with space&and&ampersands", valid.password)
     }
 
     @Test
-    fun `un servidor sin protocolo se asume https`() {
+    fun `a server without a protocol is assumed to be https`() {
         val link = parseNextcloudLoginLink("nc://login/user:a&password:b&server:cloud.example.com")
 
         assertEquals("https://cloud.example.com", assertIs<NextcloudLoginLink.Valid>(link).serverUrl)
     }
 
     @Test
-    fun `lo que no es un enlace de Nextcloud se distingue de lo que viene roto`() {
-        // La UI dice cosas distintas en cada caso, así que no pueden colapsar al mismo resultado.
+    fun `what is not a Nextcloud link is told apart from what arrives broken`() {
+        // The UI says different things in each case, so they cannot collapse into the same result.
         assertIs<NextcloudLoginLink.NotALoginLink>(parseNextcloudLoginLink("https://google.com"))
-        assertIs<NextcloudLoginLink.NotALoginLink>(parseNextcloudLoginLink("WIFI:S:MiRed;T:WPA;P:1234;;"))
+        assertIs<NextcloudLoginLink.NotALoginLink>(parseNextcloudLoginLink("WIFI:S:MyNet;T:WPA;P:1234;;"))
         assertIs<NextcloudLoginLink.NotALoginLink>(parseNextcloudLoginLink(""))
 
         assertIs<NextcloudLoginLink.Malformed>(parseNextcloudLoginLink("nc://login/user:a&password:b"))
@@ -91,8 +91,8 @@ class NextcloudLoginLinkTest {
     }
 
     @Test
-    fun `un esquema que no sea http rebota`() {
-        // Un `server:` con javascript: o file: no tiene por qué llegar a la capa de red.
+    fun `a scheme other than http is rejected`() {
+        // A `server:` with javascript: or file: has no business reaching the network layer.
         assertIs<NextcloudLoginLink.Malformed>(
             parseNextcloudLoginLink("nc://login/user:a&password:b&server:javascript:alert(1)")
         )
@@ -102,43 +102,43 @@ class NextcloudLoginLinkTest {
     }
 
     @Test
-    fun `la contraseña no aparece en el toString`() {
-        // Basta con que alguien meta esto en un log para filtrar la cuenta entera: es el agujero
-        // que arreglamos en DATA-43 e IOS-20, y un `data class` lo reintroduciría solo.
+    fun `the password does not appear in toString`() {
+        // It is enough for someone to put this in a log to leak the whole account, and a
+        // `data class` would reintroduce that on its own.
         val link = parseNextcloudLoginLink(
-            "nc://login/user:antonio&password:NO-DEBE-SALIR&server:https://a.b"
+            "nc://login/user:antonio&password:MUST-NOT-LEAK&server:https://a.b"
         )
 
         val text = link.toString()
-        assertFalse(text.contains("NO-DEBE-SALIR"), "la contraseña se ha filtrado en el toString: $text")
-        assertTrue(text.contains("antonio"), "el usuario sí puede salir, ayuda a depurar")
+        assertFalse(text.contains("MUST-NOT-LEAK"), "the password leaked into toString: $text")
+        assertTrue(text.contains("antonio"), "the user may appear, it helps debugging")
     }
 
     @Test
-    fun `una IP con puerto no se confunde con un esquema`() {
-        // El caso de un NAS en la red de casa. Los dos puntos de `:8085` son un PUERTO, y si el
-        // parser los tomara por un esquema desconocido rechazaría el servidor del usuario.
+    fun `an IP with a port is not mistaken for a scheme`() {
+        // The case of a server on the home network. The colon in `:8085` marks a PORT, and if the
+        // parser took it for an unknown scheme it would reject the user's server.
         val link = parseNextcloudLoginLink("nc://login/user:a&password:b&server:192.168.1.50:8085")
 
         assertEquals("https://192.168.1.50:8085", assertIs<NextcloudLoginLink.Valid>(link).serverUrl)
     }
 
     @Test
-    fun `respeta http sin TLS en vez de forzar https`() {
-        // Mucha gente tiene su Nextcloud en casa sin certificado. Reescribirlo a https lo dejaría
-        // sin poder entrar; el aviso de inseguridad ya lo da `isInsecurePublicServer`.
+    fun `keeps http without TLS instead of forcing https`() {
+        // Many people run their Nextcloud at home without a certificate. Rewriting it to https
+        // would lock them out; the insecurity warning is already given by `isInsecurePublicServer`.
         val link = parseNextcloudLoginLink("nc://login/user:a&password:b&server:http://192.168.1.50:8085")
 
         assertEquals("http://192.168.1.50:8085", assertIs<NextcloudLoginLink.Valid>(link).serverUrl)
     }
 
     @Test
-    fun `un dominio con puerto y subruta se conserva entero`() {
+    fun `a domain with a port and a subpath is kept whole`() {
         val link = parseNextcloudLoginLink(
             "nc://login/user:a&password:b&server:https://cloud.example.com:8443/nextcloud/"
         )
 
-        // La barra final se quita para que la URL case con la que ya guarda la app.
+        // The trailing slash is removed so the URL matches the one the app already stores.
         assertEquals(
             "https://cloud.example.com:8443/nextcloud",
             assertIs<NextcloudLoginLink.Valid>(link).serverUrl
@@ -146,7 +146,7 @@ class NextcloudLoginLinkTest {
     }
 
     @Test
-    fun `tolera espacios alrededor y mayusculas en el esquema`() {
+    fun `tolerates surrounding spaces and uppercase in the scheme`() {
         val link = parseNextcloudLoginLink("  NC://LOGIN/user:a&password:b&server:https://a.b  ")
 
         assertIs<NextcloudLoginLink.Valid>(link)

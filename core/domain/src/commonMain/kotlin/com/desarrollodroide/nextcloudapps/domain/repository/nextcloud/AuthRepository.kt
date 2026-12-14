@@ -24,11 +24,11 @@ interface AuthRepository {
     val sessionRejected: StateFlow<Boolean>
 
     /**
-     * Canjea la contraseña de un solo uso de un QR `nc://onetime-login/` por una contraseña de
-     * aplicación permanente. Devuelve la contraseña nueva, o un fallo si el código ya se usó.
+     * Exchanges the one-time password of an `nc://onetime-login/` QR for a permanent app password.
+     * Returns the new password, or a failure if the code was already used.
      *
-     * Es un paso aparte a propósito: el token del QR **no** vale como credencial para el resto de
-     * la API, sólo para este canje.
+     * It is a separate step on purpose: the QR token is **not** valid as a credential for the rest of
+     * the API, only for this exchange.
      */
     suspend fun exchangeOneTimePassword(
         serverUrl: String,
@@ -81,12 +81,12 @@ interface AuthRepository {
     fun currentSessionInfo(): SessionInfo?
     
     /**
-     * DATA-44: devuelve `Result` porque **guardar la sesión puede fallar**.
+     * Returns `Result` because **saving the session can fail**.
      *
-     * Antes era `Unit` y el fallo se tragaba en un `catch` que sólo escribía en el log: si el
-     * Keychain o el almacén seguro no dejaban escribir, la app decía «bienvenido», te llevaba a la
-     * pantalla principal… y no había sesión ninguna. Todo lo siguiente fallaba sin explicación, y al
-     * reabrir la app te pedía entrar otra vez.
+     * It used to be `Unit` and the failure was swallowed in a `catch` that only wrote to the log: if
+     * the Keychain or the secure store would not allow writing, the app said "welcome", took you to
+     * the main screen... and there was no session at all. Everything after that failed without
+     * explanation, and on reopening the app it asked you to sign in again.
      */
     suspend fun saveSession(account: NextcloudAccount): Result<Unit>
     

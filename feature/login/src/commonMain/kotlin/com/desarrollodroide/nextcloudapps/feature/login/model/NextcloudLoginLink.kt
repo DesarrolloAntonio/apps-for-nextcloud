@@ -1,49 +1,49 @@
 package com.desarrollodroide.nextcloudapps.feature.login.model
 
 /**
- * Lectura de un enlace de login de Nextcloud: lo que hay dentro del **QR** de
- * *Ajustes → Seguridad → Crear contraseña de aplicación*, y también lo que llega por el deep link
- * `nc://login/…`.
+ * Reading of a Nextcloud login link: what is inside the **QR** of
+ * *Settings → Security → Create app password*, and also what arrives through the `nc://login/…`
+ * deep link.
  *
- * Formato (verificado en el fuente del servidor, `AuthTokenSetupDialog.vue → qrUrl()`, y contra un
- * QR real de un Nextcloud 34.0.2):
+ * Format (checked in the server source, `AuthTokenSetupDialog.vue → qrUrl()`, and against a real
+ * QR from Nextcloud 34.0.2):
  *
  * ```
- * nc://login/user:<loginName>&password:<appPassword>&server:<https://host/subruta>
- * nc://onetime-login/user:<loginName>&password:<appPassword>&server:<https://host/subruta>
+ * nc://login/user:<loginName>&password:<appPassword>&server:<https://host/subpath>
+ * nc://onetime-login/user:<loginName>&password:<appPassword>&server:<https://host/subpath>
  * ```
  *
- * Dos cosas que **no** se pueden dar por supuestas, y por eso este parser existe en vez de un
- * `split` a pelo:
+ * Two things that **cannot** be taken for granted, which is why this parser exists instead of a
+ * bare `split`:
  *
- * 1. **El orden no es fijo.** El QR emite `user → password → server`, pero el *Login Flow v1* del
- *    manual documenta el redirect como `server → user → password`. Se parsea **por clave**.
- * 2. **La codificación tampoco.** El generador del QR interpola en crudo; el redirect de v1 pasa por
- *    el `urlencode` de PHP, que codifica el espacio como `+` y no como `%20`. Se aceptan las dos.
+ * 1. **The order is not fixed.** The QR emits `user → password → server`, but the manual for
+ *    *Login Flow v1* documents the redirect as `server → user → password`. Parsing is **by key**.
+ * 2. **Neither is the encoding.** The QR generator interpolates raw; the v1 redirect goes through
+ *    PHP's `urlencode`, which encodes a space as `+` and not as `%20`. Both are accepted.
  *
- * Esto **no** es el Login Flow v2 que usa la app (POST a `/index.php/login/v2` + polling): aquí las
- * credenciales vienen por la cámara y se salta el navegador entero.
+ * This is **not** the Login Flow v2 the app uses (POST to `/index.php/login/v2` + polling): here
+ * the credentials come through the camera and the browser is skipped entirely.
  */
 sealed interface NextcloudLoginLink {
 
     /**
-     * Credenciales listas para abrir sesión.
+     * Credentials ready to sign in.
      *
-     * `toString` está sobrescrito **a propósito**: el `toString` que genera un `data class` incluiría
-     * la contraseña, y basta con que alguien meta este objeto en un log para filtrar la cuenta
-     * entera. Es el mismo agujero que arreglamos en `DATA-43` e `IOS-20`.
+     * `toString` is overridden **on purpose**: the `toString` a `data class` generates would
+     * include the password, and it is enough for someone to put this object in a log to leak the
+     * whole account.
      */
     class Valid(
         val serverUrl: String,
         val loginName: String,
         val password: String,
         /**
-         * `true` si viene de un `nc://onetime-login/`: entonces [password] es un token **de un solo
-         * uso** que hay que canjear en `GET /ocs/v2.php/core/getapppassword-onetime` por una
-         * contraseña de aplicación de verdad. No sirve para ninguna otra petición.
+         * `true` if it comes from an `nc://onetime-login/`: then [password] is a **one-time**
+         * token that must be exchanged at `GET /ocs/v2.php/core/getapppassword-onetime` for a real
+         * app password. It is good for no other request.
          *
-         * `false` si viene de un `nc://login/`: ahí [password] **ya es** la contraseña de
-         * aplicación y se usa tal cual.
+         * `false` if it comes from an `nc://login/`: there [password] **already is** the app
+         * password and is used as is.
          */
         val isOneTimeCode: Boolean
     ) : NextcloudLoginLink {
@@ -63,37 +63,36 @@ sealed interface NextcloudLoginLink {
     }
 
     /**
-     * Lo escaneado no es un enlace de login de Nextcloud (un QR de una wifi, una URL cualquiera…).
-     * Se distingue de [Malformed] porque la UI debe decir cosas distintas: aquí «ese QR no es de
-     * Nextcloud», allí «es de Nextcloud pero viene roto».
+     * What was scanned is not a Nextcloud login link (a wifi QR, any URL…). It is told apart from
+     * [Malformed] because the UI must say different things: here "that QR is not from Nextcloud",
+     * there "it is from Nextcloud but it is broken".
      */
     data object NotALoginLink : NextcloudLoginLink
 
-    /** Es un `nc://login/…` pero le falta algo o el servidor no es una URL usable. */
+    /** It is an `nc://login/…` but something is missing or the server is not a usable URL. */
     data class Malformed(val reason: String) : NextcloudLoginLink
 }
 
 /**
- * Los dos prefijos que emite Nextcloud, con el **mismo** contenido detrás:
+ * The two prefixes Nextcloud emits, with the **same** content behind them:
  *
- * - `nc://login/` — el del *Login Flow v1* y el de *Crear contraseña de aplicación*.
- * - `nc://onetime-login/` — el QR de *inicio de sesión de un solo uso*, que es el que sale hoy en
- *   **Ajustes → Seguridad** (visto en un servidor 34.0.2).
+ * - `nc://login/` — the one from *Login Flow v1* and from *Create app password*.
+ * - `nc://onetime-login/` — the *one-time login* QR, which is the one shown today under
+ *   **Settings → Security** (seen on a 34.0.2 server).
  *
- * Aceptar sólo el primero hacía que el QR real del usuario rebotara con «ese código no es de
- * Nextcloud», que es justo el mensaje que más despista: el código era perfecto.
+ * Accepting only the first made the user's real QR bounce with "that code is not from
+ * Nextcloud", which is the most confusing message possible: the code was perfectly fine.
  *
- * **Pero el contenido NO se usa igual**, y esa es la parte que costó una segunda vuelta: el
- * `password` de un `onetime-login` es un token de un solo uso que sólo vale para canjearlo en
- * `getapppassword-onetime`. Ver `Valid.isOneTimeCode`.
+ * **But the content is NOT used the same way**: the `password` of a `onetime-login` is a one-time
+ * token that is only good for exchanging at `getapppassword-onetime`. See `Valid.isOneTimeCode`.
  */
 private const val PREFIX_APP_PASSWORD = "nc://login/"
 private const val PREFIX_ONE_TIME = "nc://onetime-login/"
 private val PREFIXES = listOf(PREFIX_APP_PASSWORD, PREFIX_ONE_TIME)
 
 /**
- * Lee un QR o deep link de login. Nunca lanza: cualquier basura acaba en [NextcloudLoginLink.NotALoginLink]
- * o [NextcloudLoginLink.Malformed].
+ * Reads a login QR or deep link. It never throws: any garbage ends in
+ * [NextcloudLoginLink.NotALoginLink] or [NextcloudLoginLink.Malformed].
  */
 fun parseNextcloudLoginLink(raw: String): NextcloudLoginLink {
     val trimmed = raw.trim()
@@ -103,15 +102,15 @@ fun parseNextcloudLoginLink(raw: String): NextcloudLoginLink {
     val payload = trimmed.substring(prefix.length)
     if (payload.isBlank()) return NextcloudLoginLink.Malformed("empty payload")
 
-    // Ojo al orden: se parte por `&` ANTES de decodificar. Al revés, un `%26` dentro de una
-    // contraseña se convertiría en `&` y partiría el campo en dos.
+    // Mind the order: split on `&` BEFORE decoding. The other way round, a `%26` inside a
+    // password would become `&` and split the field in two.
     val fields = mutableMapOf<String, String>()
     for (segment in payload.split('&')) {
         val separator = segment.indexOf(':')
         if (separator <= 0) continue
         val key = segment.substring(0, separator).lowercase()
         val value = segment.substring(separator + 1)
-        // El primero gana: si viniera repetido, no dejamos que el segundo pise al primero.
+        // The first one wins: if a key is repeated, the second must not overwrite the first.
         if (key !in fields) fields[key] = urlDecode(value)
     }
 
@@ -135,9 +134,9 @@ fun parseNextcloudLoginLink(raw: String): NextcloudLoginLink {
 }
 
 /**
- * El QR siempre trae el protocolo (lo saca de `window.location`), pero el Login Flow v1 lo da por
- * opcional y asume `https`. Se acepta lo uno y lo otro, y se rechaza cualquier otro esquema: un
- * `server:` con `javascript:` o `file:` no tiene por qué llegar a la capa de red.
+ * The QR always carries the protocol (taken from `window.location`), but Login Flow v1 treats it
+ * as optional and assumes `https`. Both are accepted, and any other scheme is rejected: a
+ * `server:` with `javascript:` or `file:` has no business reaching the network layer.
  */
 private fun normalizeServer(value: String): String? {
     val candidate = when {
@@ -152,18 +151,18 @@ private fun normalizeServer(value: String): String? {
 }
 
 /**
- * ¿El valor empieza por un esquema que no sea http(s)?
+ * Does the value start with a scheme other than http(s)?
  *
- * No basta con «tiene dos puntos»: `192.168.1.50:8085` y `cloud.example.com:8080/nc` son servidores
- * perfectamente válidos sin protocolo, y ahí los dos puntos son el **puerto**. La diferencia es lo
- * que viene detrás: un puerto son dígitos y luego se acaba o empieza la ruta; `javascript:alert(1)`
- * o `file:///etc/passwd` no.
+ * "It has a colon" is not enough: `192.168.1.50:8085` and `cloud.example.com:8080/nc` are
+ * perfectly valid servers without a protocol, and there the colon marks the **port**. The
+ * difference is what follows: a port is digits and then the string ends or the path starts;
+ * `javascript:alert(1)` or `file:///etc/passwd` is not.
  */
 private fun hasForeignScheme(value: String): Boolean {
     val colon = value.indexOf(':')
     if (colon <= 0) return false
     val scheme = value.substring(0, colon)
-    if (!scheme[0].isLetter()) return false // empieza por dígito: es una IP con puerto
+    if (!scheme[0].isLetter()) return false // starts with a digit: it is an IP with a port
     if (!scheme.all { it.isLetterOrDigit() || it == '+' || it == '.' || it == '-' }) return false
     val rest = value.substring(colon + 1)
     val digits = rest.takeWhile { it.isDigit() }
@@ -171,7 +170,7 @@ private fun hasForeignScheme(value: String): Boolean {
     return !looksLikePort
 }
 
-/** Decodifica `%XX` y el `+` como espacio, que es lo que produce el `urlencode` de PHP. */
+/** Decodes `%XX` and `+` as a space, which is what PHP's `urlencode` produces. */
 private fun urlDecode(value: String): String {
     if (!value.contains('%') && !value.contains('+')) return value
     val out = StringBuilder(value.length)

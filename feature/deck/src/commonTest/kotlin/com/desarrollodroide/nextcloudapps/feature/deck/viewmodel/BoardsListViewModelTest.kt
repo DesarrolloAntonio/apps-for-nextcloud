@@ -369,12 +369,12 @@ class BoardsListViewModelTest {
         runWithSubscription(viewModel) {
             viewModel.selectBoard(7)
 
-            // La red aún no ha contestado (sin conexión tarda ~9 s en darse por fallida): lo de
-            // Room tiene que estar ya, etiquetas incluidas.
+            // The network has not answered yet (offline it takes ~9 s to fail): the Room data
+            // must already be there, labels included.
             assertEquals("Local", viewModel.uiState.value.selectedBoard?.title)
             assertEquals(1, viewModel.uiState.value.selectedBoard?.labels?.size)
 
-            // Y cuando contesta, se relee: lo refrescado sustituye a lo local.
+            // And when it answers, it is read again: the refreshed data replaces the local data.
             boardRepo.boardById = testBoard(id = 7, title = "Refreshed")
             network.complete(Unit)
             assertEquals("Refreshed", viewModel.uiState.value.selectedBoard?.title)
@@ -432,13 +432,13 @@ class BoardsListViewModelTest {
         }
     }
 
-    // MARK: - DATA-2: un sync que no drena nada no puede decir que fue bien
+    // MARK: - a sync that drains nothing cannot report success
 
     @Test
     fun `syncAll reports the operations that stayed queued`() = runTest {
-        // El drenaje captura la excepción de cada sub-operación y sigue, así que devuelve
-        // Result.success aunque no haya subido NADA (incidente real 2026-07-16: el NAS contestó
-        // 429 a las 12 operaciones y el diálogo se cerró sin un solo aviso).
+        // The drain catches the exception of each sub-operation and carries on, so it returns
+        // Result.success even if it uploaded NOTHING (e.g. the server answered 429 to all 12
+        // operations and the dialog closed without a single warning).
         val account = testAccount()
         authRepo.currentSession = account
         authRepo.setSessionState(account)
@@ -451,7 +451,7 @@ class BoardsListViewModelTest {
             val error = viewModel.uiState.value.error
             assertTrue(
                 error != null && error.contains("12"),
-                "un sync que dejó 12 operaciones sin subir se anunció como correcto: $error"
+                "a sync that left 12 operations unsent was reported as successful: $error"
             )
         }
     }

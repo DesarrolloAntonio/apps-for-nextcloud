@@ -21,55 +21,55 @@ class IOSSecureSettings : SecureSettings {
     private val keychainSettings = KeychainSettings(service = "com.desarrollodroide.nextcloudapps.credentials")
 
     init {
-        limpiaSiEsInstalacionNueva()
+        clearIfFreshInstall()
     }
 
     /**
-     * En iOS el llavero **sobrevive a borrar la app**: el contenedor de datos se va (las bases de
-     * Room incluidas) pero las credenciales siguen ahí, así que al reinstalar la app arrancaba ya
-     * logueada, con la sesión de quien la tuviera antes y sin bases de datos. En Android no pasa
-     * —`EncryptedSharedPreferences` vive dentro de los datos de la app— así que además las dos
-     * plataformas no se comportaban igual. Medido en el simulador el 2026-09-03.
+     * On iOS the keychain **survives deleting the app**: the data container goes (Room databases
+     * included) but the credentials stay, so after reinstalling the app started already logged in,
+     * with the session of whoever had it before and no databases. On Android this does not happen
+     * —`EncryptedSharedPreferences` lives inside the app data— so the two platforms also behaved
+     * differently.
      *
-     * `NSUserDefaults` sí se borra con la app, así que su ausencia es la señal de «instalación
-     * nueva»: se vacía el llavero **una sola vez** y se deja la marca.
+     * `NSUserDefaults` is deleted with the app, so its absence is the signal for "fresh install":
+     * the keychain is cleared **only once** and the mark is left.
      *
-     * La marca sola no basta: quien ya tiene la app instalada tampoco la tiene, y actualizar no
-     * puede desloguearle. Por eso se mira además si queda alguna base de Room en `Documents` — si
-     * la hay, esto es una actualización y sólo se pone la marca. Borrar la app se lleva las bases
-     * y el `NSUserDefaults` a la vez, así que las dos señales sólo faltan juntas en una
-     * instalación de cero.
+     * The mark alone is not enough: someone who already has the app installed does not have it
+     * either, and updating must not log them out. That is why it also checks whether any Room
+     * database is left in `Documents` — if so, this is an update and only the mark is set. Deleting
+     * the app removes the databases and `NSUserDefaults` together, so both signals are only missing
+     * together on a clean install.
      *
-     * La decisión en sí vive en [LimpiezaDeLlavero], en `commonMain`, porque aquí —`iosMain`— no
-     * hay tests. Esto de abajo es sólo leer las dos señales y actuar.
+     * The decision itself lives in [KeychainResetPolicy], in `commonMain`, because there are no tests
+     * here in `iosMain`. What is below only reads the two signals and acts.
      */
-    private fun limpiaSiEsInstalacionNueva() {
+    private fun clearIfFreshInstall() {
         val defaults = NSUserDefaults.standardUserDefaults
-        val hayMarca = defaults.boolForKey(CLAVE_YA_INSTALADA)
-        // Sin `return` temprano a propósito: quien decide es `hayQueVaciar` y nadie más, para que lo
-        // que se prueba sea lo que corre. Leer el directorio una vez por arranque no se nota.
-        if (LimpiezaDeLlavero.hayQueVaciar(hayMarca, quedanDatosDeUnaInstalacionAnterior())) {
+        val hasMark = defaults.boolForKey(INSTALLED_MARK_KEY)
+        // No early `return` on purpose: `shouldClear` is the only decider, so what is tested is what
+        // runs. Reading the directory once per launch is not noticeable.
+        if (KeychainResetPolicy.shouldClear(hasMark, previousInstallDataRemains())) {
             try {
                 keychainSettings.clear()
-                logger.i { "Instalación nueva: llavero vaciado" }
+                logger.i { "Fresh install: keychain cleared" }
             } catch (e: Exception) {
-                logger.e(e) { "No se pudo vaciar el llavero en una instalación nueva" }
+                logger.e(e) { "Could not clear the keychain on a fresh install" }
             }
         }
-        defaults.setBool(true, CLAVE_YA_INSTALADA)
+        defaults.setBool(true, INSTALLED_MARK_KEY)
     }
 
-    /** ¿Hay alguna base de Room en `Documents`? Entonces la app ya estaba instalada. */
-    private fun quedanDatosDeUnaInstalacionAnterior(): Boolean {
-        val documentos = NSSearchPathForDirectoriesInDomains(
+    /** Is there any Room database in `Documents`? Then the app was already installed. */
+    private fun previousInstallDataRemains(): Boolean {
+        val documents = NSSearchPathForDirectoriesInDomains(
             directory = NSDocumentDirectory,
             domainMask = NSUserDomainMask,
             expandTilde = true
         ).firstOrNull() as? String ?: return false
-        val contenido = NSFileManager.defaultManager
-            .contentsOfDirectoryAtPath(documentos, null)
+        val contents = NSFileManager.defaultManager
+            .contentsOfDirectoryAtPath(documents, null)
             .orEmpty()
-        return contenido.any { (it as? String)?.endsWith("_database.db") == true }
+        return contents.any { (it as? String)?.endsWith("_database.db") == true }
     }
 
     override fun putString(key: String, value: String) {
@@ -105,7 +105,7 @@ class IOSSecureSettings : SecureSettings {
     }
 
     private companion object {
-        const val CLAVE_YA_INSTALADA = "com.desarrollodroide.nextcloudapps.keychain.instalada"
+        const val INSTALLED_MARK_KEY = "com.desarrollodroide.nextcloudapps.keychain.instalada"
     }
 }
 

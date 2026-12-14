@@ -12,7 +12,7 @@ actual fun openUrl(url: String) {
         val context: Context by inject()
     }
 
-    // Only web URLs may leave the app (M24): bookmark/article URLs come from
+    // Only web URLs may leave the app: bookmark/article URLs come from
     // remote content, so javascript:/file:/intent: schemes must never reach
     // startActivity.
     val uri = url.toUri()
@@ -25,6 +25,6 @@ actual fun openUrl(url: String) {
     try {
         koinComponent.context.startActivity(intent)
     } catch (e: ActivityNotFoundException) {
-        // No browser installed (M23) — ignoring the tap beats crashing the app.
+        // No browser installed — ignoring the tap beats crashing the app.
     }
 }

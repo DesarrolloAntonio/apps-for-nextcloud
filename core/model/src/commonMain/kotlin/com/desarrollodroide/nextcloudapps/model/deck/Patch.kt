@@ -3,7 +3,7 @@ package com.desarrollodroide.nextcloudapps.model.deck
 /**
  * A three-state field for partial card updates.
  *
- * **Why this exists (`CARD-PUT-001`).** Deck's card `PUT` is a **full replace, not a patch**:
+ * **Why this exists.** Deck's card `PUT` is a **full replace, not a patch**:
  * `CardService::update` applies `title / stackId / type / order / duedate / startdate / color /
  * description` unconditionally, and does `if ($done !== null) setDone(..) else setDone(null)`.
  * Only `deletedAt` and `archived` are guarded. Because the client serialises with

@@ -17,12 +17,13 @@ import org.koin.core.component.inject
 import java.util.concurrent.TimeUnit
 
 /**
- * Sube lo que quedó sin red en cuanto vuelve la conexión, **aunque la app esté cerrada**.
+ * Uploads what was left without network as soon as the connection comes back, **even if the app
+ * is closed**.
  *
- * Toda la lógica está en [SyncAllPendingChangesUseCase], compartido con iOS: aquí sólo se decide
- * cuándo. Lo programa [PendingSyncScheduler] al guardar sin red desde la hoja de compartir y al
- * irse la app a segundo plano con algo pendiente; WorkManager lo lanza con la condición «hay red»
- * y sobrevive a cerrar la app y a reiniciar el móvil.
+ * All the logic is in [SyncAllPendingChangesUseCase], shared with iOS: here we only decide when.
+ * [PendingSyncScheduler] schedules it when saving without network from the share sheet and when
+ * the app goes to the background with something pending; WorkManager launches it with the
+ * "network available" condition and it survives closing the app and rebooting the phone.
  */
 class PendingSyncWorker(
     context: Context,
@@ -33,12 +34,12 @@ class PendingSyncWorker(
 
     override suspend fun doWork(): Result {
         val outcome = syncAllPendingChanges()
-        logger.d { "Subida en segundo plano: ${outcome.synced} cambios, fallaron ${outcome.failedModules}" }
+        logger.d { "Background upload: ${outcome.synced} changes, failed ${outcome.failedModules}" }
         return when {
             outcome.allSucceeded -> Result.success()
-            // Con red y aun así falla: el servidor no contesta o se ha caído la red a medias. Se
-            // reintenta con espera creciente, pero no para siempre: la próxima vez que la app pase
-            // a segundo plano con pendientes se vuelve a programar.
+            // With network and still failing: the server does not answer or the network dropped
+            // halfway. Retry with growing delay, but not forever: the next time the app goes to
+            // the background with pending changes it is scheduled again.
             runAttemptCount < MAX_ATTEMPTS -> Result.retry()
             else -> Result.success()
         }
@@ -50,7 +51,7 @@ class PendingSyncWorker(
     }
 }
 
-/** Programa [PendingSyncWorker]. Una sola tarea en cola a la vez: repetir no la duplica. */
+/** Schedules [PendingSyncWorker]. Only one task is queued at a time: repeating it does not duplicate it. */
 object PendingSyncScheduler {
 
     private const val WORK_NAME = "pending-sync"
@@ -59,14 +60,15 @@ object PendingSyncScheduler {
         val request = OneTimeWorkRequestBuilder<PendingSyncWorker>()
             .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
             .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
-            // Urgente: sin esto, al volver la red WorkManager la arrancaba dentro del proceso recién
-            // despertado, la tarea del sistema se daba por terminada y Android CONGELABA el proceso
-            // (caché, adj 905 ≥ 900) a mitad de la petición de Deck — medido en el Pixel 6a,
-            // 2026-09-29. Una tarea urgente mantiene el proceso activo mientras dura. Si se acaba la
-            // cuota de urgentes, corre como normal.
+            // Expedited: without this, when the network came back WorkManager started it inside the
+            // freshly woken process, the system task was considered finished and Android FROZE the
+            // process (cached, adj 905 ≥ 900) in the middle of the Deck request (measured on a
+            // real device). An expedited job keeps the process active while it runs. If the
+            // expedited quota runs out, it runs as a normal job.
             .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
             .build()
-        // KEEP: si ya hay una esperando a que vuelva la red, esa misma subirá también lo nuevo.
+        // KEEP: if one is already waiting for the network to come back, that same one will also
+        // upload the new changes.
         WorkManager.getInstance(context).enqueueUniqueWork(WORK_NAME, ExistingWorkPolicy.KEEP, request)
     }
 }

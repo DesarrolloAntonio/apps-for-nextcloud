@@ -22,17 +22,17 @@ class NextcloudNetworkSession {
     private val _rejected = MutableStateFlow(false)
 
     /**
-     * `true` cuando el servidor ha contestado **401 a una petición firmada con esta sesión**: la
-     * app-password se revocó o caducó y ningún «Reintentar» lo va a arreglar (QA17-01-11). Antes,
-     * cada módulo enseñaba «401 Unauthorized» con un botón que volvía a fallar y nada decía que
-     * había que volver a entrar. Vuelve a `false` al empezar o tirar una sesión.
+     * `true` when the server answered **401 to a request signed with this session**: the app
+     * password was revoked or expired and no "Retry" will fix it. Without this flag every module
+     * showed "401 Unauthorized" with a button that failed again, and nothing said the user had to
+     * sign in again. It goes back to `false` when a session starts or is dropped.
      */
     val rejected: StateFlow<Boolean> = _rejected.asStateFlow()
 
     /**
-     * Lo llama el cliente HTTP con cada 401. Sólo cuenta si la petición llevaba **la cabecera de
-     * esta sesión**: un 401 del login (usuario y contraseña que alguien está tecleando) no dice nada
-     * de la sesión guardada.
+     * Called by the HTTP client on every 401. It only counts if the request carried **this
+     * session's header**: a 401 from the login (a username and password someone is typing) says
+     * nothing about the stored session.
      */
     fun reportUnauthorized(authHeaderUsed: String?) {
         val current = authHeader

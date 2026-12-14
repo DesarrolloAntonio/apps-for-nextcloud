@@ -56,8 +56,7 @@ fun CardOptionsMenu(
     Box(modifier = modifier) {
         IconButton(
             onClick = { expanded = true },
-            // Fase 0 de Deck, empezada aquí porque es lo que hace falta para poder verificar
-            // `ABS-05c` sin seleccionar por texto inglés.
+            // Test tags, so UI tests do not have to select by English text.
             modifier = Modifier.size(28.dp).testTag("deck_card_menu")
         ) {
             Icon(
@@ -224,9 +223,9 @@ private fun CardMenuItem(
         accent = accent,
         isDestructive = isDestructive,
         onClick = onClick,
-        // Un identificador por entrada, derivado del texto: `deck_card_menu_card_details`,
-        // `deck_card_menu_mark_as_done`… Se genera aquí y no a mano en cada llamada para que no
-        // pueda faltar en una — que es como se cuelan las entradas sin cubrir.
+        // One identifier per entry, derived from the text: `deck_card_menu_card_details`,
+        // `deck_card_menu_mark_as_done`... It is generated here and not by hand at each call so it
+        // cannot be missing in one, which is how uncovered entries slip in.
         modifier = Modifier.testTag("deck_card_menu_" + text.lowercase().replace(Regex("[^a-z0-9]+"), "_").trim('_'))
     )
 }

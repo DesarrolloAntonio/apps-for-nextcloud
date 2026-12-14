@@ -24,7 +24,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- * [BookmarksSyncManager] drain behaviour (F3.1): CREATE always POSTs (the server upserts by url),
+ * [BookmarksSyncManager] drain behaviour: CREATE always POSTs (the server upserts by url),
  * UPDATE is a blind last-write-wins push, DELETE detaches from every parent folder, and the pull
  * never overwrites rows with unsynced local changes (anti-clobber).
  */
@@ -61,40 +61,40 @@ class BookmarksSyncManagerTest {
     }
 
     @Test
-    fun `un marcador creado sin red se sube aunque la web ya tenga esa URL`() = runTest {
-        // QA17-07b-06 (P0, medido en el device). Sin red se creó un marcador con título,
-        // descripción y carpeta; mientras, alguien añadió la misma URL desde la web. El drenaje
-        // «adoptaba» el del servidor en vez de POSTear: lo escrito aquí no se subía nunca y el
-        // siguiente refresco lo borraba del móvil. El servidor no duplica por URL —un POST sobre una
-        // URL que ya tiene la actualiza (medido)—, así que se POSTea siempre.
+    fun `a bookmark created offline is uploaded even if the web already has that URL`() = runTest {
+        // Offline a bookmark was created with title, description and folder; meanwhile, someone added the
+        // same URL from the web. The drain "adopted" the server's instead of POSTing: what was written
+        // here never uploaded and the next refresh deleted it from the phone. The server does not
+        // duplicate by URL —a POST on a URL it already has updates it (measured)—, so it always POSTs.
+        // (Seen on a device.)
         dao.stored.add(
             bookmarkEntity(
-                id = -100, accountId = accId, url = "https://x.com", title = "Mio",
+                id = -100, accountId = accId, url = "https://x.com", title = "Mine",
                 description = "mia", folders = "149", syncStatus = BookmarksSyncStatus.PENDING_CREATE
             )
         )
         fakeApi.bookmarkResponse = BookmarkResponseDTO(
             status = "success",
             data = listOf(bookmarkDTO(id = 50, url = "https://x.com", title = "Web")),
-            item = bookmarkDTO(id = 50, url = "https://x.com", title = "Mio")
+            item = bookmarkDTO(id = 50, url = "https://x.com", title = "Mine")
         )
 
         manager.pushPending(account)
 
-        assertEquals(1, fakeApi.createRequests.size, "lo creado aquí tiene que POSTearse, no adoptarse")
+        assertEquals(1, fakeApi.createRequests.size, "what was created here has to be POSTed, not adopted")
         val post = fakeApi.createRequests.single()
-        assertEquals("Mio", post.title, "lo creado aquí tiene que llegar al servidor")
+        assertEquals("Mine", post.title, "what was created here has to reach the server")
         assertEquals("mia", post.description)
         assertEquals(listOf(149), post.folders)
         assertNull(dao.getBookmarkById(-100, accId))
-        assertEquals("Mio", dao.getBookmarkById(50, accId)!!.title)
+        assertEquals("Mine", dao.getBookmarkById(50, accId)!!.title)
     }
 
     @Test
-    fun `un POST repetido cuya respuesta se perdio deja una sola fila`() = runTest {
-        // La pareja: lo que la adopción quería evitar era el duplicado. El servidor devuelve el mismo
-        // id (actualiza por URL) y aquí la fila temporal se reconcilia sobre la que trajo el pull:
-        // queda UNA.
+    fun `a repeated POST whose response was lost leaves a single row`() = runTest {
+        // The pair: what adoption wanted to avoid was the duplicate. The server returns the same id
+        // (updates by URL) and here the temporary row is reconciled onto the one the pull brought:
+        // there is ONE left.
         dao.stored.add(
             bookmarkEntity(id = -100, accountId = accId, url = "https://x.com", syncStatus = BookmarksSyncStatus.PENDING_CREATE)
         )
@@ -143,10 +143,10 @@ class BookmarksSyncManagerTest {
     }
 
     @Test
-    fun `drenar una edicion offline solo manda lo que el usuario cambio`() = runTest {
-        // QA17-07-02, medido el 2026-09-20: sin red se cambió el TÍTULO y, mientras, desde la web se
-        // escribió la DESCRIPCIÓN. Al drenar se mandaba la fila entera —incluida la descripción vacía
-        // de la copia local— y el PUT parcial de Bookmarks borraba lo de la web.
+    fun `draining an offline edit sends only what the user changed`() = runTest {
+        // Offline the TITLE was changed and, meanwhile, the DESCRIPTION was written from the web. On
+        // drain the whole row was sent —including the local copy's empty description— and the partial
+        // PUT of Bookmarks erased what was on the web.
         dao.stored.add(
             bookmarkEntity(
                 id = 5,
@@ -159,23 +159,23 @@ class BookmarksSyncManagerTest {
 
         manager.pushPending(account)
 
-        val enviado = fakeApi.updateRequests.single()
-        assertEquals("QA_One_off", enviado.title, "el título editado sin red sí tiene que subir")
-        assertNull(enviado.description, "lo que no se tocó no se manda: el servidor lo conserva")
+        val sent = fakeApi.updateRequests.single()
+        assertEquals("QA_One_off", sent.title, "the title edited offline does have to upload")
+        assertNull(sent.description, "what was not touched is not sent: the server keeps it")
     }
 
     @Test
-    fun `sin saber que campos se tocaron - se manda la fila entera`() = runTest {
-        // La pareja: lo encolado por una versión anterior no trae esa información y hay que subirlo.
+    fun `without knowing which fields were touched - the whole row is sent`() = runTest {
+        // The pair: what was queued by an earlier version carries no such information and has to be uploaded.
         dao.stored.add(
             bookmarkEntity(id = 6, accountId = accId, title = "Local", syncStatus = BookmarksSyncStatus.PENDING_UPDATE)
         )
 
         manager.pushPending(account)
 
-        val enviado = fakeApi.updateRequests.single()
-        assertEquals("Local", enviado.title)
-        assertNotNull(enviado.description)
+        val sent = fakeApi.updateRequests.single()
+        assertEquals("Local", sent.title)
+        assertNotNull(sent.description)
     }
 
     @Test
@@ -192,7 +192,7 @@ class BookmarksSyncManagerTest {
     }
 
     @Test
-    fun `un borrado que el servidor rechaza sale de la cola y el marcador vuelve`() = runTest {
+    fun `a delete the server rejects leaves the queue and the bookmark comes back`() = runTest {
         dao.stored.add(
             bookmarkEntity(id = 790, accountId = accId, folders = "167", syncStatus = BookmarksSyncStatus.PENDING_DELETE)
         )
@@ -201,7 +201,7 @@ class BookmarksSyncManagerTest {
         manager.pushPending(account)
 
         assertEquals(BookmarksSyncStatus.SYNCED, dao.getBookmarkById(790, accId)?.syncStatus)
-        assertTrue(manager.lastPushErrors.isNotEmpty(), "el rechazo tiene que llegar al usuario")
+        assertTrue(manager.lastPushErrors.isNotEmpty(), "the rejection has to reach the user")
     }
 
     @Test
@@ -225,11 +225,10 @@ class BookmarksSyncManagerTest {
     }
 
     @Test
-    fun `el pull nunca pide mas de 500 marcadores y encadena paginas`() = runTest {
-        // QA-A3-01. Esto pedía `limit = 1000` de un tirón y el servidor contesta **HTTP 500 con
-        // cualquier limit por encima de 500** (medido contra el NAS el 2026-09-11/12: 500 → 200,
-        // 501 → 500), así que el pull de Bookmarks fallaba SIEMPRE y la deduplicación al crear se
-        // quedaba sin lista —en silencio, porque su catch devuelve vacío—.
+    fun `the pull never asks for more than 500 bookmarks and chains pages`() = runTest {
+        // This asked for `limit = 1000` in one go and the server answers **HTTP 500 with any limit above
+        // 500** (measured: 500 → 200, 501 → 500), so the Bookmarks pull ALWAYS failed and the
+        // deduplication on create was left without a list —silently, because its catch returns empty—.
         fakeApi.bookmarkPages = listOf(
             BookmarkResponseDTO(status = "success", data = (1..500).map { bookmarkDTO(id = it) }),
             BookmarkResponseDTO(status = "success", data = (501..503).map { bookmarkDTO(id = it) })
@@ -240,16 +239,16 @@ class BookmarksSyncManagerTest {
         assertTrue(result.isSuccess)
         assertTrue(
             fakeApi.getBookmarksCalls.all { (_, limit) -> limit <= 500 },
-            "con limit > 500 el servidor devuelve 500: ${fakeApi.getBookmarksCalls}"
+            "with limit > 500 the server returns 500: ${fakeApi.getBookmarksCalls}"
         )
-        assertEquals(listOf(0, 1), fakeApi.getBookmarksCalls.map { it.first }, "la página llena pide la siguiente")
-        assertEquals(503, dao.stored.count { it.accountId == accId }, "no se pierde ningún marcador")
+        assertEquals(listOf(0, 1), fakeApi.getBookmarksCalls.map { it.first }, "a full page asks for the next one")
+        assertEquals(503, dao.stored.count { it.accountId == accId }, "no bookmark is lost")
     }
 
     @Test
-    fun `una pagina corta cierra el pull - no se pide una de mas`() = runTest {
-        // La pareja negativa: sin esto, «pagina» pasaría igual con un código que pidiera páginas
-        // eternamente (o que se quedara en la primera y perdiera marcadores).
+    fun `a short page ends the pull - no extra one is requested`() = runTest {
+        // The negative pair: without this, "paginates" would pass just the same with code that asked for
+        // pages forever (or that stayed on the first and lost bookmarks).
         fakeApi.bookmarkPages = listOf(
             BookmarkResponseDTO(status = "success", data = listOf(bookmarkDTO(id = 1), bookmarkDTO(id = 2)))
         )
@@ -268,13 +267,13 @@ class BookmarksSyncManagerTest {
         assertEquals(2, manager.observePendingSyncCount(account).first())
     }
 
-    // ==================== folders (F3.2) ====================
+    // ==================== folders ====================
 
     @Test
-    fun `una carpeta cuyo POST esta saliendo desde el repositorio no se vuelve a crear`() = runTest {
-        // F1 (QA 2026-11-13): crear una carpeta con red la duplicaba en el servidor, 2 de 2 veces.
-        // El repositorio inserta la fila temporal y hace su POST; el drenaje que corría en ese hueco
-        // la tomaba por pendiente y la subía otra vez.
+    fun `a folder whose POST is going out from the repository is not created again`() = runTest {
+        // Creating a folder online duplicated it on the server, 2 out of 2 times. The repository inserts
+        // the temporary row and does its POST; the drain that ran in that gap took it for pending and
+        // uploaded it again.
         folderDao.stored.add(
             folderEntity(id = -100, accountId = accId, title = "QA_F1", syncStatus = BookmarksSyncStatus.PENDING_CREATE)
         )
@@ -282,13 +281,16 @@ class BookmarksSyncManagerTest {
 
         InFlightCreates.track(InFlightCreates.BOOKMARK_FOLDERS, -100) { manager.pushPending(account) }
 
-        assertTrue("createFolder" !in fakeApi.calledMethods, "el drenaje no puede crear la que ya está saliendo")
+        assertTrue(
+            "createFolder" !in fakeApi.calledMethods,
+            "the drain cannot create the one that is already going out"
+        )
         assertEquals(BookmarksSyncStatus.PENDING_CREATE, folderDao.getFolderById(-100, accId)?.syncStatus)
     }
 
     @Test
-    fun `sin POST en marcha - la carpeta pendiente se crea como siempre`() = runTest {
-        // La pareja negativa: sin ella, la anterior pasaría con un drenaje que no subiese carpetas.
+    fun `with no POST in flight - the pending folder is created as usual`() = runTest {
+        // The negative pair: without it, the previous one would pass with a drain that uploaded no folders.
         folderDao.stored.add(
             folderEntity(id = -100, accountId = accId, title = "QA_F1", syncStatus = BookmarksSyncStatus.PENDING_CREATE)
         )
@@ -352,7 +354,7 @@ class BookmarksSyncManagerTest {
         assertEquals(2, manager.observePendingSyncCount(account).first())
     }
 
-    // ==================== tags (F3.3) ====================
+    // ==================== tags ====================
 
     @Test
     fun push_tagRename_pushesRenameAndMarksSynced() = runTest {

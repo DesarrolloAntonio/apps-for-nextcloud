@@ -58,11 +58,11 @@ fun LoginWebViewSheet(
             )
         )
 
-        // QA-A1-12: la barra de progreso no se quitaba nunca y `onError` estaba vacío, así que sin
-        // red la página se quedaba como estaba y tocar «Log in» no hacía NADA, sin decir por qué.
-        var cargando by remember { mutableStateOf(true) }
-        var errorCarga by remember { mutableStateOf<String?>(null) }
-        var reintento by remember { mutableIntStateOf(0) }
+        // The progress bar must go away and `onError` must do something, otherwise without a
+        // network the page stays as it was and tapping "Log in" does NOTHING, without saying why.
+        var isLoading by remember { mutableStateOf(true) }
+        var loadError by remember { mutableStateOf<String?>(null) }
+        var retryCount by remember { mutableIntStateOf(0) }
 
         Box(
             modifier = Modifier
@@ -72,16 +72,16 @@ fun LoginWebViewSheet(
             LoginWebView(
                 url = url,
                 modifier = Modifier.fillMaxSize(),
-                onPageStarted = { cargando = true; errorCarga = null },
-                onPageFinished = { cargando = false },
+                onPageStarted = { isLoading = true; loadError = null },
+                onPageFinished = { isLoading = false },
                 onError = { error ->
-                    cargando = false
-                    errorCarga = error
+                    isLoading = false
+                    loadError = error
                 },
-                reloadSignal = reintento
+                reloadSignal = retryCount
             )
 
-            if (cargando) {
+            if (isLoading) {
                 LinearProgressIndicator(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -90,7 +90,7 @@ fun LoginWebViewSheet(
                 )
             }
 
-            errorCarga?.let { mensaje ->
+            loadError?.let { errorText ->
                 Surface(
                     modifier = Modifier
                         .align(Alignment.TopCenter)
@@ -109,15 +109,15 @@ fun LoginWebViewSheet(
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onErrorContainer,
                             )
-                            // El código crudo del WebView ayuda a diagnosticar (certificado,
-                            // DNS…), pero en pequeño: el mensaje de arriba es el que se lee.
+                            // The raw WebView code helps diagnose (certificate, DNS…), but in
+                            // small print: the message above is the one meant to be read.
                             Text(
-                                text = mensaje,
+                                text = errorText,
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.7f),
                             )
                         }
-                        TextButton(onClick = { errorCarga = null; cargando = true; reintento++ }) {
+                        TextButton(onClick = { loadError = null; isLoading = true; retryCount++ }) {
                             Text("Try again")
                         }
                     }

@@ -46,19 +46,19 @@ interface NoteDao {
     suspend fun deleteAll()
 
     /**
-     * Ids de las notas SINCRONIZADAS de una cuenta: las únicas que se pueden podar.
+     * Ids of the SYNCED notes of an account: the only ones that can be pruned.
      *
-     * DATA-8. Las que tienen una mutación local pendiente (o un conflicto sin resolver) nunca son
-     * candidatas: podarlas destruiría trabajo del usuario que aún no ha llegado al servidor.
+     * Those with a pending local mutation (or an unresolved conflict) are never candidates: pruning
+     * them would destroy user work that has not reached the server yet.
      */
     @Query("SELECT id FROM notes WHERE accountId = :accountId AND syncStatus = 'SYNCED'")
     suspend fun getSyncedNoteIds(accountId: String): List<Int>
 
-    /** Borra las notas indicadas de una cuenta (poda de lo que ya no existe en el servidor). */
+    /** Deletes the given notes of an account (pruning what no longer exists on the server). */
     @Query("DELETE FROM notes WHERE accountId = :accountId AND id IN (:ids)")
     suspend fun deleteNotesByIds(accountId: String, ids: List<Int>)
 
-    // ── Offline-first sync (F2) ──
+    // ── Offline-first sync ──
 
     /** All notes with a pending mutation queued for the sync drain (excludes CONFLICT). */
     @Query(
@@ -91,7 +91,7 @@ interface NoteDao {
 
     /**
      * Reconcile a note created offline: drop the temporary-id row and insert the real one.
-     * A plain upsert can't do this — the PK differs, so the temp row would linger (gotcha Notes).
+     * A plain upsert can't do this — the PK differs, so the temp row would linger.
      */
     @Transaction
     suspend fun replacePendingNote(tempId: Int, accountId: String, newNote: NoteEntity) {
@@ -121,15 +121,15 @@ interface NoteDao {
     )
 
     /**
-     * QA17-07b-01: tras reenviar lo nuestro encima del etag de otro, la fila se queda con lo que
-     * devuelve el servidor —que ya lleva lo suyo y lo nuestro—, salvo que haya otra edición detrás
-     * (la misma guarda que [markNoteAsSynced]: esa se sube en la siguiente pasada).
+     * After resending ours on top of someone else's etag, the row keeps what the server returns —
+     * which already carries theirs and ours — unless another edit is behind it (same guard as
+     * [markNoteAsSynced]: that one is uploaded on the next pass).
      */
     @Transaction
-    suspend fun adoptarTrasReenviar(accountId: String, servidor: NoteEntity, pushedLocalModified: Long) {
-        val fila = getNoteById(servidor.id, accountId) ?: return
-        if (fila.localModified > pushedLocalModified) return
-        upsertNote(servidor.copy(readonly = fila.readonly || servidor.readonly))
+    suspend fun adoptAfterResend(accountId: String, server: NoteEntity, pushedLocalModified: Long) {
+        val row = getNoteById(server.id, accountId) ?: return
+        if (row.localModified > pushedLocalModified) return
+        upsertNote(server.copy(readonly = row.readonly || server.readonly))
     }
 
     /** Park a note in CONFLICT, stashing the server's version for the user to resolve. */
@@ -141,9 +141,9 @@ interface NoteDao {
     suspend fun markNoteConflict(noteId: Int, accountId: String, remoteContent: String?, remoteEtag: String?)
 
     /**
-     * La nota resulta ser de **sólo lectura** (compartida sin permiso de escritura): se deja con el
-     * contenido del servidor y `SYNCED`, para que no se reintente para siempre, y con la marca
-     * puesta para que la UI no vuelva a ofrecer editarla (QA-A2-04).
+     * The note turns out to be **read-only** (shared without write permission): it is left with the
+     * server content and `SYNCED`, so it is not retried forever, and with the flag set so the UI does
+     * not offer to edit it again.
      */
     @Query(
         "UPDATE notes SET readonly = 1, content = :remoteContent, etag = :remoteEtag, " +

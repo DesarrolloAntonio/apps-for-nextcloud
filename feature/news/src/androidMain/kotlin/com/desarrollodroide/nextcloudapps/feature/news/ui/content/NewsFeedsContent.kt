@@ -42,7 +42,7 @@ import com.desarrollodroide.nextcloudapps.common.utils.compactCount
 @Composable
 fun NewsFeedsContent(
     folders: List<NewsFolder>,
-    /** F27: sincronizando; una carpeta sin feeds aún puede estar a medio llegar. */
+    /** Syncing: a folder without feeds may still be half-arrived. */
     isSyncing: Boolean = false,
     feeds: List<NewsFeed>,
     selectedFeed: NewsFeed?,
@@ -53,8 +53,8 @@ fun NewsFeedsContent(
     isLoading: Boolean,
     isRefreshing: Boolean,
     /**
-     * IOS-70: hace falta para no confundir «no he podido cargar» con «no tienes feeds».
-     * Sin esto la lista vacía se pintaba igual en los dos casos.
+     * Needed so «could not load» is not confused with «you have no feeds».
+     * Without it the empty list was drawn the same in both cases.
      */
     error: String? = null,
     expandedFolders: Set<Long>,
@@ -70,7 +70,7 @@ fun NewsFeedsContent(
     onStarredClick: () -> Unit,
     onRefresh: () -> Unit,
     onToggleFolderExpand: (Long) -> Unit,
-    /** Qué hace el toque en una fila de carpeta (QA-A4-07). */
+    /** What a tap on a folder row does. */
     folderTapBehavior: FolderTapBehavior = FolderTapBehavior.ENTIRE_ROW,
     onFolderRename: ((NewsFolder) -> Unit)? = null,
     onFolderDelete: ((NewsFolder) -> Unit)? = null,
@@ -93,8 +93,8 @@ fun NewsFeedsContent(
 
     // Pull gesture always works; on tablet the spinning indicator is suppressed
     // (only the articles pane shows it) to avoid double indicators.
-    // El spinner sólo acompaña al gesto. Un Retry (o la sync de entrada) también pone
-    // `isRefreshing`, pero ahí ya se ve «Syncing feeds…» y salían dos indicadores.
+    // The spinner only accompanies the gesture. A Retry (or the initial sync) also sets
+    // `isRefreshing`, but «Syncing feeds…» is already visible there and two indicators showed up.
     var pulled by remember { mutableStateOf(false) }
     LaunchedEffect(isRefreshing) { if (!isRefreshing) pulled = false }
     val showSpinner = isRefreshing && pulled && showRefreshIndicator
@@ -243,17 +243,17 @@ private fun NewsFeedsInnerContent(
         // separation between sections.
         verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
-            // QA 2026-08-11: un refresco que FALLA teniendo caché no decía nada de nada.
+            // A refresh that FAILS while a cache exists used to say nothing at all.
             //
-            // El aviso de abajo (IOS-70) sólo se pinta con `feeds.isEmpty()`, o sea la primera
-            // sincronización. Con feeds ya cacheados —el caso normal— `refresh()` ponía
-            // `error = "Failed to sync: …"` y **ninguna pantalla lo leía**: tirabas de la lista,
-            // el pull fallaba con `ConnectException` y no aparecía ni un mensaje. Comprobado en el
-            // emulador con la wifi apagada: en el log salía «Pull failed», en pantalla nada.
+            // The notice below only draws with `feeds.isEmpty()`, i.e. the first sync. With feeds
+            // already cached (the normal case) `refresh()` set `error = "Failed to sync: …"` and
+            // **no screen read it**: you pulled the list, the pull failed with `ConnectException` and
+            // no message appeared. Checked on the emulator with wifi off: the log said «Pull failed»,
+            // the screen nothing.
             //
-            // Esto es la otra mitad: una banda discreta arriba, sin tapar el contenido cacheado,
-            // que es lo que el usuario sí quiere seguir viendo. `refresh()` limpia el error al
-            // empezar el siguiente intento, así que desaparece sola.
+            // This is the other half: a discreet banner on top, not covering the cached content, which
+            // is what the user still wants to see. `refresh()` clears the error when the next attempt
+            // starts, so it goes away by itself.
             if (error != null && feeds.isNotEmpty()) {
                 item {
                     Surface(
@@ -275,11 +275,10 @@ private fun NewsFeedsInnerContent(
                             )
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                // QA-A13-01: todos los errores se pintaban con esta misma frase,
-                                // así que un «Failed to create feed: …» —que dice exactamente qué
-                                // ha pasado— se anunciaba como si fuera un problema de red. Sólo
-                                // los fallos de sincronización llevan la frase amable; el resto
-                                // dice lo suyo.
+                                // Every error used to be drawn with this same phrase, so a
+                                // «Failed to create feed: …»
+                                // (which says exactly what happened) was announced as a network problem.
+                                // Only sync failures carry the friendly phrase; the rest say their own.
                                 text = if (error.startsWith("Failed to sync")) {
                                     "Couldn't sync — showing saved articles"
                                 } else {
@@ -302,7 +301,7 @@ private fun NewsFeedsInnerContent(
 
             // Search bar
             item {
-                FocusSink() // AND-749: evita que este campo se lleve el foco al entrar.
+                FocusSink() // Stops this field from taking focus on entry.
                 TextField(
                     value = searchQuery,
                     onValueChange = onSearchQueryChange,
@@ -426,8 +425,8 @@ private fun NewsFeedsInnerContent(
                             // El tap pliega y despliega…
                             onToggleFolderExpand(folder.id)
                         },
-                        // …y la pulsación larga abre la carpeta (QA-A4-06), que es lo que
-                        // prometen los ajustes y lo único que enciende `SelectFolder`.
+                        // …and a long press opens the folder, which is what the settings promise and the only
+                        // thing that triggers `SelectFolder`.
                         onFolderLongClick = { onFolderClick(folder) },
                         tapBehavior = folderTapBehavior,
                         onFeedClick = onFeedClick,
@@ -464,9 +463,9 @@ private fun NewsFeedsInnerContent(
                 }
             }
 
-        // IOS-70: un fallo de sincronización NO es "no tienes feeds". Antes las dos situaciones
-        // pintaban lo mismo, así que si la primera sincronización fallaba y la caché estaba vacía la
-        // app invitaba a crear un feed que a lo mejor ya existe en el servidor.
+        // A sync failure is NOT «you have no feeds». The two situations used to draw the same, so
+        // if the first sync failed and the cache was empty the app invited you to create a feed
+        // that may already exist on the server.
         if (feeds.isEmpty() && !isLoading && error != null) {
             item {
                 Spacer(modifier = Modifier.height(32.dp))
@@ -498,7 +497,7 @@ private fun NewsFeedsInnerContent(
             }
         }
 
-        // Empty state — de verdad no hay nada que enseñar y nada ha fallado.
+        // Empty state: there really is nothing to show and nothing has failed.
         if (feeds.isEmpty() && !isLoading && error == null) {
             item {
                 Spacer(modifier = Modifier.height(32.dp))

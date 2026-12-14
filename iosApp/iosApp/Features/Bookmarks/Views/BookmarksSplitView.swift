@@ -18,7 +18,7 @@ struct BookmarksSplitView: View {
     /// back to .sidebar. Ignored on iPad (regular width).
     @State private var preferredCompactColumn: NavigationSplitViewColumn = .sidebar
     @State private var showCreateSheet = false
-    /// When set, the create sheet hides its folder picker and saves into this folder (item 3).
+    /// When set, the create sheet hides its folder picker and saves into this folder.
     @State private var lockedCreateFolder: Folder?
     /// When true, the create sheet locks to root — from the "No folder" list's "+".
     @State private var lockCreateToRoot = false
@@ -34,8 +34,8 @@ struct BookmarksSplitView: View {
     @State private var showEmptyTrashConfirm = false
 
     var body: some View {
-        // IOS-4: los VM compartidos solo reportan las escrituras por `snackbarMessage` y ninguna
-        // vista lo leía. Ver `AppSnackbar`.
+        // The shared view models only report writes through `snackbarMessage` and no
+        // view read it. See `AppSnackbar`.
         snackbarContent
             .appSnackbar(message: viewModel.snackbarMessage) { viewModel.clearSnackbar() }
     }
@@ -48,10 +48,10 @@ struct BookmarksSplitView: View {
             detailContent
         }
         .navigationSplitViewStyle(.balanced)
-        // Un solo fondo para todos los paneles: con uno por panel se veía un corte en el separador.
+        // A single background for all panes: with one per pane there was a cut at the divider.
         .mistSharedCanvas(tint: nil)
         // Compact-width back-to-sidebar never told the ViewModel — `selectedFolder` stayed
-        // set, silently scoping search/refresh/move to the old folder (bug 2026-07-16).
+        // set, silently scoping search/refresh/move to the old folder.
         // On regular width the detail stays visible, so the selection is legitimately kept.
         .onChange(of: preferredCompactColumn) { _, column in
             if column == .sidebar && viewModel.selectedFolder != nil {
@@ -61,7 +61,7 @@ struct BookmarksSplitView: View {
         .sheet(isPresented: $showCreateSheet) {
             CreateBookmarkSheet(
                 // Only own folders are valid create destinations (foreign ones are read-only).
-                // Se puede mover a una carpeta compartida CON escritura, no sólo a las propias.
+                // Moving to a shared folder WITH write access is allowed, not only to your own.
                 folders: viewModel.folders.filter { viewModel.canManageFolder($0) },
                 initialFolderId: viewModel.selectedFolder?.id,
                 lockedFolder: lockedCreateFolder,
@@ -158,7 +158,7 @@ struct BookmarksSplitView: View {
 
     @ToolbarContentBuilder
     private var sidebarToolbarContent: some ToolbarContent {
-        // F37: el mismo indicador que Notes y News — hay cambios sin subir; tocar sincroniza.
+        // The same indicator as Notes and News: there are changes not yet uploaded; tapping syncs.
         ToolbarItem(placement: .topBarTrailing) {
             if viewModel.pendingSyncCount > 0 {
                 Button {
@@ -214,7 +214,7 @@ struct BookmarksSplitView: View {
                 onAddGeneral: { lockedCreateFolder = nil; lockCreateToRoot = false; showCreateSheet = true },
                 onAddInFolder: { folder in lockedCreateFolder = folder; lockCreateToRoot = false; showCreateSheet = true },
                 onAddInRoot: { lockedCreateFolder = nil; lockCreateToRoot = true; showCreateSheet = true },
-                // El "+" lo pone la barra lateral, que se ve a la vez que este panel.
+                // The "+" is provided by the sidebar, which is visible at the same time as this pane.
                 showsAddButton: false,
                 usesLargeTitle: false
             )

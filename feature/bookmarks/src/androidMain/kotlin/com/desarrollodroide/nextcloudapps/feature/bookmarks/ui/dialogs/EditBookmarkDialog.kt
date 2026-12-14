@@ -12,7 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.desarrollodroide.nextcloudapps.model.bookmarks.Bookmark
-import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.components.EtiquetaChip
+import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.components.TagChip
 import com.desarrollodroide.nextcloudapps.feature.ui.components.exposeTestTags
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -26,19 +26,19 @@ fun EditBookmarkDialog(
     var url by rememberSaveable { mutableStateOf(bookmark.url) }
     var description by rememberSaveable { mutableStateOf(bookmark.description) }
     var tagsText by rememberSaveable { mutableStateOf(bookmark.tags.joinToString(", ")) }
-    // QA-A3-06: aquí no se validaba nada. El caso de uso exige esquema (`^(https?|ftp|file)://`),
-    // así que escribir «example.com» —que el diálogo de crear acepta y completa solo— cerraba el
-    // diálogo, perdía lo escrito y sustituía la LISTA por un error a pantalla completa.
+    // Nothing was validated here. The use case requires a scheme (`^(https?|ftp|file)://`), so typing
+    // "example.com" (which the create dialog accepts and completes by itself) closed the dialog,
+    // lost what was typed and replaced the LIST with a full-screen error.
     var urlError by rememberSaveable { mutableStateOf(false) }
     
     AlertDialog(
-        // Un `Dialog` abre su propia raíz de composición, así que el
-        // `testTagsAsResourceId` de MainActivity no llega: sin esto los testTag de
-        // dentro son invisibles para UiAutomator aunque se vean en pantalla.
-        // `imePadding`: con el teclado abierto los botones Add/Cancel se quedaban DEBAJO del
-        // teclado y el diálogo sólo scrolleaba hasta «Save to», así que en un teléfono de 411 dp
-        // no había forma de terminar de crear el marcador: Enter no cierra el teclado y el atrás
-        // cierra el diálogo entero, perdiendo lo escrito (medido el 2026-09-02).
+        // A `Dialog` opens its own composition root, so MainActivity's `testTagsAsResourceId`
+        // does not reach it: without this, the test tags inside are invisible to UiAutomator even
+        // though they are on screen.
+        // `imePadding`: with the keyboard open the Add/Cancel buttons ended up BEHIND the keyboard and the
+        // dialog only scrolled as far as "Save to". On a 411 dp phone there was no way to finish creating
+        // the bookmark: Enter does not close the keyboard and Back closes the whole dialog, losing what
+        // was typed.
         modifier = Modifier
             .exposeTestTags()
             .imePadding(),
@@ -55,8 +55,8 @@ fun EditBookmarkDialog(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    // Tope de alto: sin él la columna crece y empuja los botones fuera de la
-                    // pantalla en cuanto sube el teclado.
+                    // Height cap: without it the column grows and pushes the buttons off screen as soon as the
+                    // keyboard appears.
                     .heightIn(max = 320.dp)
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
@@ -116,7 +116,7 @@ fun EditBookmarkDialog(
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         tagsText.split(",").map { it.trim() }.filter { it.isNotEmpty() }.forEach { tag ->
-                            EtiquetaChip(tag)
+                            TagChip(tag)
                         }
                     }
                 }
@@ -125,9 +125,9 @@ fun EditBookmarkDialog(
         confirmButton = {
             TextButton(
                 onClick = {
-                    // Mismo criterio que al crear: se completa el esquema que falte y, si aun así
-                    // no vale, el diálogo se queda abierto con lo escrito y el error en el campo.
-                    val normalizada = normalizarUrl(url)
+                    // Same criterion as when creating: a missing scheme is completed and, if it is still
+                    // not valid, the dialog stays open with what was typed and the error on the field.
+                    val normalizada = normalizeUrl(url)
                     if (normalizada == null) {
                         urlError = true
                     } else {
@@ -149,24 +149,24 @@ fun EditBookmarkDialog(
 
 
 /**
- * La URL tal y como hay que mandarla, o `null` si no vale.
+ * The URL as it has to be sent, or `null` if it is not valid.
  *
- * `ManageBookmarksUseCase` exige esquema, así que «example.com» se completa a «https://example.com»
- * —es lo que hace el diálogo de crear— en vez de rebotar contra el caso de uso.
+ * `ManageBookmarksUseCase` requires a scheme, so "example.com" is completed to "https://example.com"
+ * (as the create dialog does) instead of bouncing off the use case.
  */
-internal fun normalizarUrl(url: String): String? {
+internal fun normalizeUrl(url: String): String? {
     val limpia = url.trim()
     if (limpia.isBlank()) return null
-    // QA17-05-03: una URL no lleva espacios. «qa example» salía como «https://qa example», el servidor
-    // respondía 400 y el cambio se quedaba pendiente para siempre.
+    // A URL has no spaces. "qa example" came out as "https://qa example", the server answered 400
+    // and the change stayed pending forever.
     if (limpia.any { it.isWhitespace() }) return null
     val conEsquema = when {
         limpia.startsWith("http://") || limpia.startsWith("https://") -> limpia
-        // Un esquema distinto (ftp://, file://) se respeta: el caso de uso los acepta.
+        // A different scheme (ftp://, file://) is respected: the use case accepts them.
         Regex("^[a-zA-Z][a-zA-Z0-9+.-]*://").containsMatchIn(limpia) -> limpia
         else -> "https://$limpia"
     }
-    // Detrás del esquema tiene que haber algo que parezca un host.
+    // After the scheme there must be something that looks like a host.
     val resto = conEsquema.substringAfter("://")
     return if (resto.isNotBlank() && !resto.startsWith("/")) conEsquema else null
 }

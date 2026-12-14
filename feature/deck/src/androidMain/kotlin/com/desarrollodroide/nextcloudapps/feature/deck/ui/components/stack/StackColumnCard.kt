@@ -66,7 +66,7 @@ fun StackColumnCard(
     kanbanState: KanbanReorderState<Card>?,
     stackIndex: Int = 0,
     boardId: Int,
-    /** Color del tablero (`board.color` ya parseado): tiñe la cabecera de la columna. */
+    /** Board color (`board.color` already parsed): tints the column header. */
     boardColor: Color = MaterialTheme.colorScheme.primary,
     authHeader: String,
     serverUrl: String,
@@ -80,21 +80,21 @@ fun StackColumnCard(
     onCardClick: (Card) -> Unit,
     onAddCard: () -> Unit,
     /**
-     * `manage` del tablero. Sin él, renombrar y borrar columnas los rechaza el servidor con un
-     * 403, así que ni se ofrecen — es lo que ya hacía `LabelsTabContent` con las etiquetas.
-     * Las tarjetas NO dependen de esto: para ellas basta con `edit`.
+     * `manage` on the board. Without it the server rejects renaming and deleting columns with a
+     * 403, so they are not offered, like `LabelsTabContent` already does for labels.
+     * Cards do NOT depend on this: `edit` is enough for them.
      */
     canManage: Boolean = true,
-    /** Se puede arrastrar por la cabecera para reordenar. Ver `canDragColumns` en `BoardTabsContent`. */
+    /** The column can be dragged by its header to reorder. See `canDragColumns` in `BoardTabsContent`. */
     canDragColumn: Boolean = canManage,
     onRenameStack: () -> Unit,
     onArchiveAllCards: () -> Unit,
     onDeleteStack: () -> Unit,
     cardMenuActions: CardMenuActions? = null,
     /**
-     * Hueco al final de la columna para que la última tarjeta pueda subir por encima de la barra
-     * flotante. La barra **no** empuja la lista: la lista pasa por debajo, que es lo que hace que
-     * flote. Sin este hueco, la última tarjeta se quedaría siempre tapada.
+     * Gap at the end of the column so the last card can scroll above the floating bar. The bar
+     * does **not** push the list: the list passes underneath, which is what makes it float.
+     * Without this gap the last card would always stay covered.
      */
     bottomPadding: Dp = 0.dp,
     isOverlay: Boolean = false
@@ -124,12 +124,12 @@ fun StackColumnCard(
             .padding(vertical = 8.dp)
     }
 
-    // La columna ya no es una caja: en el lienzo son la cabecera en pastilla, las tarjetas y el
-    // «Add card» sueltos sobre el fondo. Metidas en un `Surface`, cada tarjeta quedaba dentro de
-    // una caja dentro de otra caja, y con el color de tarjeta encima eran tres capas.
+    // The column is no longer a box: on the canvas the pill header, the cards and "Add card" sit
+    // loose on the background. Wrapped in a `Surface`, each card ended up in a box inside another
+    // box, and with the card color on top that made three layers.
     //
-    // La excepción es el fantasma que se arrastra (`isOverlay`): ahí SÍ hace falta cuerpo, o al
-    // levantar una columna se despega un montón de piezas flotando sin nada que las agrupe.
+    // The exception is the ghost that is dragged (`isOverlay`): it DOES need a body, otherwise
+    // lifting a column leaves a pile of loose pieces floating with nothing grouping them.
     Surface(
         modifier = columnModifier,
         shape = RoundedCornerShape(28.dp),
@@ -202,10 +202,10 @@ fun StackColumnCard(
                 )
             }
 
-            // El «Add card» ya NO va aquí: iba detrás de una lista con `weight(1f)`, así que
-            // en una columna de alto completo se quedaba clavado abajo, a media pantalla de la
-            // última tarjeta. Ahora es el último ítem de la propia lista, justo detrás de ella
-            // y desplazándose con ella. En el estado vacío no se pone: ése trae el suyo.
+            // "Add card" does NOT go here: it used to sit behind a list with `weight(1f)`, so in a
+            // full-height column it stayed pinned to the bottom, half a screen below the last card. Now it
+            // is the last item of the list itself, right behind it and scrolling with it. It is not shown
+            // in the empty state, which brings its own.
         }
     }
 }
@@ -225,8 +225,8 @@ private fun StackHeader(
 ) {
     var showMenu by remember { mutableStateOf(false) }
 
-    // Header modifier — register with kanban state for column drag detection, sólo cuando se
-    // puede arrastrar (ver `canDragColumns` en `BoardTabsContent`: `manage` y dos columnas a la vista).
+    // Header modifier — register with kanban state for column drag detection, only when dragging is
+    // possible (see `canDragColumns` in `BoardTabsContent`: `manage` and two columns in view).
     val headerModifier = if (kanbanState != null && isDragDropEnabled && canDragColumn) {
         Modifier
             .fillMaxWidth()
@@ -238,10 +238,10 @@ private fun StackHeader(
         Modifier.fillMaxWidth()
     }
 
-    // Cabecera con un VELO del color del tablero (2026-11-23, igual que iOS): con la píldora
-    // `surfaceContainerHigh` se confundía con las tarjetas, que son del mismo tono. El título sigue
-    // en `onSurface`; el punto, el filo y el contador van en `canvasInk`, que oscurece (o aclara en
-    // oscuro) los colores que el usuario elige y no se leerían sobre el fondo.
+    // Header with a VEIL of the board color (same as iOS): the `surfaceContainerHigh` pill got
+    // confused with the cards, which have the same tone. The title stays in `onSurface`; the dot,
+    // the edge and the counter use `canvasInk`, which darkens (or lightens in dark mode) the colors
+    // the user picks, since they would not be readable on the background.
     val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
     val ink = remember(boardColor, dark) { canvasInk(boardColor, dark) }
     Row(
@@ -297,8 +297,8 @@ private fun StackHeader(
             ) {
                 Icon(
                     imageVector = Icons.Outlined.MoreVert,
-                    // Con el nombre de la lista: TalkBack decía «Stack options» en todas igual, y
-                    // los tests no podían distinguir el ⋯ de una columna del de la vecina.
+                    // With the list name: TalkBack read "Stack options" for every column, and tests could not
+                    // tell the ⋯ of one column from its neighbor's.
                     contentDescription = "Stack options: ${stack.title}",
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(20.dp)
@@ -529,9 +529,8 @@ private fun StaticCardsList(
 }
 
 /**
- * «Add card» en trazo discontinuo, del lienzo: es un hueco por rellenar, no una acción
- * principal. En `primaryContainer` competía en peso con las propias tarjetas —y ahora que la
- * tarjeta puede llevar su color, competía además en color.
+ * Dashed "Add card": a gap to fill, not a main action. In `primaryContainer` it competed in weight
+ * with the cards themselves, and now that a card can carry its own color it competed in color too.
  */
 @Composable
 private fun AddCardButton(onAddCard: () -> Unit) {
@@ -572,11 +571,11 @@ private fun AddCardButton(onAddCard: () -> Unit) {
 }
 
 /**
- * El color del tablero como **tinta** sobre el fondo (gemelo de `mistCanvasInk` en iOS).
+ * The board color as **ink** over the background (twin of `mistCanvasInk` on iOS).
  *
- * En claro lo oscurece por pasos hasta luminancia ≤ 0,21 (≈3,5:1 contra el fondo): un verde
- * medio como `#4ECB7F` (0,46) daba 1,8:1. En oscuro lo aclara un 40 %, como `mistInk`. Los
- * colores que ya cumplen quedan intactos.
+ * In light mode it darkens the color step by step until luminance <= 0.21 (about 3.5:1 against
+ * the background): a mid green such as `#4ECB7F` (0.46) only gave 1.8:1. In dark mode it lightens
+ * it by 40 %, like `mistInk`. Colors that already pass are left untouched.
  */
 private fun canvasInk(color: Color, dark: Boolean): Color {
     if (dark) return lerp(color, Color.White, 0.40f)

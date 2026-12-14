@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- «Home preview» (D3 en Claude Design): tres tarjetas apiladas; la de delante lleva la rejilla
-     2×2 de apps, un Home en miniatura. -->
+<!-- "Home preview" (Claude Design): three stacked cards; the front one carries the 2×2 grid
+     of apps, a miniature Home. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"

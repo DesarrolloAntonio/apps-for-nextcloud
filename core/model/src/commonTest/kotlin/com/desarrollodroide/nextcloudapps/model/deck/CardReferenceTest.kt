@@ -5,16 +5,15 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
 /**
- * QA 2026-08-13. En la web, una tarjeta cuyo título es una URL se ve con el título de la página;
- * en la app se veía la URL pelada. El dato venía del servidor desde siempre (`referenceData`), pero
- * el mapper lo tiraba.
+ * On the web, a card whose title is a URL shows the page title; the app used to show the bare URL.
+ * The data always came from the server (`referenceData`), but the mapper dropped it.
  *
- * Lo que se parsea aquí lo rellena un servidor ajeno con datos de **una web ajena**, así que la
- * regla es: si algo no cuadra, `null` — nunca una excepción.
+ * What is parsed here is filled by a foreign server with data from **a foreign web page**, so the
+ * rule is: if something does not add up, `null`, never an exception.
  */
 class CardReferenceTest {
 
-    /** Lo que manda Deck de verdad, recortado a lo que se pinta. */
+    /** What Deck really sends, trimmed to what is drawn. */
     private val openGraph = """
         {"richObjectType":"open-graph","richObject":{
           "id":"1","name":"GitHub - diegosouzapw/OmniRoute: Never stop coding",
@@ -23,53 +22,52 @@ class CardReferenceTest {
           "link":"https://github.com/diegosouzapw/OmniRoute"}}
     """.trimIndent()
 
-    // ── De dónde se leen los campos ───────────────────────────────────────
-    // El servidor manda las dos claves. Con un enlace web normal llevan lo mismo, pero `richObject`
-    // cambia de forma según `richObjectType` mientras que `openGraphObject` lo rellena siempre la
-    // clase `Reference`. Manda ése, como en la web.
+    // ── Where the fields are read from ───────────────────────────────────
+    // The server sends both keys. With a normal web link they carry the same, but `richObject`
+    // changes shape depending on `richObjectType` while `openGraphObject` is always filled by the
+    // `Reference` class. That one wins, as on the web.
 
     @Test
-    fun `manda openGraphObject cuando las dos claves discrepan`() {
+    fun `openGraphObject wins when the two keys disagree`() {
         val ref = cardReferenceOf(
             """
             {"richObjectType":"open-graph",
-             "richObject":{"name":"el de richObject","link":"https://rich.example"},
-             "openGraphObject":{"name":"el de openGraph","link":"https://og.example"}}
+             "richObject":{"name":"the one from richObject","link":"https://rich.example"},
+             "openGraphObject":{"name":"the one from openGraph","link":"https://og.example"}}
             """.trimIndent()
         )!!
 
-        assertEquals("el de openGraph", ref.title)
+        assertEquals("the one from openGraph", ref.title)
         assertEquals("https://og.example", ref.link)
     }
 
     @Test
-    fun `un enlace que NO es open-graph se resuelve igual`() {
-        // La pareja que justifica el cambio: apuntando a otra tarjeta de Deck, `richObject` lleva
-        // los campos de ese tipo —sin `name` ni `link`— y antes esto devolvía null, así que se veía
-        // la URL pelada y sin icono. `openGraphObject` sí los trae siempre.
+    fun `a link that is NOT open-graph resolves all the same`() {
+        // The pair that justifies the change: pointing to another Deck card, `richObject` carries
+        // the fields of that type (without `name` or `link`) and this used to return null, so the bare
+        // URL was shown, without an icon. `openGraphObject` always has them.
         val ref = cardReferenceOf(
             """
             {"richObjectType":"deck-card",
-             "richObject":{"id":42,"boardname":"Development","stackname":"A revisar"},
-             "openGraphObject":{"id":"42","name":"Revisar el parser",
+             "richObject":{"id":42,"boardname":"Development","stackname":"To review"},
+             "openGraphObject":{"id":"42","name":"Review the parser",
                                 "link":"https://nube/index.php/apps/deck/card/42"}}
             """.trimIndent()
         )!!
 
-        assertEquals("Revisar el parser", ref.title)
+        assertEquals("Review the parser", ref.title)
         assertEquals("https://nube/index.php/apps/deck/card/42", ref.link)
     }
 
     @Test
-    fun `una tarjeta que enlaza a otra tarjeta de Deck enseña su titulo y no la URL`() {
-        // Autopass 2026-10-07, medido contra el NAS (Nextcloud 35): para `deck-card` el servidor
-        // NO rellena `openGraphObject.name` con el título: pone la propia URL. El título está en
-        // `richObject.card.title`. Se veía la URL pelada (CARD-10).
+    fun `a card that links to another Deck card shows its title and not the URL`() {
+        // On Nextcloud 35, for `deck-card` the server does NOT fill `openGraphObject.name` with the
+        // title: it puts the URL itself. The title is in `richObject.card.title`. The bare URL was shown.
         val ref = cardReferenceOf(
             """
             {"richObjectType":"deck-card",
-             "richObject":{"id":"279/1053","card":{"id":1053,"title":"QA_K1","stackId":426},
-                           "board":{"id":279,"title":"QA_AP_DeckRen"},"stack":{"id":426,"title":"QA_S1"}},
+             "richObject":{"id":"279/1053","card":{"id":1053,"title":"Linked card","stackId":426},
+                           "board":{"id":279,"title":"Linked board"},"stack":{"id":426,"title":"Linked list"}},
              "openGraphObject":{"id":"https://nube/index.php/apps/deck/board/279/card/1053",
                                 "name":"https://nube/index.php/apps/deck/board/279/card/1053",
                                 "description":null,"thumb":null,
@@ -77,13 +75,13 @@ class CardReferenceTest {
             """.trimIndent()
         )!!
 
-        assertEquals("QA_K1", ref.title)
+        assertEquals("Linked card", ref.title)
         assertEquals("https://nube/index.php/apps/deck/board/279/card/1053", ref.link)
     }
 
     @Test
-    fun `sin openGraphObject se cae a richObject`() {
-        // El plan B: es lo que se leía hasta ahora, no puede dejar de funcionar.
+    fun `without openGraphObject it falls back to richObject`() {
+        // Plan B: it is what was read until now, it cannot stop working.
         assertEquals(
             "GitHub - diegosouzapw/OmniRoute: Never stop coding",
             cardReferenceOf(openGraph)?.title
@@ -91,25 +89,25 @@ class CardReferenceTest {
     }
 
     @Test
-    fun `se completa campo a campo entre las dos claves`() {
-        // Un `openGraphObject` sin miniatura no puede tirar por tierra la que sí trae `richObject`
-        // (que es de donde la saca la web para las portadas, `CardCover.vue`).
+    fun `fields are completed one by one across the two keys`() {
+        // An `openGraphObject` without a thumbnail must not discard the one `richObject` does carry
+        // (which is where the web takes it from for the covers, `CardCover.vue`).
         val ref = cardReferenceOf(
             """
             {"richObject":{"name":"x","link":"https://x.example","thumb":"https://x.example/t.png"},
-             "openGraphObject":{"name":"Título bueno","link":"https://x.example"}}
+             "openGraphObject":{"name":"Good title","link":"https://x.example"}}
             """.trimIndent()
         )!!
 
-        assertEquals("Título bueno", ref.title)
+        assertEquals("Good title", ref.title)
         assertEquals("https://x.example/t.png", ref.imageUrl)
     }
 
     @Test
-    fun `un null de JSON no se cuela como la cadena null`() {
-        // `JsonNull.content` vale "null": pintado en la UI queda peor que no pintar nada.
+    fun `a JSON null does not sneak in as the string null`() {
+        // `JsonNull.content` is "null": drawn in the UI it is worse than drawing nothing.
         val ref = cardReferenceOf(
-            """{"openGraphObject":{"name":"Algo","link":"https://x.example",
+            """{"openGraphObject":{"name":"Something","link":"https://x.example",
                 "description":null,"thumb":null}}"""
         )!!
 
@@ -118,7 +116,7 @@ class CardReferenceTest {
     }
 
     @Test
-    fun `saca titulo descripcion miniatura y enlace`() {
+    fun `extracts title description thumbnail and link`() {
         val ref = cardReferenceOf(openGraph)!!
 
         assertEquals("GitHub - diegosouzapw/OmniRoute: Never stop coding", ref.title)
@@ -128,31 +126,31 @@ class CardReferenceTest {
     }
 
     @Test
-    fun `lo que no se puede pintar da null en vez de reventar`() {
+    fun `what cannot be drawn gives null instead of crashing`() {
         assertNull(cardReferenceOf(null))
         assertNull(cardReferenceOf(""))
-        assertNull(cardReferenceOf("no soy json"), "el campo también llega como texto suelto")
-        assertNull(cardReferenceOf("""{"richObjectType":"open-graph"}"""), "sin richObject")
+        assertNull(cardReferenceOf("i am not json"), "the field also arrives as loose text")
+        assertNull(cardReferenceOf("""{"richObjectType":"open-graph"}"""), "without richObject")
         assertNull(
-            cardReferenceOf("""{"richObject":{"name":"Algo"}}"""),
-            "sin enlace no hay nada que abrir"
+            cardReferenceOf("""{"richObject":{"name":"Something"}}"""),
+            "without a link there is nothing to open"
         )
         assertNull(
             cardReferenceOf("""{"richObject":{"link":"https://x.com"}}"""),
-            "sin nombre no mejora en nada a la URL"
+            "without a name it does not improve on the URL"
         )
     }
 
     @Test
-    fun `un campo que no es texto no tumba el parseo`() {
-        // `thumb` numérico: raro, pero lo llena un tercero. El resto tiene que sobrevivir.
+    fun `a field that is not text does not break the parsing`() {
+        // A numeric `thumb`: odd, but a third party fills it. The rest has to survive.
         val ref = cardReferenceOf(
-            """{"richObject":{"name":"Titulo","link":"https://x.com","thumb":123}}"""
+            """{"richObject":{"name":"Title","link":"https://x.com","thumb":123}}"""
         )
-        assertEquals("Titulo", ref?.title)
+        assertEquals("Title", ref?.title)
     }
 
-    // ── El título que se acaba enseñando ──────────────────────────────────
+    // ── The title that ends up shown ─────────────────────────────────────
 
     private fun card(title: String, reference: String? = null) = Card(
         id = 1, title = title, stackId = 1, lastModified = 0L, createdAt = 0L,
@@ -160,7 +158,7 @@ class CardReferenceTest {
     )
 
     @Test
-    fun `si el titulo es solo una URL se enseña el de la pagina`() {
+    fun `if the title is only a URL the page one is shown`() {
         assertEquals(
             "GitHub - diegosouzapw/OmniRoute: Never stop coding",
             displayTitleOf(card("https://github.com/diegosouzapw/OmniRoute", openGraph))
@@ -168,34 +166,34 @@ class CardReferenceTest {
     }
 
     @Test
-    fun `un titulo escrito por el usuario NO se pisa`() {
-        // La pareja que importa: resolver el enlace no puede tragarse lo que ha escrito alguien.
-        assertEquals("Mirar esto", displayTitleOf(card("Mirar esto", openGraph)))
+    fun `a title written by the user is NOT overwritten`() {
+        // The pair that matters: resolving the link must not swallow what someone wrote.
+        assertEquals("Look at this", displayTitleOf(card("Look at this", openGraph)))
         assertEquals(
-            "Ver https://github.com/x",
-            displayTitleOf(card("Ver https://github.com/x", openGraph)),
-            "con texto alrededor ya no es «sólo una URL»"
+            "See https://github.com/x",
+            displayTitleOf(card("See https://github.com/x", openGraph)),
+            "with text around it it is no longer \"only a URL\""
         )
     }
 
     @Test
-    fun `sin referencia resuelta se queda la URL`() {
+    fun `without a resolved reference the URL stays`() {
         assertEquals("https://github.com/x", displayTitleOf(card("https://github.com/x")))
     }
 
     @Test
-    fun `isUrlOnly no se cree cualquier cosa`() {
+    fun `isUrlOnly does not believe just anything`() {
         assertEquals(true, "https://x.com".isUrlOnly())
-        assertEquals(true, "  http://x.com  ".isUrlOnly(), "los espacios de fuera no cuentan")
+        assertEquals(true, "  http://x.com  ".isUrlOnly(), "outer spaces do not count")
         assertEquals(false, "".isUrlOnly())
-        assertEquals(false, "x.com".isUrlOnly(), "sin esquema no lo tratamos como enlace")
-        assertEquals(false, "https://x.com y algo".isUrlOnly())
+        assertEquals(false, "x.com".isUrlOnly(), "without a scheme we do not treat it as a link")
+        assertEquals(false, "https://x.com and something".isUrlOnly())
     }
 
-    // ── El icono de enlace que enseña la web ─────────────────────────────
+    // ── The link icon the web shows ──────────────────────────────────────
 
     @Test
-    fun `una tarjeta con enlace resuelto tiene link`() {
+    fun `a card with a resolved link has link`() {
         assertEquals(
             "https://github.com/diegosouzapw/OmniRoute",
             cardLinkOf(card("https://github.com/diegosouzapw/OmniRoute", openGraph))
@@ -203,16 +201,16 @@ class CardReferenceTest {
     }
 
     @Test
-    fun `sin resolver - el enlace sale del propio titulo`() {
-        // Importa: en el tablero de Antonio la web marca con el iconito tarjetas cuyo título sigue
-        // siendo la URL pelada, así que el icono NO puede depender de que se haya resuelto.
+    fun `unresolved - the link comes from the title itself`() {
+        // It matters: on the web, cards whose title is still the bare URL get the link icon,
+        // so the icon CANNOT depend on it having been resolved.
         assertEquals("https://github.com/x", cardLinkOf(card("https://github.com/x")))
     }
 
     @Test
-    fun `una tarjeta normal no tiene enlace`() {
-        // La pareja negativa: si esto devolviera algo, TODAS las tarjetas saldrían con el icono.
-        assertNull(cardLinkOf(card("Mirar esto")))
-        assertNull(cardLinkOf(card("Ver https://github.com/x")))
+    fun `a normal card has no link`() {
+        // The negative pair: if this returned something, ALL the cards would get the icon.
+        assertNull(cardLinkOf(card("Look at this")))
+        assertNull(cardLinkOf(card("See https://github.com/x")))
     }
 }

@@ -54,28 +54,28 @@ extension View {
     }
 }
 
-// MARK: - Entorno en presentaciones modales
+// MARK: - Environment in modal presentations
 
 extension View {
-    /// Vuelve a inyectar el entorno de la app en el contenido de un `.sheet` / `.fullScreenCover`.
+    /// Re-injects the app's environment into the content of a `.sheet` / `.fullScreenCover`.
     ///
-    /// **Por qué hace falta.** Una presentación modal se monta en su propio
-    /// `PresentationHostingController`, un árbol aparte del `WindowGroup`. En iOS los
-    /// `environmentObject` del `WindowGroup` llegan igualmente, pero en **«Designed for iPad»**
-    /// (la app de iPad corriendo en macOS) **no**: la primera vista que lea un
-    /// `@EnvironmentObject` revienta con el `fatalError` de SwiftUI.
+    /// **Why it is needed.** A modal presentation is mounted in its own
+    /// `PresentationHostingController`, a tree separate from the `WindowGroup`. On iOS the
+    /// `WindowGroup`'s `environmentObject`s arrive anyway, but on **"Designed for iPad"** (the iPad
+    /// app running on macOS) they do **not**: the first view that reads an `@EnvironmentObject`
+    /// crashes with SwiftUI's `fatalError`.
     ///
-    /// Es lo que pasaba al abrir **Notes** desde la Home en macOS: la Home presenta la sección en
-    /// un `fullScreenCover` y `NotesSplitView.sidebarContent` lee `themeManager`
-    /// (`EXC_BREAKPOINT` en `EnvironmentObject.error()`, 2026-08-19). Afectaba igual a News,
-    /// Bookmarks y a la hoja de Ajustes; Deck se libraba por no leer ningún `EnvironmentObject`.
+    /// This is what happened when opening **Notes** from Home on macOS: Home presents the section
+    /// in a `fullScreenCover` and `NotesSplitView.sidebarContent` reads `themeManager`
+    /// (`EXC_BREAKPOINT` in `EnvironmentObject.error()`). It affected News, Bookmarks and the
+    /// Settings sheet the same way; Deck escaped because it reads no `EnvironmentObject`.
     ///
-    /// En iOS es un no-op: reinyectar lo que ya está no cambia nada.
+    /// On iOS it is a no-op: re-injecting what is already there changes nothing.
     func appEnvironment(_ theme: ThemeManager, _ auth: AuthManager) -> some View {
         self
             .environmentObject(theme)
             .environmentObject(auth)
-            // Igual que en la raíz (`NextcloudAppsApp`): las hojas y covers llevan su propio árbol.
+            // Same as at the root (`NextcloudAppsApp`): sheets and covers carry their own tree.
             .tint(theme.accentColor.mistControlTint)
             .environment(\.appAccent, theme.accentColor)
     }

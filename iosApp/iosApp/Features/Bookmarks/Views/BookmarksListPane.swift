@@ -12,10 +12,10 @@ struct BookmarksListPane: View {
     /// opens it. Empty for every other view.
     var folders: [Folder] = []
     /// Set when the user asks to permanently delete a trashed bookmark — drives the confirm
-    /// alert (irreversible action was firing with no prompt, reported 2026-07-17).
+    /// alert (an irreversible action used to fire with no prompt).
     @State private var bookmarkToPurge: Bookmark?
-    /// Marcador que se está moviendo — abre el selector de carpeta destino.
-    /// Paridad con Android, cuyo menú sí tenía «Move to folder» (2026-08-13).
+    /// Bookmark being moved: opens the destination folder picker.
+    /// Parity with Android, whose menu has "Move to folder".
     @State private var movingBookmark: Bookmark?
 
     @Environment(\.openURL) private var openURL
@@ -23,9 +23,8 @@ struct BookmarksListPane: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 0) {
-                // `02c — Bookmarks · folder` del lienzo: las subcarpetas en UN grupo con su
-                // etiqueta, y los enlaces debajo con la suya. Antes eran tarjetas sueltas, cada
-                // una con su material, y no se distinguía dónde acababan las carpetas.
+                // Subfolders in ONE group with their label, and the links below with theirs. They used to be loose
+                // cards, each with its own material, and it was not clear where the folders ended.
                 if !folders.isEmpty {
                     MistGroupLabel("Folders")
                     MistGroup {
@@ -50,21 +49,20 @@ struct BookmarksListPane: View {
                 bookmarksSection
             }
             .padding(.top, 12)
-            // El hueco para el botón flotante va DENTRO del scroll, no fuera.
+            // The space for the floating button goes INSIDE the scroll, not outside.
             //
-            // Estaba como `.padding(.bottom, 80)` sobre el propio `ScrollView`: eso no reserva
-            // espacio al final del contenido, **encoge el scroll** 80 pt y deja una banda muerta
-            // debajo. El último elemento se cortaba a media altura contra ese borde y no había
-            // forma de acabar de verlo. Con las filas planas apenas se notaba; con tarjetas se ve
-            // una cortada por la mitad.
+            // It used to be `.padding(.bottom, 80)` on the `ScrollView` itself: that does not reserve space at the end
+            // of the content, it **shrinks the scroll** by 80 pt and leaves a dead band below. The last element was cut
+            // at half height against that edge and there was no way to see it fully. With flat rows it was barely
+            // noticeable; with cards one shows up cut in half.
             .padding(.bottom, 92)
         }
         .refreshable {
             await viewModel.refresh()
         }
         .sheet(item: $movingBookmark) { bookmark in
-            // Se reutiliza la hoja de mover carpetas: ya aplana el árbol, ofrece la raíz y
-            // descarta las carpetas ajenas. Sólo cambia el título.
+            // The move-folder sheet is reused: it already flattens the tree, offers the root and discards folders
+            // that are not the user's. Only the title changes.
             BulkMoveFolderSheet(
                 allFolders: viewModel.folders,
                 excludedIds: [],
@@ -112,9 +110,8 @@ struct BookmarksListPane: View {
             }
             .padding(.horizontal, MistScheme.pad)
         } else {
-            // UN grupo de cristal con todas las filas dentro, separadas por hairlines — no una
-            // tarjeta por marcador. Es lo que pide el lienzo y además deja de romper la lista en
-            // trocitos cuando hay muchos.
+            // ONE glass group with all the rows inside, separated by hairlines, not one card per bookmark. It is what
+            // the design asks for and it also stops breaking the list into pieces when there are many.
             MistGroup {
                 LazyVStack(spacing: 0) {
                     ForEach(Array(viewModel.bookmarks.enumerated()), id: \.element.id) { index, bookmark in
@@ -137,8 +134,8 @@ struct BookmarksListPane: View {
         }
     }
 
-    /// Abre la URL fuera de la app. Sólo `http`/`https`: la URL puede venir de un marcador
-    /// compartido por otra persona, así que se aplica la misma allowlist que en Deck (O5-P0-3).
+    /// Opens the URL outside the app. Only `http`/`https`: the URL may come from a bookmark shared by someone
+    /// else, so the same allowlist as in Deck applies.
     private func openInBrowser(_ bookmark: Bookmark) {
         guard let url = URL(string: bookmark.url),
               let scheme = url.scheme?.lowercased(),
@@ -171,7 +168,7 @@ struct BookmarksFolderCard: View {
     var onDeletePermanently: () -> Void = {}
     let onTap: () -> Void
 
-    /// La separa de la fila de arriba dentro del grupo de cristal.
+    /// Separates it from the row above inside the glass group.
     var showsTopSeparator: Bool = true
 
     @Environment(\.colorScheme) private var colorScheme
@@ -180,7 +177,7 @@ struct BookmarksFolderCard: View {
         let s = MistScheme.current(colorScheme)
         return Button(action: onTap) {
             HStack(spacing: 13) {
-                // La carpeta del lienzo: glifo relleno en el acento, sin caja detrás.
+                // The design's folder: filled glyph in the accent color, no box behind it.
                 Image(systemName: "folder.fill")
                     .font(.system(size: 24))
                     .foregroundStyle(accent)
@@ -192,7 +189,7 @@ struct BookmarksFolderCard: View {
                     .truncationMode(.tail)
                 Spacer(minLength: 8)
                 if trashMode {
-                    // En la papelera el ⋯ ocupa el sitio del chevron, igual que en News.
+                    // In the trash the ⋯ takes the chevron's place, like in News.
                     MistMoreMenu { trashActions }
                 } else {
                     MistDisclosure()

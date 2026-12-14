@@ -27,12 +27,12 @@ object HtmlUtils {
             .replace(Regex("<p\\s*[^>]*>"), " ")
             .replace(Regex("</p>"), " ")
             .replace(Regex("<[^>]*>"), "")
-            // Las listas de News traen el cuerpo cortado a 500 caracteres y el corte puede caer
-            // dentro de una etiqueta: `<a target="_blank" rel=…` sin `>` salía tal cual en la
-            // vista previa (prueba interna de Play, 2026-11-11). Se quita lo que queda abierto.
+            // News lists carry the body cut to 500 characters and the cut can land inside a tag:
+            // `<a target="_blank" rel=…` without a `>` would show up as is in the preview. Whatever
+            // is left open is removed.
             .replace(Regex("<[^>]*$"), "")
-            // F42 (QA 2026-11-13): el mismo corte puede caer dentro de una ENTIDAD: «'GTA VI&» salía
-            // con el «&» colgando (Xataka). Una entidad a medias al final del recorte se quita.
+            // The same cut can also land inside an ENTITY: "'GTA VI&" would show a dangling "&".
+            // A half-written entity at the end of the cut is removed.
             .replace(Regex("&[#a-zA-Z0-9]{0,8}$"), "")
             .decodeEntities()
             .replace(Regex("\\s+"), " ")
@@ -46,23 +46,20 @@ object HtmlUtils {
         return html.decodeEntities()
     }
 
-    /** `&#039;`, `&#8217;`, `&#x2019;`… — decimales y hexadecimales, con o sin ceros delante. */
+    /** `&#039;`, `&#8217;`, `&#x2019;`… — decimal and hexadecimal, with or without leading zeros. */
     private val NUMERIC_ENTITY = Regex("&#(x|X)?([0-9a-fA-F]+);")
 
     /**
-     * QA 2026-08-11: en la lista de artículos se leía **«Marvel&#039;s»** tal cual.
+     * Numeric entities go through a regular expression, so any of them is decoded. A literal list
+     * would miss most: feeds write `&#39;` and `&#039;` interchangeably, and also use a lot of
+     * `&#8217;` (the typographic quote), `&#8230;` (…) and the hexadecimal forms.
      *
-     * La lista era literal, y sólo traía `&#39;` — la forma **sin** el cero de relleno. Los feeds
-     * escriben las dos indistintamente, y además usan muchísimo `&#8217;` (la comilla tipográfica),
-     * `&#8230;` (…) y las hexadecimales. Todas esas salían crudas en pantalla.
+     * Named entities are still listed by hand because the KMP stdlib has no HTML entity table and
+     * the usual five cover what shows up.
      *
-     * Ahora las numéricas van por expresión regular, así que valen todas. Las con nombre siguen a
-     * mano porque no hay una tabla de entidades HTML en el stdlib de KMP y las cinco de siempre
-     * cubren lo que aparece.
-     *
-     * **`&amp;` se decodifica la ÚLTIMA a propósito.** Si fuera antes, `&amp;#39;` —que es el texto
-     * literal «&#39;», no una comilla— se convertiría en `&#39;` y la pasada siguiente lo volvería
-     * una comilla: doble decodificación, y el texto original perdido.
+     * **`&amp;` is decoded LAST on purpose.** If it ran earlier, `&amp;#39;` — which is the literal
+     * text "&#39;", not a quote — would become `&#39;` and the next pass would turn it into a
+     * quote: double decoding, and the original text lost.
      */
     private fun String.decodeEntities(): String {
         return this
@@ -78,7 +75,7 @@ object HtmlUtils {
                     code == null || code !in 1..0x10FFFF -> match.value
                     code <= 0xFFFF -> code.toChar().toString()
                     else -> {
-                        // Fuera del BMP (emoji): pareja de sustitutos, que `Char` no cubre.
+                        // Outside the BMP (emoji): a surrogate pair, which `Char` cannot hold.
                         val v = code - 0x10000
                         charArrayOf(
                             (0xD800 + (v shr 10)).toChar(),
@@ -112,22 +109,21 @@ object HtmlUtils {
     }
 
     /**
-     * QA 2026-08-12 — «en iOS, sólo en este feed, no se ven las imágenes».
+     * Upgrades `http://` image URLs to `https://`.
      *
-     * El feed en cuestión (un WordPress) escribe `src="http://..."` mientras que su propio
-     * `srcset`, en la misma etiqueta, va por `https`. En Android se ven porque la app permite
-     * tráfico sin cifrar (`network_security_config.xml`, y está permitido **a propósito**: mucha
-     * gente tiene su Nextcloud en el router de casa por HTTP). En iOS no: App Transport Security
-     * corta la petición en claro **antes** de que el servidor pueda contestar con su redirección a
-     * https, así que la imagen ni se intenta. De 1715 artículos con imagen, 21 —todos de ese
-     * feed— venían por http.
+     * Some feeds (a WordPress one, for instance) write `src="http://..."` while their own `srcset`,
+     * in the same tag, uses `https`. On Android the images show because the app allows cleartext
+     * traffic (`network_security_config.xml`, **on purpose**: many people run their Nextcloud on a
+     * home router over HTTP). On iOS they do not: App Transport Security blocks the cleartext
+     * request **before** the server can answer with its redirect to https, so the image is never
+     * even tried.
      *
-     * Se sube el esquema en vez de abrir un agujero en ATS porque esto son imágenes de webs
-     * ajenas, no el servidor del usuario: no hay motivo para pedirlas en claro. El servidor del
-     * usuario va por otro camino y **conserva** su permiso de HTTP.
+     * The scheme is upgraded instead of opening a hole in ATS because these are images from
+     * third-party sites, not the user's server: there is no reason to request them in cleartext.
+     * The user's server goes through another path and **keeps** its HTTP permission.
      *
-     * **No se tocan los hosts locales** ([isLocalHost]): un blog en la LAN por http no va a tener
-     * certificado, y subirlo a https lo rompería en Android, que hoy sí lo muestra.
+     * **Local hosts are left alone** ([isLocalHost]): a blog on the LAN over http will not have a
+     * certificate, and upgrading it to https would break it on Android, which shows it today.
      */
     fun upgradeToHttps(url: String?): String? {
         if (url == null || !url.startsWith("http://", ignoreCase = true)) return url
@@ -135,7 +131,7 @@ object HtmlUtils {
         return if (isLocalHost(host)) url else "https://" + url.substring("http://".length)
     }
 
-    /** El mismo salto, pero para todos los `src` de un cuerpo HTML. Ver [upgradeToHttps]. */
+    /** The same upgrade, but for every `src` in an HTML body. See [upgradeToHttps]. */
     fun upgradeHtmlImagesToHttps(html: String?): String? {
         if (html == null || !html.contains("http://", ignoreCase = true)) return html
         return html.replace(IMG_SRC) { match ->
@@ -144,10 +140,10 @@ object HtmlUtils {
         }
     }
 
-    /** `src="..."` / `src='...'`, capturando por separado lo de antes de la URL para recomponerlo. */
+    /** `src="..."` / `src='...'`, capturing what comes before the URL separately to rebuild it. */
     private val IMG_SRC = Regex("""(src\s*=\s*["'])(http://[^"']+)""", RegexOption.IGNORE_CASE)
 
-    /** Nombres y rangos privados: nada de esto puede tener un certificado público. */
+    /** Private names and ranges: none of these can have a public certificate. */
     private fun isLocalHost(host: String): Boolean {
         if (host == "localhost" || host.endsWith(".local") || host.endsWith(".lan")) return true
         val octets = host.split('.')

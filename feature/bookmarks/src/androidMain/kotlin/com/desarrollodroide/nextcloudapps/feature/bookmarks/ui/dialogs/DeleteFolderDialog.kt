@@ -15,9 +15,9 @@ fun DeleteFolderDialog(
     onConfirm: () -> Unit
 ) {
     AlertDialog(
-        // Un `Dialog` abre su propia raíz de composición, así que el
-        // `testTagsAsResourceId` de MainActivity no llega: sin esto los testTag de
-        // dentro son invisibles para UiAutomator aunque se vean en pantalla.
+        // A `Dialog` opens its own composition root, so MainActivity's `testTagsAsResourceId`
+        // does not reach it: without this, the test tags inside are invisible to UiAutomator even
+        // though they are on screen.
         modifier = Modifier.exposeTestTags(),
         onDismissRequest = onDismiss,
         icon = {
@@ -27,13 +27,10 @@ fun DeleteFolderDialog(
                 tint = MaterialTheme.colorScheme.error
             )
         },
-        // Medido contra el servidor (2026-08-20), no supuesto: borrar una carpeta la manda a la
-        // PAPELERA junto con sus subcarpetas —las dos se pueden restaurar—, y los marcadores de
-        // dentro NO se borran: sobreviven sin carpeta. La web lo llama «Colocar carpeta en la
-        // papelera de reciclaje» y ni siquiera pide confirmación.
-        //
-        // Antes esto decía «se borra» y sólo hablaba de los marcadores; iOS decía justo lo
-        // contrario («se borra todo lo de dentro, no se puede deshacer»). Las dos mentían.
+        // Checked against the server, not assumed: deleting a folder sends it to the TRASH together
+        // with its subfolders (both can be restored), and the bookmarks inside are NOT deleted: they
+        // survive without a folder. The web calls it "Move folder to the recycle bin" and does not
+        // even ask for confirmation. The text must say that, not "everything inside is deleted".
         title = { Text("Move folder to trash") },
         text = {
             Text(

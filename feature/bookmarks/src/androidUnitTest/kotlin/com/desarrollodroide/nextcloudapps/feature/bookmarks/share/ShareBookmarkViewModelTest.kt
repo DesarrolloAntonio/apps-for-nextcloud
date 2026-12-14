@@ -29,15 +29,15 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- * La hoja «Save to Bookmarks» que se abre al compartir un enlace desde otra app.
+ * The "Save to Bookmarks" sheet that opens when a link is shared from another app.
  *
- * Vive en `androidUnitTest` y no en `commonTest` porque [ShareBookmarkViewModel] es de
- * `androidMain`: iOS comparte con su propia extensión, y en commonMain sólo va lo que usa iOS. Los
- * fakes son los de `commonTest` del módulo, que este source set ve.
+ * It lives in `androidUnitTest` and not in `commonTest` because [ShareBookmarkViewModel] is in
+ * `androidMain`: iOS shares through its own extension, and commonMain only holds what iOS uses. The
+ * fakes are the module's `commonTest` ones, which this source set can see.
  *
- * Ojo con el fake: al abrir, el ViewModel pide el árbol al servidor y el fake lo vuelca en
- * `foldersFlow` (como hace Room). Por eso las carpetas se siembran en los dos sitios — la caché y
- * la respuesta del servidor —, o la respuesta por defecto (vacía) las borraría.
+ * Watch out for the fake: on open, the ViewModel asks the server for the tree and the fake dumps it
+ * into `foldersFlow` (as Room does). That is why folders are seeded in both places — the cache and
+ * the server response — or the default (empty) response would wipe them.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class ShareBookmarkViewModelTest {
@@ -45,18 +45,18 @@ class ShareBookmarkViewModelTest {
     private lateinit var authRepo: FakeAuthRepository
     private lateinit var bookmarksRepo: FakeBookmarksRepository
 
-    /** Las carpetas que se han pedido recordar para la próxima vez. */
+    /** The folders that were asked to be remembered for next time. */
     private val remembered = mutableListOf<Int>()
 
-    private val link = SharedLink(url = "https://example.com/articulo", title = "Un artículo")
+    private val link = SharedLink(url = "https://example.com/article", title = "An article")
 
     private val tree = listOf(
         testFolder(
             id = 1,
-            title = "Trabajo",
-            children = listOf(testFolder(id = 2, title = "Lecturas", parentFolder = 1))
+            title = "Work",
+            children = listOf(testFolder(id = 2, title = "Reading", parentFolder = 1))
         ),
-        testFolder(id = 3, title = "Casa")
+        testFolder(id = 3, title = "Home")
     )
 
     @BeforeTest
@@ -73,7 +73,7 @@ class ShareBookmarkViewModelTest {
         Dispatchers.resetMain()
     }
 
-    /** La caché y lo que contesta el servidor al refrescar, iguales. */
+    /** The cache and what the server answers on refresh, both the same. */
     private fun seedFolders(folders: List<Folder>) {
         bookmarksRepo.foldersFlow.value = folders
         bookmarksRepo.getFolderHierarchyResult = Result.success(folders)
@@ -94,15 +94,15 @@ class ShareBookmarkViewModelTest {
 
     private fun ShareBookmarkViewModel.ready() = assertIs<ShareBookmarkState.Ready>(state.value)
 
-    // MARK: - Arranque
+    // MARK: - Startup
 
     @Test
-    fun `sin enlace no hay nada que guardar`() = runTest {
+    fun `with no link there is nothing to save`() = runTest {
         assertIs<ShareBookmarkState.NoLink>(createViewModel(sharedLink = null).state.value)
     }
 
     @Test
-    fun `sin sesion pide entrar y guardar no crea nada`() = runTest {
+    fun `with no session it asks to sign in and saving creates nothing`() = runTest {
         authRepo.currentSession = null
         val viewModel = createViewModel()
 
@@ -113,55 +113,55 @@ class ShareBookmarkViewModelTest {
     }
 
     @Test
-    fun `la url y el titulo salen del enlace compartido`() = runTest {
+    fun `the url and the title come from the shared link`() = runTest {
         val ready = createViewModel().ready()
 
-        assertEquals("https://example.com/articulo", ready.url)
-        assertEquals("Un artículo", ready.title)
+        assertEquals("https://example.com/article", ready.url)
+        assertEquals("An article", ready.title)
         assertEquals("", createViewModel(sharedLink = link.copy(title = null)).ready().title)
     }
 
     @Test
-    fun `solo se ofrecen las carpetas propias con su profundidad`() = runTest {
-        // En las compartidas conmigo el servidor puede no dejar escribir: no se ofrecen, ni lo que
-        // cuelga de ellas.
+    fun `only own folders are offered with their depth`() = runTest {
+        // On folders shared with me the server may not allow writing: they are not offered, nor is
+        // anything under them.
         seedFolders(
             tree + testFolder(
                 id = 7,
-                title = "De otra",
-                userId = "otra",
-                children = listOf(testFolder(id = 8, title = "Dentro de la de otra", parentFolder = 7))
-            ) + testFolder(id = 9, title = "Mía con uid", userId = "testuser")
+                title = "Someone else's",
+                userId = "other",
+                children = listOf(testFolder(id = 8, title = "Inside someone else's", parentFolder = 7))
+            ) + testFolder(id = 9, title = "Mine with uid", userId = "testuser")
         )
 
         val ready = createViewModel().ready()
 
         assertEquals(
             listOf(
-                ShareFolderOption(1, "Trabajo", 0),
-                ShareFolderOption(2, "Lecturas", 1),
-                ShareFolderOption(3, "Casa", 0),
-                ShareFolderOption(9, "Mía con uid", 0)
+                ShareFolderOption(1, "Work", 0),
+                ShareFolderOption(2, "Reading", 1),
+                ShareFolderOption(3, "Home", 0),
+                ShareFolderOption(9, "Mine with uid", 0)
             ),
             ready.folders
         )
     }
 
     @Test
-    fun `abre en la carpeta de la ultima vez`() = runTest {
+    fun `opens in the folder used last time`() = runTest {
         assertEquals(2, createViewModel(lastFolderId = 2).ready().selectedFolderId)
     }
 
     @Test
-    fun `si la carpeta de la ultima vez ya no esta abre en la raiz`() = runTest {
+    fun `if the last used folder is gone it opens at the root`() = runTest {
         assertEquals(ROOT_FOLDER_ID, createViewModel(lastFolderId = 99).ready().selectedFolderId)
     }
 
     @Test
-    fun `con la cache vacia al abrir la carpeta de la ultima vez se elige cuando llegan las carpetas`() = runTest {
-        // La primera vez en el dispositivo la caché está vacía: la hoja sale en la raíz y las carpetas
-        // llegan después, con la respuesta del servidor. Antes la de la última vez sólo se miraba en
-        // la primera emisión y se perdía (2026-12-09).
+    fun `with an empty cache the last used folder is chosen when the folders arrive`() = runTest {
+        // The first time on the device the cache is empty: the sheet opens at the root and the folders
+        // arrive later, with the server response. The last used folder must be applied then too, not
+        // only on the first emission.
         bookmarksRepo.foldersFlow.value = emptyList()
         bookmarksRepo.getFolderHierarchyResult = Result.success(tree)
 
@@ -169,10 +169,10 @@ class ShareBookmarkViewModelTest {
     }
 
     @Test
-    fun `la carpeta que elige el usuario no la pisa la de la ultima vez al llegar mas carpetas`() = runTest {
-        // La pareja del anterior: una vez que el usuario ha elegido, manda él.
-        val casa = listOf(testFolder(id = 3, title = "Casa"))
-        seedFolders(casa)
+    fun `the folder the user picks is not overridden by the last used one when more folders arrive`() = runTest {
+        // Counterpart of the previous one: once the user has picked, their choice wins.
+        val home = listOf(testFolder(id = 3, title = "Home"))
+        seedFolders(home)
         val viewModel = createViewModel(lastFolderId = 2)
         viewModel.onFolderSelected(3)
 
@@ -181,33 +181,33 @@ class ShareBookmarkViewModelTest {
         assertEquals(3, viewModel.ready().selectedFolderId)
     }
 
-    // MARK: - Ya guardado
+    // MARK: - Already saved
 
     @Test
-    fun `avisa si el enlace ya esta guardado y dice en que carpetas`() = runTest {
-        // La misma dirección salvo la barra final cuenta como la misma.
+    fun `warns if the link is already saved and says in which folders`() = runTest {
+        // The same address apart from a trailing slash counts as the same.
         bookmarksRepo.observeBookmarksResult = listOf(
-            testBookmark(id = 50, url = "https://example.com/articulo/", folders = listOf(ROOT_FOLDER_ID, 1, 42))
+            testBookmark(id = 50, url = "https://example.com/article/", folders = listOf(ROOT_FOLDER_ID, 1, 42))
         )
 
         val ready = createViewModel().ready()
 
-        assertEquals(listOf("No folder", "Trabajo", "a folder"), ready.alreadySavedIn)
+        assertEquals(listOf("No folder", "Work", "a folder"), ready.alreadySavedIn)
     }
 
     @Test
-    fun `un marcador guardado sin carpetas cuenta como guardado en la raiz`() = runTest {
+    fun `a saved bookmark with no folders counts as saved at the root`() = runTest {
         bookmarksRepo.observeBookmarksResult = listOf(
-            testBookmark(id = 50, url = "https://example.com/articulo", folders = emptyList())
+            testBookmark(id = 50, url = "https://example.com/article", folders = emptyList())
         )
 
         assertEquals(listOf("No folder"), createViewModel().ready().alreadySavedIn)
     }
 
     @Test
-    fun `si el enlace no esta guardado no avisa`() = runTest {
-        // La pareja de los dos anteriores: otra URL no dispara el aviso.
-        bookmarksRepo.observeBookmarksResult = listOf(testBookmark(id = 50, url = "https://example.com/otro"))
+    fun `if the link is not saved there is no warning`() = runTest {
+        // Counterpart of the previous two: a different URL does not trigger the warning.
+        bookmarksRepo.observeBookmarksResult = listOf(testBookmark(id = 50, url = "https://example.com/other"))
 
         assertNull(createViewModel().ready().alreadySavedIn)
     }
@@ -215,25 +215,25 @@ class ShareBookmarkViewModelTest {
     // MARK: - Guardar
 
     @Test
-    fun `guardar crea el marcador en la carpeta elegida y la recuerda`() = runTest {
+    fun `saving creates the bookmark in the chosen folder and remembers it`() = runTest {
         val viewModel = createViewModel()
         viewModel.onFolderSelected(2)
         viewModel.onTitleChange("  Leer luego  ")
 
         viewModel.save()
 
-        assertEquals(listOf("https://example.com/articulo"), bookmarksRepo.createBookmarkCalls)
+        assertEquals(listOf("https://example.com/article"), bookmarksRepo.createBookmarkCalls)
         assertEquals(listOf(listOf(2)), bookmarksRepo.createBookmarkFolders)
         assertEquals(listOf<String?>("Leer luego"), bookmarksRepo.createBookmarkTitles)
         assertEquals(listOf(2), remembered)
         assertEquals(
-            ShareBookmarkState.Saved(folderId = 2, folderTitle = "Lecturas", pending = false),
+            ShareBookmarkState.Saved(folderId = 2, folderTitle = "Reading", pending = false),
             viewModel.state.value
         )
     }
 
     @Test
-    fun `un titulo en blanco se manda como null para que lo ponga el servidor`() = runTest {
+    fun `a blank title is sent as null so the server sets it`() = runTest {
         val viewModel = createViewModel()
         viewModel.onTitleChange("   ")
 
@@ -243,9 +243,9 @@ class ShareBookmarkViewModelTest {
     }
 
     @Test
-    fun `un marcador en la raiz que vuelve con id negativo queda pendiente`() = runTest {
-        // El repositorio crea el marcador con un id temporal negativo y lo cambia por el del
-        // servidor al subirlo; si sigue negativo, se ha quedado en la cola.
+    fun `a root bookmark that comes back with a negative id stays pending`() = runTest {
+        // The repository creates the bookmark with a temporary negative id and swaps it for the
+        // server's when it uploads; if it is still negative, it stayed in the queue.
         bookmarksRepo.createBookmarkResult = Result.success(testBookmark(id = -4))
         val viewModel = createViewModel()
 
@@ -259,21 +259,21 @@ class ShareBookmarkViewModelTest {
     }
 
     @Test
-    fun `si falla se ve el error la hoja sigue abierta y no se recuerda la carpeta`() = runTest {
-        bookmarksRepo.createBookmarkResult = Result.failure(IllegalStateException("Sin permiso en la carpeta"))
+    fun `if it fails the error shows the sheet stays open and the folder is not remembered`() = runTest {
+        bookmarksRepo.createBookmarkResult = Result.failure(IllegalStateException("No permission on the folder"))
         val viewModel = createViewModel()
         viewModel.onFolderSelected(3)
 
         viewModel.save()
 
         val ready = viewModel.ready()
-        assertEquals("Sin permiso en la carpeta", ready.error)
+        assertEquals("No permission on the folder", ready.error)
         assertFalse(ready.isSaving)
-        assertTrue(remembered.isEmpty(), "sólo se recuerda una carpeta que ha funcionado")
+        assertTrue(remembered.isEmpty(), "only a folder that worked is remembered")
     }
 
     @Test
-    fun `dos toques seguidos en guardar crean un solo marcador`() = runTest {
+    fun `two quick taps on save create a single bookmark`() = runTest {
         val gate = CompletableDeferred<Unit>()
         bookmarksRepo.createBookmarkGate = gate
         val viewModel = createViewModel()
@@ -288,10 +288,10 @@ class ShareBookmarkViewModelTest {
         assertIs<ShareBookmarkState.Saved>(viewModel.state.value)
     }
 
-    // MARK: - Re-emisiones de carpetas
+    // MARK: - Folder re-emissions
 
     @Test
-    fun `si la carpeta elegida sigue en el arbol nuevo se conserva`() = runTest {
+    fun `if the chosen folder is still in the new tree it is kept`() = runTest {
         val viewModel = createViewModel()
         viewModel.onFolderSelected(2)
         viewModel.onTitleChange("Lo escrito")
@@ -305,21 +305,21 @@ class ShareBookmarkViewModelTest {
     }
 
     @Test
-    fun `si la carpeta elegida desaparece del arbol se vuelve a la raiz`() = runTest {
-        // La pareja del anterior: guardar en una carpeta que ya no existe acabaría en un error del
-        // servidor (o en un marcador perdido en la cola).
+    fun `if the chosen folder disappears from the tree it goes back to the root`() = runTest {
+        // Counterpart of the previous one: saving into a folder that no longer exists would end in a
+        // server error (or a bookmark lost in the queue).
         val viewModel = createViewModel()
         viewModel.onFolderSelected(2)
 
-        bookmarksRepo.foldersFlow.value = listOf(testFolder(id = 3, title = "Casa"))
+        bookmarksRepo.foldersFlow.value = listOf(testFolder(id = 3, title = "Home"))
 
         assertEquals(ROOT_FOLDER_ID, viewModel.ready().selectedFolderId)
     }
 
     @Test
-    fun `guardado la emision que provoca el propio marcador no lo devuelve a Ready`() = runTest {
-        // Volver a Ready cancelaba el cierre de la hoja, que se quedaba abierta (ver
-        // ShareNoteViewModel). La pareja es el test de arriba: antes de guardar, sí se actualiza.
+    fun `once saved the emission caused by the bookmark itself does not return it to Ready`() = runTest {
+        // Going back to Ready cancelled the sheet closing, leaving it open (see
+        // ShareNoteViewModel). The counterpart is the test above: before saving, it does update.
         val viewModel = createViewModel()
         viewModel.save()
         assertIs<ShareBookmarkState.Saved>(viewModel.state.value)

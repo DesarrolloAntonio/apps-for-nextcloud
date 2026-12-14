@@ -11,20 +11,18 @@ plugins {
     alias(libs.plugins.compose.compiler)
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.kotlin.parcelize)
-    // Compose Hot Reload retirado (auditoría 2026-07-27, O5): el plugin se aplicaba
-    // incondicionalmente, así que su runtime —y la PreviewActivity exportada y los
-    // permisos que ésta implica en el manifest fusionado— entraban también en la build
-    // de RELEASE.
+    // Compose Hot Reload is not applied: the plugin used to be applied unconditionally, so its
+    // runtime (and the exported PreviewActivity and the permissions it implies in the merged
+    // manifest) also ended up in the RELEASE build.
     //
-    // Para recuperarlo SOLO en desarrollo hacen falta las tres piezas:
-    //   1. restaurar el repo `packages.jetbrains.team/maven/p/firework/dev` en
-    //      settings.gradle.kts → pluginManagement (se retiró con el plugin);
-    //   2. aplicar el alias de forma CONDICIONAL, nunca a secas, p. ej.:
+    // To bring it back for development ONLY, you need all three pieces:
+    //   1. restore the `packages.jetbrains.team/maven/p/firework/dev` repo in
+    //      settings.gradle.kts → pluginManagement (it was removed with the plugin);
+    //   2. apply the alias CONDITIONALLY, never unconditionally, e.g.:
     //        if (providers.gradleProperty("hotReload").isPresent) apply(plugin = "org.jetbrains.compose-hot-reload")
-    //   3. NO volver a envolver `App()` con `DevelopmentEntryPoint` en commonMain:
-    //      commonMain entra en todos los build types. Si hace falta, en un source set
-    //      de debug.
-    // El alias sigue declarado en gradle/libs.versions.toml (`composeHotReload`, :165).
+    //   3. do NOT wrap `App()` in `DevelopmentEntryPoint` again in commonMain:
+    //      commonMain goes into every build type. If needed, use a debug source set.
+    // The alias is still declared in gradle/libs.versions.toml (`composeHotReload`).
     // SKIE disabled - doesn't support Kotlin 2.2.10 yet
     // alias(libs.plugins.skie)
 }
@@ -46,8 +44,7 @@ if (e2ePropertiesFile.exists()) {
 kotlin {
     androidTarget {
         compilerOptions {
-            // P1-10: aligned with the library convention plugins (17); the app
-            // was the only module still on 11.
+            // Aligned with the library convention plugins (17).
             jvmTarget.set(JvmTarget.JVM_17)
         }
     }
@@ -83,13 +80,13 @@ kotlin {
             implementation(libs.androidx.work.runtime)
             implementation(libs.androidx.lifecycle.process)
         }
-        // La política de cuándo pedir la valoración es Android puro: su test no cabe en commonTest.
+        // The policy for when to ask for a review is pure Android, so its test can't live in commonTest.
         androidUnitTest.dependencies {
             implementation(libs.kotlin.test)
         }
 
         commonMain.dependencies {
-            // Para fijar el nivel mínimo de log al arrancar (ver `NextcloudApplication` / `doInitKoin`).
+            // To set the minimum log level at startup (see `NextcloudApplication` / `doInitKoin`).
             implementation(libs.kermit)
             // Feature modules (api for iOS export)
             api(projects.feature.login)
@@ -149,7 +146,7 @@ android {
         applicationId = "com.desarrollodroide.nextcloudapps"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
-        // C1 fix: parametrizable for release/CI; falls back to 1 / "1.0.0" for dev.
+        // Parametrizable for release/CI; falls back to 1 / "1.0.0" for dev.
         versionCode = (localProperties.getProperty("APP_VERSION_CODE") ?: System.getenv("APP_VERSION_CODE"))?.toIntOrNull() ?: 1
         versionName = (localProperties.getProperty("APP_VERSION_NAME") ?: System.getenv("APP_VERSION_NAME")) ?: "1.0.0"
 
@@ -158,19 +155,19 @@ android {
 
         // E2E credentials for instrumented tests.
         //
-        // Tres cuentas, porque la app es de UNA sola sesión (`nextcloud_session_secure`) y los
-        // tests de carpetas compartidas necesitan dueño y destinatario a la vez, cada uno en su
+        // Three accounts, because the app holds ONE session (`nextcloud_session_secure`) and the
+        // shared-folder tests need an owner and a recipient at the same time, each on its own
         // device.
-        //   A = dueña (comparte)   B = destinataria (recibe)   C = ajena (NO recibe nada)
-        // La C es el control negativo: sin ella, «B ve la carpeta» pasaría igual con un bug que
-        // se la enseñara a todo el mundo.
+        //   A = owner (shares)   B = recipient (receives)   C = outsider (receives NOTHING)
+        // C is the negative control: without it, "B sees the folder" would pass just the same with
+        // a bug that showed the folder to everybody.
         //
-        // Ya NO van como `testInstrumentationRunnerArguments`: esos llegan al device como
-        // `am instrument -e`, legibles en la línea de órdenes. Van dentro del APK de test, en un
-        // asset que genera `generateE2eCredentials` (abajo) desde `e2e.properties`. Un argumento
-        // del runner sigue ganando (`-Pandroid.testInstrumentationRunnerArguments.e2e_server_url=`
-        // para la URL de LAN). B y C son opcionales: si faltan, los tests que las necesitan se
-        // saltan (`E2ETestConfig.hasSharingAccounts`), en lugar de fallar.
+        // They are NOT passed as `testInstrumentationRunnerArguments`: those reach the device as
+        // `am instrument -e`, readable on the command line. They go inside the test APK, in an
+        // asset generated by `generateE2eCredentials` (below) from `e2e.properties`. A runner
+        // argument still wins (`-Pandroid.testInstrumentationRunnerArguments.e2e_server_url=`
+        // for the LAN URL). B and C are optional: if they are missing, the tests that need them
+        // are skipped (`E2ETestConfig.hasSharingAccounts`) instead of failing.
     }
 
     testOptions {
@@ -185,7 +182,7 @@ android {
     
     signingConfigs {
         create("release") {
-            // C1 fix: real release signing. Credentials come from local.properties
+            // Real release signing. Credentials come from local.properties
             // (local builds) or env vars (CI, same names as Shiori). The keystore
             // lives OUTSIDE the repo and local.properties is gitignored — never
             // commit the keystore or these secrets.
@@ -210,7 +207,7 @@ android {
             resValue("string", "app_name", "Apps for Nextcloud (Dev)")
         }
         getByName("release") {
-            // R8 (P0-3): shrink, obfuscate and optimize. Requires the
+            // R8: shrink, obfuscate and optimize. Requires the
             // project-level proguard-rules.pro (sibling of this file) to keep
             // the reflection-driven paths of Kotlin serialization, Ktor,
             // Koin, Room, Tink, and Compose.
@@ -220,7 +217,7 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            // C1 fix: use the real release signing config when its credentials
+            // Use the real release signing config when its credentials
             // are present (local.properties or CI env). Falls back to the debug
             // keystore otherwise, so a dev release build still installs without a
             // release keystore configured.
@@ -230,10 +227,10 @@ android {
         }
     }
 
-    // Dos variantes que sólo se diferencian en lo que depende de Google Play. `play` lleva el
-    // diálogo de valoración (Play Core, en `src/androidPlay`); `fdroid` no lleva nada propietario,
-    // que es lo que exigen F-Droid e IzzyOnDroid (en `src/androidFdroid`, la misma API sin hacer
-    // nada). El resto del código es común.
+    // Two flavors that differ only in what depends on Google Play. `play` ships the review
+    // dialog (Play Core, in `src/androidPlay`); `fdroid` ships nothing proprietary, which is what
+    // F-Droid and IzzyOnDroid require (in `src/androidFdroid`, the same API doing nothing). The
+    // rest of the code is shared.
     flavorDimensions += "store"
     productFlavors {
         create("play") {
@@ -258,7 +255,7 @@ android {
     dependencies {
         debugImplementation(compose.uiTooling)
 
-        // El diálogo de valoración de Play (`review/StoreReview.kt` de la variante play).
+        // The Play review dialog (`review/StoreReview.kt` in the play flavor).
         "playImplementation"(libs.play.review)
 
         // E2E / Instrumented Test dependencies
@@ -275,14 +272,14 @@ android {
     }
 }
 
-// C1 footgun guard (T0.4): a release build without the
+// Footgun guard: a release build without the
 // RELEASE_* credentials falls back to the debug keystore silently (deliberate,
 // so dev release builds still install — see buildTypes above). Shout when that
 // combination is actually scheduled so a debug-signed "release" never ships
 // unnoticed.
 gradle.taskGraph.whenReady {
     val releasePackaging = allTasks.any {
-        // Con las variantes play/fdroid las tareas son packagePlayRelease, packageFdroidRelease…
+        // With the play/fdroid flavors the tasks are packagePlayRelease, packageFdroidRelease…
         it.project == project && Regex("package\\w*Release(Bundle)?").matches(it.name)
     }
     if (releasePackaging && !releaseSigningReady) {

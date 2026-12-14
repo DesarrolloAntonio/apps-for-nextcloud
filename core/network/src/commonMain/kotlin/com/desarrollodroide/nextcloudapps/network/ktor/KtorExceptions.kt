@@ -12,24 +12,25 @@ class ConflictException(
 ) : Exception(message)
 
 /**
- * El servidor ha contestado y ha dicho que **no**: 401 (no autenticado) o 403 (sin permiso).
+ * The server answered and said **no**: 401 (not authenticated) or 403 (no permission).
  *
- * Existe para distinguirlo de «no se ha podido llegar al servidor», que es lo que dispara el modo
- * offline. Los dos llegan como excepción al mismo `catch`, pero **no se tratan igual**: si no hay
- * red, la escritura se guarda como pendiente y se reintenta; si el servidor la ha rechazado por
- * permisos, reintentarla no va a funcionar **nunca** y encolarla sólo deja basura en la cola.
+ * It exists to tell this apart from "the server could not be reached", which is what triggers
+ * offline mode. Both arrive as an exception in the same `catch`, but they are **not handled the
+ * same way**: with no network the write is stored as pending and retried; if the server rejected
+ * it for lack of permissions, retrying will **never** work and queueing it only leaves junk in
+ * the queue.
  *
- * QA 2026-08-13: pasó de verdad. Con una cuenta que en un tablero compartido tiene `edit` pero no
- * `manage`, crear una columna daba 403 → `createStack` lo tomaba por «estamos sin red» → columna en
- * `PENDING_CREATE` para siempre, reintentando contra un servidor que siempre iba a decir que no, y
- * sin un solo aviso al usuario.
+ * This really happened: with an account that has `edit` but not `manage` on a shared board,
+ * creating a column returned 403, `createStack` took it for "we are offline", and the column
+ * stayed in `PENDING_CREATE` forever, retrying against a server that would always say no, with
+ * no notice to the user.
  */
 //
-// QA17-07b-10: SÓLO el 403. Un 401 no dice nada de esta escritura: dice que la sesión ya no vale
-// (app-password revocada o caducada), y eso lo cuenta el diálogo global de QA17-01-11, que promete
-// «Nothing on this device is deleted». Tomarlo por un rechazo hacía justo lo contrario: Notes marcaba
-// la nota de SÓLO LECTURA —para siempre: el listado no puede desmarcarla— y tiraba lo escrito, y el
-// drenaje de Deck tiraba las etiquetas puestas sin red (medido contra el servidor falso). Con un 401
-// la escritura espera en la cola, como sin red, y sube en cuanto se vuelve a entrar.
+// ONLY the 403. A 401 says nothing about this write: it says the session is no longer valid
+// (revoked or expired app password), and that is reported by the global dialog, which promises
+// "Nothing on this device is deleted". Treating it as a rejection did the opposite: Notes marked
+// the note READ-ONLY — forever, since the list cannot unmark it — and dropped what was written,
+// and the Deck drain dropped labels set offline. With a 401 the write waits in the queue, as
+// when offline, and goes up as soon as the user signs in again.
 fun Throwable.isAuthorizationFailure(): Boolean =
     this is HttpException && statusCode == 403

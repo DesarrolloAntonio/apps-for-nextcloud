@@ -102,10 +102,10 @@ class FakeNotesRepository : NotesRepository {
         return getNotesResult
     }
 
-    /** Ids pedidos a [getNote], en orden. */
+    /** Ids requested from [getNote], in order. */
     val getNoteCalls = mutableListOf<Int>()
 
-    /** Si está puesto, [getNote] contesta esto (la versión del servidor) en vez de la de la caché. */
+    /** If set, [getNote] answers this (the server version) instead of the cache one. */
     var getNoteResult: Result<Note>? = null
 
     override suspend fun getNote(account: NextcloudAccount, noteId: Int): Result<Note> {

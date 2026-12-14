@@ -17,19 +17,19 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
- * [SizeCappedNetworkClient]: una imagen por encima del tope se rechaza con las cabeceras, sin leer
- * el cuerpo, y no se vuelve a pedir; por debajo —o sin `Content-Length`— pasa intacta. Y
- * [isImageTooLarge] distingue ese rechazo de cualquier otro fallo, que es lo que decide si la fila
- * de News se queda sin miniatura o enseña el icono de imagen rota.
+ * [SizeCappedNetworkClient]: an image above the cap is rejected from its headers, without reading
+ * the body, and is not requested again; below it — or without `Content-Length` — it passes intact.
+ * And [isImageTooLarge] tells that rejection apart from any other failure, which decides whether
+ * the News row stays without a thumbnail or shows the broken-image icon.
  *
- * Los tamaños son los reales del feed «NASA Image of the Day» (cabecera `Content-Length` de
- * nasa.gov, 2026-11-19). Cada test usa su propio [OversizedImages]: el compartido arrastraría las
- * URLs rechazadas de un test a otro.
+ * The sizes are real ones from the "NASA Image of the Day" feed (`Content-Length` header from
+ * nasa.gov). Each test uses its own [OversizedImages]: the shared one would carry rejected URLs
+ * over from one test to the next.
  */
 class SizeCappedNetworkClientTest {
 
     private val webbPng = 208_563_652L // «Webb Captures Stellar Jets», 11958×11156
-    private val catsHeadPng = 6_140_890L // «… Captures Eerie Cat's Head», sí carga
+    private val catsHeadPng = 6_140_890L // "… Captures Eerie Cat's Head", this one loads
 
     @Test
     fun given_contentLengthOverTheCap_throwsAndNeverReadsTheBody() {
@@ -41,9 +41,9 @@ class SizeCappedNetworkClientTest {
             runBlocking { client.executeRequest(NetworkRequest(URL)) { blockRan = true } }
         }
 
-        assertFalse(blockRan, "Coil no debe llegar a escribir el cuerpo en disco")
+        assertFalse(blockRan, "Coil must not get to write the body to disk")
         assertFalse(body.read)
-        assertTrue(body.closed, "la conexión se cierra en vez de dejarla abierta")
+        assertTrue(body.closed, "the connection is closed instead of left open")
         assertEquals(webbPng, error.contentLength)
         assertEquals(MAX_IMAGE_BYTES, error.maxBytes)
         assertEquals(URL, error.url)
@@ -61,8 +61,8 @@ class SizeCappedNetworkClientTest {
             }
         }
 
-        assertEquals(1, network.calls, "la segunda vez ya se sabe que no cabe")
-        assertTrue(URL in oversized, "la fila de la lista lo consulta para no pintar miniatura")
+        assertEquals(1, network.calls, "the second time it is already known not to fit")
+        assertTrue(URL in oversized, "the list row checks it to avoid drawing a thumbnail")
     }
 
     @Test
@@ -90,7 +90,7 @@ class SizeCappedNetworkClientTest {
 
     @Test
     fun given_noContentLength_passes() {
-        // Respuesta `chunked`: no se sabe el tamaño de antemano y no se corta (límite documentado).
+        // `chunked` response: the size is not known beforehand and it is not cut (documented limit).
         val noLength = NetworkResponse(code = 200, body = FakeBody())
         val client = SizeCappedNetworkClient(FakeNetworkClient(noLength), maxBytes = 1, oversized = OversizedImages())
 
@@ -107,7 +107,7 @@ class SizeCappedNetworkClientTest {
 
     @Test
     fun given_otherFailure_isNotImageTooLarge() {
-        // Sin red o un 404: la fila sigue enseñando el icono de imagen rota.
+        // No network or a 404: the row keeps showing the broken-image icon.
         assertFalse(IOException("Unable to resolve host \"www.nasa.gov\"").isImageTooLarge())
         assertFalse(IllegalStateException("HTTP 404").isImageTooLarge())
     }
@@ -115,7 +115,7 @@ class SizeCappedNetworkClientTest {
     private fun response(contentLength: Long, body: FakeBody) = NetworkResponse(
         code = 200,
         headers = NetworkHeaders.Builder()
-            .set("content-length", contentLength.toString()) // en minúsculas, como llega por HTTP/2
+            .set("content-length", contentLength.toString()) // lowercase, as it arrives over HTTP/2
             .set("Content-Type", "image/png")
             .build(),
         body = body,

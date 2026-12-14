@@ -134,7 +134,7 @@ interface BookmarksApi {
      * It also sidesteps the fact that a soft-deleted bookmark can't be purged item by item:
      * `GET /bookmark/deleted` doesn't return its `folders`, so
      * `DELETE /folder/{id}/bookmarks/{id}?hardDelete=true` has no valid parent to address and the
-     * server answers 400 (verified on device 2026-07-27).
+     * server answers 400.
      */
     suspend fun emptyTrash()
 

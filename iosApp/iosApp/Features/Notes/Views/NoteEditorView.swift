@@ -21,8 +21,8 @@ struct NoteEditorView: View {
     /// Drives the markdown toolbar's insert-at-caret behavior over the UITextView body.
     @StateObject private var mdController = MarkdownEditorController()
 
-    /// El cursor arranca en el Título cuando la nota es nueva. Android hacía lo mismo y aquí no:
-    /// creabas una nota y te quedabas sin cursor y sin teclado, con «Title» de marca de agua.
+    /// The cursor starts in the Title when the note is new. Without it you created a note and were left
+    /// with no cursor and no keyboard, only the "Title" placeholder.
     @FocusState private var tituloEnfocado: Bool
 
     /// Whether this is a brand new note (vs editing an existing one).
@@ -63,8 +63,8 @@ struct NoteEditorView: View {
                 viewModel.deleteSelectedNote()
             }
         } message: {
-            // No es "permanente": Nextcloud manda la nota a la papelera de Archivos, y de ahí
-            // se puede recuperar. Decir lo contrario asusta de más y encima es falso.
+            // Not "permanent": Nextcloud moves the note to the Files trash, and it can be recovered from
+            // there. Saying otherwise scares people for nothing and is false.
             Text("This note will be moved to the server's trash.")
         }
     }
@@ -83,8 +83,8 @@ struct NoteEditorView: View {
             .padding(.top, 12)
             .focused($tituloEnfocado)
             .onAppear {
-                // Sólo en la nota nueva: al abrir una existente el teclado no debe saltar solo
-                // (es el mismo criterio que AND-749 en Android).
+                // Only on a new note: opening an existing one must not pop the keyboard up by itself
+                // (same criterion as on Android).
                 if isNew { tituloEnfocado = true }
             }
 
@@ -123,8 +123,8 @@ struct NoteEditorView: View {
                     get: { viewModel.editContent },
                     set: { viewModel.updateEditContent($0) }
                 ),
-                // IOS-30: mientras sea la misma nota el UITextView manda; al cambiar de nota se
-                // resincroniza.
+                // While it is the same note the UITextView is the source of truth; when the note changes it
+                // is resynced.
                 documentId: viewModel.editingNoteId.map(String.init) ?? "new",
                 controller: mdController
             )
@@ -133,11 +133,11 @@ struct NoteEditorView: View {
 
     // MARK: - Viewer (selected, not editing)
 
-    /// `12 — Notes · Editor` del lienzo en modo lectura: titular grande, «Modified …» con la
-    /// categoría en chip, y el cuerpo dentro de la tarjeta de cristal.
+    /// The Notes editor canvas screen in reading mode: large headline, "Modified …" with the
+    /// category as a chip, and the body inside the glass card.
     ///
-    /// El lienzo pinta el cuerpo en monoespaciada porque su nota de ejemplo es código; aquí se
-    /// sigue renderizando el markdown, que es lo que hace la app.
+    /// The canvas draws the body in monospace because its sample note is code; here the markdown
+    /// is still rendered, which is what the app does.
     private func viewerContent(for note: Note) -> some View {
         let mist = MistScheme.current(colorScheme)
         return ScrollView {
@@ -170,7 +170,7 @@ struct NoteEditorView: View {
                             .font(.system(size: 15, design: .monospaced))
                             .foregroundStyle(mist.label)
                             .frame(maxWidth: .infinity, alignment: .leading)
-                            // Sin esto el cuerpo de la nota en lectura no se puede copiar.
+                            // Without this the body of the note cannot be copied in reading mode.
                             .textSelection(.enabled)
                     }
                 }
@@ -197,19 +197,18 @@ struct NoteEditorView: View {
     @ToolbarContentBuilder
     private var toolbarContent: some ToolbarContent {
         if viewModel.isEditing {
-            // Aquí había un botón «Cancel», y era mentira: el editor autoguarda con 2 s de rebote,
-            // así que cuando llegas a pulsarlo lo escrito YA está en Room y **ya se ha subido al
-            // servidor**. Medido el 2026-09-02: escribir ` CANCELADO`, pulsar Cancel, y el
-            // `GET /notes/{id}` del NAS devolvía ese texto. `cancelEditing()` sólo vaciaba el búfer
-            // de pantalla, que es lo peor de los dos mundos — parece que descarta y no descarta.
+            // There used to be a "Cancel" button here, and it was a lie: the editor autosaves with a 2 s debounce,
+            // so by the time you tap it what you typed is ALREADY in Room and **already uploaded to the
+            // server**. Typing ` CANCELLED`, tapping Cancel and calling `GET /notes/{id}` returned that text.
+            // `cancelEditing()` only cleared the on-screen buffer, which is the worst of both worlds: it
+            // looks like it discards and it does not.
             //
-            // Con autoguardado no hay "cancelar", hay deshacer: es lo que hacen Apple Notes y la
-            // web de Nextcloud, ninguna de las dos tiene ese botón. Salir con `<` guarda (IOS-33) y
-            // Android hace ya lo mismo desde 2026-09-02.
+            // With autosave there is no "cancel", there is undo: that is what Apple Notes and the Nextcloud
+            // web app do, and neither has that button. Leaving with `<` saves, and Android does the same.
             ToolbarItem(placement: .confirmationAction) {
-                // Guardar puede tardar: el servidor bloquea el fichero de la nota y se han medido
-                // esperas de 20-30 s. Sin señal, pulsas «Save» y no sabes si ha pasado algo — que
-                // es justo lo que reportó el usuario en la hoja de conflictos (2026-08-21).
+                // Saving can take a while: the server locks the note's file and waits of 20-30 s have been
+                // measured. With no signal you tap "Save" and cannot tell whether anything happened, which is
+                // exactly what a user reported on the conflicts sheet.
                 if viewModel.isSavingNote {
                     HStack(spacing: 6) {
                         ProgressView()
@@ -219,10 +218,10 @@ struct NoteEditorView: View {
                 Button("Save") {
                     viewModel.saveNote()
                 }
-                // IOS-33: Nextcloud Notes deriva el título de la primera línea, así que exigirlo
-                // aparte bloqueaba guardar una nota en la que sólo habías escrito el cuerpo — con
-                // el botón muerto y sin explicar por qué. Sólo se bloquea si NO hay nada que
-                // guardar, que es además lo que el servidor rechaza.
+                // Nextcloud Notes derives the title from the first line, so requiring it separately
+                // blocked saving a note where you had only typed the body, with a dead button and no
+                // explanation. It is only blocked if there is NOTHING to save, which is also what the
+                // server rejects.
                 .disabled(
                     viewModel.editTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
                     viewModel.editContent.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -274,22 +273,21 @@ struct NoteEditorView: View {
 private extension String {
     /// Minimal markdown → HTML conversion good enough for inline preview.
     ///
-    /// Cubre lo mismo que el renderizador de Android (`com.mikepenz.markdown`) para que **la misma
-    /// nota no se vea rota en una plataforma y bien en la otra**: hasta el 2026-09-02 aquí faltaban
-    /// las **tablas** y las **citas**, que salían en crudo (`| a | b |`, `> cita`) mientras Android
-    /// las pintaba.
+    /// Covers the same as Android's renderer (`com.mikepenz.markdown`) so that **the same note
+    /// does not look broken on one platform and fine on the other**: **tables** and **quotes** used
+    /// to show up raw (`| a | b |`, `> quote`) here while Android rendered them.
     func markdownToHTML() -> String {
-        // Escape HTML primero: a partir de aquí el `>` de las citas viaja como `&gt;`.
+        // Escape HTML first: from here on the `>` of quotes travels as `&gt;`.
         var html = self
             .replacingOccurrences(of: "&", with: "&amp;")
             .replacingOccurrences(of: "<", with: "&lt;")
             .replacingOccurrences(of: ">", with: "&gt;")
 
-        // Tablas. Se hacen en una pasada por líneas (una tabla es un BLOQUE, no una línea suelta)
-        // y el resultado se aparca tras un testigo: si no, el `\n → <br/>` del final metería saltos
-        // dentro del `<table>` y lo rompería.
-        var tablas: [String] = []
-        html = html.extractingTables(into: &tablas)
+        // Tables. Done in one pass over the lines (a table is a BLOCK, not a loose line) and the
+        // result is parked behind a placeholder: otherwise the final `\n → <br/>` would put breaks
+        // inside the `<table>` and break it.
+        var tables: [String] = []
+        html = html.extractingTables(into: &tables)
 
         // Headings
         html = html.replacingOccurrences(of: "(?m)^###### (.+)$", with: "<h6>$1</h6>", options: .regularExpression)
@@ -298,7 +296,7 @@ private extension String {
         html = html.replacingOccurrences(of: "(?m)^### (.+)$",    with: "<h3>$1</h3>", options: .regularExpression)
         html = html.replacingOccurrences(of: "(?m)^## (.+)$",     with: "<h2>$1</h2>", options: .regularExpression)
         html = html.replacingOccurrences(of: "(?m)^# (.+)$",      with: "<h1>$1</h1>", options: .regularExpression)
-        // Citas. El `>` ya está escapado, así que se busca `&gt;`.
+        // Quotes. The `>` is already escaped, so look for `&gt;`.
         html = html.replacingOccurrences(
             of: "(?m)^&gt;\\s?(.*)$",
             with: "<blockquote>$1</blockquote>",
@@ -319,67 +317,66 @@ private extension String {
         // Newlines → <br>
         html = html.replacingOccurrences(of: "\n", with: "<br/>")
 
-        // Y ahora sí, las tablas de vuelta en su sitio.
-        for (indice, tabla) in tablas.enumerated() {
-            html = html.replacingOccurrences(of: "\u{0}TABLA\(indice)\u{0}", with: tabla)
+        // And now the tables go back in place.
+        for (index, table) in tables.enumerated() {
+            html = html.replacingOccurrences(of: "\u{0}TABLA\(index)\u{0}", with: table)
         }
         return html
     }
 
-    /// Sustituye cada bloque de tabla markdown por un testigo y guarda su HTML en [tablas].
+    /// Replaces each markdown table block with a placeholder and stores its HTML in [tables].
     ///
-    /// Una tabla es una fila `| … |`, una fila separadora `|---|---|` y las filas de datos. La
-    /// separadora sólo dice cómo se alinea: no se pinta.
-    func extractingTables(into tablas: inout [String]) -> String {
-        let lineas = self.components(separatedBy: "\n")
-        var salida: [String] = []
+    /// A table is a `| … |` row, a `|---|---|` separator row and the data rows. The separator
+    /// only says how to align: it is not drawn.
+    func extractingTables(into tables: inout [String]) -> String {
+        let lines = self.components(separatedBy: "\n")
+        var output: [String] = []
         var i = 0
 
-        func esFila(_ l: String) -> Bool {
+        func isRow(_ l: String) -> Bool {
             let t = l.trimmingCharacters(in: .whitespaces)
             return t.hasPrefix("|") && t.count > 1
         }
-        func esSeparadora(_ l: String) -> Bool {
+        func isSeparator(_ l: String) -> Bool {
             let t = l.trimmingCharacters(in: .whitespaces)
-            return esFila(t) && t.range(of: "^\\|[\\s:|-]*-[\\s:|-]*\\|?$", options: .regularExpression) != nil
+            return isRow(t) && t.range(of: "^\\|[\\s:|-]*-[\\s:|-]*\\|?$", options: .regularExpression) != nil
         }
-        func celdas(_ l: String) -> [String] {
+        func cells(_ l: String) -> [String] {
             var t = l.trimmingCharacters(in: .whitespaces)
             if t.hasPrefix("|") { t.removeFirst() }
             if t.hasSuffix("|") { t.removeLast() }
             return t.components(separatedBy: "|").map { $0.trimmingCharacters(in: .whitespaces) }
         }
 
-        while i < lineas.count {
-            // Hace falta cabecera + separadora para que sea una tabla y no un texto con tuberías.
-            if i + 1 < lineas.count, esFila(lineas[i]), esSeparadora(lineas[i + 1]) {
-                let cabecera = celdas(lineas[i])
-                var filas: [[String]] = []
+        while i < lines.count {
+            // A header plus a separator are needed for it to be a table and not text with pipes.
+            if i + 1 < lines.count, isRow(lines[i]), isSeparator(lines[i + 1]) {
+                let header = cells(lines[i])
+                var rows: [[String]] = []
                 var j = i + 2
-                while j < lineas.count, esFila(lineas[j]) {
-                    filas.append(celdas(lineas[j]))
+                while j < lines.count, isRow(lines[j]) {
+                    rows.append(cells(lines[j]))
                     j += 1
                 }
-                // NO se emite un `<table>`: `NativeHTMLText` va por `NSAttributedString`, cuyo
-                // importador de HTML no maqueta tablas — probado en el simulador el 2026-09-02, y
-                // lo que salía era **una celda por línea** (a / b / 1 / 2), que pierde las filas y
-                // encima parece una lista. Se emite cada fila en UNA línea, con la cabecera en
-                // negrita: no es la tabla que pinta Android, pero conserva lo que importa —qué va
-                // con qué— y no enseña `| a | b |` en crudo, que es de donde veníamos.
-                let separador = " &nbsp;·&nbsp; "
-                var tabla = "<p>" + cabecera.map { "<strong>\($0)</strong>" }
-                    .joined(separator: separador) + "</p>"
-                for fila in filas {
-                    tabla += "<p>" + fila.joined(separator: separador) + "</p>"
+                // No `<table>` is emitted: `NativeHTMLText` goes through `NSAttributedString`, whose HTML
+                // importer does not lay out tables. Tested in the simulator: it produced **one cell per
+                // line** (a / b / 1 / 2), which loses the rows and looks like a list. Instead each row is
+                // emitted on ONE line, with the header in bold: it is not the table Android draws, but it
+                // keeps what matters (what goes with what) and does not show `| a | b |` raw.
+                let separator = " &nbsp;·&nbsp; "
+                var table = "<p>" + header.map { "<strong>\($0)</strong>" }
+                    .joined(separator: separator) + "</p>"
+                for row in rows {
+                    table += "<p>" + row.joined(separator: separator) + "</p>"
                 }
-                salida.append("\u{0}TABLA\(tablas.count)\u{0}")
-                tablas.append(tabla)
+                output.append("\u{0}TABLA\(tables.count)\u{0}")
+                tables.append(table)
                 i = j
             } else {
-                salida.append(lineas[i])
+                output.append(lines[i])
                 i += 1
             }
         }
-        return salida.joined(separator: "\n")
+        return output.joined(separator: "\n")
     }
 }

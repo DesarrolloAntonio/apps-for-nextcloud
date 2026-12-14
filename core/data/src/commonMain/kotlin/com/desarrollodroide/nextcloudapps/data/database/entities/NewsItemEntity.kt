@@ -50,7 +50,7 @@ data class NewsItemEntity @OptIn(ExperimentalTime::class) constructor(
     val rtl: Boolean,
     val accountId: String,
     val cachedAt: Long = Clock.System.now().toEpochMilliseconds(),
-    /** DATA-31: dos ejes independientes; ver `NewsSyncStatus.kt`. */
+    /** Two independent axes; see `NewsSyncStatus.kt`. */
     val readSyncStatus: NewsReadSyncStatus = NewsReadSyncStatus.SYNCED,
     val starSyncStatus: NewsStarSyncStatus = NewsStarSyncStatus.SYNCED
 )

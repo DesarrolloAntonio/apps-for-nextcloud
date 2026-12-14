@@ -40,11 +40,11 @@ import com.desarrollodroide.nextcloudapps.model.news.NewsFolder
 fun NewsFeedsPaneContent(
     folders: List<NewsFolder>,
     /**
-     * TODAS las carpetas de la cuenta, para los selectores de destino.
+     * ALL the account's folders, for the destination pickers.
      *
-     * QA-A4-10: los diálogos de añadir y mover feed usaban la lista **visible**, y con «Hide empty
-     * folders» puesto una carpeta recién creada —vacía, por definición— no salía como destino: no
-     * había forma de meter el primer feed en ella.
+     * The add-feed and move-feed dialogs used the **visible** list, and with «Hide empty folders» on,
+     * a newly created folder (empty by definition) did not show up as a destination: there was no
+     * way to put the first feed in it.
      */
     allFolders: List<NewsFolder> = folders,
     feeds: List<NewsFeed>,
@@ -55,7 +55,7 @@ fun NewsFeedsPaneContent(
     totalStarredCount: Int,
     isLoading: Boolean,
     isRefreshing: Boolean,
-    error: String? = null, // IOS-70
+    error: String? = null,
     expandedFolders: Set<Long>,
     isExpanded: Boolean = false,
     searchQuery: String = "",
@@ -70,7 +70,7 @@ fun NewsFeedsPaneContent(
     onStarredClick: () -> Unit,
     onRefresh: () -> Unit,
     onToggleFolderExpand: (Long) -> Unit,
-    /** Ajuste «Expand folder by tapping» (QA-A4-07). */
+    /** The «Expand folder by tapping» setting. */
     folderTapBehavior: FolderTapBehavior = FolderTapBehavior.ENTIRE_ROW,
     onBackClick: () -> Unit,
     onSettingsClick: () -> Unit,
@@ -78,7 +78,7 @@ fun NewsFeedsPaneContent(
     onCreateFolder: (String) -> Unit,
     pendingSyncCount: Int = 0,
     onSyncClick: () -> Unit = {},
-    /** AND-759: para que la rueda gire mientras sincroniza. */
+    /** So the wheel spins while syncing. */
     isSyncing: Boolean = false,
     onRenameFolder: (Long, String) -> Unit = { _, _ -> },
     onDeleteFolder: (Long) -> Unit = { _ -> },
@@ -89,7 +89,7 @@ fun NewsFeedsPaneContent(
     showRefreshIndicator: Boolean = true,
     feedsListState: LazyListState = rememberLazyListState()
 ) {
-    var showAddMenu by remember { mutableStateOf(false) } // sólo para el botón de la barra (tablet)
+    var showAddMenu by remember { mutableStateOf(false) } // only for the top bar button (tablet)
     var showAddFeedDialog by remember { mutableStateOf(false) }
     var showAddFolderDialog by remember { mutableStateOf(false) }
     var folderToRename by remember { mutableStateOf<NewsFolder?>(null) }
@@ -133,15 +133,14 @@ fun NewsFeedsPaneContent(
                     actions = {
                         // Offline-first: pending read/star changes — tap to push now. On the home
                         // (feeds) top bar, matching iOS' NewsFeedsView toolbar.
-                        // En tablet este botón vive en el panel de la DERECHA (la lista de
-                        // artículos) y aquí sobra: los dos paneles se ven a la vez y saldría dos
-                        // veces el mismo botón con el mismo globo. En teléfono cada pantalla va
-                        // por su cuenta, así que sale en las dos. El panel derecho siempre está
-                        // poblado en tablet (auto-selección del primer feed sin leer, o el filtro
-                        // Unread), así que esconderlo aquí no deja al usuario sin botón.
+                        // On tablet this button lives in the RIGHT pane (the article list) and is redundant
+                        // here: both panes are visible at once and the same button with the same badge would
+                        // show twice. On phone each screen is on its own, so it shows in both. The right pane
+                        // is always populated on tablet (auto-selection of the first unread feed, or the Unread
+                        // filter), so hiding it here never leaves the user without a button.
                         //
-                        // `|| isSyncing`: si no, el botón se esfuma a mitad del giro cuando el
-                        // contador llega a 0 (mismo criterio que iOS).
+                        // `|| isSyncing`: otherwise the button vanishes halfway through the spin when the
+                        // counter reaches 0 (same rule as iOS).
                         if (!isExpanded && (pendingSyncCount > 0 || isSyncing)) {
                             SyncIconButton(
                                 isSyncing = isSyncing,
@@ -152,8 +151,8 @@ fun NewsFeedsPaneContent(
                             )
                         }
 
-                        // AND-51: FAB en teléfono; en tablet el FAB caería dentro del panel de feeds
-                        // y tapa filas (visto: cubría "Jake Wharton"), así que ahí vuelve a la barra.
+                        // FAB on phone; on tablet the FAB would sit inside the feeds pane and cover rows
+                        // (it covered "Jake Wharton"), so there it goes back to the top bar.
                         if (isExpanded) {
                             Box {
                                 FilledIconButton(
@@ -220,7 +219,7 @@ fun NewsFeedsPaneContent(
             ) {
                 NewsFeedsContent(
                     isSyncing = isSyncing,
-                    // AND-51: hueco para el FAB, o tapa la última carpeta.
+                    // Room for the FAB, or it covers the last folder.
                     bottomPadding = PaddingValues(bottom = 88.dp),
                     error = error,
                     folders = folders,
@@ -326,8 +325,8 @@ fun NewsFeedsPaneContent(
         )
     }
 
-    // Renombrar feed. El título es del cliente: el servidor guarda el que le pongas y no vuelve a
-    // pisarlo con el del RSS.
+    // Rename feed. The title belongs to the client: the server keeps whatever you set and
+    // no longer overwrites it with the RSS one.
     feedToRename?.let { feed ->
         RenameFeedDialog(
             initialTitle = feed.title,
@@ -339,7 +338,7 @@ fun NewsFeedsPaneContent(
         )
     }
 
-    // Mover feed a otra carpeta (o sacarlo a la raíz).
+    // Move feed to another folder (or take it out to the root).
     feedToMove?.let { feed ->
         MoveFeedDialog(
             feed = feed,
@@ -352,7 +351,7 @@ fun NewsFeedsPaneContent(
         )
     }
 
-    // Darse de baja de un feed.
+    // Unsubscribe from a feed.
     feedToDelete?.let { feed ->
         AlertDialog(
             onDismissRequest = { feedToDelete = null },
@@ -423,9 +422,9 @@ private fun MoveFeedDialog(
     onDismiss: () -> Unit,
     onConfirm: (Long?) -> Unit
 ) {
-    // `folderId == 0L` es la raíz en la API de News; se enseña como «No folder».
-    val actual = feed.folderId?.takeIf { it != 0L }
-    var selected by remember { mutableStateOf(actual) }
+    // `folderId == 0L` is the root in the News API; it is shown as «No folder».
+    val currentFolderId = feed.folderId?.takeIf { it != 0L }
+    var selected by remember { mutableStateOf(currentFolderId) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -440,7 +439,7 @@ private fun MoveFeedDialog(
                     overflow = TextOverflow.Ellipsis
                 )
                 Spacer(modifier = Modifier.height(12.dp))
-                // Sin carpetas la única opción sería la que ya tiene, así que se dice y ya.
+                // With no folders the only option would be the one it already has, so just say so.
                 if (folders.isEmpty()) {
                     Text("You don't have any folders yet. Create one first.")
                 } else {
@@ -464,7 +463,7 @@ private fun MoveFeedDialog(
         confirmButton = {
             TextButton(
                 onClick = { onConfirm(selected) },
-                enabled = folders.isNotEmpty() && selected != actual
+                enabled = folders.isNotEmpty() && selected != currentFolderId
             ) {
                 Text("Move")
             }
@@ -653,9 +652,9 @@ private fun RenameFolderDialog(
 }
 
 /**
- * AND-51: los dos platos del "+" de News. Viven aquí sueltos porque los usan dos anfitriones
- * distintos —el botón de la barra en tablet y el FAB en teléfono— y duplicarlos era pedir que se
- * fueran separando con el tiempo.
+ * The two entries of News' "+" menu. They live here on their own because two hosts use them
+ * (the top bar button on tablet and the FAB on phone), and duplicating them would let them
+ * drift apart over time.
  */
 @Composable
 private fun ColumnScope.NewsAddMenuItems(

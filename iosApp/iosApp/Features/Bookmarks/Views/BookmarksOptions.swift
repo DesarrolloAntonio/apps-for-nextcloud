@@ -21,11 +21,11 @@ enum BookmarkSortOption: String, CaseIterable {
         }
     }
 
-    /// Sufijo del identificador de test: `bm_sort_option_<esto>`.
+    /// Suffix of the test identifier: `bm_sort_option_<this>`.
     ///
-    /// Sale del `rawValue`, que ya **es** el nombre del enum de Kotlin (`LAST_MODIFIED`, …), así que
-    /// coincide con lo que hace Compose (`sort.name.lowercase()`) sin tener que mantener dos listas
-    /// a mano. Un orden nuevo se etiqueta solo en las dos plataformas.
+    /// It comes from the `rawValue`, which already **is** the name of the Kotlin enum (`LAST_MODIFIED`, …), so it
+    /// matches what Compose does (`sort.name.lowercase()`) without keeping two lists by hand. A new sort order
+    /// gets labeled on both platforms automatically.
     var testIdentifierSuffix: String { rawValue.lowercased() }
 }
 
@@ -42,9 +42,9 @@ enum BookmarkFilterOption: String, CaseIterable {
     case archived = "ARCHIVED"
     case duplicated = "DUPLICATED"
     case brokenLinks = "BROKEN_LINKS"
-    /// Marcadores sin ninguna etiqueta — el «Untagged» de la web. Existía en el enum de Kotlin y
-    /// en toda la pila (API → repositorio → ViewModel), pero iOS **no lo pintaba**: la barra
-    /// lateral tenía 8 filtros donde Android tiene 9 (visto en el simulador el 2026-09-02).
+    /// Bookmarks with no tag at all, the web's "Untagged". It existed in the Kotlin enum and across the whole
+    /// stack (API → repository → ViewModel), but iOS **did not draw it**: the sidebar had 8 filters where
+    /// Android has 9.
     case untagged = "UNTAGGED"
     case trash = "TRASH"
 
@@ -79,14 +79,13 @@ enum BookmarkFilterOption: String, CaseIterable {
         }
     }
 
-    /// Identificador estable para los tests de UI.
+    /// Stable identifier for UI tests.
     ///
-    /// **Tiene que coincidir carácter a carácter con el `testTag` de Compose** (Android usa estos
-    /// mismos nombres en `BookmarksSidebarPaneContent.kt`), para que un caso del plan de test se
-    /// escriba una vez y valga en las dos plataformas.
+    /// **It must match the Compose `testTag` character by character** (Android uses these same names in
+    /// `BookmarksSidebarPaneContent.kt`), so a test case is written once and holds on both platforms.
     ///
-    /// Se deriva del enum a posta: un filtro nuevo obliga al compilador a nombrarlo aquí, en vez de
-    /// quedarse sin identificador y dejar ciego al test sin que nadie se entere.
+    /// It is derived from the enum on purpose: a new filter forces the compiler to name it here, instead of
+    /// being left without an identifier and blinding the test without anyone noticing.
     var testIdentifier: String {
         switch self {
         case .all: return "bm_filter_all"

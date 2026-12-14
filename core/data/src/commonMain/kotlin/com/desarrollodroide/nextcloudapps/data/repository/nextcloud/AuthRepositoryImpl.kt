@@ -74,14 +74,14 @@ class AuthRepositoryImpl(
         val normalizedUrl = serverUrl.removeSuffix("/")
         when (val result = authApi.getAppPasswordFromOneTime(normalizedUrl, loginName, oneTimePassword)) {
             is AppPasswordResult.Success -> {
-                logger.d { "Contraseña de un solo uso canjeada para: $loginName" }
+                logger.d { "One-time password redeemed for: $loginName" }
                 Result.success(result.response.apppassword)
             }
             AppPasswordResult.InvalidCredentials ->
                 Result.failure(IllegalStateException("The server doesn't recognise that code (401)."))
             AppPasswordResult.TwoFactorRequired ->
-                // 403 aquí NO es 2FA: el servidor dice que la sesión no viene de un token de un
-                // solo uso, o sea que ese código ya se gastó.
+                // A 403 here is NOT 2FA: the server says the session does not come from a one-time token, so
+                // that code has already been spent.
                 Result.failure(OneTimeCodeAlreadyUsedException())
             is AppPasswordResult.Error -> {
                 val detail = result.cause ?: result.statusCode?.let { "HTTP $it" } ?: "unknown error"
@@ -240,7 +240,7 @@ class AuthRepositoryImpl(
         }
     }
 
-    /** DATA-44: si esto falla, no hay sesión — y quien llama tiene que enterarse. */
+    /** If this fails there is no session — and the caller has to know. */
     override suspend fun saveSession(account: NextcloudAccount): Result<Unit> = withContext(ioDispatcher) {
         try {
             val sessionJson = json.encodeToString(NextcloudAccount.serializer(), account)
@@ -318,41 +318,40 @@ class AuthRepositoryImpl(
             val isValid = userInfo != null
             logger.d { "Session validation: ${if (isValid) "valid" else "invalid"}" }
 
-            // DATA-45: aquí NO se borra la sesión, aunque el comentario original decía que solo se
-            // borraba ante un rechazo explícito del servidor.
+            // The session is NOT cleared here, even though the original comment said it was only cleared on
+            // an explicit rejection from the server.
             //
-            // `getUserInfo` se traga cualquier excepción y devuelve `null` (ver
-            // `KtorNextcloudAuthApi.getUserInfo`), así que «el servidor me ha rechazado» y «no he
-            // podido llegar al servidor» llegaban aquí **indistinguibles**. Resultado: arrancar la
-            // app sin cobertura borraba las credenciales del almacén seguro y echaba al usuario a
-            // la pantalla de login — perdiendo de paso todo lo que tuviera pendiente de subir. El
-            // catch de abajo, el que decía «fallo de red, mantenemos la sesión», era **inalcanzable**.
+            // `getUserInfo` swallowed any exception and returned `null` (see
+            // `KtorNextcloudAuthApi.getUserInfo`), so "the server rejected me" and "I could not reach the
+            // server" arrived here **indistinguishable**. Result: starting the app without coverage deleted the
+            // credentials from secure storage and sent the user to the login screen — losing anything pending
+            // upload along the way. The catch below, the one that said "network failure, keep the session", was
+            // **unreachable**.
             //
-            // QA 2026-08-11: el `catch` de abajo **ya funciona**. `getUserInfo` propaga ahora la
-            // excepción de red en vez de devolver `null`, así que llegar aquí con `isValid = false`
-            // significa que el servidor ha contestado y ha dicho que no — y sólo entonces tiene
-            // sentido que el llamante cierre la sesión.
+            // The `catch` below **now works**. `getUserInfo` propagates the network exception instead of
+            // returning `null`, so reaching here with `isValid = false` means the server answered and said no —
+            // and only then does it make sense for the caller to close the session.
             isValid
         } catch (e: Exception) {
-            // No se pudo llegar al servidor. La sesión se conserva: es una app offline-first y
-            // quedarse sin red no puede costarte la cuenta ni lo que tengas sin subir.
-            logger.w(e) { "No se pudo validar la sesión (sin red); se conserva para uso offline" }
+            // The server could not be reached. The session is kept: this is an offline-first app and being
+            // without network must not cost you the account or what you have not uploaded.
+            logger.w(e) { "Could not validate the session (no network); keeping it for offline use" }
             true
         }
     }
     
     /**
-     * COMMON-17: aquí NUNCA se persiste la contraseña.
+     * The password is NEVER persisted here.
      *
-     * El login ya cambia la contraseña primaria por un **app-password** (`getAppPassword`) y es ése
-     * el que guarda la sesión: se puede revocar desde Nextcloud sin tocar la cuenta. La primaria, en
-     * cambio, se guardaba entera y para siempre **sólo para rellenar el formulario** la próxima vez
-     * — una contraseña que abre el correo, los ficheros y los ajustes del usuario, viviendo en el
-     * dispositivo a cambio de ahorrarle teclearla. Y con `AND-16` (backup sin reglas) además viaja
-     * en la transferencia entre móviles.
+     * Login already swaps the primary password for an **app password** (`getAppPassword`) and that is
+     * what the session stores: it can be revoked from Nextcloud without touching the account. The
+     * primary one, on the other hand, used to be kept in full and forever **just to fill in the form**
+     * next time — a password that opens the user's mail, files and settings, living on the device in
+     * exchange for saving them from typing it. And with backups that have no rules it also travels in
+     * a device-to-device transfer.
      *
-     * Se recuerdan el servidor y el usuario, que es lo que de verdad hace falta para prerrellenar.
-     * El borrado se hace aquí y no en quien llama para que ningún camino futuro pueda saltárselo.
+     * The server and the user are remembered, which is all that is needed to prefill. The deletion
+     * happens here and not in the caller so that no future code path can skip it.
      */
     override suspend fun saveCredentials(credentials: SavedCredentials) = withContext(ioDispatcher) {
         try {
@@ -361,7 +360,7 @@ class AuthRepositoryImpl(
                 credentials.copy(password = "")
             )
             secureSettings.putString(KEY_SAVED_CREDENTIALS, credentialsJson)
-            // A19: no identity or password-shaped details in logs — Kermit emits
+            // No identity or password-shaped details in logs — Kermit emits
             // in release builds too.
             logger.d { "Credentials saved securely" }
 
@@ -382,9 +381,9 @@ class AuthRepositoryImpl(
             try {
                 val credentials = json.decodeFromString(SavedCredentials.serializer(), credentialsJson)
                 if (credentials.password.isNotEmpty()) {
-                    // Instalación anterior al arreglo: la contraseña primaria ya está en disco.
-                    // No basta con dejar de escribirla, hay que quitar la que quedó.
-                    logger.w { "Se ha encontrado una contraseña guardada de una versión anterior; se borra" }
+                    // Installation from before the fix: the primary password is already on disk.
+                    // Stopping writing it is not enough, the one left behind has to be removed.
+                    logger.w { "Found a saved password from an earlier version; deleting it" }
                     saveCredentials(credentials)
                 }
                 credentials.copy(password = "")

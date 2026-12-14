@@ -21,10 +21,9 @@ struct BoardWorkspaceView: View {
     @State private var stackToReorder: Stack?
     @State private var cardToMoveCopy: (card: Card, stackId: Int32)?
     @State private var showPendingSyncSheet = false
-    /// El buscador se enseña sólo cuando se pide desde el menú. Ver `searchField`.
-    /// Sólo para ignorar el eco del buscador al salir de la pantalla. Ver el `set:` del binding.
+    /// Only to ignore the search field's echo when leaving the screen. See the binding's `set:`.
     @State private var isOnScreen = true
-    /// Texto del buscador. Vive aquí y no en el ViewModel: ver el `.searchable`.
+    /// Search text. It lives here and not in the ViewModel: see `.searchable`.
     @State private var searchText = ""
 
     init(board: Board) {
@@ -37,10 +36,10 @@ struct BoardWorkspaceView: View {
             // Background
             backgroundGradient
 
-            // AND-745, lado iOS: `isLoading` ya es `!stacksReady` y basta. Con el `&& stacks.isEmpty`
-            // de antes no salía nunca tras un login: las columnas llegan del sync de tableros antes
-            // que sus tarjetas, así que había columnas vacías sin indicador hasta que bajaba todo.
-            // Volver a un tablero ya cargado sigue siendo instantáneo (`stacksReady` ya es true).
+            // `isLoading` is already `!stacksReady` and that is enough. With an extra `&& stacks.isEmpty` it never
+            // went away after a login: the columns arrive from the board sync before their cards, so there were empty
+            // columns with no indicator until everything came down. Going back to an already loaded board is still
+            // instant (`stacksReady` is already true).
             if viewModel.isLoading {
                 loadingView
             } else if viewModel.stacks.isEmpty {
@@ -62,51 +61,51 @@ struct BoardWorkspaceView: View {
         }
         .navigationTitle(board.title)
         .navigationBarTitleDisplayMode(.inline)
-        // Buscador de columnas y tarjetas: el `.searchable` **nativo y a pelo**, sin `placement` ni
-        // montaje condicional. Cada intento de moverlo de sitio o de esconderlo salió peor:
+        // Search for columns and cards: the **native, plain** `.searchable`, with no `placement` and no
+        // conditional mounting. Every attempt to move it or hide it turned out worse:
         //
-        // - `placement: .navigationBarDrawer(.automatic)` ata la barra al scroll **vertical**, y
-        //   este tablero scrollea en **horizontal**: sólo aparecía al mover columnas de lado.
-        // - `.navigationBarDrawer(.always)` **iOS 26 lo ignora** en el iPhone: la pinta abajo igual.
-        // - `.searchToolbarBehavior(.minimize)` deja un botón redondo abajo, encima del FAB.
-        // - Montarlo sólo al pulsar una lupa funcionaba, pero la barra saltaba de sitio según el
-        //   caso y hacía falta un observador de `\.isSearching` para cerrarla.
+        // - `placement: .navigationBarDrawer(.automatic)` ties the bar to the **vertical** scroll, and this board
+        //   scrolls **horizontally**: it only appeared when moving columns sideways.
+        // - `.navigationBarDrawer(.always)` is **ignored by iOS 26** on the iPhone: it draws it at the bottom anyway.
+        // - `.searchToolbarBehavior(.minimize)` leaves a round button at the bottom, above the FAB.
+        // - Mounting it only when a magnifier is tapped worked, but the bar jumped around depending on the case and
+        //   an `\.isSearching` observer was needed to close it.
         //
-        // Sin nada de eso, la barra sale donde iOS diga —abajo en iPhone 26, en la barra de
-        // navegación en iPad— y se comporta igual que en cualquier app del sistema. Ocupa su sitio
-        // siempre, y ese es el precio acordado a cambio de que sea predecible.
-        // El campo escribe en un `@State` local y de ahí se manda al ViewModel. Antes el `get` leía
-        // `viewModel.boardSearchQuery`, que vuelve de Kotlin con retraso: tecleando deprisa, cada
-        // letra nueva se pisaba con el valor viejo y se perdían caracteres («kauri» se quedaba en
-        // «kau», medido en el iPhone el 2026-10-07).
+        // Without any of that, the bar shows up wherever iOS puts it (at the bottom on iPhone 26, in the navigation
+        // bar on iPad) and behaves like in any system app. It always takes its space, and that is the agreed price
+        // for being predictable.
+        // The field writes to a local `@State` and from there it is sent to the ViewModel. Before, the `get` read
+        // `viewModel.boardSearchQuery`, which comes back from Kotlin with a delay: when typing fast, each new letter
+        // was overwritten with the old value and characters were lost ("kauri" ended up as "kau", measured on an
+        // iPhone).
         .searchable(text: $searchText, prompt: "Search cards and lists")
         .onChange(of: searchText) { _, newValue in
-            // Al salir de la pantalla el buscador reescribe su último texto. Sin este guard, ese eco
-            // llega después del `clearBoardSearch()` de abajo y el filtro viaja al siguiente
-            // tablero (el ViewModel es único).
+            // When leaving the screen the search field rewrites its last text. Without this guard, that echo
+            // arrives after the `clearBoardSearch()` below and the filter travels to the next board (the ViewModel is
+            // a single instance).
             guard isOnScreen else { return }
             viewModel.updateBoardSearchQuery(newValue)
         }
-        // Si el ViewModel lo vacía por su cuenta (p. ej. «Clear all» del panel de filtros), el campo
-        // también. Sólo cuando el ViewModel ya iba al día con el campo (`old == searchText`): si no,
-        // es el eco atrasado de algo que el usuario acaba de borrar y reescribir.
+        // If the ViewModel clears it by itself (e.g. "Clear all" in the filter panel), the field is cleared too.
+        // Only when the ViewModel was already in step with the field (`old == searchText`): otherwise it is the
+        // late echo of something the user just deleted and retyped.
         .onChange(of: viewModel.boardSearchQuery) { old, query in
             if isOnScreen && query.isEmpty && !searchText.isEmpty && old == searchText {
                 searchText = ""
             }
         }
-        // Se busca en títulos que casi siempre van en minúscula; sin esto sale «Stack2».
+        // Titles are mostly lowercase; without this it shows up as "Stack2".
         .textInputAutocapitalization(.never)
         .autocorrectionDisabled()
         .onDisappear {
             isOnScreen = false
             viewModel.clearBoardSearch()
         }
-        // `onDisappear` salta también al abrir una tarjeta (el detalle se apila encima), y sin
-        // esto `isOnScreen` se quedaba en `false` para siempre: al volver, el buscador seguía
-        // escribiendo pero el guard tiraba cada letra y no filtraba nada (iPhone, 2026-10-07). Al
-        // volver se reabre el paso y se repone lo que se estaba buscando; si lo que se hizo fue
-        // salir del tablero, el `@State` muere con la vista y no hay nada que reponer.
+        // `onDisappear` also fires when opening a card (the detail is stacked on top), and without this
+        // `isOnScreen` stayed `false` forever: on return, the search field kept accepting text but the guard
+        // dropped every letter and nothing was filtered. On return the step is reopened and what was being
+        // searched is restored; if what happened was leaving the board, the `@State` dies with the view and
+        // there is nothing to restore.
         .onAppear {
             isOnScreen = true
             if !searchText.isEmpty {
@@ -195,8 +194,8 @@ struct BoardWorkspaceView: View {
     // MARK: - Background
 
     private var backgroundGradient: some View {
-        // El color del tablero toma el sitio de la mancha violeta: recupera el tinte por tablero
-        // que había antes de Mist (`BoardTintedBackgroundGradient`).
+        // The board color takes the place of the purple blob: it brings back the per-board tint that existed
+        // before Mist (`BoardTintedBackgroundGradient`).
         MistBackground(tint: Color(hex: board.color), spansSplitView: true)
     }
 
@@ -262,13 +261,13 @@ struct BoardWorkspaceView: View {
 
     // MARK: - FAB
 
-    /// QA 2026-08-13: crear una columna pide `manage`, no basta con `edit`. En un tablero
-    /// compartido sin ese permiso el servidor devuelve 403, así que el botón no se enseña en vez de
-    /// ofrecer algo que va a fallar. Las tarjetas van con `edit` y no se tocan.
+    /// Creating a column needs `manage`, `edit` is not enough. On a shared board without that permission the
+    /// server returns 403, so the button is not shown instead of offering something that will fail. Cards use
+    /// `edit` and are untouched.
     @ViewBuilder
     private var fabButton: some View {
         if board.permissions.manage {
-            // F16 (QA 2026-11-13): «stack» es el nombre interno de la API; la web y Android dicen «list».
+            // "stack" is the API's internal name; the web and Android say "list".
             AppFAB(icon: "plus.rectangle.portrait", accessibilityLabel: "Add list", tint: Color(hex: board.color)) {
                 showAddStackSheet = true
             }
@@ -299,16 +298,15 @@ struct BoardWorkspaceView: View {
     private var toolbarContent: some ToolbarContent {
         ToolbarItem(placement: .primaryAction) {
             HStack(spacing: 12) {
-                // El botón de sincronizar va el PRIMERO del grupo, no en medio.
+                // The sync button goes FIRST in the group, not in the middle.
                 //
-                // Es el único condicional de los tres (`pendingSyncCount > 0`), y el grupo se
-                // alinea a la derecha: metido en medio, cada vez que aparecía o se iba **movía de
-                // sitio el botón de filtrar** — justo cuando el usuario acaba de hacer un cambio
-                // sin red y va a tocar algo. Delante, sólo el transitorio ocupa y libera hueco por
-                // fuera, y los dos fijos no se mueven nunca.
+                // It is the only conditional of the three (`pendingSyncCount > 0`), and the group is right-aligned: in
+                // the middle, every time it appeared or went away it **moved the filter button**, right when the user
+                // has just made a change offline and is about to tap something. In front, only the transient one takes
+                // and frees space on the outside, and the two fixed ones never move.
                 //
-                // Es además lo que ya hacían News (`NewsFeedsView`) y Notes (`NotesSplitView`):
-                // el condicional primero, los permanentes al final. Deck era el raro.
+                // It is also what News (`NewsFeedsView`) and Notes (`NotesSplitView`) already do: the conditional
+                // first, the permanent ones last. Deck was the odd one out.
                 if viewModel.pendingSyncCount > 0 {
                     Button {
                         showPendingSyncSheet = true
@@ -375,7 +373,7 @@ struct BoardWorkspaceView: View {
                     }
                     .accessibilityIdentifier("toggle_compact_mode")
 
-                    // Mover columnas pide `manage`: sin él el servidor da 403 (igual que en Android).
+                    // Moving columns needs `manage`: without it the server returns 403 (same as on Android).
                     if board.permissions.manage {
                         Divider()
 

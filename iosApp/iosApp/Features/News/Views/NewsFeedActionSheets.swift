@@ -3,10 +3,10 @@ import ComposeApp
 
 // MARK: - Renombrar un feed
 
-/// Hoja de renombrado de un feed.
+/// Rename sheet for a feed.
 ///
-/// El título es del cliente: el servidor guarda el que le pongas y no vuelve a pisarlo con el del
-/// RSS. Espejo del `RenameFeedDialog` de Android.
+/// The title belongs to the client: the server stores whatever you set and does not overwrite it again with the
+/// RSS one. Mirrors Android's `RenameFeedDialog`.
 struct FeedRenameSheet: View {
     let feed: NewsFeed
     let onCancel: () -> Void
@@ -22,7 +22,7 @@ struct FeedRenameSheet: View {
                     TextField("Feed name", text: $title)
                         .focused($campoEnfocado)
                         .submitLabel(.done)
-                        .onSubmit { if puedeGuardar { onConfirm(title.trimmed) } }
+                        .onSubmit { if canSave { onConfirm(title.trimmed) } }
                 }
             }
             .navigationTitle("Rename feed")
@@ -33,7 +33,7 @@ struct FeedRenameSheet: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") { onConfirm(title.trimmed) }
-                        .disabled(!puedeGuardar)
+                        .disabled(!canSave)
                 }
             }
         }
@@ -43,24 +43,24 @@ struct FeedRenameSheet: View {
         }
     }
 
-    private var puedeGuardar: Bool {
+    private var canSave: Bool {
         !title.trimmed.isEmpty && title.trimmed != feed.title
     }
 }
 
-// MARK: - Mover un feed de carpeta
+// MARK: - Move a feed to a folder
 
-/// Hoja de «mover a carpeta». Espejo del `MoveFeedDialog` de Android.
+/// "Move to folder" sheet. Mirrors Android's `MoveFeedDialog`.
 struct FeedMoveSheet: View {
     let feed: NewsFeed
     let folders: [NewsFolder]
     let onCancel: () -> Void
-    /// `nil` = raíz.
+    /// `nil` = root.
     let onConfirm: (Int64?) -> Void
 
     @State private var seleccionada: Int64?
 
-    /// En la API de News la raíz es `folderId == 0`, no `nil`; se enseña como «No folder».
+    /// In the News API the root is `folderId == 0`, not `nil`; it is shown as "No folder".
     private var actual: Int64? {
         guard let id = feed.folderId?.int64Value, id != 0 else { return nil }
         return id

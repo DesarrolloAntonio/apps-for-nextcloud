@@ -70,17 +70,16 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.foundation.BorderStroke
 
 /**
- * *App Theme*, del lienzo de Claude Design («Nextcloud apps Android», *06 — App Theme*).
+ * *App Theme*, from the design canvas.
  *
- * Sustituye al `ThemeDialog`, que metía el modo, las nueve paletas y el color del fondo de
- * pantalla en un `AlertDialog`: la rejilla de nueve cuadraditos salía a ~44dp por celda, sin
- * espacio para el nombre de cada paleta, y del resultado no se veía nada porque el propio diálogo
- * tapaba la app.
+ * It replaces `ThemeDialog`, which put the mode, the nine palettes and the wallpaper color in an
+ * `AlertDialog`: the grid of nine small squares came out at ~44dp per cell, with no room for each
+ * palette's name, and the result could not be seen because the dialog itself covered the app.
  *
- * Aquí **la pantalla ES la vista previa**: elegir aplica en el acto —ya lo hacía— y como el tema
- * es global, el bloque de ejemplo, los botones, las formas y esta misma página se recolorean
- * enteros. No es una maqueta de «así quedaría»: es la app pintada con lo que acabas de tocar, que
- * es lo único que no puede mentir.
+ * Here **the screen IS the preview**: choosing applies immediately and, since the theme is
+ * global, the sample block, the buttons, the shapes and this very page are recolored entirely.
+ * It is not a mock-up of "how it would look": it is the app painted with what you just touched,
+ * which is the only thing that cannot lie.
  */
 @Composable
 fun AppThemeScreen(
@@ -198,9 +197,9 @@ fun AppThemeScreen(
                 PaletteRow(
                     seedColor = seedColor,
                     dimmed = useDynamicColors,
-                    // Elegir una paleta ES la intención de usarla, así que apaga el color del
-                    // fondo de pantalla, que gana sobre ella (AND-730). Sin esto se quedaba una
-                    // paleta marcada con la app pintada de otro color.
+                    // Choosing a palette IS the intent to use it, so it turns off the wallpaper
+                    // color, which wins over it. Without this a palette would stay selected while
+                    // the app is painted in another color.
                     onSelect = { seed ->
                         if (useDynamicColors) onDynamicColorsChanged(false)
                         onSeedColorSelected(seed)
@@ -213,7 +212,7 @@ fun AppThemeScreen(
     }
 }
 
-/** «Auto · Light · Terracotta» — qué se está viendo exactamente, en una línea. */
+/** "Auto · Light · Terracotta" — what is being shown exactly, in one line. */
 private fun themeCaption(mode: ThemeMode, seedColor: Int?, dynamic: Boolean): String {
     val modeText = when (mode) {
         ThemeMode.AUTO -> "Auto"
@@ -228,11 +227,11 @@ private fun themeCaption(mode: ThemeMode, seedColor: Int?, dynamic: Boolean): St
 }
 
 /**
- * El bloque de ejemplo: una fila de tablero, una tarjeta y los tres botones.
+ * The sample block: a board row, a card and the three buttons.
  *
- * No lleva colores propios —todo sale de `MaterialTheme.colorScheme`—, así que cambia solo cuando
- * cambia el tema. Enseña a la vez los tres sitios donde el color se nota: una superficie
- * (`surfaceContainerLow`), un contenedor de acento (`primaryContainer`) y los botones.
+ * It has no colors of its own — everything comes from `MaterialTheme.colorScheme` — so it changes
+ * by itself when the theme changes. It shows the three places where color is noticeable at once:
+ * a surface (`surfaceContainerLow`), an accent container (`primaryContainer`) and the buttons.
  */
 @Composable
 private fun ThemePreview(caption: String, modifier: Modifier = Modifier) {
@@ -278,8 +277,8 @@ private fun ThemePreview(caption: String, modifier: Modifier = Modifier) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                // Sin `onCheckedChange`: es un ejemplo, no un ajuste. Con acción prometía guardar
-                // algo que no existe.
+                // No `onCheckedChange`: it is an example, not a setting. With an action it would
+                // promise to save something that does not exist.
                 Switch(checked = true, onCheckedChange = null)
             }
 
@@ -323,10 +322,10 @@ private fun ThemePreview(caption: String, modifier: Modifier = Modifier) {
                 }
             }
 
-            // Botones de MUESTRA: enseñan los tres estilos con la paleta elegida, no hacen nada.
-            // Eran `Button(onClick = {})`, o sea controles muertos —TalkBack los anunciaba como
-            // botones y al tocarlos no pasaba nada (QA-A1-11)—. Ahora son dibujo: sin acción y
-            // fuera del árbol de accesibilidad, que es lo que son.
+            // SAMPLE buttons: they show the three styles with the chosen palette and do nothing.
+            // As `Button(onClick = {})` they would be dead controls — TalkBack would announce them
+            // as buttons and tapping them would do nothing. They are drawings: no action and
+            // outside the accessibility tree, which is what they are.
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -380,9 +379,9 @@ private fun PreviewMeta(icon: ImageVector, text: String) {
 }
 
 /**
- * Auto / Light / Dark, conectados. El elegido **crece** y se rellena; los otros se quedan como
- * píldoras de contorno. Es el grupo de botones de M3 Expressive: el peso visual cuenta cuál está
- * puesto sin necesidad de un check.
+ * Auto / Light / Dark, connected. The selected one **grows** and fills; the others stay as outlined
+ * pills. It is the M3 Expressive button group: visual weight tells which one is on, with no need
+ * for a check mark.
  */
 @Composable
 private fun ThemeModeGroup(current: ThemeMode, onSelect: (ThemeMode) -> Unit) {
@@ -459,7 +458,7 @@ private fun ThemeModeGroup(current: ThemeMode, onSelect: (ThemeMode) -> Unit) {
     }
 }
 
-/** «Wallpaper colors», con su interruptor. Encendido, se tiñe él mismo de lo que promete. */
+/** "Wallpaper colors", with its switch. When on, it tints itself with what it promises. */
 @Composable
 private fun WallpaperTile(checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
     val container by animateColorAsState(
@@ -529,11 +528,12 @@ private fun WallpaperTile(checked: Boolean, onCheckedChange: (Boolean) -> Unit) 
 }
 
 /**
- * Las nueve semillas, en fila y con su nombre debajo.
+ * The nine seeds, in a row with their name below.
  *
- * Cada una lleva **una forma distinta** —trébol, galleta, flor…—, y no es adorno: en la rejilla
- * vieja las nueve celdas eran el mismo cuadrado y sólo se distinguían por el color, que es
- * justo lo que un daltónico no ve. Con forma + nombre + color hay tres maneras de decir cuál es.
+ * Each one has **a different shape** — clover, cookie, flower… — and it is not decoration: in the
+ * old grid the nine cells were the same square and differed only by color, which is exactly what a
+ * color-blind user cannot see. With shape + name + color there are three ways to tell which is
+ * which.
  */
 @Composable
 private fun PaletteRow(seedColor: Int?, dimmed: Boolean, onSelect: (Int?) -> Unit) {
@@ -578,11 +578,10 @@ private fun PaletteSwatch(
     Column(
         modifier = Modifier
             .testTag("theme_seed_${themeColor.name.lowercase()}")
-            // Apagadas pero NO desactivadas. El lienzo las deshabilita mientras el color del
-            // fondo de pantalla está encendido, y así la regla de AND-730 —«elegir una paleta ES
-            // la intención de usarla, así que apaga el color dinámico»— no se podía disparar
-            // nunca: el usuario veía nueve paletas muertas y ninguna pista de cómo revivirlas.
-            // Atenuadas dicen «ahora mismo no mandan estas»; el toque las devuelve al mando.
+            // Dimmed but NOT disabled. If they were disabled while the wallpaper color is on, the
+            // rule "choosing a palette IS the intent to use it, so it turns off dynamic color" could
+            // never fire: the user would see nine dead palettes and no hint of how to revive them.
+            // Dimmed, they say "these are not in charge right now"; a tap gives them control back.
             .alpha(if (dimmed) 0.38f else 1f)
             .clip(RoundedCornerShape(20.dp))
             .clickable(onClick = onClick)
@@ -645,11 +644,11 @@ private fun PaletteSwatch(
 }
 
 /**
- * La pantalla conectada a su ViewModel, que es lo que registra la navegación.
+ * The screen connected to its ViewModel, which is what navigation registers.
  *
- * Va aparte del composable de arriba a propósito: ése no sabe de Koin ni de estado y se puede
- * pintar en un `@Preview` con cualquier combinación —modo oscuro, paleta elegida, color del fondo
- * de pantalla encendido— sin levantar la app.
+ * It is separate from the composable above on purpose: that one knows nothing about Koin or state
+ * and can be drawn in a `@Preview` with any combination — dark mode, chosen palette, wallpaper
+ * color on — without starting the app.
  */
 @Composable
 fun AppThemeRoute(

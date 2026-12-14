@@ -7,9 +7,9 @@ data class SavedCredentials(
     val serverUrl: String,
     val username: String,
     /**
-     * COMMON-17: **siempre vacío desde 2026-07-29.** El repositorio lo borra al guardar y al leer.
-     * Se conserva el campo para poder deserializar lo que ya haya en disco de versiones anteriores
-     * (y limpiarlo). No lo repuebles: la contraseña primaria no debe vivir en el dispositivo.
+     * **Always empty.** The repository clears it when saving and when reading.
+     * The field is kept so that whatever is already on disk from earlier versions can still be
+     * deserialized (and cleaned up). Do not repopulate it: the primary password must not live on the device.
      */
     val password: String = "",
     val rememberCredentials: Boolean = true

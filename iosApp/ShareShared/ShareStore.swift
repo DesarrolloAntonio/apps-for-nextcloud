@@ -1,17 +1,17 @@
 import Foundation
 
-/// Lo que comparten la app y la extensión de compartir: dos ficheros JSON y unas preferencias en el
-/// contenedor del App Group. Este fichero está en los dos targets.
+/// What the app and the share extension have in common: two JSON files and some preferences in the
+/// App Group container. This file is in both targets.
 ///
-/// La extensión **no** enlaza el framework de Kotlin, ni abre Room, ni lee el llavero —una extensión
-/// tiene poca memoria y tiene que abrirse al momento—, así que no puede guardar nada por sí misma:
-/// - `share-destinations.json` lo escribe la app (`ShareExtensionBridge`) con los tableros, listas,
-///   tarjetas, categorías, notas y carpetas de la caché, para que la hoja los enseñe sin red.
-/// - `share-queue.json` lo escribe la extensión con lo que el usuario guarda, y la app lo pasa a
-///   Room al volver a primer plano; desde ahí lo sube la cola offline de siempre.
+/// The extension does **not** link the Kotlin framework, open Room or read the keychain (an extension
+/// has little memory and has to open instantly), so it cannot store anything by itself:
+/// - `share-destinations.json` is written by the app (`ShareExtensionBridge`) with the cached boards,
+///   lists, cards, categories, notes and folders, so the sheet can show them without network.
+/// - `share-queue.json` is written by the extension with what the user saves, and the app moves it
+///   into Room when it returns to the foreground; from there the usual offline queue uploads it.
 ///
-/// El formato es el de `ShareExtensionContract.kt` (core/domain): si se cambia un campo aquí, se
-/// cambia allí, y su test (`ShareExtensionContractTest`) usa estos mismos JSON.
+/// The format is that of `ShareExtensionContract.kt` (core/domain): if a field changes here, it
+/// changes there, and its test (`ShareExtensionContractTest`) uses these same JSON files.
 enum ShareStore {
 
     static let appGroup = "group.com.desarrollodroide.nextcloudapps"
@@ -25,7 +25,7 @@ enum ShareStore {
     private static var destinationsURL: URL? { container?.appendingPathComponent("share-destinations.json") }
     private static var queueURL: URL? { container?.appendingPathComponent("share-queue.json") }
 
-    // MARK: - Destinos (los escribe la app, los lee la extensión)
+    // MARK: - Destinations (written by the app, read by the extension)
 
     enum Target: String, CaseIterable, Codable, Identifiable {
         case deck, notes, bookmarks
@@ -91,7 +91,7 @@ enum ShareStore {
         return try? JSONDecoder().decode(Destinations.self, from: data)
     }
 
-    /// `nil` = sin sesión: se borra, y la extensión pide abrir la app para entrar.
+    /// `nil` = no session: it is deleted, and the extension asks to open the app to sign in.
     static func writeDestinations(json: String?) {
         guard let url = destinationsURL else { return }
         if let json, let data = json.data(using: .utf8) {
@@ -101,7 +101,7 @@ enum ShareStore {
         }
     }
 
-    // MARK: - Cola (la escribe la extensión, la vacía la app)
+    // MARK: - Queue (written by the extension, emptied by the app)
 
     struct QueueItem: Codable, Identifiable {
         var id = UUID().uuidString
@@ -127,7 +127,7 @@ enum ShareStore {
         try updateQueue { $0.append(item) }
     }
 
-    /// Lo que hay en la cola ahora mismo.
+    /// What is in the queue right now.
     static func queuedItems() -> [QueueItem] {
         guard let url = queueURL else { return [] }
         var items: [QueueItem] = []
@@ -137,7 +137,7 @@ enum ShareStore {
         return items
     }
 
-    /// Un solo elemento con la forma de la cola, para importarlo por separado.
+    /// A single element with the queue's shape, to import it on its own.
     static func queueJSON(of item: QueueItem) -> String? {
         (try? JSONEncoder().encode(Queue(items: [item]))).flatMap { String(data: $0, encoding: .utf8) }
     }
@@ -163,7 +163,7 @@ enum ShareStore {
         if let failure { throw failure }
     }
 
-    /// La app y la extensión son dos procesos: sin coordinar, una escritura podía pisar a la otra.
+    /// The app and the extension are two processes: without coordination, one write could overwrite the other.
     private static func coordinate(_ url: URL, writing: Bool, _ block: (URL) -> Void) {
         let coordinator = NSFileCoordinator()
         var error: NSError?
@@ -174,9 +174,9 @@ enum ShareStore {
         }
     }
 
-    // MARK: - Preferencias
+    // MARK: - Preferences
 
-    /// Qué destinos salen en la hoja (Ajustes › Share from other apps). Por defecto, todos.
+    /// Which destinations appear in the sheet (Settings > Share from other apps). All by default.
     static func isEnabled(_ target: Target) -> Bool {
         defaults?.object(forKey: "share.enabled.\(target.rawValue)") as? Bool ?? true
     }
@@ -185,7 +185,7 @@ enum ShareStore {
         defaults?.set(enabled, forKey: "share.enabled.\(target.rawValue)")
     }
 
-    /// El último destino usado en cada uno: la hoja abre con él marcado, como en Android.
+    /// The last destination used for each one: the sheet opens with it selected, as on Android.
     static func lastInt(_ key: String) -> Int? {
         defaults?.object(forKey: "share.last.\(key)") as? Int
     }

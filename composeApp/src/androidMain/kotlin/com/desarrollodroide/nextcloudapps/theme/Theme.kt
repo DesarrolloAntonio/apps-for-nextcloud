@@ -260,22 +260,22 @@ val unspecified_scheme = ColorFamily(
     Color.Unspecified, Color.Unspecified, Color.Unspecified, Color.Unspecified
 )
 
-// `isDynamicColorSupported`, `getDynamicColorScheme` y `getColorSchemeFromSeed` eran expect/actual.
-// Al bajar el tema a androidMain el actual de iOS quedó huérfano —iOS no pinta Compose— y se
-// borró: ahora son funciones normales en Theme.android.kt.
+// `isDynamicColorSupported`, `getDynamicColorScheme` and `getColorSchemeFromSeed` used to be
+// expect/actual. When the theme moved down to androidMain the iOS actual was left orphaned (iOS
+// does not draw Compose) and was deleted: they are now plain functions in Theme.android.kt.
 
 /**
- * El esquema por defecto ya NO se genera de una semilla: son `lightScheme`/`darkScheme`
- * tal cual, que ahora llevan la paleta terracota del diseño (ver Color.kt).
+ * The default scheme is NOT generated from a seed any more: it is `lightScheme`/`darkScheme`
+ * as they are, which now carry the terracotta palette of the design (see Color.kt).
  *
- * Antes se sembraba con el azul de Nextcloud (`0xFF0082C9`) precisamente porque el
- * esquema estático era un teal apagado que no valía como marca. Al traer la paleta del
- * lienzo de Claude Design ese motivo desaparece, y usarla directa es lo único que da
- * los hex exactos del diseño — un `getColorSchemeFromSeed` los recalcularía por HCT y
- * quedarían cerca, pero no iguales.
+ * It used to be seeded with the Nextcloud blue (`0xFF0082C9`) precisely because the static
+ * scheme was a dull teal that did not work as a brand. With the palette from the Claude Design
+ * canvas that reason is gone, and using it directly is the only way to get the exact hex values
+ * of the design: `getColorSchemeFromSeed` would recompute them through HCT and they would end up
+ * close, but not equal.
  *
- * La semilla sigue viva para lo que sí es del usuario: color dinámico (prioridad 1) y
- * semilla propia elegida en Ajustes (prioridad 2).
+ * The seed is still used for what does belong to the user: dynamic color (priority 1) and a
+ * custom seed chosen in Settings (priority 2).
  */
 
 @Composable
@@ -286,7 +286,7 @@ fun AppTheme(
     val themeMode by settingsRepository.getThemeMode().collectAsState()
     val useDynamicColors by settingsRepository.getUseDynamicColors().collectAsState()
     val seedColor by settingsRepository.getSeedColor().collectAsState()
-    // AND-761: baja hasta `rememberBackdropBlurState()` sin pasar por los call sites.
+    // Goes down to `rememberBackdropBlurState()` without passing through the call sites.
     val useBlurEffects by settingsRepository.getUseBlurEffects().collectAsState()
 
     // Determine if dark mode should be used based on the theme mode
@@ -306,13 +306,13 @@ fun AppTheme(
         // Priority 2: Custom seed color
         currentSeedColor != null ->
             getColorSchemeFromSeed(currentSeedColor, isDarkTheme) ?: fallbackScheme
-        // Priority 3: Default — la paleta terracota del diseño, sin pasar por HCT.
+        // Priority 3: Default — the terracotta palette of the design, no HCT.
         else -> fallbackScheme
     }
 
-    // QA-A1-15: `enableEdgeToEdge()` pinta los iconos de la barra de estado según el tema del
-    // SISTEMA, no el de la app. Con la app en oscuro y el sistema en claro salían iconos negros
-    // sobre fondo oscuro: la hora y la batería no se leían. Aquí se atan al tema de la app.
+    // `enableEdgeToEdge()` draws the status bar icons according to the SYSTEM theme, not the app's.
+    // With the app in dark and the system in light, black icons appeared on a dark background:
+    // the time and the battery were unreadable. Here they are tied to the app theme.
     val view = LocalView.current
     if (!view.isInEditMode) {
         SideEffect {

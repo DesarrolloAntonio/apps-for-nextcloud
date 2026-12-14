@@ -23,11 +23,10 @@ object AuthHelper {
      * Injects an authenticated session directly into the app's secure storage.
      * Call this before launching the app to start in a logged-in state.
      *
-     * @param account cuál de las cuentas de test se inyecta. Por defecto la **A** (dueña), que es
-     *   lo que quieren todos los tests que no van de compartir. Para los shares se pasa
-     *   [E2ETestConfig.accountB] o [E2ETestConfig.accountC] — pero ojo: la app **sólo guarda una
-     *   sesión**, así que inyectar B **sustituye** a A en ese device. Dos cuentas a la vez exige
-     *   dos devices.
+     * @param account which of the test accounts to inject. Defaults to **A** (the owner), which is
+     *   what every test that is not about sharing wants. For shares pass [E2ETestConfig.accountB]
+     *   or [E2ETestConfig.accountC], but note that the app **only stores one session**, so
+     *   injecting B **replaces** A on that device. Two accounts at once need two devices.
      */
     fun injectAuthenticatedSession(
         account: E2ETestConfig.Account = E2ETestConfig.accountA,
@@ -37,8 +36,8 @@ object AuthHelper {
             "E2E_SERVER_URL not configured. Check e2e.properties file."
         }
         require(account.isConfigured) {
-            "La cuenta de test no está configurada (usuario o app-password vacíos). " +
-                "Revisa e2e.properties — para compartir hacen falta E2E_B_* y E2E_C_*."
+            "The test account is not configured (empty username or app password). " +
+                "Check e2e.properties; sharing needs E2E_B_* and E2E_C_*."
         }
 
         val securePrefs = getSecurePreferences()
@@ -52,27 +51,28 @@ object AuthHelper {
     }
 
     /**
-     * Escribir el almacén seguro NO basta en el primer test tras instalar.
+     * Writing the secure store is NOT enough in the first test after installing.
      *
-     * `AuthRepositoryImpl` lee la sesión **una vez**, en su `init`, y el `Application` —con Koin—
-     * arranca en este mismo proceso ANTES que el test. Recién instalada la app no hay nada que leer:
-     * su `sessionState` se queda en `null`, `BoardsListViewModel` dice «Session cleared» y la lista
-     * de tableros sale vacía («No boards yet») aunque el sync en segundo plano —que lee el almacén
-     * cada vez— sí traiga los 7 tableros. En los tests siguientes no pasa porque el proceso nuevo
-     * ya encuentra la sesión que dejó el anterior.
+     * `AuthRepositoryImpl` reads the session **once**, in its `init`, and the `Application` (with
+     * Koin) starts in this same process BEFORE the test. On a freshly installed app there is
+     * nothing to read: its `sessionState` stays `null`, `BoardsListViewModel` says «Session
+     * cleared» and the board list comes out empty («No boards yet») even though the background
+     * sync, which reads the store every time, does bring all the boards. In later tests this does
+     * not happen because the new process already finds the session the previous one left.
      *
-     * Era el «Could not find board» del PRIMER test de cada pasada (CardE2ETest, CardAttributes…),
-     * medido el 2026-10-09 en logcat. Para un usuario real no ocurre: el login pasa por
-     * `saveSession`, que es justo lo que se hace aquí si el repositorio en memoria no la tiene.
+     * This was the «Could not find board» of the FIRST test of every run (CardE2ETest,
+     * CardAttributes…), seen in logcat. A real user never hits it: login goes through
+     * `saveSession`, which is exactly what is done here when the in-memory repository does not
+     * have the session.
      */
     private fun syncInMemorySession(account: E2ETestConfig.Account, serverUrl: String) {
         val repo = runCatching {
             org.koin.core.context.GlobalContext.get()
                 .get<com.desarrollodroide.nextcloudapps.domain.repository.nextcloud.AuthRepository>()
         }.getOrNull() ?: return
-        val actual = repo.sessionState.value
-        if (actual?.username == account.username && actual.serverUrl == serverUrl &&
-            actual.appPassword == account.appPassword
+        val current = repo.sessionState.value
+        if (current?.username == account.username && current.serverUrl == serverUrl &&
+            current.appPassword == account.appPassword
         ) return
         kotlinx.coroutines.runBlocking {
             repo.saveSession(

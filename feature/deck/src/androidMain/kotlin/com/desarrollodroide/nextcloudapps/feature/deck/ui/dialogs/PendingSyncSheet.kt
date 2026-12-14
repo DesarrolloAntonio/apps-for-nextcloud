@@ -21,16 +21,11 @@ import com.desarrollodroide.nextcloudapps.model.deck.PendingSyncOperationType
 import com.desarrollodroide.nextcloudapps.common.utils.countOf
 
 /**
- * La hoja de cambios pendientes de subir.
+ * The sheet with the changes pending upload.
  *
- * Antes recibía un `PendingSyncItem`, una copia de [PendingSyncOperation] con sólo tipo, título,
- * descripción e icono. Esa copia **tiraba el `id`**, así que la hoja no podía decir a qué operación
- * correspondía cada fila y por eso aquí no había forma de descartar nada: las filas eran adornos.
- * Había hasta un `onSyncItem` declarado que el `Card` no llegaba a usar nunca, y un
- * `BoardsListViewModel.discardPendingOperation` que no llamaba nadie.
- *
- * Ahora entra el modelo de dominio tal cual y el icono se calcula aquí (que es donde importa cómo
- * se pinta). Mismo arreglo que en iOS, ver `PendingSyncSheet.swift`.
+ * It takes the domain model [PendingSyncOperation] as is, so each row knows its `id` and can be
+ * discarded. The icon is computed here, where how it is drawn matters. Same approach as on iOS,
+ * see `PendingSyncSheet.swift`.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -167,9 +162,9 @@ private fun PendingSyncItemCard(
             text = {
                 Text(
                     "${item.title} — ${item.description}\n\n" +
-                        // QA-A5-03: lo que pasa depende del tipo de operación; decir siempre
-                        // «se pierde» era mentira para las ediciones y para los borrados.
-                        item.type.consecuenciaAlDescartar
+                        // What happens depends on the operation type: always saying "it is lost" would be false
+                        // for edits and deletions.
+                        item.type.discardConsequence
                 )
             },
             confirmButton = {
@@ -236,8 +231,8 @@ private fun PendingSyncItemCard(
                 )
             }
             
-            // Descartar, VISIBLE. Aquí había una nube de "pending sync" que no hacía nada y hacía
-            // creer que la fila era tocable — la queja del usuario en iOS, idéntica aquí.
+            // Discard, VISIBLE. A "pending sync" cloud that did nothing used to be shown here and made
+            // the row look tappable.
             IconButton(onClick = { confirmingDiscard = true }) {
                 Icon(
                     imageVector = Icons.Outlined.Delete,

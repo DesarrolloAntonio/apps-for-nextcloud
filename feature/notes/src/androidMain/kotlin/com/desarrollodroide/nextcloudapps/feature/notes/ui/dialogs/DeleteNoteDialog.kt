@@ -26,8 +26,8 @@ fun DeleteNoteDialog(
         },
         text = {
             Text(
-                // No es "permanently": Nextcloud manda la nota a la papelera de Archivos y de ahí
-                // se puede recuperar. Decirlo mal asusta de más y encima es falso.
+                // It is not "permanently": Nextcloud sends the note to the Files trash, and from there
+                // it can be recovered. Saying it wrong scares people more than needed and is also false.
                 text = "\"${noteTitle.ifBlank { "Untitled" }}\" will be moved to the server's trash.",
                 maxLines = 3,
                 overflow = TextOverflow.Ellipsis

@@ -114,8 +114,8 @@ class GetBookmarksUseCase(
      * Uses an explicit `folder=-1` server query (via [rootOnly]) instead of the historical
      * "omit -1 = all" behaviour.
      *
-     * VERIFY (NAS): `?folder=-1` returning root-only is UNVERIFIED against the server. If the
-     * NAS returns ALL bookmarks for folder=-1, switch to filtering locally here with
+     * VERIFY: `?folder=-1` returning root-only is UNVERIFIED against the server. If the
+     * server returns ALL bookmarks for folder=-1, switch to filtering locally here with
      * `it.folders.contains(-1)` (root bookmarks carry `folders: [-1]` per the Bookmarks API).
      */
     suspend fun getRootBookmarks(
@@ -135,7 +135,7 @@ class GetBookmarksUseCase(
     }
 
     /** Folders shared with the current user by other accounts. */
-    /** Sólo los ids — ver [BookmarksRepository.getSharedWithMeFolderIds]. */
+    /** Only the ids: see [BookmarksRepository.getSharedWithMeFolderIds]. */
     suspend fun getSharedWithMeFolderIds(account: NextcloudAccount): Result<List<Int>> =
         bookmarksRepository.getSharedWithMeFolderIds(account)
 

@@ -24,9 +24,9 @@ fun BulkEditingBar(
     onAddTags: () -> Unit,
     modifier: Modifier = Modifier,
     /**
-     * QA-A3-15: dentro de la **papelera** las tres acciones son imposibles —borrar, mover y
-     * etiquetar exigen la fila en la caché local, y lo borrado no está ahí: el repositorio contesta
-     * «it isn't in the local cache»—. Se dejan sólo *Seleccionar todo* y *Cancelar*, que sí valen.
+     * Inside the **trash** all three actions are impossible: delete, move and tag need the row
+     * in the local cache, and deleted items are not there: the repository answers
+     * "it isn't in the local cache". Only *Select all* and *Cancel* are left, which do work.
      */
     permiteEditar: Boolean = true
 ) {

@@ -14,14 +14,14 @@ data class BookmarkTagEntity @OptIn(ExperimentalTime::class) constructor(
     val name: String,
     val accountId: String,
     val cachedAt: Long = Clock.System.now().toEpochMilliseconds(),
-    // Offline-first (F3). Defaults SYNCED so rows pulled from the server are clean.
+    // Offline-first. Defaults SYNCED so rows pulled from the server are clean.
     @ColumnInfo(defaultValue = "SYNCED")
     val syncStatus: BookmarksSyncStatus = BookmarksSyncStatus.SYNCED,
     /**
-     * Offline tag rename (F3.3). A tag is keyed by its [name] (the PK), so a PENDING_UPDATE row
+     * Offline tag rename. A tag is keyed by its [name] (the PK), so a PENDING_UPDATE row
      * keeps the NEW name as its PK (instant UI) and remembers the original server name here — the
      * drain needs it to call `renameTag(pendingOldName, name)`. Null when there is no pending
-     * rename. Nullable con NULL por defecto: sin rename pendiente.
+     * rename. Nullable, NULL by default: no pending rename.
      */
     val pendingOldName: String? = null
 )

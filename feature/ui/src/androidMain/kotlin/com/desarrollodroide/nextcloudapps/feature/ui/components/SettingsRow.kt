@@ -38,10 +38,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 /**
- * Cabecera de sección: un icono pequeño en forma de trébol y la etiqueta, ambos en `primary`.
+ * Section header: a small clover-shaped icon and the label, both in `primary`.
  *
- * Antes era un icono suelto de 20dp; el contenedor de color es lo que hace que la cabecera
- * ancle visualmente el grupo que va debajo en lugar de flotar sobre él.
+ * The colored container is what makes the header visually anchor the group below it instead of
+ * floating above it.
  */
 @Composable
 fun SettingsSectionHeader(
@@ -79,11 +79,11 @@ fun SettingsSectionHeader(
 }
 
 /**
- * Contenedor de un grupo de ajustes: una sola superficie redondeada con las filas dentro y sin
- * separación entre ellas, en vez de las tarjetas sueltas de antes.
+ * Container of a settings group: a single rounded surface with the rows inside and no gap between
+ * them, instead of loose cards.
  *
- * `clip` no es decorativo: las filas pintan su fondo al pulsarse de borde a borde, y sin recorte
- * ese fondo se saldría por las esquinas del grupo.
+ * `clip` is not decorative: rows paint their background edge to edge when pressed, and without
+ * clipping that background would spill over the group's corners.
  */
 @Composable
 fun SettingsGroup(
@@ -95,23 +95,23 @@ fun SettingsGroup(
             .fillMaxWidth()
             .padding(bottom = 32.dp)
             .clip(RoundedCornerShape(32.dp))
-            // Un escalón por encima del `surfaceContainerLow` del lienzo: en la paleta terracota
-            // clara ese tono se confunde con el fondo y el grupo dejaba de leerse como grupo.
+            // One step above the design's `surfaceContainerLow`: in the light terracotta palette that
+            // tone blends with the background and the group would stop reading as a group.
             .background(MaterialTheme.colorScheme.surfaceContainer),
         content = content,
     )
 }
 
 /**
- * Una fila de ajuste: icono en forma expresiva, título, subtítulo y lo que vaya a la derecha
- * (un chevron, un interruptor, una etiqueta).
+ * A settings row: expressive-shaped icon, title, subtitle and whatever goes on the right (a
+ * chevron, a switch, a label).
  *
- * El icono cambia de forma al pulsar, igual que las baldosas de Home, y la fila entera se tiñe
- * de `surfaceContainerHigh` mientras dura el toque; entre las dos cosas la fila no necesita
- * ripple, que sobre un grupo recortado se ve peor.
+ * The icon changes shape when pressed, like the Home tiles, and the whole row is tinted with
+ * `surfaceContainerHigh` while the touch lasts; with both of those the row needs no ripple, which
+ * looks worse on a clipped group.
  *
- * [onClick] a `null` deja la fila como información pura, sin resaltado ni foco — que es lo que
- * son la cuenta y la versión.
+ * A null [onClick] leaves the row as pure information, with no highlight or focus — which is what
+ * the account and the version are.
  */
 @Composable
 fun SettingsRow(
@@ -120,26 +120,25 @@ fun SettingsRow(
     modifier: Modifier = Modifier,
     subtitle: String? = null,
     /**
-     * Identificadores para los E2E, que necesitan apuntar al título y al subtítulo **por
-     * separado** (`SettingsAccountE2ETest` compara usuario y servidor uno a uno). El tag de la
-     * fila entera no vale: al fusionar la semántica los dos textos salen en el mismo nodo.
+     * Identifiers for the E2E tests, which need to target the title and the subtitle **separately**
+     * (`SettingsAccountE2ETest` compares user and server one by one). The tag of the whole row is
+     * not enough: when the semantics are merged both texts end up in the same node.
      */
     titleTestTag: String? = null,
     subtitleTestTag: String? = null,
     /**
-     * Cuántas líneas admite el subtítulo. Dos para lo normal; alguna explicación de verdad
-     * —cómo se despliega una carpeta, por ejemplo— necesita más, y recortarla a dos la deja a
-     * medias.
+     * How many lines the subtitle allows. Two for the usual case; a real explanation — how a
+     * folder unfolds, for example — needs more, and cutting it to two leaves it half-said.
      */
     subtitleMaxLines: Int = 2,
     restShape: ExpressiveShape = ExpressiveShape.Cookie,
     pressShape: ExpressiveShape = ExpressiveShape.Clover,
     onClick: (() -> Unit)? = null,
     /**
-     * Si la fila ES un interruptor, su estado. Entonces la fila entera se anuncia como *switch*
-     * con su nombre y su estado, y el `Switch` de [trailing] va con `onCheckedChange = null`.
-     * Antes eran dos objetivos para la misma acción y el interruptor, sin nombre, TalkBack lo leía
-     * como «switch, off» a secas (QA-A1-07).
+     * If the row IS a switch, its state. Then the whole row is announced as a *switch* with its
+     * name and state, and the `Switch` in [trailing] has `onCheckedChange = null`. Otherwise there
+     * would be two targets for the same action and the unnamed switch would be read by TalkBack as
+     * a bare "switch, off".
      */
     toggled: Boolean? = null,
     danger: Boolean = false,
@@ -259,8 +258,8 @@ fun SettingsRow(
         }
 
         if (showDivider) {
-            // Sangrado hasta donde acaba el icono (18 + 48 + 16), para que la línea separe los
-            // textos y no corte la columna de iconos por la mitad.
+            // Indented to where the icon ends (18 + 48 + 16), so the line separates the texts and
+            // does not cut the icon column in half.
             Box(
                 modifier = Modifier
                     .fillMaxWidth()

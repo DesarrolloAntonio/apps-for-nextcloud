@@ -52,16 +52,15 @@ struct CardDropDelegate: DropDelegate {
             DispatchQueue.main.async {
                 switch result {
                 case .success(let droppedCard):
-                    // IOS-6(b): `dropIndex` se calcula sobre una lista que TODAVÍA contiene la
-                    // carta arrastrada, pero el repositorio re-indexa con ella ya fuera
-                    // (`CardRepositoryImpl.reorderCard` hace `.filter { it.id != cardId }`).
-                    // Al arrastrar hacia abajo dentro del mismo stack, todo lo que hay entre el
-                    // origen y el destino sube una posición, así que el índice pedido se pasaba
-                    // siempre en uno: soltabas en la posición 3 y la carta acababa en la 4.
+                    // `dropIndex` is computed over a list that STILL contains the dragged card, but the repository
+                    // re-indexes with it already removed (`CardRepositoryImpl.reorderCard` does
+                    // `.filter { it.id != cardId }`). When dragging down inside the same stack, everything between
+                    // the origin and the destination moves up one position, so the requested index was always off by
+                    // one: you dropped at position 3 and the card ended up at 4.
                     var targetIndex = dropIndex
                     if droppedCard.stackId == stack.id,
                        let currentIndex = cards.firstIndex(where: { $0.id == droppedCard.cardId }) {
-                        // Soltar justo encima o justo debajo de sí misma no es un movimiento.
+                        // Dropping right above or right below itself is not a move.
                         if currentIndex == dropIndex || currentIndex == dropIndex - 1 {
                             return
                         }
@@ -91,18 +90,18 @@ struct CardDropDelegate: DropDelegate {
         }
     }
 
-    /// PENDIENTE de IOS-6, los dos frentes que no se han cerrado:
+    /// Known gaps, still open:
     ///
-    /// (a) `cards` viene de `uiState` **ya filtrado** —las archivadas están ocultas por defecto— y
-    ///     el índice resultante viaja como posición ABSOLUTA hasta `reorderCard`, que re-indexa
-    ///     sobre TODAS las cartas del stack leyendo el DAO sin filtro. Con archivadas de por medio
-    ///     la carta aterriza donde no toca. Cerrarlo pide la lista sin filtrar aquí (o mover el
-    ///     cálculo a Kotlin, que es quien la tiene); no es un ajuste de esta función.
+    /// (a) `cards` comes from `uiState` **already filtered** (archived cards are hidden by default) and
+    ///     the resulting index travels as an ABSOLUTE position to `reorderCard`, which re-indexes over
+    ///     ALL the cards of the stack reading the unfiltered DAO. With archived cards in between, the
+    ///     card lands in the wrong place. Fixing it needs the unfiltered list here (or moving the
+    ///     calculation to Kotlin, which has it); it is not a tweak to this function.
     ///
-    /// (c) `headerAndPaddingOffset` está cableado a 52 pt para reconciliar los dos espacios de
-    ///     coordenadas. Con Dynamic Type grande la cabecera crece y el offset se desvía ~20 pt, lo
-    ///     bastante para equivocar la posición en los bordes. Lo correcto es medir la cabecera con
-    ///     un GeometryReader en el mismo espacio con nombre que `cardFrames`.
+    /// (c) `headerAndPaddingOffset` is hard-wired to 52 pt to reconcile the two coordinate spaces. With
+    ///     large Dynamic Type the header grows and the offset drifts by ~20 pt, enough to get the
+    ///     position wrong at the edges. The right fix is to measure the header with a GeometryReader in
+    ///     the same named space as `cardFrames`.
     private func calculateDropIndex(at location: CGPoint, cards: [Card]) -> Int {
         let adjustedY = location.y - headerAndPaddingOffset
 

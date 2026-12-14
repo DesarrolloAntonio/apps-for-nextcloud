@@ -6,13 +6,13 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- * El desplegable «Save to» de [CreateBookmarkDialog].
+ * The "Save to" dropdown of [CreateBookmarkDialog].
  */
 class CreateBookmarkDialogFoldersTest {
 
-    private val arbol = listOf(
+    private val tree = listOf(
         Folder(
-            id = 1, title = "Trabajo", parentFolder = -1, userId = "alice",
+            id = 1, title = "Work", parentFolder = -1, userId = "alice",
             children = listOf(
                 Folder(id = 2, title = "Facturas", parentFolder = 1, userId = "alice"),
                 Folder(
@@ -25,42 +25,41 @@ class CreateBookmarkDialogFoldersTest {
     )
 
     @Test
-    fun `las subcarpetas también se pueden elegir como destino`() {
-        // QA-A3-05: `folders` es un árbol y el desplegable listaba sólo el primer nivel, así que
-        // dentro de una subcarpeta el campo decía «No folder (root)» mientras el marcador se creaba
-        // DENTRO de ella (medido leyendo el código el 2026-09-12).
-        val lista = aplanarCarpetas(arbol, currentUserId = "alice", writableSharedFolders = emptySet())
+    fun `subfolders can also be chosen as destination`() {
+        // `folders` is a tree and the dropdown used to list only the first level, so inside a
+        // subfolder the field said "No folder (root)" while the bookmark was created INSIDE it.
+        val list = flattenFolders(tree, currentUserId = "alice", writableSharedFolders = emptySet())
 
         assertEquals(
             listOf(1, 2, 3, 4, 5),
-            lista.map { it.carpeta.id },
-            "tienen que salir todas, en orden de árbol"
+            list.map { it.folder.id },
+            "all of them must appear, in tree order"
         )
-        assertEquals(2, lista.single { it.carpeta.id == 4 }.profundidad, "y sangradas por profundidad")
+        assertEquals(2, list.single { it.folder.id == 4 }.depth, "and indented by depth")
     }
 
     @Test
-    fun `una carpeta ajena sin permiso de escritura no vale, ni lo que tiene dentro`() {
-        // La pareja negativa: sin esto, «salen todas» pasaría igual con un código que ofreciera
-        // carpetas donde el servidor va a rechazar la creación.
-        val ajena = listOf(
+    fun `a foreign folder without write permission is not valid nor is anything inside it`() {
+        // The negative counterpart: without it, "all of them appear" would pass with code that offered
+        // folders where the server is going to reject the creation.
+        val foreign = listOf(
             Folder(
-                id = 10, title = "De Bob", parentFolder = -1, userId = "bob",
-                children = listOf(Folder(id = 11, title = "Dentro de Bob", parentFolder = 10, userId = "bob"))
+                id = 10, title = "Bob's", parentFolder = -1, userId = "bob",
+                children = listOf(Folder(id = 11, title = "Inside Bob's", parentFolder = 10, userId = "bob"))
             )
         )
 
-        val lista = aplanarCarpetas(ajena, currentUserId = "alice", writableSharedFolders = emptySet())
+        val list = flattenFolders(foreign, currentUserId = "alice", writableSharedFolders = emptySet())
 
-        assertTrue(lista.isEmpty())
+        assertTrue(list.isEmpty())
     }
 
     @Test
-    fun `una compartida CON escritura sí vale`() {
-        val ajena = listOf(Folder(id = 10, title = "De Bob", parentFolder = -1, userId = "bob"))
+    fun `a shared folder WITH write permission is valid`() {
+        val foreign = listOf(Folder(id = 10, title = "Bob's", parentFolder = -1, userId = "bob"))
 
-        val lista = aplanarCarpetas(ajena, currentUserId = "alice", writableSharedFolders = setOf(10))
+        val list = flattenFolders(foreign, currentUserId = "alice", writableSharedFolders = setOf(10))
 
-        assertEquals(listOf(10), lista.map { it.carpeta.id })
+        assertEquals(listOf(10), list.map { it.folder.id })
     }
 }

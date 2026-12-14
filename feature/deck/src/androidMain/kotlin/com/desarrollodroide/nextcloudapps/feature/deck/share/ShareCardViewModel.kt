@@ -18,10 +18,10 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-/** Un tablero o una lista de la hoja. `color` es el del tablero, en hex sin `#`. */
+/** A board or a list of the sheet. `color` is the board one, in hex without `#`. */
 data class ShareDeckOption(val id: Int, val title: String, val color: String? = null)
 
-/** Estado de la hoja «Add to Deck». */
+/** State of the "Add to Deck" sheet. */
 sealed interface ShareCardState {
     data object Loading : ShareCardState
     data object NotSignedIn : ShareCardState
@@ -34,9 +34,9 @@ sealed interface ShareCardState {
         val selectedBoardId: Int?,
         val stacks: List<ShareDeckOption>,
         val selectedStackId: Int?,
-        /** «Add to card»: lo compartido va al final de la descripción de [selectedCardId]. */
+        /** "Add to card": the shared content goes at the end of the description of [selectedCardId]. */
         val appending: Boolean = false,
-        /** Las tarjetas de la lista elegida, para «Add to card». */
+        /** The cards of the chosen list, for "Add to card". */
         val cards: List<ShareDeckOption> = emptyList(),
         val selectedCardId: Int? = null,
         val isSaving: Boolean = false,
@@ -44,8 +44,8 @@ sealed interface ShareCardState {
     ) : ShareCardState
 
     /**
-     * `pending` = sin red: se subirá cuando la app vuelva a sincronizar. `cardTitle` sólo en «Add to
-     * card»: la tarjeta a la que se ha añadido.
+     * `pending` = offline: it will be uploaded when the app syncs again. `cardTitle` only for "Add to
+     * card": the card it was added to.
      */
     data class Saved(
         val boardId: Int,
@@ -58,22 +58,21 @@ sealed interface ShareCardState {
 }
 
 /**
- * Crea una tarjeta de Deck con lo que se comparte desde otra app, eligiendo tablero y lista. El
- * título sale del asunto o del texto y la descripción es lo compartido (el enlace, normalmente).
- * Sólo Android; ver `ShareBookmarkViewModel`.
+ * Creates a Deck card from what is shared from another app, choosing board and list. The title
+ * comes from the subject or the text and the description is the shared content (usually the link).
+ * Android only; see `ShareBookmarkViewModel`.
  *
- * Sólo se ofrecen los tableros donde se puede editar: en uno de sólo lectura el servidor rechaza la
- * tarjeta.
+ * Only boards where the user can edit are offered: on a read-only one the server rejects the card.
  *
- * Con «Add to card» no se crea nada: lo compartido se añade al final de la descripción de una
- * tarjeta que ya existe (como «Add to card» de la app oficial de Deck).
+ * With "Add to card" nothing is created: the shared content is appended to the description of an
+ * existing card (like "Add to card" in the official Deck app).
  *
- * @param lastBoardId / lastStackId el destino de la última vez, o el del atajo de Direct Share con
- *   el que se ha abierto la hoja.
- * @param fetchTitle el título de la página cuando sólo se ha compartido una URL (ver
- *   `fetchLinkTitle`); `null` en los tests.
- * @param isOnline para avisar de «pendiente» al añadir a una tarjeta: la actualización no cambia el
- *   id, así que no hay otra forma de saberlo.
+ * @param lastBoardId / lastStackId the destination of the last time, or the one of the Direct Share
+ *   shortcut the sheet was opened with.
+ * @param fetchTitle the page title when only a URL was shared (see `fetchLinkTitle`); `null` in
+ *   tests.
+ * @param isOnline to report "pending" when adding to a card: the update does not change the id, so
+ *   there is no other way to know.
  */
 class ShareCardViewModel(
     private val shared: SharedText?,
@@ -93,10 +92,10 @@ class ShareCardViewModel(
     private var account: NextcloudAccount? = null
     private var stacksJob: Job? = null
 
-    /** Las tarjetas de cada lista del tablero elegido, tal como vienen de la caché. */
+    /** The cards of each list of the chosen board, as they come from the cache. */
     private var cardsByStack: Map<Int, List<Card>> = emptyMap()
 
-    /** Si el usuario ya ha tocado el título: el que llegue de la web no lo pisa. */
+    /** Whether the user has already touched the title: the one coming from the web does not overwrite it. */
     private var titleEdited = false
 
     init {
@@ -118,7 +117,7 @@ class ShareCardViewModel(
             val boards = all.filter { it.canAddCards(session.username) }
                 .map { ShareDeckOption(it.id, it.title, it.color) }
             val current = _state.value
-            // Guardada: no volver a Ready con una emisión tardía (ver ShareNoteViewModel).
+            // Saved: do not go back to Ready with a late emission (see ShareNoteViewModel).
             if (current is ShareCardState.Saved) return@collect
             val previous = (current as? ShareCardState.Ready)?.selectedBoardId
             val boardId = (previous ?: lastBoardId)?.takeIf { id -> boards.any { it.id == id } }
@@ -139,7 +138,7 @@ class ShareCardViewModel(
         }
     }
 
-    /** Sólo una URL y sin asunto: el título sería la URL, así que se intenta el de la página. */
+    /** Only a URL and no subject: the title would be the URL, so the page title is tried instead. */
     private fun fetchTitleIfOnlyUrl(content: SharedText) {
         val fetch = fetchTitle ?: return
         val url = content.url ?: return
@@ -153,7 +152,7 @@ class ShareCardViewModel(
     private fun Board.canAddCards(username: String): Boolean =
         permissions.edit || owner.uid == username
 
-    /** Las listas del tablero: primero las de la caché y el servidor las refresca detrás. */
+    /** The board lists: the cached ones first, and the server refreshes them afterwards. */
     private fun loadStacks(boardId: Int, preferredStackId: Int?) {
         stacksJob?.cancel()
         stacksJob = viewModelScope.launch {
@@ -174,7 +173,7 @@ class ShareCardViewModel(
         }
     }
 
-    /** Las tarjetas de la lista elegida, conservando la marcada si sigue ahí. */
+    /** The cards of the chosen list, keeping the selected one if it is still there. */
     private fun ShareCardState.Ready.withCards(): ShareCardState.Ready {
         val cards = cardsByStack[selectedStackId].orEmpty().map { ShareDeckOption(it.id, it.title) }
         return copy(
@@ -239,7 +238,7 @@ class ShareCardViewModel(
                     stackId = stackId,
                     boardTitle = ready.boards.firstOrNull { it.id == boardId }?.title,
                     stackTitle = ready.stacks.firstOrNull { it.id == stackId }?.title,
-                    // Id temporal negativo = sigue en la cola, sin subir.
+                    // Negative temporary id = still in the queue, not uploaded.
                     pending = card.id < 0
                 )
             }.onFailure { e ->
@@ -249,9 +248,8 @@ class ShareCardViewModel(
     }
 
     /**
-     * «Add to card»: la descripción de la tarjeta con lo compartido al final. Sólo viaja la
-     * descripción; el resto lo rellena el repositorio desde la caché (el PUT de Deck es un
-     * reemplazo total, CARD-PUT-001).
+     * "Add to card": the card description with the shared content at the end. Only the description
+     * is sent; the repository fills in the rest from the cache (the Deck PUT replaces the whole card).
      */
     private fun appendToCard(ready: ShareCardState.Ready, session: NextcloudAccount, boardId: Int, stackId: Int) {
         val cardId = ready.selectedCardId ?: return

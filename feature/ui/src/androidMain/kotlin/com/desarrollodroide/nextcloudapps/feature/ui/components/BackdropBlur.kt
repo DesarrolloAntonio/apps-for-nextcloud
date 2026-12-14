@@ -31,8 +31,8 @@ import dev.chrisbanes.haze.materials.HazeMaterials
 // across the fade region — eliminating the "blur edge" line that bare alpha
 // masking can leave behind.
 //
-// The underlying RenderEffect blur needs Android 12+ (API 31), which is the app's minSdk since
-// 2026-08-09 — so the only thing that turns it off now is the user's own setting. When
+// The underlying RenderEffect blur needs Android 12+ (API 31), which is the app's minSdk — so the
+// only thing that turns it off now is the user's own setting. When
 // [BackdropBlurState.isSupported] is false the helpers degrade to no-ops and callers get a plain
 // opaque bar.
 
@@ -40,13 +40,12 @@ import dev.chrisbanes.haze.materials.HazeMaterials
 class BackdropBlurState internal constructor(
     internal val hazeState: HazeState,
     /**
-     * El desenfoque está activo.
+     * The blur is active.
      *
-     * Desde que el `minSdk` es 31 (2026-08-09) esto sólo depende del usuario: la plataforma
-     * siempre puede. Antes había un segundo flag, `showFallbackFade`, para pintar un degradado de
-     * separación donde no se podía desenfocar; con Android 12 garantizado ese caso no existe y se
-     * ha borrado —junto con `TopFadeOverlay`—, que además era el que se colaba como «una sombra
-     * debajo de la topbar» cuando el usuario apagaba el blur a propósito (AND-761).
+     * Since `minSdk` is 31 this only depends on the user: the platform can always do it. There is
+     * no fallback fade for devices that cannot blur, since with Android 12 guaranteed that case
+     * does not exist (and a fade would show up as "a shadow under the top bar" when the user turns
+     * the blur off on purpose).
      */
     val isSupported: Boolean
 )
@@ -54,19 +53,19 @@ class BackdropBlurState internal constructor(
 @Composable
 fun rememberBackdropBlurState(
     /**
-     * Apaga el desenfoque en esta pantalla aunque el usuario lo tenga activado.
+     * Turns the blur off on this screen even if the user has it enabled.
      *
-     * Lo usa la barra lateral de Notes en tablet: los dos paneles están pegados, cada uno desenfoca
-     * su propio contenido y las dos cabeceras salían de tonos distintos con un corte vertical recto
-     * a media pantalla.
+     * Used by the Notes sidebar on tablets: the two panes are side by side, each one blurs its own
+     * content and the two headers came out in different tones with a straight vertical cut in the
+     * middle of the screen.
      */
     enabled: Boolean = true
 ): BackdropBlurState {
     val hazeState = remember { HazeState() }
     val enabledByUser = LocalBackdropBlurEnabled.current && enabled
     return remember(hazeState, enabledByUser) {
-        // `isSupported` en false hace que todo degrade a barras opacas, así que apagar el
-        // desenfoque no obliga a tocar ningún call site por el layout.
+        // `isSupported` false makes everything degrade to opaque bars, so turning the blur off
+        // does not require touching any call site for the layout.
         BackdropBlurState(hazeState = hazeState, isSupported = enabledByUser)
     }
 }

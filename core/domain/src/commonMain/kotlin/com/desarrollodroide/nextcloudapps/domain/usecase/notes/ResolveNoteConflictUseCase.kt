@@ -13,7 +13,7 @@ import kotlinx.coroutines.flow.Flow
 class ResolveNoteConflictUseCase(
     private val notesRepository: NotesRepository
 ) {
-    /** Las notas en conflicto, **con las dos versiones**, para la bandeja de resolución. */
+    /** The notes in conflict, **with both versions**, for the resolution tray. */
     fun observeConflicts(account: NextcloudAccount): Flow<List<NoteConflict>> =
         notesRepository.observeConflicts(account)
 

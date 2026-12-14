@@ -10,8 +10,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- * El contrato JSON con la extensión de compartir de iOS. Los JSON de aquí son los que escribe
- * `ShareStore.swift`: si un test cambia, el Swift tiene que cambiar igual.
+ * The JSON contract with the iOS share extension. The JSON here is what `ShareStore.swift`
+ * writes: if a test changes, the Swift has to change the same way.
  */
 class ShareExtensionContractTest {
 

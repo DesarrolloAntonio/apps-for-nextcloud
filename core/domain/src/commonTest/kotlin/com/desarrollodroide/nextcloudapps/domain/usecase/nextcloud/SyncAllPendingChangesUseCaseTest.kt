@@ -15,8 +15,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- * [SyncAllPendingChangesUseCase]: lo que dispara WorkManager (Android) y el paso a primer plano
- * (iOS). Tiene que subir los cuatro módulos y que el fallo de uno no pare a los demás.
+ * [SyncAllPendingChangesUseCase]: what WorkManager (Android) and the move to the foreground
+ * (iOS) trigger. It has to upload all four modules, and one failing must not stop the others.
  */
 class SyncAllPendingChangesUseCaseTest {
 
@@ -54,7 +54,7 @@ class SyncAllPendingChangesUseCaseTest {
 
     @Test
     fun given_oneModuleFails_theOthersStillRun() = runTest {
-        bookmarks.error = IllegalStateException("sin red")
+        bookmarks.error = IllegalStateException("no network")
         deck.synced = 1
 
         val outcome = useCase()()

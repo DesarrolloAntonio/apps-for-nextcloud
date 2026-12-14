@@ -38,10 +38,10 @@ data class CardEntity @OptIn(ExperimentalTime::class) constructor(
     val createdAt: Long, // Unix timestamp in seconds
     val deletedAt: Int,
     /**
-     * QA17-07-01: qué campos tocó el usuario sin red, separados por comas.
+     * Which fields the user touched offline, separated by commas.
      *
-     * El PUT de Deck reemplaza la tarjeta entera, así que al drenar hay que reenviar el resto como
-     * esté en el servidor. `null` = fila de antes de esta versión: se sube la local, como siempre.
+     * The Deck PUT replaces the whole card, so when draining the rest has to be resent as it is on the
+     * server. `null` = a row from before this version: the local one is uploaded, as always.
      */
     val pendingFields: String? = null,
     val commentsUnread: Int,
@@ -49,7 +49,7 @@ data class CardEntity @OptIn(ExperimentalTime::class) constructor(
     val attachmentCount: Int,
     val overdue: Int,
     val etag: String?,
-    /** JSON crudo del enlace resuelto por el servidor. Ver `Card.referenceData`. */
+    /** Raw JSON of the link resolved by the server. See `Card.referenceData`. */
     val referenceData: String? = null,
     val cachedAt: Long = Clock.System.now().toEpochMilliseconds(), // Milliseconds
     val syncStatus: SyncStatus = SyncStatus.SYNCED

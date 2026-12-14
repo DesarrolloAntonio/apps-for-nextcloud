@@ -1,13 +1,13 @@
 package com.desarrollodroide.nextcloudapps.model.deck
 
 /**
- * El orden de las tarjetas dentro de una lista: `order`, y a igualdad, por id, con las que aún no
- * tienen id del servidor (temporal, negativo) AL FINAL.
+ * The order of the cards inside a list: `order`, and on a tie, by id, with the ones that do not yet
+ * have a server id (temporary, negative) at the END.
  *
- * F26 (QA 2026-11-13): una tarjeta creada sin red lleva el mismo `order` que la última de la lista.
- * Ordenando sólo por `order`, el empate lo decidía el id: el temporal (negativo) la ponía la PRIMERA,
- * y al sincronizar su id real la mandaba la última — la tarjeta saltaba de sitio delante del usuario.
- * El servidor desempata por id, así que una recién creada va al final: aquí también, desde el principio.
+ * A card created offline carries the same `order` as the last one in the list. Sorting only by
+ * `order`, the tie was decided by the id: the temporary one (negative) put it FIRST, and when its
+ * real id arrived on sync it went last, so the card jumped around in front of the user.
+ * The server breaks ties by id, so a newly created card goes last: here too, from the start.
  */
 
 val cardBoardOrder: Comparator<Card> = compareBy({ it.order }, { if (it.id < 0) 1 else 0 }, { if (it.id < 0) -it.id else it.id })

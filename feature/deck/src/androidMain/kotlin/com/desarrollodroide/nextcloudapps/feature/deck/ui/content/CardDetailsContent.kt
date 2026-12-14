@@ -103,7 +103,7 @@ fun CardDetailsContent(
     attachmentsLoadFailed: Boolean = false,
     serverUrl: String,
     authHeader: String,
-    /** Quién soy, para que mis comentarios salgan como míos en la conversación. */
+    /** Who I am, so my comments show up as mine in the conversation. */
     currentUserId: String? = null,
     boardId: Int,
     description: String,
@@ -125,29 +125,29 @@ fun CardDetailsContent(
     onLoadComments: () -> Unit,
     onLoadAttachments: () -> Unit,
     initialTabIndex: Int = 0,
-    /** AND-744: pegar imagen del portapapeles. Null en las plataformas que no lo traen. */
+    /** Paste an image from the clipboard. Null on platforms that do not support it. */
     onPasteImage: (() -> Unit)? = null,
     canPasteImage: Boolean = false,
     isUploadingAttachment: Boolean = false,
     /**
-     * La cabecera de la tarjeta. Entra como ranura y NO se pinta aquí arriba a pelo: se le pasa a
-     * la pestaña activa para que la dibuje dentro de SU scroll. Puesta fuera se quedaba fija y
-     * sólo se desplazaba el contenido de la pestaña — en un móvil, una ventanita al final.
+     * The card header. It comes in as a slot and is NOT drawn up here directly: it is passed to the
+     * active tab so that it draws it inside ITS scroll. Placed outside it stayed fixed and only the
+     * tab content scrolled; on a phone, a small window at the bottom.
      */
     hero: @Composable () -> Unit = {}
 ) {
     var selectedTabIndex by remember { mutableIntStateOf(initialTabIndex) }
-    // Un scroll por pestaña, vivo mientras la tarjeta esté abierta: al cambiar de pestaña y volver,
-    // cada una sigue donde estaba (antes Comments volvía arriba del todo; autopass 2026-10-07).
-    // Atados a la tarjeta: en la tablet se cambia de tarjeta sin salir de esta pantalla.
+    // One scroll per tab, alive while the card is open: when switching tabs and coming back, each
+    // one stays where it was (Comments used to jump back to the top). Tied to the card: on a
+    // tablet the card changes without leaving this screen.
     val detailsScroll = remember(card.id) { androidx.compose.foundation.ScrollState(0) }
     val filesList = remember(card.id) { androidx.compose.foundation.lazy.LazyListState() }
     val commentsList = remember(card.id) { androidx.compose.foundation.lazy.LazyListState() }
     val activityList = remember(card.id) { androidx.compose.foundation.lazy.LazyListState() }
     var localDescription by remember(description) { mutableStateOf(description) }
 
-    // Todo lo que va por encima del contenido de la pestaña. Se lo lleva la pestaña dentro de su
-    // scroll, así que la página se desplaza entera y la cabecera se va hacia arriba.
+    // Everything above the tab content. The tab takes it inside its own scroll, so the whole page
+    // scrolls and the header goes up.
     val header: @Composable () -> Unit = {
         Column {
             hero()
@@ -160,13 +160,13 @@ fun CardDetailsContent(
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
         )
 
-        // Vista previa del enlace, si la tarjeta salió de uno. Va aquí, entre la línea de fechas y
-        // las pestañas, que es donde la pone la web.
+        // Link preview, if the card came from one. It goes here, between the dates line and the tabs,
+        // which is where the web puts it.
         CardLinkPreview(card = card, authHeader = authHeader)
 
-        // La acción principal va ENCIMA de las pestañas, no dentro de una de ellas: marcar una
-        // tarjeta como hecha no es un detalle más de la pestaña Details, es lo que se viene a
-        // hacer. Estaba enterrada al final de esa pestaña.
+        // The main action goes ABOVE the tabs, not inside one of them: marking a card as done is not
+        // one more detail of the Details tab, it is what people come to do. It used to be buried at
+        // the end of that tab.
         if (!card.archived) {
             MarkAsDoneButton(
                 isDone = !card.done.isNullOrEmpty(),
@@ -175,9 +175,10 @@ fun CardDetailsContent(
             )
         }
 
-        // Pestañas del lienzo: pastilla en el icono, etiqueta debajo y un contador en las que
-        // lo tienen. Antes era un `TabRow` de iconos sueltos, sin texto: cuatro símbolos y a
-        // adivinar cuál era cuál — y sin decir cuántos adjuntos o comentarios hay sin entrar.
+        // Tabs from the canvas design: a pill on the icon, the label below and a counter on those
+        // that have one. It used to be a `TabRow` of bare icons with no text: four symbols and
+        // guessing which was which, and no way to tell how many attachments or comments there were
+        // without opening them.
         CardDetailTabs(
             selected = selectedTabIndex,
             attachmentCount = card.attachmentCount ?: attachments.size,
@@ -254,7 +255,7 @@ fun CardDetailsContent(
         }
 }
 
-/** Una pestaña del detalle de la card: icono, etiqueta y, si procede, cuántos hay. */
+/** A tab of the card detail: icon, label and, if applicable, how many there are. */
 private data class CardTab(
     val icon: ImageVector,
     val label: String,
@@ -284,7 +285,7 @@ private fun CardDetailTabs(
     ) {
         tabs.forEachIndexed { index, tab ->
             val on = index == selected
-            // La pastilla se ensancha al seleccionarse, que es el indicador: no hay subrayado.
+            // The pill widens when selected, which is the indicator: there is no underline.
             val pillWidth by animateDpAsState(
                 targetValue = if (on) 62.dp else 48.dp,
                 animationSpec = spring(dampingRatio = 0.7f, stiffness = Spring.StiffnessMediumLow),
@@ -294,9 +295,8 @@ private fun CardDetailTabs(
                 modifier = Modifier
                     .weight(1f)
                     .clip(RoundedCornerShape(16.dp))
-                    // Por nombre y no por índice: los E2E que las buscaban por
-                    // `contentDescription` se rompían en cuanto una pestaña cambiaba de etiqueta
-                    // («Attachments» pasó a «Files» al rediseñarlas).
+                    // By name and not by index: the E2E tests that looked them up by `contentDescription` broke
+                    // as soon as a tab changed its label ("Attachments" became "Files" in the redesign).
                     .testTag("card_tab_${tab.label.lowercase()}")
                     .clickable { onSelect(index) }
                     .padding(vertical = 4.dp),
@@ -360,9 +360,9 @@ private fun CardDetailTabs(
 }
 
 /**
- * Botón partido de la acción principal, del lienzo: la acción a la izquierda y su menú a la
- * derecha. El menú lleva «Archive card», que es lo que se suele hacer justo después de darla por
- * hecha y que si no habría que ir a buscar al ⋮.
+ * Split button of the main action, from the canvas design: the action on the left and its menu on
+ * the right. The menu carries "Archive card", which is what is usually done right after marking it
+ * done and would otherwise have to be looked for in the overflow menu.
  */
 @Composable
 private fun MarkAsDoneButton(

@@ -13,14 +13,14 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * QA17-05-02 — girar el teléfono con un diálogo de marcador abierto.
+ * Rotating the phone with a bookmark dialog open.
  *
- * Girar recrea la Activity (el manifest no declara `configChanges`). Medido el 2026-09-18: «Add
- * Bookmark» volvía **vacío** —URL y título escritos, perdidos— y «Edit Bookmark» se **cerraba** con lo
- * que se hubiera escrito dentro. QA-A3-04 ya había pasado los interruptores a `rememberSaveable`, pero
- * los campos de texto y los diálogos que llevan un `Bookmark` seguían en `remember` a secas.
+ * Rotating recreates the Activity (the manifest declares no `configChanges`). "Add Bookmark" used to
+ * come back **empty** (typed URL and title lost) and "Edit Bookmark" used to **close** with whatever
+ * had been typed in it. The switches were already `rememberSaveable`, but the text fields and the
+ * dialogs that carry a `Bookmark` were still plain `remember`.
  *
- * No guarda nada: los dos tests cancelan el diálogo. Sólo lee la cuenta de pruebas.
+ * It saves nothing: both tests cancel the dialog. It only reads the test account.
  */
 @RunWith(AndroidJUnit4::class)
 @LargeTest
@@ -34,95 +34,95 @@ class BookmarkDialogRotationE2ETest : BaseE2ETest() {
     }
 
     @After
-    fun volverAVertical() {
+    fun backToPortrait() {
         device.setOrientationNatural()
         device.unfreezeRotation()
     }
 
-    private fun abrirTodos() {
+    private fun openAll() {
         assertNotNull(
-            "No se ve la baldosa de Bookmarks en Home",
+            "The Bookmarks tile is not visible on Home",
             device.wait(Until.findObject(By.res("home_tile_bookmarks")), TIMEOUT)
         )
         device.findObject(By.res("home_tile_bookmarks"))?.click()
         assertNotNull(
-            "No se ve el filtro 'All bookmarks'",
+            "The 'All bookmarks' filter is not visible",
             device.wait(Until.findObject(By.res("bm_filter_all")), TIMEOUT)
         )
         device.findObject(By.res("bm_filter_all"))?.click()
     }
 
     /**
-     * El diálogo se recompone al escribir en el primer campo (sale «https:// will be added…» y el
-     * resto baja), así que el nodo del segundo campo buscado antes puede quedar viejo: se reintenta
-     * buscándolo otra vez.
+     * The dialog recomposes when typing in the first field ("https:// will be added…" appears and the
+     * rest moves down), so a second-field node found earlier can go stale: it is retried by looking it
+     * up again.
      */
-    private fun escribir(tag: String, texto: String) {
+    private fun type(tag: String, text: String) {
         repeat(3) {
-            val campo = device.wait(Until.findObject(By.res(tag)), TIMEOUT)
-            assertNotNull("No se ve el campo $tag", campo)
-            campo!!.click()
-            campo.text = texto
-            if (device.wait(Until.hasObject(By.res(tag).text(texto)), 1_500)) return
+            val field = device.wait(Until.findObject(By.res(tag)), TIMEOUT)
+            assertNotNull("The field $tag is not visible", field)
+            field!!.click()
+            field.text = text
+            if (device.wait(Until.hasObject(By.res(tag).text(text)), 1_500)) return
         }
         assertTrue(
-            "El campo $tag no aceptó el texto antes de girar: el test no probaría nada",
-            device.wait(Until.hasObject(By.res(tag).text(texto)), 3_000)
+            "The field $tag did not accept the text before rotating: the test would prove nothing",
+            device.wait(Until.hasObject(By.res(tag).text(text)), 3_000)
         )
     }
 
-    private fun girar() {
+    private fun rotate() {
         device.setOrientationLeft()
         waitFor(ROTATION_SETTLE)
     }
 
-    private fun textoTrasGirar(tag: String): String? =
+    private fun textAfterRotating(tag: String): String? =
         device.wait(Until.findObject(By.res(tag)), TIMEOUT)?.text
 
     @Test
-    fun crearMarcador_alGirarConservaLoEscrito() {
+    fun createBookmark_keepsWhatWasTypedOnRotation() {
         launchAppAuthenticated()
-        abrirTodos()
-        assertNotNull("No se ve el FAB", device.wait(Until.findObject(By.res("bm_fab_add")), TIMEOUT))
+        openAll()
+        assertNotNull("The FAB is not visible", device.wait(Until.findObject(By.res("bm_fab_add")), TIMEOUT))
         device.findObject(By.res("bm_fab_add"))?.click()
 
-        escribir("bm_dlg_create_bookmark_url", "qa.example.invalid/giro")
-        escribir("bm_dlg_create_bookmark_title", "QA_Giro")
-        girar()
-        takeScreenshot("bm_crear_tras_girar")
+        type("bm_dlg_create_bookmark_url", "qa.example.invalid/rotation")
+        type("bm_dlg_create_bookmark_title", "QA_Rotation")
+        rotate()
+        takeScreenshot("bm_create_after_rotating")
 
         assertEquals(
-            "La URL escrita se perdió al girar",
-            "qa.example.invalid/giro",
-            textoTrasGirar("bm_dlg_create_bookmark_url")
+            "The typed URL was lost on rotation",
+            "qa.example.invalid/rotation",
+            textAfterRotating("bm_dlg_create_bookmark_url")
         )
-        assertEquals("El título escrito se perdió al girar", "QA_Giro", textoTrasGirar("bm_dlg_create_bookmark_title"))
+        assertEquals("The typed title was lost on rotation", "QA_Rotation", textAfterRotating("bm_dlg_create_bookmark_title"))
 
         device.findObject(By.res("bm_dlg_create_bookmark_cancel"))?.click()
     }
 
-    // El título y no la descripción: en horizontal el diálogo tiene tope de alto y la descripción queda
-    // fuera de la vista, donde UiAutomator no la encuentra aunque el diálogo siga abierto.
+    // The title and not the description: in landscape the dialog has a height cap and the description
+    // ends up out of view, where UiAutomator cannot find it even though the dialog is still open.
     @Test
-    fun editarMarcador_alGirarSigueAbiertoConLoEscrito() {
+    fun editBookmark_staysOpenWithWhatWasTypedOnRotation() {
         launchAppAuthenticated()
-        abrirTodos()
+        openAll()
         val deadline = System.currentTimeMillis() + LIST_TIMEOUT
         while (System.currentTimeMillis() < deadline && device.findObjects(By.res(ROW_MENU)).isEmpty()) {
             waitFor(500)
         }
         device.findObject(By.res(ROW_MENU))?.click()
-        assertNotNull("No se ve 'Edit' en el menú", device.wait(Until.findObject(By.res("bm_action_edit")), TIMEOUT))
+        assertNotNull("'Edit' is not visible in the menu", device.wait(Until.findObject(By.res("bm_action_edit")), TIMEOUT))
         device.findObject(By.res("bm_action_edit"))?.click()
 
-        escribir("bm_dlg_edit_bookmark_title", "QA_escrito_antes_de_girar")
-        girar()
-        takeScreenshot("bm_editar_tras_girar")
+        type("bm_dlg_edit_bookmark_title", "QA_typed_before_rotating")
+        rotate()
+        takeScreenshot("bm_edit_after_rotating")
 
         assertEquals(
-            "Al girar, el diálogo de editar se cerró o volvió sin lo escrito",
-            "QA_escrito_antes_de_girar",
-            textoTrasGirar("bm_dlg_edit_bookmark_title")
+            "On rotation the edit dialog closed or came back without what was typed",
+            "QA_typed_before_rotating",
+            textAfterRotating("bm_dlg_edit_bookmark_title")
         )
 
         device.findObject(By.res("bm_dlg_edit_bookmark_cancel"))?.click()

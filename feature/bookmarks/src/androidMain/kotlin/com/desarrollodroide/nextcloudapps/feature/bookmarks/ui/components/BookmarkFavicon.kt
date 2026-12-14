@@ -17,17 +17,17 @@ import com.desarrollodroide.nextcloudapps.feature.ui.components.AuthenticatedAsy
 import org.koin.compose.koinInject
 
 /**
- * El favicon de un marcador, el que guarda el propio Nextcloud Bookmarks
- * (`GET …/bookmark/{id}/favicon`, el mismo que pinta la web). Hasta ahora las tarjetas sólo
- * dibujaban la inicial del dominio: la API y el repositorio ya lo pedían, pero nadie lo usaba.
+ * A bookmark's favicon, the one Nextcloud Bookmarks itself stores
+ * (`GET …/bookmark/{id}/favicon`, the same one the web draws). Cards used to only draw the
+ * domain's initial: the API and the repository already supported it, but nobody used it.
  *
- * Mientras carga, si el servidor no tiene favicon o sin red y sin caché, se queda [fallback] (la
- * inicial de siempre). Sólo se quita cuando la imagen ha llegado, así que un favicon transparente
- * nunca sale encima de la letra.
+ * While loading, if the server has no favicon, or offline with no cache, [fallback] stays (the
+ * usual initial). It is only removed once the image has arrived, so a transparent favicon never
+ * shows on top of the letter.
  *
- * Los marcadores creados sin conexión llevan id negativo hasta que suben: el servidor aún no los
- * conoce y no se pide nada. Sin `return` a mitad: el mismo árbol para todos los casos, también
- * cuando un marcador pasa de id negativo a real al sincronizar.
+ * Bookmarks created offline carry a negative id until they are uploaded: the server does not know
+ * them yet, so nothing is requested. No early `return`: the same tree for every case, also when a
+ * bookmark goes from a negative id to a real one on sync.
  */
 @Composable
 internal fun BookmarkFavicon(
@@ -36,7 +36,7 @@ internal fun BookmarkFavicon(
     imageSize: Dp = 24.dp,
     fallback: @Composable () -> Unit
 ) {
-    // En los @Preview no hay Koin. No cambia en ejecución, así que la llamada condicional es estable.
+    // There is no Koin in @Preview. It does not change at runtime, so the conditional call is stable.
     val sessionUseCase: SessionUseCase? = if (LocalInspectionMode.current) null else koinInject()
     val url = remember(sessionUseCase, bookmarkId) {
         val baseUrl = sessionUseCase?.currentSessionInfo()?.baseUrl?.trimEnd('/').orEmpty()

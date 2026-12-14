@@ -13,8 +13,8 @@ enum NoteSortOption: String, CaseIterable, Identifiable {
     var displayName: String {
         switch self {
         case .lastModified: return "Last Modified"
-        // Las mismas cadenas que Android (`NoteSortBy` en NotesContentPaneContent.kt): eran
-        // "A→Z" aquí y "A-Z" allí, y no hay razón para que difieran.
+        // The same strings as Android (`NoteSortBy` in NotesContentPaneContent.kt): "A→Z" here and "A-Z"
+        // there would be a pointless difference.
         case .titleAsc: return "Title (A-Z)"
         case .titleDesc: return "Title (Z-A)"
         }

@@ -7,21 +7,20 @@ import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 
 /**
- * Tope de bytes de una imagen remota: por encima, ni se descarga.
+ * Byte cap for a remote image: above it, it is not even downloaded.
  *
- * Los feeds sirven a veces el original sin comprimir como `enclosureLink` —«NASA Image of the Day»
- * trae PNG de 97, 109 y 209 MB—, y Coil lo baja ENTERO a disco antes de reducirlo a 56 dp. La caché
- * de disco de Coil mide el 2 % del espacio libre (≈146 MB en el AVD), así que el de 209 MB ni cabe:
- * se borra al terminar de leerlo y cada vez que la fila vuelve a pintarse sin la caché de memoria se
- * descarga otra vez, también con datos móviles.
+ * Feeds sometimes serve the uncompressed original as `enclosureLink` — "NASA Image of the Day"
+ * ships PNGs of 97, 109 and 209 MB — and Coil downloads it WHOLE to disk before shrinking it to
+ * 56 dp. Coil's disk cache is 2 % of the free space (≈146 MB on an emulator), so the 209 MB one
+ * does not even fit: it is deleted after being read and every time the row is drawn again without
+ * the memory cache it is downloaded again, also over mobile data.
  *
- * De los 443 adjuntos de imagen del emulador, 30 MiB deja pasar los de ≤28 MB y bloquea 4 (tres
- * PNG de NASA y un JPG de 64 MB). Sin tope, Webb y Hubble acaban saliendo tras 20–40 s de spinner
- * (las otras dos no se han probado); con él no salen: la fila de la lista se queda sin miniatura y
- * el artículo ofrece «Open Image». Decidido el 2026-11-19 (`NEWS-IMG-1`).
+ * Among 443 image attachments in a test feed set, 30 MiB lets through those of ≤28 MB and blocks 4
+ * (three NASA PNGs and a 64 MB JPG). Without a cap, some of them end up showing after 20–40 s of
+ * spinner; with it they do not: the list row has no thumbnail and the article offers "Open Image".
  *
- * Vive en `feature/ui` y no en `composeApp` para que las filas de News distingan este fallo de los
- * demás ([isImageTooLarge]); `composeApp` depende de `feature/ui`, al revés no.
+ * It lives in `feature/ui` and not in `composeApp` so the News rows can tell this failure apart
+ * from the others ([isImageTooLarge]); `composeApp` depends on `feature/ui`, not the other way.
  */
 const val MAX_IMAGE_BYTES: Long = 30L * 1024 * 1024
 
@@ -32,8 +31,8 @@ class ImageTooLargeException(
 ) : IOException("Image of $contentLength bytes is over the $maxBytes-byte cap: $url")
 
 /**
- * `true` si el fallo de una imagen es el tope de tamaño y no otro (sin red, 404…). Mira también las
- * causas por si alguna capa la envuelve.
+ * `true` if an image failure is the size cap and not another one (no network, 404…). It also
+ * checks the causes in case a layer wraps it.
  */
 fun Throwable.isImageTooLarge(): Boolean =
     generateSequence(this) { it.cause }.take(MAX_CAUSE_DEPTH).any { it is ImageTooLargeException }
@@ -41,9 +40,10 @@ fun Throwable.isImageTooLarge(): Boolean =
 private const val MAX_CAUSE_DEPTH = 8
 
 /**
- * URLs que el tope ya rechazó en este proceso, con su tamaño. Así una fila que vuelve a entrar en
- * pantalla se pinta sin miniatura desde el primer fotograma (sin spinner ni salto), y el cliente no
- * vuelve a abrir la conexión. Sólo en memoria: al reabrir la app se mira otra vez cada URL, una vez.
+ * URLs the cap has already rejected in this process, with their size. That way a row that comes
+ * back on screen is drawn without a thumbnail from the first frame (no spinner, no jump), and the
+ * client does not open the connection again. In memory only: when the app is reopened each URL is
+ * checked once more.
  */
 class OversizedImages {
     private val sizes = ConcurrentHashMap<String, Long>()
@@ -57,19 +57,19 @@ class OversizedImages {
     }
 
     companion object {
-        /** El que comparten el loader de la app (`App.kt`) y las filas de News. */
+        /** The one shared by the app's loader (`App.kt`) and the News rows. */
         val shared = OversizedImages()
     }
 }
 
 /**
- * [NetworkClient] de Coil que rechaza la respuesta en cuanto llegan las cabeceras si su
- * `Content-Length` pasa de [maxBytes]: el cuerpo no se lee, se cierra, la URL se apunta en
- * [oversized] y la petición acaba en [ImageTooLargeException]. Las siguientes peticiones a esa URL
- * fallan igual sin tocar la red.
+ * A Coil [NetworkClient] that rejects the response as soon as the headers arrive if its
+ * `Content-Length` exceeds [maxBytes]: the body is not read, it is closed, the URL is recorded in
+ * [oversized] and the request ends in [ImageTooLargeException]. Later requests to that URL fail the
+ * same way without touching the network.
  *
- * Sin `Content-Length` (respuesta `chunked`) no hay nada que mirar y pasa: contar bytes mientras se
- * descarga obligaría a envolver el cuerpo, y los servidores de imágenes estáticas lo mandan.
+ * Without `Content-Length` (a `chunked` response) there is nothing to check and it passes: counting
+ * bytes while downloading would require wrapping the body, and static image servers send it.
  */
 class SizeCappedNetworkClient(
     private val delegate: NetworkClient,

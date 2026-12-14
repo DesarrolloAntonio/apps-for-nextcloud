@@ -31,8 +31,8 @@ struct BookmarksListView: View {
     @State private var showEmptyTrashConfirm = false
 
     var body: some View {
-        // IOS-4: los VM compartidos solo reportan las escrituras por `snackbarMessage` y ninguna
-        // vista lo leía. Ver `AppSnackbar`.
+        // The shared VMs only report writes through `snackbarMessage` and no
+        // view was reading it. See `AppSnackbar`.
         snackbarContent
             .appSnackbar(message: viewModel.snackbarMessage) { viewModel.clearSnackbar() }
     }
@@ -55,7 +55,7 @@ struct BookmarksListView: View {
         .toolbar { sidebarToolbarContent }
         // System Back pops the list view but never tells the ViewModel — `selectedFolder`
         // stayed set, silently scoping the next search/refresh/move to the old folder
-        // (bug found 2026-07-16: post-move sidebar didn't refresh; search returned nothing).
+        // (the sidebar did not refresh after a move; search returned nothing).
         .onChange(of: showList) { _, isShowing in
             if !isShowing && viewModel.selectedFolder != nil {
                 viewModel.navigateToRoot()
@@ -78,7 +78,7 @@ struct BookmarksListView: View {
         .sheet(isPresented: $showCreateSheet) {
             CreateBookmarkSheet(
                 // Only own folders are valid create destinations (foreign ones are read-only).
-                // Se puede mover a una carpeta compartida CON escritura, no sólo a las propias.
+                // A bookmark can be moved to a shared folder WITH write access, not only to the user's own.
                 folders: viewModel.folders.filter { viewModel.canManageFolder($0) },
                 initialFolderId: viewModel.selectedFolder?.id,
                 lockedFolder: lockedCreateFolder,
@@ -150,7 +150,7 @@ struct BookmarksListView: View {
 
     @ToolbarContentBuilder
     private var sidebarToolbarContent: some ToolbarContent {
-        // F37: el mismo indicador que Notes y News — hay cambios sin subir; tocar sincroniza.
+        // The same indicator as Notes and News: there are changes not uploaded; tapping syncs.
         ToolbarItem(placement: .topBarTrailing) {
             if viewModel.pendingSyncCount > 0 {
                 Button {

@@ -4,35 +4,34 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 /**
- * El resumen de dos líneas que se ve en cada fila de la lista.
+ * The two-line summary shown on each row of the list.
  *
- * Vive en `androidUnitTest` y no en `commonTest` porque `stripMarkdown` es de `androidMain`: iOS
- * tiene su propia copia en Swift (`NoteContentUtils.preview`). Si tocas una, toca la otra.
+ * It lives in `androidUnitTest` and not in `commonTest` because `stripMarkdown` is in `androidMain`: iOS
+ * has its own copy in Swift (`NoteContentUtils.preview`). If you touch one, touch the other.
  */
 class StripMarkdownTest {
 
     @Test
-    fun `el guion bajo dentro de una palabra NO es enfasis`() {
-        // Regresión medida en device el 2026-09-02: la fila pintaba `OFFLINEEDITBACK`.
-        // La regla vieja era `_{1,3}(.*?)_{1,3}`, que leía `_EDIT_` como cursiva.
+    fun `an underscore inside a word is NOT emphasis`() {
+        // The row used to draw `OFFLINEEDITBACK`.
+        // The old rule was `_{1,3}(.*?)_{1,3}`, which read `_EDIT_` as italics.
         assertEquals(
-            "sin categoria OFFLINE_EDIT_BACK",
-            stripMarkdown("sin categoria OFFLINE_EDIT_BACK")
+            "no category OFFLINE_EDIT_BACK",
+            stripMarkdown("no category OFFLINE_EDIT_BACK")
         )
-        assertEquals("QA_Note1 cuerpo", stripMarkdown("# QA_Note1\n\ncuerpo"))
+        assertEquals("Sample_Note1 body", stripMarkdown("# Sample_Note1\n\nbody"))
     }
 
     @Test
-    fun `el guion bajo suelto SI es enfasis`() {
-        // La pareja negativa: sin esto, «no se come los guiones» pasaría también si el limpiador
-        // simplemente hubiese dejado de tocar los `_`.
-        assertEquals("hola mundo", stripMarkdown("_hola_ mundo"))
-        assertEquals("hola mundo", stripMarkdown("__hola__ mundo"))
+    fun `a loose underscore IS emphasis`() {
+        // The negative pair: without this, "it does not eat underscores" would also pass if the cleaner
+        // had simply stopped touching the `_`.
+        assertEquals("hello world", stripMarkdown("_hello_ world"))
+        assertEquals("hello world", stripMarkdown("__hello__ world"))
     }
 
     @Test
-    fun `una tabla no se cuela en el resumen`() {
-        // Antes salía: "H1 [ ] tarea pendiente [x] tarea hecha negrita y code | a | b | |---|---| …"
+    fun `a table does not sneak into the summary`() {
         assertEquals(
             "a b 1 2",
             stripMarkdown("| a | b |\n|---|---|\n| 1 | 2 |")
@@ -40,28 +39,27 @@ class StripMarkdownTest {
     }
 
     @Test
-    fun `las casillas de tarea pierden el corchete`() {
+    fun `task checkboxes lose the bracket`() {
         assertEquals(
-            "tarea pendiente tarea hecha",
-            stripMarkdown("- [ ] tarea pendiente\n- [x] tarea hecha")
+            "pending task done task",
+            stripMarkdown("- [ ] pending task\n- [x] done task")
         )
     }
 
     @Test
-    fun `la nota de QA entera queda legible`() {
-        val nota = "# H1\n\n- [ ] tarea pendiente\n- [x] tarea hecha\n\n" +
-            "**negrita** y `code`\n\n| a | b |\n|---|---|\n| 1 | 2 |\n\n" +
-            "> cita\n\n[enlace](https://nextcloud.com)"
+    fun `a whole sample note stays readable`() {
+        val note = "# H1\n\n- [ ] pending task\n- [x] done task\n\n" +
+            "**bold** and `code`\n\n| a | b |\n|---|---|\n| 1 | 2 |\n\n" +
+            "> quote\n\n[link](https://nextcloud.com)"
         assertEquals(
-            "H1 tarea pendiente tarea hecha negrita y code a b 1 2 cita enlace",
-            stripMarkdown(nota)
+            "H1 pending task done task bold and code a b 1 2 quote link",
+            stripMarkdown(note)
         )
     }
 
     @Test
-    fun `colapsa los espacios y recorta`() {
-        // QA 2026-08-11: una nota que empieza con línea en blanco dejaba el «…» del desbordamiento
-        // solo, en una línea para él.
+    fun `it collapses spaces and trims`() {
+        // A note that starts with a blank line used to leave the overflow "…" alone on its own line.
         assertEquals("1x30 11x30,66", stripMarkdown("\n1x30\n\n11x30,66\n"))
     }
 }

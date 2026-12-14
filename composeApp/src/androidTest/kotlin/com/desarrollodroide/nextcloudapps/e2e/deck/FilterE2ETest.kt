@@ -98,13 +98,13 @@ class FilterE2ETest : BaseE2ETest() {
     }
 
     /**
-     * Crea la columna propia `QA_E2E_Filter_<n>` en `filter_tests` y la siembra por API con las 11
-     * tarjetas del catálogo (mismas etiquetas, asignados, vencimiento y hechas que las de «main»,
-     * con prefijo `QF ` para que no se confundan con ellas). Se borra en `tearDown`.
+     * Creates the own column `QA_E2E_Filter_<n>` on `filter_tests` and seeds it through the API with
+     * the 11 cards of the catalogue (same labels, assignees, due dates and done state as those of
+     * "main", with a `QF ` prefix so they aren't confused with them). Deleted in `tearDown`.
      *
-     * Así la suite ya no depende de lo que otras dejen en «main» (un color, una tarjeta de más…).
-     * El filtro es del tablero entero, así que también filtra «main»; da igual, sólo se buscan las
-     * `QF *`.
+     * This way the suite no longer depends on what other suites leave in "main" (a colour, an extra
+     * card…). The filter applies to the whole board, so it also filters "main"; that doesn't matter,
+     * only the `QF *` cards are searched for.
      */
     private fun seedOwnColumn() {
         val col = createOwnColumns(TEST_BOARD_NAME).first()
@@ -183,7 +183,7 @@ class FilterE2ETest : BaseE2ETest() {
     }
 
     private fun openTestBoard() {
-        // Esperar a la lista antes de bajar por ella: recién arrancada llega del primer sync.
+        // Wait for the list before scrolling down it: right after launch it arrives from the first sync.
         device.wait(Until.hasObject(By.textContains(TEST_BOARD_NAME)), 20_000)
         val board = findBoardScrolling(TEST_BOARD_NAME)
             ?: throw AssertionError("Could not find board: $TEST_BOARD_NAME")

@@ -52,7 +52,7 @@ class CardOfflineE2ETest : BaseE2ETest() {
     }
 
     private fun openTestBoard() {
-        // Esperar a la lista antes de bajar por ella: recién arrancada llega del primer sync.
+        // Wait for the list before scrolling it: right after launch it only arrives with the first sync.
         device.wait(Until.hasObject(By.textContains(TEST_BOARD_NAME)), 20_000)
         val board = findBoardScrolling(TEST_BOARD_NAME)
             ?: throw AssertionError("Could not find board: $TEST_BOARD_NAME")
@@ -61,9 +61,10 @@ class CardOfflineE2ETest : BaseE2ETest() {
     }
 
     /**
-     * Crea la columna propia `QA_E2E_CardOffline_<n>` en `card_tests` por API (con red, antes de
-     * lanzar la app), abre el tablero y la deja a la vista. Lo que el test cree sin red va ahí, y la
-     * columna se borra en `tearDown` —ya con la red restaurada— con todo lo que tenga.
+     * Creates the test's own column `QA_E2E_CardOffline_<n>` in `card_tests` through the API (online, before
+     * launching the app), opens the board and brings the column into view. Whatever the test creates
+     * offline goes there, and the column is deleted in `tearDown` (with the network restored) along
+     * with everything in it.
      */
     private fun launchIntoOwnColumn() {
         createOwnColumns(TEST_BOARD_NAME)
@@ -77,7 +78,7 @@ class CardOfflineE2ETest : BaseE2ETest() {
 
     private fun generateCardName(): String = "OFF_C_${System.currentTimeMillis().toString().takeLast(6)}"
 
-    /** El «Add card» de la columna propia, no el de la columna vecina que asoma a la derecha. */
+    /** The "Add card" of the test's own column, not the one of the neighbouring column peeking in on the right. */
     private fun clickAddCardButton() = clickAddCardInColumn()
 
     private fun enterCardTitle(title: String) {
@@ -124,7 +125,7 @@ class CardOfflineE2ETest : BaseE2ETest() {
         return findInColumnNow(By.textContains(cardName)) != null
     }
 
-    /** El ⋮ de la tarjeta dentro de la columna propia (ver [openCardMenuInColumn]). */
+    /** The card's ⋮ inside its own column (see [openCardMenuInColumn]). */
     private fun openCardMenu(cardName: String) = openCardMenuInColumn(cardName)
 
     private fun clickMenuItem(menuText: String) {
@@ -225,8 +226,8 @@ class CardOfflineE2ETest : BaseE2ETest() {
     /**
      * Wait for the "Sync pending changes" button to disappear (sync completed).
      *
-     * Con la caché de accesibilidad limpia en cada vuelta: con `Until.gone` el test seguía viendo
-     * el botón 50 s después de que `PendingSyncWorker` dijera «1 cambios, fallaron []» (2026-10-09).
+     * Clears the accessibility cache on every iteration: with `Until.gone` the test kept seeing
+     * the button 50 s after `PendingSyncWorker` had logged that the sync finished with no failures.
      */
     private fun waitForPendingSyncButtonGone(timeout: Long = SYNC_TIMEOUT): Boolean {
         val gone = pollFresh(timeout) { !device.hasObject(By.desc("Sync pending changes")) }
@@ -235,12 +236,12 @@ class CardOfflineE2ETest : BaseE2ETest() {
     }
 
     private fun pollFresh(timeout: Long, cond: () -> Boolean): Boolean {
-        val limite = System.currentTimeMillis() + timeout
+        val deadline = System.currentTimeMillis() + timeout
         do {
             clearA11yCache()
             if (cond()) return true
             Thread.sleep(500)
-        } while (System.currentTimeMillis() < limite)
+        } while (System.currentTimeMillis() < deadline)
         return false
     }
 
@@ -251,9 +252,9 @@ class CardOfflineE2ETest : BaseE2ETest() {
     private fun triggerSync() {
         repeat(2) {
             val pendingSyncButton = device.findObject(By.desc("Sync pending changes")) ?: return
-            // Desde 317b289b la app sube lo pendiente SOLA al volver la red: el botón puede
-            // desaparecer entre encontrarlo y pulsarlo (StaleObjectException). Eso no es un fallo:
-            // es que el sync ya se hizo, y lo comprueba después `waitForPendingSyncButtonGone`.
+            // The app uploads pending changes BY ITSELF when the network returns, so the button can
+            // disappear between finding it and clicking it (StaleObjectException). That is not a
+            // failure: the sync already ran, and `waitForPendingSyncButtonGone` checks it afterwards.
             try {
                 pendingSyncButton.click()
             } catch (e: androidx.test.uiautomator.StaleObjectException) {
@@ -267,7 +268,7 @@ class CardOfflineE2ETest : BaseE2ETest() {
                 try {
                     syncAllButton.click()
                 } catch (e: androidx.test.uiautomator.StaleObjectException) {
-                    // la hoja se cerró sola al vaciarse la cola
+                    // the sheet closed by itself once the queue emptied
                 }
                 waitFor(5000)
             } else if (device.hasObject(By.textContains("waiting to sync"))) {

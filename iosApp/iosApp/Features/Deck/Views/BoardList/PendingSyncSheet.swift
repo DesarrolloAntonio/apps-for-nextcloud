@@ -122,14 +122,12 @@ private struct PendingSyncItemRow: View {
 
             Spacer()
 
-            // El botón de descartar, VISIBLE. Antes aquí había una flecha de sincronizar que no
-            // hacía nada: la fila entera era inerte —ni `Button` ni `onTapGesture`— y la única
-            // acción real, deslizar a la izquierda, no se veía por ningún lado. Tocabas y no
-            // respondía nada de la fila, así que lo único que se movía era la propia hoja.
+            // The discard button, VISIBLE. The whole row is inert (neither `Button` nor `onTapGesture`) and
+            // the only other real action, swiping left, is not discoverable, so the button is the way to act.
             //
-            // `.borderless` es obligatorio: dentro de un `List`, un `Button` con el estilo por
-            // defecto se come **toda la fila** como área de toque. Con dos zonas tocables en la
-            // misma fila eso es justo el «parece que pinchas el diálogo completo».
+            // `.borderless` is required: inside a `List`, a `Button` with the default style takes **the whole
+            // row** as its touch area. With two tappable zones in the same row that is exactly the "it feels like
+            // you tap the whole dialog" problem.
             Button(role: .destructive) {
                 confirmingDiscard = true
             } label: {
@@ -147,7 +145,7 @@ private struct PendingSyncItemRow: View {
                 Label("Discard", systemImage: "trash")
             }
         }
-        // Descartar tira un cambio que sólo existe en este dispositivo y no se puede recuperar.
+        // Discarding throws away a change that only exists on this device and cannot be recovered.
         .confirmationDialog(
             "Discard this change?",
             isPresented: $confirmingDiscard,
@@ -170,9 +168,9 @@ private struct PendingSyncItemRow: View {
         case .boardDelete, .stackDelete, .cardDelete, .labelDelete, .commentDelete:
             return "trash"
         case .cardClone:
-            // Faltaba, y `cardClone` es de los pocos tipos que se llegan a ver de verdad en esta
-            // hoja: copiar una card sin red es el caso típico. Caía en el `default` y salía un
-            // interrogante gris. Android sí lo tenía (`CARD_CLONE -> ContentCopy`).
+            // `cardClone` is one of the few types that actually show up in this sheet: copying a card offline
+            // is the typical case. Without it, it falls into the `default` and shows a grey question mark.
+            // Android has it (`CARD_CLONE -> ContentCopy`).
             return "doc.on.doc"
         case .userAssign:
             return "person.badge.plus"

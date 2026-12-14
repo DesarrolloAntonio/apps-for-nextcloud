@@ -71,17 +71,18 @@ fun BookmarksSidebarPaneContent(
     selectedFolders: Set<Int> = emptySet(),
     isFolderSelectionMode: Boolean = false,
     /**
-     * Mensaje pendiente para el snackbar, o null (QA-A3-08).
+     * Pending message for the snackbar, or null.
      *
-     * En el teléfono ESTA es la pantalla de entrada de Bookmarks y no tenía `snackbarHost`: los
-     * avisos del ViewModel —«Couldn't sync», un movimiento de carpeta rechazado sin red, los
-     * errores de compartir— no se veían hasta entrar en una lista, cuando ya no venían a cuento.
-     * En tablet lo enseña el panel de contenido, que se ve a la vez: por eso llega null desde allí.
+     * On phones THIS is the entry screen of Bookmarks and it needs a `snackbarHost`: the
+     * ViewModel's notices ("Couldn't sync", a folder move rejected while offline, share errors)
+     * would otherwise only show after entering a list, when they no longer make sense.
+     * On tablets the content pane shows it, since it is visible at the same time: so null arrives
+     * from there.
      */
     snackbarMessage: String? = null,
     onSnackbarShown: () -> Unit = {},
     currentUserId: String? = null,
-    /** Carpetas ajenas con permiso de escritura (raíces compartidas). Ver `BookmarksUiState`. */
+    /** Folders owned by others with write permission (shared roots). See `BookmarksUiState`. */
     writableSharedFolders: Set<Int> = emptySet(),
     onClearFolderSelection: () -> Unit = {},
     onDeleteSelectedFolders: () -> Unit = {},
@@ -103,8 +104,8 @@ fun BookmarksSidebarPaneContent(
     ) {
         val snackbarHostState = remember { SnackbarHostState() }
         LaunchedEffect(snackbarMessage) {
-            snackbarMessage?.let { mensaje ->
-                snackbarHostState.showSnackbar(mensaje)
+            snackbarMessage?.let { messageText ->
+                snackbarHostState.showSnackbar(messageText)
                 onSnackbarShown()
             }
         }
@@ -140,8 +141,8 @@ fun BookmarksSidebarPaneContent(
                         }
                     },
                     actions = {
-                        // AND-51: FAB en teléfono; en tablet el FAB tapaba el ⋮ de una carpeta —y una
-                        // barra lateral no se scrollea, así que quedaba tapado para siempre.
+                        // FAB on phones; on tablets the FAB would cover a folder's ⋮, and a sidebar
+                        // does not scroll, so it would stay covered for good.
                         if (isExpanded) {
                             var showAddMenu by remember { mutableStateOf(false) }
                             Box {
@@ -218,15 +219,13 @@ fun BookmarksSidebarPaneContent(
                     )
                 }
             ) {
-                // AND-749/678/AND-50, otra vez y aquí: el buscador de etiquetas es un `TextField`
-                // dentro de la lista. Al ENTRAR por primera vez no molesta porque las etiquetas
-                // están fuera de pantalla y ni se componen; pero al **volver de una etiqueta** el
-                // `LazyColumn` restaura su posición con el campo ya visible, el pane pide el foco
-                // inicial y se lo lleva él: teclado en la cara y la lista saltando.
-                //
-                // Reproducido en el emulador desde un arranque limpio el 2026-08-10:
-                // `mInputShown=false` al abrir Bookmarks, y `true` nada más volver de un tag.
-                // El sumidero se lo queda antes; tocar el campo sigue enfocándolo con normalidad.
+                // Focus sink: the tag search is a `TextField` inside the list. On first ENTRY it does
+                // not matter because the tags are off screen and not even composed; but when
+                // **coming back from a tag** the `LazyColumn` restores its position with the field
+                // already visible, the pane asks for the initial focus and the field takes it: the
+                // keyboard pops up and the list jumps (`mInputShown` is false when opening
+                // Bookmarks and true right after returning from a tag). The sink takes the focus
+                // first; tapping the field still focuses it normally.
                 FocusSink()
 
                 LazyColumn(
@@ -235,7 +234,7 @@ fun BookmarksSidebarPaneContent(
                         start = 16.dp,
                         end = 16.dp,
                         top = if (backdropBlur.isSupported) topInset + 16.dp else 16.dp,
-                        bottom = if (isExpanded) 16.dp else 88.dp // AND-51: hueco para el FAB
+                        bottom = if (isExpanded) 16.dp else 88.dp // room for the FAB
                     ),
                     // Tight spacing so connected-group cards visually touch.
                     verticalArrangement = Arrangement.spacedBy(2.dp)
@@ -312,8 +311,7 @@ fun BookmarksSidebarPaneContent(
                         )
                     }
 
-                    // «Untagged» — lo tiene la web y aquí faltaba, aunque toda la pila estaba
-                    // hecha y el caso de uso llevaba tiempo escrito sin que lo llamara nadie.
+                    // "Untagged": the web has it too.
                     item {
                         SidebarFilterItem(
                             icon = Icons.AutoMirrored.Filled.Label,
@@ -503,9 +501,8 @@ fun BookmarksSidebarPaneContent(
                                         }
                                     },
                                     colors = TextFieldDefaults.colors(
-                                        // AND-746: mismo cambio que en la barra de búsqueda del
-                                        // panel de contenido — `surfaceContainer` para que se
-                                        // despegue del fondo.
+                                        // Same change as the content pane's search bar:
+                                        // `surfaceContainer` so it stands out from the background.
                                         focusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
                                         unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
                                         focusedIndicatorColor = Color.Transparent,
@@ -562,10 +559,10 @@ private fun SidebarFilterItem(
     onClick: () -> Unit,
     count: Int? = null,
     shape: androidx.compose.ui.graphics.Shape = MaterialTheme.shapes.medium,
-    // Identificador estable para los tests. Va como parámetro y no puesto en cada llamada para que
-    // no se pueda olvidar: si mañana se añade un filtro, el compilador obliga a nombrarlo.
-    // El nombre NO se traduce, al revés que `title` — que es justo el problema de seleccionar por
-    // texto visible.
+    // Stable identifier for tests. It is a parameter rather than set at each call site so it
+    // cannot be forgotten: if a filter is added later, the compiler forces you to name it.
+    // The name is NOT translated, unlike `title`, which is exactly the problem with selecting by
+    // visible text.
     testTag: String
 ) {
     Surface(
@@ -660,18 +657,19 @@ private fun SidebarFolderTreeItem(
     isFolderSelectionMode: Boolean = false,
     currentUserId: String? = null,
     writableSharedFolders: Set<Int> = emptySet(),
-    /** El padre ya era gestionable: el permiso de una carpeta compartida baja a sus hijas. */
+    /** The parent was already manageable: a shared folder's permission passes down to its children. */
     inheritedWrite: Boolean = false,
     shape: androidx.compose.ui.graphics.Shape = MaterialTheme.shapes.medium
 ) {
-    // Ser el dueño no es la única forma de poder tocarla: el servidor comparte cada carpeta con su
-    // propio `canWrite`, y la web deja gestionar una carpeta compartida CON escritura. Antes se
-    // comparaba sólo el nombre del dueño y esas carpetas salían muertas (sólo *Details*).
+    // Being the owner is not the only way to be able to change a folder: the server shares each
+    // folder with its own `canWrite`, and the web lets you manage a shared folder WITH write access.
+    // Comparing only the owner's name would leave those folders dead (*Details* only).
     val isOwnFolder = folder.userId == null || folder.userId == currentUserId
     val canManage = isOwnFolder || inheritedWrite || folder.id in writableSharedFolders
-    // Saveable: con un `remember` a secas se pierde al desmontarse el panel lateral (p. ej. al entrar
-    // en una carpeta en el móvil) y la carpeta vuelve cerrada. Va por posición, y la posición ya es
-    // el id de la carpeta: el `key` de `itemsIndexed` arriba y `key(child.id)` en las hijas.
+    // Saveable: plain `remember` is lost when the side pane is unmounted (e.g. when entering a
+    // folder on a phone) and the folder would come back collapsed. It is keyed by position, and the
+    // position already is the folder id: the `key` of `itemsIndexed` above and `key(child.id)` in
+    // the children.
     var expanded by rememberSaveable { mutableStateOf(false) }
     var showMenu by remember { mutableStateOf(false) }
     val hasChildren = !folder.children.isNullOrEmpty()
@@ -679,7 +677,7 @@ private fun SidebarFolderTreeItem(
     val isFolderSelected = selectedFolders.contains(folder.id)
 
     Surface(
-        // AND-22: en modo selección, tocar la fila de una carpeta ajena no la marca.
+        // In selection mode, tapping the row of a folder owned by someone else does not select it.
         onClick = { if (!isFolderSelectionMode || canManage) onClick() },
         modifier = Modifier
             .fillMaxWidth()
@@ -699,23 +697,22 @@ private fun SidebarFolderTreeItem(
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (isFolderSelectionMode) {
-                // AND-22: una carpeta compartida CONTIGO no es tuya y el servidor rechaza borrarla
-                // o moverla, así que no puede entrar en un lote. La casilla se deja visible pero
-                // desactivada —quitarla descuadraría la lista— y el menú de la fila ya ocultaba
-                // esas mismas acciones.
+                // A folder shared WITH you is not yours and the server rejects deleting or moving
+                // it, so it cannot go in a batch. The checkbox stays visible but disabled (removing
+                // it would misalign the list) and the row's menu already hides those same actions.
                 Checkbox(
                     checked = isFolderSelected,
                     onCheckedChange = { onSelect() },
                     enabled = canManage,
-                    // 40dp touch target (24dp era casi imposible de acertar con el dedo
-                    // en device físico — reportado 2026-07-16); el icono se queda en 18dp.
+                    // 40dp touch target (24dp was almost impossible to hit with a finger
+                    // on a physical device); the icon stays at 18dp.
                     modifier = Modifier.size(40.dp)
                 )
                 Spacer(modifier = Modifier.width(4.dp))
             }
 
             // No leading chevron: it shifted expandable rows right, making them LOOK nested
-            // (the expand control lives at the trailing edge instead — decisión final 2026-07-16).
+            // (the expand control lives at the trailing edge instead — final decision).
             Icon(
                 imageVector = if (expanded && hasChildren) Icons.Default.FolderOpen
                 else Icons.Default.Folder,
@@ -744,8 +741,8 @@ private fun SidebarFolderTreeItem(
             if (hasChildren) {
                 IconButton(
                     onClick = { expanded = !expanded },
-                    // 40dp touch target (24dp era casi imposible de acertar con el dedo
-                    // en device físico — reportado 2026-07-16); el icono se queda en 18dp.
+                    // 40dp touch target (24dp was almost impossible to hit with a finger
+                    // on a physical device); the icon stays at 18dp.
                     modifier = Modifier
                         .size(40.dp)
                         .testTag("bm_folder_chevron_${folder.id}")
@@ -791,8 +788,8 @@ private fun SidebarFolderTreeItem(
             Box {
                 IconButton(
                     onClick = { showMenu = true },
-                    // 40dp touch target (24dp era casi imposible de acertar con el dedo
-                    // en device físico — reportado 2026-07-16); el icono se queda en 18dp.
+                    // 40dp touch target (24dp was almost impossible to hit with a finger
+                    // on a physical device); the icon stays at 18dp.
                     modifier = Modifier
                         .size(40.dp)
                         .testTag("bm_folder_menu_${folder.id}")
@@ -812,8 +809,8 @@ private fun SidebarFolderTreeItem(
                     expanded = showMenu,
                     onDismissRequest = { showMenu = false }
                 ) {
-                    // Cuando faltan acciones hay que DECIR por qué. Antes desaparecían cinco
-                    // entradas sin explicación y parecía que la app estuviera rota.
+                    // When actions are missing, say WHY. Five entries vanishing without an
+                    // explanation makes the app look broken.
                     if (!canManage) {
                         AppDropdownMenuItem(
                             text = folder.userDisplayName?.let { "Shared by $it · read-only" }
@@ -1011,8 +1008,8 @@ private fun SidebarTagItem(
             Box {
                 IconButton(
                     onClick = { showMenu = true },
-                    // 40dp touch target (24dp era casi imposible de acertar con el dedo
-                    // en device físico — reportado 2026-07-16); el icono se queda en 18dp.
+                    // 40dp touch target (24dp was almost impossible to hit with a finger
+                    // on a physical device); the icon stays at 18dp.
                     modifier = Modifier
                         .size(40.dp)
                         .testTag("bm_tag_menu_$tag")
@@ -1058,8 +1055,8 @@ private fun SidebarTagItem(
 }
 
 /**
- * AND-51: los dos platos del "+" de Bookmarks, compartidos por el botón de la barra (tablet) y el
- * FAB (teléfono). Ver la nota gemela en `NewsFeedsPaneContent`.
+ * The two items of Bookmarks' "+" menu, shared by the bar button (tablet) and the FAB (phone).
+ * See the twin note in `NewsFeedsPaneContent`.
  */
 @Composable
 private fun ColumnScope.BookmarksAddMenuItems(

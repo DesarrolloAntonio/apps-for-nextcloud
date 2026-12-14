@@ -1,27 +1,28 @@
 import SwiftUI
 import ComposeApp
 
-/// La pestaña «Details» de una tarjeta.
+/// The "Details" tab of a card.
 ///
-/// Rediseño 2026-08-23. Lo que había antes: seis cajas grises del mismo tamaño y del mismo peso
-/// visual (etiquetas, personas, vencimiento, inicio, color, hecho), cada una ~110 pt **aunque
-/// estuviera vacía**, más una rejilla de once círculos de color siempre desplegada. Resultado: la
-/// primera pantalla la ocupaban cinco cosas que no estaban puestas, la descripción quedaba debajo
-/// del pliegue… y el título, lo único que casi siempre se quiere cambiar, **no se podía editar**.
+/// Before the redesign this was six grey boxes of the same size and visual weight (labels, people,
+/// due date, start date, color, done), each about 110 pt tall **even when empty**, plus a grid of
+/// eleven color circles always expanded. The first screen was taken up by five things that were not
+/// set, the description sat below the fold, and the title, the one thing you usually want to change,
+/// **could not be edited**.
 ///
-/// Ahora:
-/// 1. **El título es un campo**, arriba del todo.
-/// 2. Los atributos son **una lista de filas** (46 pt) con el valor a la derecha: se ve de un
-///    vistazo lo que está puesto y lo que no, y cada uno se edita donde toca (menú, hoja, popover).
-/// 3. La descripción sube y se lleva el espacio.
-/// 4. Archivar se fue al menú ⋯ de la barra: es una acción rara y estaba como botón gigante.
+/// Now:
+/// 1. **The title is a field**, at the very top.
+/// 2. The attributes are **a list of rows** (46 pt) with the value on the right: what is set and
+///    what is not is visible at a glance, and each one is edited where it belongs (menu, sheet,
+///    popover).
+/// 3. The description moves up and takes the space.
+/// 4. Archive moved to the bar's ⋯ menu: it is a rare action and used to be a giant button.
 struct DetailsTab: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.appAccent) private var accent
     let card: Card
-    /// La columna donde vive la tarjeta. `nil` mientras no se conozca (p. ej. Upcoming cards).
+    /// The column the card lives in. `nil` while unknown (e.g. Upcoming cards).
     let stackTitle: String?
-    /// Sube desde `DescriptionSection` hasta la pantalla, para que el «atrás» pueda avisar.
+    /// Bubbles up from `DescriptionSection` to the screen, so that "back" can warn.
     @Binding var descriptionHasUnsavedChanges: Bool
     let availableLabels: [ComposeApp.Label]
     let availableUsers: [Owner]
@@ -61,8 +62,8 @@ struct DetailsTab: View {
             .padding(.horizontal, 16)
             .padding(.top, 16)
             .padding(.bottom, 32)
-            // En iPad y en Mac la columna se quedaba estirada de lado a lado: una línea de 900 pt
-            // no se lee. Se limita el ancho del contenido y se centra.
+            // On iPad and Mac the column stretched edge to edge: a 900 pt line is not readable. The
+            // content width is limited and centred.
             .frame(maxWidth: 720)
             .frame(maxWidth: .infinity)
         }
@@ -79,9 +80,9 @@ struct DetailsTab: View {
 
     // MARK: - Cabecera
 
-    /// La cabecera del lienzo (`06 — Deck · Card`): tarjeta teñida del color de la card, con la
-    /// columna en versalitas encima del título. Sustituye a la rayita de color de 44 pt, que era
-    /// lo único que decía de qué color era la tarjeta.
+    /// The design's header (`06 — Deck · Card`): a card tinted with the card's color, with the
+    /// column in small caps above the title. It replaces the 44 pt color strip, which was the only
+    /// thing telling what color the card was.
     private var header: some View {
         let mist = MistScheme.current(colorScheme)
         let tint = card.color.flatMap { $0.isEmpty ? nil : Color(hex: $0) }
@@ -97,14 +98,14 @@ struct DetailsTab: View {
             CardTitleField(
                 title: card.title,
                 resolvedTitle: CardReferenceKt.displayTitleOf(card: card),
-                // Una tarjeta-enlace lleva la URL como título y el servidor resuelve el nombre al
-                // pintarlo: dejar editar ahí escribiría encima de la URL.
+                // A link card carries the URL as its title and the server resolves the name when
+                // rendering it: allowing edits there would write over the URL.
                 isEditable: !isArchived && cardLink == nil,
                 onCommit: onTitleChange
             )
 
-            // Las etiquetas, en la cabecera como en el lienzo: son lo que dice «de qué va» la
-            // tarjeta, y en una fila de la lista quedaban reducidas a dos chips y un «+3».
+            // The labels go in the header as in the design: they say what the card "is about", and in
+            // a list row they were reduced to two chips and a "+3".
             if !selectedLabels.isEmpty {
                 CardFlowLayout(spacing: 6) {
                     ForEach(selectedLabels, id: \.id) { label in
@@ -130,8 +131,8 @@ struct DetailsTab: View {
         }
     }
 
-    /// «Mark as done» del lienzo: una píldora grande arriba, no un interruptor enterrado en la
-    /// lista de atributos. Es la acción más habitual sobre una card.
+    /// The design's "Mark as done": a large pill at the top, not a switch buried in the attribute
+    /// list. It is the most common action on a card.
     private var markAsDoneButton: some View {
         let mist = MistScheme.current(colorScheme)
         return Button(action: onMarkAsDone) {
@@ -177,7 +178,7 @@ struct DetailsTab: View {
     private var hasStart: Bool { !(card.startdate ?? "").isEmpty }
     private var hasColor: Bool { !(card.color ?? "").isEmpty }
 
-    /// Los atributos que TIENEN valor, en el orden del lienzo.
+    /// The attributes that HAVE a value, in the design's order.
     private var setAttributes: [Attribute] {
         var list: [Attribute] = []
         if !assignedUsers.isEmpty { list.append(.assignees) }
@@ -187,12 +188,11 @@ struct DetailsTab: View {
         return list
     }
 
-    /// Lo puesto, como filas; lo vacío, como píldoras «Add …» debajo.
+    /// What is set, as rows; what is empty, as "Add …" pills underneath.
     ///
-    /// Misma regla que Android (`DetailsTabContent.kt`, «ADD TO CARD», aprobada con el rediseño de
-    /// Claude Design) y que el lienzo de iOS: una tarjeta recién creada tenía cuatro filas seguidas
-    /// diciendo «None» —cuatro iconos, cuatro títulos y ni un dato—. Las etiquetas no llevan fila:
-    /// se ven en la cabecera, y aquí sólo queda su píldora.
+    /// Same rule as Android (`DetailsTabContent.kt`, "ADD TO CARD") and the iOS design: a freshly
+    /// created card had four rows in a row saying "None" (four icons, four titles and no data).
+    /// Labels get no row: they show in the header, and only their pill remains here.
     private var propertiesGroup: some View {
         VStack(alignment: .leading, spacing: 14) {
             if !setAttributes.isEmpty {
@@ -325,7 +325,7 @@ struct DetailsTab: View {
             .background(Capsule().fill(Color(hex: label.color)))
     }
 
-    // MARK: - Descripción
+    // MARK: - Description
 
     private var descriptionSection: some View {
         DescriptionSection(
@@ -338,10 +338,10 @@ struct DetailsTab: View {
         )
     }
 
-    // MARK: - Metadatos
+    // MARK: - Metadata
 
-    /// Creado y modificado, en letra pequeña y al final. El «Order: 999» que salía aquí era un
-    /// dato interno del servidor: no le dice nada a nadie y ocupaba una línea entera.
+    /// Created and modified, in small print at the end. The "Order: 999" that used to show here was
+    /// an internal server value: it tells nobody anything and took a whole line.
     private var metadataFooter: some View {
         Text("Created \(formatTimestamp(card.createdAt)) · Modified \(formatTimestamp(card.lastModified))")
             .font(.caption2)

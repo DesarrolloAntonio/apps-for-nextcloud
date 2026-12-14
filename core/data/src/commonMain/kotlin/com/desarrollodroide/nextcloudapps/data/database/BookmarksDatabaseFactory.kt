@@ -9,12 +9,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 
 /**
- * Ver la nota de política en `DeckDatabaseFactory`: cada cambio de esquema, su `Migration`.
+ * See the policy note in `DeckDatabaseFactory`: every schema change comes with its `Migration`.
  */
 
 /**
- * 1 → 2: `bookmarks.pendingFields`, la lista de campos editados sin red (QA17-07-02).
- * Nullable a propósito: lo que ya estuviera encolado se manda entero, como antes.
+ * 1 → 2: `bookmarks.pendingFields`, the list of fields edited offline.
+ * Nullable on purpose: anything already queued is sent in full, as before.
  */
 val BOOKMARKS_MIGRATION_1_2: Migration = object : Migration(1, 2) {
     override fun migrate(connection: SQLiteConnection) {

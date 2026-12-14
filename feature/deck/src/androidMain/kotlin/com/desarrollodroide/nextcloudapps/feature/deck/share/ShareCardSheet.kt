@@ -27,10 +27,11 @@ import com.desarrollodroide.nextcloudapps.feature.ui.components.share.ShareSecti
 import com.desarrollodroide.nextcloudapps.feature.ui.components.share.ShareSheet
 
 /**
- * «Add to Deck»: título y descripción editables, tablero y lista. Guardar cierra; no abre la app.
+ * "Add to Deck": editable title and description, board and list. Saving closes the sheet; it does
+ * not open the app.
  *
- * Con «Add to card» desaparece el título y sale una tercera lista, la de tarjetas: lo compartido se
- * añade al final de la descripción de la elegida.
+ * With "Add to card" the title goes away and a third list appears, the one of cards: the shared
+ * content is appended to the description of the chosen one.
  */
 @Composable
 fun ShareCardSheet(
@@ -161,6 +162,6 @@ fun ShareCardSheet(
     }
 }
 
-/** El color del tablero viene como hex sin `#` («0082c9»). */
+/** The board color comes as hex without `#` ("0082c9"). */
 private fun parseHexColor(hex: String): Color? =
     hex.removePrefix("#").takeIf { it.length == 6 }?.toLongOrNull(16)?.let { Color(0xFF000000 or it) }

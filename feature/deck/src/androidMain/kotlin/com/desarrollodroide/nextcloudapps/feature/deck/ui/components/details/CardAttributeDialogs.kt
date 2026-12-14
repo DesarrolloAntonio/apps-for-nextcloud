@@ -43,9 +43,7 @@ import com.desarrollodroide.nextcloudapps.model.deck.AssignedUser
 import com.desarrollodroide.nextcloudapps.model.deck.Label
 import com.desarrollodroide.nextcloudapps.model.deck.Owner
 
-/**
- * La paleta estándar de Deck (hex sin '#'), la misma que enseña la web para tarjetas y etiquetas.
- */
+/** Deck's standard palette (hex without '#'), the same one the web shows for cards and labels. */
 val cardColorPalette = listOf(
     "31CC7C", // Green
     "317CCC", // Blue
@@ -60,15 +58,15 @@ val cardColorPalette = listOf(
 )
 
 /**
- * Los editores de los atributos de una tarjeta, en diálogo.
+ * The editors for a card's attributes, in a dialog.
  *
- * Antes cada uno se desplegaba dentro de su propia sección —«Tap to add:» y una fila de fichas
- * que empujaba la página hacia abajo—, y el color ni eso: sus once círculos estaban SIEMPRE
- * visibles ocupando pantalla para algo que se toca una vez en la vida de la tarjeta. En diálogo,
- * la lista de atributos se lee de un vistazo y el editor sale sólo cuando se pide.
+ * Each editor used to expand inside its own section (a "Tap to add:" and a row of chips that
+ * pushed the page down), and the colour's eleven circles were ALWAYS visible, using screen
+ * space for something touched once in a card's life. In a dialog the attribute list reads at
+ * a glance and the editor appears only when asked for.
  *
- * Los tres son de selección múltiple salvo el color, así que no llevan «Cancelar»: cada toque se
- * aplica al momento —es lo que ya hacían desplegados— y el botón sólo cierra.
+ * Apart from the colour they are multi-select, so there is no "Cancel": each tap applies at
+ * once and the button only closes.
  */
 @Composable
 fun CardLabelsDialog(
@@ -149,8 +147,8 @@ fun CardAssigneesDialog(
 }
 
 /**
- * El color de la tarjeta. Al ser de valor único, el toque elige **y cierra**: dejarlo abierto
- * obligaría a confirmar algo que ya se ve aplicado detrás.
+ * The card colour. Being single-valued, a tap picks **and closes**: leaving it open would force
+ * a confirmation of something already visible as applied behind it.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -206,7 +204,7 @@ fun CardColorDialog(
     )
 }
 
-/** El armazón común de los dos selectores múltiples. */
+/** The shared frame of the two multi-select pickers. */
 @Composable
 private fun AttributePickerDialog(
     title: String,
@@ -229,9 +227,8 @@ private fun AttributePickerDialog(
             } else {
                 Column(
                     modifier = Modifier
-                        // Un diálogo abre su PROPIA raíz de composición: el `testTagsAsResourceId`
-                        // de `MainActivity` no llega aquí y sin esto UiAutomator no ve NINGÚN id
-                        // de dentro. Ver `pattern-testtags-no-bajan-a-popups`.
+                        // A dialog opens its OWN composition root: the `testTagsAsResourceId` of `MainActivity` does
+                        // not reach it, and without this UiAutomator sees NO id inside.
                         .exposeTestTags()
                         .testTag(testTag)
                         .heightIn(max = 380.dp)
@@ -247,7 +244,7 @@ private fun AttributePickerDialog(
     )
 }
 
-/** Una opción del selector: el contenido a la izquierda y la marca de elegido a la derecha. */
+/** A picker option: the content on the left and the selected mark on the right. */
 @Composable
 private fun PickerRow(
     testTag: String,

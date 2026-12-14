@@ -4,7 +4,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
-/** [parseSharedText] y [SharedText.suggestedTitle]: el título de una nota o tarjeta compartida. */
+/** [parseSharedText] and [SharedText.suggestedTitle]: the title of a shared note or card. */
 class SharedTextTest {
 
     @Test
@@ -18,10 +18,10 @@ class SharedTextTest {
 
     @Test
     fun given_chromeShare_titleIsTheSubject() {
-        val shared = parseSharedText(text = "https://example.com/a", subject = "Página de ejemplo")!!
+        val shared = parseSharedText(text = "https://example.com/a", subject = "Example page")!!
 
         assertEquals("https://example.com/a", shared.url)
-        assertEquals("Página de ejemplo", shared.suggestedTitle())
+        assertEquals("Example page", shared.suggestedTitle())
     }
 
     @Test

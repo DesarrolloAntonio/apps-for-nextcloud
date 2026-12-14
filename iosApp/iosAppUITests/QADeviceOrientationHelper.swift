@@ -1,7 +1,7 @@
 import XCTest
 
-/// Utilidad de QA, no un test: gira el simulador desde la línea de órdenes, que `simctl` no sabe
-/// hacer. No lanza la app; la orientación se queda puesta al acabar.
+/// QA utility, not a test: rotates the simulator from the command line, which `simctl` cannot
+/// do. It does not launch the app; the orientation stays set when it finishes.
 ///
 ///     xcodebuild test … -only-testing:iosAppUITests/QADeviceOrientationHelper/testLandscape
 final class QADeviceOrientationHelper: XCTestCase {

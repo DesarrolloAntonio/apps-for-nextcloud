@@ -53,7 +53,7 @@ class GetNewsItemsUseCase(
         )
     }
 
-    /** El artículo entero, con el cuerpo sin recortar (QA-A13-04). */
+    /** The whole article, with its untrimmed body. */
 
     suspend fun getFullItem(account: NextcloudAccount, itemId: Long) =
 

@@ -60,17 +60,17 @@ fun HttpClientConfig<*>.configureCommonPlugins(json: Json) {
     }
 
     install(HttpRequestRetry) {
-        // DATA-6: la política estaba mal en los dos sentidos.
+        // Retry policy, in two parts:
         //
-        // (a) `retryOnServerErrors` reintenta CUALQUIER método, POST incluido. Un POST que llega
-        //     al servidor y cuya respuesta se pierde acaba ejecutándose dos o tres veces: bookmarks,
-        //     tarjetas, notas y comentarios DUPLICADOS. Solo se reintentan los métodos idempotentes;
-        //     un POST fallido lo decide quien llama, no el cliente HTTP.
+        // (a) `retryOnServerErrors` retries ANY method, POST included. A POST that reaches the
+        //     server but whose response is lost ends up running two or three times: DUPLICATED
+        //     bookmarks, cards, notes and comments. Only idempotent methods are retried; a failed
+        //     POST is for the caller to decide, not the HTTP client.
         //
-        // (b) NO se reintentaba el 429. El NAS de este proyecto rate-limitea de verdad (incidente
-        //     del 2026-07-16: 429 a las 12 operaciones encoladas, todas perdidas), y ese es
-        //     justamente el caso en el que esperar y repetir funciona. `exponentialDelay` respeta
-        //     la cabecera `Retry-After` por defecto, así que se honra lo que pida el servidor.
+        // (b) 429 must be retried. A real server rate-limits (it answered 429 after 12 queued
+        //     operations and all of them were lost), and that is exactly the case where waiting
+        //     and trying again works. `exponentialDelay` honors the `Retry-After` header by
+        //     default, so whatever the server asks for is respected.
         val idempotentMethods: Set<HttpMethod> = setOf(
             HttpMethod.Get, HttpMethod.Head, HttpMethod.Options, HttpMethod.Put, HttpMethod.Delete
         )
@@ -92,7 +92,7 @@ fun HttpClientConfig<*>.configureCommonPlugins(json: Json) {
                     .replace(Regex("Cookie: [^\\n]+"), "Cookie: [REDACTED]")
                     .replace(Regex("password=[^&\\s]+"), "password=[REDACTED]")
                     .replace(Regex("\"password\"\\s*:\\s*\"[^\"]+\""), "\"password\": \"[REDACTED]\"")
-                    // Login Flow v2 poll token (A20)
+                    // Login Flow v2 poll token
                     .replace(Regex("token=[^&\\s]+"), "token=[REDACTED]")
                     .replace(Regex("\"token\"\\s*:\\s*\"[^\"]+\""), "\"token\": \"[REDACTED]\"")
 
@@ -105,16 +105,16 @@ fun HttpClientConfig<*>.configureCommonPlugins(json: Json) {
                 }
             }
         }
-        // DATA-43: apagado en el binario que se publica.
+        // Off in the published binary.
         //
-        // Kermit escribe también en release, así que `HEADERS` mandaba a logcat/oslog la URL
-        // COMPLETA de cada petición y sus cabeceras. Las de credenciales van redactadas más arriba,
-        // pero la URL no: el polling del Login Flow v2 lleva el token en la query, y los endpoints
-        // de Bookmarks llevan el nombre del tag o de la carpeta. Cualquier app con permiso de
-        // lectura de logs, o un informe de fallo adjunto, se lo llevaba.
+        // Kermit also writes in release builds, so `HEADERS` would send the FULL URL of every
+        // request and its headers to logcat/oslog. Credential headers are redacted above, but the
+        // URL is not: Login Flow v2 polling carries the token in the query, and the Bookmarks
+        // endpoints carry the tag or folder name. Any app with log-reading permission, or an
+        // attached crash report, would pick it up.
         //
-        // Para depurar, sube esto a HEADERS o BODY **en local** y devuélvelo a NONE antes de
-        // commitear. Los `logger.d` de cada API siguen dando el método y el endpoint.
+        // To debug, raise this to HEADERS or BODY **locally** and put it back to NONE before
+        // committing. The `logger.d` calls in each API still give the method and the endpoint.
         level = LogLevel.NONE
     }
 }
@@ -130,8 +130,8 @@ fun HttpClientConfig<*>.configureCommonPlugins(json: Json) {
 expect fun createPlatformHttpClient(json: Json): HttpClient
 
 /**
- * Avisa a [session] de cada 401 (QA17-01-11). Va en `HttpSend` para ver **cada envío real** con
- * sus cabeceras, sea cual sea la API que lo hizo; la sesión decide si el 401 era suyo.
+ * Reports every 401 to [session]. It sits in `HttpSend` to see **every real send** with its
+ * headers, whichever API made it; the session decides whether the 401 was its own.
  */
 fun HttpClient.reportRejectedSessionTo(session: NextcloudNetworkSession): HttpClient = apply {
     plugin(HttpSend).intercept { request ->

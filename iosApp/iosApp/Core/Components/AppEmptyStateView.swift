@@ -30,7 +30,7 @@ struct AppEmptyStateView: View {
     /// Optional button title (no button if nil)
     var actionTitle: String?
 
-    /// Color for the action button. IOS-63: `nil` = el acento del tema.
+    /// Color for the action button. `nil` = the theme accent.
     var accentColor: Color? = nil
 
     @Environment(\.appAccent) private var accent
@@ -73,8 +73,8 @@ extension AppEmptyStateView {
     }
 
     /// Empty state for stacks in a board
-    /// Gemelo de `NoSearchResultsContent` en Android: un tablero que se queda sin columnas **porque
-    /// el buscador no encuentra nada** no es un tablero vacío. Ofrecer «Add Stack» ahí es mentira.
+    /// Twin of `NoSearchResultsContent` on Android: a board left without columns **because the search finds
+    /// nothing** is not an empty board. Offering "Add Stack" there would be a lie.
     static func noSearchResults(query: String) -> AppEmptyStateView {
         AppEmptyStateView(
             icon: "magnifyingglass",

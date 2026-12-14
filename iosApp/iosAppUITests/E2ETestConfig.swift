@@ -10,28 +10,28 @@ import Foundation
 ///   - E2E_USERNAME         (your Nextcloud username)
 ///   - E2E_APP_PASSWORD     (an app-password from Nextcloud Settings → Security)
 ///
-/// Opcionales, sólo para los tests de carpetas compartidas:
-///   - E2E_B_USERNAME / E2E_B_APP_PASSWORD   (cuenta destinataria)
-///   - E2E_C_USERNAME / E2E_C_APP_PASSWORD   (cuenta ajena — control negativo)
+/// Optional, only for the shared-folder tests:
+///   - E2E_B_USERNAME / E2E_B_APP_PASSWORD   (recipient account)
+///   - E2E_C_USERNAME / E2E_C_APP_PASSWORD   (unrelated account, a negative control)
 ///
-/// ⚠️ Aquí **no** se lee `e2e.properties`: Xcode no lo mira. Los mismos valores hay que ponerlos a
-/// mano en las variables de entorno del scheme. Es duplicación, pero el fichero es la fuente de
-/// verdad — copiar de ahí.
+/// Note: `e2e.properties` is **not** read here, because Xcode does not look at it. The same values
+/// have to be set by hand in the scheme's environment variables. It is duplication, but the file
+/// is the source of truth, so copy from there.
 ///
-/// ## Por qué tres cuentas
+/// ## Why three accounts
 ///
-/// La app guarda **una sola sesión**, así que dueño y destinatario de una carpeta compartida no
-/// caben en el mismo device: los tests emparejan simulador iOS + emulador Android, una cuenta en
-/// cada uno. La cuenta C no recibe nada y existe como control negativo — sin ella, «B ve la
-/// carpeta compartida» pasaría igual con un bug que se la enseñara a todo el mundo.
+/// The app keeps **a single session**, so the owner and the recipient of a shared folder cannot
+/// live on the same device: the tests pair an iOS simulator with an Android emulator, one account
+/// on each. Account C receives nothing and exists as a negative control. Without it, "B sees the
+/// shared folder" would pass just the same with a bug that showed it to everybody.
 ///
 /// NOTE: Earlier revisions of this file shipped a real server URL, username
-/// and app-password as defaults. Those were removed on 2026-04-18 (P0-8).
-/// If you cloned before that date, revoke the app-password on the server and
-/// scrub it from your local git history.
+/// and app-password as defaults. Those were removed. If you cloned an old
+/// version, revoke the app-password on the server and scrub it from your
+/// local git history.
 enum E2ETestConfig {
 
-    /// Una cuenta de test. La contraseña es siempre un **app-password**, nunca la de la cuenta.
+    /// A test account. The password is always an **app password**, never the account's own.
     struct Account {
         let username: String
         let appPassword: String
@@ -42,25 +42,25 @@ enum E2ETestConfig {
     static let serverUrl: String =
         ProcessInfo.processInfo.environment["E2E_SERVER_URL"] ?? ""
 
-    /// Cuenta **A** — dueña. La de siempre.
+    /// Account **A**: the owner. The usual one.
     static let accountA = Account(
         username: ProcessInfo.processInfo.environment["E2E_USERNAME"] ?? "",
         appPassword: ProcessInfo.processInfo.environment["E2E_APP_PASSWORD"] ?? ""
     )
 
-    /// Cuenta **B** — destinataria de los shares.
+    /// Account **B**: recipient of the shares.
     static let accountB = Account(
         username: ProcessInfo.processInfo.environment["E2E_B_USERNAME"] ?? "",
         appPassword: ProcessInfo.processInfo.environment["E2E_B_APP_PASSWORD"] ?? ""
     )
 
-    /// Cuenta **C** — control negativo: no se le comparte nada.
+    /// Account **C**: negative control, nothing is shared with it.
     static let accountC = Account(
         username: ProcessInfo.processInfo.environment["E2E_C_USERNAME"] ?? "",
         appPassword: ProcessInfo.processInfo.environment["E2E_C_APP_PASSWORD"] ?? ""
     )
 
-    // Alias de compatibilidad: las suites de Deck usan estos.
+    // Compatibility alias: the Deck suites use these.
     static var username: String { accountA.username }
     static var appPassword: String { accountA.appPassword }
 
@@ -71,14 +71,14 @@ enum E2ETestConfig {
         !serverUrl.isEmpty && accountA.isConfigured
     }
 
-    /// Mínimo para probar compartir: dueña + destinataria. Los tests de shares deben hacer
-    /// `XCTSkipIf(!hasSharingAccounts, …)` en vez de fallar cuando sólo hay una cuenta.
+    /// The minimum to test sharing: owner + recipient. The share tests should call
+    /// `XCTSkipIf(!hasSharingAccounts, …)` instead of failing when there is only one account.
     static var hasSharingAccounts: Bool {
         isConfigured && accountB.isConfigured
     }
 
-    /// Además, control negativo. Sin esto los `SHR-07`/`SHR-08` quedan **sin cubrir** — hay que
-    /// anotarlo en el log de resultados, no darlos por buenos.
+    /// Plus a negative control. Without it the tests that need account C stay **uncovered**, so
+    /// note that in the results log instead of treating them as passed.
     static var hasNegativeControlAccount: Bool {
         hasSharingAccounts && accountC.isConfigured
     }

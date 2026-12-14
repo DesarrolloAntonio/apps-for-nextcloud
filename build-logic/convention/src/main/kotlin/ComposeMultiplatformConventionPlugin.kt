@@ -17,22 +17,22 @@ class ComposeMultiplatformConventionPlugin : Plugin<Project> {
 
         extensions.configure<KotlinMultiplatformExtension> {
             sourceSets.apply {
-                // Excepción: `components.resources`. El generador de Compose Resources emite la
-                // clase `Res` en commonMain para todos los targets aunque los ficheros vivan en
-                // androidMain, así que su runtime tiene que estar aquí o no compila el generado.
-                // Es lo único que mantiene Compose (y con él skiko) en el binario de iOS.
+                // Exception: `components.resources`. The Compose Resources generator emits the
+                // `Res` class in commonMain for every target even if the files live in
+                // androidMain, so its runtime has to be here or the generated code does not compile.
+                // It is the only thing that keeps Compose (and with it skiko) in the iOS binary.
                 commonMain {
                     dependencies {
                         implementation(composeDeps.components.resources)
                     }
                 }
-                // El resto de Compose, SOLO en androidMain. iOS es SwiftUI y no pinta un pixel de Compose,
-                // así que declararlo en commonMain sólo conseguía que Kotlin/Native bajara y
-                // enlazara Compose + Skia (skiko) en el framework para nada.
+                // The rest of Compose, ONLY in androidMain. iOS is SwiftUI and draws not a pixel of Compose,
+                // so declaring it in commonMain would only make Kotlin/Native download and
+                // link Compose + Skia (skiko) into the framework for nothing.
                 //
-                // material3 va aquí en su versión 1.11-alpha (Expressive): al no existir ya el
-                // commonMain de Compose, desaparece la restricción de "no uses APIs de 1.11+",
-                // que existía porque esa versión no publica klibs para los targets `uikit*`.
+                // material3 goes here in its 1.11-alpha version (Expressive): with no Compose commonMain,
+                // the "don't use 1.11+ APIs" restriction is gone; it existed because that version
+                // does not publish klibs for the `uikit*` targets.
                 findByName("androidMain")?.dependencies {
                     implementation(composeDeps.runtime)
                     implementation(composeDeps.foundation)

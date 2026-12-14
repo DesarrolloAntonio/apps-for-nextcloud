@@ -121,19 +121,18 @@ fun NewsSettingsPaneContent(
                     )
                     .backdropBlurSource(backdropBlur)
                     .verticalScroll(scrollState)
-                    // El mismo margen lateral que los Ajustes de la app: sin él los grupos se
-                    // pegaban a los bordes y dejaban de leerse como bloques.
+                    // Same side margin as the app's Settings: without it the groups stuck to the edges and
+                    // stopped reading as blocks.
                     .padding(horizontal = 16.dp)
             ) {
                 if (backdropBlur.isSupported) {
                     Spacer(modifier = Modifier.height(topInset))
                 }
-                // Las mismas piezas que los Ajustes de la app: `SettingsSectionHeader`,
-                // `SettingsGroup` y `SettingsRow`, que viven en `feature/ui`. Esta pantalla las
-                // tenía copiadas —seis composables privados: sección, interruptor, orden, gesto,
-                // info y enlace— y por eso hacía el mismo trabajo con otra cara: sin iconos, sin
-                // líneas separadoras y con el doble de aire. Copiar un componente es garantizar
-                // que las dos copias se separen.
+                // The same pieces as the app's Settings: `SettingsSectionHeader`, `SettingsGroup` and
+                // `SettingsRow`, which live in `feature/ui`. This screen used to have its own copies (six
+                // private composables: section, switch, order, gesture, info and link), so it did the same
+                // job with a different look: no icons, no divider lines and twice the spacing. Copying a
+                // component guarantees the two copies drift apart.
                 SettingsSectionHeader(icon = Icons.Outlined.Visibility, label = "Display")
                 SettingsGroup {
                     SettingsRow(
@@ -208,8 +207,8 @@ fun NewsSettingsPaneContent(
 
                 SettingsSectionHeader(icon = Icons.Outlined.TouchApp, label = "Navigation")
                 SettingsGroup {
-                    // La explicación va como SUBTÍTULO de la fila, no como un párrafo suelto
-                    // debajo del grupo: colgando ahí no se sabía a qué ajuste se refería.
+                    // The explanation goes as the row's SUBTITLE, not as a loose paragraph below the group:
+                    // hanging there it was unclear which setting it referred to.
                     NewsChoiceRow(
                         icon = Icons.Outlined.UnfoldMore,
                         title = "Expand folder by tapping",
@@ -256,10 +255,10 @@ fun NewsSettingsPaneContent(
                         },
                         showDivider = false,
                     )
-                    // QA-A4-08: aquí había un interruptor «Open links in browser» que **nadie
-                    // leía**: los enlaces salen siempre al navegador del sistema (`openUrl`), y el
-                    // subtítulo llegaba a decir «Links open in in-app browser» —un navegador
-                    // interno que no existe—. Fuera el control hasta que haya algo que elegir.
+                    // There used to be an «Open links in browser» switch here that **nobody read**: links
+                    // always open in the system browser (`openUrl`), and the subtitle even said «Links open in
+                    // in-app browser», a browser that does not exist. The control is gone until there is
+                    // something to choose.
                 }
 
                 SettingsSectionHeader(icon = Icons.Outlined.Sync, label = "Sync")
@@ -283,9 +282,9 @@ fun NewsSettingsPaneContent(
 
                 SettingsSectionHeader(icon = Icons.AutoMirrored.Outlined.Article, label = "Articles")
                 SettingsGroup {
-                    // QA-A4-04: esto escribía `sortNewestFirst` y la lista ordena por
-                    // `sortOption` — dos preferencias distintas—, así que el ajuste no hacía nada.
-                    // Se escriben las dos para no dejar la vieja mintiendo si alguien la lee.
+                    // This used to write `sortNewestFirst`, but the list sorts by `sortOption` (two different
+                    // preferences), so the setting did nothing. Both are written so the old one does not lie
+                    // if someone reads it.
                     NewsChoiceRow(
                         icon = Icons.AutoMirrored.Outlined.Sort,
                         title = "Sort order",
@@ -370,11 +369,11 @@ fun NewsSettingsPaneContent(
 }
 
 /**
- * Una fila de ajuste con varias opciones: la píldora de la derecha las cicla en un menú.
+ * A settings row with several options: the pill on the right cycles through them in a menu.
  *
- * Existe para no repetir seis veces el mismo `ExposedDropdownMenuBox` —posición de imagen, tamaño,
- * orden, los dos gestos y el despliegue de carpetas eran seis composables privados idénticos salvo
- * por el tipo—.
+ * It exists to avoid repeating the same `ExposedDropdownMenuBox` six times (image position,
+ * size, order, the two gestures and folder expansion were six private composables identical
+ * except for the type).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -386,8 +385,8 @@ private fun <T> NewsChoiceRow(
     label: (T) -> String,
     onSelect: (T) -> Unit,
     subtitle: String? = null,
-    // F23 (QA 2026-11-13): con 2/3 líneas el texto de ayuda se cortaba en pantallas estrechas o con
-    // la letra grande, y era justo la explicación de qué hace el ajuste. Ahora se ve entero.
+    // With 2/3 lines the help text was cut off on narrow screens or with large fonts, and it
+    // was precisely the explanation of what the setting does. Now it shows in full.
     subtitleMaxLines: Int = Int.MAX_VALUE,
     restShape: ExpressiveShape = ExpressiveShape.Cookie,
     pressShape: ExpressiveShape = ExpressiveShape.Clover,

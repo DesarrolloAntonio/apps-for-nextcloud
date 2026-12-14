@@ -15,7 +15,7 @@ struct MoveCopyCardSheet: View {
     @State private var availableStacks: [Stack] = []
     @State private var selectedStack: Stack?
     @State private var isLoadingStacks = false
-    /// IOS-41: la carga de listas en vuelo, para poder cancelarla al cambiar de tablero.
+    /// The in-flight stack load, so it can be cancelled when the board changes.
     @State private var stacksTask: Task<Void, Never>?
 
     var body: some View {
@@ -141,16 +141,16 @@ struct MoveCopyCardSheet: View {
         }
     }
 
-    /// IOS-41: cargar las listas de un tablero es asíncrono, y aquí se puede reentrar.
+    /// Loading a board's stacks is asynchronous, and it can be re-entered here.
     ///
-    /// Tocabas el tablero A, cambiabas de idea y tocabas el B: dos `Task` en vuelo. Si la respuesta
-    /// de A llegaba la última, sobrescribía `availableStacks` con **las listas de A** mientras la
-    /// pantalla decía B. Elegías una, dabas a "Move", y la tarjeta se iba a un tablero distinto del
-    /// que estabas viendo. Además `availableStacks` no se vaciaba al cambiar, así que durante la
-    /// carga seguían ofreciéndose las listas del tablero anterior.
+    /// You tapped board A, changed your mind and tapped B: two `Task`s in flight. If A's response
+    /// arrived last, it overwrote `availableStacks` with **A's stacks** while the screen said B. You
+    /// picked one, hit "Move", and the card went to a different board from the one you were
+    /// looking at. Also, `availableStacks` was not emptied on change, so during the load the
+    /// previous board's stacks were still offered.
     ///
-    /// Patrón "Job + guarda de vigencia" (S5): se cancela la carga anterior, se limpia lo que ya no
-    /// vale, y el resultado sólo se escribe si sigue siendo el del tablero seleccionado.
+    /// "Job + staleness guard" pattern: the previous load is cancelled, what is no longer valid is
+    /// cleared, and the result is only written if it still belongs to the selected board.
     private func selectBoard(_ board: Board) {
         stacksTask?.cancel()
         selectedBoard = board
@@ -166,9 +166,9 @@ struct MoveCopyCardSheet: View {
         }
     }
 
-    /// Última comprobación antes de tocar nada: que la lista elegida sea de verdad de ese tablero.
-    /// La guarda de arriba ya debería bastar, pero esto es una operación que mueve datos del
-    /// usuario a otro sitio y no cuesta nada asegurarlo.
+    /// Last check before touching anything: the chosen stack must really belong to that board.
+    /// The guard above should already be enough, but this operation moves user data somewhere
+    /// else and making sure costs nothing.
     private func resolvedTarget() -> (board: Board, stack: Stack)? {
         guard let board = selectedBoard, let stack = selectedStack else { return nil }
         guard stack.boardId == board.id else { return nil }

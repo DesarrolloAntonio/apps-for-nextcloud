@@ -37,26 +37,25 @@ import com.desarrollodroide.nextcloudapps.model.deck.Comment
 @Composable
 fun CommentsTabContent(
     /**
-     * Lo que va ENCIMA del contenido de la pestaña —cabecera, acción principal y las propias
-     * pestañas— pintado DENTRO del scroll de ésta.
+     * What goes ABOVE the tab content (header, main action and the tabs themselves), drawn INSIDE
+     * this tab's scroll.
      *
-     * No es un capricho de estructura: si la cabecera vive fuera, se queda clavada y sólo se
-     * desplaza el trozo de abajo, que en un móvil es una ventanita. Metiéndola aquí, la página
-     * se desplaza entera y la cabecera se va hacia arriba, como en el lienzo. Cada pestaña tiene
-     * su propio scroll, así que cada una tiene que pintarla.
+     * This is deliberate: if the header lives outside, it stays pinned and only the part below
+     * scrolls, which on a phone is a small window. Drawn in here, the whole page scrolls and the
+     * header moves up with it. Each tab has its own scroll, so each one has to draw it.
      */
     header: @Composable () -> Unit = {},
     /**
-     * El scroll de la pestaña, desde fuera: así cada pestaña conserva su posición al cambiar a otra
-     * y volver (antes se creaba aquí y volvía arriba del todo; autopass 2026-10-07).
+     * The tab's scroll state, hoisted: each tab keeps its position when you switch to another
+     * and back.
      */
     listState: androidx.compose.foundation.lazy.LazyListState =
         androidx.compose.foundation.lazy.rememberLazyListState(),
     comments: List<Comment>,
     isLoading: Boolean,
-    /** F45: la carga falló; vacío no significa «no hay». */
+    /** Loading failed; an empty list does not mean "there is none". */
     loadFailed: Boolean = false,
-    /** Quién soy, para saber qué burbujas van a la derecha. Sin él, todas van a la izquierda. */
+    /** Who I am, to know which bubbles go on the right. Without it, all go on the left. */
     currentUserId: String? = null,
     onAddComment: (String, Int?) -> Unit,
     onDeleteComment: (Int) -> Unit
@@ -89,9 +88,9 @@ fun CommentsTabContent(
         )
     }
 
-    // Una sola lista: la cabecera es el primer elemento, y la caja de escribir y los estados
-    // —cargando, sin comentarios— van dentro de ella. Antes la cabecera sólo se pintaba en la
-    // rama con comentarios: una tarjeta sin ninguno se quedaba sin cabecera ni pestañas.
+    // A single list: the header is the first item, and the input box and the states (loading,
+    // no comments) go inside it. The header used to be drawn only in the branch with comments,
+    // so a card without any had no header or tabs.
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         state = listState,
@@ -142,11 +141,11 @@ fun CommentsTabContent(
             }
         }
 
-        // La caja de escribir va al FINAL, debajo de la conversación, como en el lienzo y como en
-        // cualquier chat: arriba separaba la cabecera de los comentarios y obligaba a leer al revés.
+        // The input box goes at the END, below the conversation, as in any chat: on top it separated
+        // the header from the comments and forced reading backwards.
         item {
-            // Sin el avatar del propio usuario: en un compositor de una línea ocupaba sitio para
-            // recordarte quién eres, que es lo único que ya sabes.
+            // No avatar of the user themselves: in a one-line composer it took space to remind you who
+            // you are, which is the one thing you already know.
             Column(modifier = Modifier.padding(16.dp)) {
                     Column(modifier = Modifier.fillMaxWidth()) {
                         // Reply indicator
@@ -201,11 +200,10 @@ fun CommentsTabContent(
                             }
                         }
 
-                        // La caja, como la píldora del lienzo: 56dp de alto, esquina completa y
-                        // el botón de enviar RELLENO al final. Era un `OutlinedTextField` metido
-                        // en un `Surface` de esquina 8 con el avatar al lado — tres cajas para un
-                        // campo de una línea, y el enviar como un icono suelto que no parecía un
-                        // botón.
+                        // The box is a pill: 56dp high, fully rounded, with the send button FILLED at the end.
+                        // It used to be an `OutlinedTextField` inside a `Surface` with an 8dp corner and the avatar
+                        // beside it: three boxes for a one-line field, and send as a loose icon that did not look
+                        // like a button.
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -230,18 +228,14 @@ fun CommentsTabContent(
                                 BasicTextField(
                                     value = commentText,
                                     onValueChange = { commentText = it },
-                                    // Con tag propio: en esta pantalla hay DOS campos de texto —el
-                                    // título de la tarjeta en la cabecera es otro— y un test que
-                                    // busca «el primer EditText» acaba escribiendo el comentario
-                                    // en el título. Pasó: quedaron tarjetas llamadas
-                                    // «E2E test comment 1788884070694».
+                                    // With its own tag: this screen has TWO text fields (the card title in the
+                                    // header is the other) and a test looking for "the first EditText" ends up
+                                    // typing the comment into the title.
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .testTag("card_comment_input")
-                                        // El campo no tenía nombre para accesibilidad (UiAutomator
-                                        // lo marca NAF y TalkBack dice sólo «cuadro de edición»):
-                                        // el texto de ayuda de al lado no llegaba al árbol
-                                        // (autopass 2026-10-07).
+                                        // The field had no accessibility name (UiAutomator flags it NAF and TalkBack
+                                        // says only "edit box"): the hint text next to it did not reach the tree.
                                         .semantics {
                                             contentDescription = if (replyingTo != null) {
                                                 "Write a reply"
@@ -298,13 +292,13 @@ fun CommentsTabContent(
 }
 
 /**
- * Un comentario, como **burbuja de conversación** (*04 — Card* del lienzo).
+ * A comment, as a **conversation bubble**.
  *
- * Era una fila plana: avatar, nombre, hora y el texto debajo, todas iguales y todas a la
- * izquierda. En una tarjeta compartida eso es una lista de actas, no una conversación — no se ve
- * de un vistazo quién dijo qué ni cuál es tuyo. Los míos van a la derecha y en
- * `primaryContainer`; los demás a la izquierda. La esquina que apunta al avatar se queda pequeña,
- * que es lo que hace que la burbuja «salga» de quien habla.
+ * A flat row (avatar, name, time and the text below, all equal and all on the left) is a list
+ * of minutes, not a conversation: on a shared card you cannot tell at a glance who said what
+ * or which one is yours. Mine go on the right in `primaryContainer`; the others on the left.
+ * The corner pointing to the avatar stays small, which is what makes the bubble "come out"
+ * of whoever is speaking.
  */
 @Composable
 private fun CommentItem(
@@ -426,7 +420,7 @@ private fun CommentItem(
     }
 }
 
-/** La inicial de quien habla, en la forma de galleta del lienzo. */
+/** The initial of the speaker, in the cookie shape. */
 @Composable
 private fun CommentAvatar(comment: Comment) {
     Box(
@@ -455,26 +449,23 @@ private fun getInitials(name: String): String {
 }
 
 /**
- * F25 (QA 2026-11-13): aquí había una paleta propia de 8 colores con `hashCode()`, así que la misma
- * persona salía de un color en los comentarios y de otro en sus tarjetas y en el filtro. Ahora es
- * `userColorHex` (`core/model`), el que usan el resto de pantallas y también iOS.
+ * The colour comes from `userColorHex` (`core/model`), the one used by the rest of the screens
+ * and by iOS, so the same person has the same colour in comments, cards and the filter.
  */
 private fun getAvatarColor(actorId: String): Color =
     Color(("FF" + userColorHex(actorId)).toLong(16))
 
 /**
- * La hora del comentario, en la zona del dispositivo.
+ * The comment time, in the device's time zone.
  *
- * Antes esto partía la cadena por la `T` y se quedaba con la hora tal cual, **tirando el desfase**:
- * el servidor manda UTC, así que un comentario escrito a las 07:48 en Madrid salía como 05:48 —dos
- * horas en el pasado, y justo debajo de un «Modified 07:47» que sí era local—.
+ * The server sends UTC, so the offset must not be dropped: a comment written at 07:48 in Madrid
+ * would show as 05:48, two hours in the past.
  */
 /**
- * «hace 2 h», no «2026-09-09 09:04».
+ * "2 h ago", not "2026-09-09 09:04".
  *
- * Se llamaba `formatRelativeTime` y devolvía la fecha absoluta, que es lo contrario de lo que
- * promete el nombre. En una conversación la hora exacta no dice nada; lo que se quiere saber es
- * si es de hace un rato o de la semana pasada.
+ * In a conversation the exact time says nothing; what you want to know is whether it is from a
+ * moment ago or from last week.
  */
 private fun formatRelativeTime(isoDateTime: String): String =
     DeckDateUtils.formatRelativeTime(isoDateTime)

@@ -22,10 +22,10 @@ fun BookmarkEntity.toDomain(): Bookmark = Bookmark(
     available = available,
     archivedFile = archivedFile,
     userId = userId,
-    // DATA-35: los tags se guardan separados por `|`, que es un carácter válido dentro de un tag.
-    // Un tag llamado `a|b` se leía como dos, `a` y `b`; y al volver a guardar, el usuario se
-    // encontraba dos tags donde tenía uno. Se escapa al escribir (ver `toEntity`) y se
-    // desescapa aquí. Los datos viejos sin escapar se siguen leyendo igual.
+    // Tags are stored separated by `|`, which is a valid character inside a tag. A tag named `a|b`
+    // was read as two, `a` and `b`; and when saved again, the user ended up with two tags where
+    // there was one. It is escaped when writing (see `toEntity`) and unescaped here. Old unescaped
+    // data is still read the same way.
     tags = if (tags.isBlank()) emptyList() else tags.split("|").map { it.replace("\\p", "|") },
     folders = if (folders.isBlank()) emptyList() else folders.split("|").mapNotNull { it.toIntOrNull() },
     htmlContent = htmlContent,
@@ -55,7 +55,7 @@ fun Bookmark.toEntity(accountId: String): BookmarkEntity = BookmarkEntity(
     available = available,
     archivedFile = archivedFile,
     userId = userId,
-    // DATA-35: ver `toDomain`. `|` dentro del tag se escapa para no partirlo en dos.
+    // See `toDomain`. A `|` inside the tag is escaped so it does not split in two.
     tags = tags.joinToString("|") { it.replace("|", "\\p") },
     folders = folders.joinToString("|"),
     htmlContent = htmlContent,
@@ -105,13 +105,13 @@ fun List<BookmarkFolderEntity>.buildHierarchy(): List<Folder> {
         }
     }
 
-    // DATA-39: la recursión no tenía freno.
+    // The recursion had no brake.
     //
-    // Si dos carpetas se apuntan como padre la una de la otra —un ciclo—, esto bajaba para siempre
-    // hasta reventar la pila y **matar la app**, y sin forma de salir: el ciclo está en la base de
-    // datos, así que vuelve a pasar en cada arranque. No hace falta un servidor malicioso: basta
-    // con recibir un movimiento de carpetas a medias, o dos clientes moviéndolas a la vez.
-    // `visiting` corta el ciclo y deja fuera la rama, en vez de llevarse la app por delante.
+    // If two folders point at each other as parent —a cycle—, this went down forever until the stack
+    // blew and **killed the app**, with no way out: the cycle is in the database, so it happens again
+    // on every launch. No malicious server is needed: receiving a half-applied folder move, or two
+    // clients moving folders at the same time, is enough. `visiting` breaks the cycle and leaves the
+    // branch out, instead of taking the app down.
     val visiting = mutableSetOf<Int>()
     fun buildChildren(parentId: Int): List<Folder> {
         if (!visiting.add(parentId)) return emptyList()

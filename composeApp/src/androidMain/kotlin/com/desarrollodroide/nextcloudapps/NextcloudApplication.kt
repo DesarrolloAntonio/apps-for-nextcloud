@@ -36,9 +36,9 @@ class NextcloudApplication : Application() {
     override fun onCreate() {
         super.onCreate()
 
-        // En release, sólo errores. Kermit no tenía nivel mínimo y los `logger.d` llegaban al
-        // logcat del build publicado con el usuario y el servidor (`AuthRepositoryImpl`) y títulos
-        // de tarjetas. Va lo primero: todo lo que se inicializa detrás ya registra.
+        // In release, errors only. Kermit had no minimum level and the `logger.d` calls reached the
+        // logcat of the published build with the user, the server (`AuthRepositoryImpl`) and card
+        // titles. It goes first: everything initialized after it already logs.
         Logger.setMinSeverity(if (BuildConfig.DEBUG) Severity.Verbose else Severity.Error)
 
         // Initialize Room database with application context
@@ -50,19 +50,19 @@ class NextcloudApplication : Application() {
         PlatformActionsProvider.setPlatformActions(AndroidPlatformActions(this))
 
         startKoin {
-            // A21: don't dump the DI graph to Logcat in release builds
+            // Don't dump the DI graph to Logcat in release builds
             androidLogger(if (BuildConfig.DEBUG) Level.INFO else Level.NONE)
             androidContext(applicationContext)
             modules(appModule)
         }
 
-        // En cuanto queda algo pendiente se deja programada la subida, también con la app abierta:
-        // la tarea espera a que haya red y sube sola. Antes sólo se programaba al pasar a segundo
-        // plano, así que un cambio hecho sin red con la app delante se quedaba esperando a «Sync»
-        // aunque volviera la red (emulador, 2026-10-08). KEEP: si ya hay una esperando, no se crea
-        // otra; sólo reacciona al pasar de «nada pendiente» a «algo pendiente».
-        // Sin News: su cola se llena sólo con leer, y programar la subida en cada artículo que pasa
-        // al hacer scroll dejaba la lista sincronizándose sin parar (2026-10-21).
+        // As soon as something is pending, the upload is scheduled, also with the app open: the
+        // task waits for network and uploads on its own. Before, it was only scheduled when going
+        // to the background, so a change made offline with the app in front stayed waiting for
+        // "Sync" even if the network came back. KEEP: if one is already waiting, no other is
+        // created; it only reacts when going from "nothing pending" to "something pending".
+        // Without News: its queue fills just by reading, and scheduling the upload for every
+        // article that scrolls past kept the list syncing endlessly.
         appScope.launch {
             get<AuthRepository>().sessionState
                 .flatMapLatest { account ->
@@ -79,12 +79,13 @@ class NextcloudApplication : Application() {
                 }
         }
 
-        // Al irse la app a segundo plano con cambios sin subir, se deja programada la subida: así
-        // llegan al servidor en cuanto haya red aunque no se vuelva a abrir. Si no queda nada, no
-        // se programa nada.
+        // When the app goes to the background with changes not uploaded, the upload is scheduled:
+        // they reach the server as soon as there is network even if the app is not opened again.
+        // If nothing is left, nothing is scheduled.
         //
-        // Y al volver a primer plano se sube todo lo pendiente, sin esperar a abrir cada sección:
-        // lo mismo que hace iOS (PendingSyncCoordinator), con la misma función compartida.
+        // And when coming back to the foreground, everything pending is uploaded, without waiting
+        // for each section to be opened: the same as iOS does (PendingSyncCoordinator), with the
+        // same shared function.
         ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
             override fun onStart(owner: LifecycleOwner) {
                 appScope.launch { runCatching { get<SyncAllPendingChangesUseCase>()() } }

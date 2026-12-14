@@ -25,17 +25,17 @@ sealed class ServerValidationUiState {
     data class Valid(val version: String) : ServerValidationUiState()
 
     /**
-     * @param retryable el fallo puede ser pasajero (sin red, timeout, 5xx, mantenimiento): Connect
-     *   se queda activo, porque al pulsarlo se vuelve a validar. Antes cualquier `Invalid` lo
-     *   apagaba y la validación sólo se repetía al cambiar el texto: sin red → vuelve la red →
-     *   Connect seguía gris con el error viejo y había que editar la URL (QA-A1-02).
+     * @param retryable the failure may be transient (no network, timeout, 5xx, maintenance):
+     *   Connect stays enabled, because tapping it validates again. If every `Invalid` disabled it,
+     *   validation would only repeat when the text changed: no network → network comes back →
+     *   Connect still grey with the old error and the user had to edit the URL.
      */
     data class Invalid(val message: String, val retryable: Boolean = false) : ServerValidationUiState()
 }
 
 /**
- * ¿Merece la pena dejar reintentar? Sí cuando la culpa puede ser de la red o de un estado pasajero
- * del servidor; no cuando la dirección es mala o no es un Nextcloud, que no cambia por insistir.
+ * Is it worth allowing a retry? Yes when the cause may be the network or a transient server
+ * state; no when the address is bad or is not a Nextcloud, which does not change by insisting.
  */
 fun ServerValidationResult.isRetryable(): Boolean = when (this) {
     ServerValidationResult.UnknownHost,

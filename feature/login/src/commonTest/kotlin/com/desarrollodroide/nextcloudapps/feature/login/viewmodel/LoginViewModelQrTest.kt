@@ -18,9 +18,9 @@ import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
 /**
- * Login por QR. El parser ya se prueba aparte (`NextcloudLoginLinkTest`); aquí lo que se comprueba
- * es lo que hace el ViewModel con el resultado: que un QR bueno entra de verdad y que uno malo NO
- * llega a la red.
+ * QR login. The parser is tested separately (`NextcloudLoginLinkTest`); here we check what the
+ * ViewModel does with the result: a good QR really signs in and a bad one does NOT reach the
+ * network.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class LoginViewModelQrTest {
@@ -45,7 +45,7 @@ class LoginViewModelQrTest {
     private fun createViewModel() = LoginViewModel(loginUseCase, sessionUseCase)
 
     @Test
-    fun `un QR valido entra y guarda la sesion`() = runTest {
+    fun `a valid QR signs in and stores the session`() = runTest {
         val viewModel = createViewModel()
 
         viewModel.loginWithScannedLink(
@@ -59,92 +59,95 @@ class LoginViewModelQrTest {
     }
 
     @Test
-    fun `la contrasena de un nc login se usa tal cual y NO se canjea`() = runTest {
-        // Un `nc://login/` ya trae una contraseña de aplicación. Pasarla por `getapppassword`
-        // —lo que hace el login manual— devuelve 403 «ya estás usando una contraseña de
-        // aplicación», y la app lo traducía a «esta cuenta necesita 2FA».
+    fun `the password of an nc login is used as is and NOT exchanged`() = runTest {
+        // An `nc://login/` already carries an app password. Passing it through `getapppassword`
+        // — what the manual login does — returns 403 "you are already using an app password",
+        // and the app translated that to "this account needs 2FA".
         val viewModel = createViewModel()
 
         viewModel.loginWithScannedLink(
-            "nc://login/user:antonio&password:YA-ES-APP-PASSWORD&server:https://cloud.example.com"
+            "nc://login/user:antonio&password:ALREADY-AN-APP-PASSWORD&server:https://cloud.example.com"
         )
 
-        assertTrue(authRepo.loginDirectCalls.isEmpty(), "el QR no puede pasar por getapppassword")
-        assertTrue(authRepo.exchangeOneTimeCalls.isEmpty(), "un nc://login NO se canjea, ya es la buena")
-        assertEquals("YA-ES-APP-PASSWORD", authRepo.createAccountCalls.single().appPassword)
-        assertEquals("YA-ES-APP-PASSWORD", authRepo.saveSessionCalls.single().appPassword)
+        assertTrue(authRepo.loginDirectCalls.isEmpty(), "the QR must not go through getapppassword")
+        assertTrue(
+            authRepo.exchangeOneTimeCalls.isEmpty(),
+            "an nc://login is NOT exchanged: it is already the real one"
+        )
+        assertEquals("ALREADY-AN-APP-PASSWORD", authRepo.createAccountCalls.single().appPassword)
+        assertEquals("ALREADY-AN-APP-PASSWORD", authRepo.saveSessionCalls.single().appPassword)
     }
 
     @Test
-    fun `un onetime-login se canjea primero y se entra con la contrasena nueva`() = runTest {
-        // El fallo de verdad, el que costó dos vueltas. El `password` de un `nc://onetime-login/`
-        // NO es una contraseña de aplicación: es un token de un solo uso que sólo vale para
-        // `GET /ocs/v2.php/core/getapppassword-onetime`. Usándolo directo, TODA petición rebota —
-        // el «Session validation: invalid» sobre un código recién generado.
-        authRepo.exchangeOneTimeResult = Result.success("LA-PERMANENTE")
+    fun `a onetime-login is exchanged first and sign-in uses the new password`() = runTest {
+        // The real failure. The `password` of an `nc://onetime-login/` is NOT an app password: it
+        // is a one-time token that is only good for
+        // `GET /ocs/v2.php/core/getapppassword-onetime`. Used directly, EVERY request is rejected —
+        // the "Session validation: invalid" on a freshly generated code.
+        authRepo.exchangeOneTimeResult = Result.success("THE-PERMANENT-ONE")
         val viewModel = createViewModel()
 
         viewModel.loginWithScannedLink(
-            "nc://onetime-login/user:Marta&password:EL-DE-UN-SOLO-USO&server:https://nube.example.ts.net:8086"
+            "nc://onetime-login/user:Marta&password:THE-ONE-TIME-ONE&server:https://cloud.example.ts.net:8086"
         )
 
         assertEquals(
-            Triple("https://nube.example.ts.net:8086", "Marta", "EL-DE-UN-SOLO-USO"),
+            Triple("https://cloud.example.ts.net:8086", "Marta", "THE-ONE-TIME-ONE"),
             authRepo.exchangeOneTimeCalls.single(),
-            "hay que canjear el token antes de nada"
+            "the token must be exchanged first"
         )
-        // Y lo que se guarda es la PERMANENTE, no la del QR.
-        assertEquals("LA-PERMANENTE", authRepo.saveSessionCalls.single().appPassword)
+        // And what is stored is the PERMANENT one, not the QR one.
+        assertEquals("THE-PERMANENT-ONE", authRepo.saveSessionCalls.single().appPassword)
         assertIs<LoginUiState.Success>(viewModel.uiState.value)
     }
 
     @Test
-    fun `un onetime-login ya gastado lo dice sin dejar sesion a medias`() = runTest {
+    fun `a spent onetime-login says so without leaving a half-open session`() = runTest {
         authRepo.exchangeOneTimeResult = Result.failure(OneTimeCodeAlreadyUsedException())
         val viewModel = createViewModel()
 
         viewModel.loginWithScannedLink(
-            "nc://onetime-login/user:Marta&password:GASTADO&server:https://cloud.example.com"
+            "nc://onetime-login/user:Marta&password:SPENT&server:https://cloud.example.com"
         )
 
         val error = assertIs<LoginUiState.Error>(viewModel.uiState.value)
         assertTrue(
             error.message.contains("already been used", ignoreCase = true),
-            "el mensaje tiene que apuntar al código: ${error.message}"
+            "the message must point at the code: ${error.message}"
         )
-        assertTrue(authRepo.saveSessionCalls.isEmpty(), "no puede haber guardado nada")
-        assertTrue(authRepo.createAccountCalls.isEmpty(), "ni haber construido una cuenta")
+        assertTrue(authRepo.saveSessionCalls.isEmpty(), "nothing can have been saved")
+        assertTrue(authRepo.createAccountCalls.isEmpty(), "nor can an account have been built")
     }
 
     @Test
-    fun `un QR ya usado o revocado no te mete en la app`() = runTest {
-        // `createAccountFromPollResponse` NO comprueba nada: si el servidor rechaza las
-        // credenciales se traga el fallo y devuelve una cuenta igual. Sin la validación posterior,
-        // entrabas «bien» y todo lo de dentro fallaba sin explicación.
+    fun `a used or revoked QR does not get you into the app`() = runTest {
+        // `createAccountFromPollResponse` checks NOTHING: if the server rejects the credentials it
+        // swallows the failure and returns an account anyway. Without the later validation, you
+        // would get in "fine" and everything inside would fail without explanation.
         authRepo.validateSessionResult = false
         val viewModel = createViewModel()
 
         viewModel.loginWithScannedLink(
-            "nc://login/user:antonio&password:YA-REVOCADA&server:https://cloud.example.com"
+            "nc://login/user:antonio&password:ALREADY-REVOKED&server:https://cloud.example.com"
         )
 
         val error = assertIs<LoginUiState.Error>(viewModel.uiState.value)
         assertTrue(
             error.message.contains("already been used", ignoreCase = true),
-            "el mensaje tiene que apuntar al código, no a la cuenta: ${error.message}"
+            "the message must point at the code, not the account: ${error.message}"
         )
-        assertEquals(1, authRepo.clearPersistedSessionCalls.size, "no puede quedarse la sesión mala guardada")
+        assertEquals(1, authRepo.clearPersistedSessionCalls.size, "the bad session must not stay stored")
     }
 
     @Test
-    fun `el servidor y el usuario del QR quedan en el formulario`() = runTest {
-        // Si el login falla, el usuario tiene que ver de qué cuenta se trataba para corregir a
-        // mano; volver a escanear a ciegas no le dice nada.
+    fun `the server and user from the QR stay in the form`() = runTest {
+        // If the login fails, the user has to see which account it was in order to fix it by
+        // hand; scanning blindly again tells them nothing.
         authRepo.validateSessionResult = false
         val viewModel = createViewModel()
 
         viewModel.loginWithScannedLink(
-            "nc://login/user:antonio&password:revocada&server:https://cloud.example.com"
+            "nc://login/user:antonio&password:revoked&server:https://cloud.example.com"
         )
 
         assertEquals("https://cloud.example.com", viewModel.loginFormState.value.serverUrl)
@@ -153,35 +156,35 @@ class LoginViewModelQrTest {
     }
 
     @Test
-    fun `la contrasena escaneada no se vuelca al formulario`() = runTest {
-        // El `LoginFormState` acaba en los logs cuando algo va mal, y el campo de contraseña se
-        // pinta en pantalla. La contraseña del QR se usa y se tira.
+    fun `the scanned password is not copied into the form`() = runTest {
+        // `LoginFormState` ends up in the logs when something goes wrong, and the password field
+        // is drawn on screen. The QR password is used and thrown away.
         val viewModel = createViewModel()
 
         viewModel.loginWithScannedLink(
-            "nc://login/user:antonio&password:NO-DEBE-QUEDARSE&server:https://cloud.example.com"
+            "nc://login/user:antonio&password:MUST-NOT-STAY&server:https://cloud.example.com"
         )
 
         assertEquals("", viewModel.manualLoginState.value.password)
     }
 
     @Test
-    fun `un QR que no es de Nextcloud ni siquiera toca la red`() = runTest {
+    fun `a QR that is not from Nextcloud does not even touch the network`() = runTest {
         val viewModel = createViewModel()
 
-        // Un QR de wifi, de los que la gente tiene pegados en la nevera.
-        viewModel.loginWithScannedLink("WIFI:S:MiRed;T:WPA;P:1234;;")
+        // A wifi QR, like the ones people stick on the fridge.
+        viewModel.loginWithScannedLink("WIFI:S:MyNet;T:WPA;P:1234;;")
 
-        assertTrue(authRepo.createAccountCalls.isEmpty(), "no se puede llamar al servidor con esto")
+        assertTrue(authRepo.createAccountCalls.isEmpty(), "the server must not be called with this")
         val error = assertIs<LoginUiState.Error>(viewModel.uiState.value)
         assertTrue(
             error.message.contains("app password", ignoreCase = true),
-            "el mensaje debe decir dónde se saca el código bueno: ${error.message}"
+            "the message must say where to get the right code: ${error.message}"
         )
     }
 
     @Test
-    fun `un enlace de Nextcloud roto se distingue de uno que no es de Nextcloud`() = runTest {
+    fun `a broken Nextcloud link is told apart from one that is not from Nextcloud`() = runTest {
         val viewModel = createViewModel()
 
         viewModel.loginWithScannedLink("nc://login/user:antonio&server:https://cloud.example.com")
@@ -190,12 +193,12 @@ class LoginViewModelQrTest {
         val error = assertIs<LoginUiState.Error>(viewModel.uiState.value)
         assertTrue(
             error.message.contains("incomplete", ignoreCase = true),
-            "aquí el QR sí es de Nextcloud, el mensaje no puede ser el mismo: ${error.message}"
+            "here the QR is from Nextcloud, so the message cannot be the same: ${error.message}"
         )
     }
 
     @Test
-    fun `un servidor con javascript en el QR no llega a la capa de red`() = runTest {
+    fun `a server with javascript in the QR does not reach the network layer`() = runTest {
         val viewModel = createViewModel()
 
         viewModel.loginWithScannedLink("nc://login/user:a&password:b&server:javascript:alert(1)")
@@ -205,9 +208,9 @@ class LoginViewModelQrTest {
     }
 
     @Test
-    fun `si la sesion no se puede guardar no se dice que ha entrado`() = runTest {
-        // DATA-44 otra vez, por la puerta del QR: sin sesión guardada, todo lo de dentro falla.
-        authRepo.saveSessionResult = Result.failure(IllegalStateException("disco lleno"))
+    fun `if the session cannot be saved it is not reported as signed in`() = runTest {
+        // Same rule through the QR door: without a saved session, everything inside fails.
+        authRepo.saveSessionResult = Result.failure(IllegalStateException("disk full"))
         val viewModel = createViewModel()
 
         viewModel.loginWithScannedLink(
@@ -218,22 +221,22 @@ class LoginViewModelQrTest {
     }
 
     @Test
-    fun `recordar sesion guarda servidor y usuario pero nunca la contrasena`() = runTest {
+    fun `remember session stores server and user but never the password`() = runTest {
         val viewModel = createViewModel()
         viewModel.updateRememberSession(true)
 
         viewModel.loginWithScannedLink(
-            "nc://login/user:antonio&password:SECRETO&server:https://cloud.example.com"
+            "nc://login/user:antonio&password:SECRET&server:https://cloud.example.com"
         )
 
         val saved = authRepo.saveCredentialsCalls.single()
         assertEquals("antonio", saved.username)
         assertEquals("https://cloud.example.com", saved.serverUrl)
-        assertEquals("", saved.password, "COMMON-17: la contraseña no se guarda nunca")
+        assertEquals("", saved.password, "the password is never stored")
     }
 
     @Test
-    fun `sin recordar sesion no se guarda nada del QR`() = runTest {
+    fun `without remember session nothing from the QR is stored`() = runTest {
         val viewModel = createViewModel()
 
         viewModel.loginWithScannedLink(

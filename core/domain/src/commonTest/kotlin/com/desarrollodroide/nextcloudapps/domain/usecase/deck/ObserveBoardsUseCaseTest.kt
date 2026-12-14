@@ -112,8 +112,8 @@ class ObserveBoardsUseCaseTest {
     }
 
     @Test
-    fun `COMMON-13 un tablero sin listas es un exito con lista vacia`() = runTest {
-        // La pareja: «vacío» tiene que seguir siendo un caso normal, no un error.
+    fun `a board without lists is a success with an empty list`() = runTest {
+        // The pair: "empty" must remain a normal case, not an error.
         stackRepository.getStacksResult = Result.success(emptyList())
 
         val result = useCase.getStacksForBoard(1)
@@ -123,18 +123,18 @@ class ObserveBoardsUseCaseTest {
     }
 
     @Test
-    fun `COMMON-13 si falla la lectura es un fallo - no un tablero vacio`() = runTest {
-        // Antes esto devolvía `emptyList()` y el selector de mover/copiar decía «No lists
-        // available»: el usuario creía que el tablero no tiene columnas y se iba a otro sitio.
+    fun `if the read fails it is a failure - not an empty board`() = runTest {
+        // This used to return `emptyList()` and the move/copy picker said "No lists
+        // available": the user thought the board had no columns and went somewhere else.
         stackRepository.getStacksResult = Result.failure(Exception("Error"))
 
         val result = useCase.getStacksForBoard(1)
 
-        assertTrue(result.isFailure, "un fallo de red no puede parecer un tablero vacío")
+        assertTrue(result.isFailure, "a network failure must not look like an empty board")
     }
 
     @Test
-    fun `COMMON-13 sin sesion tambien es un fallo`() = runTest {
+    fun `without a session it is also a failure`() = runTest {
         authRepository.currentSession = null
 
         val result = useCase.getStacksForBoard(1)

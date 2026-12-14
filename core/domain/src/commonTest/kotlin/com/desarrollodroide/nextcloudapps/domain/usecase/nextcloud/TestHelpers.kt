@@ -128,7 +128,7 @@ class FakeAuthRepository : AuthRepository {
 
     override suspend fun getCurrentSession(): NextcloudAccount? = currentSession
 
-    /** DATA-44: un test puede hacer que guardar la sesión falle. */
+    /** A test can make saving the session fail. */
     var saveSessionResult: Result<Unit> = Result.success(Unit)
 
     override suspend fun saveSession(account: NextcloudAccount): Result<Unit> {
@@ -172,7 +172,7 @@ class FakeBoardRepository : BoardRepository {
     val clearLocalCacheCalls = mutableListOf<Unit>()
     val clearBoardsCacheCalls = mutableListOf<Unit>()
 
-    /** COMMON-7: permite simular que un paso del logout revienta. */
+    /** Lets a test simulate a logout step blowing up. */
     var clearLocalCacheThrows = false
     override suspend fun clearLocalCache() {
         clearLocalCacheCalls.add(Unit)
@@ -202,10 +202,10 @@ class FakeBoardRepository : BoardRepository {
     override suspend fun replacePendingBoard(oldId: Int, newBoard: com.desarrollodroide.nextcloudapps.model.deck.Board) {}
     override suspend fun markBoardAsSynced(boardId: Int) {}
 
-    /** QA-A5-01: ids a los que se les deshizo el borrado. */
-    val borradosDeshechos = mutableListOf<Int>()
+    /** Ids whose delete was undone. */
+    val undoneBoardDeletes = mutableListOf<Int>()
     override suspend fun undoPendingBoardDelete(boardId: Int) {
-        borradosDeshechos += boardId
+        undoneBoardDeletes += boardId
     }
     override suspend fun deletePendingBoard(boardId: Int) {}
     override suspend fun getPendingCreateBoardsCount() = 0
@@ -242,7 +242,7 @@ class FakeBoardRepository : BoardRepository {
 
 class FakeNewsRepository : NewsRepository {
 
-    /** QA-A13-04 */
+    /** The whole article. */
     override suspend fun getFullItem(account: NextcloudAccount, itemId: Long): NewsItem? = null
     val clearLocalCacheCalls = mutableListOf<Unit>()
 
@@ -274,10 +274,10 @@ class FakeNewsRepository : NewsRepository {
     override suspend fun markMultipleItemsUnstarred(account: NextcloudAccount, itemIds: List<Long>) = Result.success(Unit)
     override suspend fun markAllItemsRead(account: NextcloudAccount, newestItemId: Long) = Result.success(Unit)
 
-    /** QA-A4-01: alcance exacto. */
-    val marcadosPorId = mutableListOf<Long>()
+    /** Exact scope. */
+    val markedByIds = mutableListOf<Long>()
     override suspend fun markItemsRead(account: NextcloudAccount, itemIds: List<Long>): Result<Unit> {
-        marcadosPorId += itemIds
+        markedByIds += itemIds
         return Result.success(Unit)
     }
     override suspend fun getVersion(account: NextcloudAccount) = Result.success("15.3.0")

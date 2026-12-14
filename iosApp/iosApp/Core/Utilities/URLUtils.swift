@@ -123,11 +123,11 @@ enum DateUtils {
         return formatRelative(date)
     }
 
-    /// Fecha y hora de una marca ISO-8601 del servidor, **en la zona del dispositivo**.
+    /// Date and time of an ISO-8601 server timestamp, **in the device's time zone**.
     ///
-    /// Es lo que hay que usar para pintar comentarios y actividad: el servidor manda UTC y quedarse
-    /// con los 10 primeros caracteres pierde la hora y erra el día de madrugada (medido el
-    /// 2026-09-03). Si la cadena no se puede interpretar, se devuelve tal cual.
+    /// Use this to draw comments and activity: the server sends UTC and keeping only the first 10
+    /// characters loses the time and gets the day wrong in the early hours. If the string cannot be
+    /// interpreted, it is returned as is.
     static func formatDateTime(_ dateString: String) -> String {
         guard let date = parseISO8601(dateString) else { return dateString }
         let formatter = DateFormatter()
@@ -138,12 +138,12 @@ enum DateUtils {
         return formatter.string(from: date)
     }
 
-    /// Formatea una fecha de vencimiento como la pinta Android.
+    /// Formats a due date the way Android draws it.
     ///
-    /// Gemelo de `feature.deck.utils.DateUtils.formatDueDate` (Kotlin): **hoy** → sólo la hora
-    /// (`14:30`); cualquier otro día → `dd/MM`. Está duplicado en Swift a propósito: el objeto
-    /// Kotlin se llama igual que este `enum`, así que llamarlo desde aquí obligaría a cualificar
-    /// por módulo. Si se cambia el formato en un lado, hay que cambiarlo en el otro.
+    /// Twin of `feature.deck.utils.DateUtils.formatDueDate` (Kotlin): **today** shows only the time
+    /// (`14:30`); any other day shows `dd/MM`. It is duplicated in Swift on purpose: the Kotlin object
+    /// has the same name as this `enum`, so calling it from here would force qualifying it by
+    /// module. If the format changes on one side, change it on the other.
     static func formatDueDate(_ dateString: String) -> String {
         guard let date = parseISO8601(dateString) else { return "" }
 

@@ -15,8 +15,8 @@ class LoginUseCase(
     private val logger = Logger.withTag("LoginUseCase")
     
     /**
-     * Canjea el código de un solo uso de un QR `nc://onetime-login/` por una contraseña de
-     * aplicación permanente. Ver `AuthRepository.exchangeOneTimePassword`.
+     * Exchanges the one-time code of an `nc://onetime-login/` QR for a permanent app password.
+     * See `AuthRepository.exchangeOneTimePassword`.
      */
     suspend fun exchangeOneTimePassword(
         serverUrl: String,

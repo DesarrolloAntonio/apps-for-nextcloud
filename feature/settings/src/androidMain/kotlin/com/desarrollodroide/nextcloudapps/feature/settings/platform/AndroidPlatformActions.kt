@@ -45,9 +45,9 @@ class AndroidPlatformActions(
         }
     }
 
-    // Las dos cosas son de Android 12 (API 31) —el color dinámico, y el desenfoque porque va sobre
-    // `RenderEffect`—, y desde el 2026-08-09 ése es el `minSdk`. La interfaz se queda porque iOS
-    // responde otra cosa (`IosPlatformActions`), pero en Android ya no hay rama que decidir.
+    // Both need Android 12 (API 31) — dynamic color, and blur because it relies on `RenderEffect` —
+    // and that is now the `minSdk`. The interface stays because iOS answers differently
+    // (`IosPlatformActions`), but on Android there is no branch left to decide.
     override fun isDynamicColorSupported(): Boolean = true
 
     override fun isBlurSupported(): Boolean = true

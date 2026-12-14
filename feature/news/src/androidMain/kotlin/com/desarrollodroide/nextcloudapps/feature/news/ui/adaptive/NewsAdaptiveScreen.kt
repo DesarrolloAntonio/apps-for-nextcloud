@@ -223,13 +223,13 @@ fun NewsAdaptiveScreen(
     val activeArticlesFilter =
         if (uiState.selectedFeed != null || uiState.selectedFolder != null) feedLocalFilter
         else uiState.currentFilter
-    // QA-A4-11: en la vista GLOBAL el ViewModel ya ha filtrado —y además repone lo que se acaba de
-    // leer para que la lista no encoja bajo el dedo—, así que volver a filtrar aquí deshacía
-    // justamente eso. El filtro local sólo manda dentro de un feed o una carpeta, donde el
-    // ViewModel trae todo.
-    val hayFeedOCarpeta = uiState.selectedFeed != null || uiState.selectedFolder != null
-    val displayedItems = remember(sortedItems, activeArticlesFilter, hayFeedOCarpeta) {
-        if (!hayFeedOCarpeta) {
+    // In the GLOBAL view the ViewModel has already filtered (and it also re-adds what was just
+    // read so the list does not shrink under the finger), so filtering again here undid exactly
+    // that. The local filter only rules inside a feed or a folder, where the ViewModel brings
+    // everything.
+    val hasFeedOrFolder = uiState.selectedFeed != null || uiState.selectedFolder != null
+    val displayedItems = remember(sortedItems, activeArticlesFilter, hasFeedOrFolder) {
+        if (!hasFeedOrFolder) {
             sortedItems
         } else {
             when (activeArticlesFilter) {
@@ -242,23 +242,23 @@ fun NewsAdaptiveScreen(
 
     // Auto-select first feed with unread articles when data finishes loading (expanded mode)
     //
-    // QA-A13-07: `rememberSaveable`, no `remember`. Girar recrea la Activity (el manifest no
-    // declara `configChanges`), así que con `remember` esto volvía a false y la auto-selección se
-    // repetía: se llevaba por delante el artículo abierto —verificado en la tablet: al volver a
-    // horizontal el panel derecho ya no era el artículo, sino una lista— y, con un filtro global
-    // puesto, elegía un feed y reseteaba el filtro. Es lo mismo que QA-A5-15 en Deck.
+    // `rememberSaveable`, not `remember`. Rotating recreates the Activity (the manifest does not
+    // declare `configChanges`), so with `remember` this went back to false and the auto-selection
+    // repeated: it took away the open article (on returning to landscape the right pane was no
+    // longer the article but a list) and, with a global filter set, it picked a feed and reset
+    // the filter.
     var hasAutoSelected by rememberSaveable { mutableStateOf(false) }
-    // QA17-06-02: y tampoco si el usuario ya está viendo algo. En vertical el teléfono tiene un panel y
-    // en horizontal dos, así que girar cruza a expandido POR PRIMERA VEZ con `hasAutoSelected` aún en
-    // false: la auto-selección se llevaba por delante el artículo abierto y el filtro puesto (medido en
-    // tablet y en teléfono). El caso de un feed o carpeta elegidos ya lo paraba el ViewModel.
+    // Nor when the user is already looking at something. In portrait the phone has one pane and
+    // in landscape two, so rotating crosses to expanded FOR THE FIRST TIME with `hasAutoSelected`
+    // still false: the auto-selection took away the open article and the active filter (seen on
+    // tablet and phone). The case of a chosen feed or folder was already stopped by the ViewModel.
     LaunchedEffect(isExpanded, uiState.isLoading, uiState.feeds) {
         if (isExpanded && !hasAutoSelected && !uiState.isLoading && uiState.feeds.isNotEmpty()) {
             hasAutoSelected = true
-            // Se mira el destino del propio panel, no el estado del ViewModel: el ViewModel es un
-            // `single` de Koin y conserva lo último elegido aunque salgas a Home, así que con él se
-            // dejaba de auto-seleccionar al volver a entrar (medido). El destino, en cambio, sobrevive
-            // al giro y nace vacío al entrar de nuevo, que es justo lo que hay que distinguir.
+            // Look at the pane's own destination, not the ViewModel state: the ViewModel is a Koin
+            // `single` and keeps the last selection even if you leave to Home, so with it
+            // auto-selection stopped happening on re-entry. The destination survives rotation and
+            // starts empty on a new entry, which is exactly the difference we need.
             if (navigator.currentDestination?.contentKey != null) return@LaunchedEffect
             val feed = viewModel.autoSelectFirstUnreadFeed()
             if (feed != null) {
@@ -286,9 +286,9 @@ fun NewsAdaptiveScreen(
         listPane = {
             AnimatedPane {
                 NewsFeedsPaneContent(
-                    error = uiState.error, // IOS-70
+                    error = uiState.error,
                     folders = uiState.visibleFolders,
-                    // Los selectores de destino usan todas, no sólo las visibles (QA-A4-10).
+                    // The destination pickers use all of them, not just the visible ones.
                     allFolders = uiState.folders,
                     feeds = uiState.feeds,
                     selectedFeed = if (isExpanded) uiState.selectedFeed else null,
@@ -398,9 +398,8 @@ fun NewsAdaptiveScreen(
             AnimatedPane {
                 when (val content = navigator.currentDestination?.contentKey) {
                     is NewsDetailPaneContent.ArticlesList -> {
-                        // QA-A4-05: el ViewModel necesita saber que la lista está a la vista para
-                        // poder servir el filtro «All» sin cargar la cuenta entera en la pantalla
-                        // de entrada, donde sólo se ven los feeds.
+                        // The ViewModel needs to know the list is on screen so it can serve the «All» filter
+                        // without loading the whole account on the entry screen, where only feeds are visible.
                         LaunchedEffect(Unit) {
                             viewModel.onAction(NewsUiAction.SetArticlesPaneVisible(true))
                         }
@@ -428,7 +427,7 @@ fun NewsAdaptiveScreen(
                             isExpanded = isExpanded,
                             searchQuery = uiState.searchQuery,
                             articlesListState = articlesListState,
-                            // AND-759: el botón de sincronizar también dentro del feed, como iOS.
+                            // The sync button is also inside the feed, as on iOS.
                             pendingSyncCount = uiState.pendingSyncCount,
                             isSyncing = uiState.isSyncing,
                             onSyncPendingChanges = {
@@ -449,14 +448,13 @@ fun NewsAdaptiveScreen(
                             onToggleItemStarred = { itemId, isStarred ->
                                 viewModel.onAction(NewsUiAction.ToggleItemStarred(itemId, isStarred))
                             },
-                            // QA-A4-02: el gesto estaba puesto —y se ofrece en los ajustes de
-                            // deslizamiento—, la tarjeta pintaba su fondo azul… y el callback
-                            // estaba vacío: no pasaba nada. Mismo compartir que Bookmarks.
+                            // The gesture was set (and is offered in the swipe settings), the card drew its blue
+                            // background… and the callback was empty: nothing happened. Same share as Bookmarks.
                             onShareItem = { item ->
-                                val enlace = item.url
-                                if (!enlace.isNullOrBlank()) {
+                                val shareUrl = item.url
+                                if (!shareUrl.isNullOrBlank()) {
                                     val envio = Intent(Intent.ACTION_SEND).apply {
-                                        putExtra(Intent.EXTRA_TEXT, enlace)
+                                        putExtra(Intent.EXTRA_TEXT, shareUrl)
                                         putExtra(Intent.EXTRA_SUBJECT, item.title)
                                         type = "text/plain"
                                     }
@@ -467,16 +465,15 @@ fun NewsAdaptiveScreen(
                                 val newestId = sortedItems.maxOfOrNull { it.id }
                                 if (newestId != null) {
                                     // Mark only the current feed as read, not all feeds
-                                    // IOS-9: la rama de carpeta caía en MarkAllRead, que corta
-                                    // por id sobre TODA la cuenta: marcar una carpeta de 20
-                                    // artículos dejaba leída la cuenta entera, sin deshacer.
+                                    // The folder branch used to fall into MarkAllRead, which cuts by id over the WHOLE
+                                    // account: marking a folder of 20 articles marked the entire account as read,
+                                    // with no undo.
                                     val selectedFeed = uiState.selectedFeed
                                     val selectedFolder = uiState.selectedFolder
-                                    // QA-A4-01: en *Starred* y con una búsqueda puesta tampoco hay
-                                    // feed ni carpeta, así que esto caía igualmente en MarkAllRead
-                                    // —toda la cuenta— mientras el diálogo prometía «every article
-                                    // in "Starred"». El alcance ahí es la lista que se está viendo.
-                                    val vistaFiltradaSinFeed =
+                                    // In *Starred* with a search active there is no feed or folder either, so this also
+                                    // fell into MarkAllRead (the whole account) while the dialog promised
+                                    // «every article in "Starred"». The scope there is the list being viewed.
+                                    val filteredViewWithoutFeed =
                                         uiState.currentFilter == NewsFilter.STARRED ||
                                             uiState.searchQuery.isNotBlank()
                                     when {
@@ -488,7 +485,7 @@ fun NewsAdaptiveScreen(
                                             viewModel.onAction(
                                                 NewsUiAction.MarkFolderRead(selectedFolder.id, newestId)
                                             )
-                                        vistaFiltradaSinFeed ->
+                                        filteredViewWithoutFeed ->
                                             viewModel.onAction(
                                                 NewsUiAction.MarkItemsRead(
                                                     sortedItems.filter { it.unread }.map { it.id }
@@ -500,8 +497,8 @@ fun NewsAdaptiveScreen(
                                 }
                             },
                             onRefresh = { viewModel.onAction(NewsUiAction.Refresh) },
-                            // QA-A13-02: hasta ahora el aviso sólo existía en el panel de feeds,
-                            // que en el teléfono ni se ve mientras lees la lista.
+                            // The error notice used to exist only in the feeds pane, which on a phone is not even
+                            // visible while you read the list.
                             error = uiState.error,
                             onFilterChange = { filter ->
                                 viewModel.onAction(NewsUiAction.UpdateFilter(filter))
@@ -528,11 +525,10 @@ fun NewsAdaptiveScreen(
                     }
 
                     is NewsDetailPaneContent.ArticleDetail -> {
-                        // QA17-06-01: el Atrás del sistema hace lo mismo que la flecha. Sin esto lo
-                        // resolvía el `PopUntilScaffoldValueChange` del scaffold, y como la lista y el
-                        // artículo son los dos «detalle» se llevaba los dos: en el teléfono volvía a la
-                        // barra de feeds y en la tablet en horizontal sacaba de News. Deshabilitado
-                        // cuando no hay nada detrás, para no tragarse el Atrás.
+                        // System Back does the same as the arrow. Without this the scaffold's
+                        // `PopUntilScaffoldValueChange` handled it, and since the list and the article are both
+                        // «detail» it removed both: on phone it went back to the feeds bar and on a landscape
+                        // tablet it left News. Disabled when there is nothing behind, so it does not swallow Back.
                         BackHandler(enabled = navigator.canNavigateBack(BackNavigationBehavior.PopLatest)) {
                             scope.launch { navigator.navigateBack(BackNavigationBehavior.PopLatest) }
                         }
@@ -586,7 +582,7 @@ fun NewsAdaptiveScreen(
                     }
 
                     is NewsDetailPaneContent.Settings -> {
-                        // QA17-06-01: ídem para los ajustes, que también tienen su flecha con PopLatest.
+                        // Same for settings, which also have their arrow with PopLatest.
                         BackHandler(enabled = navigator.canNavigateBack(BackNavigationBehavior.PopLatest)) {
                             scope.launch { navigator.navigateBack(BackNavigationBehavior.PopLatest) }
                         }

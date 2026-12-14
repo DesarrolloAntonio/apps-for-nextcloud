@@ -13,7 +13,7 @@ struct CardDetailsView: View {
     @Environment(\.dismiss) private var dismiss
     @StateObject private var viewModel: CardDetailsViewModelWrapper
     @State private var selectedTab: CardDetailTab = .details
-    /// Hay descripción a medio escribir: el «atrás» y el «Done» tienen que avisar antes de tirarla.
+    /// A description is half written: "back" and "Done" have to warn before throwing it away.
     @State private var descriptionHasUnsavedChanges = false
     @State private var showLeaveConfirmation = false
 
@@ -37,9 +37,9 @@ struct CardDetailsView: View {
             MistBackground()
 
             VStack(spacing: 0) {
-            // Vista previa del enlace, si la tarjeta salió de uno. Va encima de las pestañas, que
-            // es donde la pone la web. Los márgenes van DENTRO del componente: puestos aquí, una
-            // tarjeta sin enlace se comería el hueco igual.
+            // Link preview, if the card came from a link. It goes above the tabs, which is where the
+            // web puts it. The margins go INSIDE the component: put here, a card without a link
+            // would still take the gap.
             CardLinkPreview(card: viewModel.card)
 
             tabBar
@@ -90,13 +90,13 @@ struct CardDetailsView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
-        // Etiqueta, no editor: aquí sí se resuelve el enlace, como hace la web en la cabecera del
-        // diálogo. El campo de editar el título (dentro de la pestaña) usa `card.title` en crudo —
-        // si se editara el título resuelto, guardarlo se cargaría la URL.
+        // A label, not an editor: the link is resolved here, as the web does in the dialog header.
+        // The title edit field (inside the tab) uses the raw `card.title`: if the resolved title
+        // were edited, saving it would overwrite the URL.
         .navigationTitle(CardReferenceKt.displayTitleOf(card: viewModel.card))
         .navigationBarTitleDisplayMode(.inline)
-        // Sólo se sustituye el «atrás» del sistema CUANDO hay algo que perder; el resto del tiempo
-        // la navegación se queda exactamente como estaba.
+        // The system "back" is only replaced WHEN there is something to lose; the rest of the time
+        // navigation stays exactly as it was.
         .navigationBarBackButtonHidden(descriptionHasUnsavedChanges)
         .toolbar {
             if descriptionHasUnsavedChanges {
@@ -137,10 +137,10 @@ struct CardDetailsView: View {
         .errorAlert(error: $viewModel.error)
     }
 
-    /// Salir de la pantalla.
+    /// Leaves the screen.
     ///
-    /// Primero se cierra el teclado y sólo después se sale: el campo del título guarda al perder el
-    /// foco, y si la vista se desmonta en el mismo ciclo el cambio se pierde por el camino.
+    /// The keyboard is dismissed first and only then do we leave: the title field saves when it
+    /// loses focus, and if the view is torn down in the same cycle the change is lost on the way.
     private func finish() {
         UIApplication.shared.sendAction(
             #selector(UIResponder.resignFirstResponder),
@@ -154,10 +154,10 @@ struct CardDetailsView: View {
         }
     }
 
-    // MARK: - Menú ⋯
+    // MARK: - ⋯ menu
 
-    /// Archivar era un botón gris a lo ancho en mitad del contenido, compitiendo con la
-    /// descripción por la atención. Es una acción rara: su sitio es el menú de la barra.
+    /// Archive used to be a wide grey button in the middle of the content, competing with the
+    /// description for attention. It is a rare action: its place is the bar menu.
     private var overflowMenu: some View {
         Menu {
             if viewModel.card.archived {
@@ -180,9 +180,9 @@ struct CardDetailsView: View {
 
     // MARK: - Tab Bar
 
-    /// Cuántos ficheros y comentarios hay, **sin tener que entrar a mirar**. El número lo trae ya la
-    /// propia tarjeta (`attachmentCount` / `commentsCount`); si la pestaña ya se cargó, manda lo
-    /// cargado, que es lo más fresco.
+    /// How many files and comments there are, **without having to open the tab**. The card itself
+    /// carries the number (`attachmentCount` / `commentsCount`); if the tab has already loaded,
+    /// the loaded value wins, as it is the freshest.
     private func badgeCount(for tab: CardDetailTab) -> Int {
         switch tab {
         case .attachments:
@@ -199,8 +199,8 @@ struct CardDetailsView: View {
     }
 
     private var tabBar: some View {
-        // El segmented del lienzo en vez de las pestañas con subrayado. Se conservan los
-        // contadores de ficheros y comentarios, que el lienzo no tiene y aquí sí informan.
+        // The design's segmented control instead of underlined tabs. The file and comment counters
+        // are kept: the design does not have them, but here they are informative.
         MistSegmented(
             items: CardDetailTab.allCases,
             selection: Binding(

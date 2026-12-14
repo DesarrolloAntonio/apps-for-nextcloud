@@ -40,7 +40,7 @@ class NotesRepositoryImpl(
         "${account.username}@${account.serverUrl}"
 
     /**
-     * C7 fix: cache the GET /notes ETag per account. The API exposes a single
+     * Cache the GET /notes ETag per account. The API exposes a single
      * global `lastNotesEtag`, so reusing it across accounts sent account A's
      * ETag as account B's If-None-Match → spurious 304 that returned the wrong
      * account's cached notes. Keyed by accountId so each account stays isolated.
@@ -51,7 +51,7 @@ class NotesRepositoryImpl(
      * Monotonic, always-negative temporary ids for optimistic creates. Seeded from the clock
      * (distinct across app sessions) and decremented per create (distinct within a session, even
      * for two creates in the same second), kept inside Int range so the `id < 0` "not on the
-     * server" sentinel can never overflow into a positive value (the post-2038 `.toInt()` gotcha).
+     * server" sentinel can never overflow into a positive value (the post-2038 `.toInt()` overflow).
      */
     @OptIn(ExperimentalTime::class)
     private var nextTempId: Int =
@@ -108,17 +108,16 @@ class NotesRepositoryImpl(
     }
 
     /**
-     * Olvida el ETag de la LISTA de esta cuenta.
+     * Forgets the ETag of this account's LIST.
      *
-     * QA-A11-01: el ETag de `GET /notes` es un hash del contenido, así que **vuelve a un valor
-     * anterior** cuando el servidor vuelve a un estado anterior (medido contra el NAS el
-     * 2026-09-12: crear una nota lo cambia y borrarla lo devuelve exactamente al de antes). Si la
-     * app ha cambiado la lista por su cuenta —crear, borrar, resolver un conflicto con «Keep
-     * both»— y no olvida el ETag viejo, la siguiente carga se lleva un **304** y no refresca ni
-     * poda: una nota borrada desde otro dispositivo se quedaba a la vista hasta reiniciar la app.
-     * Medido en A11 con el teléfono y la tablet a la vez.
+     * The ETag of `GET /notes` is a hash of the content, so it **goes back to an earlier value** when
+     * the server goes back to an earlier state (measured: creating a note changes it and deleting the
+     * note returns it exactly to the previous one). If the app has changed the list by itself
+     * —creating, deleting, resolving a conflict with "Keep both"— and does not forget the old ETag,
+     * the next load gets a **304** and neither refreshes nor prunes: a note deleted from another
+     * device stayed visible until the app was restarted.
      */
-    private fun olvidarEtagDeLista(accountId: String) {
+    private fun forgetListEtag(accountId: String) {
         notesEtagByAccount.remove(accountId)
     }
 
@@ -139,8 +138,8 @@ class NotesRepositoryImpl(
     ): Result<List<Note>> {
         val id = accountId(account)
         return try {
-            // C5 fix: only send the conditional ETag for the full (uncategorized)
-            // query. C7 fix: use this account's ETag, never a global one shared across accounts.
+            // Only send the conditional ETag for the full (uncategorized)
+            // query. Use this account's ETag, never a global one shared across accounts.
             val conditionalEtag = if (category == null) notesEtagByAccount[id] else null
 
             val notes = notesApi.getNotes(
@@ -153,20 +152,20 @@ class NotesRepositoryImpl(
                 val protected = protectedIds(id)
                 noteDao.upsertNotes(notes.filter { it.id !in protected }.map { it.toEntity(id) }.conservandoSoloLectura(id))
 
-                // DATA-8: Notes no podaba NUNCA. Una nota borrada desde la web o desde otro
-                // dispositivo se quedaba en Room para siempre: seguía apareciendo en la lista, en
-                // la búsqueda y en los contadores de categoría, y solo desaparecía al hacer logout.
+                // Notes were NEVER pruned. A note deleted from the web or from another device stayed in Room
+                // forever: it kept appearing in the list, in search and in the category counters, and only
+                // disappeared on logout.
                 //
-                // Solo se poda en la consulta COMPLETA (category == null): una respuesta filtrada
-                // por categoría no dice nada sobre las notas de las demás, y usarla para podar
-                // borraría casi toda la caché. Tampoco se llega aquí en un 304, que va por su
-                // propia rama sin tocar la base.
+                // Pruning happens only on the FULL query (category == null): a response filtered by category
+                // says nothing about the notes of the others, and using it to prune would delete almost the
+                // whole cache. It is not reached on a 304 either, which takes its own branch without touching
+                // the database.
                 if (category == null) {
                     val serverIds = notes.map { it.id }.toHashSet()
                     val stale = noteDao.getSyncedNoteIds(id).filterNot { it in serverIds }
                     if (stale.isNotEmpty()) {
                         noteDao.deleteNotesByIds(id, stale)
-                        logger.d { "Podadas ${stale.size} nota(s) que ya no están en el servidor: $stale" }
+                        logger.d { "Pruned ${stale.size} note(s) that are no longer on the server: $stale" }
                     }
                 }
             } catch (e: Exception) {
@@ -239,8 +238,8 @@ class NotesRepositoryImpl(
             baseEtag = "",
             localModified = now
         )
-        // La marca va desde ANTES de insertar la fila hasta que tiene su id real: en ese hueco el
-        // drenaje de la cola la tomaría por pendiente y la subiría otra vez (ver InFlightCreates).
+        // The mark is set BEFORE inserting the row and kept until it has its real id: in that gap the
+        // queue drain would take it for pending and upload it again (see InFlightCreates).
         return InFlightCreates.track(InFlightCreates.NOTES, tempId) {
             createNoteOnline(id, tempId, optimistic)
         }
@@ -256,8 +255,8 @@ class NotesRepositoryImpl(
         val category = optimistic.category
         val favorite = optimistic.favorite
         noteDao.upsertNote(optimistic)
-        // QA-A11-01: la lista ya no es la que corresponde al ETag guardado.
-        olvidarEtagDeLista(id)
+        // The list no longer corresponds to the stored ETag.
+        forgetListEtag(id)
         logger.d { "📝 Optimistic note created locally: $tempId ($title)" }
 
         return try {
@@ -273,10 +272,10 @@ class NotesRepositoryImpl(
             Result.success(real)
         } catch (e: Exception) {
             logger.w(e) { "Failed to create note online, keeping local optimistic note as pending" }
-            // QA17-07-03: si ni siquiera se llegó al servidor, esta nota NO puede estar allí, así que
-            // el drenaje no debe adoptar una con el mismo título: sería la de otro y le pisaría el
-            // texto (medido). Con un fallo después de salir —un timeout de respuesta, un 5xx— sí
-            // puede haber llegado, y entonces adoptar es lo correcto (QA-A2-07).
+            // If the request never even reached the server, this note CANNOT be there, so the drain must not
+            // adopt one with the same title: it would be someone else's and its text would be overwritten
+            // (measured). With a failure after it went out —a response timeout, a 5xx— it may have arrived,
+            // and then adopting is the right thing.
             val nuncaSalio = when (NetworkErrorClassifier.classify(e)) {
                 is NetworkError.UnknownHost,
                 is NetworkError.ConnectionTimeout,
@@ -305,9 +304,9 @@ class NotesRepositoryImpl(
         val existing = noteDao.getNoteById(noteId, id)
             ?: return Result.failure(NoSuchElementException("Note $noteId not found"))
 
-        // Read-only notes can't be edited (gotcha Notes point 6): don't queue, fail clearly.
+        // Read-only notes can't be edited: don't queue, fail clearly.
         if (existing.readonly) {
-            return Result.failure(notaDeSoloLectura())
+            return Result.failure(readOnlyNote())
         }
         // Don't resurrect a note already queued for deletion via a stale reference.
         if (existing.syncStatus == NotesSyncStatus.PENDING_DELETE) {
@@ -321,8 +320,8 @@ class NotesRepositoryImpl(
         } else {
             NotesSyncStatus.PENDING_UPDATE
         }
-        // QA17-07b-01: se apunta QUÉ cambió el usuario, para saber leer un 412 (ver `CamposNota`).
-        val tocados = CamposNota.tocados(existing, title, content, category, favorite)
+        // Record WHAT the user changed, to be able to read a 412 (see `NoteFields`).
+        val touched = NoteFields.touched(existing, title, content, category, favorite)
         val updated = existing.copy(
             title = title ?: existing.title,
             content = content ?: existing.content,
@@ -331,7 +330,7 @@ class NotesRepositoryImpl(
             modified = now,
             localModified = now,
             syncStatus = newStatus,
-            pendingFields = tocados?.joinToString(",")
+            pendingFields = touched?.joinToString(",")
         )
         noteDao.upsertNote(updated)
 
@@ -341,20 +340,20 @@ class NotesRepositoryImpl(
         }
 
         return try {
-            // Todo lo pendiente, no sólo lo de ahora: si la fila traía una edición hecha sin red que
-            // la cola no había subido aún, mandar sólo el campo nuevo y dar la fila por subida
-            // perdía la otra (QA17-07b-02).
-            // F14 (QA 2026-11-13): una vez sale el PUT, se termina aunque quien lo pidió se cancele.
-            // El autoguardado se cancela al pulsar «guardar»; si el PUT estaba en vuelo se cortaba a
-            // medias (CancellationException), la fila se quedaba PENDING_UPDATE y el guardado que
-            // venía detrás no veía nada nuevo que mandar: la categoría se quedaba «Pending» más de
-            // 30 s hasta que otra sincronización la subía (medido en el emulador).
+            // Everything pending, not only what is happening now: if the row carried an offline edit that the
+            // queue had not uploaded yet, sending only the new field and counting the row as uploaded lost
+            // the other one.
+            // Once the PUT goes out, it finishes even if whoever requested it is cancelled. Autosave is
+            // cancelled when "save" is pressed; if the PUT was in flight it was cut halfway
+            // (CancellationException), the row stayed PENDING_UPDATE and the save that came after saw nothing
+            // new to send: the category stayed "Pending" for more than 30 s until another sync uploaded it
+            // (measured on the emulator).
             val server = withContext(NonCancellable) {
-                val enviada = reintentandoSiEstaBloqueada {
-                    notesApi.subirTocados(updated, tocados, ifMatch = existing.baseEtag.takeIf { it.isNotBlank() })
+                val sent = retryIfLocked {
+                    notesApi.updateTouchedFields(updated, touched, ifMatch = existing.baseEtag.takeIf { it.isNotBlank() })
                 }.toDomain()
-                noteDao.markNoteAsSynced(noteId, id, enviada.etag, enviada.modified, updated.localModified)
-                enviada
+                noteDao.markNoteAsSynced(noteId, id, sent.etag, sent.modified, updated.localModified)
+                sent
             }
             Result.success(noteDao.getNoteById(noteId, id)?.toDomain() ?: server)
         } catch (e: HttpException) {
@@ -362,27 +361,25 @@ class NotesRepositoryImpl(
                 // Deferred 412: the note changed elsewhere. Don't fail the save — stash the remote
                 // version and mark CONFLICT for the user to resolve from the conflict tray.
                 logger.w { "Update conflict (412) for note $noteId — marked CONFLICT" }
-                if (stashConflict(id, updated, tocados)) {
-                    // QA-A13-09: el servidor contesta **412** —no 403— a un PUT sobre una nota
-                    // compartida en sólo lectura, y `stashConflict` acaba de revertir la fila. Pero
-                    // esto seguía devolviendo ÉXITO: el editor se cerraba y el usuario leía «Note
-                    // updated» encima de una edición que el servidor había rechazado y que ya no
-                    // existía ni en local. Medido con la cuenta B como destinataria (A11).
-                    Result.failure(notaDeSoloLectura())
+                if (stashConflict(id, updated, touched)) {
+                    // The server answers **412** —not 403— to a PUT on a note shared read-only, and `stashConflict`
+                    // has just reverted the row. But this still returned SUCCESS: the editor closed and the user
+                    // read "Note updated" over an edit that the server had rejected and that no longer existed even
+                    // locally (measured with a second account as the recipient).
+                    Result.failure(readOnlyNote())
                 } else {
                     Result.success(noteDao.getNoteById(noteId, id)?.toDomain() ?: updated.toDomain())
                 }
             } else if (e.isAuthorizationFailure()) {
-                // QA-A13-09. Un 403 NO es estar sin red: el servidor ha dicho que no, y en una
-                // nota compartida en sólo lectura va a decir que no siempre. Antes caía en el
-                // `else` de abajo, o sea: se devolvía ÉXITO, el editor se cerraba, el usuario leía
-                // «Note updated» y la fila se quedaba PENDING_UPDATE reintentándose para siempre.
+                // A 403 is NOT being offline: the server said no, and on a note shared read-only it will always
+                // say no. Before, it fell into the `else` below, that is: SUCCESS was returned, the editor
+                // closed, the user read "Note updated" and the row stayed PENDING_UPDATE, retrying forever.
                 //
-                // La guarda de `existing.readonly` de arriba no lo caza porque **el listado miente**
-                // (`GET /notes` da `readonly: false` en una nota que el servidor no deja escribir,
-                // medido contra el NAS). Aquí es donde se aprende: se revierte la fila a como
-                // estaba y se marca de sólo lectura, así que la pantalla deja de ofrecer Editar.
-                // Un 401 NO entra aquí (QA17-07b-10): es la sesión, y la edición espera en la cola.
+                // The `existing.readonly` guard above does not catch it because **the listing lies**
+                // (`GET /notes` gives `readonly: false` on a note the server will not let you write, measured).
+                // This is where it is learned: the row is reverted to how it was and marked read-only, so the
+                // screen stops offering Edit. A 401 does NOT come in here: it is the session, and the edit
+                // waits in the queue.
                 logger.w(e) { "Server refused note $noteId (${e.statusCode}); it is read-only" }
                 noteDao.upsertNote(existing.copy(readonly = true))
                 Result.failure(e)
@@ -398,68 +395,69 @@ class NotesRepositoryImpl(
 
 
     /**
-     * Reintenta una escritura que el servidor rechaza con **423 Locked**.
+     * Retries a write that the server rejects with **423 Locked**.
      *
-     * En Nextcloud un 423 es un bloqueo **transitorio** del fichero de la nota: alguien —o la
-     * propia app, si dos guardados de la misma nota se solapan— lo tiene tomado un instante. No es
-     * un error del usuario y no debería llegarle como *«Failed to update note 3413: 423 Locked»*,
-     * que es lo que vio el 2026-08-21 al resolver un conflicto.
+     * In Nextcloud a 423 is a **transient** lock on the note's file: someone —or the app itself, if
+     * two saves of the same note overlap— holds it for an instant. It is not a user error and it
+     * should not reach them as *"Failed to update note 3413: 423 Locked"*, which is what they saw
+     * when resolving a conflict.
      *
-     * Cuatro intentos con espera creciente (~6 s). Llegué a subirlo a seis (~25 s) creyendo que el
-     * bloqueo era del servidor, y era al revés: **lo causaba la propia app** al solapar dos
-     * escrituras de la misma nota, así que más reintentos sólo añadían más contienda. Con el
-     * cerrojo compartido en `NotesViewModel.resolveConflict` esto pasa a ser lo que debió ser
-     * siempre: una red de seguridad para un choque puntual, no el arreglo.
-     * Si sigue bloqueado, que suba el error y el llamante decida (en `updateNote` eso significa
-     * quedarse en `PENDING_UPDATE` y reintentar luego).
+     * Four attempts with growing waits (~6 s). It was once raised to six (~25 s) on the belief that
+     * the lock was the server's, and it was the other way round: **the app itself caused it** by
+     * overlapping two writes of the same note, so more retries only added more contention. With the
+     * shared lock in `NotesViewModel.resolveConflict` this is now what it should always have been: a
+     * safety net for an occasional clash, not the fix.
+     * If it is still locked, the error goes up and the caller decides (in `updateNote` that means
+     * staying in `PENDING_UPDATE` and retrying later).
      */
-    private suspend fun <T> reintentandoSiEstaBloqueada(
-        intentos: Int = 4,
-        bloque: suspend () -> T
+    private suspend fun <T> retryIfLocked(
+        attempts: Int = 4,
+        block: suspend () -> T
     ): T {
-        var espera = 400L
-        repeat(intentos) { intento ->
+        var delayMs = 400L
+        repeat(attempts) { attempt ->
             try {
-                return bloque()
+                return block()
             } catch (e: HttpException) {
-                if (e.statusCode != 423 || intento == intentos - 1) throw e
-                logger.d { "Nota bloqueada en el servidor (423); reintento en ${espera}ms" }
-                delay(espera)
-                espera *= 2
+                if (e.statusCode != 423 || attempt == attempts - 1) throw e
+                logger.d { "Note locked on the server (423); retrying in ${delayMs}ms" }
+                delay(delayMs)
+                delayMs *= 2
             }
         }
-        error("inalcanzable")
+        error("unreachable")
     }
 
     /**
-     * Un 412 **no** es siempre un conflicto.
+     * A 412 is **not** always a conflict.
      *
-     * El servidor de Notes cambia el `etag` en cada PUT y rechaza con 412 cualquiera que llegue con
-     * uno viejo (comprobado contra el NAS el 2026-08-21: PUT con el etag anterior → 412). Eso
-     * incluye los que se pisa la propia app: dos guardados solapados de la misma nota —el autosave
-     * mientras escribes y el guardado al salir, o `updateNote` y el `SyncManager` empujando la
-     * misma fila— hacen que el segundo llegue con el etag que el primero acaba de invalidar.
+     * The Notes server changes the `etag` on every PUT and rejects with 412 anyone arriving with an
+     * old one (checked against the server: PUT with the previous etag → 412). That includes the ones
+     * the app itself trips over: two overlapping saves of the same note —autosave while you type and
+     * the save on exit, or `updateNote` and the `SyncManager` pushing the same row— make the second
+     * one arrive with the etag the first one has just invalidated.
      *
-     * El usuario lo vio así (2026-08-21, «Designed for iPad»): crear una nota, editarla, y que
-     * saltara *«Sync conflicts»* de una nota que **nadie más había tocado**.
+     * The user saw it like this: create a note, edit it, and a *"Sync conflicts"* notice appears for
+     * a note that **nobody else had touched**.
      *
-     * Así que antes de parkear nada se mira el contenido del servidor: si es el que acabábamos de
-     * mandar, ganó nuestra propia escritura y sólo hay que refrescar el `etag`. Sólo si difiere de
-     * verdad hay conflicto que enseñar.
+     * So before parking anything, the server content is looked at: if it is what we had just sent,
+     * our own write won and only the `etag` needs refreshing. Only if it really differs is there a
+     * conflict to show.
      */
     /**
-     * El mismo texto para las tres formas de enterarse: la guarda local, el DELETE que devuelve 403
-     * y el PUT que devuelve 412 sobre una nota que resulta ser de sólo lectura. Lo pinta
-     * `NotesViewModel.mensajeDeError`, que para lo que no es `HttpException` usa `message` tal cual.
+     * The same text for the three ways of finding out: the local guard, the DELETE that returns 403
+     * and the PUT that returns 412 on a note that turns out to be read-only. It is drawn by
+     * `NotesViewModel.mensajeDeError`, which for anything that is not an `HttpException` uses `message`
+     * as it is.
      */
-    private fun notaDeSoloLectura() = IllegalStateException(
+    private fun readOnlyNote() = IllegalStateException(
         "You don't have permission to edit this note — it's shared with you as read-only."
     )
 
     private suspend fun stashConflict(
         accId: String,
         local: NoteEntity,
-        tocados: Set<String>?
+        touched: Set<String>?
     ): Boolean {
         val noteId = local.id
         val remote = try {
@@ -468,38 +466,38 @@ class NotesRepositoryImpl(
             logger.w(e) { "Couldn't fetch remote for conflicted note $noteId" }
             null
         }
-        when (val desenlace = desenlace412(local, remote, tocados)) {
-            is Desenlace412.YaEstaba -> {
-                logger.d { "412 en la nota $noteId pero el servidor tiene lo nuestro: no es conflicto" }
+        when (val outcome = resolve412(local, remote, touched)) {
+            is PreconditionOutcome.AlreadyApplied -> {
+                logger.d { "412 on note $noteId but the server has ours: not a conflict" }
                 noteDao.markNoteAsSynced(
-                    noteId, accId, desenlace.remoto.etag, desenlace.remoto.modified, local.localModified
+                    noteId, accId, outcome.remote.etag, outcome.remote.modified, local.localModified
                 )
             }
-            // QA17-07b-01: otro cambió un campo que no es el nuestro (marcarla favorita desde la
-            // web, por ejemplo). Lo nuestro se reenvía sobre su etag y lo suyo se queda. Si tampoco
-            // sale, la fila sigue PENDING_UPDATE y lo intenta la cola.
-            is Desenlace412.Reenviar -> try {
-                val mezclada = notesApi.subirTocados(local, tocados, desenlace.remoto.etag).toDomain()
-                noteDao.adoptarTrasReenviar(accId, mezclada.toEntity(accId), local.localModified)
+            // Someone else changed a field that is not ours (marking it favorite from the web, for example).
+            // Ours is resent on top of their etag and theirs stays. If that does not work either, the row
+            // stays PENDING_UPDATE and the queue tries it.
+            is PreconditionOutcome.Resend -> try {
+                val merged = notesApi.updateTouchedFields(local, touched, outcome.remote.etag).toDomain()
+                noteDao.adoptAfterResend(accId, merged.toEntity(accId), local.localModified)
             } catch (e: Exception) {
-                logger.w(e) { "No se pudo reenviar la nota $noteId; queda pendiente" }
+                logger.w(e) { "Could not resend note $noteId; it stays pending" }
             }
-            // QA-A2-04: una nota compartida SIN permiso de escritura responde 412 igual que un
-            // conflicto de verdad, y la app la dejaba en CONFLICT: un conflicto fantasma cuyo «Keep
-            // mine» no puede funcionar nunca. La respuesta la trae el propio servidor en `readonly`
-            // (tarda un poco en reflejarlo tras crear el recurso compartido: al minuto ya venía `true`).
-            // Ojo: un `PUT` que no cambia nada devuelve 200 aunque no haya permiso, así que probar a
-            // escribir NO sirve para distinguirlo (medido el 2026-09-12).
-            is Desenlace412.SoloLectura -> {
-                logger.w { "La nota $noteId es de sólo lectura: el servidor no deja escribirla" }
-                noteDao.markNoteReadonly(noteId, accId, desenlace.remoto.content, desenlace.remoto.etag)
+            // A note shared WITHOUT write permission answers 412 just like a real conflict, and the app left
+            // it in CONFLICT: a phantom conflict whose "Keep mine" can never work. The answer comes from the
+            // server itself in `readonly` (it takes a little while to reflect it after creating the share: a
+            // minute later it already came as `true`).
+            // Note: a `PUT` that changes nothing returns 200 even with no permission, so trying to write
+            // does NOT work to tell them apart (measured).
+            is PreconditionOutcome.ReadOnly -> {
+                logger.w { "Note $noteId is read-only: the server does not let it be written" }
+                noteDao.markNoteReadonly(noteId, accId, outcome.remote.content, outcome.remote.etag)
                 return true
             }
-            is Desenlace412.Conflicto ->
-                noteDao.markNoteConflict(noteId, accId, desenlace.remoto.content, desenlace.remoto.etag)
-            // La fila ya está PENDING_UPDATE: la cola lo reintenta y entonces se decide con datos.
-            Desenlace412.SinLeer ->
-                logger.w { "412 en la nota $noteId sin poder leer el servidor; queda pendiente" }
+            is PreconditionOutcome.Conflict ->
+                noteDao.markNoteConflict(noteId, accId, outcome.remote.content, outcome.remote.etag)
+            // The row is already PENDING_UPDATE: the queue retries it and then it is decided with data.
+            PreconditionOutcome.RemoteUnavailable ->
+                logger.w { "412 on note $noteId and the server could not be read; it stays pending" }
         }
         return false
     }
@@ -517,16 +515,16 @@ class NotesRepositoryImpl(
         }
         val existing = noteDao.getNoteById(noteId, id) ?: return Result.success(Unit)
 
-        // QA-A2-06: sin permiso de escritura el servidor contesta 403 al DELETE, y como el borrado
-        // es optimista la nota desaparecía de la lista con un «Note deleted» mientras seguía viva
-        // en el servidor, con la fila atascada en PENDING_DELETE **para siempre** (badge incluido).
-        // Igual que en `updateNote`: no se encola, se dice.
+        // Without write permission the server answers 403 to the DELETE, and since the delete is
+        // optimistic the note disappeared from the list with a "Note deleted" while still alive on the
+        // server, with the row stuck in PENDING_DELETE **forever** (badge included). Same as in
+        // `updateNote`: it is not queued, the user is told.
         if (existing.readonly) {
-            return Result.failure(notaDeSoloLectura())
+            return Result.failure(readOnlyNote())
         }
 
-        // QA-A11-01: idem — el ETag viejo describe una lista que ya no es la nuestra.
-        olvidarEtagDeLista(id)
+        // Same here — the old ETag describes a list that is no longer ours.
+        forgetListEtag(id)
 
         // Soft-delete: hidden from the list immediately, row survives until the server confirms.
         noteDao.upsertNote(
@@ -545,11 +543,11 @@ class NotesRepositoryImpl(
                 noteDao.deleteNote(noteId, id) // already gone on the server
                 Result.success(Unit)
             } else if (e.statusCode in 400..499 && e.statusCode !in setOf(401, 408, 429)) {
-                // QA17-08-02: la red de seguridad de la guarda de QA-A2-06, que no salta cuando la
-                // LISTA de la API dice `readonly=false` (quirk del servidor). Un rechazo no es «sin
-                // red»: la nota vuelve a la lista y se cuenta, en vez de esconderse y reintentar
-                // para siempre contra un servidor que siempre va a decir que no (medido).
-                logger.w(e) { "El servidor rechazó el borrado de la nota $noteId (${e.statusCode}); no se encola" }
+                // The safety net of the guard above, which does not fire when the API LIST says
+                // `readonly=false` (a server quirk). A rejection is not "offline": the note goes back to the
+                // list and the user is told, instead of hiding and retrying forever against a server that will
+                // always say no (measured).
+                logger.w(e) { "The server rejected deleting note $noteId (${e.statusCode}); not queued" }
                 noteDao.upsertNote(existing)
                 Result.failure(e)
             } else {
@@ -576,13 +574,13 @@ class NotesRepositoryImpl(
 
     // endregion
 
-    // region Conflict resolution (F2)
+    // region Conflict resolution
 
     override fun observeConflicts(account: NextcloudAccount): Flow<List<NoteConflict>> {
         return noteDao.observeConflicts(accountId(account)).map { entities ->
             entities.map { entidad ->
-                // El cuerpo remoto se guardó al detectar el 412; la bandeja lo necesita para poder
-                // enseñar las dos versiones en vez de pedir que elijas a ciegas.
+                // The remote body was saved when the 412 was detected; the tray needs it to be able to
+                // show both versions instead of asking you to choose blindly.
                 NoteConflict(
                     note = entidad.toDomain(),
                     remoteContent = entidad.conflictRemoteContent.orEmpty()
@@ -591,8 +589,8 @@ class NotesRepositoryImpl(
         }
     }
 
-    /** `true` sólo si el servidor contesta 404 a esa nota; cualquier otro fallo se propaga. */
-    private suspend fun notaBorradaEnServidor(noteId: Int): Boolean = try {
+    /** `true` only if the server answers 404 for that note; any other failure is propagated. */
+    private suspend fun isNoteDeletedOnServer(noteId: Int): Boolean = try {
         notesApi.getNote(noteId)
         false
     } catch (e: HttpException) {
@@ -607,27 +605,26 @@ class NotesRepositoryImpl(
         val id = accountId(account)
         val note = noteDao.getNoteById(noteId, id)
             ?: return Result.failure(NoSuchElementException("Note $noteId not found"))
-        // QA-A11-01: «Keep both» crea una nota nueva y las otras dos ramas cambian contenido; en
-        // todos los casos el ETag guardado deja de describir lo que tenemos.
-        olvidarEtagDeLista(id)
+        // "Keep both" creates a new note and the other two branches change content; in all cases the
+        // stored ETag no longer describes what we have.
+        forgetListEtag(id)
         return try {
-            // F2 (QA 2026-11-13): la nota en conflicto puede haberse BORRADO en el servidor
-            // mientras tanto. Las tres ramas de abajo empiezan pidiéndola, el 404 tumbaba las tres y
-            // el conflicto se quedaba para siempre: el aviso no se iba con ningún botón (medido en
-            // Android y en iOS). Sin versión remota, «la del servidor» es que no exista, y «la mía»
-            // o «las dos» es volver a crearla con lo que tengo.
-            if (notaBorradaEnServidor(noteId)) {
+            // The conflicted note may have been DELETED on the server in the meantime. The three branches
+            // below start by requesting it, the 404 took all three down and the conflict stayed forever: no
+            // button made the notice go away (measured on Android and iOS). With no remote version, "the
+            // server's" means it does not exist, and "mine" or "both" means creating it again with what I have.
+            if (isNoteDeletedOnServer(noteId)) {
                 when (resolution) {
                     NoteConflictResolution.KEEP_REMOTE -> noteDao.deleteNote(noteId, id)
                     NoteConflictResolution.KEEP_LOCAL, NoteConflictResolution.KEEP_BOTH -> {
-                        val recreada = notesApi.createNote(
+                        val recreated = notesApi.createNote(
                             title = note.title,
                             content = note.content,
                             category = note.category,
                             favorite = note.favorite
                         ).toDomain()
                         noteDao.deleteNote(noteId, id)
-                        noteDao.upsertNote(recreada.toEntity(id))
+                        noteDao.upsertNote(recreated.toEntity(id))
                     }
                 }
                 return Result.success(Unit)
@@ -641,7 +638,7 @@ class NotesRepositoryImpl(
                 NoteConflictResolution.KEEP_LOCAL -> {
                     // Overwrite the server with the local content using its CURRENT etag.
                     val freshEtag = notesApi.getNote(noteId).etag
-                    val server = reintentandoSiEstaBloqueada {
+                    val server = retryIfLocked {
                         notesApi.updateNote(
                             id = noteId,
                             title = note.title,
@@ -654,18 +651,17 @@ class NotesRepositoryImpl(
                     noteDao.markNoteAsSynced(noteId, id, server.etag, server.modified, note.localModified)
                 }
                 NoteConflictResolution.KEEP_BOTH -> {
-                    // DATA-37: esto tiene que poder reintentarse sin duplicar.
+                    // This has to be retryable without duplicating.
                     //
-                    // Antes se creaba la copia PRIMERO y luego se leía la versión remota. Si esa
-                    // segunda llamada fallaba —red, 500, lo que sea— todo el bloque devolvía error,
-                    // el conflicto seguía en la bandeja y el usuario volvía a darle a «quedarme con
-                    // las dos»… creando **otra copia**. Con mala conexión se llenaba de
-                    // «(conflict)», «(conflict)», «(conflict)».
+                    // Before, the copy was created FIRST and then the remote version was read. If that second call
+                    // failed —network, 500, whatever— the whole block returned an error, the conflict stayed in the
+                    // tray and the user pressed "keep both" again… creating **another copy**. With a bad
+                    // connection it filled up with "(conflict)", "(conflict)", "(conflict)".
                     //
-                    // Ahora: primero se adopta la versión remota (si falla, no se ha creado nada) y
-                    // la creación va la ÚLTIMA, así un fallo intermedio no deja copias sueltas.
-                    // Además se comprueba si la copia ya existe, para el caso en que la creación
-                    // llegara al servidor pero se perdiera la respuesta.
+                    // Now: the remote version is adopted first (if it fails, nothing has been created) and the
+                    // creation goes LAST, so a failure in between leaves no stray copies. It also checks whether
+                    // the copy already exists, for the case where the creation reached the server but the response
+                    // was lost.
                     val remote = notesApi.getNote(noteId).toDomain()
                     noteDao.upsertNote(remote.toEntity(id))
 
@@ -674,7 +670,7 @@ class NotesRepositoryImpl(
                         it.title == copyTitle && it.content == note.content
                     }
                     if (alreadyCopied) {
-                        logger.d { "KEEP_BOTH: la copia de $noteId ya existe, no se duplica" }
+                        logger.d { "KEEP_BOTH: the copy of $noteId already exists, not duplicating" }
                     } else {
                         val copy = notesApi.createNote(
                             title = copyTitle,
@@ -696,11 +692,10 @@ class NotesRepositoryImpl(
     // endregion
 
     /**
-     * El `readonly` del LISTADO de la API miente: devuelve `false` incluso en una nota compartida
-     * sin permiso de escritura, y sólo el detalle (`GET /notes/{id}`) lo dice bien (medido el
-     * 2026-09-12). Así que una nota que ya sabemos de sólo lectura no puede volver a marcarse
-     * editable por un listado: si lo hiciera, la app ofrecería editarla otra vez y acabaría
-     * intentando guardar lo que el servidor rechaza (QA-A2-04).
+     * The `readonly` of the API LIST lies: it returns `false` even for a note shared without write
+     * permission, and only the detail (`GET /notes/{id}`) gets it right (measured). So a note we
+     * already know to be read-only cannot be marked editable again by a listing: if it did, the app
+     * would offer to edit it again and end up trying to save what the server rejects.
      */
     private suspend fun List<NoteEntity>.conservandoSoloLectura(accId: String): List<NoteEntity> {
         val soloLectura = noteDao.getAllNotes(accId).filter { it.readonly }.map { it.id }.toSet()

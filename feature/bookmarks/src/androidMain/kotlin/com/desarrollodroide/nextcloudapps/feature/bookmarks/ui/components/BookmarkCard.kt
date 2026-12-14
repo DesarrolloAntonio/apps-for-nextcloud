@@ -46,14 +46,14 @@ fun BookmarkCard(
      *  Restore / Delete permanently. */
     inTrash: Boolean = false,
     /**
-     * Tocar una etiqueta de la tarjeta entra en esa etiqueta, como en la web.
+     * Tapping a tag on the card opens that tag, like on the web.
      *
-     * Estaban pintadas como `AssistChip` con `onClick = { }`: con su ripple y todo, invitando a
-     * pulsarlas para no hacer nada (A2 «control muerto» del barrido de ausencias). Sin callback
-     * se pintan como texto, sin ripple, y así no prometen nada.
+     * They used to be drawn as `AssistChip` with `onClick = { }`: with their ripple and all, inviting
+     * a tap that did nothing. Without a callback they are drawn as plain text, no ripple, so they
+     * promise nothing.
      */
     onTagClick: ((String) -> Unit)? = null,
-    /** F22 (QA 2026-11-13): aún no ha subido al servidor. Notes lo decía; Bookmarks, no. */
+    /** Not uploaded to the server yet. Notes already showed this; Bookmarks did not. */
     isPending: Boolean = false
 ) {
     var showMenu by remember { mutableStateOf(false) }
@@ -61,15 +61,15 @@ fun BookmarkCard(
     Card(
         modifier = modifier
             .fillMaxWidth()
-            // `bm_row_{id}` — el id, no el titulo: el titulo lo escribe el usuario, puede repetirse
+            // `bm_row_{id}` — the id, not the title: the title is typed by the user and can repeat
             // y cambia al editarlo.
             .testTag("bm_row_${bookmark.id}")
             .combinedClickable(
                 onClick = onClick,
                 onLongClick = onLongClick
             ),
-        // 28dp (SH.xl del lienzo), como la nota y la tarjeta de Deck. `shapes.medium` son 12 y
-        // dejaban al marcador con una esquina de otra época que el resto de la app.
+        // 28dp, like the note and Deck cards. `shapes.medium` is 12 and left the bookmark with a
+        // corner from another era compared to the rest of the app.
         shape = RoundedCornerShape(28.dp),
         colors = CardDefaults.cardColors(
             // surfaceContainer (one tint step above surface) so the card reads
@@ -109,8 +109,8 @@ fun BookmarkCard(
                             .testTag("bm_row_checkbox_${bookmark.id}")
                     )
                 } else {
-                    // Una superficie del tema y no el primario al 10%: sobre `surfaceContainer`
-                    // ese lavado de primario apenas se distinguía del propio fondo de la tarjeta.
+                    // A theme surface instead of primary at 10%: on `surfaceContainer` that wash of
+                    // primary was barely distinguishable from the card background.
                     Box(
                         modifier = Modifier
                             .size(44.dp)
@@ -273,10 +273,10 @@ fun BookmarkCard(
 
             // Tags
             if (bookmark.tags.isNotEmpty()) {
-                // En modo selección la tarjeta ENTERA es un objetivo de selección: una etiqueta que
-                // se llevara el toque cambiaría el filtro con marcadores ya marcados y dejaría la
-                // selección descolocada. Sin callback el chip es texto y el toque cae en la tarjeta,
-                // que es lo que el usuario quiere ahí.
+                // In selection mode the WHOLE card is a selection target: a tag that took the tap
+                // would change the filter with bookmarks already selected and leave the selection
+                // out of sync. Without a callback the chip is text and the tap falls on the card,
+                // which is what the user wants there.
                 val onTagClickEfectivo = if (isBulkMode) null else onTagClick
                 Spacer(modifier = Modifier.height(12.dp))
                 Row(
@@ -292,7 +292,7 @@ fun BookmarkCard(
                         )
                     }
                     if (bookmark.tags.size > 3) {
-                        // El «+N» no filtra por nada en concreto: es una cuenta, no un control.
+                        // "+N" does not filter by anything in particular: it is a count, not a control.
                         TagChip(
                             text = "+${bookmark.tags.size - 3}",
                             containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
@@ -325,14 +325,14 @@ private val previewBookmark = Bookmark(
     id = 1,
     url = "https://docs.nextcloud.com/server/latest/admin_manual/configuration_server/occ_command.html",
     title = "Using the occ command",
-    description = "El manual del comando occ, que es por donde se arregla medio Nextcloud.",
+    description = "The occ command manual, which is where half of Nextcloud gets fixed.",
     added = 1_756_000_000L,
     tags = listOf("nextcloud", "admin", "cli")
 )
 
 /**
- * Etiqueta de una tarjeta. Con [onClick] se comporta como un chip; sin él es sólo texto con fondo
- * —sin ripple, sin rol de botón para TalkBack—.
+ * A card tag. With [onClick] it behaves like a chip; without it, it is just text with a background
+ * (no ripple, no button role for TalkBack).
  */
 @Composable
 private fun TagChip(
@@ -368,7 +368,7 @@ fun BookmarkCardPreview() {
     }
 }
 
-// Sin título y sin descripción: la tarjeta tiene que aguantar la URL sola sin dejar huecos.
+// No title and no description: the card has to cope with the URL alone without leaving gaps.
 @Preview
 @Composable
 fun BookmarkCardBarePreview() {
@@ -381,7 +381,7 @@ fun BookmarkCardBarePreview() {
     }
 }
 
-// Modo selección múltiple, marcada.
+// Multi-selection mode, selected.
 @Preview
 @Composable
 fun BookmarkCardSelectedPreview() {
@@ -396,7 +396,7 @@ fun BookmarkCardSelectedPreview() {
     }
 }
 
-// En la papelera el menú sólo ofrece Restaurar / Borrar del todo.
+// In the trash the menu only offers Restore / Delete permanently.
 @Preview
 @Composable
 fun BookmarkCardInTrashPreview() {

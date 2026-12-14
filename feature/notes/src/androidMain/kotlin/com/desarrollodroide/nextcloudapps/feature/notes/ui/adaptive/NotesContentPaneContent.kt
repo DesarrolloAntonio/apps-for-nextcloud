@@ -71,9 +71,9 @@ fun NotesContentPaneContent(
     onFavoriteClick: (Note) -> Unit,
     onDeleteClick: (Note) -> Unit,
     onCategoryClick: (Note) -> Unit,
-    /** Ids de las notas con un conflicto 412 sin resolver, para marcarlas en la lista. */
+    /** Ids of the notes with an unresolved 412 conflict, to mark them in the list. */
     conflictNoteIds: Set<Int> = emptySet(),
-    /** Ids de las notas que aún no han subido, para la marca «Pending». */
+    /** Ids of the notes that have not been uploaded yet, for the "Pending" mark. */
     pendingNoteIds: Set<Int> = emptySet(),
     onNewNote: () -> Unit,
     onRefresh: () -> Unit,
@@ -83,7 +83,7 @@ fun NotesContentPaneContent(
     // user never has to open a separate categories screen. Off by default so the tablet
     // 3-pane layout (which has a dedicated sidebar) is unaffected.
     showCategoryChips: Boolean = false,
-    /** Notas sin categoría, para el chip «Uncategorized» del estilo Compact. */
+    /** Notes without a category, for the "Uncategorized" chip of the Compact style. */
     uncategorizedCount: Int = 0,
     onSelectCategory: (String?) -> Unit = {},
     onToggleFavorites: () -> Unit = {},
@@ -107,19 +107,19 @@ fun NotesContentPaneContent(
         showFavoritesOnly -> "Favorites"
         selectedCategory == "" -> "Uncategorized"
         selectedCategory != null -> selectedCategory
-        // En tablet los dos paneles se ven a la vez y la barra lateral ya se titula "Notes": poner
-        // "Notes" también aquí dejaba la misma palabra dos veces en la misma cabecera. Este panel
-        // es el CONTENIDO del filtro elegido, así que se llama como el filtro — igual que iOS, que
-        // pasa `rootTitle: "All notes"` a su panel derecho.
+        // On tablet the two panes are visible at the same time and the sidebar is already titled "Notes":
+        // putting "Notes" here too repeated the same word twice in the same header. This pane
+        // is the CONTENT of the chosen filter, so it is named like the filter, same as iOS, which
+        // passes `rootTitle: "All notes"` to its right pane.
         isExpanded -> "All notes"
         else -> "Notes"
     }
 
     val backdropBlur = rememberBackdropBlurState()
 
-    // AND-4: el SnackbarHost NO va aquí. Estuvo, y por eso los errores de guardar no se veían: en
-    // el teléfono el scaffold compone un panel cada vez, así que con el editor delante este panel
-    // no existe. Vive en `NotesAdaptiveScreen`, por encima de los tres paneles.
+    // The SnackbarHost does NOT go here. It used to, and that is why save errors were not shown: on
+    // the phone the scaffold composes one pane at a time, so with the editor in front this pane
+    // does not exist. It lives in `NotesAdaptiveScreen`, above the panes.
 
     Surface(
         modifier = Modifier.fillMaxSize(),
@@ -131,7 +131,7 @@ fun NotesContentPaneContent(
             topBar = {
                 BackdropBlurTopBar(state = backdropBlur) {
                 Column {
-                    // AND-749: absorbe el foco inicial para que no lo pille el buscador de abajo.
+                    // Absorbs the initial focus so the search field below does not take it.
                     FocusSink()
                     TopAppBar(
                         title = {
@@ -268,13 +268,13 @@ fun NotesContentPaneContent(
                                     }
                                 }
                             }
-                            // AND-51: el "+" de nueva nota. En el teléfono es el FAB de abajo a la
-                            // derecha; en tablet vive AQUÍ, en la barra del panel de la lista, y va
-                            // el último a propósito: es el punto más cercano al editor, que es donde
-                            // se ve el efecto. Estaba en la barra lateral y pulsabas a la izquierda
-                            // del todo mientras el cambio ocurría a ~2000 px, en la periferia: no te
-                            // enterabas. Además la creación pertenece a la colección (la lista), no
-                            // al filtro (las categorías) — como Apple Notes o Mail.
+                            // The "+" for a new note. On the phone it is the FAB at the bottom
+                            // right; on tablet it lives HERE, in the list pane's bar, and goes
+                            // last on purpose: it is the closest point to the editor, which is where
+                            // the effect is seen. It used to be in the sidebar and you tapped at the far left
+                            // while the change happened ~2000 px away, in the periphery: you
+                            // did not notice. Also, creation belongs to the collection (the list), not
+                            // to the filter (the categories), like Apple Notes or Mail.
                             if (isExpanded) {
                                 FilledIconButton(
                                     onClick = onNewNote,
@@ -357,14 +357,14 @@ fun NotesContentPaneContent(
                 }
                 }
             },
-            // AND-51 / AND-748: en el teléfono el "+" es el FAB de abajo a la derecha, y va en
-            // TODA pantalla que muestre notas, no solo en la raíz. Antes se condicionaba a
-            // `showCategoryChips` (o sea, solo el estilo Compact) con el argumento de que en el
-            // estilo Sidebar esto es un drill-in y el FAB "sobraría": era falso, porque dejaba la
-            // lista de una categoría SIN ninguna forma de crear una nota. Y es justo donde más
-            // sentido tiene — `startNewNote()` hereda `selectedCategory`, así que la nota nace ya
-            // dentro de la categoría que estás viendo.
-            // En tablet (`isExpanded`) no hay FAB: el "+" vive arriba, en las acciones de la barra.
+            // On the phone the "+" is the FAB at the bottom right, and it goes on
+            // EVERY screen that shows notes, not only the root. It used to be conditioned on
+            // `showCategoryChips` (i.e. only the Compact style) on the argument that in the
+            // Sidebar style this is a drill-in and the FAB would be "superfluous": that was false, because it left the
+            // list of a category with NO way to create a note. And it is exactly where it makes the most
+            // sense: `startNewNote()` inherits `selectedCategory`, so the note is born already
+            // inside the category you are looking at.
+            // On tablet (`isExpanded`) there is no FAB: the "+" lives at the top, in the bar actions.
             floatingActionButton = {
                 if (!isExpanded) {
                     AppCreateFab(contentDescription = "New note", onClick = onNewNote)
@@ -560,7 +560,7 @@ fun NotesContentPaneContent(
 @Composable
 private fun NoteCategoryChips(
     categories: List<String>,
-    /** Cuántas notas no tienen categoría: con 0 el chip no se pinta. */
+    /** How many notes have no category: with 0 the chip is not drawn. */
     uncategorizedCount: Int,
     selectedCategory: String?,
     showFavoritesOnly: Boolean,
@@ -609,13 +609,13 @@ private fun NoteCategoryChips(
                 }
             )
         }
-        // Las notas sin categoría también necesitan su puerta. La barra lateral ya tenía su fila
-        // «Uncategorized»; en el estilo Compact —que es el que trae el teléfono por defecto— no
-        // había ninguna, así que sólo se llegaba a ellas por «All».
+        // Notes without a category need their door too. The sidebar already had its
+        // "Uncategorized" row; in the Compact style (the phone default) there
+        // was none, so they were only reachable through "All".
         if (uncategorizedCount > 0) {
             item(key = "chip_uncategorized") {
                 FilterChip(
-                    // "" es el centinela de «sin categoría»; null es «todas».
+                    // "" is the sentinel for "no category"; null is "all".
                     selected = !showFavoritesOnly && selectedCategory == "",
                     onClick = { onCategoryClick("") },
                     label = { Text("Uncategorized") },
@@ -632,13 +632,13 @@ private fun NoteCategoryChips(
     }
 }
 
-// Estados que cuesta alcanzar con la app en la mano: hay que tirar la red en el momento justo.
+// States that are hard to reach with the app in hand: you would have to cut the network at the right moment.
 
 private val previewNotes = listOf(
-    Note(1, "Reunión del lunes", "Repasar el backlog y cerrar QA-20.", "Trabajo", true, 1_756_000_000L),
-    Note(2, "Lista de la compra", "Pan, café, y la fruta esa que nunca me acuerdo.", "", false, 1_755_900_000L),
-    Note(3, "", "A veces la primera línea ES el título, así que la tarjeta tiene que aguantar un " +
-        "título vacío sin dejar un hueco raro.", "Personal", false, 1_755_800_000L)
+    Note(1, "Monday meeting", "Review the backlog and close the release.", "Work", true, 1_756_000_000L),
+    Note(2, "Shopping list", "Bread, coffee, and that fruit I can never remember.", "", false, 1_755_900_000L),
+    Note(3, "", "Sometimes the first line IS the title, so the card has to cope with an " +
+        "empty title without leaving a weird gap.", "Personal", false, 1_755_800_000L)
 )
 
 @Composable
@@ -677,7 +677,7 @@ private fun NotesContentPanePreviewHost(
     }
 }
 
-@Preview(name = "Teléfono con chips", device = "spec:width=411dp,height=891dp,dpi=420")
+@Preview(name = "Phone with chips", device = "spec:width=411dp,height=891dp,dpi=420")
 @Composable
 fun NotesContentPanePhonePreview() {
     NotesContentPanePreviewHost(notes = previewNotes, showCategoryChips = true)
@@ -689,16 +689,16 @@ fun NotesContentPaneLoadingPreview() {
     NotesContentPanePreviewHost(notes = emptyList(), isLoading = true)
 }
 
-@Preview(name = "Error sin caché", device = "spec:width=411dp,height=891dp,dpi=420")
+@Preview(name = "Error without cache", device = "spec:width=411dp,height=891dp,dpi=420")
 @Composable
 fun NotesContentPaneErrorPreview() {
     NotesContentPanePreviewHost(
         notes = emptyList(),
-        error = "Unable to resolve host \"nas.local\""
+        error = "Unable to resolve host \"cloud.example.com\""
     )
 }
 
-// Tablet: sin FAB, el "+" vive en las acciones de la barra (AND-51).
+// Tablet: no FAB, the "+" lives in the bar actions.
 @Preview(name = "Tablet", device = "spec:width=1280dp,height=800dp,dpi=240")
 @Composable
 fun NotesContentPaneTabletPreview() {

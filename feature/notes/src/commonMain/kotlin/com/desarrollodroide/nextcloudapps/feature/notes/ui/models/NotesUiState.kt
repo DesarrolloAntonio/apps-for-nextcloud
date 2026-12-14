@@ -13,11 +13,11 @@ data class NotesUiState(
     val searchQuery: String = "",
     val isLoading: Boolean = false,
     /**
-     * Guardando la nota abierta ahora mismo.
+     * The note that is currently open is being saved.
      *
-     * Aparte de [isLoading] a posta: ése también se enciende al recargar la lista de fondo, así que
-     * usarlo en el editor pondría «Saving…» cuando no se está guardando nada. Y guardar puede
-     * tardar de verdad — el servidor bloquea el fichero y hemos visto esperas de 20-30 s (2026-08-21).
+     * Separate from [isLoading] on purpose: that one also turns on when the list reloads in the
+     * background, so using it in the editor would show "Saving…" when nothing is being saved. And
+     * saving can really take a while: the server locks the file and waits of 20-30 s have been seen.
      */
     val isSavingNote: Boolean = false,
     /** True only during a pull-to-refresh, so the pull spinner is reliably
@@ -30,17 +30,16 @@ data class NotesUiState(
     val viewMode: NoteViewMode = NoteViewMode.LIST,
     val isEditing: Boolean = false,
     /**
-     * Id de la nota que el editor está editando, o null si es una nota nueva.
+     * Id of the note the editor is editing, or null if it is a new note.
      *
-     * COMMON-6: antes esto se deducía de [selectedNote], que además hace de "qué fila está
-     * resaltada en la lista". Cualquier cosa que limpiase la selección —tocar una categoría en la
-     * sidebar, el filtro de favoritos— dejaba `isEditing` y el buffer del editor intactos pero
-     * `selectedNote` a null, y al guardar se creaba una nota NUEVA mientras la original conservaba
-     * el contenido viejo. En el 3-pane de tablet la sidebar está visible A LA VEZ que el editor,
-     * así que era un clic normal, no un caso raro.
+     * This used to be deduced from [selectedNote], which also serves as "which row is highlighted
+     * in the list". Anything that cleared the selection (tapping a category in the sidebar, the
+     * favorites filter) left `isEditing` and the editor buffer intact but `selectedNote` null, and
+     * saving created a NEW note while the original kept the old content. In the tablet 3-pane
+     * layout the sidebar is visible AT THE SAME TIME as the editor, so it was a normal click, not
+     * a rare case.
      *
-     * Separar las dos cosas hace que el guardado sea correcto venga de donde venga la limpieza de
-     * la selección.
+     * Separating the two things makes saving correct wherever the selection clearing comes from.
      */
     val editingNoteId: Int? = null,
     val editTitle: String = "",
@@ -49,28 +48,27 @@ data class NotesUiState(
     val showDeleteDialog: Boolean = false,
     val showCategoryDialog: Boolean = false,
     val snackbarMessage: String? = null,
-    // Offline-first (F2): notes queued for sync, and notes parked in a deferred 412 conflict.
+    // Offline-first: notes queued for sync, and notes parked in a deferred 412 conflict.
     val pendingSyncCount: Int = 0,
-    /** Cuáles son: la fila de cada una lleva la marca «Pending», como los tableros de Deck. */
+    /** Which ones they are: the row of each one carries the "Pending" mark, like Deck boards. */
     val pendingNoteIds: Set<Int> = emptySet(),
     val conflictCount: Int = 0,
-    /** Con las dos versiones de cada nota: sin ellas la bandeja se elige a ciegas. */
+    /** With both versions of each note: without them the tray is chosen blind. */
     val conflicts: List<NoteConflict> = emptyList(),
     /**
-     * Qué nota se está resolviendo ahora mismo en la bandeja de conflictos, o `null`.
+     * Which note is being resolved right now in the conflicts tray, or `null`.
      *
-     * Lo lleva el ViewModel y no la hoja porque la hoja **no puede saber cuándo termina**: sólo ve
-     * la lista de conflictos, y una resolución que falla no la cambia. Con el estado en la hoja, el
-     * «Resolving…» se quedaba girando **para siempre** en cuanto la resolución fallaba — medido con
-     * una nota compartida en sólo lectura el 2026-09-03, donde ninguna de las tres opciones puede
-     * funcionar.
+     * The ViewModel holds it and not the sheet because the sheet **cannot know when it ends**: it
+     * only sees the list of conflicts, and a resolution that fails does not change it. With the
+     * state in the sheet, "Resolving…" kept spinning **forever** as soon as the resolution failed,
+     * as seen with a note shared read-only, where none of the three options can work.
      */
     val resolvingConflictId: Int? = null,
     /**
-     * Por qué falló la última resolución, para pintarlo **dentro de la bandeja**.
+     * Why the last resolution failed, to draw it **inside the tray**.
      *
-     * El `snackbarMessage` no sirve aquí: la bandeja es un `ModalBottomSheet` y el snackbar sale
-     * debajo, así que el usuario veía fallar los tres botones sin una sola explicación.
+     * `snackbarMessage` does not work here: the tray is a `ModalBottomSheet` and the snackbar
+     * appears below it, so the user saw the three buttons fail without a single explanation.
      */
     val resolveConflictError: String? = null,
     // Phone list style (Compact chips vs Sidebar categories); ignored on tablet.

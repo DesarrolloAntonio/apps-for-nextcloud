@@ -6,7 +6,7 @@ import com.desarrollodroide.nextcloudapps.domain.usecase.bookmarks.GetBookmarksU
 import com.desarrollodroide.nextcloudapps.domain.usecase.bookmarks.ManageBookmarksUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.bookmarks.ManageFoldersUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.SessionUseCase
-import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.dialogs.aplanarCarpetas
+import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.dialogs.flattenFolders
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -15,17 +15,17 @@ import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-/** Carpeta raíz de Bookmarks: «sin carpeta». */
+/** Bookmarks root folder: "no folder". */
 const val ROOT_FOLDER_ID = -1
 
-/** Una carpeta de la lista, sangrada por su profundidad en el árbol. */
+/** A folder in the list, indented by its depth in the tree. */
 data class ShareFolderOption(val id: Int, val title: String, val depth: Int)
 
-/** Estado de la hoja «Save to Bookmarks». */
+/** State of the "Save to Bookmarks" sheet. */
 sealed interface ShareBookmarkState {
     data object Loading : ShareBookmarkState
 
-    /** No hay sesión: no se puede guardar nada hasta entrar en la app. */
+    /** No session: nothing can be saved until the user signs in to the app. */
     data object NotSignedIn : ShareBookmarkState
 
     /** Lo compartido no trae ninguna URL. */
@@ -37,30 +37,29 @@ sealed interface ShareBookmarkState {
         val folders: List<ShareFolderOption>,
         val selectedFolderId: Int,
         /**
-         * Si el enlace ya está guardado: las carpetas donde está («No folder» para la raíz). `null`
-         * si no lo está. Guardar sigue permitido —p. ej. para meterlo también en otra carpeta—, pero
-         * avisado, porque sin red la deduplicación del sync puede fallar y duplicarlo.
+          * If the link is already saved: the folders it is in ("No folder" for the root). `null` if it is
+          * not. Saving is still allowed (e.g. to also put it in another folder), but with a warning,
+          * because offline the sync deduplication can fail and create a duplicate.
          */
         val alreadySavedIn: List<String>? = null,
         val isSaving: Boolean = false,
         val error: String? = null
     ) : ShareBookmarkState
 
-    /** Guardado. `pending` = sin red: se subirá cuando la app vuelva a sincronizar. */
+    /** Saved. `pending` = offline: it will be uploaded the next time the app syncs. */
     data class Saved(val folderId: Int, val folderTitle: String?, val pending: Boolean) : ShareBookmarkState
 }
 
 /**
- * Guarda un enlace compartido desde otra app (Chrome, por ejemplo) como marcador, eligiendo antes
- * la carpeta — como Telegram deja elegir el chat. Sólo Android: iOS lo hará con su propia
- * extensión de compartir, así que esto no va a commonMain (ver «Dónde va cada clase»).
+ * Saves a link shared from another app (Chrome, for example) as a bookmark, letting the user pick
+ * the folder first, the way Telegram lets you pick the chat. Android only: iOS will do it with its
+ * own share extension, so this does not go in commonMain.
  *
- * Reutiliza el mismo camino que la app: el marcador se crea en local al momento y, sin red, queda
- * pendiente y se sube en la siguiente sincronización.
+ * It uses the same path as the app: the bookmark is created locally right away and, offline, it
+ * stays pending and is uploaded on the next sync.
  *
- * @param lastFolderId carpeta elegida la última vez (o la del atajo de Direct Share), para dejarla
- *   marcada.
- * @param rememberFolder guarda la carpeta elegida para la próxima.
+ * @param lastFolderId folder chosen last time (or the Direct Share shortcut's), to leave it preselected
+ * @param rememberFolder stores the chosen folder for next time.
  */
 class ShareBookmarkViewModel(
     private val sharedLink: SharedLink?,
@@ -77,7 +76,7 @@ class ShareBookmarkViewModel(
 
     private var account: NextcloudAccount? = null
 
-    /** Si el usuario ya ha elegido carpeta: desde ese momento la de la última vez no la pisa. */
+    /** Whether the user has already picked a folder: from then on the last-used one no longer overrides it. */
     private var folderPicked = false
 
     init {
@@ -95,27 +94,27 @@ class ShareBookmarkViewModel(
         }
         account = session
 
-        // Las carpetas de la caché se enseñan al momento y el servidor las refresca detrás: la hoja
-        // tiene que salir ya, no cuando conteste la red.
+        // Cached folders are shown right away and the server refreshes them behind: the sheet has to
+        // appear now, not when the network answers.
         viewModelScope.launch { manageFolders.getFolderHierarchy(session) }
         val existing = getBookmarks.observeBookmarks(session).firstOrNull()
             ?.firstOrNull { sameUrl(it.url, link.url) }
 
         manageFolders.observeFolders(session).collect { tree ->
-            // Sólo las carpetas propias: en las compartidas conmigo el servidor puede no dejar
-            // escribir, y saber cuáles sí exige preguntarle carpeta a carpeta.
-            val folders = aplanarCarpetas(tree, session.username, writableSharedFolders = emptySet())
-                .map { ShareFolderOption(it.carpeta.id, it.carpeta.title, it.profundidad) }
+            // Only own folders: in the ones shared with me the server may not allow writing, and finding
+            // out which ones do means asking folder by folder.
+            val folders = flattenFolders(tree, session.username, writableSharedFolders = emptySet())
+                .map { ShareFolderOption(it.folder.id, it.folder.title, it.depth) }
             _state.update { current ->
                 when (current) {
-                    // Guardado: no volver a Ready con la emisión que provoca el propio marcador
+                    // Saved: do not go back to Ready with the emission the bookmark itself causes
                     // (ver ShareNoteViewModel).
                     is ShareBookmarkState.Saved -> current
                     is ShareBookmarkState.Ready -> current.copy(
                         folders = folders,
-                        // Hasta que el usuario elige se vuelve a intentar la de la última vez: con la
-                        // caché vacía al abrir, esa carpeta no llega hasta que contesta el servidor y
-                        // antes se quedaba la raíz (2026-12-09).
+                        // Until the user picks one, the last-used folder keeps being retried: with an empty cache on
+                        // open, that folder does not arrive until the server answers, and the root used
+                        // to stay selected.
                         selectedFolderId = (
                             if (folderPicked) current.selectedFolderId
                             else lastFolderId ?: current.selectedFolderId
@@ -163,8 +162,8 @@ class ShareBookmarkViewModel(
                     folderId = ready.selectedFolderId,
                     folderTitle = ready.folders
                         .firstOrNull { it.id == ready.selectedFolderId }?.title,
-                    // El repositorio crea el marcador con un id temporal negativo y lo cambia por
-                    // el del servidor al subirlo; si sigue negativo, se ha quedado en la cola.
+                    // The repository creates the bookmark with a temporary negative id and swaps it for the
+                    // server's when it uploads; if it is still negative, it stayed in the queue.
                     pending = bookmark.id < 0
                 )
             }.onFailure { e ->
@@ -173,7 +172,7 @@ class ShareBookmarkViewModel(
         }
     }
 
-    /** La misma dirección salvo la barra final. */
+    /** The same address except for the trailing slash. */
     private fun sameUrl(a: String, b: String): Boolean =
         a.trim().trimEnd('/') == b.trim().trimEnd('/')
 

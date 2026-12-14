@@ -1,19 +1,19 @@
 package com.desarrollodroide.nextcloudapps.feature.login.model
 
 /**
- * AND-15: avisar cuando el servidor va **sin cifrar y por internet**.
+ * Warns when the server is **unencrypted and over the internet**.
  *
- * La app permite `http://` a propósito, porque mucha gente tiene su Nextcloud en el router de casa
- * sin certificado y bloquearlo la dejaría fuera. El riesgo real no es el `http` en sí, es el `http`
- * **hacia una dirección pública**: ahí cualquiera que comparta la red del camino puede leer la
- * contraseña y el contenido.
+ * The app allows `http://` on purpose, because many people run their Nextcloud on a home router
+ * without a certificate and blocking it would lock them out. The real risk is not `http` itself,
+ * it is `http` **to a public address**: anyone sharing the network along the way can read the
+ * password and the content.
  *
- * Esto NO se puede resolver en el `network-security-config` de Android: solo admite dominios o IPs
- * concretas, no rangos, y la dirección la escribe el usuario al entrar. Por eso se decide aquí, que
- * es donde se conoce.
+ * This CANNOT be solved in Android's `network-security-config`: it only accepts specific domains
+ * or IPs, not ranges, and the address is typed by the user at sign-in. So it is decided here,
+ * where it is known.
  *
- * Se **avisa**, no se bloquea: un homelab con DNS dinámico y sin TLS es mala idea pero es del
- * usuario, y dejarle fuera de la app no lo hace más seguro.
+ * It **warns**, it does not block: a homelab with dynamic DNS and no TLS is a bad idea but it is
+ * the user's call, and locking them out of the app does not make it any safer.
  */
 fun isInsecurePublicServer(url: String): Boolean {
     val trimmed = url.trim()
@@ -23,21 +23,21 @@ fun isInsecurePublicServer(url: String): Boolean {
         .substringBefore('/')
         .substringBefore('?')
         .substringAfter('@')          // http://user@host
-        .substringBeforeLast(':')     // quita el puerto… salvo que no hubiera
+        .substringBeforeLast(':')     // strips the port… unless there was none
         .ifEmpty { trimmed.removePrefix("http://").substringBefore('/') }
-        .trim('[', ']')               // IPv6 entre corchetes
+        .trim('[', ']')               // IPv6 in brackets
         .lowercase()
 
     return host.isNotEmpty() && !isLocalHost(host)
 }
 
-/** ¿Es una dirección de red doméstica, del propio equipo o de una VPN privada? */
+/** Is it a home network address, the device itself, or a private VPN? */
 private fun isLocalHost(host: String): Boolean {
     if (host == "localhost" || host == "::1") return true
-    // Nombres de red local: `nas.local`, `servidor.home.arpa`, o una sola etiqueta sin puntos
-    // (`nas`), que solo resuelve dentro de la propia red.
+    // Local network names: `nas.local`, `server.home.arpa`, or a single label without dots
+    // (`nas`), which only resolves inside the network itself.
     if (host.endsWith(".local") || host.endsWith(".home.arpa") || !host.contains('.')) return true
-    // Tailscale y similares reparten nombres bajo `.ts.net`, que solo alcanzan los de tu red.
+    // Tailscale and similar hand out names under `.ts.net`, reachable only from your own network.
     if (host.endsWith(".ts.net")) return true
 
     val octets = host.split('.')
@@ -50,7 +50,7 @@ private fun isLocalHost(host: String): Boolean {
         a == 192 && b == 168 -> true           // 192.168.0.0/16
         a == 172 && b in 16..31 -> true        // 172.16.0.0/12
         a == 169 && b == 254 -> true           // link-local
-        a == 100 && b in 64..127 -> true       // 100.64.0.0/10 — el rango que usa Tailscale
+        a == 100 && b in 64..127 -> true       // 100.64.0.0/10 — the range Tailscale uses
         else -> false
     }
 }

@@ -43,10 +43,9 @@ class DeckSyncManager(
         var synced = 0
 
         return runCatching {
-            // `details = true`: la adopción de gemelos de DATA-20 (stacks) mira `board.stacks`, y sin
-            // detalles el servidor los manda vacíos. Con `false`, «Sync All» y la subida en segundo
-            // plano —que drenan sin snapshot— duplicaban la columna cuyo POST ya había llegado
-            // (medido en el emulador, autopass 2026-10-07).
+            // `details = true`: the twin adoption for stacks looks at `board.stacks`, and without details
+            // the server sends them empty. With `false`, "Sync All" and the background upload —which drain
+            // without a snapshot— duplicated the column whose POST had already arrived (seen on the emulator).
             val currentServerBoards = serverBoards ?: deckApi.getBoards(details = true)
                 .boards
                 .map { it.toDomain() }
@@ -145,19 +144,17 @@ class DeckSyncManager(
 
         boardRepository.getPendingCreateBoards().forEach { board ->
             try {
-                // DATA-18: adoptar un tablero del servidor por «mismo título y color» es
-                // demasiado alegre.
+                // Adopting a server board by "same title and color" is too eager.
                 //
-                // La idea era buena —si la creación llegó al servidor pero se perdió la respuesta,
-                // al reintentar hay que adoptar el gemelo en vez de crear un duplicado—, pero
-                // título+color identifica fatal: crear un segundo «Personal» del mismo color lo
-                // **fusionaba en silencio** con el que ya existía, y lo que el usuario hubiera
-                // metido en el suyo se quedaba colgando de un tablero que no era.
+                // The idea was good —if the creation reached the server but the response was lost, on retry the
+                // twin has to be adopted instead of creating a duplicate—, but title+color identifies very badly:
+                // creating a second "Personal" of the same color **silently merged** it with the one that already
+                // existed, and whatever the user had put in theirs stayed hanging from a board that was not theirs.
                 //
-                // Ahora sólo se adopta si el tablero local está **vacío**: sin stacks pendientes,
-                // no hay nada que perder al apuntar a otro id. Si el usuario creó listas dentro
-                // mientras estaba sin cobertura, se crea un tablero nuevo aunque se llame igual —
-                // un duplicado se ve y se arregla; una fusión silenciosa no se ve.
+                // Now it is only adopted if the local board is **empty**: with no pending stacks, there is nothing
+                // to lose by pointing at another id. If the user created lists inside while offline, a new board
+                // is created even if it has the same name — a duplicate can be seen and fixed; a silent merge
+                // cannot be seen.
                 val localHasContent = stackRepository.getPendingCreateStacks(board.id).isNotEmpty()
                 val existingServerBoard = if (localHasContent) {
                     null
@@ -217,27 +214,23 @@ class DeckSyncManager(
                 val serverBoard = serverBoards.find { it.id == localBoard.id }
 
                 if (serverBoard != null) {
-                    // DATA-21: sólo se descarta la edición local si de verdad hay conflicto.
+                    // The local edit is only discarded if there really is a conflict.
                     //
-                    // Antes bastaba con que el servidor tuviera una fecha posterior para **tirar en
-                    // silencio** lo que el usuario había escrito sin cobertura. Y `lastModified` del
-                    // tablero se mueve por cualquier actividad —alguien añade una tarjeta, por
-                    // ejemplo—, así que se perdía un renombrado por motivos que no tienen nada que
-                    // ver con el renombrado. Sin aviso, sin bandeja de conflictos: el nombre volvía
-                    // al viejo y el usuario no sabía por qué.
+                    // Before, it was enough for the server to have a later date to **silently throw away** what the
+                    // user had written offline. And the board's `lastModified` moves with any activity —someone adds
+                    // a card, for example—, so a rename was lost for reasons that have nothing to do with the rename.
+                    // No warning, no conflict tray: the name went back to the old one and the user did not know why.
                     //
-                    // Ahora se comparan los campos que la edición local toca. Si el servidor los
-                    // tiene igual, no hay conflicto y se sube. Deck no tiene la resolución de
-                    // conflictos que sí tiene Notes; mientras no la haya, en un choque real se
-                    // conserva **lo que el usuario acaba de teclear** —es lo más reciente y lo más
-                    // deliberado— y queda un warning en el log. Perder la escritura del usuario en
-                    // silencio es peor que pisar un renombrado remoto, que además se ve en las dos
-                    // partes y se puede rehacer.
+                    // Now the fields the local edit touches are compared. If the server has them the same, there is no
+                    // conflict and it is uploaded. Deck does not have the conflict resolution that Notes has; until it
+                    // does, in a real clash **what the user just typed** is kept —it is the most recent and the most
+                    // deliberate— and a warning is left in the log. Silently losing the user's write is worse than
+                    // overwriting a remote rename, which is also visible in both places and can be redone.
                     val fieldsDiffer = serverBoard.title != localBoard.title ||
                         serverBoard.color != localBoard.color ||
                         serverBoard.archived != localBoard.archived
                     if (serverBoard.lastModified > localBoard.lastModified && !fieldsDiffer) {
-                        logger.d { "Board ${localBoard.id}: el servidor cambió, pero no en lo que editó el usuario" }
+                        logger.d { "Board ${localBoard.id}: the server changed, but not in what the user edited" }
                         boardRepository.replacePendingBoard(localBoard.id, serverBoard)
                         val index = serverBoards.indexOfFirst { it.id == localBoard.id }
                         if (index >= 0) {
@@ -247,8 +240,8 @@ class DeckSyncManager(
                     } else {
                         if (serverBoard.lastModified > localBoard.lastModified) {
                             logger.w {
-                                "Board ${localBoard.id}: choque real con el servidor; se conserva la " +
-                                    "edición del usuario. Hace falta una bandeja de conflictos como la de Notes."
+                                "Board ${localBoard.id}: real clash with the server; the user's edit is kept. " +
+                                    "A conflict tray like the one in Notes is needed."
                             }
                         }
                         logger.d { "Board ${localBoard.id}: server unchanged, pushing local changes" }
@@ -261,20 +254,19 @@ class DeckSyncManager(
                         boardRepository.markBoardAsSynced(localBoard.id)
                         val index = serverBoards.indexOfFirst { it.id == localBoard.id }
                         if (index >= 0) {
-                            // O5-P0-2: NO metas `localBoard` en el snapshot del servidor.
+                            // DO NOT put `localBoard` into the server snapshot.
                             //
-                            // `localBoard` viene de Room vía BoardEntity.toDomain(), que devuelve
-                            // labels/acl/stacks VACÍOS (DatabaseDeckMappers.kt:53-54) porque esas
-                            // relaciones viven en otras tablas. Este snapshot se pasa después a
-                            // mergeAndSaveBoards, que interpreta "vacío" como "el servidor ya no
-                            // los tiene" y los BORRA: ACL y labels en saveBoardWithDetails, y los
-                            // stacks —con sus cards por cascade— en el barrido de huérfanos.
-                            // Resultado: renombrar un tablero sin cobertura lo dejaba VACÍO al
-                            // reconectar.
+                            // `localBoard` comes from Room via BoardEntity.toDomain(), which returns EMPTY
+                            // labels/acl/stacks (DatabaseDeckMappers.kt:53-54) because those relations live
+                            // in other tables. This snapshot is later passed to mergeAndSaveBoards, which
+                            // interprets "empty" as "the server no longer has them" and DELETES them: ACL and
+                            // labels in saveBoardWithDetails, and the stacks —with their cards by cascade—
+                            // in the orphan sweep. Result: renaming a board offline left it EMPTY on
+                            // reconnect.
                             //
-                            // Solo se transfieren los campos que la edición local cambió, que son
-                            // exactamente los que se acaban de subir con updateBoard() arriba. El
-                            // resto del tablero se conserva tal y como lo describe el servidor.
+                            // Only the fields the local edit changed are transferred, which are exactly the
+                            // ones just uploaded with updateBoard() above. The rest of the board is kept as
+                            // the server describes it.
                             serverBoards[index] = serverBoard.copy(
                                 title = localBoard.title,
                                 color = localBoard.color,
@@ -321,27 +313,28 @@ class DeckSyncManager(
         serverBoards.forEach { board ->
             val pendingCreates = stackRepository.getPendingCreateStacks(board.id)
             if (pendingCreates.isNotEmpty()) {
-                // DATA-20: adoptar el gemelo en vez de crear un duplicado.
+                // Adopt the twin instead of creating a duplicate.
                 //
-                // Si el POST llegó al servidor pero la respuesta se perdió —timeout, cambio de red,
-                // la app muerta— la fila sigue PENDING_CREATE y el siguiente drenaje vuelve a
-                // POSTear: la columna aparece DOS VECES. Deck no tiene clave de idempotencia, así
-                // que la única defensa es mirar antes si el servidor ya tiene uno igual. Es el
-                // mismo patrón que ya usan Notes y Bookmarks.
+                // If the POST reached the server but the response was lost —timeout, network change, app
+                // killed— the row is still PENDING_CREATE and the next drain POSTs again: the column appears
+                // TWICE. Deck has no idempotency key, so the only defense is to look first whether the server
+                // already has an identical one. It is the same pattern Notes and Bookmarks already use.
                 //
-                // El snapshot del servidor ya trae los stacks (`details=true`), así que no hace
-                // falta pedir nada.
+                // The server snapshot already carries the stacks (`details=true`), so there is no need to
+                // ask for anything.
                 val localStackIds = stackRepository.getLocalStackIds(board.id)
                 val adopted = mutableSetOf<Int>()
                 pendingCreates.forEach { stack ->
                     try {
-                        // Sólo cuenta como gemelo el que NO sea ya una fila local: si no, dos
-                        // columnas con el mismo nombre se fusionarían en una.
+                        // Only one that is NOT already a local row counts as a twin: otherwise two
+                        // columns with the same name would be merged into one.
                         val twin = board.stacks.firstOrNull {
                             it.id !in localStackIds && it.id !in adopted && it.title == stack.title
                         }
                         if (twin != null) {
-                            logger.d { "Stack ${stack.id}: el servidor ya tiene '${twin.title}' (${twin.id}), se adopta" }
+                            logger.d {
+                                "Stack ${stack.id}: the server already has '${twin.title}' (${twin.id}), adopting it"
+                            }
                             adopted.add(twin.id)
                         }
                         val created = twin ?: deckApi.createStack(
@@ -392,13 +385,12 @@ class DeckSyncManager(
     private suspend fun syncPendingCards(): Int {
         var synced = 0
 
-        // La que el repositorio está subiendo ahora mismo no es nuestra (ver InFlightCreates).
+        // The one the repository is uploading right now is not ours (see InFlightCreates).
         val pendingCreateCards = cardRepository.getPendingCreateCards()
             .filterNot { InFlightCreates.isInFlight(InFlightCreates.DECK, it.id) }
-        // DATA-20, igual que con los stacks: un POST cuya respuesta se perdió deja la tarjeta
-        // PENDING_CREATE y el siguiente drenaje la duplica. Aquí sí hace falta preguntar al
-        // servidor, porque el listado de tableros no trae las tarjetas — pero sólo se pregunta si
-        // hay algo pendiente, y una vez por tablero.
+        // Same as with stacks: a POST whose response was lost leaves the card PENDING_CREATE and the
+        // next drain duplicates it. Here the server does have to be asked, because the board list does
+        // not carry the cards — but it is only asked if something is pending, and once per board.
         val localCardIds = if (pendingCreateCards.isEmpty()) {
             emptySet()
         } else {
@@ -415,7 +407,7 @@ class DeckSyncManager(
                         deckApi.getStacks(boardId = boardId, ifNoneMatch = null)
                             .stacks.flatMap { it.toDomain().cards }
                     } catch (e: Exception) {
-                        logger.w(e) { "No se pudo leer el tablero $boardId para deduplicar; se crea sin adopción" }
+                        logger.w(e) { "Could not read board $boardId to deduplicate; creating without adoption" }
                         emptyList()
                     }
                 }
@@ -426,7 +418,7 @@ class DeckSyncManager(
                         it.description == card.description
                 }
                 if (twin != null) {
-                    logger.d { "Card ${card.id}: el servidor ya tiene '${twin.title}' (${twin.id}), se adopta" }
+                    logger.d { "Card ${card.id}: the server already has '${twin.title}' (${twin.id}), adopting it" }
                     adoptedCardIds.add(twin.id)
                 }
                 val created = twin ?: deckApi.createCard(
@@ -438,11 +430,11 @@ class DeckSyncManager(
                     order = card.order,
                     duedate = card.duedate
                 ).toDomain()
-                // QA17-07b-09: el POST de Deck sólo lleva título, tipo, descripción, orden y fecha de
-                // vencimiento. Lo demás que se hizo sin red sobre la tarjeta —marcarla hecha,
-                // archivarla, color, fecha de inicio— se perdía al subirla (medido). Se queda en la
-                // fila y en cola, y la rama UPDATE de aquí abajo lo manda en este mismo drenaje.
-                val pendientes = buildSet {
+                // The Deck POST only carries title, type, description, order and due date. The rest of what was
+                // done offline on the card —marking it done, archiving it, color, start date— was lost on upload
+                // (measured). It stays in the row and in the queue, and the UPDATE branch below sends it in this
+                // same drain.
+                val pendingFieldSet = buildSet {
                     if (card.done != null && card.done != created.done) add("done")
                     if (card.archived && !created.archived) add("archived")
                     if (card.color != null && card.color != created.color) add("color")
@@ -450,14 +442,14 @@ class DeckSyncManager(
                 }
                 cardRepository.replacePendingCard(
                     card.id,
-                    if (pendientes.isEmpty()) created else created.copy(
+                    if (pendingFieldSet.isEmpty()) created else created.copy(
                         done = card.done ?: created.done,
                         archived = card.archived || created.archived,
                         color = card.color ?: created.color,
                         startdate = card.startdate ?: created.startdate
                     )
                 )
-                if (pendientes.isNotEmpty()) cardRepository.encolarCampos(created.id, pendientes)
+                if (pendingFieldSet.isNotEmpty()) cardRepository.enqueueFields(created.id, pendingFieldSet)
                 synced++
             } catch (e: HttpException) {
                 // For CREATE operations, only delete if 404 (stack definitely doesn't exist)
@@ -476,56 +468,56 @@ class DeckSyncManager(
         cardRepository.getPendingUpdateCards().forEach { card ->
             try {
                 val boardId = cardRepository.getBoardIdForStack(card.stackId)
-                // QA17-07-01: el PUT reemplaza la tarjeta entera, así que subir la fila local entera
-                // borraba lo que se hubiera cambiado desde la web mientras no había red (medido: se
-                // editó el título sin red y al drenar se perdió la descripción que había puesto otro).
-                // Se reenvía la copia del servidor y sólo se pisa lo que el usuario tocó aquí. Sin esa
-                // información —filas de una versión anterior— se sube la local, como antes.
-                val tocados = cardRepository.getPendingUpdateFields(card.id)
-                val servidor = if (tocados.isEmpty()) null else runCatching {
+                // The PUT replaces the whole card, so uploading the whole local row erased what had been changed
+                // from the web while there was no network (measured: the title was edited offline and on drain
+                // the description someone else had set was lost). The server copy is resent and only what the
+                // user touched here is overwritten. Without that information —rows from an earlier version— the
+                // local one is uploaded, as before.
+                val touchedFields = cardRepository.getPendingUpdateFields(card.id)
+                val serverCard = if (touchedFields.isEmpty()) null else runCatching {
                     deckApi.getCard(boardId, card.stackId, card.id).toDomain()
                 }.getOrNull()
-                fun <T> suyoOMio(campo: String, mio: T, suyo: T): T =
-                    if (servidor == null || campo in tocados) mio else suyo
+                fun <T> theirsOrMine(fieldName: String, mine: T, theirs: T): T =
+                    if (serverCard == null || fieldName in touchedFields) mine else theirs
                 deckApi.updateCard(
                     boardId = boardId,
                     stackId = card.stackId,
                     cardId = card.id,
-                    title = suyoOMio("title", card.title, servidor?.title ?: card.title),
-                    description = suyoOMio("description", card.description, servidor?.description ?: card.description),
+                    title = theirsOrMine("title", card.title, serverCard?.title ?: card.title),
+                    description = theirsOrMine(
+                        "description", card.description, serverCard?.description ?: card.description
+                    ),
                     type = card.type,
                     owner = card.owner,
-                    order = suyoOMio("order", card.order, servidor?.order ?: card.order),
-                    duedate = suyoOMio("duedate", card.duedate, servidor?.duedate),
-                    archived = suyoOMio("archived", card.archived, servidor?.archived ?: card.archived),
-                    done = suyoOMio("done", card.done, servidor?.done),
-                    // DATA-4 / CARD-PUT-001: el PUT de Deck reemplaza la tarjeta entera. Sin estos
-                    // dos campos, drenar una edición offline SUBÍA la tarjeta sin color y sin
-                    // fecha de inicio, borrándoselos en el servidor a algo que el usuario no había
-                    // tocado. Se envían desde la fila local, que es el estado que se está subiendo.
-                    color = suyoOMio("color", card.color, servidor?.color),
-                    startdate = suyoOMio("startdate", card.startdate, servidor?.startdate)
+                    order = theirsOrMine("order", card.order, serverCard?.order ?: card.order),
+                    duedate = theirsOrMine("duedate", card.duedate, serverCard?.duedate),
+                    archived = theirsOrMine("archived", card.archived, serverCard?.archived ?: card.archived),
+                    done = theirsOrMine("done", card.done, serverCard?.done),
+                    // Deck's PUT replaces the whole card. Without these two fields, draining an offline edit
+                    // UPLOADED the card with no color and no start date, erasing them on the server for something
+                    // the user had not touched. They are sent from the local row, which is the state being uploaded.
+                    color = theirsOrMine("color", card.color, serverCard?.color),
+                    startdate = theirsOrMine("startdate", card.startdate, serverCard?.startdate)
                 )
                 cardRepository.markCardAsSynced(card.id)
                 synced++
             } catch (e: HttpException) {
-                // DATA-5: SOLO el 404 borra. Antes el 403 también, "porque el API de Deck
-                // devuelve 403 para tarjetas que no existen" — pero un 403 es igual de probable
-                // que sea una pérdida de permiso de escritura en un tablero compartido, y
-                // entonces esto BORRA del móvil la tarjeta con el texto que el usuario acababa de
-                // escribir, después de que la app le dijera "guardado".
+                // ONLY a 404 deletes. Before, a 403 did too, "because the Deck API returns 403 for cards that do
+                // not exist" — but a 403 is just as likely to be a loss of write permission on a shared board,
+                // and then this DELETES from the phone the card with the text the user had just written, after
+                // the app told them "saved".
                 //
-                // La rama de CREATE de este mismo fichero ya lo hace bien y lo dice literalmente:
+                // The CREATE branch in this same file already does it right and says so literally:
                 // "Keep the card for 403 (might be temporary permission issue) so user can retry".
-                // No hay motivo para que UPDATE sea más destructivo que CREATE.
+                // There is no reason for UPDATE to be more destructive than CREATE.
                 //
-                // Ante la duda, se conserva: una tarjeta que ya no existe en el servidor acabará
-                // limpiándose en el siguiente refresco, mientras que el texto perdido no vuelve.
+                // When in doubt, keep it: a card that no longer exists on the server will be cleaned up on the
+                // next refresh, while lost text does not come back.
                 if (e.statusCode == 404) {
                     logger.d { "Card ${card.id} no longer exists on server (404), removing locally" }
                     cardRepository.deletePendingCard(card.id)
                 } else {
-                    logger.e("Failed to update card ${card.id} (${e.statusCode}); se conserva pendiente", e)
+                    logger.e("Failed to update card ${card.id} (${e.statusCode}); keeping it pending", e)
                 }
             } catch (e: Exception) {
                 logger.e("Failed to update card ${card.id}", e)
@@ -655,9 +647,9 @@ class DeckSyncManager(
                     return@forEach
                 }
 
-                // El usuario ya está asignado en el servidor (hay fila SYNCED para la misma card y
-                // usuario): mandarlo sólo gana un 400 «already assigned», en cada Sync, para siempre.
-                // Lo que se quería ya está hecho: se tira la copia de la cola y nada más.
+                // The user is already assigned on the server (there is a SYNCED row for the same card and
+                // user): sending it only earns a 400 "already assigned", on every Sync, forever. What was
+                // wanted is already done: the queue copy is thrown away and nothing else.
                 if (cardRepository.isUserAssignedOnServer(assignedUser.cardId, assignedUser.participant.uid)) {
                     cardRepository.discardPendingAssign(assignedUser.cardId, assignedUser.participant.uid)
                     synced++
@@ -714,64 +706,64 @@ class DeckSyncManager(
     }
 
     /**
-     * Etiquetas puestas o quitadas sin red (QA-A13-05). Mismo patrón que las asignaciones de
-     * usuario: lo que el servidor rechaza no se reintenta eternamente, se deja la fila como estaba.
+     * Labels added or removed offline. Same pattern as user assignments: what the server rejects is
+     * not retried forever, the row is left as it was.
      */
     private suspend fun syncPendingCardLabels(): Int {
         var synced = 0
 
-        cardRepository.getPendingLabelAssignments().forEach { pendiente ->
+        cardRepository.getPendingLabelAssignments().forEach { pendingLabel ->
             try {
-                if (pendiente.cardId < 0) {
-                    // La tarjeta todavía no existe en el servidor: primero tiene que subir ella.
-                    logger.w { "Skipping label sync for card ${pendiente.cardId} (card not synced yet)" }
+                if (pendingLabel.cardId < 0) {
+                    // The card does not exist on the server yet: it has to upload first.
+                    logger.w { "Skipping label sync for card ${pendingLabel.cardId} (card not synced yet)" }
                     return@forEach
                 }
-                val stackId = stackRepository.getStackIdForCard(pendiente.cardId)
+                val stackId = stackRepository.getStackIdForCard(pendingLabel.cardId)
                 deckApi.assignLabel(
                     boardId = cardRepository.getBoardIdForStack(stackId),
                     stackId = stackId,
-                    cardId = pendiente.cardId,
-                    labelId = pendiente.labelId
+                    cardId = pendingLabel.cardId,
+                    labelId = pendingLabel.labelId
                 )
-                cardRepository.markCardLabelAsSynced(pendiente.cardId, pendiente.labelId)
+                cardRepository.markCardLabelAsSynced(pendingLabel.cardId, pendingLabel.labelId)
                 synced++
             } catch (e: Exception) {
                 if (e.isAuthorizationFailure()) {
-                    // Tablero compartido sin permiso: la etiqueta nunca va a entrar. Se retira de
-                    // la cola y de la tarjeta, en vez de reintentarla en cada sync.
-                    logger.w(e) { "Server rejected label ${pendiente.labelId}; dropping it" }
-                    cardRepository.deletePendingCardLabel(pendiente.cardId, pendiente.labelId)
+                    // Shared board without permission: the label will never go in. It is removed from the queue and
+                    // from the card, instead of retrying it on every sync.
+                    logger.w(e) { "Server rejected label ${pendingLabel.labelId}; dropping it" }
+                    cardRepository.deletePendingCardLabel(pendingLabel.cardId, pendingLabel.labelId)
                 } else {
-                    logger.e("Failed to sync label ${pendiente.labelId} for card ${pendiente.cardId}", e)
+                    logger.e("Failed to sync label ${pendingLabel.labelId} for card ${pendingLabel.cardId}", e)
                 }
             }
         }
 
-        cardRepository.getPendingLabelRemovals().forEach { pendiente ->
+        cardRepository.getPendingLabelRemovals().forEach { pendingLabel ->
             try {
-                if (pendiente.cardId < 0) {
-                    cardRepository.deletePendingCardLabel(pendiente.cardId, pendiente.labelId)
+                if (pendingLabel.cardId < 0) {
+                    cardRepository.deletePendingCardLabel(pendingLabel.cardId, pendingLabel.labelId)
                     synced++
                     return@forEach
                 }
-                val stackId = stackRepository.getStackIdForCard(pendiente.cardId)
+                val stackId = stackRepository.getStackIdForCard(pendingLabel.cardId)
                 deckApi.removeLabel(
                     boardId = cardRepository.getBoardIdForStack(stackId),
                     stackId = stackId,
-                    cardId = pendiente.cardId,
-                    labelId = pendiente.labelId
+                    cardId = pendingLabel.cardId,
+                    labelId = pendingLabel.labelId
                 )
-                cardRepository.deletePendingCardLabel(pendiente.cardId, pendiente.labelId)
+                cardRepository.deletePendingCardLabel(pendingLabel.cardId, pendingLabel.labelId)
                 synced++
             } catch (e: Exception) {
                 if (e.isAuthorizationFailure()) {
-                    // No se puede quitar: la etiqueta sigue en el servidor, así que la fila vuelve
-                    // a SYNCED y la tarjeta la enseña otra vez, que es la verdad.
-                    logger.w(e) { "Server rejected removing label ${pendiente.labelId}; keeping it" }
-                    cardRepository.markCardLabelAsSynced(pendiente.cardId, pendiente.labelId)
+                    // It cannot be removed: the label is still on the server, so the row goes back to SYNCED and
+                    // the card shows it again, which is the truth.
+                    logger.w(e) { "Server rejected removing label ${pendingLabel.labelId}; keeping it" }
+                    cardRepository.markCardLabelAsSynced(pendingLabel.cardId, pendingLabel.labelId)
                 } else {
-                    logger.e("Failed to sync label removal ${pendiente.labelId} for card ${pendiente.cardId}", e)
+                    logger.e("Failed to sync label removal ${pendingLabel.labelId} for card ${pendingLabel.cardId}", e)
                 }
             }
         }
@@ -1184,31 +1176,31 @@ class DeckSyncManager(
             )
         }
 
-        assignLabels.forEach { pendiente ->
+        assignLabels.forEach { pendingLabel ->
             operations.add(
                 PendingSyncOperation(
                     id = cardLabelOperationId(
-                        PendingSyncOperationType.LABEL_ASSIGN, pendiente.cardId, pendiente.labelId
+                        PendingSyncOperationType.LABEL_ASSIGN, pendingLabel.cardId, pendingLabel.labelId
                     ),
                     type = PendingSyncOperationType.LABEL_ASSIGN,
-                    title = "Add label: ${pendiente.labelTitle}",
-                    description = pendiente.cardTitle,
-                    entityId = pendiente.cardId,
+                    title = "Add label: ${pendingLabel.labelTitle}",
+                    description = pendingLabel.cardTitle,
+                    entityId = pendingLabel.cardId,
                     timestamp = 0L
                 )
             )
         }
 
-        unassignLabels.forEach { pendiente ->
+        unassignLabels.forEach { pendingLabel ->
             operations.add(
                 PendingSyncOperation(
                     id = cardLabelOperationId(
-                        PendingSyncOperationType.LABEL_UNASSIGN, pendiente.cardId, pendiente.labelId
+                        PendingSyncOperationType.LABEL_UNASSIGN, pendingLabel.cardId, pendingLabel.labelId
                     ),
                     type = PendingSyncOperationType.LABEL_UNASSIGN,
-                    title = "Remove label: ${pendiente.labelTitle}",
-                    description = pendiente.cardTitle,
-                    entityId = pendiente.cardId,
+                    title = "Remove label: ${pendingLabel.labelTitle}",
+                    description = pendingLabel.cardTitle,
+                    entityId = pendingLabel.cardId,
                     timestamp = 0L
                 )
             )

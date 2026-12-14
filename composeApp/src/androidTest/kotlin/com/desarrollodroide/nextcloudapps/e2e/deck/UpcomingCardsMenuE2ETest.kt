@@ -10,26 +10,26 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * `ABS-05` / `ABS-05c` — el menú ⋮ de las tarjetas de *Upcoming cards*.
+ * The ⋮ menu of the cards in *Upcoming cards*.
  *
- * ## De dónde sale
+ * ## Background
  *
- * La app pintaba ahí un ⋮ con `onClick = { /* TODO: Card options */ }`: se veía, se pulsaba y no
- * pasaba nada. No lo cazó ningún test porque los catálogos se derivan del ViewModel, y un botón
- * cuyo handler es un `TODO` no tiene método que enumerar.
+ * The app used to draw a ⋮ there whose `onClick` was an empty TODO placeholder: it was visible,
+ * it could be tapped and nothing happened. No test caught it because the catalogs are derived from
+ * the ViewModel, and a button whose handler is a `TODO` has no method to enumerate.
  *
- * Qué debía hacer lo dijo **la web**, no yo: en `/index.php/apps/deck/upcoming` cada tarjeta tiene
- * menú con 8 acciones activas. Es la regla del proyecto: ante la duda sobre qué debe hacer la app,
- * manda la web de Nextcloud.
+ * What it should do was decided by **the web UI**: at `/index.php/apps/deck/upcoming` every card
+ * has a menu with 8 active actions. When in doubt about what the app should do, the Nextcloud web
+ * UI wins.
  *
- * ## Qué comprueba
+ * ## What it checks
  *
- * Que el ⋮ **abre** y que trae las entradas que trae la web. Ojo con el oráculo: comprobar sólo
- * «el menú aparece» dejaría pasar exactamente el bug original si alguien volviera a dejar una
- * entrada sin cablear, así que se exige la lista completa.
+ * That the ⋮ **opens** and offers the entries the web offers. Mind the oracle: checking only that
+ * «the menu appears» would let the original bug through if someone left an entry unwired again,
+ * so the full list is required.
  *
- * *Change card color* no se pide: no existe en la app en ningún sitio, ni en tableros. Es
- * `DECK-COLOR-01`, y va aparte.
+ * *Change card color* is not required: it does not exist anywhere in the app, not even on boards.
+ * That is a separate matter.
  */
 @RunWith(AndroidJUnit4::class)
 @LargeTest
@@ -43,7 +43,7 @@ class UpcomingCardsMenuE2ETest : BaseE2ETest() {
         const val UPCOMING_ENTRY = "deck_upcoming_entry"
         const val CARD_MENU = "deck_card_menu"
 
-        /** Las entradas que la web ofrece y la app debe cablear. */
+        /** The entries the web offers and the app must wire up. */
         val EXPECTED_ITEMS = listOf(
             "deck_card_menu_card_details",
             "deck_card_menu_edit_title",
@@ -57,20 +57,20 @@ class UpcomingCardsMenuE2ETest : BaseE2ETest() {
 
     private fun openUpcoming() {
         assertNotNull(
-            "No se ve la baldosa de Deck en Home ($HOME_TILE_DECK). Si tampoco aparece ningún " +
-                "otro identificador, sospechar de testTagsAsResourceId en MainActivity.",
+            "The Deck tile is not visible in Home ($HOME_TILE_DECK). If no other identifier shows " +
+                "up either, suspect testTagsAsResourceId in MainActivity.",
             device.wait(Until.findObject(By.res(HOME_TILE_DECK)), TIMEOUT)
         )
         device.findObject(By.res(HOME_TILE_DECK))?.click()
 
         assertNotNull(
-            "No se ve la entrada de 'Upcoming cards' en la lista de tableros",
+            "The 'Upcoming cards' entry is not visible in the board list",
             device.wait(Until.findObject(By.res(UPCOMING_ENTRY)), LIST_TIMEOUT)
         )
         device.findObject(By.res(UPCOMING_ENTRY))?.click()
     }
 
-    /** Espera a que aparezca al menos un ⋮, o sea a que la lista traiga tarjetas. */
+    /** Waits for at least one ⋮ to show up, i.e. for the list to bring cards. */
     private fun waitForCards(): Boolean {
         val deadline = System.currentTimeMillis() + LIST_TIMEOUT
         while (System.currentTimeMillis() < deadline) {
@@ -81,33 +81,33 @@ class UpcomingCardsMenuE2ETest : BaseE2ETest() {
     }
 
     @Test
-    fun upcoming_elMenuDeTarjetaSeAbreYTraeLasAccionesDeLaWeb() {
+    fun upcoming_cardMenuOpensAndHasTheWebActions() {
         launchAppAuthenticated()
         openUpcoming()
 
-        val hayTarjetas = waitForCards()
-        // La captura va ANTES de la aserción: si no hay tarjetas, lo que interesa es ver qué
-        // había en pantalla, y un assert que salta primero se la lleva por delante.
+        val hasCards = waitForCards()
+        // The screenshot goes BEFORE the assertion: if there are no cards, what matters is seeing
+        // what was on screen, and an assert that fires first would lose it.
         takeScreenshot("upcoming_lista")
         assertTrue(
-            "Upcoming cards no pintó ninguna tarjeta con menú. La cuenta de pruebas tiene " +
-                "tarjetas con fecha (vistas en la web), así que esto es un fallo de carga.",
-            hayTarjetas
+            "Upcoming cards drew no card with a menu. The test account has cards with a date " +
+                "(seen on the web), so this is a loading failure.",
+            hasCards
         )
 
-        // Se vuelve a buscar justo antes de pulsar: la lista se recompone al terminar de cargar y
-        // la referencia anterior queda obsoleta (StaleObjectException).
+        // Look it up again right before tapping: the list recomposes when loading finishes and the
+        // earlier reference goes stale (StaleObjectException).
         device.findObjects(By.res(CARD_MENU)).first()
         device.findObject(By.res(CARD_MENU))?.click()
 
-        val faltan = EXPECTED_ITEMS.filter {
+        val missing = EXPECTED_ITEMS.filter {
             device.wait(Until.findObject(By.res(it)), 2_000) == null
         }
         takeScreenshot("upcoming_menu")
 
         assertTrue(
-            "El menú ⋮ de Upcoming cards no trae estas entradas, que la web sí tiene: $faltan",
-            faltan.isEmpty()
+            "The ⋮ menu of Upcoming cards lacks these entries, which the web has: $missing",
+            missing.isEmpty()
         )
     }
 }

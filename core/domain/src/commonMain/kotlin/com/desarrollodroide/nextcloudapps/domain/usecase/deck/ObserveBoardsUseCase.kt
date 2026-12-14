@@ -50,11 +50,11 @@ class ObserveBoardsUseCase(
     }
 
     /**
-     * COMMON-13: devuelve `Result`, porque «no hay listas» y «no he podido leerlas» no son lo mismo.
+     * Returns `Result`, because "there are no lists" and "I could not read them" are not the same.
      *
-     * Antes esto se tragaba el fallo y devolvía `emptyList()`. El selector de destino de mover/copiar
-     * una tarjeta enseñaba entonces «No lists available»: el usuario concluía que ese tablero está
-     * vacío —cuando lo que ha pasado es que la petición falló— y elegía otro sitio.
+     * This used to swallow the failure and return `emptyList()`. The destination picker for
+     * moving/copying a card then showed "No lists available": the user concluded that board is
+     * empty, when in fact the request had failed, and picked another place.
      */
     suspend fun getStacksForBoard(boardId: Int): Result<List<Stack>> {
         val account = authRepository.getCurrentSession()

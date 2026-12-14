@@ -6,15 +6,15 @@ import androidx.core.content.edit
 import java.time.LocalDate
 
 /**
- * Lo que hace falta recordar para decidir si se pide la valoración. Los días son *epoch days*
- * (`LocalDate.toEpochDay()`), así que «otro día» es otro día de calendario y no 24 horas.
+ * What has to be remembered to decide whether to ask for a review. Days are *epoch days*
+ * (`LocalDate.toEpochDay()`), so "another day" means another calendar day, not 24 hours.
  */
 internal data class ReviewState(
     val firstUseEpochDay: Long = NEVER,
     val lastUseEpochDay: Long = NEVER,
-    /** En cuántos días distintos se ha abierto la app. */
+    /** On how many different days the app has been opened. */
     val usageDays: Int = 0,
-    /** La versión en la que ya se pidió. Una vez por versión como mucho. */
+    /** The version for which the review was already requested. At most once per version. */
     val lastAskedVersion: String? = null
 ) {
     companion object {
@@ -23,20 +23,21 @@ internal data class ReviewState(
 }
 
 /**
- * **Cuándo** pedir la valoración de Play. Pura, para poder probarla sin dispositivo.
+ * **When** to ask for the Play review. Pure, so it can be tested without a device.
  *
- * La regla: quien lleva al menos [MIN_DAYS_SINCE_FIRST_USE] días con la app y la ha abierto en
- * [MIN_USAGE_DAYS] días distintos ya sabe si le sirve; a quien la acaba de instalar no se le
- * pregunta. Y nunca dos veces en la misma versión. Google además limita por su cuenta cuántas veces
- * sale el diálogo, y no dice si salió: por eso se apunta la versión al lanzarlo, no al verlo.
+ * The rule: someone who has had the app for at least [MIN_DAYS_SINCE_FIRST_USE] days and opened it
+ * on [MIN_USAGE_DAYS] different days already knows whether it is useful to them; someone who has
+ * just installed it is not asked. And never twice in the same version. Google also limits on its
+ * own how many times the dialog is shown, and does not say whether it was shown: that is why the
+ * version is recorded when launching it, not when seeing it.
  */
 internal object ReviewPolicy {
     const val MIN_DAYS_SINCE_FIRST_USE = 7
     const val MIN_USAGE_DAYS = 5
 
     /**
-     * Apunta un uso hoy. Sólo cuenta un día nuevo si es **posterior** al último: con el reloj
-     * hacia atrás (cambio de hora a mano, viaje) no se inflan los días.
+     * Records a use today. A new day only counts if it is **later** than the last one: with the
+     * clock set backwards (manual time change, travel) the days are not inflated.
      */
     fun recordUse(state: ReviewState, todayEpochDay: Long): ReviewState = when {
         state.firstUseEpochDay == ReviewState.NEVER -> state.copy(
@@ -59,26 +60,26 @@ internal object ReviewPolicy {
 }
 
 /**
- * La parte con Android: guarda [ReviewState] en unas `SharedPreferences` propias y lanza el
- * diálogo de la tienda ([StoreReview]). No manda nada al desarrollador: el diálogo es de Google y
- * la valoración va a la ficha de Play.
+ * The Android part: stores [ReviewState] in its own `SharedPreferences` and launches the store
+ * dialog ([StoreReview]). It sends nothing to the developer: the dialog belongs to Google and the
+ * rating goes to the Play listing.
  *
- * Fuera de una instalación desde Play (debug, sideload) el diálogo simplemente no sale, y en la
- * variante `fdroid` [StoreReview] no hace nada.
+ * Outside a Play install (debug, sideload) the dialog simply does not show, and in the `fdroid`
+ * flavor [StoreReview] does nothing.
  */
 class InAppReviewPrompter(context: Context) {
 
     private val appContext = context.applicationContext
     private val prefs = appContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
-    /** Llamarlo cada vez que la app pasa a primer plano. */
+    /** Call it every time the app comes to the foreground. */
     fun recordUse(today: Long = LocalDate.now().toEpochDay()) {
         save(ReviewPolicy.recordUse(load(), today))
     }
 
     /**
-     * Si toca, lanza el diálogo. Llamarlo en un momento tranquilo (al volver a Home), nunca a
-     * mitad de una edición ni justo después de un error.
+     * Launches the dialog if it is due. Call it at a calm moment (when coming back to Home), never
+     * in the middle of an edit or right after an error.
      */
     suspend fun maybeAsk(activity: Activity, today: Long = LocalDate.now().toEpochDay()) {
         val version = versionName() ?: return

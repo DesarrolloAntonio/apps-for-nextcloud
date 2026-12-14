@@ -20,16 +20,14 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.vector.ImageVector
 
 /**
- * El botón de sincronizar, con la rueda **girando** mientras sincroniza.
+ * The sync button, with the wheel **spinning** while it syncs.
  *
- * AND-759: «el botón de sincronizar… no parece que se anime al pulsar». No lo parecía porque no
- * se animaba: `isSyncing` existía en el estado y hasta como parámetro de
- * `NewsArticlesPaneContent`, pero no llegaba a ningún sitio que lo pintara. Pulsabas y, mientras
- * la petición iba y volvía, la pantalla se quedaba exactamente igual.
+ * Without the animation the button looks like it does nothing when tapped: the user taps and,
+ * while the request goes and comes back, the screen stays exactly the same.
  *
- * Además se deshabilita mientras dura: sin eso, tocar dos veces lanzaba dos sincronizaciones.
+ * It is also disabled while syncing: without that, tapping twice would launch two syncs.
  *
- * @param count si es > 0 se pinta la burbuja con el número de cambios pendientes.
+ * @param count if greater than 0, a badge with the number of pending changes is drawn.
  */
 @Composable
 fun SyncIconButton(
@@ -64,8 +62,8 @@ fun SyncIconButton(
             Icon(
                 imageVector = icon,
                 contentDescription = contentDescription,
-                // Sentido antihorario: el icono de Material ya "apunta" en ese sentido y girando
-                // al revés parece que va marcha atrás.
+                // Counterclockwise: the Material icon already "points" that way and spinning the
+                // other way looks like it is running backwards.
                 modifier = Modifier.rotate(if (isSyncing) -angle else 0f)
             )
         }

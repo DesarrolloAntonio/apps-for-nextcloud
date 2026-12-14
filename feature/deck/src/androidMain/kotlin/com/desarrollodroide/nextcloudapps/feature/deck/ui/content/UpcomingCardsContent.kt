@@ -70,17 +70,17 @@ fun UpcomingCardsContent(
     onToggleSection: (DateUtils.UpcomingCategory) -> Unit,
     topPadding: androidx.compose.ui.unit.Dp = 0.dp,
     /**
-     * `ABS-05c` — menú ⋮ de cada tarjeta. `null` = sin menú, y entonces no se pinta el botón.
+     * Overflow menu of each card. `null` = no menu, and then the button is not drawn.
      *
-     * La web tiene aquí las mismas acciones que en un tablero (comprobado en
-     * `/index.php/apps/deck/upcoming`), así que esto debería venir siempre relleno; se deja
-     * anulable para no romper las previews.
+     * The web has the same actions here as on a board (checked at
+     * `/index.php/apps/deck/upcoming`), so this should always be filled in; it is nullable so as not
+     * to break the previews.
      */
     cardMenuActions: CardMenuActions? = null,
     /**
-     * QA-A5-04: sin esto el ⋮ de *Upcoming* ofrecía siempre «Assign to me», también en las
-     * tarjetas que YA tienes asignadas —volver a asignarte devuelve 400— y nunca «Unassign
-     * myself», así que desde aquí no había forma de quitarse una tarjeta de encima.
+     * Without this the overflow menu of *Upcoming* always offered "Assign to me", also on cards
+     * already assigned to you (assigning again returns 400), and never "Unassign myself", so there
+     * was no way to take a card off yourself from here.
      */
     currentUserId: String? = null
 ) {
@@ -114,8 +114,8 @@ fun UpcomingCardsContent(
                 ),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                // Resumen, del lienzo: cuántas hay y cuántas van tarde. Es lo primero que se
-                // pregunta uno al abrir la pantalla, y antes había que contar las secciones.
+                // Summary, from the canvas design: how many there are and how many are late. It is the first
+                // thing one asks on opening the screen, and the sections used to have to be counted.
                 item {
                     Row(
                         modifier = Modifier.padding(start = 6.dp, bottom = 4.dp),
@@ -287,9 +287,9 @@ private fun CollapsibleSection(
         label = "rotation"
     )
 
-    // Sin `Card` envolviendo la sección: el lienzo usa una cabecera ligera con una regla que
-    // llega hasta el borde, y así las tarjetas de dentro no quedan metidas en una caja dentro
-    // de otra caja. El plegado se queda — es funcionalidad, y además el estado se recuerda.
+    // No `Card` wrapping the section: the canvas design uses a light header with a rule that
+    // reaches the edge, so the cards inside are not boxed in a box within another box. Collapsing
+    // stays: it is functionality, and the state is remembered.
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier

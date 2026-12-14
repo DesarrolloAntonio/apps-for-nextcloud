@@ -1,23 +1,23 @@
 import SwiftUI
 
-/// IOS-4: canal de resultado de las escrituras, que en iOS no existía.
+/// Result channel for writes, which did not exist on iOS.
 ///
-/// Los ViewModels compartidos usan `snackbarMessage` como **único** canal para decir cómo fue una
-/// escritura —Notes y Bookmarks juntan más de 35 llamadas a `showSnackbar(...)`—, los wrappers lo
-/// exponían y ninguna vista SwiftUI lo leía. El único alert de iOS escucha `uiState.error`, que
-/// solo se rellena cuando falla una CARGA. Resultado: mover ocho carpetas y que el servidor
-/// devuelva 403 no cambiaba nada en pantalla, así que cualquier fallo se percibía como «la app se
-/// ha colgado». Android lo arregló en AND-4; esto es el gemelo.
+/// The shared ViewModels use `snackbarMessage` as the **only** channel to say how a write went
+/// (Notes and Bookmarks together make more than 35 calls to `showSnackbar(...)`). The wrappers
+/// exposed it and no SwiftUI view read it. The only iOS alert listens to `uiState.error`, which
+/// is filled only when a LOAD fails. Result: moving eight folders and getting a 403 from the
+/// server changed nothing on screen, so any failure felt like "the app hung". Android has the
+/// same fix; this is its twin.
 ///
-/// Se pinta abajo, sobre el contenido, y se va solo a los 4 s (o al tocarlo). Al desaparecer avisa
-/// al ViewModel con `onShown` para que limpie el estado; si no, el mismo mensaje reaparecería en
-/// la siguiente recomposición.
+/// It is drawn at the bottom, over the content, and goes away by itself after 4 s (or when
+/// tapped). When it disappears it tells the ViewModel through `onShown` so it clears the state;
+/// otherwise the same message would reappear on the next recomposition.
 struct AppSnackbar: ViewModifier {
     let message: String?
     let onShown: () -> Void
 
     @State private var visible: String?
-    /// Se cancela y se reprograma si llega otro mensaje antes de que expire el anterior.
+    /// It is cancelled and rescheduled if another message arrives before the previous one expires.
     @State private var dismissTask: Task<Void, Never>?
 
     func body(content: Content) -> some View {
@@ -39,8 +39,8 @@ struct AppSnackbar: ViewModifier {
                         .padding(.bottom, 16)
                         .transition(.move(edge: .bottom).combined(with: .opacity))
                         .onTapGesture { dismiss() }
-                        // Sin esto, VoiceOver no anuncia nada: el usuario ciego se queda
-                        // exactamente igual que antes del arreglo.
+                        // Without this, VoiceOver announces nothing: a blind user would get no
+                        // feedback at all.
                         .accessibilityAddTraits(.isStaticText)
                         .accessibilityLabel(text)
                 }
@@ -67,8 +67,8 @@ struct AppSnackbar: ViewModifier {
 }
 
 extension View {
-    /// Pinta `message` como snackbar y llama a `onShown` cuando se va, para que el ViewModel
-    /// limpie su estado. Colócalo en la raíz de la pantalla, no por fila.
+    /// Draws `message` as a snackbar and calls `onShown` when it goes away, so the ViewModel
+    /// clears its state. Place it at the screen root, not per row.
     func appSnackbar(message: String?, onShown: @escaping () -> Void) -> some View {
         modifier(AppSnackbar(message: message, onShown: onShown))
     }

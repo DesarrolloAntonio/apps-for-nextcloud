@@ -28,7 +28,7 @@ struct FaviconAsyncImage: View {
     /// SF Symbol name for placeholder icon
     var placeholderIcon: String = "globe"
 
-    /// Color for the placeholder icon. IOS-63: `nil` = el acento del tema.
+    /// Color for the placeholder icon. `nil` = the theme's accent.
     var accentColor: Color? = nil
 
     @Environment(\.appAccent) private var accent

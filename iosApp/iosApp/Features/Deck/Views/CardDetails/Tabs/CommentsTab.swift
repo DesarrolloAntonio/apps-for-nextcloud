@@ -4,7 +4,7 @@ import ComposeApp
 struct CommentsTab: View {
     let comments: [Comment]
     let isLoading: Bool
-    /// F31: vacía porque no se pudo cargar, no porque no haya.
+    /// Empty because loading failed, not because there are none.
     var loadFailed: Bool = false
     @Binding var newCommentText: String
     let onAddComment: () -> Void
@@ -84,12 +84,11 @@ struct CommentRow: View {
         .padding(.vertical, 4)
     }
 
-    /// La marca del comentario, en la zona del dispositivo.
+    /// The comment timestamp, in the device's time zone.
     ///
-    /// Antes se quedaba con los 10 primeros caracteres de la cadena, así que además de perder la
-    /// hora **erraba el día** en los comentarios de madrugada: el servidor manda UTC, y uno escrito
-    /// a las 00:30 en Madrid llega como las 22:30 del día anterior. Android tenía el mismo fallo con
-    /// la hora (2026-09-03).
+    /// Taking the first 10 characters of the string would lose the time and also **get the day wrong**
+    /// for early-morning comments: the server sends UTC, and one written at 00:30 in Madrid arrives as
+    /// 22:30 of the previous day.
     private func formatDate(_ dateString: String) -> String {
         DateUtils.formatDateTime(dateString)
     }

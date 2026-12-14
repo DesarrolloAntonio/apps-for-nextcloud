@@ -199,10 +199,10 @@ open class BaseFakeBoardRepository : BoardRepository {
         syncedBoardIds.add(boardId)
     }
 
-    /** QA-A5-01: ids a los que se les deshizo el borrado. */
-    val borradosDeshechos = mutableListOf<Int>()
+    /** Ids whose delete was undone. */
+    val undoneBoardDeletes = mutableListOf<Int>()
     override suspend fun undoPendingBoardDelete(boardId: Int) {
-        borradosDeshechos += boardId
+        undoneBoardDeletes += boardId
     }
     
     override suspend fun deletePendingBoard(boardId: Int) {
@@ -283,7 +283,7 @@ open class BaseFakeBoardRepository : BoardRepository {
 
 open class BaseFakeStackRepository : StackRepository {
 
-    /** COMMON-8: contador de llamadas al barrido de ETag de stacks en el logout. */
+    /** Counter of calls to the stacks ETag sweep on logout. */
     var clearAllStacksEtagsCalls = 0
     override suspend fun clearAllStacksEtags() { clearAllStacksEtagsCalls++ }
     val pendingCreateStacksByBoard = mutableMapOf<Int, MutableList<Stack>>()
@@ -313,10 +313,10 @@ open class BaseFakeStackRepository : StackRepository {
         syncedStackIds.add(stackId)
     }
 
-    /** QA-A5-02: listas a las que se les deshizo el borrado. */
-    val borradosDeListaDeshechos = mutableListOf<Int>()
+    /** Lists whose delete was undone. */
+    val undoneStackDeletes = mutableListOf<Int>()
     override suspend fun undoPendingStackDelete(stackId: Int) {
-        borradosDeListaDeshechos += stackId
+        undoneStackDeletes += stackId
     }
     
     override suspend fun deletePendingStack(stackId: Int) {
@@ -341,7 +341,7 @@ open class BaseFakeStackRepository : StackRepository {
     override suspend fun clearStacksCache(boardId: Int) {}
     override suspend fun hasLocalCards(boardId: Int): Boolean = false
     override suspend fun getStackIdForCard(cardId: Int): Int = 1
-    /** DATA-20: los stacks que el móvil ya tiene guardados; un test los siembra para probar la adopción. */
+    /** The stacks the phone already has stored; a test seeds them to exercise adoption. */
     val localStacksByBoard = mutableMapOf<Int, MutableList<Stack>>()
     override suspend fun getLocalStackIds(boardId: Int): Set<Int> =
         (localStacksByBoard[boardId] ?: emptyList<Stack>()).map { it.id }.toSet()
@@ -356,7 +356,7 @@ open class BaseFakeCardRepository : CardRepository {
     val replacedCards = mutableListOf<Pair<Int, Card>>()
     val syncedCardIds = mutableListOf<Int>()
 
-    /** QA17-07-01: qué campos tocó el usuario sin red, por tarjeta. */
+    /** Which fields the user touched offline, per card. */
     val pendingFieldsByCard = mutableMapOf<Int, Set<String>>()
     val deletedCardIds = mutableListOf<Int>()
     
@@ -377,11 +377,11 @@ open class BaseFakeCardRepository : CardRepository {
         replacedCards.add(oldId to newCard)
     }
 
-    /** Como el real: la tarjeta reconciliada vuelve a la cola de UPDATE con esos campos. */
-    override suspend fun encolarCampos(cardId: Int, campos: Set<String>) {
+    /** Like the real one: the reconciled card goes back to the UPDATE queue with those fields. */
+    override suspend fun enqueueFields(cardId: Int, fields: Set<String>) {
         val card = replacedCards.lastOrNull { it.second.id == cardId }?.second ?: return
         pendingUpdateCards.add(card)
-        pendingFieldsByCard[cardId] = pendingFieldsByCard[cardId].orEmpty() + campos
+        pendingFieldsByCard[cardId] = pendingFieldsByCard[cardId].orEmpty() + fields
     }
     
     override suspend fun markCardAsSynced(cardId: Int) {
@@ -417,7 +417,7 @@ open class BaseFakeCardRepository : CardRepository {
     override fun observeCardsWithDueDate() = flowOf(emptyList<Card>())
     override suspend fun getCardsWithDueDate() = emptyList<Card>()
     override fun observeAllCards() = flowOf(emptyList<Card>())
-    /** DATA-20: las cards que el móvil ya tiene; se usan para no adoptar una que ya es fila local. */
+    /** The cards the phone already has; used to avoid adopting one that is already a local row. */
     val allLocalCards = mutableListOf<Card>()
     override suspend fun getAllCards(): List<Card> = allLocalCards
 

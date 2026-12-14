@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Icono del atajo de Direct Share de «Add to Deck» (ver ShareTargets.kt). El sistema lo recorta en círculo. -->
+<!-- Icon of the Direct Share shortcut for "Add to Deck" (see ShareTargets.kt). The system crops it to a circle. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="48dp"
     android:height="48dp"

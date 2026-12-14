@@ -4,13 +4,13 @@ import ComposeApp
 struct AttachmentsTab: View {
     let attachments: [Attachment]
     let isLoading: Bool
-    /// F31: vacía porque no se pudo cargar, no porque no haya.
+    /// Empty because loading failed, not because there are none.
     var loadFailed: Bool = false
-    /// Sin esto la pestaña es de **sólo lectura**, que es como estuvo hasta el 2026-09-03: se podía
-    /// subir un fichero y no había forma de quitarlo desde iOS. Android sí lo tenía.
+    /// Without this the tab is **read-only**: you could upload a file and there was no way to remove
+    /// it from iOS. Android did have it.
     var onDelete: ((Attachment) -> Void)?
 
-    @State private var borrando: Attachment?
+    @State private var deleting: Attachment?
 
     var body: some View {
         Group {
@@ -35,7 +35,7 @@ struct AttachmentsTab: View {
                         ForEach(attachments, id: \.id) { attachment in
                             AttachmentRow(
                                 attachment: attachment,
-                                onDelete: onDelete.map { _ in { borrando = attachment } }
+                                onDelete: onDelete.map { _ in { deleting = attachment } }
                             )
                             Divider()
                         }
@@ -44,24 +44,24 @@ struct AttachmentsTab: View {
                 }
             }
         }
-        // Igual que en Android: el adjunto se va del servidor y no hay papelera de la que sacarlo,
-        // así que se pregunta antes.
+        // Same as Android: the attachment leaves the server and there is no trash to recover it from,
+        // so we ask first.
         .alert(
             "Delete attachment?",
             isPresented: Binding(
-                get: { borrando != nil },
-                set: { if !$0 { borrando = nil } }
+                get: { deleting != nil },
+                set: { if !$0 { deleting = nil } }
             ),
-            presenting: borrando
+            presenting: deleting
         ) { attachment in
-            Button("Cancel", role: .cancel) { borrando = nil }
+            Button("Cancel", role: .cancel) { deleting = nil }
             Button("Delete", role: .destructive) {
                 onDelete?(attachment)
-                borrando = nil
+                deleting = nil
             }
         } message: { attachment in
-            let nombre = attachment.extendedData?.info?.basename ?? attachment.data
-            Text("\"\(nombre)\" will be removed from the card. This can't be undone.")
+            let name = attachment.extendedData?.info?.basename ?? attachment.data
+            Text("\"\(name)\" will be removed from the card. This can't be undone.")
         }
     }
 }

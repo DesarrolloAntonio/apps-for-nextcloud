@@ -27,12 +27,12 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- * `mergeAndSaveBoards` es la ruta que **borra tableros** cuando el servidor deja de mencionarlos, y
- * un tablero se lleva por cascade sus stacks, sus cards y los comentarios de esas cards. Hasta ahora
- * no tenía un solo test: `BoardRepositoryImpl` recibe la `DeckDatabase` entera y no había fakes de
- * sus DAO (`AND-29`). Estos tests son la red debajo de `DATA-28` y `O5-P0-2`.
+ * `mergeAndSaveBoards` is the route that **deletes boards** when the server stops mentioning them,
+ * and a board takes with it by cascade its stacks, its cards and the comments of those cards. Until
+ * now it had not a single test: `BoardRepositoryImpl` receives the whole `DeckDatabase` and there
+ * were no fakes for its DAOs. These tests are the net under the sweep protection.
  *
- * No hace falta red: `mergeAndSaveBoards` recibe ya los tableros del servidor.
+ * No network is needed: `mergeAndSaveBoards` already receives the server's boards.
  */
 class BoardRepositoryImplTest {
 
@@ -52,7 +52,7 @@ class BoardRepositoryImplTest {
         )
     }
 
-    /** Un tablero tal y como lo devuelve el servidor. */
+    /** A board as the server returns it. */
     private fun serverBoard(
         id: Int,
         title: String = "Board $id",
@@ -71,246 +71,247 @@ class BoardRepositoryImplTest {
     private fun serverStack(id: Int, boardId: Int, title: String = "Stack $id") =
         Stack(id = id, title = title, boardId = boardId, lastModified = 2_000L, order = 0)
 
-    /** Tablero 1 sincronizado, con un stack, una card, un comentario, una etiqueta y una ACL. */
+    /** Board 1 synced, with a stack, a card, a comment, a label and an ACL. */
     private fun seedFullBoard(syncStatus: SyncStatus = SyncStatus.SYNCED, boardId: Int = 1) {
         db.store.boards[boardId] = deckBoard(boardId, syncStatus = syncStatus)
         db.store.stacks[10] = deckStack(10, boardId)
-        db.store.cards[100] = deckCard(100, stackId = 10, title = "Comprar pan")
-        db.store.comments[1000] = deckComment(1000, cardId = 100, message = "No te olvides")
+        db.store.cards[100] = deckCard(100, stackId = 10, title = "Buy bread")
+        db.store.comments[1000] = deckComment(1000, cardId = 100, message = "Do not forget")
         db.store.labels[50] = deckLabel(50, boardId)
         db.store.aclRules[7] = deckAclRule(7, boardId)
     }
 
-    // ── El barrido tiene que funcionar ──────────────────────────────────────────────────────────
+    // ── The sweep has to work ───────────────────────────────────────────────────────────────────
 
     @Test
-    fun `un tablero borrado en el servidor desaparece con todo lo que colgaba de el`() = runTest {
+    fun `a board deleted on the server disappears with everything that hung from it`() = runTest {
         seedFullBoard()
 
-        // El servidor ya no lo menciona y el tablero es viejo (fuera del periodo de gracia).
+        // The server no longer mentions it and the board is old (outside the grace period).
         val result = repository.mergeAndSaveBoards(emptyList())
 
         assertTrue(result.isSuccess)
-        assertNull(db.store.boards[1], "el tablero debería haberse borrado")
-        assertTrue(db.store.stacks.isEmpty(), "los stacks caen por cascade")
-        assertTrue(db.store.cards.isEmpty(), "las cards caen por cascade")
-        assertTrue(db.store.comments.isEmpty(), "los comentarios caen por cascade")
+        assertNull(db.store.boards[1], "the board should have been deleted")
+        assertTrue(db.store.stacks.isEmpty(), "stacks go by cascade")
+        assertTrue(db.store.cards.isEmpty(), "cards go by cascade")
+        assertTrue(db.store.comments.isEmpty(), "comments go by cascade")
         assertTrue(db.store.aclRules.isEmpty())
     }
 
-    // ── DATA-28: no barrer trabajo sin subir ────────────────────────────────────────────────────
+    // ── Do not sweep work that is not uploaded ──────────────────────────────────────────────────
 
     @Test
-    fun `DATA-28 un tablero con cambios sin subir no se borra aunque el servidor no lo mencione`() = runTest {
+    fun `a board with unuploaded changes is not deleted even if the server does not mention it`() = runTest {
         seedFullBoard(syncStatus = SyncStatus.PENDING_UPDATE)
 
-        // Un fetch parcial, un permiso retirado o un 429: el tablero no viene. Eso NO es un borrado.
+        // A partial fetch, a revoked permission or a 429: the board does not come. That is NOT a delete.
         repository.mergeAndSaveBoards(emptyList())
 
-        assertNotNull(db.store.boards[1], "un tablero con cambios pendientes no se puede barrer")
+        assertNotNull(db.store.boards[1], "a board with pending changes cannot be swept")
         assertNotNull(db.store.stacks[10])
-        assertNotNull(db.store.cards[100], "la card se iba por cascade con el tablero")
-        assertNotNull(db.store.comments[1000], "y el comentario detrás de la card")
+        assertNotNull(db.store.cards[100], "the card used to go by cascade with the board")
+        assertNotNull(db.store.comments[1000], "and the comment behind the card")
         assertEquals(SyncStatus.PENDING_UPDATE, db.store.boards[1]?.syncStatus)
     }
 
     @Test
-    fun `DATA-28 un tablero creado sin conexion sobrevive al barrido`() = runTest {
+    fun `a board created offline survives the sweep`() = runTest {
         db.store.boards[-5] = deckBoard(-5, syncStatus = SyncStatus.PENDING_CREATE)
         db.store.stacks[-6] = deckStack(-6, boardId = -5, syncStatus = SyncStatus.PENDING_CREATE)
         db.store.cards[-7] = deckCard(-7, stackId = -6, syncStatus = SyncStatus.PENDING_CREATE)
 
-        // Obviamente no viene del servidor: todavía no ha llegado allí.
+        // Obviously it does not come from the server: it has not got there yet.
         repository.mergeAndSaveBoards(listOf(serverBoard(1)))
 
-        assertNotNull(db.store.boards[-5], "el tablero creado offline es lo único que tiene el usuario")
+        assertNotNull(db.store.boards[-5], "the board created offline is all the user has")
         assertNotNull(db.store.stacks[-6])
         assertNotNull(db.store.cards[-7])
-        assertNotNull(db.store.boards[1], "y el del servidor se guarda igual")
+        assertNotNull(db.store.boards[1], "and the server one is saved anyway")
     }
 
-    // ── O5-P0-2: ausencia de datos ≠ datos vacíos ───────────────────────────────────────────────
+    // ── Absence of data ≠ empty data ────────────────────────────────────────────────────────────
 
     @Test
-    fun `O5-P0-2 un tablero que no viene en el snapshot conserva sus etiquetas y sus ACL`() = runTest {
-        // PENDING_UPDATE para que sobreviva al barrido y llegue al bucle de guardado sin que el
-        // servidor haya dicho nada de él.
+    fun `a board missing from the snapshot keeps its labels and its ACL`() = runTest {
+        // PENDING_UPDATE so it survives the sweep and reaches the save loop without the server having
+        // said anything about it.
         seedFullBoard(syncStatus = SyncStatus.PENDING_UPDATE)
 
         repository.mergeAndSaveBoards(emptyList())
 
-        assertNotNull(db.store.labels[50], "sin datos del servidor no se puede concluir que se borró")
-        assertNotNull(db.store.aclRules[7], "lo mismo con los permisos")
+        assertNotNull(db.store.labels[50], "with no server data it cannot be concluded that it was deleted")
+        assertNotNull(db.store.aclRules[7], "the same with the permissions")
     }
 
-    // ── Una sincronización normal no puede tocar a los hijos ────────────────────────────────────
+    // ── A normal sync cannot touch the children ─────────────────────────────────────────────────
 
     @Test
-    fun `sincronizar un tablero que sigue existiendo no pierde cards ni comentarios`() = runTest {
+    fun `syncing a board that still exists does not lose cards or comments`() = runTest {
         seedFullBoard()
 
         repository.mergeAndSaveBoards(
-            listOf(serverBoard(1, title = "Renombrado", stacks = listOf(serverStack(10, 1))))
+            listOf(serverBoard(1, title = "Renamed", stacks = listOf(serverStack(10, 1))))
         )
 
-        // Si el upsert usara @Insert(REPLACE) en vez de IGNORE+UPDATE, la cascada se habría llevado
-        // stack, card y comentario en una sincronización de rutina.
-        assertEquals("Renombrado", db.store.boards[1]?.title)
+        // If the upsert used @Insert(REPLACE) instead of IGNORE+UPDATE, the cascade would have taken
+        // the stack, card and comment in a routine sync.
+        assertEquals("Renamed", db.store.boards[1]?.title)
         assertNotNull(db.store.stacks[10])
         assertNotNull(db.store.cards[100])
         assertNotNull(db.store.comments[1000])
-        assertTrue(db.boards.deletedBoardIds.isEmpty(), "no debería haber borrado el tablero para reinsertarlo")
+        assertTrue(db.boards.deletedBoardIds.isEmpty(), "it should not have deleted the board to reinsert it")
     }
 
-    // ── Barrido de stacks huérfanos ─────────────────────────────────────────────────────────────
+    // ── Sweep of orphan stacks ──────────────────────────────────────────────────────────────────
 
     @Test
-    fun `un stack que ya no esta en el servidor se borra pero el creado offline no`() = runTest {
+    fun `a stack that is no longer on the server is deleted but one created offline is not`() = runTest {
         db.store.boards[1] = deckBoard(1)
-        db.store.stacks[10] = deckStack(10, 1, title = "Sigue")
-        db.store.stacks[11] = deckStack(11, 1, title = "Borrado en el servidor")
+        db.store.stacks[10] = deckStack(10, 1, title = "Stays")
+        db.store.stacks[11] = deckStack(11, 1, title = "Deleted on the server")
         db.store.cards[110] = deckCard(110, stackId = 11)
-        db.store.stacks[-3] = deckStack(-3, 1, title = "Creado sin red", syncStatus = SyncStatus.PENDING_CREATE)
+        db.store.stacks[-3] = deckStack(-3, 1, title = "Created offline", syncStatus = SyncStatus.PENDING_CREATE)
         db.store.cards[-4] = deckCard(-4, stackId = -3, syncStatus = SyncStatus.PENDING_CREATE)
 
         repository.mergeAndSaveBoards(listOf(serverBoard(1, stacks = listOf(serverStack(10, 1)))))
 
         assertNotNull(db.store.stacks[10])
-        assertNull(db.store.stacks[11], "el servidor ya no lo tiene")
-        assertNull(db.store.cards[110], "y sus cards se van con él")
-        assertNotNull(db.store.stacks[-3], "el stack creado sin red todavía no ha llegado al servidor")
+        assertNull(db.store.stacks[11], "the server no longer has it")
+        assertNull(db.store.cards[110], "and its cards go with it")
+        assertNotNull(db.store.stacks[-3], "the stack created offline has not reached the server yet")
         assertNotNull(db.store.cards[-4])
     }
 
-    // ── Traspaso de propiedad ───────────────────────────────────────────────────────────────────
+    // ── Ownership transfer ──────────────────────────────────────────────────────────────────────
 
     @Test
-    fun `transferir la propiedad llama al endpoint con el uid pedido`() = runTest {
-        // Antes esto hacía un `updateBoard` con el título y el color que YA tenía, ignoraba el uid
-        // y devolvía `success`: la UI decía «hecho» y en el servidor no cambiaba nada.
-        val resultado = repository.transferBoardOwnership(cuenta, boardId = 7, newOwnerUid = "bea")
+    fun `transferring ownership calls the endpoint with the requested uid`() = runTest {
+        // This used to do an `updateBoard` with the title and color it ALREADY had, ignored the uid
+        // and returned `success`: the UI said "done" and nothing changed on the server.
+        val result = repository.transferBoardOwnership(account, boardId = 7, newOwnerUid = "bea")
 
-        assertTrue(resultado.isSuccess)
+        assertTrue(result.isSuccess)
         assertEquals(7 to "bea", api.lastTransferOwner)
     }
 
     @Test
-    fun `si el servidor lo rechaza - el traspaso NO dice que ha ido bien`() = runTest {
-        // La pareja negativa: sin esto, «llama al endpoint» pasaría igual con el `Result.success`
-        // incondicional de antes. El 401 de verdad es «no eres el propietario».
+    fun `if the server rejects it - the transfer does NOT report success`() = runTest {
+        // The negative pair: without this, "calls the endpoint" would pass just the same with the
+        // unconditional `Result.success` of before. The real 401 is "you are not the owner".
         api.transferOwnerError = IllegalStateException("Only the board owner can transfer ownership")
 
-        val resultado = repository.transferBoardOwnership(cuenta, boardId = 7, newOwnerUid = "bea")
+        val result = repository.transferBoardOwnership(account, boardId = 7, newOwnerUid = "bea")
 
-        assertTrue(resultado.isFailure)
+        assertTrue(result.isFailure)
     }
 
-    // ── QA-A5-07: un rechazo del servidor no se encola ───────────────────────
+    // ── A server rejection is not queued ─────────────────────────────────────
 
     @Test
-    fun `un 403 al editar el tablero NO lo deja pendiente para siempre`() = runTest {
-        // El `catch` se tragaba cualquier excepción como «estamos sin red» y encolaba el cambio:
-        // en un tablero compartido sin permiso de `manage`, renombrarlo dejaba el tablero
-        // «Pending» para siempre, reintentándose en cada sync contra un servidor que siempre iba a
-        // decir que no. Es el mismo arreglo que ya tenían las columnas.
+    fun `a 403 when editing the board does NOT leave it pending forever`() = runTest {
+        // The `catch` swallowed any exception as "we are offline" and queued the change: on a shared
+        // board without `manage` permission, renaming it left the board "Pending" forever, retried on
+        // every sync against a server that would always say no. Same fix the columns already had.
         db.store.boards[7] = deckBoard(7, title = "Original")
         api.updateBoardError = HttpException(403, "Forbidden")
 
-        val resultado = repository.updateBoard(cuenta, boardId = 7, request = UpdateBoardRequest(title = "Nuevo"))
+        val result = repository.updateBoard(account, boardId = 7, request = UpdateBoardRequest(title = "New"))
 
-        assertTrue(resultado.isFailure)
-        val fila = db.store.boards.getValue(7)
-        assertEquals(SyncStatus.SYNCED, fila.syncStatus, "no se encola lo que el servidor ha rechazado")
-        assertEquals("Original", fila.title, "y el título local no se toca")
+        assertTrue(result.isFailure)
+        val row = db.store.boards.getValue(7)
+        assertEquals(SyncStatus.SYNCED, row.syncStatus, "what the server rejected is not queued")
+        assertEquals("Original", row.title, "and the local title is not touched")
     }
 
     @Test
-    fun `sin red - editar el tablero SÍ se encola`() = runTest {
-        // La pareja negativa: el modo offline sigue funcionando igual.
+    fun `with no network - editing the board IS queued`() = runTest {
+        // The negative pair: offline mode keeps working the same.
         db.store.boards[7] = deckBoard(7, title = "Original")
-        api.updateBoardError = RuntimeException("sin red")
+        api.updateBoardError = RuntimeException("no network")
 
-        val resultado = repository.updateBoard(cuenta, boardId = 7, request = UpdateBoardRequest(title = "Nuevo"))
+        val result = repository.updateBoard(account, boardId = 7, request = UpdateBoardRequest(title = "New"))
 
-        assertTrue(resultado.isSuccess)
-        val fila = db.store.boards.getValue(7)
-        assertEquals(SyncStatus.PENDING_UPDATE, fila.syncStatus)
-        assertEquals("Nuevo", fila.title)
+        assertTrue(result.isSuccess)
+        val row = db.store.boards.getValue(7)
+        assertEquals(SyncStatus.PENDING_UPDATE, row.syncStatus)
+        assertEquals("New", row.title)
     }
 
     @Test
-    fun `un 403 al borrar el tablero no lo esconde`() = runTest {
+    fun `a 403 when deleting the board does not hide it`() = runTest {
         db.store.boards[7] = deckBoard(7)
         api.deleteBoardError = HttpException(403, "Forbidden")
 
-        val resultado = repository.deleteBoard(cuenta, boardId = 7)
+        val result = repository.deleteBoard(account, boardId = 7)
 
-        assertTrue(resultado.isFailure)
-        val fila = db.store.boards.getValue(7)
-        assertEquals(SyncStatus.SYNCED, fila.syncStatus)
-        assertEquals(0, fila.deletedAt, "el tablero sigue a la vista")
+        assertTrue(result.isFailure)
+        val row = db.store.boards.getValue(7)
+        assertEquals(SyncStatus.SYNCED, row.syncStatus)
+        assertEquals(0, row.deletedAt, "the board is still visible")
     }
 
-    // ── DATA-22 (autopass 2026-10-07): descartar una edición devuelve la del servidor ──────────
+    // ── Discarding an edit gives back the server's version ──────────────────────────────────────
 
     @Test
-    fun `descartar un renombrado sin red deja ganar al servidor en el siguiente refresco`() = runTest {
-        // Renombrado sin red: la fila local queda con la hora de la edición, más nueva que la del
-        // servidor. Antes, descartar sólo la marcaba SYNCED y la mezcla «SYNCED contra SYNCED» se
-        // quedaba con la más reciente: el título descartado no se iba nunca del móvil.
-        db.store.boards[7] = deckBoard(7, title = "Descartado", lastModified = 5_000L, syncStatus = SyncStatus.PENDING_UPDATE)
+    fun `discarding an offline rename lets the server win on the next refresh`() = runTest {
+        // Offline rename: the local row keeps the edit time, newer than the server's. Before, discarding
+        // only marked it SYNCED and the "SYNCED vs SYNCED" merge kept the most recent one: the discarded
+        // title never left the phone.
+        db.store.boards[7] =
+            deckBoard(7, title = "Discarded", lastModified = 5_000L, syncStatus = SyncStatus.PENDING_UPDATE)
 
         repository.discardPendingBoardUpdate(7)
-        repository.mergeAndSaveBoards(listOf(serverBoard(7, title = "Del servidor", lastModified = 2_000L)))
+        repository.mergeAndSaveBoards(listOf(serverBoard(7, title = "From the server", lastModified = 2_000L)))
 
-        val fila = db.store.boards.getValue(7)
-        assertEquals("Del servidor", fila.title)
-        assertEquals(SyncStatus.SYNCED, fila.syncStatus)
+        val row = db.store.boards.getValue(7)
+        assertEquals("From the server", row.title)
+        assertEquals(SyncStatus.SYNCED, row.syncStatus)
     }
 
     @Test
-    fun `marcar SYNCED tras subir de verdad no pisa el titulo local con uno mas viejo`() = runTest {
-        // La pareja negativa: la regla «SYNCED más nuevo gana» sigue valiendo para lo que no se
-        // descarta (una fila recién subida con la hora local, frente a un snapshot anterior).
-        db.store.boards[7] = deckBoard(7, title = "Subido", lastModified = 5_000L, syncStatus = SyncStatus.PENDING_UPDATE)
+    fun `marking SYNCED after a real upload does not overwrite the local title with an older one`() = runTest {
+        // The negative pair: the "newer SYNCED wins" rule still holds for what is not discarded (a row
+        // just uploaded with the local time, against an older snapshot).
+        db.store.boards[7] =
+            deckBoard(7, title = "Uploaded", lastModified = 5_000L, syncStatus = SyncStatus.PENDING_UPDATE)
 
         repository.markBoardAsSynced(7)
-        repository.mergeAndSaveBoards(listOf(serverBoard(7, title = "Viejo", lastModified = 2_000L)))
+        repository.mergeAndSaveBoards(listOf(serverBoard(7, title = "Old", lastModified = 2_000L)))
 
-        assertEquals("Subido", db.store.boards.getValue(7).title)
+        assertEquals("Uploaded", db.store.boards.getValue(7).title)
     }
 
-    // ── El ETag de la lista sólo se guarda cuando lo descargado ya está en Room ──────────────────
+    // ── The list ETag is only saved when what was downloaded is already in Room ─────────────────
 
     @Test
-    fun `si la descarga no llega a guardarse el siguiente refresco no manda el ETag`() = runTest {
-        // Autopass 2026-10-07, medido: la descarga de la lista dio 200 y guardó su ETag, pero el
-        // sync se canceló (girar la pantalla) antes de `mergeAndSaveBoards`. Todos los refrescos
-        // siguientes daban 304 «using cached data» y el tablero renombrado en la web no llegaba nunca.
+    fun `if the download never gets saved the next refresh does not send the ETag`() = runTest {
+        // The list download gave 200 and saved its ETag, but the sync was cancelled (screen rotation)
+        // before `mergeAndSaveBoards`. All the following refreshes gave 304 "using cached data" and the
+        // board renamed on the web never arrived.
         api.boardsResponse = com.desarrollodroide.nextcloudapps.network.api.deck.BoardsResponse(
             boards = emptyList(), etag = "E1"
         )
 
-        repository.fetchBoardsFromServer(cuenta)       // … y aquí se cancela: no hay merge
-        repository.fetchBoardsFromServer(cuenta)
+        repository.fetchBoardsFromServer(account)       // … and here it is cancelled: no merge
+        repository.fetchBoardsFromServer(account)
 
         assertEquals(listOf<String?>(null, null), api.boardsIfNoneMatch)
     }
 
     @Test
-    fun `con la descarga guardada el siguiente refresco si manda el ETag`() = runTest {
+    fun `with the download saved the next refresh does send the ETag`() = runTest {
         api.boardsResponse = com.desarrollodroide.nextcloudapps.network.api.deck.BoardsResponse(
             boards = emptyList(), etag = "E1"
         )
 
-        val tableros = repository.fetchBoardsFromServer(cuenta).getOrThrow()
-        repository.mergeAndSaveBoards(tableros)
-        repository.fetchBoardsFromServer(cuenta)
+        val boards = repository.fetchBoardsFromServer(account).getOrThrow()
+        repository.mergeAndSaveBoards(boards)
+        repository.fetchBoardsFromServer(account)
 
         assertEquals(listOf(null, "E1"), api.boardsIfNoneMatch)
     }
 
-    private val cuenta = NextcloudAccount(
+    private val account = NextcloudAccount(
         id = "test@https://cloud.test.com",
         serverUrl = "https://cloud.test.com",
         username = "testuser",

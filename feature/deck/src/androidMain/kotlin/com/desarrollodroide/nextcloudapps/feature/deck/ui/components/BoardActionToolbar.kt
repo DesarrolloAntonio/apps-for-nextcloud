@@ -68,24 +68,23 @@ import com.desarrollodroide.nextcloudapps.feature.ui.components.ExpressiveShape
 import com.desarrollodroide.nextcloudapps.feature.ui.components.MorphingShape
 
 /**
- * Barra de acciones flotante del tablero, del lienzo de Claude Design (*03 — Board*).
+ * Floating action bar of the board.
  *
- * Usa el componente nativo [HorizontalFloatingToolbar] con su ranura de FAB, no una cáscara
- * propia: así vienen de la librería los colores, el encaje del FAB y su comportamiento, en vez
- * de reinventarlos.
+ * It uses the native [HorizontalFloatingToolbar] with its FAB slot instead of a custom shell, so
+ * the colors, the FAB fit and its behavior come from the library and are not reinvented.
  *
- * Es la **única** superficie de acciones del tablero en móvil: sustituye a las acciones de la
- * barra superior, que se queda con volver, el título y los avatares. El buscador NO se hace
- * aquí: aparece encima, animado (ver `BoardSearchInputBar`). Se intentó morfear la propia barra
- * en buscador, pero eso obliga a animar su ancho y este componente no sabe.
+ * It is the **only** surface for board actions on mobile: it replaces the actions of the top bar,
+ * which keeps only back, the title and the avatars. The search is NOT done here: it appears above,
+ * animated (see `BoardSearchInputBar`). Morphing the bar itself into a search field was tried, but
+ * that needs an animated width and this component cannot do it.
  *
- * Va dentro del `bottomBar` del `Scaffold` y no flotando en un `Box`: así el propio Scaffold
- * reserva su altura y **cada columna** —que es su propia lista con scroll— recibe el hueco por
- * abajo. Puesta a flotar, la última tarjeta de cada columna se quedaría debajo.
+ * It lives in the `bottomBar` of the `Scaffold` instead of floating in a `Box`: that way the
+ * Scaffold reserves its height and **each column** (its own scrolling list) gets the gap at the
+ * bottom. If it floated, the last card of each column would end up underneath.
  *
- * ⚠️ Nada de `fillMaxWidth` aquí: con FAB, el componente mide la barra restándole el ancho del
- * FAB, y forzada al ancho completo esa resta sale negativa y revienta con «maxWidth must be >=
- * than minWidth».
+ * Warning: no `fillMaxWidth` here. With a FAB the component measures the bar minus the FAB width,
+ * and when forced to full width that subtraction goes negative and crashes with "maxWidth must be
+ * >= than minWidth".
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -96,7 +95,7 @@ fun BoardActionToolbar(
     onAddClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
     onDetailsClick: (() -> Unit)? = null,
-    /** El ⋮ de opciones de vista, que trae su propio menú desplegable. */
+    /** The ⋮ with the view options; it brings its own dropdown menu. */
     overflow: @Composable (() -> Unit)? = null,
 ) {
     Box(
@@ -108,9 +107,9 @@ fun BoardActionToolbar(
         HorizontalFloatingToolbar(
             expanded = true,
             floatingActionButton = {
-                // El FAB es «añadir lista», no «añadir tarjeta»: cada columna ya lleva su propio
-                // «Add card» al final, y un FAB de tarjeta no tendría a qué columna añadirla.
-                // Crear lista pide permiso `manage`, así que sin él no hay FAB.
+                // The FAB is "add list", not "add card": every column already has its own "Add card" at the
+                // bottom, and a card FAB would not know which column to add to. Creating a list needs the
+                // `manage` permission, so without it there is no FAB.
                 if (onAddClick != null) {
                     FloatingToolbarDefaults.StandardFloatingActionButton(
                         onClick = onAddClick,
@@ -165,8 +164,8 @@ private fun ToolbarAction(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    // QA-A5-08: 46 dp se quedaba **por debajo** del objetivo mínimo de toque de Material 3
-    // (48 dp), y `ui.py a11y` lo cazaba en el tablero: dos avisos de diana pequeña.
+    // 46 dp was **below** the Material 3 minimum touch target (48 dp), and the accessibility
+    // scanner flagged two small-target warnings on the board.
     IconButton(onClick = onClick, modifier = modifier.size(48.dp)) {
         Icon(
             imageVector = icon,
@@ -177,11 +176,11 @@ private fun ToolbarAction(
 }
 
 /**
- * Los miembros del tablero, apilados, en la barra superior — del lienzo (*03 — Board*).
+ * The board members, stacked, in the top bar.
  *
- * Sale de `Board.users`, que ya llega con el tablero. Sin foto: Deck devuelve `displayName` y
- * `uid`, así que se pinta la inicial. Se enseñan como mucho [max] y el resto va en un «+N»,
- * porque en un tablero muy compartido la fila de avatares se comería el ancho del título.
+ * They come from `Board.users`, which already arrives with the board. There is no photo: Deck
+ * returns `displayName` and `uid`, so the initial is drawn. At most [max] are shown and the rest
+ * go in a "+N", because on a heavily shared board the row of avatars would eat the title width.
  */
 @Composable
 fun BoardMemberAvatars(
@@ -189,9 +188,9 @@ fun BoardMemberAvatars(
     modifier: Modifier = Modifier,
     max: Int = 3,
     /**
-     * F25 (QA 2026-11-13): el uid de cada nombre, para pintar a cada persona con SU color
-     * (`userColorHex`), el mismo de sus tarjetas, comentarios e iOS. Antes todos iban en
-     * `secondaryContainer` y la misma persona cambiaba de color de una pantalla a otra.
+     * The uid of each name, to draw each person in THEIR color (`userColorHex`), the same one used
+     * for their cards, comments and on iOS. Without it every avatar used `secondaryContainer` and
+     * the same person changed color from one screen to another.
      */
     uids: List<String> = names,
 ) {

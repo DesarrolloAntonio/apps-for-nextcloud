@@ -65,9 +65,9 @@ object NetworkHelper {
     }
 
     /**
-     * Espera a que el sistema dé de verdad la red por perdida. Con sólo medio segundo, el primer test
-     * de una pasada a veces seguía en línea: la columna «creada sin red» llegaba al servidor en el
-     * acto (medido 2026-10-08 en el registro de actividad de Deck) y el test probaba otra cosa.
+     * Waits for the system to really consider the network lost. With only half a second, the first
+     * test of a run was sometimes still online: the column «created offline» reached the server
+     * immediately (seen in Deck's activity log) and the test ended up testing something else.
      */
     fun awaitNoConnectivity(timeoutMs: Long = 15_000) {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
@@ -94,15 +94,16 @@ object NetworkHelper {
     }
 
     /**
-     * Espera a que la red esté **de verdad** disponible, en vez de dormir un rato fijo.
+     * Waits for the network to be **really** available, instead of sleeping a fixed time.
      *
-     * `enableWifi()` + 2 s no bastaba: en el emulador reconectar el WiFi tarda bastante más, y el
-     * NAS se alcanza por Tailscale **encima** de ese WiFi. El test offline terminaba, su
-     * `tearDown` «restauraba» la red y el siguiente test arrancaba sin conexión: fallaba con un
-     * «X debería existir» que parece un bug de la app y es la red que aún no había vuelto.
+     * `enableWifi()` + 2 s was not enough: on the emulator reconnecting WiFi takes much longer, and
+     * the server is reached through a VPN tunnel **on top of** that WiFi. The offline test would
+     * finish, its `tearDown` «restored» the network and the next test started without a
+     * connection: it failed with an «X should exist» that looks like an app bug and is really the
+     * network not being back yet.
      *
-     * Es la explicación más probable de que varias suites pasen en solitario y caigan en la
-     * pasada completa (2026-08-21).
+     * It is the most likely explanation for several suites passing on their own and failing in the
+     * full run.
      */
     fun awaitConnectivity(timeoutMs: Long = 45_000) {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
@@ -110,12 +111,12 @@ object NetworkHelper {
         val deadline = System.currentTimeMillis() + timeoutMs
         while (System.currentTimeMillis() < deadline) {
             val caps = cm.activeNetwork?.let { cm.getNetworkCapabilities(it) }
-            val listo = caps != null &&
+            val ready = caps != null &&
                 caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
                 caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
-            if (listo) {
-                // Un respiro extra: `VALIDATED` es que hay internet, no que Tailscale haya
-                // rehecho el túnel hasta el NAS.
+            if (ready) {
+                // An extra pause: `VALIDATED` means there is internet, not that the VPN tunnel to
+                // the server has been rebuilt.
                 Thread.sleep(2_000)
                 return
             }

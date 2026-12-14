@@ -12,15 +12,15 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * `BM-BULK` — modo selección: entrar, seleccionar todo y salir.
+ * Selection mode: enter, select all and leave.
  *
- * Es un **modo**, no una acción: la pantalla cambia de comportamiento y hay que poder volver. Los
- * fallos que esconde no son «el botón no hace nada» sino «entro y no sé salir» o «salgo y la
- * selección sigue puesta por dentro», así que cada test comprueba también el **regreso al estado
- * anterior**, no sólo la ida.
+ * It is a **mode**, not an action: the screen changes behaviour and it must be possible to go back.
+ * The failures it hides are not "the button does nothing" but "I entered and cannot leave" or "I
+ * left and the selection is still set inside", so each test also checks the **return to the previous
+ * state**, not only the way in.
  *
- * No se ejecuta ninguna acción destructiva en lote (borrar, mover): eso toca datos reales de la
- * cuenta y va con fixture `QA_` propio, en su fila del plan. Aquí sólo el modo.
+ * No destructive bulk action (delete, move) is run: that touches real account data and needs its
+ * own `QA_` fixture. Only the mode is covered here.
  */
 @RunWith(AndroidJUnit4::class)
 @LargeTest
@@ -36,20 +36,20 @@ class BookmarkSelectionModeE2ETest : BaseE2ETest() {
         val CHECKBOX: java.util.regex.Pattern = java.util.regex.Pattern.compile("bm_row_checkbox_\\d+")
     }
 
-    private fun abrirTodos() {
+    private fun openAll() {
         assertNotNull(
-            "No se ve la baldosa de Bookmarks en Home",
+            "The Bookmarks tile is not visible on Home",
             device.wait(Until.findObject(By.res(HOME_TILE_BOOKMARKS)), TIMEOUT)
         )
         device.findObject(By.res(HOME_TILE_BOOKMARKS))?.click()
         assertNotNull(
-            "No se ve el filtro 'All bookmarks'",
+            "The 'All bookmarks' filter is not visible",
             device.wait(Until.findObject(By.res("bm_filter_all")), TIMEOUT)
         )
         device.findObject(By.res("bm_filter_all"))?.click()
     }
 
-    private fun esperarFilas(): Int {
+    private fun waitForRows(): Int {
         val deadline = System.currentTimeMillis() + LIST_TIMEOUT
         while (System.currentTimeMillis() < deadline && device.findObjects(By.res(ROW)).isEmpty()) {
             waitFor(500)
@@ -57,79 +57,79 @@ class BookmarkSelectionModeE2ETest : BaseE2ETest() {
         return device.findObjects(By.res(ROW)).size
     }
 
-    /** Entra en modo selección con pulsación larga sobre la primera fila. */
-    private fun entrarEnSeleccion() {
-        val filas = esperarFilas()
-        assertTrue("La lista no trajo marcadores; la cuenta de pruebas tiene 9", filas > 0)
+    /** Enters selection mode with a long press on the first row. */
+    private fun enterSelection() {
+        val rows = waitForRows()
+        assertTrue("The list brought no bookmarks; the test account has 9", rows > 0)
 
-        // `longClick` sobre el objeto recién buscado: entre el wait y el gesto la lista se
-        // recompone al terminar de cargar y la referencia queda obsoleta.
+        // `longClick` on the object just looked up: between the wait and the gesture the list
+        // recomposes when loading ends and the reference goes stale.
         device.findObject(By.res(ROW))?.longClick()
 
         assertNotNull(
-            "La pulsación larga no abrió la barra de selección ($BULK_BAR)",
+            "The long press did not open the selection bar ($BULK_BAR)",
             device.wait(Until.findObject(By.res(BULK_BAR)), TIMEOUT)
         )
     }
 
     @Test
-    fun pulsacionLarga_entraEnModoSeleccionYSePuedeSalir() {
+    fun longPress_entersSelectionModeAndCanLeave() {
         launchAppAuthenticated()
-        abrirTodos()
-        entrarEnSeleccion()
-        takeScreenshot("bm_modo_seleccion")
+        openAll()
+        enterSelection()
+        takeScreenshot("bm_selection_mode")
 
-        // Las casillas sólo existen dentro del modo: son el indicio de que el modo está activo, y
-        // no basta con que aparezca la barra.
+        // The checkboxes only exist inside the mode: they show the mode is active, and the bar
+        // appearing is not enough.
         assertTrue(
-            "En modo selección cada fila debería tener casilla, y no hay ninguna",
+            "In selection mode each row should have a checkbox, and there are none",
             device.findObjects(By.res(CHECKBOX)).isNotEmpty()
         )
 
         assertNotNull(
-            "La barra de selección no ofrece cancelar",
+            "The selection bar offers no cancel",
             device.wait(Until.findObject(By.res("bm_bulk_cancel")), TIMEOUT)
         )
         device.findObject(By.res("bm_bulk_cancel"))?.click()
         waitFor(800)
 
-        // La vuelta, que es la mitad que de verdad se rompe.
+        // The way back, which is the half that really breaks.
         assertFalse(
-            "Tras cancelar, la barra de selección sigue en pantalla",
+            "After cancelling, the selection bar is still on screen",
             device.findObjects(By.res(BULK_BAR)).isNotEmpty()
         )
         assertFalse(
-            "Tras cancelar siguen las casillas: se salió del modo sólo a medias",
+            "After cancelling the checkboxes remain: the mode was only half left",
             device.findObjects(By.res(CHECKBOX)).isNotEmpty()
         )
         assertTrue(
-            "Tras cancelar la lista se quedó sin filas",
+            "After cancelling the list has no rows",
             device.findObjects(By.res(ROW)).isNotEmpty()
         )
     }
 
     @Test
-    fun seleccionarTodo_marcaTodasLasFilasVisibles() {
+    fun selectAll_checksAllVisibleRows() {
         launchAppAuthenticated()
-        abrirTodos()
-        entrarEnSeleccion()
+        openAll()
+        enterSelection()
 
         assertNotNull(
-            "La barra de selección no ofrece 'seleccionar todo'",
+            "The selection bar offers no 'select all'",
             device.wait(Until.findObject(By.res("bm_bulk_select_all")), TIMEOUT)
         )
         device.findObject(By.res("bm_bulk_select_all"))?.click()
         waitFor(1_000)
-        takeScreenshot("bm_seleccionar_todo")
+        takeScreenshot("bm_select_all")
 
-        val casillas = device.findObjects(By.res(CHECKBOX))
-        assertTrue("Tras 'seleccionar todo' no hay casillas en pantalla", casillas.isNotEmpty())
-        // El oráculo es el estado de las casillas, no que el botón se haya podido pulsar: sin esto
-        // el test pasaría aunque «seleccionar todo» no seleccionara nada.
-        val sinMarcar = casillas.count { !it.isChecked }
+        val checkboxes = device.findObjects(By.res(CHECKBOX))
+        assertTrue("After 'select all' there are no checkboxes on screen", checkboxes.isNotEmpty())
+        // The oracle is the state of the checkboxes, not whether the button could be pressed: without
+        // this the test would pass even if "select all" selected nothing.
+        val unchecked = checkboxes.count { !it.isChecked }
         assertTrue(
-            "Tras 'seleccionar todo' quedan $sinMarcar casillas visibles sin marcar",
-            sinMarcar == 0
+            "After 'select all' $unchecked visible checkboxes are still unchecked",
+            unchecked == 0
         )
     }
 }

@@ -2,7 +2,7 @@
 #  NextcloudApps — R8 / ProGuard rules
 # ==========================================================================
 #
-#  Enabled on 2026-04-19 (P0-3). The goal is to let R8 shrink, obfuscate and
+#  The goal is to let R8 shrink, obfuscate and
 #  optimise the release APK while preserving the reflection-driven code paths
 #  that kotlinx.serialization, Ktor, Koin, Room and Tink rely on.
 #
@@ -23,36 +23,34 @@
 # — both Kotlin metadata and Ktor's header-annotation processors need them.
 -keepattributes *Annotation*, Signature, InnerClasses, EnclosingMethod
 
-# Kotlin @Metadata: deliberadamente NO se keepea.
+# Kotlin @Metadata: deliberately NOT kept.
 #
-# Aquí hubo `-keep @kotlin.Metadata class *` desde 2026-04-19. El compilador de
-# Kotlin pone @Metadata en TODA clase Kotlin, así que esa regla impedía a R8
-# eliminar código muerto y renombrar clases en el 100% del código propio y de
-# las dependencias Kotlin: R8 estaba encendido pero neutralizado. El backlog
-# daba P0-3 ("Release APK ships without R8") por cerrado y no lo estaba.
-# Retirada en la auditoría 2026-07-27.
+# A `-keep @kotlin.Metadata class *` rule used to live here. The Kotlin compiler
+# puts @Metadata on EVERY Kotlin class, so that rule stopped R8 from removing
+# dead code and renaming classes across all of the app's own code and all Kotlin
+# dependencies: R8 was switched on but neutralised.
 #
-# Quién lee @kotlin.Metadata en runtime: SOLO kotlin-reflect. Y kotlin-reflect
-# no está en este proyecto (0 referencias en libs.versions.toml, 0 en los
-# build.gradle.kts). El código propio tampoco hace reflexión: 0 usos de
+# Who reads @kotlin.Metadata at runtime: ONLY kotlin-reflect. kotlin-reflect is
+# not in this project (no reference in libs.versions.toml or in any
+# build.gradle.kts). The app's own code does no reflection either: no use of
 # Class.forName / .javaClass / newInstance / getDeclaredMethod /
-# getConstructors / KClass / typeOf<>. kotlinx.serialization, Koin, Room y
-# Ktor NO leen @Metadata.
+# getConstructors / KClass / typeOf<>. kotlinx.serialization, Koin, Room and
+# Ktor do NOT read @Metadata.
 #
-# Las rutas que SÍ dependen de nombres en runtime están cubiertas por las
-# consumer-rules que traen las propias librerías (verificado extrayendo los
-# AAR/JAR del releaseRuntimeClasspath) más las reglas dirigidas de abajo:
-#   - Room instancia <DB>_Impl con Class.forName  -> room-runtime/proguard.txt
-#     (`-keep class * extends androidx.room.RoomDatabase`) + sección Room.
-#   - kotlinx.serialization resuelve serializers por reflexión cuando quien
-#     llama es Ktor ContentNegotiation -> kotlinx-serialization-r8.pro +
-#     sección kotlinx.serialization.
-#   - Parcelable.CREATOR -> proguard-android-optimize.txt ya trae el
-#     -keepclassmembers (ver además la sección "Panes adaptativos").
-#   - MainActivity / NextcloudApplication -> AGP los keepea desde el manifest
+# The paths that DO depend on names at runtime are covered by the consumer rules
+# the libraries ship (checked by unpacking the AARs/JARs of the
+# releaseRuntimeClasspath) plus the targeted rules below:
+#   - Room instantiates <DB>_Impl with Class.forName  -> room-runtime/proguard.txt
+#     (`-keep class * extends androidx.room.RoomDatabase`) + Room section.
+#   - kotlinx.serialization resolves serializers by reflection when the caller
+#     is Ktor ContentNegotiation -> kotlinx-serialization-r8.pro +
+#     kotlinx.serialization section.
+#   - Parcelable.CREATOR -> proguard-android-optimize.txt already ships the
+#     -keepclassmembers (see also the "Adaptive panes" section).
+#   - MainActivity / NextcloudApplication -> AGP keeps them from the manifest
 #     (composeApp/build/intermediates/aapt_proguard_file/).
-#   - Initializers de androidx.startup nombrados en <meta-data> del manifest
-#     fusionado (incl. com.russhwolf.settings.SettingsInitializer)
+#   - androidx.startup initializers named in the merged manifest <meta-data>
+#     (incl. com.russhwolf.settings.SettingsInitializer)
 #     -> startup-runtime/proguard.txt.
 
 # Keep line numbers in release stack traces (obfuscated but readable).
@@ -99,22 +97,22 @@
 # Logging and SSL classes are loaded via ServiceLoader on some engines.
 -keep class io.ktor.util.logging.** { *; }
 
-# El engine se resuelve por ServiceLoader, y hasta 2026-07-27 aquí se keepeaba
-# `io.ktor.client.engine.okhttp.**` — el engine EQUIVOCADO: `ktor-client-okhttp`
-# ni siquiera es dependencia (el catálogo lo declara, nadie lo usa). La regla no
-# casaba con nada y de paso disimulaba que el engine REAL no tenía ninguna.
+# The engine is resolved through ServiceLoader. Keeping `io.ktor.client.engine.okhttp.**`
+# here would be wrong: `ktor-client-okhttp` is not a dependency (the catalog declares it,
+# nobody uses it), so such a rule would match nothing and would hide that the REAL engine
+# had none.
 #
-# `NetworkModule.android.kt:19` construye `HttpClient { ... }` SIN factory
-# explícita, así que io.ktor.client.HttpClientJvmKt hace
-# ServiceLoader.load(HttpClientEngineContainer::class.java, …) y lee
-# META-INF/services/io.ktor.client.HttpClientEngineContainer, cuyo contenido es
-# el TEXTO "io.ktor.client.engine.android.AndroidEngineContainer".
+# `NetworkModule.android.kt` builds `HttpClient { ... }` WITHOUT an explicit factory,
+# so io.ktor.client.HttpClientJvmKt calls
+# ServiceLoader.load(HttpClientEngineContainer::class.java, …) and reads
+# META-INF/services/io.ktor.client.HttpClientEngineContainer, whose content is
+# the TEXT "io.ktor.client.engine.android.AndroidEngineContainer".
 #
-# ktor-utils ya trae un -keep que preserva el NOMBRE de esa clase, pero en R8
-# full mode (activo: AGP 8.x por defecto, sin override en gradle.properties) un
-# -keep de clase NO conserva implícitamente el constructor sin argumentos, y
-# ServiceLoader lo necesita para instanciarla. Sin esto, la app arrancaría sin
-# red y solo en release.
+# ktor-utils already ships a -keep that preserves the NAME of that class, but in R8
+# full mode (on: AGP 8.x default, no override in gradle.properties) a class -keep
+# does NOT implicitly keep the no-argument constructor, and ServiceLoader needs it
+# to instantiate the class. Without this, the app would start without network,
+# and only in release.
 -keep class io.ktor.client.engine.android.AndroidEngineContainer { <init>(); }
 
 # The Java Service Provider Interface files under META-INF/services/ must
@@ -167,12 +165,12 @@
 #  They are instantiated by reflection inside `Room.databaseBuilder(...)`
 #  via the `@ConstructedBy` expect/actual pattern used by the KMP version.
 
-# QA17-09-02 (P0, medido en el Pixel 6a con el release firmado): la app se caía con
-# `UnsatisfiedLinkError: JNI_ERR returned from JNI_OnLoad ... libsqliteJni.so` en cuanto tocaba la
-# base de datos. El driver nativo de androidx.sqlite registra sus métodos contra los nombres de
-# SUS clases Java, y R8 las estaba renombrando (`androidx.sqlite.driver.* -> r3.*` en el mapping),
-# así que `JNI_OnLoad` no encontraba nada que registrar. El debug —sin R8— iba bien en el mismo
-# teléfono, que es lo que lo señala.
+# Without these, the signed release crashed with
+# `UnsatisfiedLinkError: JNI_ERR returned from JNI_OnLoad ... libsqliteJni.so` as soon as it
+# touched the database. The native androidx.sqlite driver registers its methods against the names
+# of ITS Java classes, and R8 was renaming them (`androidx.sqlite.driver.* -> r3.*` in the
+# mapping), so `JNI_OnLoad` found nothing to register. The debug build (no R8) worked fine on the
+# same phone, which is what pointed at R8.
 -keep class androidx.sqlite.driver.bundled.** { *; }
 -keepclasseswithmembernames class androidx.sqlite.** {
     native <methods>;
@@ -196,8 +194,8 @@
 -keep class com.google.crypto.tink.** { *; }
 -keep class androidx.security.crypto.** { *; }
 -dontwarn com.google.errorprone.annotations.**
-# Tink también anota con javax.annotation (JSR-305), que sólo existe al compilar. En la variante
-# `play` llegaba de rebote con Play Core; en la `fdroid` no, y R8 se paraba (2026-12-10).
+# Tink also annotates with javax.annotation (JSR-305), which only exists at compile time. In the
+# `play` flavor it came along with Play Core; in `fdroid` it doesn't, and R8 stopped.
 -dontwarn javax.annotation.Nullable
 -dontwarn javax.annotation.concurrent.GuardedBy
 -dontwarn javax.annotation.concurrent.ThreadSafe
@@ -220,11 +218,11 @@
 -dontwarn androidx.compose.**
 -keep class androidx.compose.runtime.** { *; }
 
-# Sin `-keep` para `androidx.compose.material.icons.**`: los iconos son clases normales que el
-# código referencia por nombre, sin reflexión, y R8 ya conserva los que se usan. Esa regla
-# inmovilizaba ENTERO material-icons-extended (sí está en releaseRuntimeClasspath, transitivo):
-# APK de release 38,9 MB → 29,5 MB al quitarla (2026-10-09), con los iconos del login vistos en
-# el emulador con el build de release.
+# No `-keep` for `androidx.compose.material.icons.**`: the icons are normal classes that the
+# code references by name, without reflection, and R8 already keeps the ones in use. Such a rule
+# pinned ALL of material-icons-extended (it is on releaseRuntimeClasspath, transitively): the
+# release APK went from 38.9 MB to 29.5 MB when it was removed, and the login icons were checked
+# on an emulator with the release build.
 
 # --------------------------------------------------------------------------
 #  Protobuf / datastore (used transitively by androidx.datastore)
@@ -241,20 +239,20 @@
 -keep class co.touchlab.kermit.** { *; }
 
 # --------------------------------------------------------------------------
-#  Panes adaptativos: sealed classes Parcelable con CREATOR escrito a mano
+#  Adaptive panes: Parcelable sealed classes with a hand-written CREATOR
 # --------------------------------------------------------------------------
 #
 #  `DetailPaneContent` (deck), `NotesDetailPaneContent`,
-#  `BookmarksDetailPaneContent` y `NewsDetailPaneContent` se guardan en el
-#  Bundle de rememberListDetailPaneScaffoldNavigator. Parcel.writeParcelable
-#  escribe getClass().getName(), y readParcelable hace Class.forName +
-#  getField("CREATOR"): el round-trip depende del NOMBRE de la subclase.
+#  `BookmarksDetailPaneContent` and `NewsDetailPaneContent` are saved in the
+#  Bundle of rememberListDetailPaneScaffoldNavigator. Parcel.writeParcelable
+#  writes getClass().getName(), and readParcelable does Class.forName +
+#  getField("CREATOR"): the round-trip depends on the NAME of the subclass.
 #
-#  El CREATOR en sí ya lo salva proguard-android-optimize.txt. Esto añade lo
-#  que falta: impedir que R8 (full mode) fusione horizontalmente las subclases
-#  del sealed, lo que rompería la restauración de estado tras muerte de proceso
-#  o rotación en tablet. Acotado a los 4 paquetes adaptativos para no perder
-#  shrinking en el resto de la app.
+#  The CREATOR itself is already kept by proguard-android-optimize.txt. This adds
+#  what is missing: stopping R8 (full mode) from horizontally merging the sealed
+#  subclasses, which would break state restoration after process death or a
+#  rotation on a tablet. Limited to the 4 adaptive packages so the rest of the
+#  app keeps its shrinking.
 -keep class com.desarrollodroide.nextcloudapps.feature.**.ui.adaptive.** { *; }
 
 # --------------------------------------------------------------------------
@@ -265,40 +263,36 @@
 -keep class com.desarrollodroide.nextcloudapps.NextcloudApplication { *; }
 
 # --------------------------------------------------------------------------
-#  PENDIENTE — segunda pasada de limpieza (auditoría 2026-07-27)
+#  TODO: second cleanup pass
 # --------------------------------------------------------------------------
 #
-#  NO aplicar hasta que la build de release de ESTA pasada esté verificada en
-#  dispositivo. Un cambio cada vez: si algo rompe, hay que saber cuál fue.
+#  Do NOT apply until the current release build is verified on a device. One
+#  change at a time: if something breaks, we need to know which one it was.
 #
-#  Reglas MUERTAS (no casan con nada en este classpath — borrar):
-#    · `-keep class * implements io.ktor.utils.io.core.Closeable { *; }`
-#      En ktor-io 3.2.3 `Closeable` es un typealias, no una clase; y el
-#      comentario que la acompaña habla de META-INF/services, que no es lo que
-#      hace la regla. Si R8 lo resolviera a AutoCloseable mantendría medio SDK.
-#    · Los `-dontwarn` de okhttp3 / conscrypt / bouncycastle / openjsse:
-#      ninguno está en el classpath de release.
-#    · `-keep`/`-dontwarn com.google.protobuf.**`: DataStore reempaqueta
-#      protobuf bajo androidx.datastore.preferences.protobuf y Tink bajo
-#      com.google.crypto.tink.shaded.protobuf. `com.google.protobuf` no existe.
+#  DEAD rules (they match nothing on this classpath; delete):
+#    - `-keep class * implements io.ktor.utils.io.core.Closeable { *; }`
+#      In ktor-io 3.2.3 `Closeable` is a typealias, not a class; and the
+#      comment next to it talks about META-INF/services, which is not what the
+#      rule does. If R8 resolved it to AutoCloseable it would keep half the SDK.
+#    - The `-dontwarn` rules for okhttp3 / conscrypt / bouncycastle / openjsse:
+#      none of them is on the release classpath.
+#    - `-keep`/`-dontwarn com.google.protobuf.**`: DataStore repackages
+#      protobuf under androidx.datastore.preferences.protobuf and Tink under
+#      com.google.crypto.tink.shaded.protobuf. `com.google.protobuf` does not exist.
 #
-#  Reglas REDUNDANTES (la librería trae la suya, mejor escrita):
+#  REDUNDANT rules (the library ships its own, better written):
 #    kotlinx.serialization (-dontnote, RuntimeVisibleAnnotations, Companion,
-#    serializer(...)), el `volatile <fields>` de Ktor y de coroutines, el
-#    `<init>()` de RoomDatabase, y los keeps de MainActivity/Application (AGP
-#    los genera desde el manifest). Ojo: la regla de Companion de este fichero
-#    es PEOR que la de la librería, que usa `-if @Serializable` y cubre además
-#    companions nombrados.
+#    serializer(...)), the `volatile <fields>` of Ktor and coroutines, the
+#    `<init>()` of RoomDatabase, and the keeps of MainActivity/Application (AGP
+#    generates them from the manifest). Note: the Companion rule in this file
+#    is WORSE than the library's, which uses `-if @Serializable` and also covers
+#    named companions.
 #
-#  Reglas SOBREDIMENSIONADAS (correctas, pero anulan el shrinking de su lib):
+#  OVERSIZED rules (correct, but they cancel the shrinking of their library):
 #    kotlinx.serialization.**, org.koin.**, androidx.room.**, Tink +
-#    security-crypto (cuyo proguard.txt está vacío A PROPÓSITO: "safe to
-#    shrink"), androidx.compose.runtime.** y co.touchlab.kermit.** (cuyo propio
-#    comentario admite que no usa reflexión).
-#    El `*ViewModel { public <init>(...); }` tiene justificación FALSA: las 4
-#    declaraciones de Koin usan lambda explícita `viewModel { ... }`, no
-#    reflexión de constructor (0 usos de viewModelOf/singleOf/factoryOf).
-#
-#  HECHO (2026-10-09): el `-keep` de `androidx.compose.material.icons.**` ya no
-#  está. `dependencyInsight` confirmó que material-icons-extended SÍ llega a
-#  releaseRuntimeClasspath (transitivo), y la regla lo inmovilizaba entero.
+#    security-crypto (whose proguard.txt is empty ON PURPOSE: "safe to
+#    shrink"), androidx.compose.runtime.** and co.touchlab.kermit.** (whose own
+#    comment admits it uses no reflection).
+#    The `*ViewModel { public <init>(...); }` rule has a FALSE justification: the
+#    4 Koin declarations use an explicit `viewModel { ... }` lambda, not
+#    constructor reflection (no use of viewModelOf/singleOf/factoryOf).

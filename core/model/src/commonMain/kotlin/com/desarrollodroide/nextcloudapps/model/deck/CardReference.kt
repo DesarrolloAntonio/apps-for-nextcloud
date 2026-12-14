@@ -6,12 +6,12 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
 /**
- * El enlace que lleva una tarjeta, ya resuelto por el servidor.
+ * The link a card carries, already resolved by the server.
  *
- * @param title el título de la página — el que la web enseña **en vez de** la URL pelada.
- * @param description el resumen, si lo hay.
- * @param imageUrl la miniatura (`open-graph` la llama `thumb`), si la hay.
- * @param link la URL a la que se va al tocar.
+ * @param title the page title, the one the web shows **instead of** the bare URL.
+ * @param description the summary, if there is one.
+ * @param imageUrl the thumbnail (`open-graph` calls it `thumb`), if there is one.
+ * @param link the URL opened on tap.
  */
 data class CardReference(
     val title: String,
@@ -23,23 +23,23 @@ data class CardReference(
 private val lenientJson = Json { ignoreUnknownKeys = true; isLenient = true }
 
 /**
- * Lee el `referenceData` de una tarjeta.
+ * Reads the `referenceData` of a card.
  *
- * El servidor serializa un `OCP\Collaboration\Reference\Reference`, que son cuatro claves:
- * `richObjectType`, `richObject`, `openGraphObject` y `accessible`.
+ * The server serializes an `OCP\Collaboration\Reference\Reference`, which has four keys:
+ * `richObjectType`, `richObject`, `openGraphObject` and `accessible`.
  *
- * **Manda `openGraphObject`**, y `richObject` es sólo el plan B. Los dos llevan lo mismo cuando el
- * enlace es una web normal (`richObjectType = "open-graph"`), pero `richObject` **cambia de forma
- * según el tipo**: si la tarjeta apunta a otra tarjeta de Deck, a un fichero o a una sala de Talk,
- * ahí van los campos de ese tipo y puede no haber `name` ni `link`. `openGraphObject` lo rellena
- * siempre la clase `Reference`, así que es el único que tiene la misma forma para todo. La web hace
- * lo mismo: el título sale de `referenceData.openGraphObject.name` (`CardItem.vue:158`).
+ * **`openGraphObject` wins**, and `richObject` is only plan B. Both carry the same when the link is
+ * a normal web page (`richObjectType = "open-graph"`), but `richObject` **changes shape depending
+ * on the type**: if the card points to another Deck card, a file or a Talk room, it holds the
+ * fields of that type and may have no `name` or `link`. `openGraphObject` is always filled by the
+ * `Reference` class, so it is the only one with the same shape for everything. The web does the
+ * same: the title comes from `referenceData.openGraphObject.name` (`CardItem.vue:158`).
  *
- * Aquí sólo se saca lo que se pinta; lo demás se ignora, y **cualquier cosa rara devuelve `null`**
- * en vez de reventar: es un campo que llena un servidor ajeno con datos de una web ajena, así que
- * no se puede dar nada por hecho.
+ * Only what is drawn is taken here; the rest is ignored, and **anything odd returns `null`**
+ * instead of crashing: it is a field filled by a foreign server with data from a foreign web page,
+ * so nothing can be taken for granted.
  *
- * Desde Swift: `CardReferenceKt.cardReferenceOf(referenceData:)`.
+ * From Swift: `CardReferenceKt.cardReferenceOf(referenceData:)`.
  */
 fun cardReferenceOf(referenceData: String?): CardReference? {
     if (referenceData.isNullOrBlank()) return null
@@ -50,21 +50,21 @@ fun cardReferenceOf(referenceData: String?): CardReference? {
         val rich = root["richObject"] as? JsonObject
         if (openGraph == null && rich == null) return null
 
-        // Campo a campo, no el objeto entero: un `openGraphObject` al que le falte la miniatura no
-        // debe tirar por tierra la que sí trae `richObject`.
+        // Field by field, not the whole object: an `openGraphObject` that lacks the thumbnail must
+        // not discard the one that `richObject` does carry.
         fun field(name: String): String? =
             openGraph.stringOrNull(name) ?: rich.stringOrNull(name)
 
-        // Sin enlace no hay referencia que pintar; sin nombre no mejora nada sobre la URL.
+        // Without a link there is no reference to draw; without a name it improves nothing over the URL.
         val link = field("link") ?: return null
-        // Autopass 2026-10-07 (Nextcloud 35): para una tarjeta de Deck `openGraphObject.name` es
-        // la propia URL; el título de verdad va en `richObject.card.title` (lo que pinta la web).
-        val tituloDeTarjeta = if ((root["richObjectType"] as? JsonPrimitive)?.contentOrNullSafe() == "deck-card") {
+        // On Nextcloud 35, for a Deck card `openGraphObject.name` is the URL itself; the real title is
+        // in `richObject.card.title` (what the web draws).
+        val cardTitle = if ((root["richObjectType"] as? JsonPrimitive)?.contentOrNullSafe() == "deck-card") {
             (rich?.get("card") as? JsonObject).stringOrNull("title")
         } else {
             null
         }
-        val title = tituloDeTarjeta ?: field("name") ?: return null
+        val title = cardTitle ?: field("name") ?: return null
 
         CardReference(
             title = title,
@@ -77,23 +77,23 @@ fun cardReferenceOf(referenceData: String?): CardReference? {
     }
 }
 
-/** El campo como texto, o `null` si no está, no es un primitivo o viene vacío. */
+/** The field as text, or `null` if it is missing, is not a primitive or is empty. */
 private fun JsonObject?.stringOrNull(name: String): String? =
     (this?.get(name) as? JsonPrimitive)?.contentOrNullSafe()?.takeIf { it.isNotBlank() }
 
 /**
- * `contentOrNull` peta si el primitivo no es string (un número, por ejemplo), y `JsonNull.content`
- * devuelve la cadena `"null"` — que pintada en la UI queda peor que no pintar nada.
+ * `contentOrNull` blows up if the primitive is not a string (a number, for example), and
+ * `JsonNull.content` returns the string `"null"`, which drawn in the UI is worse than drawing nothing.
  */
 private fun JsonPrimitive.contentOrNullSafe(): String? =
     if (this is JsonNull) null else try { content } catch (e: Exception) { null }
 
 /**
- * El título que hay que enseñar para [card].
+ * The title to show for [card].
  *
- * Si el título es **sólo una URL** y el servidor ha resuelto el enlace, se enseña el título de la
- * página, que es lo que hace la web. Si el usuario ha escrito un título de verdad, ese manda: no se
- * le pisa lo que ha puesto.
+ * If the title is **only a URL** and the server has resolved the link, the page title is shown,
+ * which is what the web does. If the user wrote a real title, that one wins: what they typed is
+ * not overwritten.
  */
 fun displayTitleOf(card: Card): String {
     if (!card.title.isUrlOnly()) return card.title
@@ -101,17 +101,17 @@ fun displayTitleOf(card: Card): String {
 }
 
 /**
- * La URL que lleva la tarjeta, si lleva alguna.
+ * The URL the card carries, if it carries one.
  *
- * Sale del enlace que ha resuelto el servidor o, si no lo ha resuelto, del propio título cuando es
- * sólo una URL. La web marca estas tarjetas con un icono de enlace, y lo hace **aunque no haya
- * resuelto el título**: en el tablero de Antonio se ven varias con la URL pelada y su iconito.
+ * It comes from the link the server resolved or, if it did not resolve it, from the title itself
+ * when it is only a URL. The web marks these cards with a link icon, and does so **even when the
+ * title was not resolved**: bare-URL cards show the icon too.
  */
 fun cardLinkOf(card: Card): String? =
     cardReferenceOf(card.referenceData)?.link
         ?: card.title.takeIf { it.isUrlOnly() }?.trim()
 
-/** Una única URL y nada más: ni texto delante, ni detrás. */
+/** A single URL and nothing else: no text before it, none after. */
 fun String.isUrlOnly(): Boolean {
     val t = trim()
     if (t.isEmpty() || t.any { it.isWhitespace() }) return false

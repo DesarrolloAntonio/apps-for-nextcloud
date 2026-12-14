@@ -21,14 +21,14 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
 
         setContent {
-            // `testTagsAsResourceId` expone los `Modifier.testTag(...)` de todo el árbol como
-            // `resource-id` de Android. Sin esto, UiAutomator NO ve las etiquetas y cualquier
-            // `By.res("bm_fab_add")` no encuentra nada — falla en silencio, sin decir por qué.
+            // `testTagsAsResourceId` exposes the `Modifier.testTag(...)` of the whole tree as
+            // Android `resource-id`. Without this, UiAutomator does NOT see the tags and any
+            // `By.res("bm_fab_add")` finds nothing — it fails silently, without saying why.
             //
-            // Va en la raíz a posta: la propiedad la lee el dueño de la semántica, así que puesta
-            // aquí cubre toda la app y ningún módulo tiene que acordarse de repetirla.
+            // It sits at the root on purpose: the semantics owner reads the property, so putting it
+            // here covers the whole app and no module has to remember to repeat it.
             //
-            // Sólo afecta a los tests instrumentados; en runtime no cambia nada.
+            // It only affects instrumented tests; at runtime nothing changes.
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -41,7 +41,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        // Cuenta los días de uso para decidir cuándo pedir la valoración (`InAppReviewHost`).
+        // Counts days of use to decide when to ask for a review (`InAppReviewHost`).
         InAppReviewPrompter(this).recordUse()
     }
 }

@@ -1,15 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-    AND-16: `allowBackup="false"` solo corta la copia a la nube.
+    `allowBackup="false"` only stops the copy to the cloud.
 
-    Desde Android 12 (API 31) la transferencia entre móviles va por su propio canal
-    (`device-transfer`) y lo controla ESTE fichero. Sin él, al cambiar de teléfono se copiaban
-    íntegras las cuatro bases de Room —bookmarks, notas, artículos y tarjetas, con su contenido— y
-    las preferencias, incluido el almacén cifrado, cuya clave vive en el Keystore del móvil VIEJO y
-    por tanto no viaja: en destino quedan datos ilegibles y una sesión rota.
+    Since Android 12 (API 31), transfer between phones goes through its own channel
+    (`device-transfer`) and THIS file controls it. Without it, when switching phones the four Room
+    databases (bookmarks, notes, articles and cards, with their content) and the preferences were
+    copied whole, including the encrypted store, whose key lives in the OLD phone's Keystore and
+    therefore does not travel: the destination ends up with unreadable data and a broken session.
 
-    Se excluye todo. La app se reconstruye sola: basta con volver a iniciar sesión y sincronizar,
-    que es lo correcto para un cliente cuya fuente de verdad está en el servidor.
+    Everything is excluded. The app rebuilds itself: signing in again and syncing is enough, which
+    is the right thing for a client whose source of truth is on the server.
 -->
 <data-extraction-rules>
     <cloud-backup>
