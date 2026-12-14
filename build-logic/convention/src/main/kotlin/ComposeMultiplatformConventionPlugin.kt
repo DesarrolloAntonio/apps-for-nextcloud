@@ -30,9 +30,8 @@ class ComposeMultiplatformConventionPlugin : Plugin<Project> {
                 // so declaring it in commonMain would only make Kotlin/Native download and
                 // link Compose + Skia (skiko) into the framework for nothing.
                 //
-                // material3 goes here in its 1.11-alpha version (Expressive): with no Compose commonMain,
-                // the "don't use 1.11+ APIs" restriction is gone; it existed because that version
-                // does not publish klibs for the `uikit*` targets.
+                // material3 uses its 1.11 alpha (Expressive) here. That version publishes no klibs for
+                // the `uikit*` targets, which is fine because only Android uses it.
                 findByName("androidMain")?.dependencies {
                     implementation(composeDeps.runtime)
                     implementation(composeDeps.foundation)

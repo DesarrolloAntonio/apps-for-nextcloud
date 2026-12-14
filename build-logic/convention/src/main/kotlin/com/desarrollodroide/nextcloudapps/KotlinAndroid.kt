@@ -9,7 +9,8 @@ internal fun Project.configureKotlinAndroid(
 ) = extension.apply {
 
     val moduleName = path.split(":").drop(2).joinToString(".")
-    namespace = if(moduleName.isNotEmpty()) "com.desarrollodroide.nextcloudapps.$moduleName" else "com.desarrollodroide.nextcloudapps"
+    val baseNamespace = "com.desarrollodroide.nextcloudapps"
+    namespace = if (moduleName.isNotEmpty()) "$baseNamespace.$moduleName" else baseNamespace
 
     compileSdk = libs.findVersion("android.compileSdk").get().requiredVersion.toInt()
     defaultConfig {

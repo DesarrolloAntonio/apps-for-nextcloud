@@ -15,7 +15,8 @@ internal fun Project.configureKotlinMultiplatform(
         }
     }
 
-    listOf(iosArm64(), iosSimulatorArm64())
+    iosArm64()
+    iosSimulatorArm64()
 
     applyDefaultHierarchyTemplate()
 
@@ -26,12 +27,12 @@ internal fun Project.configureKotlinMultiplatform(
                 api(libs.findLibrary("koin.core").get())
                 implementation(libs.findLibrary("kermit").get())
             }
+        }
 
-            androidMain {
-                dependencies {
-                    implementation(libs.findLibrary("koin.android").get())
-                    implementation(libs.findLibrary("kotlinx.coroutines.android").get())
-                }
+        androidMain {
+            dependencies {
+                implementation(libs.findLibrary("koin.android").get())
+                implementation(libs.findLibrary("kotlinx.coroutines.android").get())
             }
         }
     }
