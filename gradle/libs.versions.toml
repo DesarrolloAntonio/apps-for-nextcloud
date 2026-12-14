@@ -24,7 +24,6 @@ compose-plugin = "1.10.3"
 # 1.11-alpha which exposes them. Drop the override once CMP ships a stable
 # bundled material3 with Expressive.
 compose-material3-expressive = "1.11.0-alpha07"
-filekit = "0.10.0"
 kotlin = "2.2.20"
 kotlinx-coroutines-test = "1.10.2"
 koin = "4.1.0"
@@ -69,7 +68,6 @@ androidx-lifecycle-viewmodel = { module = "org.jetbrains.androidx.lifecycle:life
 androidx-lifecycle-runtimeCompose = { module = "org.jetbrains.androidx.lifecycle:lifecycle-runtime-compose", version.ref = "lifecycle" }
 coil-network-ktor = { module = "io.coil-kt.coil3:coil-network-ktor3", version.ref = "coil" }
 coil_compose = { module = "io.coil-kt.coil3:coil-compose", version.ref = "coil" }
-filekit-core = { module = "io.github.vinceglb:filekit-core", version.ref = "filekit" }
 kermit = { module = "co.touchlab:kermit", version.ref = "kermit" }
 kotlin-test = { module = "org.jetbrains.kotlin:kotlin-test", version.ref = "kotlin" }
 kotlinx-coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "kotlinx-coroutines-test" }

@@ -69,8 +69,16 @@ kotlin {
     }
     
     sourceSets {
+        // Compose, navigation, koin-compose and Coil only here: iOS is SwiftUI and draws no Compose.
         androidMain.dependencies {
+            implementation(compose.material3)
             implementation(compose.preview)
+            implementation(libs.compose.ui.tooling.preview)
+            implementation(libs.navigation.compose)
+            implementation(libs.koin.compose)
+            implementation(libs.koin.composeVM)
+            implementation(libs.coil.compose)
+            implementation(libs.coil.network.ktor)
             implementation(libs.androidx.activity.compose)
             implementation(libs.androidx.activity.ktx)
             implementation(libs.koin.android)
@@ -105,27 +113,11 @@ kotlin {
             implementation(projects.core.data)
             api(projects.core.domain)
 
-            // Compose
-            implementation(compose.material3)
-            implementation(compose.components.resources)
-            implementation(libs.compose.ui.tooling.preview)
-            implementation(compose.preview)
-
-            // Navigation
-            implementation(libs.navigation.compose)
-
             // DI
             api(libs.koin.core)
-            implementation(libs.koin.compose)
-            implementation(libs.koin.composeVM)
 
             // Network
             implementation(libs.ktor.client.core)
-            implementation(libs.coil.compose)
-            implementation(libs.coil.network.ktor)
-
-            // File handling
-            implementation(libs.filekit.core)
         }
 
         iosMain.dependencies {
