@@ -1,4 +1,4 @@
-package com.desarrollodroide.reorderable
+package com.desarrollodroide.nextcloudapps.feature.deck.ui.reorder
 
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.lazy.LazyListState

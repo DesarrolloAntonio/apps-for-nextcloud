@@ -27,8 +27,8 @@ import com.desarrollodroide.nextcloudapps.model.deck.Board
 import com.desarrollodroide.nextcloudapps.feature.deck.utils.ColorUtils
 import com.desarrollodroide.nextcloudapps.model.deck.Card
 import com.desarrollodroide.nextcloudapps.model.deck.Stack
-import com.desarrollodroide.reorderable.KanbanReorderContainer
-import com.desarrollodroide.reorderable.rememberKanbanReorderState
+import com.desarrollodroide.nextcloudapps.feature.deck.ui.reorder.BoardReorderContainer
+import com.desarrollodroide.nextcloudapps.feature.deck.ui.reorder.rememberBoardReorderState
 
 /**
  * Displays board content with horizontal scrolling stack columns.
@@ -36,7 +36,7 @@ import com.desarrollodroide.reorderable.rememberKanbanReorderState
  * - Phone: Column width = screen width - padding (one column visible at a time)
  * - Tablet: Column width = 300dp (multiple columns visible)
  *
- * Uses compose-reorderable (KanOne pattern) for drag & drop:
+ * Drag & drop comes from `ui/reorder`:
  * - ONE gesture handler on the entire board container
  * - Card drag: within-column reorder + cross-column transfer
  * - Column drag: long press on header to reorder stacks
@@ -150,8 +150,8 @@ fun BoardTabsContent(
     var localStacks by remember(stacks) { mutableStateOf(stacks) }
     LaunchedEffect(stacks) { localStacks = stacks }
 
-    // Kanban reorder state — ONE state for the entire board
-    val kanbanState = rememberKanbanReorderState<Card>(
+    // ONE reorder state for the entire board
+    val boardReorderState = rememberBoardReorderState<Card>(
         boardListState = lazyRowState,
         onCardReorder = { fromColumnKey, fromIndex, toColumnKey, toIndex ->
             // Local UI reorder only — no API calls here
@@ -161,8 +161,8 @@ fun BoardTabsContent(
             val newCardsByStack = cardsByStack.toMutableMap()
 
             // Remove from source stack
-            val sourceCards = newCardsByStack[fromStackId]?.toMutableList() ?: return@rememberKanbanReorderState
-            if (fromIndex !in sourceCards.indices) return@rememberKanbanReorderState
+            val sourceCards = newCardsByStack[fromStackId]?.toMutableList() ?: return@rememberBoardReorderState
+            if (fromIndex !in sourceCards.indices) return@rememberBoardReorderState
             val movedCard = sourceCards.removeAt(fromIndex)
             newCardsByStack[fromStackId] = sourceCards
 
@@ -194,9 +194,9 @@ fun BoardTabsContent(
         }
     )
 
-    // ONE container wrapping the entire board — KanOne pattern
-    KanbanReorderContainer(
-        state = kanbanState,
+    // ONE container wrapping the entire board: it owns the drag gesture
+    BoardReorderContainer(
+        state = boardReorderState,
         modifier = Modifier
             .fillMaxSize()
             .onSizeChanged { size ->
@@ -233,7 +233,7 @@ fun BoardTabsContent(
                     bottomPadding = bottomPadding,
                     stack = stack,
                     cards = stackCards,
-                    kanbanState = null,
+                    boardReorderState = null,
                     boardId = board.id,
                     boardColor = boardColor,
                     authHeader = authHeader,
@@ -276,8 +276,8 @@ fun BoardTabsContent(
                 }
 
                 // Ghost alpha for dragged column
-                val isColumnDragged = kanbanState.isDraggingColumn &&
-                    kanbanState.draggedColumnKey == stack.id
+                val isColumnDragged = boardReorderState.isDraggingColumn &&
+                    boardReorderState.draggedColumnKey == stack.id
                 val ghostAlpha by animateFloatAsState(
                     targetValue = if (isColumnDragged) 0.05f else 1f,
                     animationSpec = tween(durationMillis = 150),
@@ -288,7 +288,7 @@ fun BoardTabsContent(
                     bottomPadding = bottomPadding,
                     stack = stack,
                     cards = cardsByStack[stack.id] ?: emptyList(),
-                    kanbanState = if (isDragDropEnabled) kanbanState else null,
+                    boardReorderState = if (isDragDropEnabled) boardReorderState else null,
                     stackIndex = stackIndex,
                     boardId = board.id,
                     boardColor = boardColor,

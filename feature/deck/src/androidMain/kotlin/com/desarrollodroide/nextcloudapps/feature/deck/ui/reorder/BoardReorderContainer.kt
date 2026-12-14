@@ -1,4 +1,4 @@
-package com.desarrollodroide.reorderable
+package com.desarrollodroide.nextcloudapps.feature.deck.ui.reorder
 
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.Box
@@ -16,22 +16,22 @@ import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 
 /**
- * Container that owns gesture detection for the entire kanban board.
+ * Container that owns gesture detection for the entire board.
  *
  * Architecture:
  * - ONE gesture handler wrapping the entire board (LazyRow + all columns)
  * - Supports both card drag (long press on card) and column drag (long press on header)
  * - Renders the appropriate drag overlay on top of everything
  *
- * @param state The shared kanban reorder state.
+ * @param state The shared board reorder state.
  * @param modifier Modifier for the container.
  * @param cardDragOverlay Composable for the card drag overlay. Receives the dragged card data.
  * @param columnDragOverlay Composable for the column drag overlay. Receives the dragged column key.
  * @param content The main content (LazyRow with columns).
  */
 @Composable
-fun <T> KanbanReorderContainer(
-    state: KanbanReorderState<T>,
+fun <T> BoardReorderContainer(
+    state: BoardReorderState<T>,
     modifier: Modifier = Modifier,
     cardDragOverlay: @Composable (T) -> Unit = {},
     columnDragOverlay: @Composable (columnKey: Any) -> Unit = {},

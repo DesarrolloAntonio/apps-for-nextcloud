@@ -50,7 +50,7 @@ abstract class CardDetailE2EBase : BaseE2ETest() {
      * Opens the detail through the card's ⋮ menu → «Card details».
      *
      * Tapping the card directly does NOT work from UiAutomator: the `dragAfterLongPress` gesture of
-     * compose-reorderable swallows the pointer events.
+     * the board drag & drop swallows the pointer events.
      */
     protected fun openCardDetail(cardName: String, attempts: Int = 2) {
         repeat(attempts) { attempt ->

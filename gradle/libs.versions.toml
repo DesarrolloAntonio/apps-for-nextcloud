@@ -49,7 +49,6 @@ androidx-security-crypto = "1.1.0"
 # core, which is plain Java (~500 KB) and does not drag in Play Services as ML Kit would.
 androidx-camera = "1.5.3"
 zxing-core = "3.5.3"
-compose-reorderable = "1.0.0"
 compose-material3-adaptive = "1.2.0"
 multiplatform-markdown-renderer = "0.31.0"
 room = "2.8.0"
@@ -112,7 +111,6 @@ multiplatform-settings = { module = "com.russhwolf:multiplatform-settings", vers
 multiplatform-settings-no-arg = { module = "com.russhwolf:multiplatform-settings-no-arg", version.ref = "multiplatform-settings" }
 multiplatform-settings-test = { module = "com.russhwolf:multiplatform-settings-test", version.ref = "multiplatform-settings" }
 androidx-security-crypto = { module = "androidx.security:security-crypto", version.ref = "androidx-security-crypto" }
-compose-reorderable = { module = "com.desarrollodroide.reorderable:reorderable", version.ref = "compose-reorderable" }
 
 # Compose Material 3 Adaptive (Android only)
 compose-material3-adaptive = { module = "androidx.compose.material3.adaptive:adaptive", version.ref = "compose-material3-adaptive" }

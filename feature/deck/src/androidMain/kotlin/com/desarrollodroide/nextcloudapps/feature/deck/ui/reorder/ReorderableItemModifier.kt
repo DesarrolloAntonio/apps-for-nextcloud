@@ -1,4 +1,4 @@
-package com.desarrollodroide.reorderable
+package com.desarrollodroide.nextcloudapps.feature.deck.ui.reorder
 
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue

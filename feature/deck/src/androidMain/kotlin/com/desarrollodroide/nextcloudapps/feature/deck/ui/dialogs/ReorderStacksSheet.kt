@@ -18,9 +18,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.desarrollodroide.nextcloudapps.model.deck.Stack
-import com.desarrollodroide.reorderable.ReorderContainer
-import com.desarrollodroide.reorderable.reorderableItem
-import com.desarrollodroide.reorderable.rememberReorderState
+import com.desarrollodroide.nextcloudapps.feature.deck.ui.reorder.ReorderContainer
+import com.desarrollodroide.nextcloudapps.feature.deck.ui.reorder.reorderableItem
+import com.desarrollodroide.nextcloudapps.feature.deck.ui.reorder.rememberReorderState
 import com.desarrollodroide.nextcloudapps.common.utils.countOf
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -109,7 +109,7 @@ fun ReorderStacksSheet(
 
                 Spacer(modifier = Modifier.height(16.dp))
 
-                // Reorderable list with compose-reorderable
+                // Reorderable list
                 val lazyListState = rememberLazyListState()
                 val reorderState = rememberReorderState<Stack>(
                     lazyListState = lazyListState,

@@ -427,7 +427,7 @@ class BoardContentViewModel(
      * was exactly that: `loadBoard` only fires when the pane is mounted, so leaving and entering
      * was the only "refresh" available.
      *
-     * A vertical pull-to-refresh does not work here: the kanban already scrolls horizontally and
+     * A vertical pull-to-refresh does not work here: the board already scrolls horizontally and
      * each column vertically, and the gesture would fight with card drag & drop. It is a menu
      * action instead.
      */

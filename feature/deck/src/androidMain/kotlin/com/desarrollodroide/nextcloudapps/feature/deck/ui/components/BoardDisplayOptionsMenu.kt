@@ -173,7 +173,7 @@ private fun ColumnScope.ViewMenuContent(
     }
 
     // Reload from the server. This is a menu item and not pull-to-refresh because the vertical
-    // gesture already belongs to the kanban columns and the card drag & drop.
+    // gesture already belongs to the board columns and the card drag & drop.
     onRefresh?.let { refresh ->
         ViewMenuItem(
             text = "Refresh board",

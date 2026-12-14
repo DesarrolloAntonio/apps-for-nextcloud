@@ -1,4 +1,4 @@
-package com.desarrollodroide.reorderable
+package com.desarrollodroide.nextcloudapps.feature.deck.ui.reorder
 
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.lazy.LazyListState
@@ -21,7 +21,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
- * Information about a registered column in the kanban board.
+ * Information about a registered column in the board.
  */
 internal data class ColumnInfo(
     val key: Any,
@@ -36,7 +36,7 @@ internal data class ColumnInfo(
 }
 
 /**
- * Information about a registered card in the kanban board.
+ * Information about a registered card in the board.
  */
 internal data class CardInfo<T>(
     val key: Any,
@@ -55,14 +55,14 @@ internal data class CardInfo<T>(
 /**
  * What kind of drag is active.
  */
-enum class KanbanDragMode {
+enum class BoardDragMode {
     NONE,
     CARD,
     COLUMN
 }
 
 /**
- * Central state for kanban board reorder operations.
+ * Central state for board reorder operations.
  *
  * Architecture:
  * - ONE gesture on the board container (not per-column)
@@ -70,9 +70,16 @@ enum class KanbanDragMode {
  * - Supports within-column reorder, cross-column card transfer,
  *   AND column reorder (drag by header)
  * - Auto-scroll: vertical (within column) and horizontal (board LazyRow)
+ *
+ * Detecting the gesture once, on the container, and letting each item only report its
+ * coordinates avoids pointer-input fights with the lazy lists. The approach (one gesture
+ * detector for the whole board, a registry of coordinates, and swaps decided by comparing the
+ * centre of the dragged item with the centre of its neighbour) follows the one in KanOne by
+ * EduCost (https://github.com/EduCost/KanOne), also GPL-3.0. The code was written for this
+ * project.
  */
 @Stable
-class KanbanReorderState<T> internal constructor(
+class BoardReorderState<T> internal constructor(
     val boardListState: LazyListState,
     internal val onCardReorder: (fromColumnKey: Any, fromIndex: Int, toColumnKey: Any, toIndex: Int) -> Unit,
     internal val onColumnReorder: (fromIndex: Int, toIndex: Int) -> Unit,
@@ -92,12 +99,12 @@ class KanbanReorderState<T> internal constructor(
 
     // ---- Drag Mode ----
 
-    var dragMode: KanbanDragMode by mutableStateOf(KanbanDragMode.NONE)
+    var dragMode: BoardDragMode by mutableStateOf(BoardDragMode.NONE)
         internal set
 
-    val isDragging: Boolean get() = dragMode != KanbanDragMode.NONE
-    val isDraggingCard: Boolean get() = dragMode == KanbanDragMode.CARD
-    val isDraggingColumn: Boolean get() = dragMode == KanbanDragMode.COLUMN
+    val isDragging: Boolean get() = dragMode != BoardDragMode.NONE
+    val isDraggingCard: Boolean get() = dragMode == BoardDragMode.CARD
+    val isDraggingColumn: Boolean get() = dragMode == BoardDragMode.COLUMN
 
     // ---- Card Drag State ----
 
@@ -232,7 +239,7 @@ class KanbanReorderState<T> internal constructor(
         pointerToItemOffset = itemTopLeftInContainer - pressPositionInContainer
         itemBeingDraggedOffset = itemTopLeftInContainer
 
-        dragMode = KanbanDragMode.CARD
+        dragMode = BoardDragMode.CARD
     }
 
     private fun startColumnDrag(hitColumn: ColumnInfo, pressPositionInContainer: Offset) {
@@ -252,7 +259,7 @@ class KanbanReorderState<T> internal constructor(
         pointerToItemOffset = columnTopLeftInContainer - pressPositionInContainer
         itemBeingDraggedOffset = columnTopLeftInContainer
 
-        dragMode = KanbanDragMode.COLUMN
+        dragMode = BoardDragMode.COLUMN
     }
 
     internal fun onDrag(pointerPosition: Offset?) {
@@ -266,19 +273,19 @@ class KanbanReorderState<T> internal constructor(
         }
 
         when (dragMode) {
-            KanbanDragMode.CARD -> {
+            BoardDragMode.CARD -> {
                 if (!pendingCardSwapSettled) {
                     checkForCardSwapOrTransfer()
                 }
                 // Always evaluate auto-scroll, even during debounce
                 handleColumnAutoScroll()
             }
-            KanbanDragMode.COLUMN -> {
+            BoardDragMode.COLUMN -> {
                 if (!pendingColumnSwapSettled) {
                     checkForColumnSwap()
                 }
             }
-            KanbanDragMode.NONE -> {}
+            BoardDragMode.NONE -> {}
         }
 
         // Board auto-scroll applies to both card and column drag
@@ -288,7 +295,7 @@ class KanbanReorderState<T> internal constructor(
     internal fun onDragEnd() {
         // Notify about the final position before resetting state
         when (dragMode) {
-            KanbanDragMode.CARD -> {
+            BoardDragMode.CARD -> {
                 val card = draggedCard
                 val fromColumn = originalCardColumnKey
                 val toColumn = draggedCardColumnKey
@@ -297,10 +304,10 @@ class KanbanReorderState<T> internal constructor(
                     onCardDrop?.invoke(card, fromColumn, toColumn, toIndex)
                 }
             }
-            KanbanDragMode.COLUMN -> {
+            BoardDragMode.COLUMN -> {
                 onColumnDrop?.invoke()
             }
-            KanbanDragMode.NONE -> {}
+            BoardDragMode.NONE -> {}
         }
         cancelAllAutoScroll()
         reset()
@@ -539,7 +546,7 @@ class KanbanReorderState<T> internal constructor(
 
     private fun handleColumnAutoScroll() {
         // Only applies to card drag
-        if (dragMode != KanbanDragMode.CARD) return
+        if (dragMode != BoardDragMode.CARD) return
 
         val currentColumnKey = draggedCardColumnKey ?: return
         val column = columnRegistry[currentColumnKey] ?: return
@@ -598,9 +605,9 @@ class KanbanReorderState<T> internal constructor(
 
         // Use the appropriate size based on drag mode
         val overlayWidth = when (dragMode) {
-            KanbanDragMode.CARD -> draggedCardSize.width.toFloat()
-            KanbanDragMode.COLUMN -> draggedColumnSize.width.toFloat()
-            KanbanDragMode.NONE -> return
+            BoardDragMode.CARD -> draggedCardSize.width.toFloat()
+            BoardDragMode.COLUMN -> draggedColumnSize.width.toFloat()
+            BoardDragMode.NONE -> return
         }
 
         val overlayLeftInRoot = containerPositionInRoot.x + itemBeingDraggedOffset.x
@@ -667,7 +674,7 @@ class KanbanReorderState<T> internal constructor(
     }
 
     private fun reset() {
-        dragMode = KanbanDragMode.NONE
+        dragMode = BoardDragMode.NONE
         // Card state
         draggedCardKey = null
         draggedCard = null
@@ -689,7 +696,7 @@ class KanbanReorderState<T> internal constructor(
 }
 
 /**
- * Creates and remembers a [KanbanReorderState].
+ * Creates and remembers a [BoardReorderState].
  *
  * @param boardListState The LazyListState for the horizontal board (LazyRow).
  * @param onCardReorder Called on every position change during drag (for local UI reorder).
@@ -702,20 +709,20 @@ class KanbanReorderState<T> internal constructor(
  *   Use this for API/sync operations instead of onColumnReorder.
  */
 @Composable
-fun <T> rememberKanbanReorderState(
+fun <T> rememberBoardReorderState(
     boardListState: LazyListState,
     onCardReorder: (fromColumnKey: Any, fromIndex: Int, toColumnKey: Any, toIndex: Int) -> Unit,
     onColumnReorder: (fromIndex: Int, toIndex: Int) -> Unit = { _, _ -> },
     onCardDrop: ((cardData: T, fromColumnKey: Any, toColumnKey: Any, toIndex: Int) -> Unit)? = null,
     onColumnDrop: (() -> Unit)? = null,
     autoScrollConfig: AutoScrollConfig = AutoScrollConfig()
-): KanbanReorderState<T> {
+): BoardReorderState<T> {
     val currentOnCardReorder by rememberUpdatedState(onCardReorder)
     val currentOnColumnReorder by rememberUpdatedState(onColumnReorder)
     val currentOnCardDrop by rememberUpdatedState(onCardDrop)
     val currentOnColumnDrop by rememberUpdatedState(onColumnDrop)
     return remember(boardListState) {
-        KanbanReorderState(
+        BoardReorderState(
             boardListState = boardListState,
             onCardReorder = { fck, fi, tck, ti -> currentOnCardReorder(fck, fi, tck, ti) },
             onColumnReorder = { fi, ti -> currentOnColumnReorder(fi, ti) },

@@ -764,7 +764,7 @@ class StackE2ETest : BaseE2ETest() {
             fromBounds.centerY(),
             toBounds.centerX(),
             toBounds.centerY(),
-            40 // Slow enough for compose-reorderable to register
+            40 // Slow enough for the board drag & drop to register
         )
         waitFor(1500)
     }

@@ -43,27 +43,27 @@ import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.card.CardIt
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.card.CardMenuActions
 import com.desarrollodroide.nextcloudapps.model.deck.Card
 import com.desarrollodroide.nextcloudapps.model.deck.Stack
-import com.desarrollodroide.reorderable.KanbanReorderState
-import com.desarrollodroide.reorderable.kanbanCardItem
-import com.desarrollodroide.reorderable.kanbanColumn
-import com.desarrollodroide.reorderable.kanbanColumnHeader
-import com.desarrollodroide.reorderable.kanbanColumnList
+import com.desarrollodroide.nextcloudapps.feature.deck.ui.reorder.BoardReorderState
+import com.desarrollodroide.nextcloudapps.feature.deck.ui.reorder.reorderableCard
+import com.desarrollodroide.nextcloudapps.feature.deck.ui.reorder.reorderableColumn
+import com.desarrollodroide.nextcloudapps.feature.deck.ui.reorder.reorderableColumnHeader
+import com.desarrollodroide.nextcloudapps.feature.deck.ui.reorder.reorderableColumnList
 
 /**
  * A stack column card component that displays a stack with its header, cards list, and add button.
  * This is the iOS-style column layout used in horizontal scroll and pager layouts.
  *
- * Uses compose-reorderable (KanOne pattern):
- * - kanbanColumn modifier registers this column's full bounds
- * - kanbanColumnHeader modifier registers the header for column drag detection
- * - kanbanColumnList modifier registers the card list area for auto-scroll
- * - kanbanCardItem modifier registers each card for drag detection
+ * Drag & drop comes from `ui/reorder`:
+ * - reorderableColumn modifier registers this column's full bounds
+ * - reorderableColumnHeader modifier registers the header for column drag detection
+ * - reorderableColumnList modifier registers the card list area for auto-scroll
+ * - reorderableCard modifier registers each card for drag detection
  */
 @Composable
 fun StackColumnCard(
     stack: Stack,
     cards: List<Card>,
-    kanbanState: KanbanReorderState<Card>?,
+    boardReorderState: BoardReorderState<Card>?,
     stackIndex: Int = 0,
     boardId: Int,
     /** Board color (`board.color` already parsed): tints the column header. */
@@ -102,14 +102,14 @@ fun StackColumnCard(
     val showEmptyState = cards.isEmpty() && stacksReady
     val lazyListState = rememberLazyListState()
 
-    // Build column modifier — register with kanban state if enabled
-    val columnModifier = if (kanbanState != null && isDragDropEnabled && !isOverlay) {
+    // Build column modifier — register with the board reorder state if enabled
+    val columnModifier = if (boardReorderState != null && isDragDropEnabled && !isOverlay) {
         Modifier
             .width(columnWidth)
             .fillMaxHeight()
             .padding(vertical = 8.dp)
-            .kanbanColumn(
-                state = kanbanState,
+            .reorderableColumn(
+                state = boardReorderState,
                 key = stack.id,
                 index = stackIndex,
                 listState = lazyListState
@@ -150,7 +150,7 @@ fun StackColumnCard(
                 stack = stack,
                 cardCount = cards.size,
                 boardColor = boardColor,
-                kanbanState = kanbanState,
+                boardReorderState = boardReorderState,
                 isDragDropEnabled = isDragDropEnabled && !isOverlay,
                 canManage = canManage,
                 canDragColumn = canDragColumn,
@@ -167,12 +167,12 @@ fun StackColumnCard(
                     modifier = Modifier.weight(1f),
                     onAddCard = onAddCard
                 )
-            } else if (isDragDropEnabled && kanbanState != null && !isOverlay) {
+            } else if (isDragDropEnabled && boardReorderState != null && !isOverlay) {
                 DraggableCardsList(
                     onAddCard = onAddCard,
                     cards = cards,
                     stack = stack,
-                    kanbanState = kanbanState,
+                    boardReorderState = boardReorderState,
                     lazyListState = lazyListState,
                     boardId = boardId,
                     authHeader = authHeader,
@@ -215,7 +215,7 @@ private fun StackHeader(
     stack: Stack,
     cardCount: Int,
     boardColor: Color,
-    kanbanState: KanbanReorderState<Card>?,
+    boardReorderState: BoardReorderState<Card>?,
     isDragDropEnabled: Boolean,
     canManage: Boolean,
     canDragColumn: Boolean,
@@ -225,13 +225,13 @@ private fun StackHeader(
 ) {
     var showMenu by remember { mutableStateOf(false) }
 
-    // Header modifier — register with kanban state for column drag detection, only when dragging is
+    // Header modifier — register with the board reorder state for column drag detection, only when dragging is
     // possible (see `canDragColumns` in `BoardTabsContent`: `manage` and two columns in view).
-    val headerModifier = if (kanbanState != null && isDragDropEnabled && canDragColumn) {
+    val headerModifier = if (boardReorderState != null && isDragDropEnabled && canDragColumn) {
         Modifier
             .fillMaxWidth()
-            .kanbanColumnHeader(
-                state = kanbanState,
+            .reorderableColumnHeader(
+                state = boardReorderState,
                 columnKey = stack.id
             )
     } else {
@@ -400,16 +400,16 @@ private fun EmptyStackContent(
 }
 
 /**
- * Cards list with compose-reorderable kanbanCardItem modifier for each card.
+ * Cards list; each card registers itself with the `reorderableCard` modifier.
  * Supports both reordering within the stack and moving to other stacks.
- * The gesture is handled by the KanbanReorderContainer in BoardTabsContent.
+ * The gesture is handled by the BoardReorderContainer in BoardTabsContent.
  */
 @Composable
 private fun DraggableCardsList(
     onAddCard: () -> Unit,
     cards: List<Card>,
     stack: Stack,
-    kanbanState: KanbanReorderState<Card>,
+    boardReorderState: BoardReorderState<Card>,
     lazyListState: androidx.compose.foundation.lazy.LazyListState,
     boardId: Int,
     authHeader: String,
@@ -426,8 +426,8 @@ private fun DraggableCardsList(
         state = lazyListState,
         modifier = modifier
             .fillMaxWidth()
-            .kanbanColumnList(
-                state = kanbanState,
+            .reorderableColumnList(
+                state = boardReorderState,
                 columnKey = stack.id
             ),
         contentPadding = PaddingValues(top = 4.dp, bottom = 4.dp + bottomPadding),
@@ -437,14 +437,14 @@ private fun DraggableCardsList(
             items = cards,
             key = { _, card -> card.id }
         ) { index, card ->
-            val isDragged = kanbanState.isDraggingCard &&
-                kanbanState.draggedCardKey == card.id
+            val isDragged = boardReorderState.isDraggingCard &&
+                boardReorderState.draggedCardKey == card.id
 
             Surface(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .kanbanCardItem(
-                        state = kanbanState,
+                    .reorderableCard(
+                        state = boardReorderState,
                         key = card.id,
                         columnKey = stack.id,
                         index = index,
@@ -466,7 +466,7 @@ private fun DraggableCardsList(
                     showImages = showCardCoverImages,
                     cardMenuActions = cardMenuActions,
                     onClick = {
-                        if (!kanbanState.isDragging) {
+                        if (!boardReorderState.isDragging) {
                             onCardClick(card)
                         }
                     }

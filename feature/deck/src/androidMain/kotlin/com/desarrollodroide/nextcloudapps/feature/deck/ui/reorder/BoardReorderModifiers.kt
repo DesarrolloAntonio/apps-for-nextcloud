@@ -1,4 +1,4 @@
-package com.desarrollodroide.reorderable
+package com.desarrollodroide.nextcloudapps.feature.deck.ui.reorder
 
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.DisposableEffect
@@ -12,23 +12,23 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 
 /**
- * Modifier that registers a column in the kanban board.
+ * Modifier that registers a column in the board.
  *
  * Apply this to the column's root composable (the Surface/Card that wraps
  * header + card list). It reports the column's full bounds.
  *
  * Each piece only reports its coordinates:
  * - setColumnCoordinates for the full column bounds
- * - The listBounds are registered separately via [kanbanColumnList]
- * - The headerBounds are registered separately via [kanbanColumnHeader]
+ * - The listBounds are registered separately via [reorderableColumnList]
+ * - The headerBounds are registered separately via [reorderableColumnHeader]
  *
- * @param state The shared kanban reorder state.
+ * @param state The shared board reorder state.
  * @param key Unique key for this column.
  * @param index The index of this column in the board.
  * @param listState The LazyListState of the LazyColumn inside this column.
  */
-fun <T> Modifier.kanbanColumn(
-    state: KanbanReorderState<T>,
+fun <T> Modifier.reorderableColumn(
+    state: BoardReorderState<T>,
     key: Any,
     index: Int,
     listState: LazyListState
@@ -69,11 +69,11 @@ fun <T> Modifier.kanbanColumn(
  * Apply this to the header composable inside each column.
  * Long press on the header will initiate column drag.
  *
- * @param state The shared kanban reorder state.
+ * @param state The shared board reorder state.
  * @param columnKey Key of the column this header belongs to.
  */
-fun <T> Modifier.kanbanColumnHeader(
-    state: KanbanReorderState<T>,
+fun <T> Modifier.reorderableColumnHeader(
+    state: BoardReorderState<T>,
     columnKey: Any
 ): Modifier = composed {
     this.onGloballyPositioned { coordinates ->
@@ -104,8 +104,8 @@ fun <T> Modifier.kanbanColumnHeader(
  * bounds for accurate vertical auto-scroll edge detection.
  *
  */
-fun <T> Modifier.kanbanColumnList(
-    state: KanbanReorderState<T>,
+fun <T> Modifier.reorderableColumnList(
+    state: BoardReorderState<T>,
     columnKey: Any
 ): Modifier = composed {
     this.onGloballyPositioned { coordinates ->
@@ -130,19 +130,19 @@ fun <T> Modifier.kanbanColumnList(
 }
 
 /**
- * Modifier that registers a card in the kanban board.
+ * Modifier that registers a card in the board.
  *
  * Apply this to each card composable. ONLY does coordinate tracking.
- * No gesture detection — the gesture is on [KanbanReorderContainer].
+ * No gesture detection — the gesture is on [BoardReorderContainer].
  *
- * @param state The shared kanban reorder state.
+ * @param state The shared board reorder state.
  * @param key Unique key for this card (must match LazyColumn item key).
  * @param columnKey Key of the column this card belongs to.
  * @param index Index of this card within its column.
  * @param data The card data, used for the drag overlay.
  */
-fun <T> Modifier.kanbanCardItem(
-    state: KanbanReorderState<T>,
+fun <T> Modifier.reorderableCard(
+    state: BoardReorderState<T>,
     key: Any,
     columnKey: Any,
     index: Int,

@@ -32,9 +32,6 @@ dependencyResolutionManagement {
     }
 }
 
-// Composite build: custom drag & drop library (replaces compose-dnd)
-includeBuild("compose-reorderable")
-
 include(":composeApp")
 
 // Core modules
