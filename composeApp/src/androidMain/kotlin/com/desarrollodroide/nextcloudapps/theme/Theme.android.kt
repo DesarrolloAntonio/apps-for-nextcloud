@@ -16,17 +16,9 @@ import com.google.android.material.color.utilities.MaterialDynamicColors
 import com.google.android.material.color.utilities.SchemeTonalSpot
 
 @Composable
-fun getDynamicColorScheme(isDarkTheme: Boolean): ColorScheme? {
-    return if (isDynamicColorSupported) {
-        val context = LocalContext.current
-        if (isDarkTheme) {
-            dynamicDarkColorScheme(context)
-        } else {
-            dynamicLightColorScheme(context)
-        }
-    } else {
-        null
-    }
+fun getDynamicColorScheme(isDarkTheme: Boolean): ColorScheme {
+    val context = LocalContext.current
+    return if (isDarkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
 }
 
 /**

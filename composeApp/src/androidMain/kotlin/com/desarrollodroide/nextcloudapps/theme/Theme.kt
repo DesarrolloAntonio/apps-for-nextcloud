@@ -260,10 +260,6 @@ val unspecified_scheme = ColorFamily(
     Color.Unspecified, Color.Unspecified, Color.Unspecified, Color.Unspecified
 )
 
-// `isDynamicColorSupported`, `getDynamicColorScheme` and `getColorSchemeFromSeed` used to be
-// expect/actual. When the theme moved down to androidMain the iOS actual was left orphaned (iOS
-// does not draw Compose) and was deleted: they are now plain functions in Theme.android.kt.
-
 /**
  * The default scheme is NOT generated from a seed any more: it is `lightScheme`/`darkScheme`
  * as they are, which now carry the terracotta palette of the design (see Color.kt).
@@ -300,9 +296,8 @@ fun AppTheme(
     val currentSeedColor = seedColor
     val fallbackScheme: ColorScheme = if (isDarkTheme) darkScheme else lightScheme
     val colorScheme: ColorScheme = when {
-        // Priority 1: Dynamic colors from wallpaper (Android 12+ only)
-        useDynamicColors && isDynamicColorSupported ->
-            getDynamicColorScheme(isDarkTheme) ?: fallbackScheme
+        // Priority 1: dynamic colors from the wallpaper (every supported Android version has them)
+        useDynamicColors -> getDynamicColorScheme(isDarkTheme)
         // Priority 2: Custom seed color
         currentSeedColor != null ->
             getColorSchemeFromSeed(currentSeedColor, isDarkTheme) ?: fallbackScheme

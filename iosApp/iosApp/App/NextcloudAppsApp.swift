@@ -17,7 +17,7 @@ struct NextcloudAppsApp: App {
         OfflineSimulation.configureIfNeeded()
 
         // Initialize Koin when app starts
-        MainViewControllerKt.doInitKoin()
+        KoinInitKt.doInitKoin()
 
         // Upload of whatever was left without network, in the background. Apple requires registering it
         // before the end of launch; see PendingSyncCoordinator.
