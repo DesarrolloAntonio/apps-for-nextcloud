@@ -14,7 +14,6 @@ import com.desarrollodroide.nextcloudapps.feature.deck.ui.screens.UpcomingCardsS
 import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.BoardContentViewModel
 import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.BoardsListViewModel
 import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.UpcomingCardsViewModel
-import com.desarrollodroide.nextcloudapps.navigation.NavigationRoutes
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -22,11 +21,11 @@ fun NavGraphBuilder.deckNavGraph(
     navigator: DeckNavigator
 ) {
     navigation(
-        startDestination = NavigationRoutes.Deck.boards,
-        route = NavigationRoutes.Deck.graph
+        startDestination = DeckRoutes.BOARDS,
+        route = DeckRoutes.GRAPH
     ) {
         // Main boards screen - uses adaptive layout on Android tablets
-        composable(NavigationRoutes.Deck.boards) {
+        composable(DeckRoutes.BOARDS) {
             val viewModel: BoardsListViewModel = koinInject()
 
             DeckBoardsScreen(
@@ -56,7 +55,7 @@ fun NavGraphBuilder.deckNavGraph(
         // `navigateToBoardDetail`, `createBoardDetailRoute` and the `boardDetail` constant went with it.
 
         composable(
-            route = NavigationRoutes.Deck.boardDetails,
+            route = DeckRoutes.BOARD_DETAILS,
             arguments = listOf(
                 navArgument("boardId") { type = NavType.IntType }
             )
@@ -84,7 +83,7 @@ fun NavGraphBuilder.deckNavGraph(
         }
 
         composable(
-            route = NavigationRoutes.Deck.cardDetails,
+            route = DeckRoutes.CARD_DETAILS,
             arguments = listOf(
                 navArgument("boardId") { type = NavType.IntType },
                 navArgument("cardId") { type = NavType.IntType }
@@ -108,7 +107,7 @@ fun NavGraphBuilder.deckNavGraph(
             )
         }
 
-        composable(NavigationRoutes.Deck.upcomingCards) {
+        composable(DeckRoutes.UPCOMING_CARDS) {
             val viewModel: UpcomingCardsViewModel = koinViewModel()
 
             UpcomingCardsScreen(

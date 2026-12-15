@@ -23,6 +23,12 @@ import androidx.compose.ui.Modifier
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.rememberNavController
+import com.desarrollodroide.nextcloudapps.feature.deck.navigation.DeckRoutes
+import com.desarrollodroide.nextcloudapps.feature.bookmarks.navigation.BookmarksRoutes
+import com.desarrollodroide.nextcloudapps.feature.news.navigation.NewsRoutes
+import com.desarrollodroide.nextcloudapps.feature.notes.navigation.NotesRoutes
+import com.desarrollodroide.nextcloudapps.feature.login.ui.navigation.LoginRoutes
+import com.desarrollodroide.nextcloudapps.feature.home.ui.navigation.HomeRoutes
 import com.desarrollodroide.nextcloudapps.feature.deck.navigation.DeckNavigator
 import com.desarrollodroide.nextcloudapps.feature.login.ui.navigation.LoginNavigator
 import com.desarrollodroide.nextcloudapps.feature.login.ui.navigation.loginNavGraph
@@ -35,6 +41,9 @@ import com.desarrollodroide.nextcloudapps.feature.news.navigation.NewsNavigator
 import com.desarrollodroide.nextcloudapps.feature.news.navigation.newsNavGraph
 import com.desarrollodroide.nextcloudapps.feature.notes.navigation.NotesNavigator
 import com.desarrollodroide.nextcloudapps.feature.notes.navigation.notesNavGraph
+import com.desarrollodroide.nextcloudapps.feature.settings.navigation.SettingsNavigator
+import com.desarrollodroide.nextcloudapps.feature.settings.navigation.SettingsRoutes
+import com.desarrollodroide.nextcloudapps.feature.settings.navigation.settingsNavGraph
 import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.SessionUseCase
 import org.koin.compose.koinInject
 import com.desarrollodroide.nextcloudapps.review.InAppReviewPrompter
@@ -74,9 +83,9 @@ fun NextcloudNavHost(
     LaunchedEffect(Unit) {
         if (startDestination == null) {
             startDestination = if (sessionUseCase.getCurrentSession() != null) {
-                NavigationRoutes.Home.graph
+                HomeRoutes.GRAPH
             } else {
-                NavigationRoutes.Login.graph
+                LoginRoutes.GRAPH
             }
         }
     }
@@ -86,8 +95,8 @@ fun NextcloudNavHost(
 
     val loginNavigator = object : LoginNavigator {
         override fun goToHome() {
-            navController.navigateOnce(NavigationRoutes.Home.graph) {
-                popUpTo(NavigationRoutes.Login.graph) { inclusive = true }
+            navController.navigateOnce(HomeRoutes.GRAPH) {
+                popUpTo(LoginRoutes.GRAPH) { inclusive = true }
             }
         }
         
@@ -98,31 +107,33 @@ fun NextcloudNavHost(
     
     val homeNavigator = object : HomeNavigator {
         override fun goToDeck() {
-            navController.navigateOnce(NavigationRoutes.Deck.graph)
+            navController.navigateOnce(DeckRoutes.GRAPH)
         }
 
         override fun goToBookmarks() {
-            navController.navigateOnce(NavigationRoutes.Bookmarks.graph)
+            navController.navigateOnce(BookmarksRoutes.GRAPH)
         }
 
         override fun goToNews() {
-            navController.navigateOnce(NavigationRoutes.News.graph)
+            navController.navigateOnce(NewsRoutes.GRAPH)
         }
 
         override fun goToNotes() {
-            navController.navigateOnce(NavigationRoutes.Notes.graph)
+            navController.navigateOnce(NotesRoutes.GRAPH)
         }
 
         override fun goToSettings() {
-            navController.navigateOnce(NavigationRoutes.Settings.screen)
+            navController.navigateOnce(SettingsRoutes.SCREEN)
         }
+    }
 
+    val settingsNavigator = object : SettingsNavigator {
         override fun goToAppTheme() {
-            navController.navigateOnce(NavigationRoutes.Settings.appTheme)
+            navController.navigateOnce(SettingsRoutes.APP_THEME)
         }
 
         override fun goToLogin() {
-            navController.navigateOnce(NavigationRoutes.Login.graph) {
+            navController.navigateOnce(LoginRoutes.GRAPH) {
                 popUpTo(0) { inclusive = true }
             }
         }
@@ -134,15 +145,15 @@ fun NextcloudNavHost(
     
     val deckNavigator = object : DeckNavigator {
         override fun navigateToBoardDetails(boardId: Int) {
-            navController.navigateOnce(NavigationRoutes.Deck.createBoardDetailsRoute(boardId))
+            navController.navigateOnce(DeckRoutes.boardDetails(boardId))
         }
 
         override fun navigateToCardDetails(boardId: Int, cardId: Int) {
-            navController.navigateOnce(NavigationRoutes.Deck.createCardDetailsRoute(boardId, cardId))
+            navController.navigateOnce(DeckRoutes.cardDetails(boardId, cardId))
         }
 
         override fun navigateToUpcomingCards() {
-            navController.navigateOnce(NavigationRoutes.Deck.upcomingCards)
+            navController.navigateOnce(DeckRoutes.UPCOMING_CARDS)
         }
 
         override fun navigateUp() {
@@ -181,6 +192,10 @@ fun NextcloudNavHost(
             navigator = homeNavigator
         )
 
+        settingsNavGraph(
+            navigator = settingsNavigator
+        )
+
         deckNavGraph(
             navigator = deckNavigator
         )
@@ -217,11 +232,9 @@ private fun InAppReviewHost(navController: NavHostController) {
     val prompter = remember { InAppReviewPrompter(activity) }
     val entry by navController.currentBackStackEntryAsState()
     val destination = entry?.destination
-    // The exact Home screen and not its graph: Settings lives inside the Home graph, and the dialog
-    // must not show up on top of Settings.
-    val onHome = destination?.route == NavigationRoutes.Home.screen
+    val onHome = destination?.route == HomeRoutes.SCREEN
     val onOtherScreen = destination != null && !onHome &&
-        destination.hierarchy.none { it.route == NavigationRoutes.Login.graph }
+        destination.hierarchy.none { it.route == LoginRoutes.GRAPH }
     var comesFromOtherScreen by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(onHome, onOtherScreen) {
@@ -250,7 +263,7 @@ private fun SessionEndedDialogHost(navController: NavHostController, sessionUseC
     LaunchedEffect(rejected) { if (!rejected) parked = false }
 
     val entry by navController.currentBackStackEntryAsState()
-    val onLogin = entry?.destination?.hierarchy?.any { it.route == NavigationRoutes.Login.graph } == true
+    val onLogin = entry?.destination?.hierarchy?.any { it.route == LoginRoutes.GRAPH } == true
     if (!rejected || parked || onLogin) return
 
     val scope = rememberCoroutineScope()
@@ -267,7 +280,7 @@ private fun SessionEndedDialogHost(navController: NavHostController, sessionUseC
             TextButton(onClick = {
                 scope.launch {
                     sessionUseCase.signInAgain()
-                    navController.navigate(NavigationRoutes.Login.graph) {
+                    navController.navigate(LoginRoutes.GRAPH) {
                         popUpTo(0) { inclusive = true }
                     }
                 }

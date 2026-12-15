@@ -1,6 +1,6 @@
 package com.desarrollodroide.nextcloudapps.feature.settings.viewmodel
 
-import com.desarrollodroide.nextcloudapps.common.constants.ThemeMode
+import com.desarrollodroide.nextcloudapps.model.ThemeMode
 import com.desarrollodroide.nextcloudapps.domain.repository.deck.board.BoardRepository
 import com.desarrollodroide.nextcloudapps.domain.repository.news.NewsRepository
 import com.desarrollodroide.nextcloudapps.domain.repository.nextcloud.AuthRepository

@@ -4,7 +4,6 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.navigation
 import com.desarrollodroide.nextcloudapps.feature.login.ui.screen.LoginScreenRoute
-import com.desarrollodroide.nextcloudapps.navigation.NavigationRoutes
 
 interface LoginNavigator {
     fun goToHome()
@@ -15,10 +14,10 @@ fun NavGraphBuilder.loginNavGraph(
     navigator: LoginNavigator
 ) {
     navigation(
-        route = NavigationRoutes.Login.graph,
-        startDestination = NavigationRoutes.Login.screen
+        route = LoginRoutes.GRAPH,
+        startDestination = LoginRoutes.SCREEN
     ) {
-        composable(route = NavigationRoutes.Login.screen) {
+        composable(route = LoginRoutes.SCREEN) {
             LoginScreenRoute(
                 navigator = navigator
             )

@@ -9,7 +9,6 @@ kotlin {
             api(projects.core.common)
             implementation(projects.core.model)
             api(projects.core.domain)
-            implementation(projects.feature.settings)
             implementation(projects.feature.ui)
             
             implementation(libs.koin.composeVM)
@@ -17,8 +16,6 @@ kotlin {
             implementation(libs.androidx.lifecycle.viewmodel)
             implementation(libs.androidx.lifecycle.runtimeCompose)
             implementation(libs.coil.compose)
-        }
-        androidMain.dependencies {
         }
     }
 }

@@ -7,7 +7,7 @@ import androidx.core.net.toUri
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 
-actual fun openUrl(url: String) {
+fun openUrl(url: String) {
     val koinComponent = object : KoinComponent {
         val context: Context by inject()
     }

@@ -1,6 +1,6 @@
 package com.desarrollodroide.nextcloudapps.feature.settings.ui.screens
 
-import com.desarrollodroide.nextcloudapps.common.constants.ThemeMode
+import com.desarrollodroide.nextcloudapps.model.ThemeMode
 
 /**
  * State of the Settings screen.

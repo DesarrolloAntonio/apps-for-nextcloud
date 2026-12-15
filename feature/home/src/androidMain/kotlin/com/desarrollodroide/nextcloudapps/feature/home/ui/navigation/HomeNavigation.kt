@@ -5,11 +5,6 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.navigation
 import com.desarrollodroide.nextcloudapps.feature.home.model.NextcloudApp
 import com.desarrollodroide.nextcloudapps.feature.home.ui.screens.HomeScreen
-import com.desarrollodroide.nextcloudapps.feature.settings.ui.screens.AppThemeRoute
-import com.desarrollodroide.nextcloudapps.feature.settings.ui.screens.SettingsScreen
-import com.desarrollodroide.nextcloudapps.feature.settings.viewmodel.SettingsViewModel
-import com.desarrollodroide.nextcloudapps.navigation.NavigationRoutes
-import org.koin.compose.viewmodel.koinViewModel
 
 interface HomeNavigator {
     fun goToDeck()
@@ -17,19 +12,16 @@ interface HomeNavigator {
     fun goToNews()
     fun goToNotes()
     fun goToSettings()
-    fun goToAppTheme()
-    fun goToLogin()
-    fun goBack()
 }
 
 fun NavGraphBuilder.homeNavGraph(
     navigator: HomeNavigator
 ) {
     navigation(
-        route = NavigationRoutes.Home.graph,
-        startDestination = NavigationRoutes.Home.screen
+        route = HomeRoutes.GRAPH,
+        startDestination = HomeRoutes.SCREEN
     ) {
-        composable(route = NavigationRoutes.Home.screen) {
+        composable(route = HomeRoutes.SCREEN) {
             HomeScreen(
                 onAppClick = { app ->
                     when (app) {
@@ -45,23 +37,6 @@ fun NavGraphBuilder.homeNavGraph(
                 onSettingsClick = {
                     navigator.goToSettings()
                 }
-            )
-        }
-
-        composable(route = NavigationRoutes.Settings.screen) {
-            val viewModel = koinViewModel<SettingsViewModel>()
-            SettingsScreen(
-                viewModel = viewModel,
-                onBackClick = navigator::goBack,
-                onNavigateToLogin = navigator::goToLogin,
-                onNavigateToAppTheme = navigator::goToAppTheme
-            )
-        }
-
-        composable(route = NavigationRoutes.Settings.appTheme) {
-            AppThemeRoute(
-                viewModel = koinViewModel<SettingsViewModel>(),
-                onBackClick = navigator::goBack
             )
         }
     }

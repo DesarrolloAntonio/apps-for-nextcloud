@@ -6,7 +6,6 @@ import androidx.navigation.compose.navigation
 import com.desarrollodroide.nextcloudapps.common.utils.openUrl
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.screens.BookmarksScreen
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.viewmodel.BookmarksViewModel
-import com.desarrollodroide.nextcloudapps.navigation.NavigationRoutes
 import org.koin.compose.viewmodel.koinViewModel
 
 interface BookmarksNavigator {
@@ -17,10 +16,10 @@ fun NavGraphBuilder.bookmarksNavGraph(
     navigator: BookmarksNavigator
 ) {
     navigation(
-        route = NavigationRoutes.Bookmarks.graph,
-        startDestination = NavigationRoutes.Bookmarks.list
+        route = BookmarksRoutes.GRAPH,
+        startDestination = BookmarksRoutes.LIST
     ) {
-        composable(route = NavigationRoutes.Bookmarks.list) {
+        composable(route = BookmarksRoutes.LIST) {
             val viewModel = koinViewModel<BookmarksViewModel>()
 
             BookmarksScreen(

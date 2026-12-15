@@ -1,6 +1,6 @@
 package com.desarrollodroide.nextcloudapps.feature.settings.viewmodel
 
-import com.desarrollodroide.nextcloudapps.common.constants.ThemeMode
+import com.desarrollodroide.nextcloudapps.model.ThemeMode
 import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.ObservePendingOfflineChangesUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.SessionUseCase
 import kotlinx.coroutines.CompletableDeferred

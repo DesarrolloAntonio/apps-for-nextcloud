@@ -19,7 +19,6 @@ import coil3.compose.SubcomposeAsyncImageContent
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.desarrollodroide.nextcloudapps.common.utils.DateUtils
 import com.desarrollodroide.nextcloudapps.common.utils.HtmlUtils
 import com.desarrollodroide.nextcloudapps.feature.news.ui.components.HtmlText
 import com.desarrollodroide.nextcloudapps.model.news.NewsItem
@@ -119,7 +118,7 @@ fun NewsDetailContent(
             // Date on its own line below
             item.pubDate?.let { timestamp ->
                 Text(
-                    text = DateUtils.formatFullTimestamp(timestamp),
+                    text = formatArticleDate(timestamp),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

@@ -2,7 +2,7 @@ package com.desarrollodroide.nextcloudapps.data.repository.nextcloud
 
 import com.desarrollodroide.nextcloudapps.domain.repository.nextcloud.SettingsRepository
 import com.desarrollodroide.nextcloudapps.model.notes.NotesListStyle
-import com.desarrollodroide.nextcloudapps.common.constants.ThemeMode
+import com.desarrollodroide.nextcloudapps.model.ThemeMode
 import com.russhwolf.settings.Settings
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow

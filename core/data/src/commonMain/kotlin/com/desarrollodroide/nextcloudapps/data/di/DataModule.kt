@@ -1,6 +1,5 @@
 package com.desarrollodroide.nextcloudapps.data.di
 
-import com.desarrollodroide.nextcloudapps.common.di.commonModule
 import com.desarrollodroide.nextcloudapps.data.database.di.bookmarksDatabaseModule
 import com.desarrollodroide.nextcloudapps.data.database.di.databaseModule
 import com.desarrollodroide.nextcloudapps.data.database.di.newsDatabaseModule
@@ -49,12 +48,12 @@ import com.desarrollodroide.nextcloudapps.data.repository.notes.NotesRepositoryI
 import com.desarrollodroide.nextcloudapps.network.di.notes.notesNetworkModule
 import com.desarrollodroide.nextcloudapps.network.di.nextcloud.networkModule
 import com.russhwolf.settings.Settings
-import org.koin.core.qualifier.named
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
 import org.koin.dsl.module
 
 val dataModule = module {
     includes(
-        commonModule,
         networkModule,
         authNetworkModule,
         deckNetworkModule,
@@ -80,7 +79,7 @@ val dataModule = module {
             authApi = get(),
             secureSettings = get(),
             networkSession = get(),
-            ioDispatcher = get(named("IO"))
+            ioDispatcher = Dispatchers.IO
         )
     }
     

@@ -281,8 +281,8 @@ class UpcomingCardsViewModelTest {
 /** A SettingsRepository that does nothing: only to delegate what the test does not look at. */
 private class NoSettings : com.desarrollodroide.nextcloudapps.domain.repository.nextcloud.SettingsRepository {
     private val f = kotlinx.coroutines.flow.MutableStateFlow(false)
-    override fun getThemeMode() = kotlinx.coroutines.flow.MutableStateFlow(com.desarrollodroide.nextcloudapps.common.constants.ThemeMode.AUTO)
-    override suspend fun setThemeMode(themeMode: com.desarrollodroide.nextcloudapps.common.constants.ThemeMode) {}
+    override fun getThemeMode() = kotlinx.coroutines.flow.MutableStateFlow(com.desarrollodroide.nextcloudapps.model.ThemeMode.AUTO)
+    override suspend fun setThemeMode(themeMode: com.desarrollodroide.nextcloudapps.model.ThemeMode) {}
     override fun getUseDynamicColors() = f
     override suspend fun setUseDynamicColors(useDynamicColors: Boolean) {}
     override fun getUseBlurEffects() = f

@@ -5,7 +5,6 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.navigation
 import com.desarrollodroide.nextcloudapps.feature.notes.ui.screens.NotesScreen
 import com.desarrollodroide.nextcloudapps.feature.notes.viewmodel.NotesViewModel
-import com.desarrollodroide.nextcloudapps.navigation.NavigationRoutes
 import org.koin.compose.viewmodel.koinViewModel
 
 interface NotesNavigator {
@@ -16,10 +15,10 @@ fun NavGraphBuilder.notesNavGraph(
     navigator: NotesNavigator
 ) {
     navigation(
-        route = NavigationRoutes.Notes.graph,
-        startDestination = NavigationRoutes.Notes.list
+        route = NotesRoutes.GRAPH,
+        startDestination = NotesRoutes.LIST
     ) {
-        composable(route = NavigationRoutes.Notes.list) {
+        composable(route = NotesRoutes.LIST) {
             val viewModel = koinViewModel<NotesViewModel>()
 
             NotesScreen(
