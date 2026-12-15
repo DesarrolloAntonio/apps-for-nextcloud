@@ -6,10 +6,10 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.CancellationException
 import com.desarrollodroide.nextcloudapps.data.sync.InFlightCreates
 import com.desarrollodroide.nextcloudapps.data.sync.TempIds
+import com.desarrollodroide.nextcloudapps.data.sync.UploadedIds
 import co.touchlab.kermit.Logger
 import com.desarrollodroide.nextcloudapps.data.database.DeckDatabase
 import com.desarrollodroide.nextcloudapps.data.database.entities.CardEntity
@@ -47,9 +47,6 @@ class CardRepositoryImpl(
     private val assignedUserDao = database.assignedUserDao()
     private val pendingCloneOpDao = database.pendingCloneOpDao()
     private val commentDao = database.commentDao()
-
-    /** Temporary id → the one the server gave, for a screen that still has the temporary one. */
-    private val uploadedIds = MutableStateFlow(emptyMap<Int, Int>())
 
     /** Deck's PUT replaces the whole card, so two edits of the same card cannot overlap. */
     private val updateMutex = Mutex()
@@ -846,7 +843,7 @@ class CardRepositoryImpl(
             else newEntity.withPendingFieldsFrom(local.copy(pendingFields = edited.joinToString(",")))
         )
         if (newCard.id != oldId) {
-            uploadedIds.update { it + (oldId to newCard.id) }
+            UploadedIds.record(UploadedIds.DECK, oldId, newCard.id)
             commentDao.reassignCardId(oldId, newCard.id)
             labelDao.reassignCardId(oldId, newCard.id)
             assignedUserDao.reassignCardId(oldId, newCard.id)
@@ -866,7 +863,7 @@ class CardRepositoryImpl(
         }
     }
 
-    override fun uploadedCardId(tempId: Int): Int? = uploadedIds.value[tempId]
+    override fun uploadedCardId(tempId: Int): Int? = UploadedIds.of(UploadedIds.DECK, tempId)
 
     private fun CardEntity.fieldsChangedSince(sent: Card): Set<String> = buildSet {
         if (title != sent.title) add("title")

@@ -26,7 +26,7 @@ struct NoteEditorView: View {
 
     /// Whether this is a brand new note (vs editing an existing one).
     private var isNew: Bool {
-        viewModel.selectedNote == nil
+        viewModel.editingNoteId == nil
     }
 
     var body: some View {
@@ -122,9 +122,9 @@ struct NoteEditorView: View {
                     get: { viewModel.editContent },
                     set: { viewModel.updateEditContent($0) }
                 ),
-                // While it is the same note the UITextView is the source of truth; when the note changes it
-                // is resynced.
-                documentId: viewModel.editingNoteId.map(String.init) ?? "new",
+                // While typing the UITextView is the source of truth. It takes the text only when somebody else
+                // has changed it.
+                documentId: String(viewModel.editorTextVersion),
                 controller: mdController
             )
         }
@@ -197,14 +197,6 @@ struct NoteEditorView: View {
             // is tapped the text is already in Room and on the server. It would look like it discards and it
             // would not. Leaving with `<` saves, as on Android.
             ToolbarItem(placement: .confirmationAction) {
-                // Saving can take 20-30 s, because the server locks the note's file: without a sign of progress you
-                // cannot tell whether the tap did anything.
-                if viewModel.isSavingNote {
-                    HStack(spacing: 6) {
-                        ProgressView()
-                        Text("Saving…").foregroundStyle(.secondary)
-                    }
-                } else {
                 Button("Save") {
                     viewModel.saveNote()
                 }
@@ -214,7 +206,6 @@ struct NoteEditorView: View {
                     viewModel.editTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
                     viewModel.editContent.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                 )
-                }
             }
         } else if let note = viewModel.selectedNote {
             ToolbarItemGroup(placement: .primaryAction) {

@@ -86,7 +86,7 @@ struct NotesSplitView: View {
                     count: isInitialLoad ? nil : Int(viewModel.favoritesCount),
                     isSelected: viewModel.showFavoritesOnly
                 ) {
-                    viewModel.toggleFavoritesFilter()
+                    viewModel.showFavorites()
                 }
                 .padding(.horizontal, MistScheme.pad)
                 .padding(.bottom, 26)

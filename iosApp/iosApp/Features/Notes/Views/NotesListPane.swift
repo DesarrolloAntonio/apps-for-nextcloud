@@ -5,8 +5,6 @@ import ComposeApp
 /// iPad detail pane.
 struct NotesListPane<Header: View>: View {
     @ObservedObject var viewModel: NotesViewModelWrapper
-    /// Highlights the selected note. Only useful where the list stays next to the open note.
-    var showsSelection: Bool = false
     /// Invoked by the empty-state "create note" action.
     var onCreateNote: () -> Void
     /// What goes above the notes (the iPhone category chips). It goes INSIDE the scroll, as in Bookmarks:
@@ -15,6 +13,7 @@ struct NotesListPane<Header: View>: View {
 
     /// Deleting from the row asks for confirmation, like the editor (`NoteEditorView`) and Android.
     @State private var noteToDelete: Note?
+    @State private var noteToCategorize: Note?
 
     var body: some View {
         content
@@ -37,19 +36,17 @@ struct NotesListPane<Header: View>: View {
                 Text("\"\(note.title)\" will be moved to the server's trash.")
             }
             // "Change category" from the row opens the same sheet as the editor (`CategoryPickerSheet`).
-            //
-            // Choosing saves: whoever comes from the list expects it to be applied, not to have to
-            // open the note and press save.
             .sheet(isPresented: Binding(
-                get: { viewModel.showCategoryDialog },
-                set: { viewModel.showCategoryDialog($0) }
+                get: { noteToCategorize != nil },
+                set: { if !$0 { noteToCategorize = nil } }
             )) {
-                CategoryPickerSheet(
-                    categories: viewModel.categories,
-                    initialCategory: viewModel.editCategory
-                ) { newCategory in
-                    viewModel.updateEditCategory(newCategory)
-                    viewModel.saveNote()
+                if let note = noteToCategorize {
+                    CategoryPickerSheet(
+                        categories: viewModel.categories,
+                        initialCategory: note.category
+                    ) { newCategory in
+                        viewModel.setCategory(note, newCategory)
+                    }
                 }
             }
     }
@@ -109,16 +106,11 @@ struct NotesListPane<Header: View>: View {
                     ForEach(viewModel.notes, id: \.id) { note in
                         NoteGridCard(
                             note: note,
-                            isSelected: showsSelection && viewModel.selectedNote?.id == note.id,
                             onTap: { viewModel.selectNote(note) },
                             onToggleFavorite: { viewModel.toggleFavorite(note) },
                             onEdit: { viewModel.startEditing(note) },
                             onDelete: { noteToDelete = note },
-                            onChangeCategory: {
-                                viewModel.selectNote(note)
-                                viewModel.startEditing(note)
-                                viewModel.showCategoryDialog(true)
-                            },
+                            onChangeCategory: { noteToCategorize = note },
                             isPending: viewModel.isPending(note),
                             hasConflict: viewModel.hasConflict(note)
                         )
@@ -133,16 +125,11 @@ struct NotesListPane<Header: View>: View {
                         ForEach(Array(viewModel.notes.enumerated()), id: \.element.id) { index, note in
                             NoteListRow(
                                 note: note,
-                                isSelected: showsSelection && viewModel.selectedNote?.id == note.id,
                                 onTap: { viewModel.selectNote(note) },
                                 onToggleFavorite: { viewModel.toggleFavorite(note) },
                                 onEdit: { viewModel.startEditing(note) },
                                 onDelete: { noteToDelete = note },
-                                onChangeCategory: {
-                                    viewModel.selectNote(note)
-                                    viewModel.startEditing(note)
-                                    viewModel.showCategoryDialog(true)
-                                },
+                                onChangeCategory: { noteToCategorize = note },
                                 isPending: viewModel.isPending(note),
                                 hasConflict: viewModel.hasConflict(note),
                                 showsTopSeparator: index > 0
@@ -163,8 +150,8 @@ struct NotesListPane<Header: View>: View {
 }
 
 extension NotesListPane where Header == EmptyView {
-    init(viewModel: NotesViewModelWrapper, showsSelection: Bool = false, onCreateNote: @escaping () -> Void) {
-        self.init(viewModel: viewModel, showsSelection: showsSelection, onCreateNote: onCreateNote) {
+    init(viewModel: NotesViewModelWrapper, onCreateNote: @escaping () -> Void) {
+        self.init(viewModel: viewModel, onCreateNote: onCreateNote) {
             EmptyView()
         }
     }

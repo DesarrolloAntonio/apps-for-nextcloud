@@ -1,5 +1,6 @@
 package com.desarrollodroide.nextcloudapps.feature.notes.ui.adaptive
 
+import androidx.compose.runtime.saveable.rememberSaveable
 import android.os.Parcel
 import androidx.activity.compose.BackHandler
 import android.os.Parcelable
@@ -183,7 +184,7 @@ fun NotesAdaptiveScreen(
             // The note no longer exists (deleted elsewhere), or it was a new unsaved note
             // (`noteId = -1`) whose draft died with the process. Back to the list.
             // Also on tablet, where the editor is no longer a fixed column.
-            navigator.navigateBack()
+            navigator.navigateBack(BackNavigationBehavior.PopLatest)
         }
     }
 
@@ -200,13 +201,8 @@ fun NotesAdaptiveScreen(
         if (!justClosed || awaitingSaveResult) return@LaunchedEffect
         // And only when THIS closed it: our own delete already navigates in `onConfirm`.
         if (uiState.snackbarMessage != NotesViewModel.NOTE_DELETED_ON_SERVER) return@LaunchedEffect
-        val openDetail = navigator.currentDestination?.contentKey as? NotesDetailPaneContent.NoteDetail
-            ?: return@LaunchedEffect
-        if (openDetail.noteId > 0 && uiState.allNotes.isNotEmpty() &&
-            uiState.allNotes.none { it.id == openDetail.noteId }
-        ) {
-            navigator.navigateBack(BackNavigationBehavior.PopLatest)
-        }
+        if (navigator.currentDestination?.contentKey !is NotesDetailPaneContent.NoteDetail) return@LaunchedEffect
+        navigator.navigateBack(BackNavigationBehavior.PopLatest)
     }
 
     // On tablet the detail pane ALWAYS starts on the notes list, never on an editor.
@@ -256,10 +252,9 @@ fun NotesAdaptiveScreen(
     LaunchedEffect(uiState.conflictCount) {
         if (uiState.conflictCount == 0) showConflicts = false
     }
-    // The category dialog is shared by two triggers: from the editor it only
-    // stages the category (persisted later by the editor's Save), from the list
-    // it must save immediately — this flag records which flow opened it.
-    var saveCategoryOnPick by remember { mutableStateOf(false) }
+    // From the editor it changes the draft; from the list, the note, without opening it.
+    var showEditorCategories by rememberSaveable { mutableStateOf(false) }
+    var noteToCategorize by remember { mutableStateOf<Note?>(null) }
 
     // "Notes view style": on phone the user picks Compact (chips list, one screen) vs
     // Sidebar (categories screen → list); persisted in settings (uiState.listStyle,
@@ -330,9 +325,10 @@ fun NotesAdaptiveScreen(
             val editedNote = uiState.editingNoteId?.let { id ->
                 uiState.allNotes.firstOrNull { it.id == id }
             }
-            NoteEditor(
+            key(uiState.editorSession) { NoteEditor(
                 title = uiState.editTitle,
                 content = uiState.editContent,
+                textVersion = uiState.editorTextVersion,
                 category = uiState.editCategory,
                 modified = editedNote?.modified ?: 0L,
                 isFavorite = editedNote?.favorite ?: false,
@@ -340,10 +336,7 @@ fun NotesAdaptiveScreen(
                 readOnly = editedNote?.readonly == true,
                 onTitleChange = viewModel::updateEditTitle,
                 onContentChange = viewModel::updateEditContent,
-                onCategoryClick = {
-                    saveCategoryOnPick = false
-                    viewModel.showCategoryDialog(true)
-                },
+                onCategoryClick = { showEditorCategories = true },
                 onSave = {
                     // The way back is triggered by the LaunchedEffect above, and ONLY if the
                     // save finishes well.
@@ -362,7 +355,7 @@ fun NotesAdaptiveScreen(
                 // The editor is always pushed, also on tablet, so there is always somewhere
                 // to go back to. Before, on expanded it was a fixed column and the arrow was unnecessary.
                 showBackButton = true
-            )
+            ) }
         } else {
             // Safety net: if for whatever reason we get here without an editor (the state
             // arrives a frame late, the note was deleted from another device, a restoration that
@@ -406,13 +399,7 @@ fun NotesAdaptiveScreen(
                 },
                 onFavoriteClick = { viewModel.toggleFavorite(it) },
                 onDeleteClick = { noteToDelete = it },
-                onCategoryClick = { note ->
-                    // Stage the note for editing so the picked category is
-                    // persisted via saveNote (selectNote alone discarded it).
-                    viewModel.startEditing(note)
-                    saveCategoryOnPick = true
-                    viewModel.showCategoryDialog(true)
-                },
+                onCategoryClick = { noteToCategorize = it },
                 onNewNote = startNewNote,
                 onRefresh = { viewModel.refresh() },
                 onBackClick = backHandler,
@@ -464,7 +451,7 @@ fun NotesAdaptiveScreen(
                         },
                         onFavoritesClick = {
                             if (uiState.isEditing) viewModel.closeEditorSaving()
-                            viewModel.toggleFavoritesFilter()
+                            viewModel.showFavorites(true)
                             scope.launch {
                                 navigator.navigateTo(
                                     ListDetailPaneScaffoldRole.Detail,
@@ -515,12 +502,14 @@ fun NotesAdaptiveScreen(
                     } else {
                         // The list filtered by the sidebar (no chips). On tablet the two
                         // panes coexist, so there is no back; on the phone there is.
-                        notesListPane(false, if (isExpanded) null else {
-                            {
-                                viewModel.selectCategory(null)
-                                scope.launch { navigator.navigateBack() }
-                            }
-                        })
+                        val backToCategories = {
+                            viewModel.selectCategory(null)
+                            scope.launch { navigator.navigateBack(BackNavigationBehavior.PopLatest) }
+                            Unit
+                        }
+                        // The gesture has to clear the filter too, like the arrow.
+                        if (!isExpanded) BackHandler(onBack = backToCategories)
+                        notesListPane(false, backToCategories.takeIf { !isExpanded })
                     }
                 }
             }
@@ -553,24 +542,33 @@ fun NotesAdaptiveScreen(
                 val closedTheEditor = uiState.editingNoteId == note.id
                 viewModel.deleteNote(note.id)
                 noteToDelete = null
-                if (closedTheEditor) scope.launch { navigator.navigateBack() }
+                if (closedTheEditor) scope.launch { navigator.navigateBack(BackNavigationBehavior.PopLatest) }
             },
             onDismiss = { noteToDelete = null }
         )
     }
 
-    if (uiState.showCategoryDialog) {
+    if (showEditorCategories) {
         CategoryDialog(
             currentCategory = uiState.editCategory,
             existingCategories = uiState.categories,
             onCategorySelected = { category ->
                 viewModel.updateEditCategory(category)
-                if (saveCategoryOnPick) {
-                    viewModel.saveNote()
-                }
-                viewModel.showCategoryDialog(false)
+                showEditorCategories = false
             },
-            onDismiss = { viewModel.showCategoryDialog(false) }
+            onDismiss = { showEditorCategories = false }
+        )
+    }
+
+    noteToCategorize?.let { note ->
+        CategoryDialog(
+            currentCategory = note.category,
+            existingCategories = uiState.categories,
+            onCategorySelected = { category ->
+                viewModel.setCategory(note, category)
+                noteToCategorize = null
+            },
+            onDismiss = { noteToCategorize = null }
         )
     }
 

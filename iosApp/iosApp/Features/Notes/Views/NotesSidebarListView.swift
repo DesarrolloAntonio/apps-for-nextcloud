@@ -52,10 +52,7 @@ struct NotesSidebarListView: View {
                         count: isInitialLoad ? nil : Int(viewModel.favoritesCount),
                         isSelected: false
                     ) {
-                        // `toggle`: if it was already set (coming back from the favorites list), it
-                        // would turn it off. It is forced to "set" by clearing first.
-                        if viewModel.showFavoritesOnly { viewModel.selectCategory(nil) }
-                        viewModel.toggleFavoritesFilter()
+                        viewModel.showFavorites()
                         pushList = true
                     }
                     .padding(.horizontal, MistScheme.pad)

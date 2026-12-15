@@ -1,5 +1,6 @@
 package com.desarrollodroide.nextcloudapps.feature.notes.viewmodel
 
+import kotlinx.coroutines.CompletableDeferred
 import com.desarrollodroide.nextcloudapps.domain.usecase.notes.GetNotesUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.notes.ManageNotesUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.notes.ResolveNoteConflictUseCase
@@ -386,9 +387,9 @@ class NotesViewModelTest {
 
     @Test
     fun `selecting another note while editing moves the editor to it and saves the old one`() = runTest {
-        // On the iPad the list and the editor are alive at the same time; this used to leave the list
-        // marking B and the editor with the text of A.
+        // On the iPad the list and the editor are alive at the same time.
         setupSession()
+        notesRepo.notesFlow.value = listOf(testNote(id = 5), testNote(id = 9, title = "B", content = "text of B"))
         val viewModel = createViewModel()
         viewModel.startEditing(testNote(id = 5, title = "A", content = "text of A"))
         viewModel.updateEditContent("text of A edited")
@@ -436,8 +437,7 @@ class NotesViewModelTest {
 
     @Test
     fun `autosave of a new note creates it once and then keeps updating the same note`() = runTest {
-        // The expensive failure would be duplicating: if the id returned by the create is not adopted,
-        // each typing pause would create ANOTHER note.
+        // If the id of the saved note is not adopted, each typing pause would create ANOTHER note.
         setupSession()
         val viewModel = createViewModel()
         viewModel.startNewNote()
@@ -452,8 +452,112 @@ class NotesViewModelTest {
         runCurrent()
 
         assertEquals(1, notesRepo.createNoteCalls.size)
-        assertEquals(100, notesRepo.updateNoteCalls.single().noteId)
-        assertEquals(100, viewModel.uiState.value.editingNoteId)
+        val id = notesRepo.notesFlow.value.single().id
+        assertEquals(id, notesRepo.updateNoteCalls.single().noteId)
+        assertEquals(id, viewModel.uiState.value.editingNoteId)
+    }
+
+    // ── The note changes underneath the open editor ──
+
+    @Test
+    fun `a new note that is uploaded while it is open keeps being saved in the same note`() = runTest {
+        setupSession()
+        val viewModel = createViewModel()
+        viewModel.startNewNote()
+        viewModel.updateEditContent("first line")
+        advanceTimeBy(2_500)
+        runCurrent()
+        val temporary = notesRepo.notesFlow.value.single()
+
+        // The upload gives it its real id.
+        notesRepo.uploadedIds[temporary.id] = 700
+        notesRepo.notesFlow.value = listOf(temporary.copy(id = 700))
+        assertEquals(700, viewModel.uiState.value.editingNoteId)
+
+        viewModel.updateEditContent("first line and second")
+        viewModel.closeEditorSaving()
+
+        assertEquals(listOf("first line and second"), notesRepo.notesFlow.value.map { it.content })
+        assertEquals(700, notesRepo.notesFlow.value.single().id)
+    }
+
+    @Test
+    fun `a newer text reaches the open editor if nothing was being typed`() = runTest {
+        setupSession()
+        val v1 = testNote(id = 5, content = "v1")
+        notesRepo.notesFlow.value = listOf(v1)
+        val viewModel = createViewModel()
+        viewModel.startEditing(v1)
+
+        notesRepo.notesFlow.value = listOf(v1.copy(content = "v1 and the link shared from the browser"))
+
+        assertEquals("v1 and the link shared from the browser", viewModel.uiState.value.editContent)
+        // One more letter starts from there, so nothing is lost.
+        viewModel.updateEditContent("v1 and the link shared from the browser!")
+        viewModel.closeEditorSaving()
+        assertEquals("v1 and the link shared from the browser", notesRepo.savedDrafts.single().opened?.content)
+    }
+
+    @Test
+    fun `a newer text does NOT touch what is being typed - and saving says where it started from`() = runTest {
+        setupSession()
+        val v1 = testNote(id = 5, content = "v1")
+        notesRepo.notesFlow.value = listOf(v1)
+        val viewModel = createViewModel()
+        viewModel.startEditing(v1)
+        viewModel.updateEditContent("v1 plus mine")
+
+        notesRepo.notesFlow.value = listOf(v1.copy(content = "v2 from the web"))
+
+        assertEquals("v1 plus mine", viewModel.uiState.value.editContent)
+        viewModel.closeEditorSaving()
+        // With it the repository knows that the note changed meanwhile and leaves both in conflict.
+        assertEquals("v1", notesRepo.savedDrafts.single().opened?.content)
+    }
+
+    @Test
+    fun `opening another note does not wait for the upload of the previous one`() = runTest {
+        setupSession()
+        val a = testNote(id = 5, content = "a")
+        val b = testNote(id = 6, content = "b")
+        notesRepo.notesFlow.value = listOf(a, b)
+        val viewModel = createViewModel()
+        viewModel.startEditing(a)
+        viewModel.updateEditContent("a edited")
+        syncManager.pushGate = CompletableDeferred()
+
+        viewModel.closeEditorSaving()
+        viewModel.startEditing(b)
+
+        assertEquals(6, viewModel.uiState.value.editingNoteId)
+        assertEquals("b", viewModel.uiState.value.editContent)
+        assertEquals("a edited", notesRepo.notesFlow.value.single { it.id == 5 }.content)
+    }
+
+    @Test
+    fun `changing the category from the list does not open the editor`() = runTest {
+        setupSession()
+        val note = testNote(id = 5, category = "work")
+        notesRepo.notesFlow.value = listOf(note)
+        val viewModel = createViewModel()
+
+        viewModel.setCategory(note, "home")
+
+        assertEquals("home", notesRepo.notesFlow.value.single().category)
+        assertFalse(viewModel.uiState.value.isEditing)
+    }
+
+    @Test
+    fun `a load cancelled by another one does not say that it could not sync`() = runTest {
+        setupSession()
+        notesRepo.notesFlow.value = listOf(testNote(id = 5))
+        val viewModel = createViewModel()
+        notesRepo.getNotesGate = CompletableDeferred()
+
+        viewModel.refresh()
+        viewModel.refresh()
+
+        assertNull(viewModel.uiState.value.snackbarMessage)
     }
 
     @Test

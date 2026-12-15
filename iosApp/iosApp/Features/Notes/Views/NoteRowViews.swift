@@ -7,7 +7,6 @@ import ComposeApp
 struct NoteListRow: View {
     @Environment(\.appAccent) private var accent
     let note: Note
-    let isSelected: Bool
     let onTap: () -> Void
     let onToggleFavorite: () -> Void
     let onEdit: () -> Void
@@ -91,8 +90,6 @@ struct NoteListRow: View {
             .padding(.leading, 18)
             .padding(.trailing, 4)
             .frame(maxWidth: .infinity, alignment: .leading)
-            // Where the list stays next to the open note, it is the only thing that says which one it is.
-            .background { if isSelected { Rectangle().fill(accent.opacity(0.16)) } }
             .contentShape(Rectangle())
             .overlay(alignment: .top) {
                 if showsTopSeparator {
@@ -152,7 +149,6 @@ struct NoteListRow: View {
 struct NoteGridCard: View {
     @Environment(\.appAccent) private var accent
     let note: Note
-    let isSelected: Bool
     let onTap: () -> Void
     let onToggleFavorite: () -> Void
     let onEdit: () -> Void
@@ -224,17 +220,7 @@ struct NoteGridCard: View {
             .frame(maxWidth: .infinity, minHeight: 160, alignment: .topLeading)
             // The grid DOES need a card (otherwise you can't tell where each note ends), and in Mist that
             // card is the glass one.
-            .background {
-                if isSelected {
-                    RoundedRectangle(cornerRadius: 26, style: .continuous)
-                        .fill(accent.opacity(0.16))
-                }
-            }
-            .modifier(NoteCardSurface(isSelected: isSelected, radius: 26))
-            .overlay {
-                RoundedRectangle(cornerRadius: 26, style: .continuous)
-                    .strokeBorder(isSelected ? accent : Color.clear, lineWidth: 1.5)
-            }
+            .mistCard(radius: 26)
         }
         .buttonStyle(.plain)
         .contextMenu {
@@ -307,23 +293,5 @@ enum NoteContentUtils {
         formatter.dateStyle = .medium
         formatter.timeStyle = .none
         return formatter.string(from: date)
-    }
-}
-
-
-// MARK: - Note surface
-
-/// Applies the Mist glass **only when the note is not selected**: the accent plate has to win over
-/// the material, not blend with it.
-private struct NoteCardSurface: ViewModifier {
-    let isSelected: Bool
-    let radius: CGFloat
-
-    func body(content: Content) -> some View {
-        if isSelected {
-            content.clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
-        } else {
-            content.mistCard(radius: radius)
-        }
     }
 }

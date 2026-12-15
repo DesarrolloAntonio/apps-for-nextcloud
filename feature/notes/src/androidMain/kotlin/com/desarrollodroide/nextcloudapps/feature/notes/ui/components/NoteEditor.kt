@@ -1,8 +1,8 @@
 package com.desarrollodroide.nextcloudapps.feature.notes.ui.components
 
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material3.AssistChip
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -58,6 +58,8 @@ fun NoteEditor(
     readOnly: Boolean = false,
     onTitleChange: (String) -> Unit,
     onContentChange: (String) -> Unit,
+    /** Another one when the text changes from outside, and not because of [onContentChange]. */
+    textVersion: Int = 0,
     onCategoryClick: () -> Unit,
     onSave: () -> Unit,
     /**
@@ -83,11 +85,11 @@ fun NoteEditor(
     // An EXISTING note opens for reading, not to show its source: that is what iOS does
     // (`NoteEditorView.viewerContent`) and the web. A new note opens in edit mode, obviously.
     //
-    // `remember { isNewNote }` freezes the value of the FIRST composition on purpose: `isNewNote`
-    // becomes false as soon as the autosave creates the note, and without freezing it the editor
-    // would jump to reading mode in the middle of typing.
-    val startedAsNewNote = remember { isNewNote }
-    var isPreviewMode by remember { mutableStateOf(!startedAsNewNote) }
+    // The value of the FIRST composition is frozen on purpose: `isNewNote` becomes false as soon as the autosave
+    // creates the note, and the editor would jump to reading mode in the middle of typing. Saved, so that rotating
+    // the phone does not do it either.
+    val startedAsNewNote = rememberSaveable { isNewNote }
+    var isPreviewMode by rememberSaveable { mutableStateOf(!startedAsNewNote) }
     if (readOnly && !isPreviewMode) isPreviewMode = true
 
     // The body is edited as a `TextFieldValue` and not as a `String` because the markdown toolbar
@@ -95,17 +97,10 @@ fun NoteEditor(
     // editing in the middle of a note and pressing "bold" sent the `**text**` to the end of the
     // document. iOS already did it right (that is why its `MarkdownTextView` is a `UITextView`).
     var contentField by remember { mutableStateOf(TextFieldValue(content)) }
-    var isTyping by remember { mutableStateOf(false) }
-    // Realigned when the text changes from OUTSIDE (switching notes, restoring after the process
-    // was killed, resolving a conflict) **and only while nobody is typing**.
-    //
-    // The ViewModel state arrives late (one asynchronous update per key),
-    // so in a burst this effect fired with an OLD value and reset the field with it:
-    // characters were lost and reordered. Seen on the emulator: "RAPIDO0123456789" ended up
-    // as "RAPDO034679…1I". With focus the field wins, which is what the Compose guide says
-    // for asynchronously hoisted state; without focus whoever brings the text from outside wins.
-    LaunchedEffect(content, isTyping) {
-        if (!isTyping && content != contentField.text) {
+    // While typing the field wins and [content] is only its echo, which arrives late: taking it back would lose and
+    // reorder characters. It is taken only when somebody else has changed the text.
+    LaunchedEffect(textVersion) {
+        if (content != contentField.text) {
             val caret = contentField.selection.start.coerceIn(0, content.length)
             contentField = TextFieldValue(content, TextRange(caret))
         }
@@ -401,7 +396,7 @@ fun NoteEditor(
                         TaskListMarkdown(
                             content = content,
                             modifier = Modifier.fillMaxWidth(),
-                            onToggleTask = if (readOnly) null else onContentChange,
+                            onToggleTask = if (readOnly) null else { text -> setContent(contentField.copy(text = text)) },
                             renderMarkdown = { c, m -> Markdown(content = c, typography = typography, modifier = m) }
                         )
                     } else {
@@ -436,9 +431,7 @@ fun NoteEditor(
                     modifier = Modifier
                         .fillMaxWidth()
                         .weight(1f)
-                        .padding(horizontal = 16.dp)
-                        // With focus the field wins: see the comment on `isTyping`.
-                        .onFocusChanged { isTyping = it.isFocused },
+                        .padding(horizontal = 16.dp),
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f),
                         unfocusedBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.1f),

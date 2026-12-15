@@ -12,14 +12,6 @@ data class NotesUiState(
     val selectedCategory: String? = null,
     val searchQuery: String = "",
     val isLoading: Boolean = false,
-    /**
-     * The note that is currently open is being saved.
-     *
-     * Separate from [isLoading] on purpose: that one also turns on when the list reloads in the
-     * background, so using it in the editor would show "Saving…" when nothing is being saved. And
-     * saving can really take a while: the server locks the file and waits of 20-30 s have been seen.
-     */
-    val isSavingNote: Boolean = false,
     /** True only during a pull-to-refresh, so the pull spinner is reliably
      *  driven by the VM (separate from [isLoading], which shows the full-screen
      *  loader on the initial/empty load). */
@@ -42,11 +34,14 @@ data class NotesUiState(
      * Separating the two things makes saving correct wherever the selection clearing comes from.
      */
     val editingNoteId: Int? = null,
+    /** Another one for each note that is opened. The id does not tell them apart: it changes when the note is uploaded. */
+    val editorSession: Int = 0,
+    /** Goes up when the text of the editor is set from outside, and not by typing: then the field has to take it. */
+    val editorTextVersion: Int = 0,
     val editTitle: String = "",
     val editContent: String = "",
     val editCategory: String = "",
     val showDeleteDialog: Boolean = false,
-    val showCategoryDialog: Boolean = false,
     val snackbarMessage: String? = null,
     // Offline-first: notes queued for sync, and notes parked in a deferred 412 conflict.
     val pendingSyncCount: Int = 0,

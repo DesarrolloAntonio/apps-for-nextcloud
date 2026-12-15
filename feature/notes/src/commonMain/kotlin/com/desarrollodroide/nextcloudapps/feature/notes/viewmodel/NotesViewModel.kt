@@ -1,5 +1,9 @@
 package com.desarrollodroide.nextcloudapps.feature.notes.viewmodel
 
+import com.desarrollodroide.nextcloudapps.model.notes.NoteDraft
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.NonCancellable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import co.touchlab.kermit.Logger
@@ -39,7 +43,10 @@ class NotesViewModel(
 
     private val logger = Logger.withTag("NotesViewModel")
 
-    /** Serializes the editor operations: save, autosave and switching notes. */
+    /**
+     * Serializes the editor operations: save, autosave and switching notes. It is never held during a request: saving
+     * writes on the device and the upload goes apart, so another note can be opened at once.
+     */
     private val editorMutex = Mutex()
 
     /** Autosave after inactivity. It is rescheduled with every keystroke. */
@@ -69,15 +76,25 @@ class NotesViewModel(
     private var conflictsJob: Job? = null
 
     /**
-     * What the editor had WHEN IT WAS OPENED (title, content, category).
+     * What the editor started from, or has saved since. Null for a new note that has not been saved yet.
      *
-     * "Are there changes?" used to be computed by comparing the buffer with the **current** Room
-     * row. If a pull with a new server version comes in while the note is open, that comparison
-     * turns the old buffer text into a "change" and, on leaving, the app **uploads the old text
-     * on top of the new one**, with no conflict and no warning, because the `If-Match` travels with
-     * the etag that just arrived. Comparing against what was opened, touching nothing writes nothing.
+     * "Are there changes?" is answered against this and not against the row in Room: a newer version that arrives from
+     * the server would turn the old text of the editor into a "change", and it would be uploaded on top.
      */
-    private var draftAtOpen: Triple<String, String, String>? = null
+    private var savedDraft: NoteDraft? = null
+
+    private fun NotesUiState.draft() = NoteDraft(editTitle, editContent, editCategory)
+
+    private fun Note.draft() = NoteDraft(title, content, category)
+
+    private fun NotesUiState.withDraft(draft: NoteDraft) =
+        copy(editTitle = draft.title, editContent = draft.content, editCategory = draft.category)
+
+    private fun NotesUiState.withTextFromOutside(draft: NoteDraft) =
+        withDraft(draft).copy(editorTextVersion = editorTextVersion + 1)
+
+    private fun NotesUiState.withoutEditor() =
+        copy(isEditing = false, editingNoteId = null).withDraft(NoteDraft("", "", ""))
 
     /** Serializes the session resolution: [init] and an early pull-to-refresh may both ask for it at
      *  the same time, and without this each one would register its own set of Room observers. */
@@ -163,40 +180,52 @@ class NotesViewModel(
                 _uiState.update {
                     it.copy(
                         allNotes = cachedNotes,
-                        categories = categories
+                        categories = categories,
+                        selectedNote = it.selectedNote?.let { selected ->
+                            val id = manageNotesUseCase.uploadedNoteId(selected.id) ?: selected.id
+                            cachedNotes.find { note -> note.id == id } ?: selected
+                        }
                     )
                 }
-                closeEditorIfNoteNoLongerExists(cachedNotes)
+                followOpenNote(cachedNotes)
                 applyFilters()
             }
         }
     }
 
     /**
-     * The open note is deleted somewhere else (the web, another device) and the sync removes it
-     * from Room. The editor used to stay open over a note that no longer existed (when coming back
-     * from a process death, for example).
+     * Keeps the editor on the note it has open when the note changes underneath: it gets its real id once uploaded, a
+     * newer text arrives from the server or from the share sheet, or it is deleted elsewhere.
      *
-     * It only closes if there is nothing typed and unsaved: with changes, closing would throw the
-     * text away; there, saving creates it again, which is the lesser evil. Also not while
-     * `isLoading` (that is our own delete, which already closes the editor), nor for temporary ids
-     * (they are reconciled, they do not disappear).
+     * What is typed and not saved is never touched. With it, a newer text becomes a conflict when saving, and a
+     * deleted note is created again.
      */
-    private fun closeEditorIfNoteNoLongerExists(notes: List<Note>) {
+    private fun followOpenNote(notes: List<Note>) {
         val state = _uiState.value
-        val id = state.editingNoteId ?: return
-        if (!state.isEditing || id <= 0 || state.isLoading) return
-        if (notes.any { it.id == id } || state.hasUnsavedChanges()) return
+        val openedId = state.editingNoteId ?: return
+        if (!state.isEditing) return
+        val id = manageNotesUseCase.uploadedNoteId(openedId) ?: openedId
+        val note = notes.find { it.id == id }
+        if (note == null) {
+            // A temporary id is about to get its real one.
+            if (id > 0 && !state.hasUnsavedChanges()) closeEditorOfDeletedNote(id)
+            return
+        }
+        val newer = note.draft().takeIf { !state.hasUnsavedChanges() && it != savedDraft }
+        if (newer == null) {
+            _uiState.update { it.copy(editingNoteId = id) }
+        } else {
+            savedDraft = newer
+            _uiState.update { it.copy(editingNoteId = id).withTextFromOutside(newer) }
+        }
+    }
+
+    private fun closeEditorOfDeletedNote(noteId: Int) {
         autosaveJob?.cancel()
-        draftAtOpen = null
+        savedDraft = null
         _uiState.update {
-            it.copy(
-                isEditing = false,
-                editingNoteId = null,
-                selectedNote = if (it.selectedNote?.id == id) null else it.selectedNote,
-                editTitle = "",
-                editContent = "",
-                editCategory = "",
+            it.withoutEditor().copy(
+                selectedNote = if (it.selectedNote?.id == noteId) null else it.selectedNote,
                 snackbarMessage = NOTE_DELETED_ON_SERVER
             )
         }
@@ -232,38 +261,23 @@ class NotesViewModel(
     fun resolveConflict(noteId: Int, resolution: NoteConflictResolution) {
         val account = currentAccount ?: return
         viewModelScope.launch {
-            // The app was blocking itself. `saveNote` and the autosave run under `editorMutex`;
-            // this **did not take it**, so resolving a conflict could overlap with an autosave of the
-            // SAME note: one write takes the file lock on the server and the other gets a **423
-            // Locked**. The user saw it as a note impossible to resolve for hours, while the web edited
-            // it without any problem, so the lock was not the server's, it was ours.
-            //
-            // And the pending autosave is cancelled: otherwise two seconds later it writes the note
-            // that was just resolved again and may resurrect the conflict.
-            autosaveJob?.cancel()
             _uiState.update { it.copy(resolvingConflictId = noteId, resolveConflictError = null) }
-            editorMutex.withLock {
-                resolveNoteConflictUseCase(account, noteId, resolution)
-                .onFailure { error ->
-                    logger.e(error) { "Failed to resolve conflict for note $noteId" }
-                    val message = errorMessage(
-                        error,
-                        "Couldn't resolve the conflict",
-                        isConflictResolution = true
-                    )
-                    // In both places: the snackbar for when the tray is already closed, and the own
-                    // field to draw it INSIDE the sheet, which is where the user is looking when pressing
-                    // one of the three buttons.
-                    _uiState.update {
-                        it.copy(snackbarMessage = message, resolveConflictError = message)
-                    }
-                }
+            // "Mine" is also what has just been typed.
+            if (_uiState.value.editingNoteId == noteId) {
+                autosaveJob?.cancel()
+                editorMutex.withLock { saveDraftIfDirty() }
             }
-            // Whatever happens, the row stops spinning. If it went well, the conflict disappears from
-            // the list by itself; if it went wrong, the row is still there but with its buttons
-            // tappable again and the snackbar telling what happened.
+            resolveNoteConflictUseCase(account, noteId, resolution).onFailure { error ->
+                logger.e(error) { "Failed to resolve conflict for note $noteId" }
+                val message = errorMessage(error, "Couldn't resolve the conflict", isConflictResolution = true)
+                // In both places: the snackbar for when the tray is already closed, and the own field to draw it
+                // INSIDE the sheet, which is where the user is looking.
+                _uiState.update { it.copy(snackbarMessage = message, resolveConflictError = message) }
+            }
+            // If it went well, the conflict disappears from the list by itself.
             _uiState.update { it.copy(resolvingConflictId = null) }
-            // Room observer + conflict flow reflect the resolved state automatically.
+            // Keeping both leaves the copy in the queue.
+            upload()
         }
     }
 
@@ -306,6 +320,8 @@ class NotesViewModel(
                 // Room observer will pick up the cached data automatically
                 _uiState.update { it.copy(isLoading = false, isRefreshing = false) }
             }.onFailure { error ->
+                // The repository returns the cancellation as one more failure: another load is already running.
+                ensureActive()
                 val hasCachedData = _uiState.value.allNotes.isNotEmpty()
                 if (hasCachedData) {
                     logger.d { "Network failed, showing cached notes" }
@@ -373,34 +389,16 @@ class NotesViewModel(
         _uiState.update { it.copy(viewMode = viewMode) }
     }
 
+    /**
+     * Without an open editor it is the reading selection. With it (on the iPad the columns are alive at the same
+     * time), the editor moves to the new note, saving the one it had.
+     */
     fun selectNote(note: Note?) {
-        // With the editor OPEN, this only moved `selectedNote`. On the iPad the three
-        // columns are alive at the same time, so tapping another row left the list marking B, the
-        // NavigationStack recreated for B and the editor showing the text of A: the user believed
-        // they were editing B. (That saving would also write over B is already prevented by branching
-        // on `editingNoteId`; this is what was left: the screen had to tell the truth.)
-        //
-        // While editing, switching notes behaves as on Android: it autosaves and moves the editor to the
-        // new note. Without an open editor, it is the usual read selection.
         val editing = _uiState.value.isEditing
         when {
             !editing -> _uiState.update { it.copy(selectedNote = note) }
             note != null -> startEditing(note)
-            else -> viewModelScope.launch {
-                editorMutex.withLock {
-                    commitDraftIfDirty()
-                    _uiState.update {
-                        it.copy(
-                            isEditing = false,
-                            selectedNote = null,
-                            editingNoteId = null,
-                            editTitle = "",
-                            editContent = "",
-                            editCategory = ""
-                        )
-                    }
-                }
-            }
+            else -> closeEditor { it.copy(selectedNote = null) }
         }
     }
 
@@ -415,14 +413,10 @@ class NotesViewModel(
         applyFilters()
     }
 
-    fun toggleFavoritesFilter() {
-        _uiState.update {
-            it.copy(
-                showFavoritesOnly = !it.showFavoritesOnly,
-                selectedCategory = null,
-                selectedNote = null
-            )
-        }
+    fun toggleFavoritesFilter() = showFavorites(!_uiState.value.showFavoritesOnly)
+
+    fun showFavorites(only: Boolean) {
+        _uiState.update { it.copy(showFavoritesOnly = only, selectedCategory = null, selectedNote = null) }
         applyFilters()
     }
 
@@ -431,101 +425,82 @@ class NotesViewModel(
         applyFilters()
     }
 
-    /**
-     * Does the editor buffer have unsaved changes?
-     *
-     * For an existing note, compared with what is in [allNotes]. For a new note, only if
-     * the user has typed something: otherwise there is nothing to save and the server also rejects
-     * notes with empty title and content.
-     */
+    /** Does the editor have something that is not saved? An empty new note does not: the server rejects it. */
     private fun NotesUiState.hasUnsavedChanges(): Boolean {
         if (!isEditing) return false
-        val origin = draftAtOpen
-        return if (origin == null) {
-            // New note: there is only something to save if the user typed.
-            editTitle.isNotBlank() || editContent.isNotBlank()
-        } else {
-            val (originTitle, originContent, originCategory) = origin
-            editTitle != originTitle ||
-                editContent != originContent ||
-                editCategory != originCategory
-        }
+        return savedDraft?.let { it != draft() } ?: (editTitle.isNotBlank() || editContent.isNotBlank())
     }
 
     /**
-     * Switching notes AUTOSAVES the draft instead of throwing it away.
-     *
-     * `startEditing` used to overwrite editTitle/editContent without checking for an edit in progress, so
-     * tapping another note in the list discarded what was typed without warning. It was decided to autosave (and not
-     * ask) because the repository is already offline-first (saving is cheap and works offline),
-     * it is what Nextcloud Notes and Apple Notes do, and in the tablet 3-pane layout the list is always
-     * visible: a dialog on every note switch would be unbearable.
-     *
-     * The [editorMutex] serializes this with the rest of the editor operations so that a quick
-     * note switch does not overtake the save it just triggered.
+     * Saves what is in the editor on the device, if there is something. Every way out of a note goes through here:
+     * nobody reads "back" or tapping another note as "discard what I typed". Under [editorMutex].
      */
-    private suspend fun commitDraftIfDirty() {
+    private suspend fun saveDraftIfDirty(): Result<Note?> {
         val state = _uiState.value
-        if (!state.hasUnsavedChanges()) return
-        persistDraft(state).onSuccess {
-            // What was saved becomes the starting point: if nothing else is touched, leaving does not
-            // write again.
-            draftAtOpen = Triple(state.editTitle, state.editContent, state.editCategory)
-        }.onFailure { error ->
-            logger.w(error) { "Could not autosave the draft when switching notes" }
-            _uiState.update {
-                it.copy(snackbarMessage = "Couldn't save your changes: ${error.message}")
+        if (!state.hasUnsavedChanges()) return Result.success(null)
+        val account = currentAccount ?: return Result.failure(IllegalStateException("No active session"))
+        val draft = state.draft()
+        // It only writes on the device, but leaving the screen cancels this scope and it cannot stop halfway.
+        return withContext(NonCancellable) {
+            manageNotesUseCase.saveDraft(
+                account = account,
+                noteId = state.editingNoteId,
+                draft = draft,
+                opened = savedDraft
+            ).onSuccess { saved ->
+                savedDraft = draft
+                // A new note has its id from here on, or the next save would create another one.
+                _uiState.update {
+                    if (it.isEditing && it.editingNoteId == state.editingNoteId) it.copy(editingNoteId = saved.id)
+                    else it
+                }
             }
+        }
+    }
+
+    /** Opens the editor on [note], or on a new one if it is null, saving the one it had. */
+    private fun moveEditor(note: Note?) {
+        autosaveJob?.cancel()
+        viewModelScope.launch {
+            editorMutex.withLock {
+                saveDraftIfDirty().onFailure { reportSaveFailure(it) }
+                savedDraft = note?.draft()
+                _uiState.update {
+                    // The identity of what is being edited is fixed HERE and is not deduced from selectedNote, which
+                    // changes with the selection of the list.
+                    it.copy(
+                        isEditing = true,
+                        editorSession = it.editorSession + 1,
+                        editingNoteId = note?.id,
+                        selectedNote = note
+                    ).withTextFromOutside(note?.draft() ?: NoteDraft("", "", it.selectedCategory.orEmpty()))
+                }
+            }
+            upload()
         }
     }
 
     fun startEditing(note: Note) {
-        autosaveJob?.cancel()
-        viewModelScope.launch {
-            editorMutex.withLock {
-                val state = _uiState.value
-                // Re-entering the SAME note must not overwrite what was already being typed.
-                if (state.isEditing && state.editingNoteId == note.id) {
-                    _uiState.update { it.copy(selectedNote = note) }
-                    return@withLock
-                }
-                commitDraftIfDirty()
-                draftAtOpen = Triple(note.title, note.content, note.category)
-                _uiState.update {
-                    it.copy(
-                        isEditing = true,
-                        selectedNote = note,
-                        // The identity of what is being edited is fixed HERE and is not deduced again
-                        // from selectedNote, which changes with the list selection.
-                        editingNoteId = note.id,
-                        editTitle = note.title,
-                        editContent = note.content,
-                        editCategory = note.category
-                    )
-                }
-            }
+        // Re-entering the SAME note must not overwrite what is being typed.
+        if (_uiState.value.isEditing && _uiState.value.editingNoteId == note.id) {
+            _uiState.update { it.copy(selectedNote = note) }
+            return
         }
+        moveEditor(note)
+        refreshFromServer(note.id)
     }
 
-    fun startNewNote() {
-        autosaveJob?.cancel()
-        viewModelScope.launch {
-            editorMutex.withLock {
-                commitDraftIfDirty()
-                draftAtOpen = null
-                _uiState.update {
-                    it.copy(
-                        isEditing = true,
-                        selectedNote = null,
-                        editingNoteId = null,
-                        editTitle = "",
-                        editContent = "",
-                        editCategory = it.selectedCategory ?: ""
-                    )
-                }
-            }
-        }
+    /**
+     * The row may be old (the list is still syncing), and only the detail says whether the note can be written. What
+     * arrives gets to the editor through [followOpenNote].
+     */
+    private fun refreshFromServer(noteId: Int) {
+        val account = currentAccount ?: return
+        if (noteId <= 0) return
+        viewModelScope.launch { getNotesUseCase.getNote(account, noteId) }
     }
+
+    fun startNewNote() = moveEditor(note = null)
 
     fun updateEditTitle(title: String) {
         _uiState.update { it.copy(editTitle = title) }
@@ -543,274 +518,115 @@ class NotesViewModel(
     }
 
     /**
-     * Autosave after [AUTOSAVE_DEBOUNCE_MS] without typing.
-     *
-     * The draft used to exist only in memory: if the system killed the process (and on
-     * Android it does so as soon as the app goes to the background with low RAM) everything typed
-     * since the last "save" press was lost. The autosave when switching notes did not cover
-     * that case because nobody switched notes.
-     *
-     * Writing is cheap and works offline: the repository is offline-first, so this is a
-     * local `upsert` + a push that is queued by itself.
+     * Autosave after [AUTOSAVE_DEBOUNCE_MS] without typing: the system can kill the app at any moment, and what is
+     * only in memory would be lost. If it fails it stays quiet, so as not to interrupt whoever is typing: the next
+     * save tries again and does report it.
      */
     private fun scheduleAutosave() {
         autosaveJob?.cancel()
         autosaveJob = viewModelScope.launch {
             delay(AUTOSAVE_DEBOUNCE_MS)
-            editorMutex.withLock { autosaveNow() }
+            editorMutex.withLock { saveDraftIfDirty() }
+                // Apart from this job, which the next key cancels.
+                .onSuccess { viewModelScope.launch { upload() } }
+                .onFailure { logger.w(it) { "Autosave failed; the draft stays in the editor" } }
         }
     }
 
-    /**
-     * One autosave cycle. It runs under [editorMutex].
-     *
-     * The delicate case is the NEW note: the first autosave CREATES it, and if we do not adopt the id that
-     * the server returns, the next cycle would create it again, and the next one again: a
-     * duplicated note for every typing pause. That is why the result is stored in `editingNoteId`, and only
-     * if the user is still on that same new note (if in the meantime they switched notes or closed the
-     * editor, the state is no longer ours and is not touched).
-     */
-    private suspend fun autosaveNow() {
-        val state = _uiState.value
-        if (!state.hasUnsavedChanges()) return
-        persistDraft(state).fold(
-            onSuccess = { savedNote ->
-                // What was saved becomes the starting point, like in
-                // `commitDraftIfDirty`. Without this the origin stayed as the snapshot from when the
-                // note was OPENED, so going back to a previous value (removing the category and putting it back,
-                // deleting a sentence and rewriting it) looked like "no changes" and was NOT saved: the
-                // editor showed one thing and the server had another (seen with the
-                // category).
-                draftAtOpen = Triple(state.editTitle, state.editContent, state.editCategory)
-                if (state.editingNoteId == null) {
-                    _uiState.update {
-                        if (it.isEditing && it.editingNoteId == null) {
-                            it.copy(editingNoteId = savedNote.id, selectedNote = savedNote)
-                        } else {
-                            it
-                        }
-                    }
-                }
-            },
-            onFailure = { error ->
-                // Silently: the autosave must not interrupt the person who is typing. What
-                // could not be written stays in the buffer and is retried on the next change, when
-                // switching notes or when pressing save, which does report it.
-                logger.w(error) { "Autosave failed; the draft stays in the editor" }
-            }
-        )
-    }
+    /** Leaving the editor: it saves, it does not discard. */
+    fun closeEditorSaving() = closeEditor()
 
-    /**
-     * Leaving the editor **saving**, not discarding.
-     *
-     * On the iPhone the editor is a stacked screen, and the natural way to go back is the gesture of
-     * dragging from the edge. That gesture used to discard the draft, so everything typed was
-     * thrown away without asking and without any warning: the user went back to the list and their
-     * note was as before. Nobody reads "go back" as "discard what I typed",
-     * neither Apple Notes nor Nextcloud Notes does.
-     *
-     * **It is the ONLY way out of the editor.** There used to be a `cancelEditing()` that
-     * emptied the buffer without saving, hooked to the iOS "Cancel" button and to the Android back arrow;
-     * it was removed because with the 2 s autosave it cancelled nothing (what was typed was already
-     * in Room and on the server) and instead it did destroy a new note typed in under two
-     * seconds. Neither Apple Notes nor the Nextcloud web has "Cancel": they have undo.
-     */
-    fun closeEditorSaving() {
+    private fun closeEditor(then: (NotesUiState) -> NotesUiState = { it }) {
         autosaveJob?.cancel()
         viewModelScope.launch {
             editorMutex.withLock {
-                commitDraftIfDirty()
-                draftAtOpen = null
-                _uiState.update {
-                    it.copy(
-                        isEditing = false,
-                        editingNoteId = null,
-                        editTitle = "",
-                        editContent = "",
-                        editCategory = ""
-                    )
-                }
+                saveDraftIfDirty().onFailure { reportSaveFailure(it) }
+                savedDraft = null
+                _uiState.update { then(it.withoutEditor()) }
             }
-            // Outside the mutex on purpose: it is a network call and must not block the editor.
-            pushPending()
+            upload()
         }
     }
 
-    /**
-     * Uploads to the server whatever is in the queue, **without reloading the list**.
-     *
-     * The only `push` there was lived inside `loadNotes`, so everything written (create, edit,
-     * delete) stayed in Room until something reloaded the list. Deleting
-     * a note from the editor left it `PENDING_DELETE` indefinitely while **online**,
-     * and it only went away on pull-to-refresh. Nothing was lost, but if you close the app after
-     * writing, your note is not on the server (nor on your other devices) until the next time
-     * you open Notes.
-     *
-     * It is called when **leaving the editor** and when **deleting**, not on every autosave cycle: uploading every
-     * 2 s while typing is exactly what causes the server's `423 Locked` errors.
-     */
-    private fun pushPending() {
-        val account = currentAccount ?: return
-        viewModelScope.launch {
-            syncNotesUseCase.push(account)
-                .onFailure { logger.d(it) { "Could not push right now; it stays in the queue" } }
-        }
-    }
-
-
-    /**
-     * Writes the editor buffer to the repository. It is the ONLY write path of the editor: it is
-     * used both by the save button and by the autosave when switching notes, so that the two
-     * behave the same (it branches on `editingNoteId`, never on `selectedNote`).
-     */
-    private suspend fun persistDraft(state: NotesUiState): Result<Note> {
-        val account = currentAccount
-            ?: return Result.failure(IllegalStateException("No active session"))
-        val editingId = state.editingNoteId
-        return if (editingId != null) {
-            manageNotesUseCase.updateNote(
-                account = account,
-                noteId = editingId,
-                title = state.editTitle,
-                content = state.editContent,
-                category = state.editCategory
-            )
-        } else {
-            manageNotesUseCase.createNote(
-                account = account,
-                title = state.editTitle,
-                content = state.editContent,
-                category = state.editCategory
-            )
-        }
-    }
-
+    /** The button: the same as leaving, but if it cannot be saved the editor stays open with the text. */
     fun saveNote() {
-        if (currentAccount == null) return
         autosaveJob?.cancel()
         viewModelScope.launch {
-            editorMutex.withLock {
-                val state = _uiState.value
-                // With nothing to write, "save" means closing the editor. It matters for the empty NEW
-                // note: createNote rejects it ("Note must have a title or content"), so
-                // pressing the button the screen itself offered returned an error. iOS already
-                // disabled the button in that case; Android did not.
-                if (!state.hasUnsavedChanges()) {
+            val noteId = _uiState.value.editingNoteId
+            val saved = editorMutex.withLock {
+                saveDraftIfDirty().onSuccess { saved ->
+                    savedDraft = null
                     _uiState.update {
-                        it.copy(
-                            isEditing = false,
-                            editingNoteId = null,
-                            editTitle = "",
-                            editContent = "",
-                            editCategory = ""
-                        )
-                    }
-                    return@withLock
-                }
-                _uiState.update { it.copy(isLoading = true, isSavingNote = true) }
-
-                persistDraft(state).onSuccess { savedNote ->
-                    draftAtOpen = null
-                    // A 412 leaves the edit saved on the phone and the note in
-                    // CONFLICT (the repository returns success on purpose so as not to lose the text), and
-                    // even so "Note updated" was shown. We check whether it ended up in conflict.
-                    val inConflict = currentAccount?.let { conflictAccount ->
-                        resolveNoteConflictUseCase.observeConflicts(conflictAccount).first()
-                            .any { it.note.id == savedNote.id }
-                    } ?: false
-                    _uiState.update {
-                        it.copy(
-                            isEditing = false,
-                            selectedNote = savedNote,
-                            editingNoteId = null,
-                            editTitle = "",
-                            editContent = "",
-                            editCategory = "",
-                            isLoading = false,
-                            isSavingNote = false,
+                        it.withoutEditor().copy(
+                            selectedNote = saved ?: it.selectedNote,
                             snackbarMessage = when {
-                                inConflict -> SAVED_IN_CONFLICT_MESSAGE
-                                state.editingNoteId != null -> "Note updated"
+                                saved == null -> it.snackbarMessage
+                                noteId != null -> "Note updated"
                                 else -> "Note created"
                             }
                         )
                     }
-                    // Room observer will pick up the change automatically
-                }.onFailure { error ->
-                    logger.e(error) { "Failed to save note" }
-                    // isEditing stays TRUE on purpose. The screen uses that transition
-                    // to decide whether to navigate back, so on the error path the editor stays
-                    // open with what was typed instead of losing it.
-                    _uiState.update {
-                        it.copy(
-                            isLoading = false,
-                            isSavingNote = false,
-                            snackbarMessage = errorMessage(error, "Couldn't save the note")
-                        )
-                    }
-                }
-            }
+                }.onFailure { reportSaveFailure(it) }.getOrNull()
+            } ?: return@launch
+            upload()
+            reportRejectedSave(saved.id)
         }
+    }
+
+    private fun reportSaveFailure(error: Throwable) {
+        logger.w(error) { "Could not save the draft" }
+        _uiState.update { it.copy(snackbarMessage = errorMessage(error, "Couldn't save the note")) }
+    }
+
+    /** The note was saved on the device and the upload found something that the user has to know. */
+    private suspend fun reportRejectedSave(savedId: Int) {
+        val account = currentAccount ?: return
+        val id = manageNotesUseCase.uploadedNoteId(savedId) ?: savedId
+        val message = when {
+            resolveNoteConflictUseCase.observeConflicts(account).first().any { it.note.id == id } ->
+                SAVED_IN_CONFLICT_MESSAGE
+            getNotesUseCase.observeNotes(account).first().any { it.id == id && it.readonly } -> READ_ONLY_MESSAGE
+            else -> return
+        }
+        _uiState.update { it.copy(snackbarMessage = message) }
+    }
+
+    /** Uploads whatever is in the queue, without reloading the list. What cannot go up now stays queued. */
+    private suspend fun upload() {
+        val account = currentAccount ?: return
+        syncNotesUseCase.push(account).onFailure { logger.d(it) { "Could not upload right now; it stays in the queue" } }
     }
 
     fun deleteNote(noteId: Int) {
         val account = currentAccount ?: return
-        // Same reason as in resolveConflict: deleting while the editor has a pending autosave
-        // on THAT note means two writes at the same time on the same file (one takes the
-        // lock on the server and the other gets a 423 Locked), and the update may also arrive
-        // AFTER the delete. On the tablet the list is next to the editor, so deleting the note
-        // you are typing in is a normal gesture, not a rare case.
-        autosaveJob?.cancel()
         viewModelScope.launch {
             editorMutex.withLock {
-                val editorOpen = _uiState.value.editingNoteId == noteId
                 _uiState.update { it.copy(isLoading = true, showDeleteDialog = false) }
-                manageNotesUseCase.deleteNote(account, noteId)
-                    .onSuccess {
-                        // Optimistic soft-delete: observeVisibleNotes already hides PENDING_DELETE
-                        // rows, so the Room observer drops it from the list — no manual list
-                        // surgery, and no need to cancel the sync (anti-clobber protects non-SYNCED
-                        // rows from the pull).
-                        _uiState.update {
-                            val base = it.copy(
-                                selectedNote = if (it.selectedNote?.id == noteId) null
-                                    else it.selectedNote,
-                                isLoading = false,
-                                snackbarMessage = "Note deleted"
-                            )
-                            // The editor only closes if what was deleted is what was open: on the
-                            // tablet you delete from the list while editing ANOTHER note, and closing
-                            // the editor there threw away someone else's draft. And when it does close, the
-                            // whole buffer is cleared: leaving editingNoteId/editTitle alive with
-                            // isEditing=false was an impossible state that, by accident, kept the autosave from
-                            // resurrecting the note.
-                            if (editorOpen) {
-                                base.copy(
-                                    isEditing = false,
-                                    editingNoteId = null,
-                                    editTitle = "",
-                                    editContent = "",
-                                    editCategory = ""
-                                )
-                            } else {
-                                base
-                            }
-                        }
-                    }
-                    .onFailure { error ->
-                        logger.e(error) { "Failed to delete note" }
-                        _uiState.update {
-                            it.copy(
-                                isLoading = false,
-                                snackbarMessage = errorMessage(error, "Couldn't delete the note")
-                            )
-                        }
-                    }
+                // Only if it is the one that is open: on a tablet another one can be deleted from the list.
+                if (_uiState.value.editingNoteId == noteId) {
+                    autosaveJob?.cancel()
+                    savedDraft = null
+                    _uiState.update { it.withoutEditor() }
+                }
             }
-            // The delete is optimistic: the row stays PENDING_DELETE and without this it stayed that way until
-            // the next pull-to-refresh, with the note still alive on the server.
-            pushPending()
+            // It hides the note at once and Room takes it off the list.
+            manageNotesUseCase.deleteNote(account, noteId)
+                .onSuccess {
+                    _uiState.update {
+                        it.copy(
+                            selectedNote = if (it.selectedNote?.id == noteId) null else it.selectedNote,
+                            isLoading = false,
+                            snackbarMessage = "Note deleted"
+                        )
+                    }
+                }
+                .onFailure { error ->
+                    logger.e(error) { "Failed to delete note" }
+                    _uiState.update {
+                        it.copy(isLoading = false, snackbarMessage = errorMessage(error, "Couldn't delete the note"))
+                    }
+                }
+            upload()
         }
     }
 
@@ -846,40 +662,33 @@ class NotesViewModel(
             // Retrying will never help, so it has to be said as it is instead of dumping the
             // server's "403 Forbidden". Seen with a note shared read-only:
             // all three options in the tray failed and the user could not see why.
-            403 -> "You don't have permission to edit this note — it's shared with you as read-only."
+            403 -> READ_ONLY_MESSAGE
             else -> error.message ?: fallback
         }
     }
 
-    /**
-     * Mark/unmark favorite. Runs under [editorMutex] **without cancelling the autosave**.
-     *
-     * `updateNote` in the repository reads the local row, copies it with the new field and writes it
-     * whole: two concurrent updates on the same note read the SAME starting row and the
-     * second returns the content to the state it was in; the star ate what had just been
-     * written. Taking the lock puts them in line. And the autosave is deliberately not cancelled: queued
-     * behind the lock it runs anyway, so the star does not cost the draft.
-     */
-    fun toggleFavorite(note: Note) {
+    fun toggleFavorite(note: Note) = changeNote { account -> manageNotesUseCase.toggleFavorite(account, note) }
+
+    /** From the list, without opening the note. */
+    fun setCategory(note: Note, category: String) = changeNote { account ->
+        manageNotesUseCase.setCategory(account, note.id, category)
+    }
+
+    /** A change of one field. Under [editorMutex] because saving writes the whole row: two at once lose one. */
+    private fun changeNote(change: suspend (NextcloudAccount) -> Result<Note>) {
         val account = currentAccount ?: return
         viewModelScope.launch {
             editorMutex.withLock {
-                manageNotesUseCase.toggleFavorite(account, note)
-                    .onSuccess { updatedNote ->
-                        if (_uiState.value.selectedNote?.id == note.id) {
-                            _uiState.update { it.copy(selectedNote = updatedNote) }
-                        }
-                        // Room observer will pick up the change automatically
+                change(account)
+                    .onSuccess { updated ->
+                        _uiState.update { if (it.selectedNote?.id == updated.id) it.copy(selectedNote = updated) else it }
                     }
                     .onFailure { error ->
-                        logger.e(error) { "Failed to toggle favorite" }
-                        _uiState.update {
-                            it.copy(
-                                snackbarMessage = errorMessage(error, "Couldn't update the note")
-                            )
-                        }
+                        logger.e(error) { "Failed to change the note" }
+                        _uiState.update { it.copy(snackbarMessage = errorMessage(error, "Couldn't update the note")) }
                     }
             }
+            upload()
         }
     }
 
@@ -887,17 +696,16 @@ class NotesViewModel(
         _uiState.update { it.copy(showDeleteDialog = show) }
     }
 
-    fun showCategoryDialog(show: Boolean) {
-        _uiState.update { it.copy(showCategoryDialog = show) }
-    }
-
     fun clearSnackbar() {
         _uiState.update { it.copy(snackbarMessage = null) }
     }
 
     companion object {
-        /** The notice of [closeEditorIfNoteNoLongerExists]; the screen uses it to go back to the list. */
+        /** The notice of [closeEditorOfDeletedNote]; the screen uses it to go back to the list. */
         const val NOTE_DELETED_ON_SERVER = "This note was deleted on the server"
+        const val READ_ONLY_MESSAGE =
+            "You don't have permission to edit this note — it's shared with you as read-only."
+
         /** Saved on the phone, but the server had another version. */
         const val SAVED_IN_CONFLICT_MESSAGE = "Saved on this device — it also changed on the server. Resolve the conflict"
 

@@ -1,5 +1,13 @@
 package com.desarrollodroide.nextcloudapps.data.sync
 
+import com.desarrollodroide.nextcloudapps.data.database.entities.NoteEntity
+import com.desarrollodroide.nextcloudapps.model.notes.Note
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.NonCancellable
+import com.desarrollodroide.nextcloudapps.network.ktor.isAuthorizationFailure
+import com.desarrollodroide.nextcloudapps.data.repository.notes.neverReachedTheServer
 import co.touchlab.kermit.Logger
 import com.desarrollodroide.nextcloudapps.data.database.dao.NoteDao
 import com.desarrollodroide.nextcloudapps.data.database.mappers.toEntity
@@ -57,182 +65,202 @@ class NotesSyncManager(
         if (pending.isEmpty()) {
             return Result.success(0)
         }
-        var synced = 0
-
-        // CREATE: temp-id rows that never reached the server. Idempotency: a create
-        // that already reached the server before a crash must be ADOPTED, not re-POSTed — notes
-        // have no server idempotency key, so a blind re-POST silently duplicates. Adopt a server
-        // note matching the natural key (title+content+category) that isn't already a local row.
         val creates = pending.filter {
             // The one the repository is uploading right now is not ours (see InFlightCreates).
             it.syncStatus == NotesSyncStatus.PENDING_CREATE && !InFlightCreates.isInFlight(InFlightCreates.NOTES, it.id)
         }
-        if (creates.isNotEmpty()) {
-            val serverNotes = try {
-                notesApi.getNotes().map { it.toDomain() }
-            } catch (e: Exception) {
-                logger.w(e) { "Couldn't fetch server notes for create-dedup; posting without adoption" }
-                emptyList()
-            }
-            val localIds = noteDao.getAllNotes(id).map { it.id }.toSet()
-            creates.forEach { note ->
-                try {
-                    // The pair does not require the content to match: autosave may have changed the draft between
-                    // the POST whose response was lost and the retry.
-                    //
-                    // In Notes the title IS the file name inside its category, and the server renames clashes, so
-                    // **two notes with the same title and category cannot exist**: one that the server has and we
-                    // do not know, with our same title, is ours.
-                    // But only if the POST did go out. A note written offline cannot already be on the server: the
-                    // one with that title belongs to someone else.
-                    val twin = if (!note.postAttempted) null else serverNotes.firstOrNull {
-                        it.id !in localIds &&
-                            it.title == note.title &&
-                            it.category == note.category
-                    }
-                    val real = when {
-                        // Adopted and also old: what the server has is an earlier snapshot of the draft, so the
-                        // current one is uploaded instead of being discarded.
-                        twin != null && (twin.content != note.content || twin.favorite != note.favorite) ->
-                            notesApi.updateNote(
-                                id = twin.id,
-                                title = note.title,
-                                content = note.content,
-                                category = note.category,
-                                favorite = note.favorite,
-                                ifMatch = twin.etag.takeIf { it.isNotBlank() }
-                            ).toDomain()
+        val serverNotes = if (creates.none { it.postAttempted }) emptyList() else try {
+            notesApi.getNotes().map { it.toDomain() }
+        } catch (e: Exception) {
+            logger.w(e) { "Couldn't fetch server notes for create-dedup; posting without adoption" }
+            emptyList()
+        }
+        val localIds = noteDao.getAllNotes(id).map { it.id }.toSet()
 
-                        twin != null -> twin
-
-                        else -> notesApi.createNote(
-                            title = note.title,
-                            content = note.content,
-                            category = note.category,
-                            favorite = note.favorite
-                        ).toDomain()
-                    }
-                    noteDao.replacePendingNote(note.id, id, real.toEntity(id))
-                    synced++
-                } catch (e: Exception) {
-                    logger.e(e) { "Failed to push created note ${note.id}" }
+        var synced = 0
+        pending.forEach { note ->
+            currentCoroutineContext().ensureActive()
+            // A request that has gone out is finished even if whoever asked for the upload is gone: cut halfway, the
+            // server would have the change and the row would not know.
+            val uploaded = withContext(NonCancellable) {
+                when (note.syncStatus) {
+                    NotesSyncStatus.PENDING_CREATE ->
+                        note in creates && pushCreate(id, note, serverNotes.filter { it.id !in localIds })
+                    NotesSyncStatus.PENDING_UPDATE -> pushUpdate(id, note)
+                    NotesSyncStatus.PENDING_DELETE -> pushDelete(id, note)
+                    else -> false
                 }
             }
+            if (uploaded) synced++
         }
-
-        // UPDATE: send If-Match: baseEtag so a change made elsewhere is a 412, not a clobber.
-        pending.filter { it.syncStatus == NotesSyncStatus.PENDING_UPDATE }.forEach { note ->
-            // Only what the user touched (everything, if the row is from an earlier version).
-            val touched = NoteFields.parse(note.pendingFields)
-            try {
-                val server = notesApi.updateTouchedFields(
-                    note,
-                    touched,
-                    ifMatch = note.baseEtag.takeIf { it.isNotBlank() }
-                ).toDomain()
-                noteDao.markNoteAsSynced(note.id, id, server.etag, server.modified, note.localModified)
-                synced++
-            } catch (e: HttpException) {
-                if (e.statusCode == 412) {
-                    // A 412 is not always a conflict: the server invalidates the `etag` on every change, whether ours
-                    // (two overlapping saves of the SAME note) or someone else's on a field we have not touched.
-                    // See `resolve412`.
-                    val remote = try {
-                        notesApi.getNote(note.id).toDomain()
-                    } catch (_: Exception) {
-                        null
-                    }
-                    when (val outcome = resolve412(note, remote, touched)) {
-                        is PreconditionOutcome.AlreadyApplied -> {
-                            logger.d { "412 on note ${note.id} but the server has ours: not a conflict" }
-                            noteDao.markNoteAsSynced(
-                                note.id, id, outcome.remote.etag, outcome.remote.modified, note.localModified
-                            )
-                            synced++
-                        }
-                        is PreconditionOutcome.Resend -> try {
-                            val merged = notesApi.updateTouchedFields(note, touched, outcome.remote.etag).toDomain()
-                            noteDao.adoptAfterResend(id, merged.toEntity(id), note.localModified)
-                            logger.d { "412 on note ${note.id} because of another field: resent $touched" }
-                            synced++
-                        } catch (retryError: Exception) {
-                            logger.w(retryError) { "Could not resend note ${note.id}; it stays pending" }
-                        }
-                        is PreconditionOutcome.ReadOnly -> {
-                            // A note shared without write permission answers 412 just like a conflict, but
-                            // its "Keep mine" could never work.
-                            logger.w { "Note ${note.id} is read-only: the server rejects it (403)" }
-                            noteDao.markNoteReadonly(
-                                note.id, id, outcome.remote.content, outcome.remote.etag
-                            )
-                        }
-                        is PreconditionOutcome.Conflict -> {
-                            logger.w { "Deferred conflict (412) for note ${note.id} — parking as CONFLICT" }
-                            noteDao.markNoteConflict(
-                                note.id, id, outcome.remote.content, outcome.remote.etag
-                            )
-                        }
-                        PreconditionOutcome.RemoteUnavailable ->
-                            logger.w { "412 on note ${note.id} and the server could not be read; it stays pending" }
-                    }
-                } else if (e.statusCode == 404 && touched != null &&
-                    touched.all { it == NoteFields.FAVORITE || it == NoteFields.CATEGORY }
-                ) {
-                    // There was only a star or a category to upload. Deleting it was deliberate and a mark does not
-                    // undo it: it is finished deleting here too.
-                    // (`null` = a row from an earlier version, it is not known what was touched: it is
-                    // recreated below.)
-                    noteDao.deleteNote(note.id, id)
-                    logger.w { "Note ${note.id} no longer existed; it only had $touched pending: discarded" }
-                    synced++
-                } else if (e.statusCode == 404) {
-                    // The note is no longer on the server —someone deleted it from elsewhere— but here there is
-                    // user text that has **not been uploaded**.
-                    //
-                    // It is created again and the new id is adopted, as in the CREATE branch. Discarding it would
-                    // silently lose work, and it is also what the Nextcloud
-                    // web does, where editing a deleted note writes the file again.
-                    try {
-                        val recreated = notesApi.createNote(
-                            title = note.title,
-                            content = note.content,
-                            category = note.category,
-                            favorite = note.favorite
-                        ).toDomain()
-                        noteDao.replacePendingNote(note.id, id, recreated.toEntity(id))
-                        logger.w { "Note ${note.id} no longer existed on the server; recreated as ${recreated.id}" }
-                        synced++
-                    } catch (retryError: Exception) {
-                        logger.e(retryError) { "Could not recreate note ${note.id} after a 404" }
-                    }
-                } else {
-                    logger.e(e) { "Failed to push updated note ${note.id} (${e.statusCode})" }
-                }
-            } catch (e: Exception) {
-                logger.e(e) { "Failed to push updated note ${note.id}" }
-            }
-        }
-
-        // DELETE: soft-deleted rows. 404 means it's already gone → hard-delete locally anyway.
-        pending.filter { it.syncStatus == NotesSyncStatus.PENDING_DELETE }.forEach { note ->
-            try {
-                notesApi.deleteNote(note.id)
-                noteDao.deleteNote(note.id, id)
-                synced++
-            } catch (e: HttpException) {
-                if (e.statusCode == 404) {
-                    noteDao.deleteNote(note.id, id)
-                    synced++
-                } else {
-                    logger.e(e) { "Failed to push deleted note ${note.id} (${e.statusCode})" }
-                }
-            } catch (e: Exception) {
-                logger.e(e) { "Failed to push deleted note ${note.id}" }
-            }
-        }
-
         logger.d { "Push complete: $synced notes synced" }
         return Result.success(synced)
+    }
+
+    /**
+     * A note that never got its real id. If its POST went out and the response was lost, the server may already have
+     * it: there is no idempotency key, so it is looked for among [unknownNotes] (the ones the device does not have)
+     * before creating another one.
+     */
+    private suspend fun pushCreate(id: String, note: NoteEntity, unknownNotes: List<Note>): Boolean = try {
+        // The pair does not require the content to match: autosave may have changed the draft between
+        // the POST whose response was lost and the retry.
+        //
+        // In Notes the title IS the file name inside its category, and the server renames clashes, so
+        // **two notes with the same title and category cannot exist**: one that the server has and we
+        // do not know, with our same title, is ours.
+        // But only if the POST did go out. A note written offline cannot already be on the server: the
+        // one with that title belongs to someone else.
+        val twin = if (!note.postAttempted) null else unknownNotes.firstOrNull {
+            it.title == note.title && it.category == note.category
+        }
+        val real = when {
+            // Adopted and also old: what the server has is an earlier snapshot of the draft, so the
+            // current one is uploaded instead of being discarded.
+            twin != null && (twin.content != note.content || twin.favorite != note.favorite) ->
+                notesApi.updateNote(
+                    id = twin.id,
+                    title = note.title,
+                    content = note.content,
+                    category = note.category,
+                    favorite = note.favorite,
+                    ifMatch = twin.etag.takeIf { it.isNotBlank() }
+                ).toDomain()
+
+            twin != null -> twin
+
+            else -> {
+                // Before it goes out: if the response is lost, the next time it has to be looked for.
+                noteDao.markPostAttempted(note.id, id, attempted = true)
+                notesApi.createNote(
+                    title = note.title,
+                    content = note.content,
+                    category = note.category,
+                    favorite = note.favorite
+                ).toDomain()
+            }
+        }
+        // First the id: an open editor looks for it as soon as the row changes.
+        UploadedIds.record(UploadedIds.NOTES, note.id, real.id)
+        noteDao.replacePendingNote(note.id, id, real.toEntity(id), note.localModified)
+        true
+    } catch (e: Exception) {
+        logger.e(e) { "Failed to push created note ${note.id}" }
+        if (!note.postAttempted && e.neverReachedTheServer()) {
+            noteDao.markPostAttempted(note.id, id, attempted = false)
+        }
+        false
+    }
+
+    /** Sends `If-Match: baseEtag`, so a change made elsewhere is a 412 and not a clobber. */
+    private suspend fun pushUpdate(id: String, note: NoteEntity): Boolean {
+        // Only what the user touched (everything, if the row is from an earlier version).
+        val touched = NoteFields.parse(note.pendingFields)
+        return try {
+            val server = notesApi.updateTouchedFields(
+                note,
+                touched,
+                ifMatch = note.baseEtag.takeIf { it.isNotBlank() }
+            ).toDomain()
+            noteDao.markUploaded(note, server)
+            true
+        } catch (e: HttpException) {
+            when {
+                e.statusCode == 412 -> settle412(id, note, touched)
+                e.statusCode == 404 -> settleDeletedOnServer(id, note, touched)
+                // Shared read-only: the server will always say no, so it does not stay queued.
+                e.isAuthorizationFailure() -> {
+                    logger.w { "The server refuses note ${note.id} (${e.statusCode}): it is read-only" }
+                    val remote = runCatching { notesApi.getNote(note.id).toDomain() }.getOrNull()
+                    if (remote != null) noteDao.markNoteReadonly(note.id, id, remote.content, remote.etag)
+                    false
+                }
+                else -> {
+                    logger.e(e) { "Failed to push updated note ${note.id} (${e.statusCode})" }
+                    false
+                }
+            }
+        } catch (e: Exception) {
+            logger.e(e) { "Failed to push updated note ${note.id}" }
+            false
+        }
+    }
+
+    /**
+     * A 412 is not always a conflict: the server invalidates the `etag` on every change, whether ours (two overlapping
+     * saves of the SAME note) or someone else's on a field we have not touched. See `resolve412`.
+     */
+    private suspend fun settle412(id: String, note: NoteEntity, touched: Set<String>?): Boolean {
+        val remote = runCatching { notesApi.getNote(note.id).toDomain() }.getOrNull()
+        when (val outcome = resolve412(note, remote, touched)) {
+            is PreconditionOutcome.AlreadyApplied -> {
+                logger.d { "412 on note ${note.id} but the server has ours: not a conflict" }
+                noteDao.markUploaded(note, outcome.remote)
+                return true
+            }
+            is PreconditionOutcome.Resend -> try {
+                val merged = notesApi.updateTouchedFields(note, touched, outcome.remote.etag).toDomain()
+                noteDao.adoptAfterResend(id, merged.toEntity(id), note.localModified)
+                logger.d { "412 on note ${note.id} because of another field: resent $touched" }
+                return true
+            } catch (e: Exception) {
+                logger.w(e) { "Could not resend note ${note.id}; it stays pending" }
+            }
+            // A note shared without write permission answers 412 just like a conflict, but its "Keep mine" could
+            // never work.
+            is PreconditionOutcome.ReadOnly -> {
+                logger.w { "Note ${note.id} is read-only: the server rejects it" }
+                noteDao.markNoteReadonly(note.id, id, outcome.remote.content, outcome.remote.etag)
+            }
+            is PreconditionOutcome.Conflict -> {
+                logger.w { "Deferred conflict (412) for note ${note.id} — parking as CONFLICT" }
+                noteDao.markNoteConflict(note.id, id, outcome.remote.content, outcome.remote.etag)
+            }
+            PreconditionOutcome.RemoteUnavailable ->
+                logger.w { "412 on note ${note.id} and the server could not be read; it stays pending" }
+        }
+        return false
+    }
+
+    /**
+     * Somebody deleted the note elsewhere. With text of ours that has **not been uploaded** it is created again, as the
+     * Nextcloud web does; a star or a category do not undo a delete, so then it is deleted here too.
+     */
+    private suspend fun settleDeletedOnServer(id: String, note: NoteEntity, touched: Set<String>?): Boolean {
+        if (touched != null && touched.all { it == NoteFields.FAVORITE || it == NoteFields.CATEGORY }) {
+            noteDao.deleteNote(note.id, id)
+            logger.w { "Note ${note.id} no longer existed; it only had $touched pending: discarded" }
+            return true
+        }
+        return try {
+            val recreated = notesApi.createNote(
+                title = note.title,
+                content = note.content,
+                category = note.category,
+                favorite = note.favorite
+            ).toDomain()
+            UploadedIds.record(UploadedIds.NOTES, note.id, recreated.id)
+            noteDao.replacePendingNote(note.id, id, recreated.toEntity(id), note.localModified)
+            logger.w { "Note ${note.id} no longer existed on the server; recreated as ${recreated.id}" }
+            true
+        } catch (e: Exception) {
+            logger.e(e) { "Could not recreate note ${note.id} after a 404" }
+            false
+        }
+    }
+
+    private suspend fun pushDelete(id: String, note: NoteEntity): Boolean {
+        try {
+            notesApi.deleteNote(note.id)
+        } catch (e: Exception) {
+            // A 404 means it is already gone.
+            if ((e as? HttpException)?.statusCode != 404) {
+                logger.e(e) { "Failed to push deleted note ${note.id}" }
+                return false
+            }
+        }
+        noteDao.deleteNote(note.id, id)
+        return true
     }
 
     // ==================== Observable state ====================

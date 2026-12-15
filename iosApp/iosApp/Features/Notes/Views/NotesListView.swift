@@ -27,7 +27,6 @@ struct NotesListView: View {
         // scrolls and the large title moves up into the bar, as in Bookmarks.
         NotesListPane(
             viewModel: viewModel,
-            showsSelection: false,
             onCreateNote: { startNew() }
         ) {
             if showChips && !viewModel.categories.isEmpty {

@@ -1,5 +1,6 @@
 package com.desarrollodroide.nextcloudapps.domain.usecase.notes
 
+import com.desarrollodroide.nextcloudapps.model.notes.NoteDraft
 import com.desarrollodroide.nextcloudapps.domain.repository.notes.NotesRepository
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.notes.Note
@@ -52,14 +53,26 @@ class ManageNotesUseCase(
         return notesRepository.deleteNote(account, noteId)
     }
 
-    suspend fun toggleFavorite(
+    /** Saves what the editor has, on the device only. See [NotesRepository.saveDraft]. */
+    suspend fun saveDraft(
         account: NextcloudAccount,
-        note: Note
+        noteId: Int?,
+        draft: NoteDraft,
+        opened: NoteDraft?
     ): Result<Note> {
-        return notesRepository.updateNote(
-            account = account,
-            noteId = note.id,
-            favorite = !note.favorite
-        )
+        if (noteId == null && draft.title.isBlank() && draft.content.isBlank()) {
+            return Result.failure(IllegalArgumentException("Note must have a title or content"))
+        }
+        return notesRepository.saveDraft(account, noteId, draft, opened)
     }
+
+    fun uploadedNoteId(tempId: Int): Int? = notesRepository.uploadedNoteId(tempId)
+
+    /** On the device only: whoever calls it uploads it afterwards. */
+    suspend fun toggleFavorite(account: NextcloudAccount, note: Note): Result<Note> =
+        notesRepository.changeLocally(account, note.id, favorite = !note.favorite)
+
+    /** On the device only: whoever calls it uploads it afterwards. */
+    suspend fun setCategory(account: NextcloudAccount, noteId: Int, category: String): Result<Note> =
+        notesRepository.changeLocally(account, noteId, category = category)
 }

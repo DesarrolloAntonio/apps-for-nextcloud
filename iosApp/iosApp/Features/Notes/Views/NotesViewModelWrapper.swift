@@ -28,20 +28,18 @@ class NotesViewModelWrapper: ObservableObject {
     var selectedCategory: String? { uiState.selectedCategory }
     var showFavoritesOnly: Bool { uiState.showFavoritesOnly }
     var isLoading: Bool { uiState.isLoading }
-    /// Saving the open note. Separate from `isLoading`, which also covers list reloads.
-    var isSavingNote: Bool { uiState.isSavingNote }
     var isEditing: Bool { uiState.isEditing }
     var editTitle: String { uiState.editTitle }
     var editContent: String { uiState.editContent }
-    /// Identity of what is being edited; the editor resyncs when it changes.
     var editingNoteId: Int32? { uiState.editingNoteId?.int32Value }
+    /// Changes when the text of the editor is set from outside, and not by typing.
+    var editorTextVersion: Int32 { uiState.editorTextVersion }
     var editCategory: String { uiState.editCategory }
     // Settable + @Published so a view can bind `.errorAlert(error:)` and the framework can clear it on
     // dismiss (mirrors News/Bookmarks); a computed get-only property cannot back a Binding.
     @Published var error: String?
     var snackbarMessage: String? { uiState.snackbarMessage }
     var showDeleteDialog: Bool { uiState.showDeleteDialog }
-    var showCategoryDialog: Bool { uiState.showCategoryDialog }
     var isGridView: Bool { uiState.viewMode == .grid }
 
     var sortBy: NoteSortOption {
@@ -91,7 +89,6 @@ class NotesViewModelWrapper: ObservableObject {
             selectedCategory: nil,
             searchQuery: "",
             isLoading: true,
-            isSavingNote: false,
             isRefreshing: false,
             error: nil,
             showFavoritesOnly: false,
@@ -101,11 +98,12 @@ class NotesViewModelWrapper: ObservableObject {
             // Id of the note being edited, independent of selectedNote. Kotlin default values do not cross to
             // Obj-C, so this init has to be kept by hand every time NotesUiState gains a field.
             editingNoteId: nil,
+            editorSession: 0,
+            editorTextVersion: 0,
             editTitle: "",
             editContent: "",
             editCategory: "",
             showDeleteDialog: false,
-            showCategoryDialog: false,
             snackbarMessage: nil,
             pendingSyncCount: 0,
             pendingNoteIds: [],
@@ -181,6 +179,10 @@ class NotesViewModelWrapper: ObservableObject {
         viewModel.toggleFavoritesFilter()
     }
 
+    func showFavorites() {
+        viewModel.showFavorites(only: true)
+    }
+
     func updateSearchQuery(_ query: String) {
         // Remember what is sent so the echo can be recognised when it comes back.
         lastSentSearchQuery = query
@@ -204,6 +206,11 @@ class NotesViewModelWrapper: ObservableObject {
 
     func toggleFavorite(_ note: Note) {
         viewModel.toggleFavorite(note: note)
+    }
+
+    /// From the list, without opening the note.
+    func setCategory(_ note: Note, _ category: String) {
+        viewModel.setCategory(note: note, category: category)
     }
 
     /// Flips the phone list style (Compact <-> Sidebar), which re-routes NotesPhoneRootView, and
@@ -262,10 +269,6 @@ class NotesViewModelWrapper: ObservableObject {
 
     func deleteNote(_ note: Note) {
         viewModel.deleteNote(noteId: note.id)
-    }
-
-    func showCategoryDialog(_ show: Bool) {
-        viewModel.showCategoryDialog(show: show)
     }
 
     func clearSnackbar() {

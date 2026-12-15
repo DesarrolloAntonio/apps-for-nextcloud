@@ -1,5 +1,8 @@
 package com.desarrollodroide.nextcloudapps.feature.notes.viewmodel
 
+import com.desarrollodroide.nextcloudapps.model.notes.NoteDraft
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import com.desarrollodroide.nextcloudapps.domain.repository.deck.board.BoardRepository
 import com.desarrollodroide.nextcloudapps.domain.repository.news.NewsRepository
 import com.desarrollodroide.nextcloudapps.model.notes.NotesListStyle
@@ -64,6 +67,8 @@ data class UpdateNoteCall(
     val favorite: Boolean?
 )
 
+data class SavedDraft(val noteId: Int?, val draft: NoteDraft, val opened: NoteDraft?)
+
 class FakeNotesRepository : NotesRepository {
 
     /** Backing flow for [observeNotes] — push values to simulate Room emissions. */
@@ -75,6 +80,7 @@ class FakeNotesRepository : NotesRepository {
     var deleteNoteResult: Result<Unit> = Result.success(Unit)
 
     val getNotesCalls = mutableListOf<String?>() // category param
+    var getNotesGate: CompletableDeferred<Unit>? = null
     val createNoteCalls = mutableListOf<String>() // title
     val createNoteArgs = mutableListOf<Triple<String, String, String>>() // title, content, category
     val updateNoteCalls = mutableListOf<UpdateNoteCall>()
@@ -92,6 +98,8 @@ class FakeNotesRepository : NotesRepository {
         category: String?
     ): Result<List<Note>> {
         getNotesCalls.add(category)
+        // Like the real one, which returns the cancellation as one more failure.
+        try { getNotesGate?.await() } catch (e: CancellationException) { return Result.failure(e) }
         return getNotesResult
     }
 
@@ -141,6 +149,51 @@ class FakeNotesRepository : NotesRepository {
         )
     }
 
+    /** The drafts saved on the device, in order. */
+    val savedDrafts = mutableListOf<SavedDraft>()
+    private var nextTempId = -100
+
+    /** Like the real one: it writes on the device and the observer emits it. */
+    override suspend fun saveDraft(
+        account: NextcloudAccount,
+        noteId: Int?,
+        draft: NoteDraft,
+        opened: NoteDraft?
+    ): Result<Note> {
+        savedDrafts += SavedDraft(noteId, draft, opened)
+        if (noteId == null) {
+            createNoteCalls.add(draft.title)
+            createNoteArgs.add(Triple(draft.title, draft.content, draft.category))
+            createNoteResult?.let { return it }
+        } else {
+            updateNoteCalls.add(UpdateNoteCall(noteId, draft.title, draft.content, draft.category, null))
+            updateNoteResult?.let { return it }
+        }
+        return write(noteId) { it.copy(title = draft.title, content = draft.content, category = draft.category) }
+    }
+
+    override suspend fun changeLocally(
+        account: NextcloudAccount,
+        noteId: Int,
+        category: String?,
+        favorite: Boolean?
+    ): Result<Note> {
+        updateNoteCalls.add(UpdateNoteCall(noteId, null, null, category, favorite))
+        updateNoteResult?.let { return it }
+        return write(noteId) { it.copy(category = category ?: it.category, favorite = favorite ?: it.favorite) }
+    }
+
+    private fun write(noteId: Int?, change: (Note) -> Note): Result<Note> {
+        val id = noteId?.let { uploadedIds[it] ?: it }
+        val existing = notesFlow.value.find { it.id == id }
+        val saved = change(existing ?: testNote(id = id ?: nextTempId--, title = "", content = "", category = ""))
+        notesFlow.value = notesFlow.value.filterNot { it.id == saved.id } + saved
+        return Result.success(saved)
+    }
+
+    val uploadedIds = mutableMapOf<Int, Int>()
+    override fun uploadedNoteId(tempId: Int): Int? = uploadedIds[tempId]
+
     override suspend fun deleteNote(account: NextcloudAccount, noteId: Int): Result<Unit> {
         deleteNoteCalls.add(noteId)
         // Mirror the optimistic soft-delete: observeVisibleNotes hides the row, so the observed
@@ -167,11 +220,14 @@ class FakeNotesRepository : NotesRepository {
 
 class FakeNotesSyncManager : NotesSyncManagerContract {
     var pushCalls = 0
+    /** If set, the upload does not end until it is completed. */
+    var pushGate: CompletableDeferred<Unit>? = null
     var syncAllCalls = 0
     val pendingCount = MutableStateFlow(0)
 
     override suspend fun pushPending(account: NextcloudAccount): Result<Int> {
         pushCalls++
+        pushGate?.await()
         return Result.success(0)
     }
 

@@ -1,5 +1,6 @@
 package com.desarrollodroide.nextcloudapps.feature.notes.ui.components
 
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
@@ -53,6 +54,11 @@ fun SwipeableNoteCard(
         label = "swipe_offset"
     )
 
+    // The gesture outlives the recompositions: it has to act on the note as it is now.
+    val currentNote by rememberUpdatedState(note)
+    val currentOnFavorite by rememberUpdatedState(onFavoriteClick)
+    val currentOnDelete by rememberUpdatedState(onDeleteClick)
+
     val currentDirection = when {
         animatedOffsetX > 0 -> SwipeDirection.RIGHT
         animatedOffsetX < 0 -> SwipeDirection.LEFT
@@ -86,8 +92,8 @@ fun SwipeableNoteCard(
                             if (!actionTriggered && offsetX.absoluteValue >= swipeThreshold) {
                                 actionTriggered = true
                                 when {
-                                    offsetX > 0 -> onFavoriteClick()
-                                    offsetX < 0 -> onDeleteClick()
+                                    offsetX > 0 -> currentOnFavorite()
+                                    offsetX < 0 -> currentOnDelete()
                                 }
                             }
                             offsetX = 0f
@@ -100,7 +106,7 @@ fun SwipeableNoteCard(
                             // On a read-only note it does not drag to the
                             // left: showing the trash to then delete nothing is worse than
                             // not offering it.
-                            val minOffset = if (note.readonly) 0f else -swipeThreshold * 1.5f
+                            val minOffset = if (currentNote.readonly) 0f else -swipeThreshold * 1.5f
                             offsetX = (offsetX + dragAmount)
                                 .coerceIn(minOffset, swipeThreshold * 1.5f)
                         }

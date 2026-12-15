@@ -53,6 +53,60 @@ class NotesSyncManagerTest {
     }
 
     @Test
+    fun `what is written while a new note is being uploaded is uploaded next`() = runTest {
+        dao.upsertNote(pending(id = -5, text = "first").copy(syncStatus = NotesSyncStatus.PENDING_CREATE, postAttempted = false, localModified = 10))
+        api.beforeCreate = {
+            dao.upsertNote(dao.stored.single { it.id == -5 }.copy(content = "first and second", localModified = 11))
+        }
+
+        syncManager.pushPending(account)
+
+        val row = dao.stored.single()
+        assertTrue(row.id > 0)
+        assertEquals("first and second", row.content)
+        assertEquals(NotesSyncStatus.PENDING_UPDATE, row.syncStatus)
+    }
+
+    @Test
+    fun `a note deleted while it was being uploaded does not come back`() = runTest {
+        dao.upsertNote(pending(id = -5, text = "first").copy(syncStatus = NotesSyncStatus.PENDING_CREATE, postAttempted = false))
+        api.beforeCreate = { dao.deleteNote(-5, accountId) }
+
+        syncManager.pushPending(account)
+
+        assertEquals(NotesSyncStatus.PENDING_DELETE, dao.stored.single().syncStatus)
+    }
+
+    @Test
+    fun `what is written while an edit is going up is not a conflict with ourselves`() = runTest {
+        dao.upsertNote(pending(id = 7, text = "v1").copy(localModified = 10))
+        api.beforeUpdate = {
+            dao.upsertNote(dao.stored.single { it.id == 7 }.copy(content = "v2", localModified = 11))
+        }
+
+        syncManager.pushPending(account)
+
+        val row = dao.stored.single { it.id == 7 }
+        assertEquals("v2", row.content)
+        assertEquals(NotesSyncStatus.PENDING_UPDATE, row.syncStatus)
+        assertEquals(row.etag, row.baseEtag)
+        assertTrue(row.baseEtag != "e7", "the next upload has to start from the etag of this one")
+    }
+
+    @Test
+    fun `an edit that the server does not allow does not stay queued forever`() = runTest {
+        dao.upsertNote(pending(id = 7, text = "mine"))
+        api.throwOnUpdate = HttpException(403, "Forbidden")
+        api.notesToReturn = listOf(NoteDTO(id = 7, title = "T", content = "theirs", category = "", etag = "e8"))
+
+        syncManager.pushPending(account)
+
+        val row = dao.stored.single { it.id == 7 }
+        assertEquals(NotesSyncStatus.SYNCED, row.syncStatus)
+        assertTrue(row.readonly)
+    }
+
+    @Test
     fun `if the recreation also fails - the pending stays to retry`() = runTest {
         // The negative pair: without this, "it is recreated" would pass just the same with code that
         // deleted the row no matter what. If the server is not there, what was written is NOT touched.

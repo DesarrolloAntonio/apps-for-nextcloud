@@ -1,5 +1,6 @@
 package com.desarrollodroide.nextcloudapps.data.repository.notes
 
+import com.desarrollodroide.nextcloudapps.model.notes.NoteDraft
 import com.desarrollodroide.nextcloudapps.data.database.dao.NoteDao
 import com.desarrollodroide.nextcloudapps.data.database.entities.NoteEntity
 import com.desarrollodroide.nextcloudapps.model.notes.NotesSyncStatus
@@ -638,6 +639,143 @@ class NotesRepositoryImplTest {
         )
     }
 
+    // ==================== Saving on the device ====================
+
+    @Test
+    fun `saving locally does not wait for the network`() = runTest {
+        fakeDao.upsertNote(entity(id = 5, accountId = accountAId, content = "v1"))
+
+        val saved = repository.saveDraft(accountA, 5, draft("v2"), draft("v1")).getOrThrow()
+
+        assertEquals("v2", saved.content)
+        assertEquals(NotesSyncStatus.PENDING_UPDATE, fakeDao.stored.single { it.id == 5 }.syncStatus)
+        assertTrue(fakeApi.updateCalls.isEmpty())
+    }
+
+    @Test
+    fun `saving on top of a text that changed meanwhile leaves both in conflict`() = runTest {
+        // The editor was opened with v1; a sync brought v2 while something was being typed.
+        fakeDao.upsertNote(entity(id = 5, accountId = accountAId, content = "v2 from the web", etag = "e2"))
+
+        repository.saveDraft(accountA, 5, draft("v1 plus mine"), draft("v1")).getOrThrow()
+
+        val row = fakeDao.stored.single { it.id == 5 }
+        assertEquals(NotesSyncStatus.CONFLICT, row.syncStatus)
+        assertEquals("v1 plus mine", row.content)
+        assertEquals("v2 from the web", row.conflictRemoteContent)
+    }
+
+    @Test
+    fun `typing more in a note in conflict does not take it out of the conflict`() = runTest {
+        fakeDao.upsertNote(
+            entity(id = 5, accountId = accountAId, content = "mine", syncStatus = NotesSyncStatus.CONFLICT)
+                .copy(conflictRemoteContent = "theirs")
+        )
+
+        repository.saveDraft(accountA, 5, draft("mine and more"), draft("mine")).getOrThrow()
+
+        val row = fakeDao.stored.single { it.id == 5 }
+        assertEquals(NotesSyncStatus.CONFLICT, row.syncStatus)
+        assertEquals("theirs", row.conflictRemoteContent)
+    }
+
+    @Test
+    fun `saving a note that is gone creates it again`() = runTest {
+        val saved = repository.saveDraft(accountA, 5, draft("my text"), draft("v1")).getOrThrow()
+
+        assertTrue(saved.id < 0)
+        val row = fakeDao.stored.single()
+        assertEquals("my text", row.content)
+        assertEquals(NotesSyncStatus.PENDING_CREATE, row.syncStatus)
+    }
+
+    @Test
+    fun `two edits in the same second are told apart`() = runTest {
+        // The upload of the first one must not count the second one as uploaded.
+        fakeDao.upsertNote(entity(id = 5, accountId = accountAId, content = "v1"))
+
+        repository.saveDraft(accountA, 5, draft("v2"), draft("v1"))
+        val first = fakeDao.stored.single { it.id == 5 }.localModified
+        repository.saveDraft(accountA, 5, draft("v3"), draft("v2"))
+
+        assertTrue(fakeDao.stored.single { it.id == 5 }.localModified > first)
+    }
+
+    @Test
+    fun `asking for a note with changes that are not uploaded gives the one on the device`() = runTest {
+        // "Add to note" starts from here: with the server's text, the pending one would be lost.
+        fakeDao.upsertNote(
+            entity(id = 5, accountId = accountAId, content = "mine", syncStatus = NotesSyncStatus.PENDING_UPDATE)
+        )
+        fakeApi.notesToReturn = listOf(dto(id = 5))
+
+        assertEquals("mine", repository.getNote(accountA, 5).getOrThrow().content)
+    }
+
+    private fun draft(content: String, title: String = "T", category: String = "") = NoteDraft(title, content, category)
+
+    @Test
+    fun `saving only writes what the user changed`() = runTest {
+        // The category was changed on the web while the text was being typed.
+        fakeDao.upsertNote(entity(id = 5, accountId = accountAId, title = "T", content = "v1", category = "new"))
+
+        repository.saveDraft(accountA, 5, draft("v2", category = "old"), draft("v1", category = "old"))
+
+        val row = fakeDao.stored.single { it.id == 5 }
+        assertEquals("new", row.category)
+        assertEquals("v2", row.content)
+        assertEquals("content", row.pendingFields)
+    }
+
+    // ==================== A list that was on its way ====================
+
+    @Test
+    fun `a list requested before saving does not overwrite what was saved and uploaded meanwhile`() = runTest {
+        val old = entity(id = 5, accountId = accountAId, content = "v1", etag = "e1")
+        fakeDao.upsertNote(old)
+        fakeApi.notesToReturn = listOf(dto(id = 5, etag = "e1"))
+        fakeApi.beforeList = { fakeDao.upsertNote(old.copy(content = "v2", etag = "e2", baseEtag = "e2")) }
+
+        repository.getNotes(accountA)
+
+        assertEquals("v2", fakeDao.stored.single().content)
+    }
+
+    @Test
+    fun `a list requested before creating a note does not delete it`() = runTest {
+        fakeApi.notesToReturn = emptyList()
+        fakeApi.beforeList = { fakeDao.upsertNote(entity(id = 700, accountId = accountAId, content = "just uploaded")) }
+
+        repository.getNotes(accountA)
+
+        assertEquals(listOf(700), fakeDao.stored.map { it.id })
+    }
+
+    @Test
+    fun `a list requested before deleting a note does not bring it back`() = runTest {
+        fakeDao.upsertNote(entity(id = 5, accountId = accountAId))
+        fakeApi.notesToReturn = listOf(dto(id = 5))
+        fakeApi.beforeList = { fakeDao.deleteNote(5, accountAId) }
+
+        repository.getNotes(accountA)
+
+        assertTrue(fakeDao.stored.isEmpty())
+    }
+
+    @Test
+    fun `keeping both does not lose mine when the network fails`() = runTest {
+        fakeDao.upsertNote(
+            entity(id = 5, accountId = accountAId, title = "T", content = "mine", syncStatus = NotesSyncStatus.CONFLICT)
+        )
+        fakeApi.notesToReturn = listOf(dto(id = 5))
+        fakeApi.throwOnCreate = RuntimeException("no network")
+
+        repository.resolveConflict(accountA, 5, NoteConflictResolution.KEEP_BOTH)
+
+        assertEquals(setOf("mine", "content 5"), fakeDao.stored.map { it.content }.toSet())
+        assertEquals(NotesSyncStatus.PENDING_CREATE, fakeDao.stored.single { it.content == "mine" }.syncStatus)
+    }
+
     // ==================== An in-flight PUT is not cut ====================
 
     @Test
@@ -720,6 +858,7 @@ class NotesRepositoryImplTest {
         id: Int,
         accountId: String,
         title: String = "Note $id",
+        content: String = "content $id",
         category: String = "",
         etag: String = "",
         baseEtag: String = etag,
@@ -727,7 +866,7 @@ class NotesRepositoryImplTest {
     ) = NoteEntity(
         id = id,
         title = title,
-        content = "content $id",
+        content = content,
         category = category,
         favorite = false,
         modified = 0,
@@ -767,6 +906,10 @@ internal class FakeNotesApi : NotesApi {
     var throwOnDelete: Exception? = null
     /** If set, the PUT stays in flight until it is completed. */
     var updateGate: kotlinx.coroutines.CompletableDeferred<Unit>? = null
+    /** What happens on the device while the request is in flight. */
+    var beforeCreate: (suspend () -> Unit)? = null
+    var beforeList: (suspend () -> Unit)? = null
+    var beforeUpdate: (suspend () -> Unit)? = null
 
     /**
      * With this set the fake behaves like the Notes server with PUTs: an `If-Match` different from
@@ -791,6 +934,7 @@ internal class FakeNotesApi : NotesApi {
     ): List<NoteDTO> {
         getNotesCalls.add(GetNotesCall(category, ifNoneMatch))
         throwOnGetNotes?.let { throw it }
+        beforeList?.invoke()
         lastNotesEtag = etagToReturn
         return if (category != null) notesToReturn.filter { it.category == category } else notesToReturn
     }
@@ -806,6 +950,7 @@ internal class FakeNotesApi : NotesApi {
         favorite: Boolean
     ): NoteDTO {
         throwOnCreate?.let { throw it }
+        beforeCreate?.invoke()
         createdTitles.add(title)
         return NoteDTO(
             id = 100,
@@ -828,6 +973,7 @@ internal class FakeNotesApi : NotesApi {
         updateCalls.add(UpdateNoteCall(id, ifMatch, content, title, category, favorite))
         throwOnUpdate?.let { throw it }
         updateGate?.let { it.await() }
+        beforeUpdate?.invoke()
         currentEtagOnServer?.let { currentEtag ->
             if (ifMatch != null && ifMatch != currentEtag) throw HttpException(412, "Precondition Failed")
             val actual = notesToReturn.first { it.id == id }
@@ -862,11 +1008,6 @@ internal class FakeNotesApi : NotesApi {
 internal class FakeNoteDao : NoteDao {
 
     val stored = mutableListOf<NoteEntity>()
-
-    /** Pruning of notes that are no longer on the server. */
-    override suspend fun getSyncedNoteIds(accountId: String): List<Int> =
-        stored.filter { it.accountId == accountId && it.syncStatus == NotesSyncStatus.SYNCED }
-            .map { it.id }
 
     override suspend fun deleteNotesByIds(accountId: String, ids: List<Int>) {
         stored.removeAll { it.accountId == accountId && it.id in ids }
@@ -932,9 +1073,14 @@ internal class FakeNoteDao : NoteDao {
     override fun observeConflicts(accountId: String): Flow<List<NoteEntity>> =
         flowOf(stored.filter { it.accountId == accountId && it.syncStatus == NotesSyncStatus.CONFLICT })
 
-    override suspend fun replacePendingNote(tempId: Int, accountId: String, newNote: NoteEntity) {
-        deleteNote(tempId, accountId)
-        upsertNote(newNote)
+    override suspend fun markPostAttempted(noteId: Int, accountId: String, attempted: Boolean) {
+        getNoteById(noteId, accountId)?.let { upsertNote(it.copy(postAttempted = attempted)) }
+    }
+
+    override suspend fun rebaseNewerEdit(noteId: Int, accountId: String, etag: String, pushedLocalModified: Long) {
+        getNoteById(noteId, accountId)
+            ?.takeIf { it.syncStatus == NotesSyncStatus.PENDING_UPDATE && it.localModified > pushedLocalModified }
+            ?.let { upsertNote(it.copy(etag = etag, baseEtag = etag)) }
     }
 
     override suspend fun markNoteAsSynced(
