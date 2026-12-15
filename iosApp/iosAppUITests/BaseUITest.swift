@@ -329,7 +329,7 @@ extension XCUIElement {
             return
         }
         // Cursor at the end, then delete character by character. A triple tap does not work: on iOS 27 it selects
-        // only the last "word", and the rest of the old name would stay in front of the new one.
+        // only the last "word", and the rest of the previous name would stay in front.
         coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.5)).tap()
         typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: currentValue.count))
         typeText(text)

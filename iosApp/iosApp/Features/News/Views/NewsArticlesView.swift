@@ -626,7 +626,7 @@ struct NewsArticlesView: View {
                 await viewModel.refresh()
             }
             // `updateFilter` goes to Kotlin and the state is published afterwards, so `onAppear` can
-            // still read the old value when it seeds the chip. This follows it once it really changes.
+            // seed the chip with a stale value. This follows the filter once it really changes.
             .onChange(of: viewModel.uiState.currentFilter) { _, _ in
                 syncFilterChipFromViewModel()
             }
@@ -640,7 +640,7 @@ struct NewsArticlesView: View {
                 // what the ViewModel already says; a flag would get stuck if the `onChange` that consumes
                 // it never arrived.
                 // Any other change replaces ALL of `displayedItems`, so the scroll state has to be reset:
-                // with the old positions over a new list, the read marker would fire on articles the user
+                // with stale positions over a new list, the read marker would fire on articles the user
                 // has never seen. The same goes for the sort order below.
                 if newFilter == filterFromViewModel {
                     return

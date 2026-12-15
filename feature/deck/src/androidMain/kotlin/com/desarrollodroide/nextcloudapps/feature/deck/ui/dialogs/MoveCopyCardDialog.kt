@@ -49,7 +49,6 @@ fun MoveCopyCardDialog(
     var availableStacks by remember { mutableStateOf<List<Stack>>(emptyList()) }
     var expandedBoardDropdown by remember { mutableStateOf(false) }
     var expandedStackDropdown by remember { mutableStateOf(false) }
-    var isLoadingStacks by remember { mutableStateOf(false) }
 
     // Track the anchor widths so each DropdownMenu matches its parent (OutlinedCard).
     // Plain DropdownMenu renders in its own Popup window, so fillMaxWidth(...) measures
@@ -79,15 +78,10 @@ fun MoveCopyCardDialog(
 
     // Load stacks when board is selected (including initial load for current board)
     LaunchedEffect(selectedBoard) {
-        selectedBoard?.let { board ->
-            isLoadingStacks = true
-            availableStacks = onLoadBoardStacks(board.id)
-            isLoadingStacks = false
-            // Only reset stack selection when changing to a different board
-            if (board.id != currentBoardId || selectedStack == null) {
-                selectedStack = null
-            }
-        }
+        // The lists of the previous board cannot be chosen while the new ones arrive.
+        selectedStack = null
+        availableStacks = emptyList()
+        selectedBoard?.let { board -> availableStacks = onLoadBoardStacks(board.id) }
     }
 
     Dialog(onDismissRequest = onDismiss) {

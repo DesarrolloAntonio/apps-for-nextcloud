@@ -1,5 +1,6 @@
 package com.desarrollodroide.nextcloudapps.feature.deck.viewmodel
 
+import kotlinx.coroutines.CompletableDeferred
 import com.desarrollodroide.nextcloudapps.domain.usecase.deck.DeckPreferencesUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.deck.LoadBoardUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.deck.LoadCardImagesUseCase
@@ -142,12 +143,206 @@ class BoardContentViewModelTest {
 
         runWithSubscription(viewModel) {
             viewModel.loadBoard(1)
-            val soloUna = viewModel.uiState.value.allStacks.take(1)
+            val onlyOne = viewModel.uiState.value.allStacks.take(1)
 
-            viewModel.reorderStacks(soloUna)
+            viewModel.reorderStacks(onlyOne)
 
             assertTrue(stackRepo.updateStackCalls.isEmpty(), "a half-computed order is not sent")
             assertEquals("Clear the search to reorder lists", viewModel.uiState.value.error)
+        }
+    }
+
+    // MARK: - Moving cards
+
+    /** A list with the cards 1 to 5; the 4 and the 5 have the label "Bug" and the 2 is archived. */
+    private fun givenFiveCards(): BoardContentViewModel {
+        val viewModel = givenBoardWithStacks()
+        val bug = testLabel(id = 7, title = "Bug")
+        stackRepo.stacksFlow.value = listOf(
+            testStack(
+                id = 10, title = "To do", boardId = 1,
+                cards = (1..5).map { id ->
+                    testCard(id = id, title = "Card $id", stackId = 10).copy(
+                        order = id,
+                        archived = id == 2,
+                        labels = if (id >= 4) listOf(bug) else emptyList()
+                    )
+                }
+            ),
+            testStack(id = 11, title = "Doing", boardId = 1, order = 1)
+        )
+        return viewModel
+    }
+
+    private fun cardWithId(id: Int) = stackRepo.stacksFlow.value.flatMap { it.cards }.first { it.id == id }
+
+    @Test
+    fun `with a filter - a card goes right before the one it was dropped on`() = runTest {
+        val viewModel = givenFiveCards()
+
+        runWithSubscription(viewModel) {
+            viewModel.loadBoard(1)
+            viewModel.toggleTagFilter(testLabel(id = 7, title = "Bug"))
+            // On screen there are only 4 and 5, and the 5 is dropped first.
+            viewModel.moveCard(cardWithId(5), fromStackId = 10, toStackId = 10, newIndex = 0)
+        }
+
+        assertEquals(listOf(Triple(5, 3, 10)), cardRepo.reorderCardCalls, "before the 4, not first in the list")
+    }
+
+    @Test
+    fun `the hidden archived cards count for the position`() = runTest {
+        val viewModel = givenFiveCards()
+
+        runWithSubscription(viewModel) {
+            viewModel.loadBoard(1)
+            // On screen: 1, 3, 4, 5. The 5 goes between the 1 and the 3.
+            viewModel.moveCard(cardWithId(5), fromStackId = 10, toStackId = 10, newIndex = 1)
+        }
+
+        assertEquals(listOf(Triple(5, 2, 10)), cardRepo.reorderCardCalls)
+    }
+
+    @Test
+    fun `dropping a card where it was uploads nothing`() = runTest {
+        val viewModel = givenFiveCards()
+
+        runWithSubscription(viewModel) {
+            viewModel.loadBoard(1)
+            viewModel.moveCard(cardWithId(3), fromStackId = 10, toStackId = 10, newIndex = 1)
+        }
+
+        assertTrue(cardRepo.reorderCardCalls.isEmpty())
+    }
+
+    @Test
+    fun `a card dropped on an empty list goes first`() = runTest {
+        val viewModel = givenFiveCards()
+
+        runWithSubscription(viewModel) {
+            viewModel.loadBoard(1)
+            viewModel.moveCard(cardWithId(3), fromStackId = 10, toStackId = 11, newIndex = 0)
+        }
+
+        assertEquals(listOf(Triple(3, 0, 11)), cardRepo.reorderCardCalls)
+    }
+
+    @Test
+    fun `if the server does not let move the card - it is said`() = runTest {
+        val viewModel = givenFiveCards()
+        cardRepo.reorderCardResult = Result.failure(Exception("Permission denied"))
+
+        runWithSubscription(viewModel) {
+            viewModel.loadBoard(1)
+            viewModel.moveCard(cardWithId(5), fromStackId = 10, toStackId = 10, newIndex = 0)
+            assertEquals("Permission denied", viewModel.uiState.value.error)
+        }
+    }
+
+    @Test
+    fun `reordering a list moves only what changes place and leaves the hidden ones where they are`() = runTest {
+        val viewModel = givenFiveCards()
+
+        runWithSubscription(viewModel) {
+            viewModel.loadBoard(1)
+            // 1, (2), 3, 4, 5 becomes 5, (2), 1, 3, 4
+            viewModel.reorderCardsInStack(10, orderedCardIds = listOf(5, 1, 3, 4))
+        }
+
+        val order = (1..5).toMutableList()
+        cardRepo.reorderCardCalls.forEach { (id, position, _) -> order.remove(id); order.add(position, id) }
+        assertEquals(listOf(5, 2, 1, 3, 4), order)
+        assertTrue(cardRepo.reorderCardCalls.size < 5, "one request per card is too many: ${cardRepo.reorderCardCalls}")
+    }
+
+    // MARK: - Changing board
+
+    @Test
+    fun `the load of a board left behind does not touch the one that is open`() = runTest {
+        val viewModel = givenBoardWithStacks()
+        stackRepo.getStacksGate[1] = CompletableDeferred()
+        stackRepo.getStacksGate[2] = CompletableDeferred()
+
+        runWithSubscription(viewModel) {
+            viewModel.loadBoard(1)
+            viewModel.loadBoard(2)
+
+            assertNull(viewModel.uiState.value.error, "the cancelled load is not an error")
+            assertFalse(viewModel.uiState.value.initialLoadComplete, "the second one is still loading")
+        }
+    }
+
+    @Test
+    fun `refreshing a board does not put it on top of the one opened meanwhile`() = runTest {
+        val viewModel = givenBoardWithStacks()
+
+        runWithSubscription(viewModel) {
+            viewModel.loadBoard(1)
+            val gate = CompletableDeferred<Unit>()
+            stackRepo.getStacksGate[1] = gate
+            viewModel.refresh()
+            boardRepo.boardById = testBoard(id = 2, title = "Other")
+            viewModel.loadBoard(2)
+            boardRepo.boardById = testBoard(id = 1, title = "Board")
+            gate.complete(Unit)
+
+            assertEquals("Other", viewModel.uiState.value.board?.title)
+        }
+    }
+
+    @Test
+    fun `a card created offline is still found when the server gives it its id`() = runTest {
+        val viewModel = givenBoardWithStacks()
+        cardRepo.uploadedIds[-5] = 1
+
+        runWithSubscription(viewModel) {
+            viewModel.loadBoard(1)
+
+            assertEquals("Buy bread", viewModel.getCardById(-5)?.title)
+            assertNull(viewModel.getCardById(-6))
+        }
+    }
+
+    // MARK: - Title
+
+    @Test
+    fun `deleting the title while typing does not save a piece of it`() = runTest {
+        val viewModel = givenBoardWithStacks()
+
+        runWithSubscription(viewModel) {
+            viewModel.loadBoard(1)
+            viewModel.updateCardTitle(cardWithId(1), "Bu")
+            viewModel.updateCardTitle(cardWithId(1), "")
+        }
+        advanceUntilIdle()
+
+        assertTrue(cardRepo.updateCardRequests.isEmpty())
+    }
+
+    @Test
+    fun `undoing a typo before it is saved does not save the typo`() = runTest {
+        val viewModel = givenBoardWithStacks()
+
+        runWithSubscription(viewModel) {
+            viewModel.loadBoard(1)
+            viewModel.updateCardTitle(cardWithId(1), "Buy breadd")
+            viewModel.updateCardTitle(cardWithId(1), "Buy bread")
+        }
+        advanceUntilIdle()
+
+        assertTrue(cardRepo.updateCardRequests.isEmpty())
+    }
+
+    @Test
+    fun `asking for the archived cards in the filter downloads them`() = runTest {
+        val viewModel = givenBoardWithStacks()
+        stackRepo.fetchArchivedCardsResult = Result.failure(Exception("offline"))
+
+        runWithSubscription(viewModel) {
+            viewModel.loadBoard(1)
+            viewModel.setStatusFilter(CardFilterStatus.ARCHIVED)
+
+            assertEquals(BoardContentViewModel.ARCHIVED_NOT_LOADED, viewModel.uiState.value.error)
         }
     }
 

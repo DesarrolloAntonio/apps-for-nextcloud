@@ -1,5 +1,7 @@
 package com.desarrollodroide.nextcloudapps.feature.deck.ui.screens
 
+import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.SessionUseCase
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
@@ -52,6 +54,8 @@ fun BoardDetailsScreen(
     }
 
     val currentBoard = uiState.selectedBoard ?: board
+    val sessionUseCase: SessionUseCase = koinInject()
+    val currentUserId = remember { sessionUseCase.currentSessionInfo()?.username }
 
     BoardDetailsContent(
         board = currentBoard,
@@ -85,14 +89,12 @@ fun BoardDetailsScreen(
             viewModel.clearUserSearch()
         },
         isSearchingUsers = uiState.isSearchingUsers,
+        isOwner = currentBoard.owner.uid == currentUserId,
+        lastActionFailed = actionError != null,
         activities = boardActivities,
         isLoadingActivities = isLoadingActivities
     )
 
-    // Surface failures from share / remove-user / permission ops. The repo propagates these and the
-    // ViewModel puts them in actionError, but nothing on this screen showed them, so a failed
-    // share/remove looked like it had worked. Only action errors trigger this (not background
-    // loads).
     actionError?.let { errorMessage ->
         AlertDialog(
             onDismissRequest = { viewModel.clearActionError() },
@@ -123,10 +125,12 @@ internal fun BoardDetailsContent(
     onSearchUsers: (String) -> Unit,
     onClearSearch: () -> Unit,
     isSearchingUsers: Boolean,
+    isOwner: Boolean,
+    lastActionFailed: Boolean,
     activities: List<Activity>,
     isLoadingActivities: Boolean
 ) {
-    var selectedTabIndex by remember { mutableIntStateOf(0) }
+    var selectedTabIndex by rememberSaveable { mutableIntStateOf(0) }
 
     Box(
         modifier = Modifier
@@ -216,7 +220,9 @@ internal fun BoardDetailsContent(
                         searchedUsers = searchedUsers,
                         onSearchUsers = onSearchUsers,
                         onClearSearch = onClearSearch,
-                        isSearchingUsers = isSearchingUsers
+                        isSearchingUsers = isSearchingUsers,
+                        isOwner = isOwner,
+                        lastActionFailed = lastActionFailed
                     )
 
                     1 -> LabelsTabContent(
@@ -255,6 +261,8 @@ fun BoardDetailsContentPreview() {
             onSearchUsers = {},
             onClearSearch = {},
             isSearchingUsers = false,
+            isOwner = true,
+            lastActionFailed = false,
             activities = emptyList(),
             isLoadingActivities = false
         )

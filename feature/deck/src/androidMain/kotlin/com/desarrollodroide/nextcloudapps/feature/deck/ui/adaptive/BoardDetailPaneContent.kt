@@ -32,11 +32,8 @@ fun BoardDetailPaneContent(
     /**
      * The open card, or null if the board is shown.
      *
-     * The open card used to live only in this inner `NavHost`. When the phone is rotated to landscape
-     * the width goes past 840 dp, the board switches to two panes, this composable is recreated
-     * elsewhere and the `NavHost` goes back to "workspace": the user ended up looking at the board and
-     * lost the half-written description. Now the id is kept by something that survives the
-     * recreation (`rememberSaveable` in the adaptive screen) and here it is only obeyed.
+     * It is kept by the adaptive screen and here it is only obeyed: rotating a phone can switch the board to two
+     * panes, which recreates this composable and its `NavHost`.
      */
     openCardId: Int? = null,
     onOpenCard: (Int) -> Unit = {},
@@ -44,15 +41,7 @@ fun BoardDetailPaneContent(
 ) {
     val detailNavController = rememberNavController()
 
-    // Load board data and reset navigation when board changes
-    LaunchedEffect(boardId) {
-        boardContentViewModel.loadBoard(boardId)
-        // Reset navigation when the board changes
-        detailNavController.popBackStack(
-            route = "workspace",
-            inclusive = false
-        )
-    }
+    LaunchedEffect(boardId) { boardContentViewModel.loadBoard(boardId) }
 
     // The destination follows `openCardId`, also when it arrives already set after a recreation.
     LaunchedEffect(openCardId) {
@@ -89,12 +78,11 @@ fun BoardDetailPaneContent(
                 arguments = listOf(navArgument("cardId") { type = NavType.IntType })
             ) { backStackEntry ->
                 val cardId = backStackEntry.arguments?.getInt("cardId") ?: 0
-                // The system Back was handled by the inner NavHost without going through `onCloseCard`, so
-                // `openCardId` kept this card. Tapping it again set the same value, the effect above did not
-                // run again and nothing opened. That stale id also leaked when opening another board.
+                // Handled by the inner NavHost, `openCardId` would keep this card and tapping it again would do
+                // nothing.
                 BackHandler { onCloseCard() }
                 CardDetailsPaneContent(
-                    cardId = cardId,
+                    openedCardId = cardId,
                     viewModel = boardContentViewModel,
                     onBackClick = { onCloseCard() }
                 )

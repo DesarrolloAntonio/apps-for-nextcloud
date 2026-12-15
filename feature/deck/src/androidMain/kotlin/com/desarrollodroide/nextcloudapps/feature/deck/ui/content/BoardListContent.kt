@@ -125,8 +125,8 @@ fun BoardListContent(
     )
 
     // Show error as snackbar if we have boards
-    LaunchedEffect(error, filteredBoards) {
-        if (error != null && filteredBoards.isNotEmpty()) {
+    LaunchedEffect(error, boards.isEmpty()) {
+        if (error != null && boards.isNotEmpty()) {
             snackbarHostState.showSnackbar(error)
             onErrorShown()
         }
@@ -145,7 +145,7 @@ fun BoardListContent(
     }
 
     when {
-        error != null && filteredBoards.isEmpty() -> {
+        error != null && boards.isEmpty() -> {
             ErrorContent(
                 error = error,
                 onRetry = onRetry

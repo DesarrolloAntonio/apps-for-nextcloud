@@ -89,15 +89,12 @@ struct CardDropDelegate: DropDelegate {
         }
     }
 
-    /// Known limitations:
+    /// The index is the position among the cards on screen; the shared ViewModel turns it into the position among
+    /// all the cards of the stack, hidden ones included.
     ///
-    /// - `cards` is already filtered (archived cards are hidden by default), but the resulting index travels
-    ///   as an ABSOLUTE position to `reorderCard`, which re-indexes over ALL the cards of the stack. With
-    ///   archived cards in between, the card lands in the wrong place. Fixing it needs the unfiltered list
-    ///   here, or moving the calculation to Kotlin, which has it.
-    /// - `headerAndPaddingOffset` is hard-wired to 52 pt to reconcile the two coordinate spaces. With large
-    ///   Dynamic Type the header grows by ~20 pt, enough to get the position wrong at the edges. The fix is to
-    ///   measure the header with a GeometryReader in the same named space as `cardFrames`.
+    /// Known limitation: `headerAndPaddingOffset` is hard-wired to 52 pt to reconcile the two coordinate spaces.
+    /// With large Dynamic Type the header grows by ~20 pt, enough to get the position wrong at the edges. The fix
+    /// is to measure the header with a GeometryReader in the same named space as `cardFrames`.
     private func calculateDropIndex(at location: CGPoint, cards: [Card]) -> Int {
         let adjustedY = location.y - headerAndPaddingOffset
 

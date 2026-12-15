@@ -453,7 +453,7 @@ extension NextcloudApp {
 extension Color {
     /// Mixes the colour towards white (`amount` > 0) or towards black (`amount` < 0).
     ///
-    /// Used to derive the hero gradient stops from the colour its caller passes in.
+    /// The hero derives its gradient stops with it from the colour its caller passes in.
     func mistShifted(_ amount: Double) -> Color {
         guard let comps = UIColor(self).cgColor.components, comps.count >= 3 else { return self }
         let target: Double = amount > 0 ? 1 : 0

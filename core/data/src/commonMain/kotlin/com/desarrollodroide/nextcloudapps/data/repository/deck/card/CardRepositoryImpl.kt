@@ -3,6 +3,10 @@ package com.desarrollodroide.nextcloudapps.data.repository.deck.card
 import com.desarrollodroide.nextcloudapps.model.deck.Owner
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.CancellationException
 import com.desarrollodroide.nextcloudapps.data.sync.InFlightCreates
 import com.desarrollodroide.nextcloudapps.data.sync.TempIds
@@ -43,6 +47,12 @@ class CardRepositoryImpl(
     private val assignedUserDao = database.assignedUserDao()
     private val pendingCloneOpDao = database.pendingCloneOpDao()
     private val commentDao = database.commentDao()
+
+    /** Temporary id → the one the server gave, for a screen that still has the temporary one. */
+    private val uploadedIds = MutableStateFlow(emptyMap<Int, Int>())
+
+    /** Deck's PUT replaces the whole card, so two edits of the same card cannot overlap. */
+    private val updateMutex = Mutex()
 
     /**
      * Saves card-label relationships to the database.
@@ -124,16 +134,8 @@ class CardRepositoryImpl(
                 duedate = request.duedate
             )
 
-            // Replace optimistic card with server response
-            cardDao.deleteCardById(optimisticCard.id)
-
-            // Save to database as synced
             val domainCard = card.toDomain()
-            val syncedEntity = domainCard.toEntity().copy(syncStatus = SyncStatus.SYNCED)
-            cardDao.insertCard(syncedEntity)
-
-            // Save label relationships
-            saveCardLabelRelations(domainCard, boardId)
+            replacePendingCard(optimisticCard.id, domainCard, sent = optimisticCard)
 
             logger.d { "✅ Card synced: ${optimisticCard.id} → ${domainCard.id}" }
             Result.success(domainCard)
@@ -285,6 +287,14 @@ class CardRepositoryImpl(
     @OptIn(ExperimentalTime::class)
     override suspend fun updateCard(
         account: NextcloudAccount,
+        boardId: Int,
+        stackId: Int,
+        cardId: Int,
+        request: UpdateCardRequest
+    ): Result<Card> = updateMutex.withLock { mergeAndUpdateCard(boardId, stackId, cardId, request) }
+
+    @OptIn(ExperimentalTime::class)
+    private suspend fun mergeAndUpdateCard(
         boardId: Int,
         stackId: Int,
         cardId: Int,
@@ -822,12 +832,21 @@ class CardRepositoryImpl(
             .map { cards -> cards.map { it.toDomain() } }
     }
     
-    override suspend fun replacePendingCard(oldId: Int, newCard: Card) {
+    override suspend fun replacePendingCard(oldId: Int, newCard: Card, sent: Card?) {
+        // What was edited while the card was being uploaded stays queued on top of the server's copy.
+        val local = cardDao.getCardById(oldId)
+        val edited = if (local != null && sent != null) local.fieldsChangedSince(sent) else emptySet()
+        val newEntity = newCard.toEntity()
+
         // First the new parent, then re-point the children, and only then delete the old one: they hang from
         // `cardId` with `onDelete = CASCADE`, so deleting the temporary card first would take the comments,
         // labels and assignees added offline with it.
-        cardDao.insertCard(newCard.toEntity())
+        cardDao.insertCard(
+            if (local == null || edited.isEmpty()) newEntity
+            else newEntity.withPendingFieldsFrom(local.copy(pendingFields = edited.joinToString(",")))
+        )
         if (newCard.id != oldId) {
+            uploadedIds.update { it + (oldId to newCard.id) }
             commentDao.reassignCardId(oldId, newCard.id)
             labelDao.reassignCardId(oldId, newCard.id)
             assignedUserDao.reassignCardId(oldId, newCard.id)
@@ -845,6 +864,18 @@ class CardRepositoryImpl(
         if (oldId < 0 && newCard.id != oldId) {
             pendingCloneOpDao.reassignSourceId(oldId, newCard.id)
         }
+    }
+
+    override fun uploadedCardId(tempId: Int): Int? = uploadedIds.value[tempId]
+
+    private fun CardEntity.fieldsChangedSince(sent: Card): Set<String> = buildSet {
+        if (title != sent.title) add("title")
+        if (description.orEmpty() != sent.description.orEmpty()) add("description")
+        if (duedate != sent.duedate) add("duedate")
+        if (startdate != sent.startdate) add("startdate")
+        if (color != sent.color) add("color")
+        if (done != sent.done) add("done")
+        if (archived != sent.archived) add("archived")
     }
 
     override suspend fun markCardAsSynced(cardId: Int) {
@@ -877,8 +908,10 @@ class CardRepositoryImpl(
         if (cardId < 0) throw CardNotUploaded(cardId)
     }
     
+    override suspend fun findBoardIdOfStack(stackId: Int): Int? = database.stackDao().getStackById(stackId)?.boardId
+
     override suspend fun getBoardIdForStack(stackId: Int): Int {
-        val boardId = database.stackDao().getStackById(stackId)?.boardId
+        val boardId = findBoardIdOfStack(stackId)
         if (boardId == null || boardId <= 0) {
             logger.e { "Stack $stackId not found or has invalid boardId, cannot sync card" }
             throw IllegalStateException("Stack $stackId not found or has invalid boardId")

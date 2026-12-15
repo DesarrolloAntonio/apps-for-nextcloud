@@ -72,6 +72,9 @@ class ManageCardsUseCase(
         return cardRepository.updateCard(account, boardId, stackId, cardId, request)
     }
 
+    /** See [CardRepository.uploadedCardId]. */
+    fun uploadedCardId(tempId: Int): Int? = cardRepository.uploadedCardId(tempId)
+
     suspend fun deleteCard(
         account: NextcloudAccount,
         boardId: Int,

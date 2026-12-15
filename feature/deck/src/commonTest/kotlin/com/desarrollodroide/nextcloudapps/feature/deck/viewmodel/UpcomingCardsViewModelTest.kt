@@ -219,13 +219,13 @@ class UpcomingCardsViewModelTest {
         }
     }
 
-    // MARK: - getBoardIdForStack
+    // MARK: - findBoardIdOfStack
 
     @Test
-    fun `getBoardIdForStack delegates to use case`() = runTest {
+    fun `findBoardIdOfStack delegates to the use case`() = runTest {
         cardRepo.boardIdForStackResult = 42
 
-        val result = viewModel.getBoardIdForStack(10)
+        val result = viewModel.findBoardIdOfStack(10)
 
         assertEquals(42, result)
     }

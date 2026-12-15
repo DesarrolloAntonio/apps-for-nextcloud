@@ -78,7 +78,7 @@ fun StackColumnCard(
     columnWidth: Dp = 300.dp,
     ghostAlpha: Float = 1f,
     onCardClick: (Card) -> Unit,
-    onAddCard: () -> Unit,
+    onAddCard: (() -> Unit)?,
     /**
      * `manage` on the board. Without it the server rejects renaming and deleting columns with a
      * 403, so they are not offered, like `LabelsTabContent` already does for labels.
@@ -350,7 +350,7 @@ private fun StackHeader(
 @Composable
 private fun EmptyStackContent(
     modifier: Modifier = Modifier,
-    onAddCard: () -> Unit
+    onAddCard: (() -> Unit)?
 ) {
     Box(
         modifier = modifier.fillMaxWidth(),
@@ -372,28 +372,30 @@ private fun EmptyStackContent(
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(
-                text = "Add your first card to get started",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
-            )
-            Spacer(modifier = Modifier.height(16.dp))
-            Button(
-                onClick = onAddCard,
-                shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+            if (onAddCard != null) {
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = "Add your first card to get started",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
                 )
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.Add,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp)
-                )
-                Spacer(modifier = Modifier.width(4.dp))
-                Text("Add card")
+                Spacer(modifier = Modifier.height(16.dp))
+                Button(
+                    onClick = onAddCard,
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Add,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text("Add card")
+                }
             }
         }
     }
@@ -406,7 +408,7 @@ private fun EmptyStackContent(
  */
 @Composable
 private fun DraggableCardsList(
-    onAddCard: () -> Unit,
+    onAddCard: (() -> Unit)?,
     cards: List<Card>,
     stack: Stack,
     boardReorderState: BoardReorderState<Card>,
@@ -475,14 +477,14 @@ private fun DraggableCardsList(
         }
 
         item(key = "add_card") {
-            AddCardButton(onAddCard = onAddCard)
+            onAddCard?.let { AddCardButton(onAddCard = it) }
         }
     }
 }
 
 @Composable
 private fun StaticCardsList(
-    onAddCard: () -> Unit,
+    onAddCard: (() -> Unit)?,
     cards: List<Card>,
     boardId: Int,
     authHeader: String,
@@ -523,7 +525,7 @@ private fun StaticCardsList(
         }
 
         item(key = "add_card") {
-            AddCardButton(onAddCard = onAddCard)
+            onAddCard?.let { AddCardButton(onAddCard = it) }
         }
     }
 }

@@ -1,5 +1,6 @@
 package com.desarrollodroide.nextcloudapps.feature.deck.ui.adaptive
 
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -33,7 +34,7 @@ import org.koin.compose.koinInject
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CardDetailsPaneContent(
-    cardId: Int,
+    openedCardId: Int,
     viewModel: BoardContentViewModel,
     onBackClick: () -> Unit
 ) {
@@ -41,7 +42,8 @@ fun CardDetailsPaneContent(
     // If a write is in flight, the header shows it: tapping a label and seeing nothing for seconds
     // is indistinguishable from the app having hung.
     val isSavingCard by viewModel.isSavingCard.collectAsState()
-    val card = viewModel.getCardById(cardId)
+    val card = viewModel.getCardById(openedCardId)
+    val canEdit = uiState.board?.permissions?.let { it.edit || it.manage } ?: true
     val availableLabels = uiState.board?.labels ?: emptyList()
     val availableUsers = viewModel.getAvailableBoardUsers()
     val coroutineScope = rememberCoroutineScope()
@@ -51,7 +53,6 @@ fun CardDetailsPaneContent(
     val sessionInfo = remember { sessionUseCase.currentSessionInfo() }
     val authHeader = remember { sessionInfo?.authHeader.orEmpty() }
     val serverUrl = sessionInfo?.baseUrl.orEmpty()
-    val boardId = uiState.board?.id ?: 0
 
     // Activity state
     var activities by remember { mutableStateOf<List<Activity>>(emptyList()) }
@@ -76,7 +77,8 @@ fun CardDetailsPaneContent(
     // Comments do not go through the ViewModel, so their in-flight count is kept here and added to
     // the card's: for the user it is the same wait and deserves the same notice.
     var commentWrites by remember { mutableIntStateOf(0) }
-    var attachmentError by remember { mutableStateOf<String?>(null) }
+    // The failures of what does not go through the state of the ViewModel: comments and attachments.
+    var failure by remember { mutableStateOf<String?>(null) }
 
     if (card == null) {
         Box(
@@ -87,18 +89,20 @@ fun CardDetailsPaneContent(
         }
         return
     }
+    // Not the one it was opened with: a card created offline changes its id when it is uploaded.
+    val cardId = card.id
 
     // Upload a file as an attachment. Shared between the clipboard and the system picker because
     // the only difference between the two is where the bytes come from.
     val uploadAttachment: (PickedFile?) -> Unit = { picked ->
         if (picked == null) {
-            attachmentError = "Couldn't read that file"
+            failure = "Couldn't read that file"
         } else {
             isUploadingAttachment = true
             coroutineScope.launch {
                 viewModel.uploadAttachment(cardId, card.stackId, picked.fileName, picked.bytes)
                     .onSuccess { attachments = attachments + it }
-                    .onFailure { attachmentError = it.message ?: "Upload failed" }
+                    .onFailure { failure = it.message ?: "Upload failed" }
                 isUploadingAttachment = false
             }
         }
@@ -110,17 +114,20 @@ fun CardDetailsPaneContent(
         if (uri != null) uploadAttachment(readPickedFile(context, uri))
     }
 
-    attachmentError?.let { message ->
+    failure?.let { message ->
         LaunchedEffect(message) {
             Toast.makeText(context, message, Toast.LENGTH_LONG).show()
-            attachmentError = null
+            failure = null
         }
     }
 
-    // State for description and title
-    var description by remember(card.description) { mutableStateOf(card.description ?: "") }
-    var title by remember(card.title) { mutableStateOf(card.title) }
-    val isArchived = card.archived
+    // Ticking several tasks in a row sends several writes. While there is one in flight, what arrives is the echo of
+    // an earlier one, without the last ticks.
+    var description by remember { mutableStateOf(card.description.orEmpty()) }
+    LaunchedEffect(card.description, isSavingCard) {
+        if (!isSavingCard) description = card.description.orEmpty()
+    }
+    val backDispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
 
     Box(
         modifier = Modifier
@@ -149,7 +156,7 @@ fun CardDetailsPaneContent(
                     .fillMaxSize()
                     .padding(paddingValues)
             ) {
-SelectionContainer {
+                SelectionContainer {
                     CardDetailsContent(
                         card = card,
                         availableLabels = availableLabels,
@@ -166,7 +173,7 @@ SelectionContainer {
                         serverUrl = serverUrl,
                         authHeader = authHeader,
                         currentUserId = sessionInfo?.username.orEmpty(),
-                        boardId = boardId,
+                        readOnly = !canEdit,
                         description = description,
                         onDescriptionChange = { newDescription ->
                             description = newDescription
@@ -213,12 +220,9 @@ SelectionContainer {
                         hero = {
                             CardDetailHero(
                                 card = card,
-                                title = title,
-                                onTitleChange = {
-                                    title = it
-                                    viewModel.updateCardTitle(card, it)
-                                },
-                                onBack = onBackClick,
+                                onTitleChange = { viewModel.updateCardTitle(card, it) },
+                                // The same as the system Back: it asks first if the description is half-written.
+                                onBack = { backDispatcher?.onBackPressed() ?: onBackClick() },
                                 isSaving = isSavingCard || commentWrites > 0 ||
                                     isUploadingAttachment,
                                 // The "board > list" breadcrumb. On a tablet both panes are visible and the board is
@@ -227,7 +231,7 @@ SelectionContainer {
                                 boardTitle = uiState.board?.title,
                                 stackTitle = uiState.stacks
                                     .firstOrNull { it.id == card.stackId }?.title,
-                                readOnly = isArchived
+                                readOnly = card.archived || !canEdit
                             )
                         },
                         onDeleteAttachment = { attachmentId ->
@@ -236,22 +240,19 @@ SelectionContainer {
                                 ?: "deck_file"
                             coroutineScope.launch {
                                 viewModel.deleteAttachment(cardId, card.stackId, attachmentId, attachmentType)
-                                    .onSuccess {
-                                        attachments = attachments.filter { it.id != attachmentId }
-                                    }
+                                    .onSuccess { attachments = attachments.filter { it.id != attachmentId } }
+                                    .onFailure { failure = it.message ?: "Couldn't delete the attachment" }
                             }
                         },
                         onAddComment = { message, parentId ->
-                            coroutineScope.launch {
-                                commentWrites++
-                                try {
-                                    viewModel.createComment(cardId, message, parentId)
-                                        .onSuccess { newComment ->
-                                            comments = listOf(newComment) + comments
-                                        }
-                                } finally {
-                                    commentWrites--
-                                }
+                            commentWrites++
+                            try {
+                                viewModel.createComment(cardId, message, parentId)
+                                    .onSuccess { comments = listOf(it) + comments }
+                                    .onFailure { failure = it.message ?: "Couldn't add the comment" }
+                                    .isSuccess
+                            } finally {
+                                commentWrites--
                             }
                         },
                         onDeleteComment = { commentId ->
@@ -259,9 +260,8 @@ SelectionContainer {
                                 commentWrites++
                                 try {
                                     viewModel.deleteComment(cardId, commentId)
-                                        .onSuccess {
-                                            comments = comments.filter { it.id != commentId }
-                                        }
+                                        .onSuccess { comments = comments.filter { it.id != commentId } }
+                                        .onFailure { failure = it.message ?: "Couldn't delete the comment" }
                                 } finally {
                                     commentWrites--
                                 }

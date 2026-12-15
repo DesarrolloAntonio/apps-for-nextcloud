@@ -45,7 +45,7 @@ class GetUpcomingCardsUseCaseTest {
     fun `getBoardIdForStack delegates to repository`() = runTest {
         cardRepository.boardIdByStackId[10] = 5
 
-        val boardId = useCase.getBoardIdForStack(10)
+        val boardId = useCase.findBoardIdOfStack(10)
 
         assertEquals(5, boardId)
     }

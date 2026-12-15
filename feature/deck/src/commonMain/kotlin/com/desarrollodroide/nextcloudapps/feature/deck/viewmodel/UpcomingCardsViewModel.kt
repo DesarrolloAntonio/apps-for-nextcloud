@@ -134,11 +134,7 @@ class UpcomingCardsViewModel(
      */
     private var loadEveryBoardJob: kotlinx.coroutines.Job? = null
 
-    /**
-     * On iOS there is one ViewModel for the whole life of the app, so this used to run only at
-     * startup: a card deleted on another device stayed in Upcoming until its board was opened.
-     * iOS calls it when the screen opens and on pull-to-refresh; Android, on pull-to-refresh.
-     */
+    /** When the screen opens and on pull-to-refresh: this ViewModel outlives the screen. */
     fun refresh() {
         if (loadEveryBoardJob?.isActive == true) return
         loadCardsOfEveryBoard()
@@ -185,9 +181,7 @@ class UpcomingCardsViewModel(
         }
     }
 
-    suspend fun getBoardIdForStack(stackId: Int): Int {
-        return getUpcomingCardsUseCase.getBoardIdForStack(stackId)
-    }
+    suspend fun findBoardIdOfStack(stackId: Int): Int? = getUpcomingCardsUseCase.findBoardIdOfStack(stackId)
 
     // ===================== Card menu actions =====================
     //
@@ -195,7 +189,7 @@ class UpcomingCardsViewModel(
     // color, details, edit title, assign to me, mark done, move/copy, archive, delete).
     //
     // Wiring it up needs the **board**: every `ManageCardsUseCase` operation takes `boardId` +
-    // `stackId`, and a `Card` only carries `stackId`. It is resolved with `getBoardIdForStack`.
+    // `stackId`, and a `Card` only carries `stackId`. It is resolved with `findBoardIdOfStack`.
 
     /**
      * Runs an action on a card, resolving its board first.
@@ -211,12 +205,11 @@ class UpcomingCardsViewModel(
                 _actionError.value = "$what: you're not signed in"
                 return@launch
             }
-            val boardId = runCatching { getUpcomingCardsUseCase.getBoardIdForStack(card.stackId) }
-                .getOrElse { e ->
-                    logger.e(e) { "$what: could not resolve the board of stack ${card.stackId}" }
-                    _actionError.value = "$what: couldn't find the card's board"
-                    return@launch
-                }
+            val boardId = findBoardIdOfStack(card.stackId) ?: run {
+                logger.w { "$what: could not resolve the board of stack ${card.stackId}" }
+                _actionError.value = "$what: couldn't find the card's board"
+                return@launch
+            }
             action(account, boardId)
                 .onFailure { e ->
                     logger.e(e) { "$what failed for card ${card.id}" }

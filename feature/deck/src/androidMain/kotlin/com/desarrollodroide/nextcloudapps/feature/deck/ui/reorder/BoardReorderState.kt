@@ -448,7 +448,8 @@ class BoardReorderState<T> internal constructor(
         val lastCardCenterY = lastCard.offsetInRoot.y + lastCard.size.height / 2f
 
         return if (cardCenterY > lastCardCenterY) {
-            cardsInColumn.size
+            // Only the cards on screen are registered, so this is not the size of the column.
+            lastCard.index + 1
         } else {
             0
         }

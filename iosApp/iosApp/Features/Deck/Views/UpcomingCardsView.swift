@@ -631,12 +631,7 @@ class UpcomingCardsViewModelWrapper: ObservableObject {
     }
 
     func getBoardIdForStack(stackId: Int32) async -> Int32? {
-        do {
-            let result = try await viewModel.getBoardIdForStack(stackId: stackId)
-            return Int32(truncating: result)
-        } catch {
-            return nil
-        }
+        (try? await viewModel.findBoardIdOfStack(stackId: stackId))?.int32Value
     }
 
     deinit {

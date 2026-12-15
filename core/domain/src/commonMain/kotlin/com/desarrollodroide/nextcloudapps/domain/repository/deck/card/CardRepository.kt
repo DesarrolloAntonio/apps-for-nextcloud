@@ -106,7 +106,12 @@ interface CardRepository {
     fun observePendingUpdateCards(): kotlinx.coroutines.flow.Flow<List<Card>>
     fun observePendingDeleteCards(): kotlinx.coroutines.flow.Flow<List<Card>>
     
-    suspend fun replacePendingCard(oldId: Int, newCard: Card)
+    /** [sent] is the card as it was uploaded: what was edited since then stays queued. */
+    suspend fun replacePendingCard(oldId: Int, newCard: Card, sent: Card? = null)
+
+    /** The id the server gave to a card created offline, if it has been uploaded in this run. */
+    fun uploadedCardId(tempId: Int): Int? = null
+
     suspend fun markCardAsSynced(cardId: Int)
     suspend fun deletePendingCard(cardId: Int)
 
@@ -120,7 +125,11 @@ interface CardRepository {
         kotlinx.coroutines.flow.flowOf(emptyList())
     suspend fun discardPendingClone(tempCardId: Int) {}
 
+    /** For uploading: fails if the board is not on the server yet. */
     suspend fun getBoardIdForStack(stackId: Int): Int
+
+    /** The board of a list, also one created offline. */
+    suspend fun findBoardIdOfStack(stackId: Int): Int?
 
     // Upcoming cards
 

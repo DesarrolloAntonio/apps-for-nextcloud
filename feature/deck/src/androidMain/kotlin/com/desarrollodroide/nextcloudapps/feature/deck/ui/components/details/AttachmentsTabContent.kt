@@ -53,11 +53,11 @@ fun AttachmentsTabContent(
     loadFailed: Boolean = false,
     serverUrl: String,
     authHeader: String,
-    boardId: Int,
     cardId: Int,
-    stackId: Int,
     onAddAttachment: () -> Unit,
     onDeleteAttachment: (Int) -> Unit,
+    /** The board is shared without permission to edit. */
+    readOnly: Boolean = false,
     /**
      * Pastes an image from the clipboard. Null = the platform does not offer it
      * (iOS for now), and then the button is not drawn.
@@ -116,7 +116,7 @@ fun AttachmentsTabContent(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             Spacer(modifier = Modifier.height(16.dp))
-                            AttachmentActions(
+                            if (!readOnly) AttachmentActions(
                                 onAddAttachment = onAddAttachment,
                                 onPasteImage = onPasteImage,
                                 canPasteImage = canPasteImage,
@@ -133,13 +133,13 @@ fun AttachmentsTabContent(
                         serverUrl = serverUrl,
                         authHeader = authHeader,
                         cardId = cardId,
-                        onDelete = { onDeleteAttachment(attachment.id) },
+                        onDelete = if (readOnly) null else ({ onDeleteAttachment(attachment.id) }),
                         modifier = Modifier.padding(horizontal = 16.dp)
                     )
                 }
                 item {
                     Spacer(modifier = Modifier.height(8.dp))
-                    AttachmentActions(
+                    if (!readOnly) AttachmentActions(
                         onAddAttachment = onAddAttachment,
                         onPasteImage = onPasteImage,
                         canPasteImage = canPasteImage,
@@ -209,7 +209,7 @@ private fun AttachmentItem(
     serverUrl: String,
     authHeader: String,
     cardId: Int,
-    onDelete: () -> Unit,
+    onDelete: (() -> Unit)?,
     modifier: Modifier = Modifier
 ) {
     val fileName = attachment.extendedData?.info?.basename ?: attachment.data
@@ -295,13 +295,14 @@ private fun AttachmentItem(
                 )
             }
 
-            // Delete button on the right
-            IconButton(onClick = { confirmingDelete = true }) {
-                Icon(
-                    imageVector = Icons.Outlined.Delete,
-                    contentDescription = "Delete",
-                    tint = MaterialTheme.colorScheme.error
-                )
+            if (onDelete != null) {
+                IconButton(onClick = { confirmingDelete = true }) {
+                    Icon(
+                        imageVector = Icons.Outlined.Delete,
+                        contentDescription = "Delete",
+                        tint = MaterialTheme.colorScheme.error
+                    )
+                }
             }
         }
     }
@@ -330,7 +331,7 @@ private fun AttachmentItem(
                 TextButton(
                     onClick = {
                         confirmingDelete = false
-                        onDelete()
+                        onDelete?.invoke()
                     },
                     colors = ButtonDefaults.textButtonColors(
                         contentColor = MaterialTheme.colorScheme.error

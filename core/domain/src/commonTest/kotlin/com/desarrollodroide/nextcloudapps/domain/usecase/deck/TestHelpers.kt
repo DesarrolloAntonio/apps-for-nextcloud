@@ -239,10 +239,11 @@ class FakeCardRepository : CardRepository {
     override fun observePendingCreateCards() = flowOf(emptyList<Card>())
     override fun observePendingUpdateCards() = flowOf(emptyList<Card>())
     override fun observePendingDeleteCards() = flowOf(emptyList<Card>())
-    override suspend fun replacePendingCard(oldId: Int, newCard: Card) {}
+    override suspend fun replacePendingCard(oldId: Int, newCard: Card, sent: Card?) {}
     override suspend fun markCardAsSynced(cardId: Int) { syncedCardIds.add(cardId) }
     override suspend fun deletePendingCard(cardId: Int) { deletedPendingCardIds.add(cardId) }
     override suspend fun getBoardIdForStack(stackId: Int) = boardIdByStackId[stackId] ?: 1
+    override suspend fun findBoardIdOfStack(stackId: Int): Int? = boardIdByStackId[stackId] ?: 1
 
     override fun observeAllCards() = flowOf(allCards)
     override suspend fun getAllCards() = allCards

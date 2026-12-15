@@ -9,14 +9,12 @@ import SwiftUI
 /// Usage:
 /// ```swift
 /// AppHeroFilterCard(
-///     title: "Unread",
-///     subtitle: "Articles not yet read",
-///     icon: "circle.fill",
-///     tint: AppColors.nextcloudBlue,
-///     count: viewModel.totalUnreadCount,
-///     isSelected: currentFilter == .unread,
+///     title: "Upcoming cards",
+///     subtitle: "View all upcoming cards",
+///     icon: "clock",
+///     tint: accent,
 ///     showChevron: true
-/// ) { onUnread() }
+/// ) { onUpcoming() }
 /// ```
 struct AppHeroFilterCard: View {
     let title: String

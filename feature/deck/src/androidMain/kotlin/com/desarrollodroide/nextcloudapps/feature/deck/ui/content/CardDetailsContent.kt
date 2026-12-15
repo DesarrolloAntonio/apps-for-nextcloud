@@ -1,5 +1,12 @@
 package com.desarrollodroide.nextcloudapps.feature.deck.ui.content
 
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.AlertDialog
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Comment
@@ -68,7 +75,6 @@ import com.desarrollodroide.nextcloudapps.model.deck.Owner
  * @param isLoadingAttachments Whether attachments are being loaded
  * @param serverUrl Server URL for loading attachments
  * @param authHeader Authentication header for loading attachments
- * @param boardId Board ID for attachment loading
  * @param description Current description state
  * @param onDescriptionChange Callback when description changes
  * @param onMarkAsDone Callback when mark as done is triggered
@@ -85,7 +91,6 @@ import com.desarrollodroide.nextcloudapps.model.deck.Owner
  * @param onLoadActivity Callback to load activities
  * @param onLoadComments Callback to load comments
  * @param onLoadAttachments Callback to load attachments
- * @param initialTabIndex Initial tab to show (default 0 = Details)
  */
 @Composable
 fun CardDetailsContent(
@@ -105,9 +110,10 @@ fun CardDetailsContent(
     authHeader: String,
     /** Who I am, so my comments show up as mine in the conversation. */
     currentUserId: String? = null,
-    boardId: Int,
     description: String,
     onDescriptionChange: (String) -> Unit,
+    /** The board is shared without permission to edit: comments are still allowed. */
+    readOnly: Boolean = false,
     onMarkAsDone: () -> Unit,
     onArchiveCard: () -> Unit,
     onUnarchiveCard: () -> Unit,
@@ -119,12 +125,12 @@ fun CardDetailsContent(
     onColorChange: (String?) -> Unit,
     onAddAttachment: () -> Unit,
     onDeleteAttachment: (Int) -> Unit,
-    onAddComment: (String, Int?) -> Unit,
+    /** Returns whether it was saved, or is waiting to be uploaded: if not, the text stays in the box. */
+    onAddComment: suspend (message: String, parentId: Int?) -> Boolean,
     onDeleteComment: (Int) -> Unit,
     onLoadActivity: () -> Unit,
     onLoadComments: () -> Unit,
     onLoadAttachments: () -> Unit,
-    initialTabIndex: Int = 0,
     /** Paste an image from the clipboard. Null on platforms that do not support it. */
     onPasteImage: (() -> Unit)? = null,
     canPasteImage: Boolean = false,
@@ -136,7 +142,43 @@ fun CardDetailsContent(
      */
     hero: @Composable () -> Unit = {}
 ) {
-    var selectedTabIndex by remember { mutableIntStateOf(initialTabIndex) }
+    var selectedTabIndex by rememberSaveable { mutableIntStateOf(0) }
+    LaunchedEffect(selectedTabIndex) {
+        when (selectedTabIndex) {
+            1 -> onLoadAttachments()
+            2 -> onLoadComments()
+            3 -> onLoadActivity()
+        }
+    }
+
+    // What is half-written lives here and not in its tab, which leaves the screen when another one is opened.
+    val scope = rememberCoroutineScope()
+    var commentDraft by rememberSaveable { mutableStateOf("") }
+    var descriptionDraft by rememberSaveable { mutableStateOf<String?>(null) }
+    var askToDiscard by rememberSaveable { mutableStateOf(false) }
+    val hasUnsavedDescription = descriptionDraft != null && descriptionDraft != description
+
+    BackHandler(enabled = hasUnsavedDescription) { askToDiscard = true }
+
+    if (askToDiscard) {
+        AlertDialog(
+            onDismissRequest = { askToDiscard = false },
+            title = { Text("Discard changes?") },
+            text = { Text("The description has changes that haven't been saved.") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        descriptionDraft = null
+                        askToDiscard = false
+                    }
+                ) { Text("Discard") }
+            },
+            dismissButton = {
+                TextButton(onClick = { askToDiscard = false }) { Text("Keep editing") }
+            }
+        )
+    }
+
     // One scroll per tab, alive while the card is open: when switching tabs and coming back, each
     // one stays where it was (Comments used to jump back to the top). Tied to the card: on a
     // tablet the card changes without leaving this screen.
@@ -144,7 +186,6 @@ fun CardDetailsContent(
     val filesList = remember(card.id) { androidx.compose.foundation.lazy.LazyListState() }
     val commentsList = remember(card.id) { androidx.compose.foundation.lazy.LazyListState() }
     val activityList = remember(card.id) { androidx.compose.foundation.lazy.LazyListState() }
-    var localDescription by remember(description) { mutableStateOf(description) }
 
     // Everything above the tab content. The tab takes it inside its own scroll, so the whole page
     // scrolls and the header goes up.
@@ -167,7 +208,7 @@ fun CardDetailsContent(
         // The main action goes ABOVE the tabs, not inside one of them: marking a card as done is not
         // one more detail of the Details tab, it is what people come to do. It used to be buried at
         // the end of that tab.
-        if (!card.archived) {
+        if (!card.archived && !readOnly) {
             MarkAsDoneButton(
                 isDone = !card.done.isNullOrEmpty(),
                 onMarkAsDone = onMarkAsDone,
@@ -183,14 +224,7 @@ fun CardDetailsContent(
             selected = selectedTabIndex,
             attachmentCount = card.attachmentCount ?: attachments.size,
             commentCount = if (comments.isNotEmpty()) comments.size else card.commentsCount,
-            onSelect = { index ->
-                selectedTabIndex = index
-                when (index) {
-                    1 -> onLoadAttachments()
-                    2 -> onLoadComments()
-                    3 -> onLoadActivity()
-                }
-            }
+            onSelect = { selectedTabIndex = it }
         )
 
         }
@@ -203,11 +237,19 @@ fun CardDetailsContent(
                 card = card,
                 availableLabels = availableLabels,
                 availableUsers = availableUsers,
-                description = localDescription,
-                onDescriptionChange = {
-                    localDescription = it
-                    onDescriptionChange(it)
+                description = description,
+                descriptionDraft = descriptionDraft,
+                onDescriptionDraftChange = { descriptionDraft = it },
+                onEditDescription = { descriptionDraft = description },
+                onSaveDescription = {
+                    descriptionDraft?.takeIf { it != description }?.let(onDescriptionChange)
+                    descriptionDraft = null
                 },
+                onCancelDescription = {
+                    if (hasUnsavedDescription) askToDiscard = true else descriptionDraft = null
+                },
+                onToggleTask = onDescriptionChange,
+                readOnly = readOnly,
                 onUnarchiveCard = onUnarchiveCard,
                 onToggleLabel = onToggleLabel,
                 onAssignUser = onAssignUser,
@@ -224,9 +266,8 @@ fun CardDetailsContent(
                 loadFailed = attachmentsLoadFailed,
                 serverUrl = serverUrl,
                 authHeader = authHeader,
-                boardId = boardId,
                 cardId = card.id,
-                stackId = card.stackId,
+                readOnly = readOnly,
                 onAddAttachment = onAddAttachment,
                 onDeleteAttachment = onDeleteAttachment,
                 onPasteImage = onPasteImage,
@@ -240,7 +281,15 @@ fun CardDetailsContent(
                 isLoading = isLoadingComments,
                 loadFailed = commentsLoadFailed,
                 currentUserId = currentUserId,
-                onAddComment = onAddComment,
+                draft = commentDraft,
+                onDraftChange = { commentDraft = it },
+                onAddComment = { message, parentId ->
+                    commentDraft = ""
+                    scope.launch {
+                        val saved = onAddComment(message, parentId)
+                        if (!saved && commentDraft.isEmpty()) commentDraft = message
+                    }
+                },
                 onDeleteComment = onDeleteComment
             )
             3 -> ActivityTabContent(

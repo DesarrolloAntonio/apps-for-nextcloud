@@ -539,6 +539,34 @@ class CardRepositoryImplTest {
     }
 
     @Test
+    fun `what is edited while a new card is being uploaded is not lost`() = runTest {
+        val sent = createTestCardEntity(id = -5, stackId = 1, title = "Draft").copy(syncStatus = SyncStatus.PENDING_CREATE)
+        fakeCardDao.cards[-5] = sent.copy(description = "Written meanwhile")
+
+        repository.replacePendingCard(
+            oldId = -5,
+            newCard = sent.copy(id = 50, title = "Draft").toDomain(),
+            sent = sent.toDomain()
+        )
+
+        val uploaded = fakeCardDao.cards.getValue(50)
+        assertEquals("Written meanwhile", uploaded.description)
+        assertEquals(SyncStatus.PENDING_UPDATE, uploaded.syncStatus)
+        assertEquals(setOf("description"), repository.getPendingUpdateFields(50))
+        assertEquals(50, repository.uploadedCardId(-5), "the open screen can follow it")
+    }
+
+    @Test
+    fun `a new card that nobody touched stays as uploaded`() = runTest {
+        val sent = createTestCardEntity(id = -5, stackId = 1, title = "Draft").copy(syncStatus = SyncStatus.PENDING_CREATE)
+        fakeCardDao.cards[-5] = sent
+
+        repository.replacePendingCard(oldId = -5, newCard = sent.copy(id = 50).toDomain(), sent = sent.toDomain())
+
+        assertEquals(SyncStatus.SYNCED, fakeCardDao.cards.getValue(50).syncStatus)
+    }
+
+    @Test
     fun replacePendingCard_repointsOfflineLabelsToRealId() = runTest {
         // Card created offline and labelled offline. When the card uploads, its temporary row is deleted
         // and the `onDelete = CASCADE` took the relations with the labels along: the label disappeared

@@ -1,5 +1,6 @@
 package com.desarrollodroide.nextcloudapps.feature.deck.ui.adaptive
 
+import androidx.compose.runtime.key
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.input.TextFieldState
@@ -90,7 +91,7 @@ fun BoardWorkspacePaneContent(
     // treatment as on iOS, where a bare `.searchable` is placed at the bottom on the iPhone. The
     // query goes back to the ViewModel (`updateBoardSearchQuery`), so Android and iOS share the
     // filtering again and the board visibly narrows as you type.
-    val searchFieldState = rememberTextFieldState()
+    val searchFieldState = key(boardId) { rememberTextFieldState() }
     LaunchedEffect(searchFieldState) {
         snapshotFlow { searchFieldState.text.toString() }
             .collect { viewModel.updateBoardSearchQuery(it) }
@@ -195,16 +196,16 @@ fun BoardWorkspacePaneContent(
 
     val board = uiState.board
 
-    // Collect all unique tags and users from cards
-    val allTags = remember(uiState.stacks) {
-        uiState.stacks
+    // From the whole board, not from what the filters let through: the ones left out could not be added.
+    val allTags = remember(uiState.allStacks) {
+        uiState.allStacks
             .flatMap { stack -> stack.cards }
             .flatMap { card -> card.labels ?: emptyList() }
             .distinctBy { it.id }
     }
 
-    val allUsers = remember(uiState.stacks) {
-        uiState.stacks
+    val allUsers = remember(uiState.allStacks) {
+        uiState.allStacks
             .flatMap { stack -> stack.cards }
             .flatMap { card -> card.assignedUsers?.map { it.participant } ?: emptyList() }
             .distinctBy { it.uid }
@@ -558,7 +559,10 @@ fun BoardWorkspacePaneContent(
                     onToggleUser = { viewModel.toggleUserFilter(it) },
                     onStatusFilterChange = { viewModel.setStatusFilter(it) },
                     onDueDateFilterChange = { viewModel.setDueDateFilter(it) },
-                    onClearFilters = { viewModel.clearAllFilters() },
+                    onClearFilters = {
+                        viewModel.clearAllFilters()
+                        searchFieldState.clearText()
+                    },
                     onDismiss = { showFilterPanel = false }
                 )
 

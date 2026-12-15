@@ -398,7 +398,8 @@ class DeckSyncManager(
                         archived = card.archived || created.archived,
                         color = card.color ?: created.color,
                         startdate = card.startdate ?: created.startdate
-                    )
+                    ),
+                    sent = card
                 )
                 if (pendingFieldSet.isNotEmpty()) cardRepository.enqueueFields(created.id, pendingFieldSet)
                 synced++

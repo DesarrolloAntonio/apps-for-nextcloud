@@ -11,7 +11,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
@@ -76,6 +75,7 @@ fun BoardTabsContent(
     // On a shared board where you only have `edit` the server rejects them with 403, so they are
     // not offered. Cards do work with `edit` and are not touched here.
     val canManage = board.permissions.manage
+    val canEdit = canManage || board.permissions.edit
 
     if (stacks.isEmpty()) {
         if (searchQuery.isNotBlank()) {
@@ -288,7 +288,7 @@ fun BoardTabsContent(
                     bottomPadding = bottomPadding,
                     stack = stack,
                     cards = cardsByStack[stack.id] ?: emptyList(),
-                    boardReorderState = if (isDragDropEnabled) boardReorderState else null,
+                    boardReorderState = if (isDragDropEnabled && canEdit) boardReorderState else null,
                     stackIndex = stackIndex,
                     boardId = board.id,
                     boardColor = boardColor,
@@ -302,13 +302,13 @@ fun BoardTabsContent(
                     columnWidth = actualColumnWidth,
                     ghostAlpha = ghostAlpha,
                     onCardClick = onCardClick,
-                    onAddCard = { onAddCard(stack) },
+                    onAddCard = if (canEdit) ({ onAddCard(stack) }) else null,
                     canManage = canManage,
                     canDragColumn = canDragColumns,
                     onRenameStack = { onRenameStack(stack) },
                     onArchiveAllCards = { onArchiveAllCards(stack) },
                     onDeleteStack = { onDeleteStack(stack) },
-                    cardMenuActions = cardMenuActions
+                    cardMenuActions = cardMenuActions.takeIf { canEdit }
                 )
             }
         }

@@ -1,6 +1,5 @@
 package com.desarrollodroide.nextcloudapps.feature.deck.ui.adaptive
 
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -13,6 +12,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.Surface
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
@@ -102,7 +102,7 @@ fun UpcomingCardsPaneContent(
             }
 
             CardDetailsPaneContent(
-                cardId = cardId,
+                openedCardId = cardId,
                 viewModel = boardContentViewModel,
                 onBackClick = { detailNavController.popBackStack() }
             )
@@ -128,6 +128,8 @@ private fun UpcomingCardsListContent(
 
     val backdropBlur = rememberBackdropBlurState()
 
+    LaunchedEffect(Unit) { viewModel.refresh() }
+
     // Card overflow menu, as on the web (`/index.php/apps/deck/upcoming`).
     //
     // ALL the entries `CardOptionsMenu` draws are implemented, not just some: that menu always
@@ -141,7 +143,7 @@ private fun UpcomingCardsListContent(
             override fun onCardDetails(card: Card) {
                 // Same as tapping the card: its board has to be resolved first.
                 coroutineScope.launch {
-                    onCardClick(viewModel.getBoardIdForStack(card.stackId), card.id)
+                    viewModel.findBoardIdOfStack(card.stackId)?.let { boardId -> onCardClick(boardId, card.id) }
                 }
             }
 
@@ -165,7 +167,6 @@ private fun UpcomingCardsListContent(
         modifier = Modifier.fillMaxSize(),
         color = MaterialTheme.colorScheme.background
     ) {
-        // Whatever is done from the overflow menu here used to fail silently (only logged).
         val snackbarHostState = remember { SnackbarHostState() }
         LaunchedEffect(uiState.actionError) {
             uiState.actionError?.let { message ->
@@ -213,7 +214,10 @@ private fun UpcomingCardsListContent(
             }
         ) { paddingValues ->
             val topInset = paddingValues.calculateTopPadding()
-            Box(
+            PullToRefreshBox(
+                // The progress bar below says that the boards are arriving: this is only the gesture.
+                isRefreshing = false,
+                onRefresh = viewModel::refresh,
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(top = if (backdropBlur.isSupported) 0.dp else topInset)
@@ -226,8 +230,8 @@ private fun UpcomingCardsListContent(
                     topPadding = if (backdropBlur.isSupported) topInset else 0.dp,
                     onCardClick = { card ->
                         coroutineScope.launch {
-                            val boardId = viewModel.getBoardIdForStack(card.stackId)
-                            onCardClick(boardId, card.id)
+                            viewModel.findBoardIdOfStack(card.stackId)
+                                ?.let { boardId -> onCardClick(boardId, card.id) }
                         }
                     },
                     onToggleSection = { category ->
@@ -236,8 +240,7 @@ private fun UpcomingCardsListContent(
                     cardMenuActions = cardMenuActions,
                     currentUserId = sessionInfo?.username.orEmpty()
                 )
-                // Boards arrive one at a time and the list used to grow (4 -> 32) with no sign that more were
-                // coming. A thin bar at the top meanwhile.
+                // The boards are downloaded one at a time, and the list grows meanwhile.
                 if (uiState.isFetchingBoards && !uiState.isLoading) {
                     LinearProgressIndicator(
                         modifier = Modifier
@@ -270,7 +273,7 @@ private fun UpcomingCardsListContent(
         // ViewModel actions do.
         var sourceBoardId by remember(card.id) { mutableStateOf<Int?>(null) }
         LaunchedEffect(card.id) {
-            sourceBoardId = runCatching { viewModel.getBoardIdForStack(card.stackId) }.getOrNull()
+            sourceBoardId = viewModel.findBoardIdOfStack(card.stackId)
         }
 
         MoveCopyCardDialog(

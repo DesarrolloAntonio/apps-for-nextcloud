@@ -75,8 +75,13 @@ fun ShareTabContent(
     searchedUsers: List<com.desarrollodroide.nextcloudapps.model.User>,
     onSearchUsers: (String) -> Unit,
     onClearSearch: () -> Unit,
-    isSearchingUsers: Boolean
+    isSearchingUsers: Boolean,
+    /** Only the owner can give the board away. */
+    isOwner: Boolean,
+    /** The last change was rejected: the switches stop waiting for it. */
+    lastActionFailed: Boolean
 ) {
+    val canShare = board.permissions.share || board.permissions.manage
     var showAddUserSheet by remember { mutableStateOf(false) }
     var searchText by remember { mutableStateOf("") }
 
@@ -110,23 +115,25 @@ fun ShareTabContent(
                 modifier = Modifier.padding(bottom = 12.dp)
             )
 
-            Button(
-                onClick = { showAddUserSheet = true },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 16.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer
-                )
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.PersonAdd,
-                    contentDescription = null,
-                    modifier = Modifier.size(20.dp)
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text("Add user")
+            if (canShare) {
+                Button(
+                    onClick = { showAddUserSheet = true },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 16.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.PersonAdd,
+                        contentDescription = null,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Add user")
+                }
             }
 
             Spacer(modifier = Modifier.height(8.dp))
@@ -161,7 +168,10 @@ fun ShareTabContent(
                     onUpdatePermissions = { canEdit, canShare, canManage ->
                         onUpdatePermissions(acl, canEdit, canShare, canManage)
                     },
-                    onTransferOwnership = { onTransferOwnership(acl) },
+                    onTransferOwnership = if (isOwner) ({ onTransferOwnership(acl) }) else null,
+                    canShare = canShare,
+                    canManage = board.permissions.manage,
+                    lastActionFailed = lastActionFailed,
                     modifier = Modifier.animateItem()
                 )
             }
@@ -423,7 +433,10 @@ private fun SharedUserItem(
     acl: AclRule,
     onRemove: () -> Unit,
     onUpdatePermissions: (canEdit: Boolean, canShare: Boolean, canManage: Boolean) -> Unit,
-    onTransferOwnership: () -> Unit,
+    onTransferOwnership: (() -> Unit)?,
+    canShare: Boolean,
+    canManage: Boolean,
+    lastActionFailed: Boolean,
     modifier: Modifier = Modifier
 ) {
     var showBottomSheet by remember { mutableStateOf(false) }
@@ -432,13 +445,8 @@ private fun SharedUserItem(
     var isUpdatingManage by remember { mutableStateOf(false) }
     val isGroup = acl.type == 1
 
-    LaunchedEffect(acl.permissionShare) {
-        isUpdatingShare = false
-    }
-
-    LaunchedEffect(acl.permissionManage) {
-        isUpdatingManage = false
-    }
+    LaunchedEffect(acl.permissionShare, lastActionFailed) { isUpdatingShare = false }
+    LaunchedEffect(acl.permissionManage, lastActionFailed) { isUpdatingManage = false }
 
     Card(
         modifier = modifier
@@ -515,6 +523,7 @@ private fun SharedUserItem(
                 ) {
                     Checkbox(
                         checked = acl.permissionEdit,
+                        enabled = canShare,
                         onCheckedChange = {
                             onUpdatePermissions(
                                 !acl.permissionEdit,
@@ -531,7 +540,7 @@ private fun SharedUserItem(
                     )
                 }
 
-                Box {
+                if (canManage) {
                     IconButton(onClick = { showBottomSheet = true }) {
                         Icon(
                             imageVector = Icons.Outlined.MoreVert,
@@ -723,7 +732,7 @@ private fun SharedUserItem(
                     }
                 }
 
-                if (!isGroup) {
+                if (!isGroup && onTransferOwnership != null) {
                     Spacer(modifier = Modifier.height(16.dp))
 
                     Card(
@@ -839,7 +848,7 @@ private fun SharedUserItem(
                 TextButton(
                     onClick = {
                         showTransferDialog = false
-                        onTransferOwnership()
+                        onTransferOwnership?.invoke()
                     }
                 ) {
                     Text("Transfer")

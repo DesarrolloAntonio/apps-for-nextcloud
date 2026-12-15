@@ -217,7 +217,7 @@ struct CardItemView: View {
 
     private var imagePreviewSection: some View {
         let imageHeight: CGFloat = 90
-        let cornerRadius: CGFloat = 11 // The card itself clips its corners to 22
+        let cornerRadius: CGFloat = 11 // Slightly less than card's 12 to account for border
 
         return HStack(spacing: 2) {
             ForEach(imageAttachments, id: \.id) { attachment in

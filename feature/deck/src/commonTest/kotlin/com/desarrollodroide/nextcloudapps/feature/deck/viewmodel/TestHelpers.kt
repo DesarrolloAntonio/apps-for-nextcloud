@@ -255,6 +255,8 @@ class FakeStackRepository : StackRepository {
     override suspend fun clearAllStacksEtags() { clearAllStacksEtagsCalls++ }
     val stacksFlow = MutableStateFlow<List<Stack>>(emptyList())
     var getStacksResult: Result<List<Stack>> = Result.success(emptyList())
+    /** Boards whose download does not answer until the gate is completed. */
+    val getStacksGate = mutableMapOf<Int, CompletableDeferred<Unit>>()
     var createStackResult: Result<Stack> = Result.success(testStack())
     var deleteStackResult: Result<Unit> = Result.success(Unit)
     var updateStackResult: Result<Stack> = Result.success(testStack())
@@ -264,6 +266,10 @@ class FakeStackRepository : StackRepository {
     val getStacksCalls = mutableListOf<Int>()
     override suspend fun getStacks(account: NextcloudAccount, boardId: Int): Result<List<Stack>> {
         getStacksCalls.add(boardId)
+        getStacksGate[boardId]?.let { gate ->
+            // Like the real one, which returns the cancellation as one more failure.
+            try { gate.await() } catch (e: kotlinx.coroutines.CancellationException) { return Result.failure(e) }
+        }
         return getStacksResult
     }
 
@@ -323,13 +329,14 @@ class FakeCardRepository : CardRepository {
     var createCardResult: Result<Card> = Result.success(testCard())
     var updateCardResult: Result<Card> = Result.success(testCard())
     var deleteCardResult: Result<Unit> = Result.success(Unit)
-    var reorderCardResult: Result<List<Card>> = Result.success(emptyList())
+    var reorderCardResult: Result<List<Card>> = Result.success(listOf(testCard()))
     var assignUserResult: Result<AssignedUser> = Result.success(
         AssignedUser(1, Owner("testuser", "testuser", "Test User"), 0)
     )
 
     override fun observeAllCards(): Flow<List<Card>> = allCardsFlow
     override suspend fun getBoardIdForStack(stackId: Int): Int = boardIdForStackResult
+    override suspend fun findBoardIdOfStack(stackId: Int): Int? = boardIdForStackResult
 
     override suspend fun getAllCards() = allCardsFlow.value
 
@@ -352,7 +359,15 @@ class FakeCardRepository : CardRepository {
         return updateCardResult
     }
     override suspend fun deleteCard(account: NextcloudAccount, boardId: Int, stackId: Int, cardId: Int) = deleteCardResult
-    override suspend fun reorderCard(account: NextcloudAccount, boardId: Int, stackId: Int, cardId: Int, order: Int, newStackId: Int) = reorderCardResult
+    /** (card, position, target list) of each call. */
+    val reorderCardCalls = mutableListOf<Triple<Int, Int, Int>>()
+    override suspend fun reorderCard(account: NextcloudAccount, boardId: Int, stackId: Int, cardId: Int, order: Int, newStackId: Int): Result<List<Card>> {
+        reorderCardCalls += Triple(cardId, order, newStackId)
+        return reorderCardResult
+    }
+
+    val uploadedIds = mutableMapOf<Int, Int>()
+    override fun uploadedCardId(tempId: Int): Int? = uploadedIds[tempId]
     override suspend fun assignUserToCard(account: NextcloudAccount, boardId: Int, stackId: Int, cardId: Int, userId: String) = assignUserResult
     override suspend fun unassignUserFromCard(account: NextcloudAccount, boardId: Int, stackId: Int, cardId: Int, userId: String) = Result.success(Unit)
     override suspend fun assignLabelToCard(account: NextcloudAccount, boardId: Int, stackId: Int, cardId: Int, labelId: Int) = Result.success(Unit)
@@ -367,7 +382,7 @@ class FakeCardRepository : CardRepository {
     override fun observePendingCreateCards() = flowOf(emptyList<Card>())
     override fun observePendingUpdateCards() = flowOf(emptyList<Card>())
     override fun observePendingDeleteCards() = flowOf(emptyList<Card>())
-    override suspend fun replacePendingCard(oldId: Int, newCard: Card) {}
+    override suspend fun replacePendingCard(oldId: Int, newCard: Card, sent: Card?) {}
     override suspend fun markCardAsSynced(cardId: Int) {}
     override suspend fun deletePendingCard(cardId: Int) {}
     override suspend fun getPendingAssignUsers() = emptyList<AssignedUser>()

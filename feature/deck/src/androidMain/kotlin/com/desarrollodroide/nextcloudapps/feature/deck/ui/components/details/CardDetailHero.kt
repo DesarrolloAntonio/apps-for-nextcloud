@@ -1,5 +1,12 @@
 package com.desarrollodroide.nextcloudapps.feature.deck.ui.components.details
 
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -61,7 +68,6 @@ import com.desarrollodroide.nextcloudapps.model.deck.Card
 @Composable
 fun CardDetailHero(
     card: Card,
-    title: String,
     onTitleChange: (String) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
@@ -83,6 +89,11 @@ fun CardDetailHero(
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     val focusManager = LocalFocusManager.current
+    // While it is being typed, the field does not take what arrives from outside: the title is saved trimmed, and
+    // its own echo would eat the space just typed.
+    var title by rememberSaveable { mutableStateOf(card.title) }
+    var isTyping by remember { mutableStateOf(false) }
+    LaunchedEffect(card.title) { if (!isTyping) title = card.title }
     // The header is NEUTRAL. The card colour is shown as an accent (a small shape next to the
     // title), not by tinting the whole surface.
     //
@@ -179,7 +190,8 @@ fun CardDetailHero(
                 onValueChange = { newValue ->
                     if (!readOnly) {
                         if (newValue.contains('\n') || newValue.contains('\r')) focusManager.clearFocus()
-                        onTitleChange(newValue.replace(Regex("[\\r\\n]+$"), "").replace(Regex("[\\r\\n]+"), " "))
+                        title = newValue.replace(Regex("[\\r\\n]+$"), "").replace(Regex("[\\r\\n]+"), " ")
+                        onTitleChange(title)
                     }
                 },
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
@@ -191,7 +203,13 @@ fun CardDetailHero(
                     color = MaterialTheme.colorScheme.onSurface,
                 ),
                 cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .onFocusChanged { focus ->
+                        isTyping = focus.isFocused
+                        // An empty title is never saved: the card keeps the one it had.
+                        if (!focus.isFocused && title.isBlank()) title = card.title
+                    },
             )
             }
 

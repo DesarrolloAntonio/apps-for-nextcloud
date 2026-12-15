@@ -1,6 +1,5 @@
 package com.desarrollodroide.nextcloudapps.feature.deck.ui.components.details
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -21,7 +20,6 @@ import androidx.compose.material.icons.automirrored.outlined.Label
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material.icons.automirrored.outlined.FormatListBulleted
 import androidx.compose.material3.*
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -126,7 +124,16 @@ fun DetailsTabContent(
     availableLabels: List<Label>,
     availableUsers: List<Owner>,
     description: String,
-    onDescriptionChange: (String) -> Unit,
+    /** What is being typed in the description, or null if it is not being edited. */
+    descriptionDraft: String?,
+    onDescriptionDraftChange: (String) -> Unit,
+    onEditDescription: () -> Unit,
+    onSaveDescription: () -> Unit,
+    onCancelDescription: () -> Unit,
+    /** A task of the description was ticked: the whole text with its new state. */
+    onToggleTask: (String) -> Unit,
+    /** The board is shared without permission to edit. */
+    readOnly: Boolean = false,
     onUnarchiveCard: () -> Unit,
     onToggleLabel: (Label) -> Unit,
     onAssignUser: (Owner) -> Unit,
@@ -161,7 +168,7 @@ fun DetailsTabContent(
             val due = card.duedate?.takeIf { it.isNotBlank() }
             val start = card.startdate?.takeIf { it.isNotBlank() }
             val colorHex = card.color?.takeIf { it.isNotBlank() }
-            val editable = !isArchived
+            val editable = !isArchived && !readOnly
 
             // The labels are shown in the header, so they get NO row here: only the chip that opens
             // their dialog. Repeating them in the panel showed the same thing twice.
@@ -339,8 +346,7 @@ fun DetailsTabContent(
                     }
                 }
 
-                // Unarchive card button
-                OutlinedButton(
+                if (!readOnly) OutlinedButton(
                     onClick = onUnarchiveCard,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -362,8 +368,13 @@ fun DetailsTabContent(
             // Description section
             DescriptionSection(
                 description = description,
-                onDescriptionChange = onDescriptionChange,
-                isArchived = isArchived
+                draft = descriptionDraft,
+                onDraftChange = onDescriptionDraftChange,
+                onEdit = onEditDescription,
+                onSave = onSaveDescription,
+                onCancel = onCancelDescription,
+                onToggleTask = onToggleTask,
+                readOnly = isArchived || readOnly
             )
         }
     }
@@ -372,48 +383,14 @@ fun DetailsTabContent(
 @Composable
 private fun DescriptionSection(
     description: String,
-    onDescriptionChange: (String) -> Unit,
-    isArchived: Boolean
+    draft: String?,
+    onDraftChange: (String) -> Unit,
+    onEdit: () -> Unit,
+    onSave: () -> Unit,
+    onCancel: () -> Unit,
+    onToggleTask: (String) -> Unit,
+    readOnly: Boolean
 ) {
-    // With a plain `remember`, rotating the phone wiped a half-written description (the
-    // Activity is recreated, the manifest declares no `configChanges`) and the back guard does
-    // not cover rotation: there was no warning and no way to recover it. `rememberSaveable`
-    // keeps it in the `Bundle`, which survives recreation.
-    var isEditing by rememberSaveable { mutableStateOf(false) }
-    // Local state for editing - only sync to server when user saves
-    var editingDescription by rememberSaveable(description) { mutableStateOf(description) }
-
-    // Warn before throwing the description away.
-    //
-    // It is edited in a local buffer, and both the X and the back button used to discard it
-    // silently. It is NOT autosaved as in Notes on purpose: a card description is a field with an
-    // explicit save button, and saving behind the user's back would be as surprising as losing it.
-    val hasUnsavedDescription = isEditing && editingDescription != description
-    var showDiscardDialog by rememberSaveable { mutableStateOf(false) }
-
-    // Back does not leave the screen while there is unsaved text: it asks first.
-    BackHandler(enabled = hasUnsavedDescription) { showDiscardDialog = true }
-
-    if (showDiscardDialog) {
-        AlertDialog(
-            onDismissRequest = { showDiscardDialog = false },
-            title = { Text("Discard changes?") },
-            text = { Text("The description has changes that haven't been saved.") },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        editingDescription = description
-                        isEditing = false
-                        showDiscardDialog = false
-                    }
-                ) { Text("Discard") }
-            },
-            dismissButton = {
-                TextButton(onClick = { showDiscardDialog = false }) { Text("Keep editing") }
-            }
-        )
-    }
-
     // The header goes INSIDE the panel. Outside, it separated the title from the block it titles,
     // and added another gap to a page that already had plenty.
     Card(
@@ -446,21 +423,10 @@ private fun DescriptionSection(
                     )
                 }
 
-                if (!isArchived) {
+                if (!readOnly) {
                     Row {
-                        if (isEditing) {
-                            // Cancel button
-                            IconButton(
-                                onClick = {
-                                    if (hasUnsavedDescription) {
-                                        showDiscardDialog = true
-                                    } else {
-                                        editingDescription = description
-                                        isEditing = false
-                                    }
-                                },
-                                modifier = Modifier.size(32.dp)
-                            ) {
+                        if (draft != null) {
+                            IconButton(onClick = onCancel, modifier = Modifier.size(32.dp)) {
                                 Icon(
                                     imageVector = Icons.Outlined.Close,
                                     contentDescription = "Cancel",
@@ -470,22 +436,12 @@ private fun DescriptionSection(
                             }
                         }
                         IconButton(
-                            onClick = {
-                                if (isEditing) {
-                                    // Save the description
-                                    if (editingDescription != description) {
-                                        onDescriptionChange(editingDescription)
-                                    }
-                                    isEditing = false
-                                } else {
-                                    isEditing = true
-                                }
-                            },
+                            onClick = if (draft != null) onSave else onEdit,
                             modifier = Modifier.size(32.dp)
                         ) {
                             Icon(
-                                imageVector = if (isEditing) Icons.Outlined.Check else Icons.Outlined.Edit,
-                                contentDescription = if (isEditing) "Save" else "Edit",
+                                imageVector = if (draft != null) Icons.Outlined.Check else Icons.Outlined.Edit,
+                                contentDescription = if (draft != null) "Save" else "Edit",
                                 modifier = Modifier.size(18.dp),
                                 tint = MaterialTheme.colorScheme.primary
                             )
@@ -494,11 +450,11 @@ private fun DescriptionSection(
                 }
             }
 
-            if (isEditing && !isArchived) {
+            if (draft != null && !readOnly) {
                 // Markdown toolbar
                 MarkdownToolbar(
                     onInsertMarkdown = { markdown ->
-                        editingDescription = editingDescription + markdown
+                        onDraftChange(draft + markdown)
                     }
                 )
 
@@ -511,8 +467,8 @@ private fun DescriptionSection(
 
                 // Edit mode - simple TextField without border
                 BasicTextField(
-                    value = editingDescription,
-                    onValueChange = { editingDescription = it },
+                    value = draft,
+                    onValueChange = onDraftChange,
                     modifier = Modifier
                         .fillMaxWidth()
                         .focusRequester(descriptionFocus)
@@ -532,7 +488,7 @@ private fun DescriptionSection(
                     ),
                     decorationBox = { innerTextField ->
                         Box {
-                            if (editingDescription.isEmpty()) {
+                            if (draft.isEmpty()) {
                                 Text(
                                     text = "Add a description (supports Markdown)...",
                                     color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
@@ -551,12 +507,11 @@ private fun DescriptionSection(
                         modifier = Modifier.fillMaxWidth(),
                         // Ticking a checkbox saves at once: it is a one-tap gesture, not a text edit, so asking
                         // for "save" afterwards would make no sense.
-                        // On an archived card null is passed and they stay as they were: read-only.
-                        onToggleTask = if (isArchived) null else onDescriptionChange
+                        onToggleTask = if (readOnly) null else onToggleTask
                     )
                 } else {
                     Text(
-                        text = if (isArchived) "No description" else "Tap edit to add a description...",
+                        text = if (readOnly) "No description" else "Tap edit to add a description...",
                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
                         fontSize = 14.sp
                     )

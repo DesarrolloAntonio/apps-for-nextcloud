@@ -10,7 +10,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Comment
@@ -29,7 +28,6 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.desarrollodroide.nextcloudapps.feature.ui.components.ExpressiveShape
 import com.desarrollodroide.nextcloudapps.feature.ui.components.asShape
 import com.desarrollodroide.nextcloudapps.model.deck.Comment
@@ -57,10 +55,12 @@ fun CommentsTabContent(
     loadFailed: Boolean = false,
     /** Who I am, to know which bubbles go on the right. Without it, all go on the left. */
     currentUserId: String? = null,
-    onAddComment: (String, Int?) -> Unit,
+    /** The half-written comment lives outside: changing tabs takes this one out of the screen. */
+    draft: String,
+    onDraftChange: (String) -> Unit,
+    onAddComment: (message: String, parentId: Int?) -> Unit,
     onDeleteComment: (Int) -> Unit
 ) {
-    var commentText by remember { mutableStateOf("") }
     var replyingTo by remember { mutableStateOf<Comment?>(null) }
     var commentToDelete by remember { mutableStateOf<Comment?>(null) }
 
@@ -214,7 +214,7 @@ fun CommentsTabContent(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Box(modifier = Modifier.weight(1f)) {
-                                if (commentText.isEmpty()) {
+                                if (draft.isEmpty()) {
                                     Text(
                                         text = if (replyingTo != null) {
                                             "Write a reply..."
@@ -226,8 +226,8 @@ fun CommentsTabContent(
                                     )
                                 }
                                 BasicTextField(
-                                    value = commentText,
-                                    onValueChange = { commentText = it },
+                                    value = draft,
+                                    onValueChange = onDraftChange,
                                     // With its own tag: this screen has TWO text fields (the card title in the
                                     // header is the other) and a test looking for "the first EditText" ends up
                                     // typing the comment into the title.
@@ -251,7 +251,7 @@ fun CommentsTabContent(
                                 )
                             }
 
-                            val canSend = commentText.isNotBlank()
+                            val canSend = draft.isNotBlank()
                             Box(
                                 modifier = Modifier
                                     .padding(start = 8.dp)
@@ -265,8 +265,7 @@ fun CommentsTabContent(
                                         }
                                     )
                                     .clickable(enabled = canSend) {
-                                        onAddComment(commentText, replyingTo?.id)
-                                        commentText = ""
+                                        onAddComment(draft, replyingTo?.id)
                                         replyingTo = null
                                     },
                                 contentAlignment = Alignment.Center

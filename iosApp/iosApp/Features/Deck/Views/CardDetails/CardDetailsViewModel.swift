@@ -43,14 +43,10 @@ class CardDetailsViewModelWrapper: ObservableObject {
         uiStateCancellable = uiStateWrapper.watch { [weak self] state in
             guard let self = self else { return }
             Task { @MainActor in
-                // Find the updated card in the stacks
-                for stack in state.stacks {
-                    if let updatedCard = stack.cards.first(where: { $0.id == self.cardId }) {
-                        self.card = updatedCard
-                        self.stackTitle = stack.title
-                        break
-                    }
-                }
+                // Through the ViewModel: a card created offline changes its id when it is uploaded.
+                guard let updatedCard = self.viewModel.getCardById(cardId: self.cardId) else { return }
+                self.card = updatedCard
+                self.stackTitle = state.stacks.first(where: { $0.id == updatedCard.stackId })?.title
             }
         }
     }

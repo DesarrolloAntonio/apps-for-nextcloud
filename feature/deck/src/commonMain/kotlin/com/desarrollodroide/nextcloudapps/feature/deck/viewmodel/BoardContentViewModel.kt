@@ -1,5 +1,10 @@
 package com.desarrollodroide.nextcloudapps.feature.deck.viewmodel
 
+import com.desarrollodroide.nextcloudapps.model.deck.cardBoardOrder
+import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.async
+import kotlinx.coroutines.CancellationException
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import co.touchlab.kermit.Logger
@@ -92,31 +97,43 @@ class BoardContentViewModel(
     private val _isRefreshing = MutableStateFlow(false)
     val isRefreshing: StateFlow<Boolean> = _isRefreshing.asStateFlow()
 
-    /**
-     * How many card writes are in flight. It is a COUNTER and not a boolean because they can
-     * overlap (mark done and change the color almost at once) and with a boolean the first one to
-     * finish would switch the indicator off while the other is still on its way.
-     */
-    private val _cardWritesInFlight = MutableStateFlow(0)
+    /** Writes in flight. A counter and not a boolean: they can overlap. */
+    private val _writesInFlight = MutableStateFlow(0)
 
-    /**
-     * Is something about the card being saved right now?
-     *
-     * Every write goes to the server and takes as long as the network takes; the screen used to
-     * say nothing meanwhile, so setting a label or a date looked like it had hung.
-     */
-    val isSavingCard: StateFlow<Boolean> = _cardWritesInFlight
+    /** Is something about the card being saved right now? Without showing it, a slow network looks like a hang. */
+    val isSavingCard: StateFlow<Boolean> = _writesInFlight
         .map { it > 0 }
         .stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
-    /** Launches a card write, counting it as in flight. */
-    private fun launchCardWrite(block: suspend () -> Unit): Job = viewModelScope.launch {
-        _cardWritesInFlight.update { it + 1 }
-        try {
-            block()
-        } finally {
-            _cardWritesInFlight.update { it - 1 }
+    /**
+     * Runs a change on the open board. If it fails, the error is shown: the server's text or, without one, [failure].
+     *
+     * Nothing has to be reloaded afterwards: the repositories write to Room and the board observes it.
+     */
+    private fun write(
+        failure: String,
+        block: suspend (account: NextcloudAccount, boardId: Int) -> Result<*>
+    ) {
+        val boardId = _boardId.value ?: return
+        viewModelScope.launch {
+            _writesInFlight.update { it + 1 }
+            try {
+                val account = sessionUseCase.getCurrentSession() ?: return@launch
+                block(account, boardId).onFailure { showError(it, failure) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                showError(e, failure)
+            } finally {
+                _writesInFlight.update { it - 1 }
+            }
         }
+    }
+
+    private fun showError(error: Throwable, failure: String) {
+        if (error is CancellationException) return
+        logger.w(error) { failure }
+        _error.value = error.message?.takeIf { it.isNotBlank() } ?: failure
     }
 
     private val loadingStacks = mutableSetOf<String>()
@@ -368,19 +385,17 @@ class BoardContentViewModel(
                     }
 
                     // SECOND: Fetch from API to get latest data (stacks will update reactively)
-                    loadBoardUseCase(boardId)
-                        .onSuccess {
-                            _apiLoadComplete.value = true
-                        }
-                        .onFailure { error ->
-                            // `LoadBoardUseCase` only fails when there is NOTHING of the board
-                            // locally. If the error were swallowed whenever the board is in the
-                            // list (it always is: that is how it could be opened), its lists
-                            // would show empty as if it had no cards.
-                            _error.value = if (_boardLoad.value.board == null) error.message else BOARD_NOT_DOWNLOADED
-                            logger.e(error) { "Error loading board from API" }
-                            _apiLoadComplete.value = true // Mark as complete even on failure
-                        }
+                    val loaded = loadBoardUseCase(boardId)
+                    // The repositories return the cancellation as one more failure. If another board has been
+                    // opened meanwhile, nothing of this one may be shown.
+                    ensureActive()
+                    loaded.onFailure { error ->
+                        // It only fails when there is NOTHING of the board locally: it has to be said, or its
+                        // lists would look empty.
+                        _error.value = if (_boardLoad.value.board == null) error.message else BOARD_NOT_DOWNLOADED
+                        logger.e(error) { "Error loading board from API" }
+                    }
+                    _apiLoadComplete.value = true // also after a failure
 
                     // If "Show archived" is enabled, also fetch archived cards
                     // since /stacks endpoint doesn't return them
@@ -427,21 +442,20 @@ class BoardContentViewModel(
         viewModelScope.launch {
             _isRefreshing.value = true
             try {
-                loadBoardUseCase(boardId)
-                    .onFailure { error ->
-                        logger.e(error) { "Refresh failed for board $boardId" }
-                        // Same criterion as in loadBoard: the use case only fails with nothing local.
-                        _error.value = null
-                        _error.value = BOARD_NOT_DOWNLOADED
-                    }
-                if (showArchivedCards.value) {
-                    loadBoardUseCase.fetchArchivedCards(boardId)
-                        .onFailure { error ->
-                            logger.e(error) { "Failed to fetch archived cards on refresh" }
-                            _error.value = ARCHIVED_NOT_LOADED // the user asked for this refresh
-                        }
+                val loaded = loadBoardUseCase(boardId)
+                val archived = if (showArchivedCards.value) loadBoardUseCase.fetchArchivedCards(boardId) else null
+                // Another board may have been opened meanwhile: none of this is about it.
+                if (_boardId.value != boardId) return@launch
+                archived?.onFailure { error ->
+                    logger.e(error) { "Failed to fetch archived cards on refresh" }
+                    _error.value = ARCHIVED_NOT_LOADED
                 }
-                observeBoardsUseCase.getBoard(boardId)?.let { fresh -> _boardLoad.update { it.copy(board = fresh) } }
+                loaded.onFailure { error ->
+                    logger.e(error) { "Refresh failed for board $boardId" }
+                    _error.value = BOARD_NOT_DOWNLOADED
+                }
+                val fresh = observeBoardsUseCase.getBoard(boardId) ?: return@launch
+                if (_boardId.value == boardId) _boardLoad.update { it.copy(board = fresh) }
             } finally {
                 // If the user switched boards meanwhile, the indicator belongs to the other one:
                 // switch it off anyway, otherwise the bar would spin forever.
@@ -558,168 +572,107 @@ class BoardContentViewModel(
         }
     }
 
-    fun createStack(title: String) {
-        val boardId = _boardId.value ?: return
-
-        viewModelScope.launch {
-            try {
-                val account = sessionUseCase.getCurrentSession()
-                if (account != null) {
-                    manageStacksUseCase.createStack(
-                        account = account,
-                        boardId = boardId,
-                        title = title
-                    )
-                        .onSuccess {
-                            loadBoardUseCase(boardId)
-                        }
-                        .onFailure { error ->
-                            _error.value = error.message ?: "Error creating stack"
-                        }
-                }
-            } catch (e: Exception) {
-                _error.value = e.message ?: "Unknown error"
-            }
-        }
+    fun createStack(title: String) = write("Couldn't create the list") { account, boardId ->
+        manageStacksUseCase.createStack(account = account, boardId = boardId, title = title)
+            .onSuccess { loadBoardUseCase(boardId) }
     }
 
-    fun createCard(stackId: Int, title: String, description: String = "") {
-        val boardId = _boardId.value ?: return
-
-        viewModelScope.launch {
-            try {
-                val account = sessionUseCase.getCurrentSession()
-                if (account != null) {
-                    manageCardsUseCase.createCard(
-                        account = account,
-                        boardId = boardId,
-                        stackId = stackId,
-                        title = title,
-                        description = description
-                    )
-                        .onFailure { error ->
-                            _error.value = error.message ?: "Error creating card"
-                        }
-                    // No need to call loadBoardUseCase - optimistic card is already in Room
-                    // and observeStacks() will emit the update automatically
-                }
-            } catch (e: Exception) {
-                _error.value = e.message ?: "Unknown error"
-            }
+    fun createCard(stackId: Int, title: String, description: String = "") =
+        write("Couldn't create the card") { account, boardId ->
+            manageCardsUseCase.createCard(
+                account = account,
+                boardId = boardId,
+                stackId = stackId,
+                title = title,
+                description = description
+            )
         }
-    }
 
+    /** [newIndex] is the position among the cards on screen of the target list, without counting the moved one. */
     fun moveCard(card: Card, fromStackId: Int, toStackId: Int, newIndex: Int) {
-        val boardId = _boardId.value ?: return
+        val position = positionInStack(toStackId, card.id, newIndex)
+        val current = cardsOf(_stacks.value, toStackId).indexOfFirst { it.id == card.id }
+        if (position == current) return
 
-        viewModelScope.launch {
-            try {
-                val account = sessionUseCase.getCurrentSession()
-                if (account != null) {
-                    manageCardsUseCase.moveCard(
-                        account = account,
-                        boardId = boardId,
-                        stackId = fromStackId,
-                        cardId = card.id,
-                        newStackId = if (fromStackId != toStackId) toStackId else fromStackId,
-                        position = newIndex
-                    )
-                        .onSuccess {
-                            _error.value = null
-                        }
-                        .onFailure { error ->
-                            logger.w { "Move card failed but saved locally: ${error.message}" }
-                        }
-                }
-            } catch (e: Exception) {
-                logger.e(e) { "Error moving card: ${e.message}" }
-            }
+        write("Couldn't move the card") { account, boardId ->
+            manageCardsUseCase.moveCard(
+                account = account,
+                boardId = boardId,
+                stackId = fromStackId,
+                cardId = card.id,
+                newStackId = toStackId,
+                position = position
+            )
         }
     }
 
     /**
-     * Reorders a whole list in ONE sequential pass.
+     * The position among ALL the cards of the list of one dropped at [visibleIndex] of the ones on screen. With a
+     * filter, a search or hidden archived cards they are not the same: the card goes next to its visible neighbor.
+     */
+    private fun positionInStack(stackId: Int, movedCardId: Int, visibleIndex: Int): Int {
+        val all = cardsOf(_stacks.value, stackId).filter { it.id != movedCardId }
+        val visible = cardsOf(uiState.value.stacks, stackId).filter { it.id != movedCardId }
+        val next = visible.getOrNull(visibleIndex)
+        if (next != null) return all.indexOfFirst { it.id == next.id }
+        val last = visible.lastOrNull() ?: return all.size
+        return all.indexOfFirst { it.id == last.id } + 1
+    }
+
+    private fun cardsOf(stacks: List<Stack>, stackId: Int): List<Card> =
+        stacks.find { it.id == stackId }?.cards.orEmpty().sortedWith(cardBoardOrder)
+
+    /**
+     * Leaves the cards of a list in the order of [orderedCardIds], which are the ones on screen: the ones a filter
+     * hides keep their place.
      *
-     * The iOS reorder sheet fired one `moveCard` per card whose index changed, and each opens its
-     * own coroutine. The repository renumbers the WHOLE stack on every call
-     * (`CardRepositoryImpl.reorderCard`) reading a state that the others are mutating at the same
-     * time, and it also emits one PUT per card with no guaranteed order: with `[A,B,C,D,E]`,
-     * moving A to the end meant 5 parallel writes and a different result on every attempt.
-     *
-     * Here they are applied one by one, **waiting** for the previous one. Each step sees the state
-     * already updated by the previous one, so walking the target indices in ascending order
-     * converges to the requested order instead of a race. A failure in the middle stops: carrying
-     * on placing cards on a stack that is no longer what we thought is worse than stopping.
+     * One after another and not at once: each call renumbers the whole list, so it has to see the result of the
+     * previous one. If one fails it stops, because the rest of the positions would no longer be right.
      */
     fun reorderCardsInStack(stackId: Int, orderedCardIds: List<Int>) {
-        val boardId = _boardId.value ?: return
-        if (orderedCardIds.isEmpty()) return
+        val current = cardsOf(_stacks.value, stackId).map { it.id }.toMutableList()
+        val visible = orderedCardIds.filter { it in current }
+        val next = visible.iterator()
+        val target = current.map { if (it in visible) next.next() else it }
 
-        viewModelScope.launch {
-            val account = sessionUseCase.getCurrentSession() ?: return@launch
-            orderedCardIds.forEachIndexed { targetIndex, cardId ->
-                val result = manageCardsUseCase.moveCard(
+        write("Couldn't reorder the cards") { account, boardId ->
+            var result: Result<*> = Result.success(Unit)
+            for ((position, cardId) in target.withIndex()) {
+                if (current[position] == cardId) continue
+                result = manageCardsUseCase.moveCard(
                     account = account,
                     boardId = boardId,
                     stackId = stackId,
                     cardId = cardId,
                     newStackId = stackId,
-                    position = targetIndex
+                    position = position
                 )
-                if (result.isFailure) {
-                    logger.w {
-                        "Reorder interrupted at position $targetIndex (card $cardId): " +
-                            "${result.exceptionOrNull()?.message}"
-                    }
-                    return@launch
-                }
+                if (result.isFailure) break
+                current.remove(cardId)
+                current.add(position, cardId)
             }
-            _error.value = null
+            result
         }
     }
 
-    fun deleteCard(cardId: Int, stackId: Int) {
-        val boardId = _boardId.value ?: return
-
-        viewModelScope.launch {
-            try {
-                val account = sessionUseCase.getCurrentSession()
-                if (account != null) {
-                    manageCardsUseCase.deleteCard(
-                        account = account,
-                        boardId = boardId,
-                        stackId = stackId,
-                        cardId = cardId
-                    )
-                        .onFailure { error ->
-                            _error.value = error.message ?: "Error deleting card"
-                        }
-                    // deleteCard already updates Room (delete or mark PENDING_DELETE)
-                    // observeStacks() will emit the update automatically
-                }
-            } catch (e: Exception) {
-                _error.value = e.message ?: "Unknown error"
-            }
-        }
+    fun deleteCard(cardId: Int, stackId: Int) = write("Couldn't delete the card") { account, boardId ->
+        manageCardsUseCase.deleteCard(account, boardId, stackId, cardId)
     }
 
     fun toggleShowArchivedCards() {
         viewModelScope.launch {
-            val newValue = !showArchivedCards.value
-            preferencesUseCase.setShowArchivedCards(newValue)
+            val show = !showArchivedCards.value
+            preferencesUseCase.setShowArchivedCards(show)
+            if (show) fetchArchivedCards()
+        }
+    }
 
-            // When enabling "Show archived", fetch archived cards from the server
-            // since the regular /stacks endpoint does not return them
-            if (newValue) {
-                val boardId = _boardId.value ?: return@launch
-                loadBoardUseCase.fetchArchivedCards(boardId)
-                    .onFailure { error ->
-                        logger.e(error) { "Failed to fetch archived cards" }
-                        // Without this the switch turned on and no archived card showed up, with
-                        // no explanation. Archived cards only come from the server.
-                        _error.value = ARCHIVED_NOT_LOADED
-                    }
-            }
+    /** The server sends the archived cards apart from the rest, so they are only asked for when they are going to be seen. */
+    private suspend fun fetchArchivedCards() {
+        val boardId = _boardId.value ?: return
+        loadBoardUseCase.fetchArchivedCards(boardId).onFailure { error ->
+            logger.e(error) { "Failed to fetch archived cards" }
+            if (_boardId.value == boardId) _error.value = ARCHIVED_NOT_LOADED
         }
     }
 
@@ -757,6 +710,7 @@ class BoardContentViewModel(
 
     fun setStatusFilter(status: CardFilterStatus) {
         _filterByStatus.value = status
+        if (status == CardFilterStatus.ARCHIVED) viewModelScope.launch { fetchArchivedCards() }
     }
 
     fun setDueDateFilter(filter: DueDateFilter) {
@@ -787,289 +741,86 @@ class BoardContentViewModel(
 
     private var titleSaveJob: Job? = null
 
+    /** Saved after a pause in the typing: the field calls this on every key. */
     fun updateCardTitle(card: Card, newTitle: String) {
-        val boardId = _boardId.value ?: return
-        // A title is a single line. The parameter keeps its name: Swift calls it by label.
-        @Suppress("NAME_SHADOWING") val newTitle = cleanCardTitle(newTitle)
-
-        // Skip empty titles — server rejects blanks and the editable TopAppBar in the
-        // detail screen fires onValueChange while the user is clearing the field.
-        if (newTitle.isBlank()) return
-        // No-op if nothing actually changed (BasicTextField may re-emit the current value
-        // on recomposition).
-        if (card.title == newTitle) return
-
-        // M3: the editable title fires onValueChange per keystroke, which issued
-        // one PUT + DB write per key — and N in-flight PUTs could land out of
-        // order, persisting a stale title. Debounce so only the final value
-        // (after a typing pause) is saved.
         titleSaveJob?.cancel()
-        titleSaveJob = launchCardWrite {
-            delay(400)
-            try {
-                val account = sessionUseCase.getCurrentSession()
-                if (account != null) {
-                    // Patch only the title — the repository preserves description / due date /
-                    // done / colour / order from the cached card (CARD-PUT-001).
-                    manageCardsUseCase.updateCard(
-                        account = account,
-                        boardId = boardId,
-                        stackId = card.stackId,
-                        cardId = card.id,
-                        title = Patch.Set(newTitle)
-                    )
-                        .onSuccess {
-                            _error.value = null
-                        }
-                        .onFailure { error ->
-                            _error.value = error.message ?: "Error updating card title"
-                        }
-                }
-            } catch (e: Exception) {
-                _error.value = e.message ?: "Unknown error"
-            }
+        val title = cleanCardTitle(newTitle)
+        // An empty title is on its way to being another one: the server does not accept it.
+        if (title.isBlank() || title == card.title) return
+        titleSaveJob = viewModelScope.launch {
+            delay(TITLE_SAVE_DELAY_MS)
+            updateCard(card.id, card.stackId, "Couldn't save the title", title = Patch.Set(title))
         }
     }
 
-    /** [colorHex] is a hex without '#', or null to remove the card's colour. */
-    fun setCardColor(card: Card, colorHex: String?) {
-        val boardId = _boardId.value ?: return
-        launchCardWrite {
-            try {
-                val account = sessionUseCase.getCurrentSession()
-                if (account != null) {
-                    // Patch.Set(colorHex): a null here means "clear the colour", which the
-                    // repository must not confuse with "leave it alone".
-                    manageCardsUseCase.updateCard(
-                        account = account,
-                        boardId = boardId,
-                        stackId = card.stackId,
-                        cardId = card.id,
-                        color = Patch.Set(colorHex)
-                    )
-                        .onSuccess {
-                            _error.value = null
-                        }
-                        .onFailure { error ->
-                            _error.value = error.message ?: "Error updating card color"
-                        }
-                }
-            } catch (e: Exception) {
-                _error.value = e.message ?: "Unknown error"
-            }
-        }
+    /** [colorHex] is a hex without '#', or null to remove the card's color. */
+    fun setCardColor(card: Card, colorHex: String?) =
+        updateCard(card.id, card.stackId, "Couldn't change the color", color = Patch.Set(colorHex))
+
+    fun updateCardDueDate(cardId: Int, stackId: Int, dueDate: String?) =
+        updateCard(cardId, stackId, "Couldn't change the due date", dueDate = Patch.Set(dueDate))
+
+    fun updateCardStartDate(cardId: Int, stackId: Int, startDate: String?) =
+        updateCard(cardId, stackId, "Couldn't change the start date", startDate = Patch.Set(startDate))
+
+    fun updateCardDescription(cardId: Int, stackId: Int, newDescription: String) =
+        updateCard(cardId, stackId, "Couldn't save the description", description = Patch.Set(newDescription))
+
+    /** A `Patch.Set(null)` clears the field; the ones left out stay as they are. */
+    private fun updateCard(
+        cardId: Int,
+        stackId: Int,
+        failure: String,
+        title: Patch<String> = Patch.Unchanged,
+        description: Patch<String?> = Patch.Unchanged,
+        dueDate: Patch<String?> = Patch.Unchanged,
+        startDate: Patch<String?> = Patch.Unchanged,
+        color: Patch<String?> = Patch.Unchanged
+    ) = write(failure) { account, boardId ->
+        manageCardsUseCase.updateCard(
+            account = account,
+            boardId = boardId,
+            stackId = stackId,
+            cardId = cardId,
+            title = title,
+            description = description,
+            dueDate = dueDate,
+            startDate = startDate,
+            color = color
+        )
     }
 
-    fun toggleCardDone(cardId: Int, stackId: Int, currentlyDone: Boolean) {
-        val boardId = _boardId.value ?: return
-
-        launchCardWrite {
-            try {
-                val account = sessionUseCase.getCurrentSession()
-                if (account != null) {
-                    val card = _stacks.value
-                        .flatMap { it.cards }
-                        .find { it.id == cardId }
-
-                    if (card != null) {
-                        manageCardsUseCase.toggleCardDone(
-                            account = account,
-                            boardId = boardId,
-                            stackId = stackId,
-                            cardId = cardId,
-                            isDone = currentlyDone
-                        )
-                            .onSuccess {
-                                _error.value = null
-                            }
-                            .onFailure { error ->
-                                _error.value = error.message ?: "Error updating card status"
-                            }
-                    } else {
-                        _error.value = "Card not found"
-                    }
-                }
-            } catch (e: Exception) {
-                _error.value = e.message ?: "Unknown error"
-            }
+    fun toggleCardDone(cardId: Int, stackId: Int, currentlyDone: Boolean) =
+        write("Couldn't update the card") { account, boardId ->
+            manageCardsUseCase.toggleCardDone(account, boardId, stackId, cardId, isDone = currentlyDone)
         }
+
+    fun archiveCard(cardId: Int, stackId: Int) = write("Couldn't archive the card") { account, boardId ->
+        manageCardsUseCase.archiveCard(account, boardId, stackId, cardId)
     }
 
-    fun archiveCard(cardId: Int, stackId: Int) {
-        val boardId = _boardId.value ?: return
-
-        launchCardWrite {
-            try {
-                val account = sessionUseCase.getCurrentSession()
-                if (account != null) {
-                    val card = _stacks.value
-                        .flatMap { it.cards }
-                        .find { it.id == cardId }
-
-                    if (card != null) {
-                        manageCardsUseCase.archiveCard(
-                            account = account,
-                            boardId = boardId,
-                            stackId = stackId,
-                            cardId = cardId
-                        )
-                            .onSuccess {
-                                _error.value = null
-                            }
-                            .onFailure { error ->
-                                _error.value = error.message ?: "Error archiving card"
-                            }
-                    } else {
-                        _error.value = "Card not found"
-                    }
-                }
-            } catch (e: Exception) {
-                _error.value = e.message ?: "Unknown error"
-            }
-        }
+    fun unarchiveCard(cardId: Int, stackId: Int) = write("Couldn't unarchive the card") { account, boardId ->
+        manageCardsUseCase.unarchiveCard(account, boardId, stackId, cardId)
     }
 
-    fun unarchiveCard(cardId: Int, stackId: Int) {
-        val boardId = _boardId.value ?: return
-
-        launchCardWrite {
-            try {
-                val account = sessionUseCase.getCurrentSession()
-                if (account != null) {
-                    val card = _stacks.value
-                        .flatMap { it.cards }
-                        .find { it.id == cardId }
-
-                    if (card != null) {
-                        manageCardsUseCase.unarchiveCard(
-                            account = account,
-                            boardId = boardId,
-                            stackId = stackId,
-                            cardId = cardId
-                        )
-                            .onSuccess {
-                                _error.value = null
-                            }
-                            .onFailure { error ->
-                                _error.value = error.message ?: "Error unarchiving card"
-                            }
-                    } else {
-                        _error.value = "Card not found"
-                    }
-                }
-            } catch (e: Exception) {
-                _error.value = e.message ?: "Unknown error"
-            }
-        }
+    fun assignCurrentUserToCard(cardId: Int, stackId: Int) = write("Couldn't assign the card") { account, boardId ->
+        manageCardsUseCase.assignUser(account, boardId, stackId, cardId, account.username)
     }
 
-    fun assignCurrentUserToCard(cardId: Int, stackId: Int) {
-        val boardId = _boardId.value ?: return
-
-        viewModelScope.launch {
-            try {
-                val account = sessionUseCase.getCurrentSession()
-                if (account != null) {
-                    manageCardsUseCase.assignUser(
-                        account = account,
-                        boardId = boardId,
-                        stackId = stackId,
-                        cardId = cardId,
-                        userId = account.username
-                    )
-                        .onSuccess {
-                            _error.value = null
-                        }
-                        .onFailure { error ->
-                            _error.value = error.message ?: "Error assigning user to card"
-                        }
-                }
-            } catch (e: Exception) {
-                _error.value = e.message ?: "Unknown error"
-            }
+    fun unassignCurrentUserFromCard(cardId: Int, stackId: Int) =
+        write("Couldn't unassign the card") { account, boardId ->
+            manageCardsUseCase.unassignUser(account, boardId, stackId, cardId, account.username)
         }
-    }
 
-    fun unassignCurrentUserFromCard(cardId: Int, stackId: Int) {
-        val boardId = _boardId.value ?: return
-
-        viewModelScope.launch {
-            try {
-                val account = sessionUseCase.getCurrentSession()
-                if (account != null) {
-                    manageCardsUseCase.unassignUser(
-                        account = account,
-                        boardId = boardId,
-                        stackId = stackId,
-                        cardId = cardId,
-                        userId = account.username
-                    )
-                        .onSuccess {
-                            _error.value = null
-                        }
-                        .onFailure { error ->
-                            _error.value = error.message ?: "Error unassigning user from card"
-                        }
-                }
-            } catch (e: Exception) {
-                _error.value = e.message ?: "Unknown error"
-            }
+    fun assignUserToCard(cardId: Int, stackId: Int, user: Owner) =
+        write("Couldn't assign the card") { account, boardId ->
+            manageCardsUseCase.assignUser(account, boardId, stackId, cardId, user.uid)
         }
-    }
 
-    fun assignUserToCard(cardId: Int, stackId: Int, user: Owner) {
-        val boardId = _boardId.value ?: return
-
-        launchCardWrite {
-            try {
-                val account = sessionUseCase.getCurrentSession()
-                if (account != null) {
-                    manageCardsUseCase.assignUser(
-                        account = account,
-                        boardId = boardId,
-                        stackId = stackId,
-                        cardId = cardId,
-                        userId = user.uid
-                    )
-                        .onSuccess {
-                            _error.value = null
-                        }
-                        .onFailure { error ->
-                            _error.value = error.message ?: "Error assigning user to card"
-                        }
-                }
-            } catch (e: Exception) {
-                _error.value = e.message ?: "Unknown error"
-            }
+    fun unassignUserFromCard(cardId: Int, stackId: Int, userId: String) =
+        write("Couldn't unassign the card") { account, boardId ->
+            manageCardsUseCase.unassignUser(account, boardId, stackId, cardId, userId)
         }
-    }
-
-    fun unassignUserFromCard(cardId: Int, stackId: Int, userId: String) {
-        val boardId = _boardId.value ?: return
-
-        launchCardWrite {
-            try {
-                val account = sessionUseCase.getCurrentSession()
-                if (account != null) {
-                    manageCardsUseCase.unassignUser(
-                        account = account,
-                        boardId = boardId,
-                        stackId = stackId,
-                        cardId = cardId,
-                        userId = userId
-                    )
-                        .onSuccess {
-                            _error.value = null
-                        }
-                        .onFailure { error ->
-                            _error.value = error.message ?: "Error unassigning user from card"
-                        }
-                }
-            } catch (e: Exception) {
-                _error.value = e.message ?: "Unknown error"
-            }
-        }
-    }
 
     fun getAvailableBoardUsers(): List<Owner> {
         val board = _boardLoad.value.board ?: return emptyList()
@@ -1088,22 +839,6 @@ class BoardContentViewModel(
         return users
     }
 
-    /**
-     * A readable message for label failures.
-     *
-     * Labels are queued when offline, so getting here is not "you're offline": it means the
-     * server said no (shared board without permission). The raw exception text is sometimes
-     * null, i.e. **nothing** would be shown.
-     */
-    private fun labelErrorMessage(error: Throwable, what: String): String {
-        val detail = error.message?.takeIf { it.isNotBlank() }
-        return if (detail == null) {
-            "$what — the server turned it down."
-        } else {
-            "$what: $detail"
-        }
-    }
-
     fun clearError() {
         _error.value = null
     }
@@ -1116,73 +851,32 @@ class BoardContentViewModel(
     }
 
     fun renameStack(stackId: Int, newTitle: String) {
-        val boardId = _boardId.value ?: return
         // The Deck API requires both title and order on PUT requests
         val currentOrder = _stacks.value.find { it.id == stackId }?.order
-
-        viewModelScope.launch {
-            try {
-                val account = sessionUseCase.getCurrentSession()
-                if (account != null) {
-                    manageStacksUseCase.updateStack(
-                        account = account,
-                        boardId = boardId,
-                        stackId = stackId,
-                        title = newTitle,
-                        order = currentOrder
-                    )
-                        .onSuccess {
-                            loadBoardUseCase(boardId)
-                        }
-                        .onFailure { error ->
-                            _error.value = error.message ?: "Error renaming stack"
-                        }
-                }
-            } catch (e: Exception) {
-                _error.value = e.message ?: "Unknown error"
-            }
+        write("Couldn't rename the list") { account, boardId ->
+            manageStacksUseCase.updateStack(
+                account = account,
+                boardId = boardId,
+                stackId = stackId,
+                title = newTitle,
+                order = currentOrder
+            ).onSuccess { loadBoardUseCase(boardId) }
         }
     }
 
-    fun archiveAllCardsInStack(stackId: Int) {
-        val boardId = _boardId.value ?: return
+    fun archiveAllCardsInStack(stackId: Int) = write("Couldn't archive the cards") { account, boardId ->
+        val results = cardsOf(_stacks.value, stackId).filterNot { it.archived }
+            .map { card -> manageCardsUseCase.archiveCard(account, boardId, stackId, card.id) }
+        loadBoardUseCase(boardId)
+        summary(results, "card(s) couldn't be archived")
+    }
 
-        viewModelScope.launch {
-            try {
-                val account = sessionUseCase.getCurrentSession()
-                if (account != null) {
-                    val stack = _stacks.value.find { it.id == stackId }
-                    if (stack != null) {
-                        // The result of each archive must not be dropped. If the server rejects
-                        // half of them (permissions on a shared board, a card that no longer
-                        // exists) the board reloads and the leftover cards look like an app
-                        // quirk. So failures are counted and reported.
-                        var failed = 0
-                        var lastError: String? = null
-                        stack.cards.forEach { card ->
-                            if (!card.archived) {
-                                manageCardsUseCase.archiveCard(
-                                    account = account,
-                                    boardId = boardId,
-                                    stackId = stackId,
-                                    cardId = card.id
-                                ).onFailure { e ->
-                                    failed++
-                                    lastError = e.message
-                                }
-                            }
-                        }
-                        loadBoardUseCase(boardId)
-                        if (failed > 0) {
-                            _error.value = "$failed card(s) couldn't be archived" +
-                                (lastError?.let { ": $it" } ?: "")
-                        }
-                    }
-                }
-            } catch (e: Exception) {
-                _error.value = e.message ?: "Unknown error"
-            }
-        }
+    /** One failure for a batch: how many failed and why the last one did. */
+    private fun summary(results: List<Result<*>>, what: String): Result<*> {
+        val failed = results.filter { it.isFailure }
+        if (failed.isEmpty()) return Result.success(Unit)
+        val reason = failed.last().exceptionOrNull()?.message?.let { ": $it" }.orEmpty()
+        return Result.failure<Unit>(IllegalStateException("${failed.size} $what$reason"))
     }
 
     fun reorderStacks(reorderedStacks: List<Stack>) {
@@ -1198,76 +892,32 @@ class BoardContentViewModel(
             return
         }
 
-        viewModelScope.launch {
-            try {
-                val account = sessionUseCase.getCurrentSession()
-                if (account != null) {
-                    // The whole order goes to local storage at once BEFORE uploading anything.
-                    // Otherwise each PUT saved its response separately and the screen went
-                    // through intermediate orders: the column briefly returned to its old place
-                    // and then jumped (tablet).
-                    manageStacksUseCase.applyLocalOrder(boardId, reorderedStacks.map { it.id })
+        write("Couldn't reorder the lists") { account, _ ->
+            // The whole order goes to local storage at once BEFORE uploading anything. Otherwise each PUT would
+            // save its response separately and the screen would go through intermediate orders.
+            manageStacksUseCase.applyLocalOrder(boardId, reorderedStacks.map { it.id })
 
-                    // Upload every column whose `order` is not already its position, not only the
-                    // ones that moved: real boards have ties and gaps (0, 0, 999), and a column
-                    // that stayed put with its old number could tie with the one arriving.
-                    val currentOrderById = currentStacks.associate { it.id to it.order }
-
-                    // Same as above. If a column fails to upload when reordering, the board ends
-                    // up in an order that is NOT the one the user just set, and without a message
-                    // it looks like the app made up the order by itself.
-                    var failed = 0
-                    var lastError: String? = null
-                    reorderedStacks.forEachIndexed { newOrder, stack ->
-                        if (currentOrderById[stack.id] != newOrder) {
-                            manageStacksUseCase.updateStack(
-                                account = account,
-                                boardId = boardId,
-                                stackId = stack.id,
-                                title = stack.title,
-                                order = newOrder
-                            ).onFailure { e ->
-                                failed++
-                                lastError = e.message
-                            }
-                        }
-                    }
-
-                    loadBoardUseCase(boardId)
-                    if (failed > 0) {
-                        _error.value = "$failed list(s) couldn't be reordered" +
-                            (lastError?.let { ": $it" } ?: "")
-                    }
-                }
-            } catch (e: Exception) {
-                _error.value = e.message ?: "Unknown error"
+            // Upload every column whose `order` is not already its position, not only the ones that moved: real
+            // boards have ties and gaps (0, 0, 999).
+            val currentOrderById = currentStacks.associate { it.id to it.order }
+            val results = reorderedStacks.mapIndexedNotNull { newOrder, stack ->
+                if (currentOrderById[stack.id] == newOrder) return@mapIndexedNotNull null
+                manageStacksUseCase.updateStack(
+                    account = account,
+                    boardId = boardId,
+                    stackId = stack.id,
+                    title = stack.title,
+                    order = newOrder
+                )
             }
+            loadBoardUseCase(boardId)
+            summary(results, "list(s) couldn't be reordered")
         }
     }
 
-    fun deleteStack(stackId: Int) {
-        val boardId = _boardId.value ?: return
-
-        viewModelScope.launch {
-            try {
-                val account = sessionUseCase.getCurrentSession()
-                if (account != null) {
-                    manageStacksUseCase.deleteStack(
-                        account = account,
-                        boardId = boardId,
-                        stackId = stackId
-                    )
-                        .onSuccess {
-                            loadBoardUseCase(boardId)
-                        }
-                        .onFailure { error ->
-                            _error.value = error.message ?: "Error deleting stack"
-                        }
-                }
-            } catch (e: Exception) {
-                _error.value = e.message ?: "Unknown error"
-            }
-        }
+    fun deleteStack(stackId: Int) = write("Couldn't delete the list") { account, boardId ->
+        manageStacksUseCase.deleteStack(account = account, boardId = boardId, stackId = stackId)
+            .onSuccess { loadBoardUseCase(boardId) }
     }
 
     fun getAvailableBoards(): Flow<List<Board>> {
@@ -1284,68 +934,26 @@ class BoardContentViewModel(
             .getOrDefault(emptyList())
     }
 
-    fun moveCardToBoard(
-        card: Card,
-        sourceStackId: Int,
-        targetBoardId: Int,
-        targetStackId: Int
-    ) {
-        viewModelScope.launch {
-            try {
-                val account = sessionUseCase.getCurrentSession()
-                if (account != null) {
-                    manageCardsUseCase.moveCardToBoard(
-                        account = account,
-                        card = card,
-                        sourceStackId = sourceStackId,
-                        targetBoardId = targetBoardId,
-                        targetStackId = targetStackId
-                    )
-                        .onSuccess {
-                            // No need to refresh the source board: deleteCard is now
-                            // optimistic (marks PENDING_DELETE first → Room flow emits
-                            // instantly → UI hides the card). The copy path is also
-                            // optimistic in createCard. The board view stays consistent
-                            // via observeStacks() without loading the board again.
-                            _error.value = null
-                        }
-                        .onFailure { error ->
-                            _error.value = "Failed to move card: ${error.message}"
-                        }
-                }
-            } catch (e: Exception) {
-                _error.value = "Error moving card: ${e.message}"
-            }
+    fun moveCardToBoard(card: Card, sourceStackId: Int, targetBoardId: Int, targetStackId: Int) =
+        write("Couldn't move the card") { account, _ ->
+            manageCardsUseCase.moveCardToBoard(
+                account = account,
+                card = card,
+                sourceStackId = sourceStackId,
+                targetBoardId = targetBoardId,
+                targetStackId = targetStackId
+            )
         }
-    }
 
-    fun copyCardToBoard(
-        card: Card,
-        targetBoardId: Int,
-        targetStackId: Int
-    ) {
-        viewModelScope.launch {
-            try {
-                val account = sessionUseCase.getCurrentSession()
-                if (account != null) {
-                    manageCardsUseCase.copyCardToBoard(
-                        account = account,
-                        card = card,
-                        targetBoardId = targetBoardId,
-                        targetStackId = targetStackId
-                    )
-                        .onSuccess {
-                            _error.value = null
-                        }
-                        .onFailure { error ->
-                            _error.value = "Failed to copy card: ${error.message}"
-                        }
-                }
-            } catch (e: Exception) {
-                _error.value = "Error copying card: ${e.message}"
-            }
+    fun copyCardToBoard(card: Card, targetBoardId: Int, targetStackId: Int) =
+        write("Couldn't copy the card") { account, _ ->
+            manageCardsUseCase.copyCardToBoard(
+                account = account,
+                card = card,
+                targetBoardId = targetBoardId,
+                targetStackId = targetStackId
+            )
         }
-    }
 
     /**
      * Throws away a pending change without uploading it.
@@ -1367,179 +975,44 @@ class BoardContentViewModel(
     }
 
     fun syncAll() {
-        val boardId = _boardId.value ?: return
-
-        viewModelScope.launch {
+        write("Couldn't sync") { account, boardId ->
+            _isLoading.value = true
             try {
-                val account = sessionUseCase.getCurrentSession()
-                if (account != null) {
-                    _isLoading.value = true
-                    _error.value = null
-
-                    syncPendingOperationsUseCase.syncPendingOperations(account)
-                        .onSuccess { syncedCount ->
-                            logger.d { "✅ Synced $syncedCount operations" }
-                            // The drain catches the exception of each sub-operation, logs it and
-                            // carries on, so syncPendingOperations returns Result.success even if
-                            // ALL of them failed. The `synced` counter stays at 0 and nobody
-                            // notices: the user closes the dialog believing everything was synced
-                            // (for example when the server answers 429 to every queued operation).
-                            //
-                            // So check the only thing that does not lie: how many operations are
-                            // still pending. Bookmarks uses the same criterion.
-                            val leftover = syncPendingOperationsUseCase.getPendingSyncCount()
-                            if (leftover > 0) {
-                                _error.value =
-                                    "${countOf(leftover, "change")} could not be synced. They are still queued."
-                            }
-                            loadBoardUseCase(boardId)
-                        }
-                        .onFailure { error ->
-                            logger.e(error) { "❌ Sync failed" }
-                            _error.value = "Sync failed: ${error.message}"
-                        }
-                } else {
-                    _error.value = "No active account found"
+                syncPendingOperationsUseCase.syncPendingOperations(account).onSuccess {
+                    loadBoardUseCase(boardId)
+                    // The drain carries on when an operation fails, so its result is a success even if none went up.
+                    // What is still in the queue is the only thing that tells.
+                    val leftover = syncPendingOperationsUseCase.getPendingSyncCount()
+                    if (leftover > 0) {
+                        _error.value = "${countOf(leftover, "change")} could not be synced. They are still queued."
+                    }
                 }
-            } catch (e: Exception) {
-                _error.value = "Error syncing: ${e.message}"
             } finally {
                 _isLoading.value = false
             }
         }
     }
 
+    /** A card created offline changes its id when it is uploaded: the temporary one keeps finding it. */
     fun getCardById(cardId: Int): Card? {
-        return _stacks.value.flatMap { it.cards }.find { it.id == cardId }
+        val cards = _stacks.value.flatMap { it.cards }
+        return cards.find { it.id == cardId }
+            ?: manageCardsUseCase.uploadedCardId(cardId)?.let { newId -> cards.find { it.id == newId } }
     }
 
-    fun updateCardDueDate(cardId: Int, stackId: Int, dueDate: String?) {
-        val boardId = _boardId.value ?: return
-
-        launchCardWrite {
-            try {
-                val account = sessionUseCase.getCurrentSession()
-                if (account != null) {
-                    val card = _stacks.value
-                        .flatMap { it.cards }
-                        .find { it.id == cardId }
-
-                    if (card != null) {
-                        // Patch.Set(dueDate): a null here means "clear the due date", which the
-                        // repository must not confuse with "leave it alone".
-                        manageCardsUseCase.updateCard(
-                            account = account,
-                            boardId = boardId,
-                            stackId = stackId,
-                            cardId = cardId,
-                            dueDate = Patch.Set(dueDate)
-                        )
-                            .onSuccess {
-                                _error.value = null
-                            }
-                            .onFailure { error ->
-                                _error.value = error.message ?: "Error updating due date"
-                            }
-                    } else {
-                        _error.value = "Card not found"
-                    }
-                }
-            } catch (e: Exception) {
-                _error.value = e.message ?: "Unknown error"
-            }
-        }
-    }
-
-    fun updateCardStartDate(cardId: Int, stackId: Int, startDate: String?) {
-        val boardId = _boardId.value ?: return
-
-        launchCardWrite {
-            try {
-                val account = sessionUseCase.getCurrentSession()
-                if (account != null) {
-                    // Patch.Set(startDate): a null here means "clear the start date", which the
-                    // repository must not confuse with "leave it alone".
-                    manageCardsUseCase.updateCard(
-                        account = account,
-                        boardId = boardId,
-                        stackId = stackId,
-                        cardId = cardId,
-                        startDate = Patch.Set(startDate)
-                    )
-                        .onSuccess {
-                            _error.value = null
-                        }
-                        .onFailure { error ->
-                            _error.value = error.message ?: "Error updating start date"
-                        }
-                }
-            } catch (e: Exception) {
-                _error.value = e.message ?: "Unknown error"
-            }
-        }
-    }
-
-    fun updateCardDescription(cardId: Int, stackId: Int, newDescription: String) {
-        val boardId = _boardId.value ?: return
-
-        launchCardWrite {
-            try {
-                val account = sessionUseCase.getCurrentSession()
-                if (account != null) {
-                    val card = _stacks.value
-                        .flatMap { it.cards }
-                        .find { it.id == cardId }
-
-                    if (card != null) {
-                        manageCardsUseCase.updateCard(
-                            account = account,
-                            boardId = boardId,
-                            stackId = stackId,
-                            cardId = cardId,
-                            description = Patch.Set(newDescription)
-                        )
-                            .onSuccess {
-                                _error.value = null
-                            }
-                            .onFailure { error ->
-                                _error.value = error.message ?: "Error updating description"
-                            }
-                    } else {
-                        _error.value = "Card not found"
-                    }
-                }
-            } catch (e: Exception) {
-                _error.value = e.message ?: "Unknown error"
-            }
-        }
-    }
-
-
-    fun assignLabelToCard(stackId: Int, cardId: Int, labelId: Int) {
-        val boardId = _boardId.value ?: return
-
-        launchCardWrite {
-            val account = sessionUseCase.getCurrentSession() ?: return@launchCardWrite
+    fun assignLabelToCard(stackId: Int, cardId: Int, labelId: Int) =
+        write("Couldn't add the label") { account, boardId ->
             manageCardsUseCase.assignLabel(account, boardId, stackId, cardId, labelId)
-                .onFailure { error ->
-                    logger.e(error) { "Failed to assign label" }
-                    _error.value = labelErrorMessage(error, "Couldn't add the label")
-                }
         }
-    }
 
-    fun removeLabelFromCard(stackId: Int, cardId: Int, labelId: Int) {
-        val boardId = _boardId.value ?: return
-
-        launchCardWrite {
-            val account = sessionUseCase.getCurrentSession() ?: return@launchCardWrite
+    fun removeLabelFromCard(stackId: Int, cardId: Int, labelId: Int) =
+        write("Couldn't remove the label") { account, boardId ->
             manageCardsUseCase.removeLabel(account, boardId, stackId, cardId, labelId)
-                .onFailure { error ->
-                    logger.e(error) { "Failed to remove label" }
-                    _error.value = labelErrorMessage(error, "Couldn't remove the label")
-                }
         }
-    }
+
+    /** Runs in this scope: leaving the card must not cancel halfway something the user has already sent. */
+    private suspend fun <T> finishing(block: suspend () -> Result<T>): Result<T> =
+        viewModelScope.async { block() }.await()
 
     suspend fun getCardActivity(cardId: Int): Result<List<Activity>> {
         return manageBoardUseCase.getCardActivity(cardId)
@@ -1555,13 +1028,13 @@ class BoardContentViewModel(
     suspend fun createComment(cardId: Int, message: String, parentId: Int? = null): Result<Comment> {
         val account = sessionUseCase.getCurrentSession()
             ?: return Result.failure(IllegalStateException("No active session"))
-        return manageCommentsUseCase.createComment(account, cardId, message, parentId)
+        return finishing { manageCommentsUseCase.createComment(account, cardId, message, parentId) }
     }
 
     suspend fun deleteComment(cardId: Int, commentId: Int): Result<Unit> {
         val account = sessionUseCase.getCurrentSession()
             ?: return Result.failure(IllegalStateException("No active session"))
-        return manageCommentsUseCase.deleteComment(account, cardId, commentId)
+        return finishing { manageCommentsUseCase.deleteComment(account, cardId, commentId) }
     }
 
     // Attachments operations
@@ -1587,14 +1060,16 @@ class BoardContentViewModel(
             ?: return Result.failure(IllegalStateException("No board loaded"))
         val account = sessionUseCase.getCurrentSession()
             ?: return Result.failure(IllegalStateException("No active session"))
-        return manageAttachmentsUseCase.uploadAttachment(
-            account = account,
-            boardId = boardId,
-            stackId = stackId,
-            cardId = cardId,
-            fileName = fileName,
-            fileData = fileData
-        )
+        return finishing {
+            manageAttachmentsUseCase.uploadAttachment(
+                account = account,
+                boardId = boardId,
+                stackId = stackId,
+                cardId = cardId,
+                fileName = fileName,
+                fileData = fileData
+            )
+        }
     }
 
     suspend fun deleteAttachment(
@@ -1607,10 +1082,14 @@ class BoardContentViewModel(
             ?: return Result.failure(IllegalStateException("No board loaded"))
         val account = sessionUseCase.getCurrentSession()
             ?: return Result.failure(IllegalStateException("No active session"))
-        return manageAttachmentsUseCase.deleteAttachment(account, boardId, stackId, cardId, attachmentId, type)
+        return finishing {
+            manageAttachmentsUseCase.deleteAttachment(account, boardId, stackId, cardId, attachmentId, type)
+        }
     }
 
     companion object {
+        private const val TITLE_SAVE_DELAY_MS = 400L
+
         /** Archived cards only come from the server. */
         const val ARCHIVED_NOT_LOADED = "Couldn't load the archived cards — they're only on the server. Check your connection."
         /**

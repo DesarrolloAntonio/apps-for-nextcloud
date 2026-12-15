@@ -1,5 +1,8 @@
 package com.desarrollodroide.nextcloudapps.feature.deck.viewmodel
 
+import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.CancellationException
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.desarrollodroide.nextcloudapps.domain.repository.deck.DeckPreferencesRepository
@@ -211,12 +214,7 @@ class BoardsListViewModel(
 
             try {
                 if (isRefresh) _isRefreshing.value = true else _isLoading.value = true
-                val syncResult = manageBoardUseCase.syncBoards(account)
-                syncResult.onFailure { error ->
-                    _error.value = error.message ?: "Error syncing boards"
-                }
-            } catch (e: Exception) {
-                _error.value = e.message ?: "Unknown error"
+                manageBoardUseCase.syncBoards(account).onFailure { showError(it, "Couldn't sync the boards") }
             } finally {
                 if (isRefresh) _isRefreshing.value = false else _isLoading.value = false
             }
@@ -225,8 +223,44 @@ class BoardsListViewModel(
         }
     }
 
-    private var selectBoardJob: Job? = null
+    /**
+     * Runs an action with the current account and reports its failure in [errors]: the server's text or, without
+     * one, [failure]. The lists observe Room, so nothing has to be reloaded.
+     */
+    private fun action(
+        failure: String,
+        errors: MutableStateFlow<String?> = _error,
+        showsLoading: Boolean = false,
+        block: suspend (NextcloudAccount) -> Result<*>
+    ) {
+        viewModelScope.launch {
+            errors.value = null
+            val account = authRepository.getCurrentSession()
+            if (account == null) {
+                errors.value = "No active account found"
+                return@launch
+            }
+            if (showsLoading) _isLoading.value = true
+            try {
+                block(account).onFailure { showError(it, failure, errors) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                showError(e, failure, errors)
+            } finally {
+                if (showsLoading) _isLoading.value = false
+            }
+        }
+    }
 
+    private fun showError(error: Throwable, failure: String, errors: MutableStateFlow<String?> = _error) {
+        // The repositories return the cancellation as one more failure.
+        if (error is CancellationException) return
+        logger.w(error) { failure }
+        errors.value = error.message?.takeIf { it.isNotBlank() } ?: failure
+    }
+
+    private var selectBoardJob: Job? = null
     /**
      * Select a board (used by BoardDetailsScreen)
      * Room first, then fetch from server, save to Room, and read from Room again.
@@ -250,10 +284,8 @@ class BoardsListViewModel(
             _isLoading.value = true
             _error.value = null
 
-            manageBoardUseCase.refreshBoard(account, boardId)
-                .onFailure { error ->
-                    _error.value = error.message ?: "Error loading board"
-                }
+            manageBoardUseCase.refreshBoard(account, boardId).onFailure { showError(it, "Couldn't load the board") }
+            ensureActive()
 
             val board = manageBoardUseCase.getBoard(account, boardId)
             _selectedBoard.value = board
@@ -269,158 +301,44 @@ class BoardsListViewModel(
         _searchQuery.value = query
     }
 
-    /**
-     * Create a new board - uses CreateBoardUseCase with validations
-     */
-    fun createNewBoard(title: String, color: String) {
-        viewModelScope.launch {
-            _isLoading.value = true
-            _error.value = null
+    fun createNewBoard(title: String, color: String) =
+        action("Couldn't create the board", showsLoading = true) { account -> createBoardUseCase(account, title, color) }
 
-            try {
-                val account = authRepository.getCurrentSession()
-                if (account != null) {
-                    createBoardUseCase(account, title, color)
-                        .onFailure { error ->
-                            _error.value = error.message ?: "Error creating board"
-                        }
-                } else {
-                    _error.value = "No active account found"
-                }
-            } catch (e: Exception) {
-                _error.value = e.message ?: "Unknown error"
-            } finally {
-                _isLoading.value = false
-            }
-        }
+    fun updateBoardTitle(boardId: Int, newTitle: String) = actionOn(boardId, "Couldn't rename the board") { account, board ->
+        manageBoardUseCase.updateBoardTitle(account, boardId, board, newTitle)
     }
 
-    /**
-     * Update a board's title - simplified, no manual state management needed
-     * The reactive flow will automatically update the UI when the repository emits changes
-     */
-    fun updateBoardTitle(boardId: Int, newTitle: String) {
-        viewModelScope.launch {
-            try {
-                val account = authRepository.getCurrentSession()
-                if (account != null) {
-                    val board = _boards.value.find { it.id == boardId }
-                    if (board != null) {
-                        manageBoardUseCase.updateBoardTitle(account, boardId, board, newTitle)
-                            .onSuccess {
-                                // Success - reactive flow automatically updates UI
-                                _error.value = null
-                            }
-                            .onFailure { error ->
-                                _error.value = error.message ?: "Error updating board title"
-                            }
-                    }
-                }
-            } catch (e: Exception) {
-                _error.value = e.message ?: "Unknown error"
-            }
-        }
+    fun archiveBoard(boardId: Int) = actionOn(boardId, "Couldn't archive the board") { account, board ->
+        manageBoardUseCase.archiveBoard(account, boardId, board)
     }
 
-    /**
-     * Archive a board - simplified, reactive flow handles update
-     */
-    fun archiveBoard(boardId: Int) {
-        viewModelScope.launch {
-            try {
-                val account = authRepository.getCurrentSession()
-                if (account != null) {
-                    val board = _boards.value.find { it.id == boardId }
-                    if (board != null) {
-                        manageBoardUseCase.archiveBoard(account, boardId, board)
-                            .onFailure { error ->
-                                _error.value = error.message ?: "Error archiving board"
-                            }
-                    }
-                }
-            } catch (e: Exception) {
-                _error.value = e.message ?: "Unknown error"
-            }
-        }
+    fun unarchiveBoard(boardId: Int) = actionOn(boardId, "Couldn't unarchive the board") { account, board ->
+        manageBoardUseCase.unarchiveBoard(account, boardId, board)
     }
 
-    /**
-     * Unarchive a board - simplified, reactive flow handles update
-     */
-    fun unarchiveBoard(boardId: Int) {
-        viewModelScope.launch {
-            try {
-                val account = authRepository.getCurrentSession()
-                if (account != null) {
-                    val board = _boards.value.find { it.id == boardId }
-                    if (board != null) {
-                        manageBoardUseCase.unarchiveBoard(account, boardId, board)
-                            .onFailure { error ->
-                                _error.value = error.message ?: "Error unarchiving board"
-                            }
-                    }
-                }
-            } catch (e: Exception) {
-                _error.value = e.message ?: "Unknown error"
-            }
-        }
+    /** For the changes that need the board as it is now, because the server replaces it whole. */
+    private fun actionOn(boardId: Int, failure: String, block: suspend (NextcloudAccount, Board) -> Result<*>) {
+        val board = _boards.value.find { it.id == boardId } ?: return
+        action(failure) { account -> block(account, board) }
     }
 
-    /**
-     * Delete a board - simplified, reactive flow handles update
-     */
-    fun deleteBoard(boardId: Int) {
-        viewModelScope.launch {
-            try {
-                val account = authRepository.getCurrentSession()
-                if (account != null) {
-                    manageBoardUseCase.deleteBoard(account, boardId)
-                        .onFailure { error ->
-                            _error.value = error.message ?: "Error deleting board"
-                        }
-                }
-            } catch (e: Exception) {
-                _error.value = e.message ?: "Unknown error"
-            }
-        }
+    fun deleteBoard(boardId: Int) = action("Couldn't delete the board") { account ->
+        manageBoardUseCase.deleteBoard(account, boardId)
     }
 
-    /**
-     * Clone a board with options
-     */
-    fun cloneBoard(boardId: Int, options: CloneBoardOptions) {
-        viewModelScope.launch {
-            try {
-                val account = authRepository.getCurrentSession()
-                if (account != null) {
-                    _isLoading.value = true
-                    _error.value = null
-
-                    manageBoardUseCase.cloneBoard(
-                        account = account,
-                        boardId = boardId,
-                        withCards = options.cloneCards,
-                        withAssignments = options.cloneAssignments,
-                        withLabels = options.cloneLabels,
-                        withDueDate = options.cloneDueDates,
-                        moveCardsToLeftStack = options.moveAllCardsToFirstStack,
-                        restoreArchivedCards = options.includeArchivedCards
-                    )
-                        .onSuccess {
-                            loadBoards()
-                            _error.value = null
-                        }
-                        .onFailure { error ->
-                            _error.value = error.message ?: "Error cloning board"
-                        }
-                }
-            } catch (e: Exception) {
-                _error.value = e.message ?: "Unknown error"
-            } finally {
-                _isLoading.value = false
-            }
+    fun cloneBoard(boardId: Int, options: CloneBoardOptions) =
+        action("Couldn't clone the board", showsLoading = true) { account ->
+            manageBoardUseCase.cloneBoard(
+                account = account,
+                boardId = boardId,
+                withCards = options.cloneCards,
+                withAssignments = options.cloneAssignments,
+                withLabels = options.cloneLabels,
+                withDueDate = options.cloneDueDates,
+                moveCardsToLeftStack = options.moveAllCardsToFirstStack,
+                restoreArchivedCards = options.includeArchivedCards
+            ).onSuccess { loadBoards() }
         }
-    }
 
     /**
      * Toggle showing archived boards
@@ -429,272 +347,82 @@ class BoardsListViewModel(
         _showArchived.value = !_showArchived.value
     }
 
-    /**
-     * Refresh boards from server
-     */
-    fun refreshBoards() {
-        viewModelScope.launch {
-            _isLoading.value = true
-            _error.value = null
+    /** Reload from the server, without the ETag that would answer "nothing has changed". */
+    fun refreshBoards() = action("Couldn't refresh the boards", showsLoading = true) { account ->
+        manageBoardUseCase.clearBoardsCache()
+        manageBoardUseCase.syncBoards(account)
+    }
 
-            try {
-                val account = authRepository.getCurrentSession()
-                if (account != null) {
-                    manageBoardUseCase.clearBoardsCache()
-                    manageBoardUseCase.syncBoards(account)
-                        .onSuccess {
-                            _error.value = null
-                        }
-                        .onFailure { error ->
-                            _error.value = error.message ?: "Error refreshing boards"
-                        }
-                } else {
-                    _error.value = "No active account found"
-                }
-            } catch (e: Exception) {
-                _error.value = e.message ?: "Unknown error"
-            } finally {
-                _isLoading.value = false
+    fun syncAll() = action("Couldn't sync", showsLoading = true) { account ->
+        syncPendingOperationsUseCase.syncPendingOperations(account).onSuccess {
+            manageBoardUseCase.syncBoards(account)
+            // The drain carries on when an operation fails, so its result is a success even if none went up. What
+            // is still in the queue is the only thing that tells.
+            val leftover = syncPendingOperationsUseCase.getPendingSyncCount()
+            if (leftover > 0) {
+                _error.value = "${countOf(leftover, "change")} could not be synced. They are still queued."
             }
         }
     }
 
-    /**
-     * Sync all pending operations
-     */
-    fun syncAll() {
-        viewModelScope.launch {
-            try {
-                val account = authRepository.getCurrentSession()
-                if (account != null) {
-                    _isLoading.value = true
-                    _error.value = null
-
-                    syncPendingOperationsUseCase.syncPendingOperations(account)
-                        .onSuccess { syncedCount ->
-                            // The drain catches the exception of each sub-operation, logs it and
-                            // carries on, so syncPendingOperations returns Result.success even if
-                            // ALL of them failed. The `synced` counter stays at 0 and nobody
-                            // notices: the user closes the dialog believing everything was synced
-                            // (for example when the server answers 429 to every queued operation).
-                            //
-                            // So check the only thing that does not lie: how many operations are
-                            // still pending. Bookmarks uses the same criterion.
-                            val leftover = syncPendingOperationsUseCase.getPendingSyncCount()
-                            if (leftover > 0) {
-                                _error.value =
-                                    "${countOf(leftover, "change")} could not be synced. They are still queued."
-                            }
-                            // Reload boards after sync
-                            manageBoardUseCase.syncBoards(account)
-                        }
-                        .onFailure { error ->
-                            _error.value = "Sync failed: ${error.message}"
-                        }
-                } else {
-                    _error.value = "No active account found"
-                }
-            } catch (e: Exception) {
-                _error.value = "Error syncing: ${e.message}"
-            } finally {
-                _isLoading.value = false
-            }
-        }
+    /** Throws away a pending change without uploading it. */
+    fun discardPendingOperation(operation: PendingSyncOperation) = action("Couldn't discard the change") { account ->
+        syncPendingOperationsUseCase.discardPendingOperation(operation)
+            .onSuccess { manageBoardUseCase.syncBoards(account) }
     }
 
-    /**
-     * Discard a pending operation without syncing it
-     */
-    fun discardPendingOperation(operation: PendingSyncOperation) {
-        viewModelScope.launch {
-            try {
-                syncPendingOperationsUseCase.discardPendingOperation(operation)
-                    .onSuccess {
-                        logger.d { "Discarded pending operation: ${operation.type} for ${operation.entityId}" }
-                        // Refresh boards to update UI
-                        val account = authRepository.getCurrentSession()
-                        if (account != null) {
-                            manageBoardUseCase.syncBoards(account)
-                        }
-                    }
-                    .onFailure { error ->
-                        _error.value = "Failed to discard: ${error.message}"
-                    }
-            } catch (e: Exception) {
-                _error.value = "Error discarding operation: ${e.message}"
-            }
-        }
+    /** The lists of a board, for the move/copy dialog. */
+    suspend fun getStacksForBoard(boardId: Int): List<Stack> {
+        val account = authRepository.getCurrentSession() ?: return emptyList()
+        return manageStacksUseCase.getStacks(account, boardId)
+            .onFailure { showError(it, "Couldn't load the lists of that board") }
+            .getOrDefault(emptyList())
     }
 
-    // ==== MOVE/COPY CARD FUNCTIONALITY ====
-    // These methods support the MoveCopyCardDialog functionality
-
-    /**
-     * Get stacks for a specific board (for move/copy dialog)
-     */
-    suspend fun getStacksForBoard(boardId: Int): List<com.desarrollodroide.nextcloudapps.model.deck.Stack> {
-        return try {
-            val account = authRepository.getCurrentSession()
-            if (account != null) {
-                val result = manageStacksUseCase.getStacks(account, boardId)
-                if (result.isSuccess) {
-                    result.getOrNull() ?: emptyList()
-                } else {
-                    emptyList()
-                }
-            } else {
-                emptyList()
-            }
-        } catch (e: Exception) {
-            _error.value = "Error loading stacks: ${e.message}"
-            emptyList()
+    /** Actions of the details screen, which shows [actionError] in a dialog and reads the board again if they work. */
+    private fun detailAction(boardId: Int, failure: String, block: suspend (NextcloudAccount) -> Result<*>) =
+        action(failure, errors = _actionError, showsLoading = true) { account ->
+            block(account).onSuccess { selectBoard(boardId) }
         }
+
+    fun shareBoard(boardId: Int, userName: String) = detailAction(boardId, "Couldn't share the board") { account ->
+        manageBoardUseCase.shareBoard(account = account, boardId = boardId, userName = userName)
     }
 
-    fun shareBoard(boardId: Int, userName: String) {
-        viewModelScope.launch {
-            try {
-                val account = authRepository.getCurrentSession()
-                if (account != null) {
-                    _isLoading.value = true
-                    _error.value = null
-
-                    manageBoardUseCase.shareBoard(
-                        account = account,
-                        boardId = boardId,
-                        userName = userName
-                    )
-                        .onSuccess {
-                            selectBoard(boardId)
-                        }
-                        .onFailure { error ->
-                            _actionError.value = "Failed to share board: ${error.message}"
-                        }
-                }
-            } catch (e: Exception) {
-                _actionError.value = "Error sharing board: ${e.message}"
-            } finally {
-                _isLoading.value = false
-            }
+    fun removeUserFromBoard(boardId: Int, aclId: Int) =
+        detailAction(boardId, "Couldn't remove the user") { account ->
+            manageBoardUseCase.removeUserFromBoard(account = account, boardId = boardId, aclId = aclId)
         }
-    }
 
-    fun removeUserFromBoard(boardId: Int, aclId: Int) {
-        viewModelScope.launch {
-            try {
-                val account = authRepository.getCurrentSession()
-                if (account != null) {
-                    _isLoading.value = true
-                    _error.value = null
-
-                    manageBoardUseCase.removeUserFromBoard(
-                        account = account,
-                        boardId = boardId,
-                        aclId = aclId
-                    )
-                        .onSuccess {
-                            selectBoard(boardId)
-                        }
-                        .onFailure { error ->
-                            _actionError.value = "Failed to remove user: ${error.message}"
-                        }
-                }
-            } catch (e: Exception) {
-                _actionError.value = "Error removing user: ${e.message}"
-            } finally {
-                _isLoading.value = false
-            }
+    fun updateBoardPermissions(boardId: Int, aclId: Int, canEdit: Boolean, canShare: Boolean, canManage: Boolean) =
+        detailAction(boardId, "Couldn't update the permissions") { account ->
+            manageBoardUseCase.updateBoardPermissions(
+                account = account,
+                boardId = boardId,
+                aclId = aclId,
+                canEdit = canEdit,
+                canShare = canShare,
+                canManage = canManage
+            )
         }
-    }
 
-    fun updateBoardPermissions(
-        boardId: Int,
-        aclId: Int,
-        canEdit: Boolean,
-        canShare: Boolean,
-        canManage: Boolean
-    ) {
-        viewModelScope.launch {
-            try {
-                val account = authRepository.getCurrentSession()
-                if (account != null) {
-                    manageBoardUseCase.updateBoardPermissions(
-                        account = account,
-                        boardId = boardId,
-                        aclId = aclId,
-                        canEdit = canEdit,
-                        canShare = canShare,
-                        canManage = canManage
-                    )
-                        .onSuccess {
-                            selectBoard(boardId)
-                        }
-                        .onFailure { error ->
-                            _actionError.value = "Failed to update permissions: ${error.message}"
-                        }
-                }
-            } catch (e: Exception) {
-                _actionError.value = "Error updating permissions: ${e.message}"
-            }
+    fun transferBoardOwnership(boardId: Int, newOwnerUid: String) =
+        detailAction(boardId, "Couldn't transfer the ownership") { account ->
+            manageBoardUseCase.transferBoardOwnership(account = account, boardId = boardId, newOwnerUid = newOwnerUid)
         }
-    }
 
-    fun transferBoardOwnership(boardId: Int, newOwnerUid: String) {
-        viewModelScope.launch {
-            try {
-                val account = authRepository.getCurrentSession()
-                if (account != null) {
-                    _isLoading.value = true
-                    _error.value = null
-
-                    manageBoardUseCase.transferBoardOwnership(
-                        account = account,
-                        boardId = boardId,
-                        newOwnerUid = newOwnerUid
-                    )
-                        .onSuccess {
-                            selectBoard(boardId)
-                        }
-                        .onFailure { error ->
-                            // Transferring ownership is **irreversible** and its failure used to go
-                            // to `_error`, which this screen does not show: the sheet closed as if
-                            // it had worked and the board was still yours. The other action errors
-                            // of this screen go to `actionError`, which is shown.
-                            _actionError.value = "Failed to transfer ownership: ${error.message}"
-                        }
-                }
-            } catch (e: Exception) {
-                _actionError.value = "Error transferring ownership: ${e.message}"
-            } finally {
-                _isLoading.value = false
-            }
-        }
-    }
+    private var searchUsersJob: Job? = null
 
     fun searchUsers(query: String) {
-        viewModelScope.launch {
-            try {
-                val account = authRepository.getCurrentSession()
-                if (account != null) {
-                    _isSearchingUsers.value = true
-
-                    searchUsersUseCase(
-                        account = account,
-                        query = query,
-                        limit = 50
-                    )
-                        .onSuccess { users ->
-                            _searchedUsers.value = users
-                        }
-                        .onFailure { error ->
-                            _error.value = "Failed to search users: ${error.message}"
-                        }
-                }
-            } catch (e: Exception) {
-                _error.value = "Error searching users: ${e.message}"
-            } finally {
-                _isSearchingUsers.value = false
-            }
+        searchUsersJob?.cancel()
+        searchUsersJob = viewModelScope.launch {
+            val account = authRepository.getCurrentSession() ?: return@launch
+            _isSearchingUsers.value = true
+            val result = searchUsersUseCase(account = account, query = query, limit = 50)
+            ensureActive()
+            _isSearchingUsers.value = false
+            result.onSuccess { _searchedUsers.value = it }
+                .onFailure { showError(it, "Couldn't search for users", _actionError) }
         }
     }
 
@@ -718,77 +446,24 @@ class BoardsListViewModel(
         _selectedBoard.value = board
     }
 
-    // Label management
-    fun createLabel(boardId: Int, title: String, color: String) {
-        viewModelScope.launch {
-            try {
-                val account = authRepository.getCurrentSession()
-                if (account != null) {
-                    manageBoardUseCase.createLabel(
-                        account = account,
-                        boardId = boardId,
-                        title = title,
-                        color = color
-                    )
-                        .onSuccess {
-                            selectBoard(boardId)
-                        }
-                        .onFailure { error ->
-                            _error.value = "Failed to create label: ${error.message}"
-                        }
-                }
-            } catch (e: Exception) {
-                _error.value = "Error creating label: ${e.message}"
-            }
+    fun createLabel(boardId: Int, title: String, color: String) =
+        detailAction(boardId, "Couldn't create the label") { account ->
+            manageBoardUseCase.createLabel(account = account, boardId = boardId, title = title, color = color)
         }
-    }
 
-    fun updateLabel(boardId: Int, labelId: Int, title: String, color: String) {
-        viewModelScope.launch {
-            try {
-                val account = authRepository.getCurrentSession()
-                if (account != null) {
-                    manageBoardUseCase.updateLabel(
-                        account = account,
-                        boardId = boardId,
-                        labelId = labelId,
-                        title = title,
-                        color = color
-                    )
-                        .onSuccess {
-                            selectBoard(boardId)
-                        }
-                        .onFailure { error ->
-                            _error.value = "Failed to update label: ${error.message}"
-                        }
-                }
-            } catch (e: Exception) {
-                _error.value = "Error updating label: ${e.message}"
-            }
+    fun updateLabel(boardId: Int, labelId: Int, title: String, color: String) =
+        detailAction(boardId, "Couldn't update the label") { account ->
+            manageBoardUseCase.updateLabel(
+                account = account,
+                boardId = boardId,
+                labelId = labelId,
+                title = title,
+                color = color
+            )
         }
-    }
 
-    fun deleteLabel(boardId: Int, labelId: Int) {
-        viewModelScope.launch {
-            try {
-                val account = authRepository.getCurrentSession()
-                if (account != null) {
-                    manageBoardUseCase.deleteLabel(
-                        account = account,
-                        boardId = boardId,
-                        labelId = labelId
-                    )
-                        .onSuccess {
-                            selectBoard(boardId)
-                        }
-                        .onFailure { error ->
-                            _error.value = "Failed to delete label: ${error.message}"
-                        }
-                }
-            } catch (e: Exception) {
-                _error.value = "Error deleting label: ${e.message}"
-            }
-        }
+    fun deleteLabel(boardId: Int, labelId: Int) = detailAction(boardId, "Couldn't delete the label") { account ->
+        manageBoardUseCase.deleteLabel(account = account, boardId = boardId, labelId = labelId)
     }
 
     // Activity management

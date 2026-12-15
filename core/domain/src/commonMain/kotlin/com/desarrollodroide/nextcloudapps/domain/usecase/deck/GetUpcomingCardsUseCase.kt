@@ -8,9 +8,8 @@ import kotlinx.coroutines.flow.map
 class GetUpcomingCardsUseCase(
     private val cardRepository: CardRepository
 ) {
-    // `observeVisibleCards` instead of `observeAllCards`. A card deleted offline stays in the table
-    // until the server confirms, and it was listed here all the same: you deleted it, it stayed in
-    // "Upcoming", and tapping it opened something that no longer exists.
+    // `observeVisibleCards` and not `observeAllCards`: a card deleted offline stays in the table until the server
+    // confirms it.
     fun observeUpcomingCards(): Flow<List<Card>> {
         return cardRepository.observeVisibleCards()
             .map { cards ->
@@ -19,7 +18,5 @@ class GetUpcomingCardsUseCase(
             }
     }
 
-    suspend fun getBoardIdForStack(stackId: Int): Int {
-        return cardRepository.getBoardIdForStack(stackId)
-    }
+    suspend fun findBoardIdOfStack(stackId: Int): Int? = cardRepository.findBoardIdOfStack(stackId)
 }
