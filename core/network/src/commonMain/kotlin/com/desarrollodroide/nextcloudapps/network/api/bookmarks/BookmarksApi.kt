@@ -31,15 +31,7 @@ interface BookmarksApi {
     suspend fun getBookmark(id: Int): BookmarkResponseDTO
     
     suspend fun updateBookmark(id: Int, request: UpdateBookmarkRequestDTO): BookmarkResponseDTO
-    
-    suspend fun deleteBookmark(id: Int): BookmarkResponseDTO
-    
-    suspend fun getBookmarkImage(id: Int): ByteArray
-    
-    suspend fun getBookmarkFavicon(id: Int): ByteArray
-    
-    suspend fun exportBookmarks(): String
-    
+
     suspend fun clickBookmark(url: String): BookmarkResponseDTO
     
     // Folder operations
@@ -55,24 +47,7 @@ interface BookmarksApi {
     suspend fun updateFolder(id: Int, request: UpdateFolderRequestDTO): FolderResponseDTO
     
     suspend fun deleteFolder(id: Int): FolderResponseDTO
-    
-    suspend fun getFolderContents(
-        folderId: Int,
-        layers: Int = 0
-    ): FolderContentsResponseDTO
-    
-    suspend fun getFolderCount(folderId: Int): FolderCountResponseDTO
-    
-    suspend fun getFolderChildOrder(
-        folderId: Int,
-        layers: Int = 0
-    ): FolderChildOrderResponseDTO
-    
-    suspend fun setFolderChildOrder(
-        folderId: Int,
-        order: List<FolderChildOrderDTO>
-    ): FolderChildOrderResponseDTO
-    
+
     suspend fun addBookmarkToFolder(
         folderId: Int,
         bookmarkId: Int
@@ -152,9 +127,7 @@ interface BookmarksApi {
     suspend fun getFolderShares(folderId: Int): ShareResponseDTO
     
     suspend fun createShare(folderId: Int, request: CreateShareRequestDTO): ShareResponseDTO
-    
-    suspend fun getShare(shareId: Int): ShareResponseDTO
-    
+
     suspend fun updateShare(shareId: Int, request: UpdateShareRequestDTO): ShareResponseDTO
     
     suspend fun deleteShare(shareId: Int): ShareResponseDTO

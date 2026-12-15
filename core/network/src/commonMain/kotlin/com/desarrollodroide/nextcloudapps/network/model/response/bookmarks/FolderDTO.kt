@@ -21,16 +21,6 @@ data class FolderDTO(
 )
 
 @Serializable
-data class FolderWithContentsDTO(
-    val type: String,
-    val id: String,
-    val title: String? = null,
-    val url: String? = null,
-    val userId: String? = null,
-    val children: List<FolderWithContentsDTO>? = null
-)
-
-@Serializable
 data class CreateFolderRequestDTO(
     val title: String,
     @SerialName("parent_folder")
@@ -49,36 +39,6 @@ data class FolderResponseDTO(
     val status: String,
     val item: FolderDTO? = null,
     val data: List<FolderDTO>? = null
-)
-
-@Serializable
-data class FolderContentsResponseDTO(
-    val status: String,
-    val data: List<FolderWithContentsDTO>
-)
-
-@Serializable
-data class FolderCountResponseDTO(
-    val status: String,
-    val item: Int
-)
-
-@Serializable
-data class FolderChildOrderDTO(
-    val type: String,
-    val id: String,
-    val children: List<FolderChildOrderDTO>? = null
-)
-
-@Serializable
-data class FolderChildOrderRequestDTO(
-    val data: List<FolderChildOrderDTO>
-)
-
-@Serializable
-data class FolderChildOrderResponseDTO(
-    val status: String,
-    val data: List<FolderChildOrderDTO>? = null
 )
 
 @Serializable

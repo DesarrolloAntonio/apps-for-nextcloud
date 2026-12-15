@@ -9,7 +9,7 @@ import com.desarrollodroide.nextcloudapps.data.repository.deck.deckStack
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.deck.SyncStatus
 import com.desarrollodroide.nextcloudapps.model.HttpException
-import com.desarrollodroide.nextcloudapps.network.mapper.toDomain
+import com.desarrollodroide.nextcloudapps.network.api.deck.StacksResponse
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.CardDTO
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.OwnerDTO
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.StackDTO
@@ -17,6 +17,7 @@ import com.russhwolf.settings.MapSettings
 import kotlinx.coroutines.test.runTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import kotlin.test.assertNull
@@ -113,9 +114,9 @@ class StackRepositoryImplTest {
         val fromServer = listOf(
             stackDto(10, 1, emptyList()),
             stackDto(11, 1, listOf(cardDto(100, stackId = 11, title = "Comprar pan")))
-        ).map { it.toDomain() }
+        )
 
-        repository.mergeAndSaveStacksInTransaction(fromServer, boardId = 1)
+        repository.saveStacksInTransaction(fromServer, boardId = 1)
 
         assertNotNull(db.store.cards[100], "the card has only moved, it was not deleted")
         assertNotNull(
@@ -131,9 +132,9 @@ class StackRepositoryImplTest {
         db.store.cards[100] = deckCard(100, stackId = 10, title = "No longer exists")
         db.store.comments[1000] = deckComment(1000, cardId = 100)
 
-        val fromServer = listOf(stackDto(10, 1, emptyList())).map { it.toDomain() }
+        val fromServer = listOf(stackDto(10, 1, emptyList()))
 
-        repository.mergeAndSaveStacksInTransaction(fromServer, boardId = 1)
+        repository.saveStacksInTransaction(fromServer, boardId = 1)
 
         assertNull(db.store.cards[100], "the server no longer has it in any stack")
         assertNull(db.store.comments[1000])
@@ -150,11 +151,58 @@ class StackRepositoryImplTest {
             syncStatus = SyncStatus.PENDING_CREATE
         )
 
-        val fromServer = listOf(stackDto(10, 1, emptyList())).map { it.toDomain() }
+        val fromServer = listOf(stackDto(10, 1, emptyList()))
 
-        repository.mergeAndSaveStacksInTransaction(fromServer, boardId = 1)
+        repository.saveStacksInTransaction(fromServer, boardId = 1)
 
         assertNotNull(db.store.cards[-2], "it has not reached the server yet: it cannot be in its response")
+    }
+
+    @Test
+    fun `a list renamed offline is not overwritten by the server copy`() = runTest {
+        db.store.boards[1] = deckBoard(1)
+        db.store.stacks[10] = deckStack(10, boardId = 1, title = "Renamed on the train")
+            .copy(syncStatus = SyncStatus.PENDING_UPDATE)
+
+        repository.saveStacksInTransaction(listOf(stackDto(10, 1, emptyList())), boardId = 1)
+
+        val stack = assertNotNull(db.store.stacks[10])
+        assertEquals("Renamed on the train", stack.title)
+        assertEquals(SyncStatus.PENDING_UPDATE, stack.syncStatus, "still queued: it has not been uploaded")
+    }
+
+    @Test
+    fun `a list deleted offline does not come back with the server copy`() = runTest {
+        db.store.boards[1] = deckBoard(1)
+        db.store.stacks[10] = deckStack(10, boardId = 1)
+            .copy(syncStatus = SyncStatus.PENDING_DELETE, deletedAt = 5)
+
+        repository.saveStacksInTransaction(listOf(stackDto(10, 1, emptyList())), boardId = 1)
+
+        assertEquals(SyncStatus.PENDING_DELETE, db.store.stacks[10]?.syncStatus)
+        assertTrue(db.stackDao().getStacksByBoardId(1).isEmpty(), "it must stay off the screen")
+    }
+
+    @Test
+    fun `a list with nothing pending does take the server copy`() = runTest {
+        db.store.boards[1] = deckBoard(1)
+        db.store.stacks[10] = deckStack(10, boardId = 1, title = "Old name")
+
+        repository.saveStacksInTransaction(listOf(stackDto(10, 1, emptyList())), boardId = 1)
+
+        assertEquals("Stack 10", db.store.stacks[10]?.title)
+    }
+
+    @Test
+    fun `the ETag is not kept if saving the stacks fails`() = runTest {
+        // The fake database has no real transaction, so the write fails here on its own.
+        val settings = MapSettings()
+        api.getStacksResult = StacksResponse(listOf(stackDto(10, 1, emptyList())), etag = "fresh")
+
+        StackRepositoryImpl(deckApi = api, database = db, settings = settings)
+            .getStacks(stackTestAccount, boardId = 1)
+
+        assertTrue(settings.keys.none { "etag" in it }, "with it, the next load is a 304 and stays stale")
     }
 
     // ── A 403 is not being offline ────────────────────────────
@@ -214,6 +262,19 @@ class StackRepositoryImplTest {
         val onScreen = db.stackDao().getStacksByBoardId(1).map { it.title }
         assertTrue(b.order > a.order, "B was created later: it goes behind (A=${a.order}, B=${b.order})")
         assertTrue(onScreen == listOf("A", "B"), "the screen order is the creation order: $onScreen")
+    }
+
+    @Test
+    fun `creating a list online leaves alone one with the same name created offline`() = runTest {
+        db.store.boards[1] = deckBoard(1)
+        db.store.stacks[-3] = deckStack(-3, boardId = 1, title = "Ideas").copy(syncStatus = SyncStatus.PENDING_CREATE)
+        db.store.cards[-4] = deckCard(-4, stackId = -3, title = "Written offline")
+        api.createStackResult = stackDto(30, 1, emptyList()).copy(title = "Ideas")
+
+        repository.createStack(stackTestAccount, boardId = 1, title = "Ideas", order = 0).getOrThrow()
+
+        assertNotNull(db.store.stacks[-3], "it is another list, and it has not been uploaded")
+        assertNotNull(db.store.cards[-4], "its cards would go with it by CASCADE")
     }
 
     @Test

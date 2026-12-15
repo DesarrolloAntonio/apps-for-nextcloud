@@ -22,12 +22,8 @@ fun BookmarkEntity.toDomain(): Bookmark = Bookmark(
     available = available,
     archivedFile = archivedFile,
     userId = userId,
-    // Tags are stored separated by `|`, which is a valid character inside a tag. A tag named `a|b`
-    // was read as two, `a` and `b`; and when saved again, the user ended up with two tags where
-    // there was one. It is escaped when writing (see `toEntity`) and unescaped here. Old unescaped
-    // data is still read the same way.
-    tags = if (tags.isBlank()) emptyList() else tags.split("|").map { it.replace("\\p", "|") },
-    folders = if (folders.isBlank()) emptyList() else folders.split("|").mapNotNull { it.toIntOrNull() },
+    tags = tagList,
+    folders = folderIds,
     htmlContent = htmlContent,
     textContent = textContent
 )
@@ -55,9 +51,8 @@ fun Bookmark.toEntity(accountId: String): BookmarkEntity = BookmarkEntity(
     available = available,
     archivedFile = archivedFile,
     userId = userId,
-    // See `toDomain`. A `|` inside the tag is escaped so it does not split in two.
-    tags = tags.joinToString("|") { it.replace("|", "\\p") },
-    folders = folders.joinToString("|"),
+    tags = encodeTags(tags),
+    folders = encodeFolderIds(folders),
     htmlContent = htmlContent,
     textContent = textContent,
     accountId = accountId,
@@ -88,7 +83,6 @@ fun String.toBookmarkTagEntity(accountId: String): BookmarkTagEntity = BookmarkT
  * Root folders have parentFolder = -1.
  */
 fun List<BookmarkFolderEntity>.buildHierarchy(): List<Folder> {
-    val entityMap = associateBy { it.id }
     val domainMap = mutableMapOf<Int, Folder>()
 
     // First pass: create all folders without children
@@ -105,13 +99,9 @@ fun List<BookmarkFolderEntity>.buildHierarchy(): List<Folder> {
         }
     }
 
-    // The recursion had no brake.
-    //
-    // If two folders point at each other as parent —a cycle—, this went down forever until the stack
-    // blew and **killed the app**, with no way out: the cycle is in the database, so it happens again
-    // on every launch. No malicious server is needed: receiving a half-applied folder move, or two
-    // clients moving folders at the same time, is enough. `visiting` breaks the cycle and leaves the
-    // branch out, instead of taking the app down.
+    // Two folders can point at each other as parent: a half-applied move, or two clients moving folders
+    // at the same time, is enough. `visiting` leaves that branch out; without it the recursion would blow
+    // the stack, and again on every launch because the cycle is in the database.
     val visiting = mutableSetOf<Int>()
     fun buildChildren(parentId: Int): List<Folder> {
         if (!visiting.add(parentId)) return emptyList()

@@ -85,33 +85,8 @@ data class AclRule(
 )
 
 @Serializable
-data class CreateBoardRequest(
-    val title: String,
-    val color: String
-)
-
-@Serializable
 data class UpdateBoardRequest(
     val title: String? = null,
     val color: String? = null,
     val archived: Boolean? = null
-)
-
-@Serializable
-data class CloneBoardRequest(
-    val withCards: Boolean = false,
-    val withAssignments: Boolean = false,
-    val withLabels: Boolean = false,
-    val withDueDate: Boolean = false,
-    val moveCardsToLeftStack: Boolean = false,
-    val restoreArchivedCards: Boolean = false
-)
-
-@Serializable
-data class AddAclRequest(
-    val type: Int, // 0: User, 1: Group, 7: Circle
-    val participant: String,
-    val permissionEdit: Boolean = false,
-    val permissionShare: Boolean = false,
-    val permissionManage: Boolean = false
 )

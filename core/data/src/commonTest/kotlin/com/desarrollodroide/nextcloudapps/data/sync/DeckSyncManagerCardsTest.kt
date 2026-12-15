@@ -590,7 +590,7 @@ class FakeCardDeckApi : DeckApi {
     override suspend fun updateBoard(boardId: Int, title: String?, color: String?, archived: Boolean?): BoardDTO = throw NotImplementedError()
     override suspend fun deleteBoard(boardId: Int) = throw NotImplementedError()
     override suspend fun getBoard(boardId: Int, ifNoneMatch: String?): BoardDTO = throw NotImplementedError()
-    override suspend fun undoDeleteBoard(boardId: Int): BoardDTO = throw NotImplementedError()
+
     override suspend fun addAcl(boardId: Int, type: Int, participant: String, permissionEdit: Boolean, permissionShare: Boolean, permissionManage: Boolean): AclRuleDTO = throw NotImplementedError()
     override suspend fun updateAcl(boardId: Int, aclId: Int, permissionEdit: Boolean?, permissionShare: Boolean?, permissionManage: Boolean?): AclRuleDTO = throw NotImplementedError()
     override suspend fun deleteAcl(boardId: Int, aclId: Int) = throw NotImplementedError()
@@ -607,7 +607,7 @@ class FakeCardDeckApi : DeckApi {
         return StacksResponse(stacks = stacks, etag = null)
     }
     override suspend fun getArchivedStacks(boardId: Int): List<StackDTO> = throw NotImplementedError()
-    override suspend fun getStack(boardId: Int, stackId: Int, ifNoneMatch: String?): StackDTO = throw NotImplementedError()
+
     override suspend fun createStack(boardId: Int, title: String, order: Int?): StackDTO = throw NotImplementedError()
     override suspend fun updateStack(boardId: Int, stackId: Int, title: String?, order: Int?): StackDTO = throw NotImplementedError()
     override suspend fun deleteStack(boardId: Int, stackId: Int) = throw NotImplementedError()
@@ -623,7 +623,7 @@ class FakeCardDeckApi : DeckApi {
     override suspend fun unassignUser(boardId: Int, stackId: Int, cardId: Int, userId: String) = throw NotImplementedError()
     override suspend fun assignLabel(boardId: Int, stackId: Int, cardId: Int, labelId: Int) = throw NotImplementedError()
     override suspend fun removeLabel(boardId: Int, stackId: Int, cardId: Int, labelId: Int) = throw NotImplementedError()
-    override suspend fun getLabel(boardId: Int, labelId: Int): LabelDTO = throw NotImplementedError()
+
     override suspend fun createLabel(boardId: Int, title: String, color: String): LabelDTO = throw NotImplementedError()
     override suspend fun updateLabel(boardId: Int, labelId: Int, title: String?, color: String?): LabelDTO = throw NotImplementedError()
     override suspend fun deleteLabel(boardId: Int, labelId: Int) = throw NotImplementedError()
@@ -663,9 +663,9 @@ class FakeCardsCommentsApi : DeckCommentsApi {
 
 // Fake Comment Repository for Cards test
 class FakeCardsCommentRepository : CommentRepository {
-    override fun observeComments(cardId: Int): Flow<List<Comment>> = flowOf(emptyList())
+
     override suspend fun getComments(account: NextcloudAccount, cardId: Int, limit: Int, offset: Int): Result<List<Comment>> = Result.success(emptyList())
-    override suspend fun refreshComments(account: NextcloudAccount, cardId: Int): Result<List<Comment>> = Result.success(emptyList())
+
     override suspend fun createComment(account: NextcloudAccount, cardId: Int, message: String, parentId: Int?): Result<Comment> = Result.failure(NotImplementedError())
     override suspend fun updateComment(account: NextcloudAccount, cardId: Int, commentId: Int, message: String): Result<Comment> = Result.failure(NotImplementedError())
     override suspend fun deleteComment(account: NextcloudAccount, cardId: Int, commentId: Int): Result<Unit> = Result.failure(NotImplementedError())

@@ -527,9 +527,9 @@ class NewsViewModel(
         _uiState.update { it.copy(selectedItem = item) }
         viewModelScope.launch {
             val account = sessionUseCase.getCurrentSession() ?: return@launch
-            val completo = getNewsItemsUseCase.getFullItem(account, item.id) ?: return@launch
+            val fullItem = getNewsItemsUseCase.getFullItem(account, item.id) ?: return@launch
             _uiState.update { estado ->
-                if (estado.selectedItem?.id == item.id) estado.copy(selectedItem = completo) else estado
+                if (estado.selectedItem?.id == item.id) estado.copy(selectedItem = fullItem) else estado
             }
         }
         // Mark as read on open unless the user disabled it in News settings.
@@ -640,9 +640,9 @@ class NewsViewModel(
      * the same text again, so the screen showed "Failed to create feed: Failed to create feed: 404
      * Not Found".
      */
-    private fun notice(queFallo: String, error: Throwable): String {
-        val detalle = error.message?.takeIf { it.isNotBlank() } ?: return queFallo
-        return if (detalle.startsWith(queFallo, ignoreCase = true)) detalle else "$queFallo: $detalle"
+    private fun notice(whatFailed: String, error: Throwable): String {
+        val detail = error.message?.takeIf { it.isNotBlank() } ?: return whatFailed
+        return if (detail.startsWith(whatFailed, ignoreCase = true)) detail else "$whatFailed: $detail"
     }
 
     private fun setArticlesPaneVisible(visible: Boolean) {
@@ -1147,6 +1147,8 @@ class NewsViewModel(
                 newsSyncManager.performFullSync(account.id).fold(
                     onSuccess = {
                         logger.d { "Refresh on open: sync complete" }
+                        // Completes a first sync that was cut off: the pull above skips it.
+                        syncNewsUseCase.fetchOlderItems(account)
                     },
                     onFailure = { exception ->
                         logger.w(exception) { "Refresh on open: sync failed" }

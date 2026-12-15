@@ -10,9 +10,8 @@ import kotlinx.coroutines.flow.update
  * shows at once) and then does the POST. During those couple of seconds the row is
  * indistinguishable from one that was left without uploading, and if the queue drain runs just then
  * —`PendingSyncWorker` on Android, which WorkManager launches as soon as the network changes; the
- * upload on returning to the foreground— it POSTs it again. The server ends up with two: in Notes
- * "Title" and "Title (2)" (seen when sharing from the Notes sheet with the worker running; the
- * repository's note and the drain's note came out three seconds apart).
+ * upload on returning to the foreground— it POSTs it again. The server would end up with
+ * two: in Notes, "Title" and "Title (2)".
  *
  * The repository marks the row for the duration of its POST ([track]) and the drains skip it
  * ([isInFlight]). If the POST fails, the mark is removed and the row is left for the drain as

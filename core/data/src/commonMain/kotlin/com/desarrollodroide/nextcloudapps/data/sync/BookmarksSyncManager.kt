@@ -4,11 +4,12 @@ import co.touchlab.kermit.Logger
 import com.desarrollodroide.nextcloudapps.data.database.dao.BookmarkDao
 import com.desarrollodroide.nextcloudapps.data.database.dao.BookmarkFolderDao
 import com.desarrollodroide.nextcloudapps.data.database.dao.BookmarkTagDao
-import com.desarrollodroide.nextcloudapps.data.database.entities.BookmarkEntity
+import com.desarrollodroide.nextcloudapps.data.database.mappers.encodeFolderIds
+import com.desarrollodroide.nextcloudapps.data.database.mappers.folderIds
+import com.desarrollodroide.nextcloudapps.data.database.mappers.tagList
 import com.desarrollodroide.nextcloudapps.data.database.mappers.toEntity
 import com.desarrollodroide.nextcloudapps.domain.sync.BookmarksSyncManagerContract
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
-import com.desarrollodroide.nextcloudapps.model.bookmarks.Bookmark
 import com.desarrollodroide.nextcloudapps.model.bookmarks.BookmarksSyncStatus
 import com.desarrollodroide.nextcloudapps.model.bookmarks.CreateBookmarkRequest
 import com.desarrollodroide.nextcloudapps.model.bookmarks.CreateFolderRequest
@@ -30,16 +31,14 @@ import kotlinx.coroutines.sync.Mutex
  * - **Push** is *blind* last-write-wins — bookmarks/folders carry no If-Match etag, so
  *   there is no deferred 412/CONFLICT like Notes. Order is **folders → bookmarks** (a bookmark can
  *   live inside a folder created offline), mirroring Deck's board→stack→card dependency order.
- *   - CREATE dedups bookmarks by url (no server idempotency key) so a create that reached the
- *     server before a crash is ADOPTED, not duplicated.
+ *   - CREATE is always POSTed: the server does not duplicate by URL, so repeating one whose response
+ *     was lost is safe.
  *   - When a folder's temporary id is reconciled to the real one, the **logical FKs** that pointed
  *     at it are rewritten: the `folders` CSV of bookmarks and the `parentFolder` of subfolders.
  *   - A bookmark CREATE whose `folders` CSV still references an unsynced temp folder id is
  *     deferred to a later round.
  *   - DELETE of a bookmark detaches it from every parent folder (server-side trash), reading the
  *     folder ids from the LOCAL `folders` CSV (no online GET).
- * - **Pull**: refresh from the server, never overwriting rows with unsynced local changes
- *   (anti-clobber).
  *
  * Owns no coroutine scope; the caller (ViewModel/UseCase) decides when to sync. `tryLock`
  * deduplicates concurrent runs — critical for CREATE, where a double push = a duplicate.
@@ -56,17 +55,10 @@ class BookmarksSyncManager(
     private val bookmarkTagDao: BookmarkTagDao
 ) : BookmarksSyncManagerContract {
     private val logger = Logger.withTag("BookmarksSyncManager")
-    private val syncMutex = Mutex()
     private val pushMutex = Mutex()
 
     private fun accountId(account: NextcloudAccount): String =
         "${account.username}@${account.serverUrl}"
-
-    private fun BookmarkEntity.tagList(): List<String> =
-        if (tags.isBlank()) emptyList() else tags.split("|")
-
-    private fun BookmarkEntity.folderList(): List<Int> =
-        if (folders.isBlank()) emptyList() else folders.split("|").mapNotNull { it.toIntOrNull() }
 
     /** A temp id is a not-yet-synced offline create; -1 is the root sentinel, not a temp id. */
     private fun Int.isUnsyncedTempId(): Boolean = this < 0 && this != -1
@@ -110,8 +102,7 @@ class BookmarksSyncManager(
         if (pending.isEmpty()) return 0
         var synced = 0
 
-        // The one the repository is creating right now is not ours (see InFlightCreates): creating
-        // a folder online duplicated it on the server, 2 out of 2 times.
+        // The one the repository is creating right now is not ours (see InFlightCreates).
         pending.filter {
             it.syncStatus == BookmarksSyncStatus.PENDING_CREATE &&
                 !InFlightCreates.isInFlight(InFlightCreates.BOOKMARK_FOLDERS, it.id)
@@ -129,11 +120,9 @@ class BookmarksSyncManager(
                     synced++
                 }
             } catch (e: Exception) {
-                // A server rejection here is DETERMINISTIC: the real case that exposed it is creating a
-                // subfolder inside a folder SHARED by another user — the API answers 400 "Could not find parent
-                // folder" because it looks for the parent in the caller's tree. Retrying on every launch will
-                // never fix it, so the least that can be done is to stop it being invisible: the user has a
-                // folder that only exists on their phone and nobody had told them.
+                // A server rejection here is DETERMINISTIC: creating a subfolder inside a folder SHARED by
+                // another user answers 400 "Could not find parent folder", and retrying will never fix it. So
+                // the user is told that the folder only exists on this device.
                 logger.e(e) { "Failed to push created folder ${folder.id}" }
                 _lastPushErrors += "Couldn't create the folder \"${folder.title}\" on the server: ${e.message}"
             }
@@ -179,10 +168,10 @@ class BookmarksSyncManager(
      */
     private suspend fun rewriteFolderReferences(id: String, tempId: Int, realId: Int) {
         bookmarkDao.getAllBookmarks(id).forEach { bm ->
-            val folders = bm.folderList()
+            val folders = bm.folderIds
             if (tempId in folders) {
-                val rewritten = folders.map { if (it == tempId) realId else it }.joinToString("|")
-                bookmarkDao.upsertBookmark(bm.copy(folders = rewritten))
+                val rewritten = folders.map { if (it == tempId) realId else it }
+                bookmarkDao.upsertBookmark(bm.copy(folders = encodeFolderIds(rewritten)))
             }
         }
         bookmarkFolderDao.getFolders(id).forEach { sub ->
@@ -200,13 +189,8 @@ class BookmarksSyncManager(
         var synced = 0
 
         // CREATE: temp-id rows. They are always POSTed: the Bookmarks server does not duplicate by URL —a
-        // POST with a URL it already has UPDATES that bookmark (title and description from the POST,
-        // folders added; measured)—, so retrying a POST whose response was lost is idempotent.
-        //
-        // Before, the server bookmark with the same URL was "adopted" instead of POSTing. If that URL had
-        // been added by someone else from the web while there was no network, what was created here
-        // —title, description, tags, folder— was never uploaded and the next refresh deleted it from the
-        // phone (measured).
+        // POST with a URL it already has UPDATES that bookmark (title and description from the POST, folders
+        // added)—, so retrying a POST whose response was lost is safe.
         val creates = pending.filter {
             // The one the repository is uploading right now is not ours (see InFlightCreates).
             it.syncStatus == BookmarksSyncStatus.PENDING_CREATE &&
@@ -215,20 +199,20 @@ class BookmarksSyncManager(
         if (creates.isNotEmpty()) {
             creates.forEach { bm ->
                 // Defer if this bookmark still lives in an offline folder not yet on the server.
-                if (bm.folderList().any { it.isUnsyncedTempId() }) return@forEach
+                if (bm.folderIds.any { it.isUnsyncedTempId() }) return@forEach
                 try {
                     val real = bookmarksApi.createBookmark(
                         CreateBookmarkRequest(
                             url = bm.url,
                             title = bm.title,
                             description = bm.description,
-                            tags = bm.tagList(),
-                            folders = bm.folderList().ifEmpty { listOf(-1) }
+                            tags = bm.tagList,
+                            folders = bm.folderIds.ifEmpty { listOf(-1) }
                         ).toDTO()
                     ).item?.toDomain()
                     if (real != null) {
                         val reconciled = real.toEntity(id).copy(
-                            folders = bm.folderList().ifEmpty { real.folders }.joinToString("|")
+                            folders = encodeFolderIds(bm.folderIds.ifEmpty { real.folders })
                         )
                         bookmarkDao.replacePendingBookmark(bm.id, id, reconciled)
                         synced++
@@ -241,10 +225,8 @@ class BookmarksSyncManager(
 
         // UPDATE: only the fields the user touched offline.
         //
-        // Before, the whole row was sent ("blind push, last-write-wins local") and, since the Bookmarks
-        // PUT is partial, that **erased** on the server whatever had been written from the web in the
-        // meantime: editing the title offline left the description empty (measured). What was queued
-        // by an earlier version carries no `pendingFields` and is sent in full, as before.
+        // The Bookmarks PUT is partial, so sending the whole row would erase on the server whatever had been
+        // written from the web in the meantime.
         pending.filter { it.syncStatus == BookmarksSyncStatus.PENDING_UPDATE }.forEach { bm ->
             try {
                 bookmarksApi.updateBookmark(bm.id, bm.pendingUpdateRequest().toDTO())
@@ -259,7 +241,7 @@ class BookmarksSyncManager(
         // the folder ids from the local CSV. 404 means it's already gone → continue.
         pending.filter { it.syncStatus == BookmarksSyncStatus.PENDING_DELETE }.forEach { bm ->
             try {
-                val folderIds = bm.folderList().ifEmpty { listOf(-1) }
+                val folderIds = bm.folderIds.ifEmpty { listOf(-1) }
                 for (folderId in folderIds) {
                     try {
                         bookmarksApi.removeBookmarkFromFolder(folderId, bm.id)
@@ -272,8 +254,8 @@ class BookmarksSyncManager(
             } catch (e: Exception) {
                 val http = e as? HttpException
                 if (http != null && http.statusCode in 400..499 && http.statusCode !in setOf(401, 408, 429)) {
-                    // A deterministic rejection (e.g. someone else's read-only folder → 400): retrying does not fix
-                    // it. It leaves the queue and the bookmark comes back.
+                    // A rejection (someone else's read-only folder, for example) is not fixed by retrying: it
+                    // leaves the queue and the bookmark comes back.
                     bookmarkDao.upsertBookmark(bm.copy(syncStatus = BookmarksSyncStatus.SYNCED))
                     _lastPushErrors += "Couldn't delete \"${bm.title}\": the server refused it (${http.statusCode})"
                 }
@@ -333,85 +315,6 @@ class BookmarksSyncManager(
             }
         }
         return synced
-    }
-
-    /**
-     * All the bookmarks on the server, **by pages**.
-     *
-     * This asked for `limit = 1000` at once and the server answers **HTTP 500 with any `limit` above
-     * 500** (checked: 500 → 200, 501 → 500). So the Bookmarks pull ALWAYS failed and the deduplication
-     * on create was left without a list of twins —and silently switched off, because its `catch`
-     * returns an empty list—, so a bookmark created offline could be duplicated.
-     */
-    private suspend fun fetchAllServerBookmarks(): List<Bookmark> {
-        val pageSize = 500
-        val all = mutableListOf<Bookmark>()
-        var pageIndex = 0
-        while (true) {
-            val batch = bookmarksApi.getBookmarks(page = pageIndex, limit = pageSize)
-                .data?.map { it.toDomain() } ?: emptyList()
-            all += batch
-            // A short page = the last one. And a cap in case the server ignored `page` and always
-            // returned the same thing: better an incomplete list than an infinite loop.
-            if (batch.size < pageSize || pageIndex >= 40) break
-            pageIndex++
-        }
-        return all
-    }
-
-    // ==================== Pull ====================
-
-    override suspend fun pullUpdates(account: NextcloudAccount): Result<Unit> {
-        val id = accountId(account)
-        return try {
-            val server = fetchAllServerBookmarks()
-            // Anti-clobber: never overwrite a row with unsynced local changes (PENDING_*).
-            val protected = bookmarkDao.getAllBookmarks(id)
-                .filter { it.syncStatus != BookmarksSyncStatus.SYNCED }
-                .map { it.id }
-                .toSet()
-            // Also protect bookmarks carrying a tag whose rename/delete is still pending: the
-            // CSV was rewritten optimistically on a row that stays SYNCED, so a blind pull would
-            // revert it. The server still reports the tag by its pre-rename name (pendingOldName).
-            val dirtyTags = bookmarkTagDao.getPendingTags(id).mapNotNull { row ->
-                when (row.syncStatus) {
-                    BookmarksSyncStatus.PENDING_UPDATE -> row.pendingOldName
-                    BookmarksSyncStatus.PENDING_DELETE -> row.pendingOldName ?: row.name
-                    else -> null
-                }
-            }.toSet()
-            val safe = server
-                .filter { it.id !in protected && it.tags.none { t -> t in dirtyTags } }
-                .map { it.toEntity(id) }
-            if (safe.isNotEmpty()) {
-                bookmarkDao.upsertBookmarks(safe)
-            }
-            logger.d {
-                "Pull complete: ${safe.size} bookmarks upserted (skipped ${server.size - safe.size} with pending changes)"
-            }
-            Result.success(Unit)
-        } catch (e: Exception) {
-            logger.e(e) { "Pull failed" }
-            Result.failure(e)
-        }
-    }
-
-    // ==================== Full sync ====================
-
-    override suspend fun performFullSync(account: NextcloudAccount): Result<Unit> {
-        if (!syncMutex.tryLock()) {
-            logger.d { "Sync already in progress, skipping duplicate" }
-            return Result.success(Unit)
-        }
-        return try {
-            val pushResult = pushPendingInternal(account)
-            if (pushResult.isFailure) {
-                logger.w { "Push failed, continuing with pull anyway" }
-            }
-            pullUpdates(account)
-        } finally {
-            syncMutex.unlock()
-        }
     }
 
     // ==================== Observable state ====================

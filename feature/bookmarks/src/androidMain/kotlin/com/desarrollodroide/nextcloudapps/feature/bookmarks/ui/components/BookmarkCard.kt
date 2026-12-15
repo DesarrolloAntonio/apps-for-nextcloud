@@ -277,7 +277,7 @@ fun BookmarkCard(
                 // would change the filter with bookmarks already selected and leave the selection
                 // out of sync. Without a callback the chip is text and the tap falls on the card,
                 // which is what the user wants there.
-                val onTagClickEfectivo = if (isBulkMode) null else onTagClick
+                val effectiveOnTagClick = if (isBulkMode) null else onTagClick
                 Spacer(modifier = Modifier.height(12.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -288,7 +288,7 @@ fun BookmarkCard(
                             text = tag,
                             containerColor = MaterialTheme.colorScheme.secondaryContainer,
                             labelColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                            onClick = onTagClickEfectivo?.let { { it(tag) } }
+                            onClick = effectiveOnTagClick?.let { { it(tag) } }
                         )
                     }
                     if (bookmark.tags.size > 3) {

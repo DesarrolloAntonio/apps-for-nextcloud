@@ -5,14 +5,10 @@ import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Upsert
 import com.desarrollodroide.nextcloudapps.data.database.entities.NoteEntity
-import com.desarrollodroide.nextcloudapps.model.notes.NotesSyncStatus
 import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface NoteDao {
-
-    @Query("SELECT * FROM notes WHERE accountId = :accountId ORDER BY modified DESC")
-    fun observeAllNotes(accountId: String): Flow<List<NoteEntity>>
 
     /**
      * Notes visible in the UI: everything except those soft-deleted offline (PENDING_DELETE),
@@ -39,9 +35,6 @@ interface NoteDao {
     @Query("DELETE FROM notes WHERE id = :noteId AND accountId = :accountId")
     suspend fun deleteNote(noteId: Int, accountId: String)
 
-    @Query("DELETE FROM notes WHERE accountId = :accountId")
-    suspend fun deleteAllForAccount(accountId: String)
-
     @Query("DELETE FROM notes")
     suspend fun deleteAll()
 
@@ -67,9 +60,6 @@ interface NoteDao {
     )
     suspend fun getPendingNotes(accountId: String): List<NoteEntity>
 
-    @Query("SELECT * FROM notes WHERE accountId = :accountId AND syncStatus = :status")
-    suspend fun getNotesBySyncStatus(accountId: String, status: NotesSyncStatus): List<NoteEntity>
-
     @Query(
         "SELECT COUNT(*) FROM notes WHERE accountId = :accountId AND " +
             "syncStatus IN ('PENDING_CREATE', 'PENDING_UPDATE', 'PENDING_DELETE')"
@@ -85,9 +75,6 @@ interface NoteDao {
 
     @Query("SELECT * FROM notes WHERE accountId = :accountId AND syncStatus = 'CONFLICT' ORDER BY modified DESC")
     fun observeConflicts(accountId: String): Flow<List<NoteEntity>>
-
-    @Query("SELECT COUNT(*) FROM notes WHERE accountId = :accountId AND syncStatus = 'CONFLICT'")
-    fun observeConflictCount(accountId: String): Flow<Int>
 
     /**
      * Reconcile a note created offline: drop the temporary-id row and insert the real one.

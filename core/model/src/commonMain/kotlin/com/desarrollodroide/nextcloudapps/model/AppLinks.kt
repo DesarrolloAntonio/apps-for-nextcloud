@@ -3,14 +3,9 @@ package com.desarrollodroide.nextcloudapps.model
 /**
  * External links of the app (privacy policy, help).
  *
- * **Why it exists and why the values may be empty.** The *Privacy Policy* and *Help* buttons on the
- * login screen used to have an empty `onClick` (a TODO): they were drawn, they could be tapped,
- * and they did **nothing**, on both platforms. This is the first screen a new user sees, and the
- * Play Store **requires** an accessible privacy policy.
- *
- * The rule: **an empty string means "no link", and then the button is not drawn**. Better to have
- * no button than a button that misleads. Android and iOS read from this same place
- * ([hasPrivacyPolicy] / [hasHelp]), on the login screen and in Settings → About.
+ * **An empty string means "no link", and then the button is not drawn**: better no button than one that
+ * does nothing. Android and iOS read from this same place ([hasPrivacyPolicy] / [hasHelp]), on the login
+ * screen and in Settings → About. The Play Store requires an accessible privacy policy.
  *
  * Published with GitHub Pages from the public repo `DesarrolloAntonio/nextcloudapps-support`.
  * To change the text, edit that repo, not the app.

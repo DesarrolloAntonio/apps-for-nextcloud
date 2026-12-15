@@ -167,12 +167,12 @@ fun BookmarkDetailSheet(
                         // Same criterion as the edit dialog. Without it, what was typed reached the use
                         // case as is and was rejected: the sheet left edit mode losing it and the list
                         // behind was replaced by an error.
-                        val normalizada = normalizeUrl(url)
-                        if (normalizada == null) {
+                        val normalized = normalizeUrl(url)
+                        if (normalized == null) {
                             urlError = true
                         } else {
                             val tags = tagsText.split(",").map { it.trim() }.filter { it.isNotEmpty() }
-                            onSave(title, description, tags, normalizada)
+                            onSave(title, description, tags, normalized)
                             isEditing = false
                         }
                     },

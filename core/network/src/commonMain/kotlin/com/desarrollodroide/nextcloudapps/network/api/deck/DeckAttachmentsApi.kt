@@ -11,17 +11,7 @@ interface DeckAttachmentsApi {
         stackId: Int,
         cardId: Int
     ): List<AttachmentDTO>
-    
-    /**
-     * Download attachment file
-     */
-    suspend fun getAttachmentFile(
-        boardId: Int,
-        stackId: Int,
-        cardId: Int,
-        attachmentId: Int
-    ): ByteArray
-    
+
     /**
      * Upload attachment.
      *
@@ -37,35 +27,11 @@ interface DeckAttachmentsApi {
         fileData: ByteArray,
         type: String = "deck_file"
     ): AttachmentDTO
-    
-    /**
-     * Update attachment. Same reason as in [uploadAttachment] for `deck_file`.
-     */
-    suspend fun updateAttachment(
-        boardId: Int,
-        stackId: Int,
-        cardId: Int,
-        attachmentId: Int,
-        fileName: String,
-        fileData: ByteArray,
-        type: String = "deck_file"
-    ): AttachmentDTO
-    
+
     /**
      * Delete attachment
      */
     suspend fun deleteAttachment(
-        boardId: Int,
-        stackId: Int,
-        cardId: Int,
-        attachmentId: Int,
-        type: String = "deck_file"
-    )
-    
-    /**
-     * Restore deleted attachment
-     */
-    suspend fun restoreAttachment(
         boardId: Int,
         stackId: Int,
         cardId: Int,

@@ -48,14 +48,6 @@ interface SettingsRepository {
 
     suspend fun setUseBlurEffects(useBlurEffects: Boolean)
 
-    fun getCompactView(): StateFlow<Boolean>
-    
-    /**
-     * Sets whether to use compact view
-     * @param compactView True to enable compact view, false otherwise
-     */
-    suspend fun setCompactView(compactView: Boolean)
-
     /**
      * Gets the seed color for theme generation as an observable StateFlow
      * @return StateFlow of the seed color (ARGB Int), null means use default theme
@@ -82,8 +74,7 @@ interface SettingsRepository {
 
     /**
      * The *Upcoming cards* sections the user has collapsed (by name). It has a default body so that
-     * test fakes do not have to implement it (the collapse state used to live only in the ViewModel
-     * and was lost on leaving and coming back or when the process was killed).
+     * test fakes do not have to implement it.
      */
     fun getCollapsedUpcomingSections(): Set<String> = emptySet()
 

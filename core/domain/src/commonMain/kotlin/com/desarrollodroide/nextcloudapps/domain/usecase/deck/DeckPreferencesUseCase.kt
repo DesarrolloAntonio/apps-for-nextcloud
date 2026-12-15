@@ -1,7 +1,6 @@
 package com.desarrollodroide.nextcloudapps.domain.usecase.deck
 
 import com.desarrollodroide.nextcloudapps.domain.repository.deck.DeckPreferencesRepository
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 
 class DeckPreferencesUseCase(
@@ -24,16 +23,4 @@ class DeckPreferencesUseCase(
     suspend fun setShowArchivedCards(enabled: Boolean) {
         preferencesRepository.setShowArchivedCards(enabled)
     }
-
-    fun observeOfflineBoards(): Flow<Set<Int>> = preferencesRepository.observeOfflineBoards()
-
-    suspend fun addOfflineBoard(boardId: Int) {
-        preferencesRepository.addOfflineBoard(boardId)
-    }
-
-    suspend fun removeOfflineBoard(boardId: Int) {
-        preferencesRepository.removeOfflineBoard(boardId)
-    }
-
-    suspend fun isOfflineBoard(boardId: Int): Boolean = preferencesRepository.isOfflineBoard(boardId)
 }

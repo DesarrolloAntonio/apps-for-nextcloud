@@ -24,21 +24,6 @@ data class NewsItem(
     val rtl: Boolean = false
 )
 
-@Serializable
-data class NewsItemResponse(
-    val items: List<NewsItem>
-)
-
-@Serializable
-data class MarkMultipleItemsRequest(
-    val itemIds: List<Long>
-)
-
-@Serializable
-data class MarkAllReadRequest(
-    val newestItemId: Long
-)
-
 enum class NewsItemType(val value: Int) {
     FEED(0),
     FOLDER(1),

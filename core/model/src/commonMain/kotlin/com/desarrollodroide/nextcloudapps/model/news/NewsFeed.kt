@@ -17,31 +17,3 @@ data class NewsFeed(
     val updateErrorCount: Int = 0,
     val lastUpdateError: String? = null
 )
-
-@Serializable
-data class NewsFeedResponse(
-    val feeds: List<NewsFeed>,
-    val starredCount: Int = 0,
-    val newestItemId: Long? = null
-)
-
-@Serializable
-data class CreateNewsFeedRequest(
-    val url: String,
-    val folderId: Long? = null
-)
-
-@Serializable
-data class MoveNewsFeedRequest(
-    val folderId: Long?
-)
-
-@Serializable
-data class RenameNewsFeedRequest(
-    val feedTitle: String
-)
-
-@Serializable
-data class MarkFeedReadRequest(
-    val newestItemId: Long
-)

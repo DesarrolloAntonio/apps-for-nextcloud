@@ -16,11 +16,6 @@ interface StackRepository {
         boardId: Int
     ): Flow<List<Stack>>
 
-    suspend fun refreshStacks(
-        account: NextcloudAccount,
-        boardId: Int
-    ): Result<Unit>
-
     // CRUD operations
     suspend fun createStack(
         account: NextcloudAccount,
@@ -41,24 +36,11 @@ interface StackRepository {
         boardId: Int,
         stackId: Int
     ): Result<Unit>
-    
-    // Sync-specific methods for offline support
-    suspend fun hasPendingOperations(boardId: Int): Boolean
-    
+
     suspend fun getPendingCreateStacks(boardId: Int): List<Stack>
     suspend fun getPendingUpdateStacks(boardId: Int): List<Stack>
     suspend fun getPendingDeleteStacks(boardId: Int): List<Stack>
-    
-    // Pending count operations (by boardId)
-    suspend fun getPendingCreateStacksCount(boardId: Int): Int
-    suspend fun getPendingUpdateStacksCount(boardId: Int): Int
-    suspend fun getPendingDeleteStacksCount(boardId: Int): Int
 
-    // Total pending count operations (across all boards)
-    suspend fun getTotalPendingCreateStacksCount(): Int
-    suspend fun getTotalPendingUpdateStacksCount(): Int
-    suspend fun getTotalPendingDeleteStacksCount(): Int
-    
     fun observePendingCreateStacks(boardId: Int): Flow<List<Stack>>
     fun observePendingUpdateStacks(boardId: Int): Flow<List<Stack>>
     fun observePendingDeleteStacks(boardId: Int): Flow<List<Stack>>

@@ -24,29 +24,6 @@ class ManageNewsFoldersUseCaseTest {
 
     // MARK: - getFolders
 
-    @Test
-    fun `getFolders returns folders from repository`() = runTest {
-        val folders = listOf(testNewsFolder(id = 1, name = "Tech"), testNewsFolder(id = 2, name = "Science"))
-        repository.getFoldersResult = Result.success(folders)
-
-        val result = useCase.getFolders(account)
-
-        assertTrue(result.isSuccess)
-        assertEquals(2, result.getOrNull()?.size)
-        assertEquals("Tech", result.getOrNull()?.first()?.name)
-        assertEquals(1, repository.getFoldersCalls.size)
-    }
-
-    @Test
-    fun `getFolders propagates failure`() = runTest {
-        repository.getFoldersResult = Result.failure(RuntimeException("404 Not Found"))
-
-        val result = useCase.getFolders(account)
-
-        assertTrue(result.isFailure)
-        assertEquals("404 Not Found", result.exceptionOrNull()?.message)
-    }
-
     // MARK: - createFolder
 
     @Test

@@ -1,22 +1,13 @@
 package com.desarrollodroide.nextcloudapps.data.database
 
-import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.execSQL
-import androidx.sqlite.driver.bundled.BundledSQLiteDriver
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 
 /**
- * See the policy note in `DeckDatabaseFactory`.
- *
- * Every schema change has to bring its own `Migration`: with no general destructive fallback,
- * bumping the version number alone makes Room fail on startup.
- */
-/**
- * 1 → 2: `notes.postAttempted`. Existing rows stay at `1`: anything queued by an earlier version can
- * still adopt its twin, which is how it behaved before.
+ * 1 → 2: `notes.postAttempted`. Existing rows stay at `1`: it is not known whether their POST went out,
+ * so they can still adopt their twin.
  */
 val NOTES_MIGRATION_1_2: Migration = object : Migration(1, 2) {
     override fun migrate(connection: SQLiteConnection) {
@@ -26,7 +17,7 @@ val NOTES_MIGRATION_1_2: Migration = object : Migration(1, 2) {
 
 /**
  * 2 → 3: `notes.pendingFields`, the fields the user changed and that have not been uploaded yet.
- * Anything already queued stays `NULL` and is uploaded and resolved as before.
+ * Nullable: rows already queued have no record of what was edited and are uploaded in full.
  */
 val NOTES_MIGRATION_2_3: Migration = object : Migration(2, 3) {
     override fun migrate(connection: SQLiteConnection) {
@@ -34,15 +25,5 @@ val NOTES_MIGRATION_2_3: Migration = object : Migration(2, 3) {
     }
 }
 
-fun getNotesRoomDatabase(
-    builder: RoomDatabase.Builder<NotesDatabase>
-): NotesDatabase {
-    return builder
-        .setDriver(BundledSQLiteDriver())
-        .setQueryCoroutineContext(Dispatchers.IO)
-        .addMigrations(NOTES_MIGRATION_1_2, NOTES_MIGRATION_2_3)
-        .fallbackToDestructiveMigrationOnDowngrade(dropAllTables = true)
-        .build()
-}
-
-expect fun getNotesDatabaseBuilder(): RoomDatabase.Builder<NotesDatabase>
+fun openNotesDatabase(): NotesDatabase =
+    databaseBuilder<NotesDatabase>("notes_database.db").open(NOTES_MIGRATION_1_2, NOTES_MIGRATION_2_3)

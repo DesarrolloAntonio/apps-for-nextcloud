@@ -50,30 +50,6 @@ internal class KtorDeckAttachmentsApi(
         return response.body<List<AttachmentDTO>>()
     }
 
-    override suspend fun getAttachmentFile(
-        boardId: Int,
-        stackId: Int,
-        cardId: Int,
-        attachmentId: Int
-    ): ByteArray {
-        val session = sessionProvider()
-        val url = "${session.baseUrl}$API_BASE_PATH/boards/$boardId/stacks/$stackId/cards/$cardId/attachments/$attachmentId"
-        logger.d { "Getting attachment file: $attachmentId" }
-
-        val response = httpClient.get(url) {
-            nextcloudHeaders(session)
-        }
-
-        if (!response.status.isSuccess()) {
-            throw HttpException(
-                response.status.value,
-                "Failed to fetch attachment file with status: ${response.status}"
-            )
-        }
-
-        return response.body()
-    }
-
     override suspend fun uploadAttachment(
         boardId: Int,
         stackId: Int,
@@ -105,36 +81,6 @@ internal class KtorDeckAttachmentsApi(
         return response.body()
     }
 
-    override suspend fun updateAttachment(
-        boardId: Int,
-        stackId: Int,
-        cardId: Int,
-        attachmentId: Int,
-        fileName: String,
-        fileData: ByteArray,
-        type: String
-    ): AttachmentDTO {
-        val session = sessionProvider()
-        // In v1.1 the route carries the TYPE before the id: `/attachments/{type}/{id}`. With the
-        // v1.0 form (`/attachments/{id}`) the server answers **405 Method Not Allowed**.
-        val url = "${session.baseUrl}$API_BASE_PATH/boards/$boardId/stacks/$stackId/cards/$cardId/attachments/$type/$attachmentId"
-        logger.d { "Updating attachment: $attachmentId" }
-
-        val response = httpClient.put(url) {
-            nextcloudHeaders(session)
-            setBody(multipartBody(type, fileName, fileData))
-        }
-
-        if (!response.status.isSuccess()) {
-            throw HttpException(
-                response.status.value,
-                "Failed to update attachment with status: ${response.status}"
-            )
-        }
-
-        return response.body()
-    }
-
     override suspend fun deleteAttachment(
         boardId: Int,
         stackId: Int,
@@ -160,31 +106,6 @@ internal class KtorDeckAttachmentsApi(
         }
     }
 
-    override suspend fun restoreAttachment(
-        boardId: Int,
-        stackId: Int,
-        cardId: Int,
-        attachmentId: Int,
-        type: String
-    ) {
-        val session = sessionProvider()
-        // Same reason as in [deleteAttachment]: in v1.1 the TYPE goes before the id.
-        val url =
-            "${session.baseUrl}$API_BASE_PATH/boards/$boardId/stacks/$stackId/cards/$cardId" +
-                "/attachments/$type/$attachmentId/restore"
-        logger.d { "Restoring attachment: $attachmentId" }
-
-        val response = httpClient.put(url) {
-            nextcloudHeaders(session)
-        }
-
-        if (!response.status.isSuccess()) {
-            throw HttpException(
-                response.status.value,
-                "Failed to restore attachment with status: ${response.status}"
-            )
-        }
-    }
     /**
      * The multipart body of the attachment.
      *

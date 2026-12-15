@@ -249,27 +249,7 @@ internal class KtorDeckApi(
             )
         }
     }
-    
-    override suspend fun undoDeleteBoard(boardId: Int): BoardDTO {
-        val session = sessionProvider()
-        val url = "${session.baseUrl}$API_BASE_PATH/boards/$boardId/undo_delete"
-        logger.d { "🌐 API Request - POST $url" }
-        
-        val response = httpClient.post(url) {
-            nextcloudHeaders(session)
-        }
-        
-        if (!response.status.isSuccess()) {
-            throw HttpException(
-                response.status.value,
-                "Failed to restore board with status: ${response.status}"
-            )
-        }
-        
-        val responseText = response.body<String>()
-        return json.decodeFromString<BoardDTO>(responseText)
-    }
-    
+
     override suspend fun addAcl(
         boardId: Int,
         type: Int,
@@ -423,31 +403,7 @@ internal class KtorDeckApi(
         val responseText = response.body<String>()
         return json.decodeFromString<List<StackDTO>>(responseText)
     }
-    
-    override suspend fun getStack(
-        boardId: Int,
-        stackId: Int,
-        ifNoneMatch: String?
-    ): StackDTO {
-        val session = sessionProvider()
-        val url = "${session.baseUrl}$API_BASE_PATH/boards/$boardId/stacks/$stackId"
-        logger.d { "🌐 API Request - GET $url" }
-        
-        val response = httpClient.get(url) {
-            nextcloudHeaders(session)
-        }
-        
-        if (!response.status.isSuccess()) {
-            throw HttpException(
-                response.status.value,
-                "Failed to fetch stack with status: ${response.status}"
-            )
-        }
-        
-        val responseText = response.body<String>()
-        return json.decodeFromString<StackDTO>(responseText)
-    }
-    
+
     override suspend fun createStack(
         boardId: Int,
         title: String,
@@ -842,27 +798,7 @@ internal class KtorDeckApi(
             )
         }
     }
-    
-    override suspend fun getLabel(boardId: Int, labelId: Int): LabelDTO {
-        val session = sessionProvider()
-        val url = "${session.baseUrl}$API_BASE_PATH/boards/$boardId/labels/$labelId"
-        logger.d { "🌐 API Request - GET $url" }
-        
-        val response = httpClient.get(url) {
-            nextcloudHeaders(session)
-        }
-        
-        if (!response.status.isSuccess()) {
-            throw HttpException(
-                response.status.value,
-                "Failed to fetch label with status: ${response.status}"
-            )
-        }
-        
-        val responseText = response.body<String>()
-        return json.decodeFromString<LabelDTO>(responseText)
-    }
-    
+
     override suspend fun createLabel(
         boardId: Int,
         title: String,

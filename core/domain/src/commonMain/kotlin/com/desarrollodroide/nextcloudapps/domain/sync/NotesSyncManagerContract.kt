@@ -11,9 +11,7 @@ import kotlinx.coroutines.flow.Flow
  */
 interface NotesSyncManagerContract {
     suspend fun pushPending(account: NextcloudAccount): Result<Int>
-    suspend fun pullUpdates(account: NextcloudAccount): Result<Unit>
-    suspend fun performFullSync(account: NextcloudAccount): Result<Unit>
+
     fun observePendingSyncCount(account: NextcloudAccount): Flow<Int>
     fun observePendingNoteIds(account: NextcloudAccount): Flow<Set<Int>>
-    fun observeConflictCount(account: NextcloudAccount): Flow<Int>
 }

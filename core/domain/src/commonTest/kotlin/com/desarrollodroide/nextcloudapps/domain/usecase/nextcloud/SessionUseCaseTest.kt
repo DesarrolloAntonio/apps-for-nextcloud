@@ -150,13 +150,6 @@ class SessionUseCaseTest {
 
     // MARK: - clearSavedCredentials
 
-    @Test
-    fun `clearSavedCredentials delegates to repository`() = runTest {
-        useCase.clearSavedCredentials()
-
-        assertEquals(1, authRepository.clearSavedCredentialsCalls.size)
-    }
-
     // MARK: - Logout has to leave the device clean
 
     @Test

@@ -127,12 +127,12 @@ fun EditBookmarkDialog(
                 onClick = {
                     // Same criterion as when creating: a missing scheme is completed and, if it is still
                     // not valid, the dialog stays open with what was typed and the error on the field.
-                    val normalizada = normalizeUrl(url)
-                    if (normalizada == null) {
+                    val normalized = normalizeUrl(url)
+                    if (normalized == null) {
                         urlError = true
                     } else {
                         val tags = tagsText.split(",").map { it.trim() }.filter { it.isNotEmpty() }
-                        onSave(title, normalizada, description, tags)
+                        onSave(title, normalized, description, tags)
                     }
                 }
             ) {
@@ -155,18 +155,18 @@ fun EditBookmarkDialog(
  * (as the create dialog does) instead of bouncing off the use case.
  */
 internal fun normalizeUrl(url: String): String? {
-    val limpia = url.trim()
-    if (limpia.isBlank()) return null
+    val cleaned = url.trim()
+    if (cleaned.isBlank()) return null
     // A URL has no spaces. "qa example" came out as "https://qa example", the server answered 400
     // and the change stayed pending forever.
-    if (limpia.any { it.isWhitespace() }) return null
-    val conEsquema = when {
-        limpia.startsWith("http://") || limpia.startsWith("https://") -> limpia
+    if (cleaned.any { it.isWhitespace() }) return null
+    val withScheme = when {
+        cleaned.startsWith("http://") || cleaned.startsWith("https://") -> cleaned
         // A different scheme (ftp://, file://) is respected: the use case accepts them.
-        Regex("^[a-zA-Z][a-zA-Z0-9+.-]*://").containsMatchIn(limpia) -> limpia
-        else -> "https://$limpia"
+        Regex("^[a-zA-Z][a-zA-Z0-9+.-]*://").containsMatchIn(cleaned) -> cleaned
+        else -> "https://$cleaned"
     }
     // After the scheme there must be something that looks like a host.
-    val resto = conEsquema.substringAfter("://")
-    return if (resto.isNotBlank() && !resto.startsWith("/")) conEsquema else null
+    val rest = withScheme.substringAfter("://")
+    return if (rest.isNotBlank() && !rest.startsWith("/")) withScheme else null
 }

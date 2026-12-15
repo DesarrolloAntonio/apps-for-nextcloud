@@ -7,8 +7,6 @@ import com.desarrollodroide.nextcloudapps.model.news.NewsFeed
 import com.desarrollodroide.nextcloudapps.model.news.NewsFolder
 import com.desarrollodroide.nextcloudapps.model.news.NewsItem
 import com.desarrollodroide.nextcloudapps.model.news.NewsItemType
-import com.desarrollodroide.nextcloudapps.model.news.NewsStatus
-import com.desarrollodroide.nextcloudapps.model.news.NewsWarnings
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -98,18 +96,6 @@ fun testNewsFolder(
     name = name
 )
 
-fun testNewsStatus(
-    version: String = "15.3.0",
-    improperlyConfiguredCron: Boolean = false,
-    incorrectDbCharset: Boolean = false
-) = NewsStatus(
-    version = version,
-    warnings = NewsWarnings(
-        improperlyConfiguredCron = improperlyConfiguredCron,
-        incorrectDbCharset = incorrectDbCharset
-    )
-)
-
 // =============================================================================
 // Fake NewsRepository
 // =============================================================================
@@ -120,13 +106,11 @@ class FakeNewsRepository : NewsRepository {
     override suspend fun getFullItem(account: NextcloudAccount, itemId: Long): NewsItem? = null
 
     // --- Configurable results ---
-    var getFoldersResult: Result<List<NewsFolder>> = Result.success(emptyList())
     var createFolderResult: Result<NewsFolder> = Result.success(testNewsFolder())
     var deleteFolderResult: Result<Unit> = Result.success(Unit)
     var renameFolderResult: Result<Unit> = Result.success(Unit)
     var markFolderReadResult: Result<Unit> = Result.success(Unit)
 
-    var getFeedsResult: Result<List<NewsFeed>> = Result.success(emptyList())
     var createFeedResult: Result<NewsFeed> = Result.success(testNewsFeed())
     var deleteFeedResult: Result<Unit> = Result.success(Unit)
     var moveFeedResult: Result<Unit> = Result.success(Unit)
@@ -134,41 +118,30 @@ class FakeNewsRepository : NewsRepository {
     var markFeedReadResult: Result<Unit> = Result.success(Unit)
 
     var getItemsResult: Result<List<NewsItem>> = Result.success(emptyList())
-    var getUnreadItemsResult: Result<List<NewsItem>> = Result.success(emptyList())
-    var getStarredItemsResult: Result<List<NewsItem>> = Result.success(emptyList())
-    var getUpdatedItemsResult: Result<List<NewsItem>> = Result.success(emptyList())
     var markItemReadResult: Result<Unit> = Result.success(Unit)
     var markItemUnreadResult: Result<Unit> = Result.success(Unit)
     var markMultipleItemsReadResult: Result<Unit> = Result.success(Unit)
     var markMultipleItemsUnreadResult: Result<Unit> = Result.success(Unit)
     var markItemStarredResult: Result<Unit> = Result.success(Unit)
     var markItemUnstarredResult: Result<Unit> = Result.success(Unit)
-    var markMultipleItemsStarredResult: Result<Unit> = Result.success(Unit)
-    var markMultipleItemsUnstarredResult: Result<Unit> = Result.success(Unit)
     var markAllItemsReadResult: Result<Unit> = Result.success(Unit)
 
-    var getVersionResult: Result<String> = Result.success("15.3.0")
-    var getStatusResult: Result<NewsStatus> = Result.success(testNewsStatus())
 
     var performInitialSyncResult: Result<Unit> = Result.success(Unit)
-    var syncItemsResult: Result<Unit> = Result.success(Unit)
 
     // --- Flow sources ---
     var observeFoldersFlow: Flow<List<NewsFolder>> = flowOf(emptyList())
     var observeFeedsFlow: Flow<List<NewsFeed>> = flowOf(emptyList())
     var observeItemsFlow: Flow<List<NewsItem>> = flowOf(emptyList())
     var observeUnreadItemsFlow: Flow<List<NewsItem>> = flowOf(emptyList())
-    var observeStarredItemsFlow: Flow<List<NewsItem>> = flowOf(emptyList())
     var observeStarredCountFlow: Flow<Int> = flowOf(0)
 
     // --- Call tracking ---
-    val getFoldersCalls = mutableListOf<NextcloudAccount>()
     val createFolderCalls = mutableListOf<Pair<NextcloudAccount, String>>()
     val deleteFolderCalls = mutableListOf<Pair<NextcloudAccount, Long>>()
     val renameFolderCalls = mutableListOf<Triple<NextcloudAccount, Long, String>>()
     val markFolderReadCalls = mutableListOf<Triple<NextcloudAccount, Long, Long>>()
 
-    val getFeedsCalls = mutableListOf<NextcloudAccount>()
     val createFeedCalls = mutableListOf<Triple<NextcloudAccount, String, Long?>>()
     val deleteFeedCalls = mutableListOf<Pair<NextcloudAccount, Long>>()
     val moveFeedCalls = mutableListOf<Triple<NextcloudAccount, Long, Long?>>()
@@ -185,31 +158,18 @@ class FakeNewsRepository : NewsRepository {
         val oldestFirst: Boolean
     )
     val getItemsCalls = mutableListOf<GetItemsCall>()
-    val getUnreadItemsCalls = mutableListOf<NextcloudAccount>()
-    val getStarredItemsCalls = mutableListOf<NextcloudAccount>()
-    val getUpdatedItemsCalls = mutableListOf<Triple<NextcloudAccount, Long, NewsItemType>>()
     val markItemReadCalls = mutableListOf<Pair<NextcloudAccount, Long>>()
     val markItemUnreadCalls = mutableListOf<Pair<NextcloudAccount, Long>>()
     val markMultipleItemsReadCalls = mutableListOf<Pair<NextcloudAccount, List<Long>>>()
     val markMultipleItemsUnreadCalls = mutableListOf<Pair<NextcloudAccount, List<Long>>>()
     val markItemStarredCalls = mutableListOf<Pair<NextcloudAccount, Long>>()
     val markItemUnstarredCalls = mutableListOf<Pair<NextcloudAccount, Long>>()
-    val markMultipleItemsStarredCalls = mutableListOf<Pair<NextcloudAccount, List<Long>>>()
-    val markMultipleItemsUnstarredCalls = mutableListOf<Pair<NextcloudAccount, List<Long>>>()
     val markAllItemsReadCalls = mutableListOf<Pair<NextcloudAccount, Long>>()
 
-    val getVersionCalls = mutableListOf<NextcloudAccount>()
-    val getStatusCalls = mutableListOf<NextcloudAccount>()
     val performInitialSyncCalls = mutableListOf<NextcloudAccount>()
-    val syncItemsCalls = mutableListOf<Pair<NextcloudAccount, Long>>()
     val clearLocalCacheCalls = mutableListOf<Unit>()
 
     // --- Folder operations ---
-
-    override suspend fun getFolders(account: NextcloudAccount): Result<List<NewsFolder>> {
-        getFoldersCalls.add(account)
-        return getFoldersResult
-    }
 
     override suspend fun createFolder(account: NextcloudAccount, name: String): Result<NewsFolder> {
         createFolderCalls.add(account to name)
@@ -232,11 +192,6 @@ class FakeNewsRepository : NewsRepository {
     }
 
     // --- Feed operations ---
-
-    override suspend fun getFeeds(account: NextcloudAccount): Result<List<NewsFeed>> {
-        getFeedsCalls.add(account)
-        return getFeedsResult
-    }
 
     override suspend fun createFeed(account: NextcloudAccount, url: String, folderId: Long?): Result<NewsFeed> {
         createFeedCalls.add(Triple(account, url, folderId))
@@ -264,39 +219,6 @@ class FakeNewsRepository : NewsRepository {
     }
 
     // --- Item operations ---
-
-    override suspend fun getItems(
-        account: NextcloudAccount,
-        batchSize: Int,
-        offset: Long,
-        type: NewsItemType,
-        id: Long,
-        getRead: Boolean,
-        oldestFirst: Boolean
-    ): Result<List<NewsItem>> {
-        getItemsCalls.add(GetItemsCall(account, batchSize, offset, type, id, getRead, oldestFirst))
-        return getItemsResult
-    }
-
-    override suspend fun getUnreadItems(account: NextcloudAccount): Result<List<NewsItem>> {
-        getUnreadItemsCalls.add(account)
-        return getUnreadItemsResult
-    }
-
-    override suspend fun getStarredItems(account: NextcloudAccount): Result<List<NewsItem>> {
-        getStarredItemsCalls.add(account)
-        return getStarredItemsResult
-    }
-
-    override suspend fun getUpdatedItems(
-        account: NextcloudAccount,
-        lastModified: Long,
-        type: NewsItemType,
-        id: Long
-    ): Result<List<NewsItem>> {
-        getUpdatedItemsCalls.add(Triple(account, lastModified, type))
-        return getUpdatedItemsResult
-    }
 
     override suspend fun markItemRead(account: NextcloudAccount, itemId: Long): Result<Unit> {
         markItemReadCalls.add(account to itemId)
@@ -328,16 +250,6 @@ class FakeNewsRepository : NewsRepository {
         return markItemUnstarredResult
     }
 
-    override suspend fun markMultipleItemsStarred(account: NextcloudAccount, itemIds: List<Long>): Result<Unit> {
-        markMultipleItemsStarredCalls.add(account to itemIds)
-        return markMultipleItemsStarredResult
-    }
-
-    override suspend fun markMultipleItemsUnstarred(account: NextcloudAccount, itemIds: List<Long>): Result<Unit> {
-        markMultipleItemsUnstarredCalls.add(account to itemIds)
-        return markMultipleItemsUnstarredResult
-    }
-
     override suspend fun markAllItemsRead(account: NextcloudAccount, newestItemId: Long): Result<Unit> {
         markAllItemsReadCalls.add(account to newestItemId)
         return markAllItemsReadResult
@@ -352,23 +264,13 @@ class FakeNewsRepository : NewsRepository {
 
     // --- Status operations ---
 
-    override suspend fun getVersion(account: NextcloudAccount): Result<String> {
-        getVersionCalls.add(account)
-        return getVersionResult
-    }
-
-    override suspend fun getStatus(account: NextcloudAccount): Result<NewsStatus> {
-        getStatusCalls.add(account)
-        return getStatusResult
-    }
-
     // --- Flow operations ---
 
     override fun observeFolders(account: NextcloudAccount): Flow<List<NewsFolder>> = observeFoldersFlow
     override fun observeFeeds(account: NextcloudAccount): Flow<List<NewsFeed>> = observeFeedsFlow
     override fun observeItems(account: NextcloudAccount, type: NewsItemType, id: Long): Flow<List<NewsItem>> = observeItemsFlow
     override fun observeUnreadItems(account: NextcloudAccount): Flow<List<NewsItem>> = observeUnreadItemsFlow
-    override fun observeStarredItems(account: NextcloudAccount): Flow<List<NewsItem>> = observeStarredItemsFlow
+
     override fun observeStarredCount(account: NextcloudAccount): Flow<Int> = observeStarredCountFlow
 
     // --- Sync ---
@@ -379,11 +281,6 @@ class FakeNewsRepository : NewsRepository {
     ): Result<Unit> {
         performInitialSyncCalls.add(account)
         return performInitialSyncResult
-    }
-
-    override suspend fun syncItems(account: NextcloudAccount, lastModified: Long): Result<Unit> {
-        syncItemsCalls.add(account to lastModified)
-        return syncItemsResult
     }
 
     // --- Cache ---
@@ -443,7 +340,7 @@ class FakeNewsPreferencesRepository : NewsPreferencesRepository {
         _dimReadArticles.value = enabled
     }
 
-    /** "Hide empty folders", which used to not be stored. */
+    /** "Hide empty folders". */
     private val _hideEmptyFolders = MutableStateFlow(false)
     val setHideEmptyFoldersCalls = mutableListOf<Boolean>()
     override fun getHideEmptyFolders(): StateFlow<Boolean> = _hideEmptyFolders

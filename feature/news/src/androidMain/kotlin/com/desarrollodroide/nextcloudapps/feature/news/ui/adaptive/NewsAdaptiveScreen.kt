@@ -115,7 +115,7 @@ fun NewsAdaptiveScreen(
     onBackClick: () -> Unit
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val contexto = LocalContext.current
+    val paneContext = LocalContext.current
 
     // Get current window adaptive info for proper scaffold directive calculation
     val windowAdaptiveInfo = currentWindowAdaptiveInfo()
@@ -458,7 +458,7 @@ fun NewsAdaptiveScreen(
                                         putExtra(Intent.EXTRA_SUBJECT, item.title)
                                         type = "text/plain"
                                     }
-                                    contexto.startActivity(Intent.createChooser(envio, null))
+                                    paneContext.startActivity(Intent.createChooser(envio, null))
                                 }
                             },
                             onMarkAllRead = {

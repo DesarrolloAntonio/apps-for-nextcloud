@@ -117,29 +117,7 @@ class ManageNewsItemsUseCaseTest {
 
     // MARK: - markMultipleItemsStarred
 
-    @Test
-    fun `markMultipleItemsStarred delegates list to repository`() = runTest {
-        repository.markMultipleItemsStarredResult = Result.success(Unit)
-        val ids = listOf(5L, 10L, 15L)
-
-        val result = useCase.markMultipleItemsStarred(account, itemIds = ids)
-
-        assertTrue(result.isSuccess)
-        assertEquals(ids, repository.markMultipleItemsStarredCalls.first().second)
-    }
-
     // MARK: - markMultipleItemsUnstarred
-
-    @Test
-    fun `markMultipleItemsUnstarred delegates list to repository`() = runTest {
-        repository.markMultipleItemsUnstarredResult = Result.success(Unit)
-        val ids = listOf(5L, 10L)
-
-        val result = useCase.markMultipleItemsUnstarred(account, itemIds = ids)
-
-        assertTrue(result.isSuccess)
-        assertEquals(ids, repository.markMultipleItemsUnstarredCalls.first().second)
-    }
 
     // MARK: - markAllItemsRead
 

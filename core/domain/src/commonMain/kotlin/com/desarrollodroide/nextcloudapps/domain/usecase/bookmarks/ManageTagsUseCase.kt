@@ -1,5 +1,7 @@
 package com.desarrollodroide.nextcloudapps.domain.usecase.bookmarks
 
+import com.desarrollodroide.nextcloudapps.model.bookmarks.UpdateBookmarkRequest
+import com.desarrollodroide.nextcloudapps.model.bookmarks.Bookmark
 import com.desarrollodroide.nextcloudapps.domain.repository.bookmarks.BookmarksRepository
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import kotlinx.coroutines.flow.Flow
@@ -54,50 +56,12 @@ class ManageTagsUseCase(
         
         return bookmarksRepository.renameTag(account, oldTag, newTag)
     }
-    
-    suspend fun getBookmarksByTag(
-        account: NextcloudAccount,
-        tag: String,
-        limit: Int = 50
-    ): Result<List<com.desarrollodroide.nextcloudapps.model.bookmarks.Bookmark>> {
-        if (tag.isBlank()) {
-            return Result.failure(IllegalArgumentException("Tag cannot be empty"))
-        }
-        
-        return bookmarksRepository.getBookmarks(
-            account = account,
-            tags = listOf(tag),
-            limit = limit
-        )
-    }
-    
-    suspend fun getBookmarksByMultipleTags(
-        account: NextcloudAccount,
-        tags: List<String>,
-        conjunction: String = "or",
-        limit: Int = 50
-    ): Result<List<com.desarrollodroide.nextcloudapps.model.bookmarks.Bookmark>> {
-        if (tags.isEmpty()) {
-            return Result.failure(IllegalArgumentException("Tags list cannot be empty"))
-        }
-        
-        if (conjunction != "and" && conjunction != "or") {
-            return Result.failure(IllegalArgumentException("Conjunction must be 'and' or 'or'"))
-        }
-        
-        return bookmarksRepository.getBookmarks(
-            account = account,
-            tags = tags,
-            conjunction = conjunction,
-            limit = limit
-        )
-    }
-    
+
     suspend fun addTagsToBookmark(
         account: NextcloudAccount,
         bookmarkId: Int,
         tags: List<String>
-    ): Result<com.desarrollodroide.nextcloudapps.model.bookmarks.Bookmark> {
+    ): Result<Bookmark> {
         if (tags.isEmpty()) {
             return Result.failure(IllegalArgumentException("Tags list cannot be empty"))
         }
@@ -115,35 +79,7 @@ class ManageTagsUseCase(
         return bookmarksRepository.updateBookmark(
             account = account,
             bookmarkId = bookmarkId,
-            request = com.desarrollodroide.nextcloudapps.model.bookmarks.UpdateBookmarkRequest(
-                tags = currentTags.toList()
-            )
-        )
-    }
-    
-    suspend fun removeTagsFromBookmark(
-        account: NextcloudAccount,
-        bookmarkId: Int,
-        tags: List<String>
-    ): Result<com.desarrollodroide.nextcloudapps.model.bookmarks.Bookmark> {
-        if (tags.isEmpty()) {
-            return Result.failure(IllegalArgumentException("Tags list cannot be empty"))
-        }
-        
-        // First, get the current bookmark
-        val bookmarkResult = bookmarksRepository.getBookmark(account, bookmarkId)
-        if (bookmarkResult.isFailure) {
-            return Result.failure(bookmarkResult.exceptionOrNull() ?: Exception("Failed to get bookmark"))
-        }
-        
-        val bookmark = bookmarkResult.getOrNull()!!
-        val currentTags = bookmark.tags.toMutableSet()
-        currentTags.removeAll(tags.toSet())
-        
-        return bookmarksRepository.updateBookmark(
-            account = account,
-            bookmarkId = bookmarkId,
-            request = com.desarrollodroide.nextcloudapps.model.bookmarks.UpdateBookmarkRequest(
+            request = UpdateBookmarkRequest(
                 tags = currentTags.toList()
             )
         )

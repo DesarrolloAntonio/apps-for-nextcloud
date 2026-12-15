@@ -25,10 +25,3 @@ data class UpdateShareRequest(
     val canWrite: Boolean,
     val canShare: Boolean
 )
-
-@Serializable
-data class ShareResponse(
-    val status: String,
-    val item: Share? = null,
-    val data: List<Share>? = null
-)

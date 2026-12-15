@@ -186,10 +186,6 @@ open class BaseFakeBoardRepository : BoardRepository {
     override suspend fun getPendingUpdateBoards() = pendingUpdateBoards
     override suspend fun getPendingDeleteBoards() = pendingDeleteBoards
 
-    override suspend fun getPendingCreateBoardsCount() = pendingCreateBoards.size
-    override suspend fun getPendingUpdateBoardsCount() = pendingUpdateBoards.size
-    override suspend fun getPendingDeleteBoardsCount() = pendingDeleteBoards.size
-    
     override suspend fun replacePendingBoard(oldId: Int, newBoard: Board) {
         replacedBoards.add(oldId to newBoard)
         storedBoards[newBoard.id] = newBoard
@@ -215,7 +211,7 @@ open class BaseFakeBoardRepository : BoardRepository {
     override fun observePendingDeleteBoards() = flowOf(pendingDeleteBoards)
     
     override fun observeBoards(account: NextcloudAccount) = flowOf(emptyList<Board>())
-    override fun observeBoard(account: NextcloudAccount, boardId: Int) = flowOf(null)
+
     override suspend fun getBoard(account: NextcloudAccount, boardId: Int): Board? {
         return pendingCreateBoards.find { it.id == boardId }
             ?: pendingUpdateBoards.find { it.id == boardId }
@@ -297,14 +293,6 @@ open class BaseFakeStackRepository : StackRepository {
     override suspend fun getPendingUpdateStacks(boardId: Int) = pendingUpdateStacksByBoard[boardId] ?: emptyList()
     override suspend fun getPendingDeleteStacks(boardId: Int) = pendingDeleteStacksByBoard[boardId] ?: emptyList()
 
-    override suspend fun getPendingCreateStacksCount(boardId: Int) = pendingCreateStacksByBoard[boardId]?.size ?: 0
-    override suspend fun getPendingUpdateStacksCount(boardId: Int) = pendingUpdateStacksByBoard[boardId]?.size ?: 0
-    override suspend fun getPendingDeleteStacksCount(boardId: Int) = pendingDeleteStacksByBoard[boardId]?.size ?: 0
-
-    override suspend fun getTotalPendingCreateStacksCount() = pendingCreateStacksByBoard.values.sumOf { it.size }
-    override suspend fun getTotalPendingUpdateStacksCount() = pendingUpdateStacksByBoard.values.sumOf { it.size }
-    override suspend fun getTotalPendingDeleteStacksCount() = pendingDeleteStacksByBoard.values.sumOf { it.size }
-    
     override suspend fun replacePendingStack(oldId: Int, newStack: Stack) {
         replacedStacks.add(oldId to newStack)
     }
@@ -325,18 +313,18 @@ open class BaseFakeStackRepository : StackRepository {
     
     override suspend fun getStacks(account: NextcloudAccount, boardId: Int) = Result.success(emptyList<Stack>())
     override fun observeStacks(boardId: Int) = flowOf(emptyList<Stack>())
-    override suspend fun refreshStacks(account: NextcloudAccount, boardId: Int) = Result.success(Unit)
+
     override suspend fun createStack(account: NextcloudAccount, boardId: Int, title: String, order: Int) = Result.failure<Stack>(NotImplementedError())
     override suspend fun updateStack(account: NextcloudAccount, boardId: Int, stackId: Int, request: UpdateStackRequest) = Result.failure<Stack>(NotImplementedError())
     override suspend fun deleteStack(account: NextcloudAccount, boardId: Int, stackId: Int) = Result.failure<Unit>(NotImplementedError())
-    override suspend fun hasPendingOperations(boardId: Int) = false
+
     override fun observePendingCreateStacks(boardId: Int) = flowOf(emptyList<Stack>())
     override fun observePendingUpdateStacks(boardId: Int) = flowOf(emptyList<Stack>())
     override fun observePendingDeleteStacks(boardId: Int) = flowOf(emptyList<Stack>())
     
-    override fun observeAllPendingCreateStacks() = flowOf(emptyList<Stack>())
-    override fun observeAllPendingUpdateStacks() = flowOf(emptyList<Stack>())
-    override fun observeAllPendingDeleteStacks() = flowOf(emptyList<Stack>())
+    override fun observeAllPendingCreateStacks() = flowOf(pendingCreateStacksByBoard.values.flatten())
+    override fun observeAllPendingUpdateStacks() = flowOf(pendingUpdateStacksByBoard.values.flatten())
+    override fun observeAllPendingDeleteStacks() = flowOf(pendingDeleteStacksByBoard.values.flatten())
 
     override suspend fun clearStacksCache(boardId: Int) {}
     override suspend fun hasLocalCards(boardId: Int): Boolean = false
@@ -368,11 +356,6 @@ open class BaseFakeCardRepository : CardRepository {
     override suspend fun getPendingDeleteCards() = pendingDeleteCards
     override suspend fun getBoardIdForStack(stackId: Int) = boardIdByStackId[stackId] ?: 1
 
-    override suspend fun getPendingCreateCardsCount(): Int = pendingCreateCards.size
-    override suspend fun getPendingUpdateCardsCount(): Int = pendingUpdateCards.size
-    override suspend fun getPendingDeleteCardsCount(): Int = pendingDeleteCards.size
-
-    
     override suspend fun replacePendingCard(oldId: Int, newCard: Card) {
         replacedCards.add(oldId to newCard)
     }
@@ -395,8 +378,7 @@ open class BaseFakeCardRepository : CardRepository {
     override fun observePendingCreateCards() = flowOf(pendingCreateCards)
     override fun observePendingUpdateCards() = flowOf(pendingUpdateCards)
     override fun observePendingDeleteCards() = flowOf(pendingDeleteCards)
-    
-    override suspend fun getCard(account: NextcloudAccount, boardId: Int, stackId: Int, cardId: Int) = Result.failure<Card>(NotImplementedError())
+
     override suspend fun createCard(account: NextcloudAccount, boardId: Int, stackId: Int, request: CreateCardRequest) = Result.failure<Card>(NotImplementedError())
     override suspend fun cloneCard(account: NextcloudAccount, targetBoardId: Int, targetStackId: Int, cardId: Int) = Result.failure<Card>(NotImplementedError())
     override suspend fun updateCard(account: NextcloudAccount, boardId: Int, stackId: Int, cardId: Int, request: UpdateCardRequest) = Result.failure<Card>(NotImplementedError())
@@ -414,8 +396,6 @@ open class BaseFakeCardRepository : CardRepository {
     override suspend fun assignLabelToCard(account: NextcloudAccount, boardId: Int, stackId: Int, cardId: Int, labelId: Int) = Result.failure<Unit>(NotImplementedError())
     override suspend fun removeLabelFromCard(account: NextcloudAccount, boardId: Int, stackId: Int, cardId: Int, labelId: Int) = Result.failure<Unit>(NotImplementedError())
 
-    override fun observeCardsWithDueDate() = flowOf(emptyList<Card>())
-    override suspend fun getCardsWithDueDate() = emptyList<Card>()
     override fun observeAllCards() = flowOf(emptyList<Card>())
     /** The cards the phone already has; used to avoid adopting one that is already a local row. */
     val allLocalCards = mutableListOf<Card>()
@@ -440,9 +420,9 @@ open class BaseFakeCommentsApi : DeckCommentsApi {
 
 // Base Fake Comment Repository
 open class BaseFakeCommentRepository : CommentRepository {
-    override fun observeComments(cardId: Int): Flow<List<Comment>> = flowOf(emptyList())
+
     override suspend fun getComments(account: NextcloudAccount, cardId: Int, limit: Int, offset: Int): Result<List<Comment>> = Result.success(emptyList())
-    override suspend fun refreshComments(account: NextcloudAccount, cardId: Int): Result<List<Comment>> = Result.success(emptyList())
+
     override suspend fun createComment(account: NextcloudAccount, cardId: Int, message: String, parentId: Int?): Result<Comment> = Result.failure(NotImplementedError())
     override suspend fun updateComment(account: NextcloudAccount, cardId: Int, commentId: Int, message: String): Result<Comment> = Result.failure(NotImplementedError())
     override suspend fun deleteComment(account: NextcloudAccount, cardId: Int, commentId: Int): Result<Unit> = Result.failure(NotImplementedError())

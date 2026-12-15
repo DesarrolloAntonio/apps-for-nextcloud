@@ -302,13 +302,13 @@ class ErrorDeckApi : DeckApi {
     override suspend fun getBoard(boardId: Int, ifNoneMatch: String?): BoardDTO = throw NotImplementedError()
     override suspend fun cloneBoard(boardId: Int, withCards: Boolean, withAssignments: Boolean, withLabels: Boolean, withDueDate: Boolean, moveCardsToLeftStack: Boolean, restoreArchivedCards: Boolean): BoardDTO = throw NotImplementedError()
     override suspend fun transferBoardOwner(boardId: Int, newOwner: String) = Unit
-    override suspend fun undoDeleteBoard(boardId: Int): BoardDTO = throw NotImplementedError()
+
     override suspend fun addAcl(boardId: Int, type: Int, participant: String, permissionEdit: Boolean, permissionShare: Boolean, permissionManage: Boolean): AclRuleDTO = throw NotImplementedError()
     override suspend fun updateAcl(boardId: Int, aclId: Int, permissionEdit: Boolean?, permissionShare: Boolean?, permissionManage: Boolean?): AclRuleDTO = throw NotImplementedError()
     override suspend fun deleteAcl(boardId: Int, aclId: Int) = throw NotImplementedError()
     override suspend fun getStacks(boardId: Int, modifiedSince: String?, ifNoneMatch: String?): StacksResponse = throw NotImplementedError()
     override suspend fun getArchivedStacks(boardId: Int): List<StackDTO> = throw NotImplementedError()
-    override suspend fun getStack(boardId: Int, stackId: Int, ifNoneMatch: String?): StackDTO = throw NotImplementedError()
+
     override suspend fun createStack(boardId: Int, title: String, order: Int?): StackDTO = throw NotImplementedError()
     override suspend fun updateStack(boardId: Int, stackId: Int, title: String?, order: Int?): StackDTO = throw NotImplementedError()
     override suspend fun deleteStack(boardId: Int, stackId: Int) = throw NotImplementedError()
@@ -322,7 +322,7 @@ class ErrorDeckApi : DeckApi {
     override suspend fun unassignUser(boardId: Int, stackId: Int, cardId: Int, userId: String) = throw NotImplementedError()
     override suspend fun assignLabel(boardId: Int, stackId: Int, cardId: Int, labelId: Int) = throw NotImplementedError()
     override suspend fun removeLabel(boardId: Int, stackId: Int, cardId: Int, labelId: Int) = throw NotImplementedError()
-    override suspend fun getLabel(boardId: Int, labelId: Int): LabelDTO = throw NotImplementedError()
+
     override suspend fun createLabel(boardId: Int, title: String, color: String): LabelDTO = throw NotImplementedError()
     override suspend fun updateLabel(boardId: Int, labelId: Int, title: String?, color: String?): LabelDTO = throw NotImplementedError()
     override suspend fun deleteLabel(boardId: Int, labelId: Int) = throw NotImplementedError()

@@ -110,55 +110,7 @@ class ManageTagsUseCaseTest {
 
     // MARK: - getBookmarksByTag
 
-    @Test
-    fun `getBookmarksByTag with valid tag calls repository`() = runTest {
-        val bookmarks = listOf(testBookmark(tags = listOf("kotlin")))
-        repository.getBookmarksResult = Result.success(bookmarks)
-
-        val result = useCase.getBookmarksByTag(account, tag = "kotlin")
-
-        assertTrue(result.isSuccess)
-        assertEquals(1, result.getOrNull()?.size)
-    }
-
-    @Test
-    fun `getBookmarksByTag with blank tag returns failure`() = runTest {
-        val result = useCase.getBookmarksByTag(account, tag = "")
-
-        assertTrue(result.isFailure)
-        assertEquals("Tag cannot be empty", result.exceptionOrNull()?.message)
-    }
-
     // MARK: - getBookmarksByMultipleTags
-
-    @Test
-    fun `getBookmarksByMultipleTags with valid tags calls repository`() = runTest {
-        repository.getBookmarksResult = Result.success(emptyList())
-
-        val result = useCase.getBookmarksByMultipleTags(
-            account, tags = listOf("kotlin", "android")
-        )
-
-        assertTrue(result.isSuccess)
-    }
-
-    @Test
-    fun `getBookmarksByMultipleTags with empty tags returns failure`() = runTest {
-        val result = useCase.getBookmarksByMultipleTags(account, tags = emptyList())
-
-        assertTrue(result.isFailure)
-        assertEquals("Tags list cannot be empty", result.exceptionOrNull()?.message)
-    }
-
-    @Test
-    fun `getBookmarksByMultipleTags with invalid conjunction returns failure`() = runTest {
-        val result = useCase.getBookmarksByMultipleTags(
-            account, tags = listOf("a"), conjunction = "xor"
-        )
-
-        assertTrue(result.isFailure)
-        assertEquals("Conjunction must be 'and' or 'or'", result.exceptionOrNull()?.message)
-    }
 
     // MARK: - addTagsToBookmark
 
@@ -195,27 +147,4 @@ class ManageTagsUseCaseTest {
     }
 
     // MARK: - removeTagsFromBookmark
-
-    @Test
-    fun `removeTagsFromBookmark removes specified tags`() = runTest {
-        val existing = testBookmark(id = 1, tags = listOf("keep", "remove"))
-        repository.getBookmarkResult = Result.success(existing)
-        repository.updateBookmarkResult = Result.success(existing)
-
-        val result = useCase.removeTagsFromBookmark(account, bookmarkId = 1, tags = listOf("remove"))
-
-        assertTrue(result.isSuccess)
-        val updateCall = repository.updateBookmarkCalls.first()
-        val requestTags = updateCall.third.tags!!
-        assertTrue(requestTags.contains("keep"))
-        assertTrue(!requestTags.contains("remove"))
-    }
-
-    @Test
-    fun `removeTagsFromBookmark with empty tags returns failure`() = runTest {
-        val result = useCase.removeTagsFromBookmark(account, bookmarkId = 1, tags = emptyList())
-
-        assertTrue(result.isFailure)
-        assertEquals("Tags list cannot be empty", result.exceptionOrNull()?.message)
-    }
 }

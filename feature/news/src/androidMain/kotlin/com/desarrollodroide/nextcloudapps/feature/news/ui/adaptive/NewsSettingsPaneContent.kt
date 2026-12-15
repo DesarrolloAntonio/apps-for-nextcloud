@@ -293,11 +293,11 @@ fun NewsSettingsPaneContent(
                         options = NewsSortOption.entries,
                         selected = settings.sortOption,
                         label = { it.displayName },
-                        onSelect = { opcion ->
+                        onSelect = { option ->
                             onSettingsChange(
                                 settings.copy(
-                                    sortOption = opcion,
-                                    sortNewestFirst = opcion == NewsSortOption.NEWEST_FIRST
+                                    sortOption = option,
+                                    sortNewestFirst = option == NewsSortOption.NEWEST_FIRST
                                 )
                             )
                         },

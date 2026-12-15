@@ -7,18 +7,17 @@ import platform.Foundation.NSDocumentDirectory
 import platform.Foundation.NSFileManager
 import platform.Foundation.NSUserDomainMask
 
+internal actual inline fun <reified T : RoomDatabase> databaseBuilder(fileName: String): RoomDatabase.Builder<T> =
+    Room.databaseBuilder<T>(name = "${documentsPath()}/$fileName")
+
 @OptIn(ExperimentalForeignApi::class)
-actual fun getDatabaseBuilder(): RoomDatabase.Builder<DeckDatabase> {
-    val documentDirectory = NSFileManager.defaultManager.URLForDirectory(
+internal fun documentsPath(): String {
+    val documents = NSFileManager.defaultManager.URLForDirectory(
         directory = NSDocumentDirectory,
         inDomain = NSUserDomainMask,
         appropriateForURL = null,
         create = false,
         error = null,
     )
-    val dbFilePath = requireNotNull(documentDirectory?.path) + "/deck_database.db"
-    
-    return Room.databaseBuilder<DeckDatabase>(
-        name = dbFilePath
-    )
+    return requireNotNull(documents?.path)
 }

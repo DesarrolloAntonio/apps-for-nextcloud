@@ -536,13 +536,13 @@ class FakeNewsApi : NewsApi {
     override suspend fun createFolder(name: String) = NewsFolderResponseDTO(folders = emptyList())
     override suspend fun deleteFolder(folderId: Long) {}
     override suspend fun renameFolder(folderId: Long, name: String) {}
-    override suspend fun markFolderRead(folderId: Long, newestItemId: Long) {}
+
     override suspend fun getFeeds() = feedsResponse
     override suspend fun createFeed(url: String, folderId: Long?) = NewsFeedResponseDTO(feeds = emptyList())
     override suspend fun deleteFeed(feedId: Long) {}
     override suspend fun moveFeed(feedId: Long, folderId: Long?) {}
     override suspend fun renameFeed(feedId: Long, feedTitle: String) {}
-    override suspend fun markFeedRead(feedId: Long, newestItemId: Long) {}
+
     /** The real starred list of the server (`type = 2`). `null` = the request fails. */
     var starredItemsResponse: NewsItemResponseDTO? = NewsItemResponseDTO(items = emptyList())
     var getStarredItemsCalls = 0
@@ -555,8 +555,7 @@ class FakeNewsApi : NewsApi {
         getUpdatedItemsCallCount++
         return updatedItemsResponse
     }
-    override suspend fun markItemRead(itemId: Long) {}
-    override suspend fun markItemUnread(itemId: Long) {}
+
     /** Hook to simulate more queue arriving while the push is uploading. */
     var onMarkRead: (() -> Unit)? = null
 
@@ -574,8 +573,7 @@ class FakeNewsApi : NewsApi {
         if (shouldFail) throw Exception("API failure")
         markedUnreadIds.addAll(itemIds)
     }
-    override suspend fun markItemStarred(itemId: Long) {}
-    override suspend fun markItemUnstarred(itemId: Long) {}
+
     override suspend fun markMultipleItemsStarred(itemIds: List<Long>) {
         if (shouldFail) throw Exception("API failure")
         markedStarredIds.addAll(itemIds)
@@ -584,12 +582,6 @@ class FakeNewsApi : NewsApi {
         if (shouldFail) throw Exception("API failure")
         markedUnstarredIds.addAll(itemIds)
     }
-    override suspend fun markAllItemsRead(newestItemId: Long) {}
-    override suspend fun getVersion() = NewsVersionDTO(version = "1.0")
-    override suspend fun getStatus() = NewsStatusDTO(
-        version = "1.0",
-        warnings = NewsWarningsDTO(improperlyConfiguredCron = false, incorrectDbCharset = false)
-    )
 }
 
 class FakeNewsItemDao : NewsItemDao {
@@ -608,7 +600,6 @@ class FakeNewsItemDao : NewsItemDao {
     override suspend fun updateReadStatus(itemId: Long, unread: Boolean, syncStatus: NewsReadSyncStatus) {}
     override suspend fun updateStarredStatus(itemId: Long, starred: Boolean, syncStatus: NewsStarSyncStatus) {}
     override suspend fun updateMultipleReadStatus(itemIds: List<Long>, unread: Boolean, syncStatus: NewsReadSyncStatus) {}
-    override suspend fun updateMultipleStarredStatus(itemIds: List<Long>, starred: Boolean, syncStatus: NewsStarSyncStatus) {}
 
     /**
      * Compare-and-set. It only becomes SYNCED if the row **is still** in the state that was
@@ -661,9 +652,9 @@ class FakeNewsItemDao : NewsItemDao {
             it.readSyncStatus != NewsReadSyncStatus.SYNCED || it.starSyncStatus != NewsStarSyncStatus.SYNCED
         }
     override fun observePendingSyncCount(accountId: String): Flow<Int> = flowOf(pendingSyncItems.size)
-    override fun observeUnreadCount(accountId: String): Flow<Int> = flowOf(0)
+
     override fun observeStarredCount(accountId: String): Flow<Int> = flowOf(0)
-    override fun observeUnreadCountByFeed(accountId: String, feedId: Long): Flow<Int> = flowOf(0)
+
     override suspend fun markAllAsRead(accountId: String, newestItemId: Long, syncStatus: NewsReadSyncStatus) {}
     override suspend fun markFeedAsRead(accountId: String, feedId: Long, newestItemId: Long, syncStatus: NewsReadSyncStatus) {}
     override suspend fun markFolderAsRead(accountId: String, folderId: Long, newestItemId: Long, syncStatus: NewsReadSyncStatus) {}
@@ -682,11 +673,10 @@ class FakeNewsItemDao : NewsItemDao {
     /** SYNCED starred items the phone has, and which ones ended up losing their star. */
     var localStarredIds = listOf<Long>()
     val unstarred = mutableListOf<Long>()
-    override suspend fun getSyncedStarredCount(accountId: String): Int = localStarredIds.size
+
     override suspend fun getStarredSyncedItemIds(accountId: String): List<Long> = localStarredIds
     override suspend fun unstarItems(itemIds: List<Long>) { unstarred.addAll(itemIds) }
     override suspend fun deleteAll() {}
-    override suspend fun deleteAllForAccount(accountId: String) {}
 }
 
 class FakeNewsFeedDao : NewsFeedDao {
@@ -699,12 +689,11 @@ class FakeNewsFeedDao : NewsFeedDao {
     var upsertedFeeds = mutableListOf<NewsFeedEntity>()
 
     override fun observeFeeds(accountId: String) = flowOf(emptyList<NewsFeedEntity>())
-    override fun observeFeedsByFolder(accountId: String, folderId: Long) = flowOf(emptyList<NewsFeedEntity>())
+
     override suspend fun getFeeds(accountId: String): List<NewsFeedEntity> = emptyList()
     override suspend fun upsertFeeds(feeds: List<NewsFeedEntity>) { upsertedFeeds.addAll(feeds) }
     override suspend fun deleteRemovedFeeds(accountId: String, serverIds: List<Long>) {}
     override suspend fun deleteAll() {}
-    override suspend fun deleteAllForAccount(accountId: String) {}
 }
 
 class FakeNewsFolderDao : NewsFolderDao {
@@ -715,5 +704,4 @@ class FakeNewsFolderDao : NewsFolderDao {
     override suspend fun upsertFolders(folders: List<NewsFolderEntity>) { upsertedFolders.addAll(folders) }
     override suspend fun deleteRemovedFolders(accountId: String, serverIds: List<Long>) {}
     override suspend fun deleteAll() {}
-    override suspend fun deleteAllForAccount(accountId: String) {}
 }

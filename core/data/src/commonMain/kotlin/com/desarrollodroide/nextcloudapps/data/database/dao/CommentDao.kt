@@ -10,11 +10,6 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface CommentDao {
-    @Query("SELECT * FROM comments WHERE cardId = :cardId AND syncStatus != 'PENDING_DELETE' ORDER BY creationDateTime DESC")
-    fun observeCommentsByCardId(cardId: Int): Flow<List<CommentEntity>>
-
-    @Query("SELECT * FROM comments WHERE cardId = :cardId ORDER BY creationDateTime DESC")
-    suspend fun getCommentsByCardId(cardId: Int): List<CommentEntity>
 
     @Query("SELECT * FROM comments WHERE cardId = :cardId AND syncStatus != 'PENDING_DELETE' ORDER BY creationDateTime DESC")
     suspend fun getVisibleCommentsByCardId(cardId: Int): List<CommentEntity>
@@ -43,22 +38,15 @@ interface CommentDao {
     /**
      * Re-points the comments of a temporary card to its real id.
      *
-     * `replacePendingCard` deleted the old card before inserting the new one, and since comments have
-     * `onDelete = CASCADE`, the delete **took them with it**: a comment written offline on a card
-     * created offline vanished right when syncing, which is the moment the user assumes it is safe.
+     * They hang from `cardId` with `onDelete = CASCADE`, so deleting the temporary card would take the
+     * comments written offline with it.
      */
     @Query("UPDATE comments SET cardId = :newId WHERE cardId = :oldId")
     suspend fun reassignCardId(oldId: Int, newId: Int)
-
-    @Query("DELETE FROM comments WHERE cardId = :cardId")
-    suspend fun deleteCommentsByCardId(cardId: Int)
 
     @Query("DELETE FROM comments WHERE cardId = :cardId AND syncStatus = 'SYNCED'")
     suspend fun deleteSyncedCommentsByCardId(cardId: Int)
 
     @Query("DELETE FROM comments WHERE id = :commentId")
     suspend fun deleteCommentById(commentId: Int)
-
-    @Query("DELETE FROM comments")
-    suspend fun deleteAllComments()
 }

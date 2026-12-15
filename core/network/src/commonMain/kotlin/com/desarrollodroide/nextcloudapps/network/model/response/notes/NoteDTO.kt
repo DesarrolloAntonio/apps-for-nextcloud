@@ -15,10 +15,3 @@ data class NoteDTO(
     val error: Boolean = false,
     val errorType: String = ""
 )
-
-@Serializable
-data class NotesSettingsDTO(
-    val notesPath: String = "Notes",
-    val fileSuffix: String = ".md",
-    val noteMode: String = "rich"
-)

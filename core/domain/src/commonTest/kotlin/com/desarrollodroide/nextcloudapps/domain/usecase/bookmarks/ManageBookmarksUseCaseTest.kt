@@ -122,30 +122,6 @@ class ManageBookmarksUseCaseTest {
 
     // MARK: - quickCreateBookmark
 
-    @Test
-    fun `quickCreateBookmark with valid url calls repository`() = runTest {
-        val result = useCase.quickCreateBookmark(account, url = "https://quick.com")
-
-        assertTrue(result.isSuccess)
-        assertEquals(1, repository.quickCreateBookmarkCalls.size)
-    }
-
-    @Test
-    fun `quickCreateBookmark with blank url returns failure`() = runTest {
-        val result = useCase.quickCreateBookmark(account, url = "")
-
-        assertTrue(result.isFailure)
-        assertEquals("URL cannot be empty", result.exceptionOrNull()?.message)
-    }
-
-    @Test
-    fun `quickCreateBookmark with invalid url returns failure`() = runTest {
-        val result = useCase.quickCreateBookmark(account, url = "invalid")
-
-        assertTrue(result.isFailure)
-        assertEquals("Invalid URL format", result.exceptionOrNull()?.message)
-    }
-
     // MARK: - clickBookmark
 
     @Test
@@ -175,14 +151,4 @@ class ManageBookmarksUseCaseTest {
     }
 
     // MARK: - exportBookmarks
-
-    @Test
-    fun `exportBookmarks delegates to repository`() = runTest {
-        repository.exportBookmarksResult = Result.success("<html>bookmarks</html>")
-
-        val result = useCase.exportBookmarks(account)
-
-        assertTrue(result.isSuccess)
-        assertEquals(1, repository.exportBookmarksCalls.size)
-    }
 }

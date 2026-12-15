@@ -10,9 +10,8 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- * Tests for the Deck DTO→Domain network mappers. Until now only DTO *serialization* and
- * entity↔domain mappers were covered; the DTO→Domain network mappers (the whole board→stack→
- * label→acl→owner tree, plus edge coalescing) had no tests.
+ * Tests for the Deck DTO→Domain network mappers: the whole board→stack→label→acl→owner tree, plus edge
+ * coalescing.
  *
  * The board-tree test reuses the rich [TestData.BOARD_COMPLETE] JSON to exercise the full nested
  * mapper graph in one pass; the LabelDTO tests pin the documented `boardId ?: 0` coalescing

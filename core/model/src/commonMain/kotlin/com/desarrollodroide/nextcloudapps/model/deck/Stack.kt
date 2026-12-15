@@ -17,12 +17,6 @@ data class Stack(
 )
 
 @Serializable
-data class CreateStackRequest(
-    val title: String,
-    val order: Int = 999
-)
-
-@Serializable
 data class UpdateStackRequest(
     val title: String? = null,
     val order: Int? = null

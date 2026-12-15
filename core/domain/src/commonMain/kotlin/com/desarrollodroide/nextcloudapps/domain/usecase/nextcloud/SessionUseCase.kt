@@ -79,17 +79,14 @@ class SessionUseCase(
      * The ORDER matters: the caches are cleaned BEFORE dropping the session. The other way round, a
      * cleanup step that needs the account (or that triggers a read) finds itself without a session.
      *
-     * Each step is isolated: before, a failure in the first one aborted all the others and left
-     * half of the previous account on disk. A logout has to be as complete as possible even if
-     * something fails along the way.
+     * Each step is isolated, so that one failure does not leave the rest of the account on disk.
      *
-     * Emptying Room is not enough: the sync state lives in Settings and survived. The per-board
-     * ETags and the Bookmarks root hash are cleared in [StackRepository.clearAllStacksEtags] and in
-     * the Bookmarks `clearLocalCache`; without that, after logging in again the server answered 304
-     * on an empty database and the boards and bookmarks looked EMPTY.
+     * Emptying Room is not enough: the sync state lives in Settings. With the per-board ETags or the
+     * Bookmarks root hash of before, after logging in again the server would answer 304 on an empty
+     * database, and the boards and bookmarks would look empty.
      *
-     * PENDING (not covered here): this still destroys pending offline changes without warning.
-     * Warning first needs a confirmation in the UI; it is left as a separate backlog item.
+     * It also deletes the changes that have not been uploaded: the UI warns first with
+     * [ObservePendingOfflineChangesUseCase].
      */
     suspend fun logout() {
         logger.d { "Logging out user" }
@@ -104,8 +101,8 @@ class SessionUseCase(
         step("Notes database") { notesRepository?.clearLocalCache() }
         step("Bookmarks database + root hash") { bookmarksRepository?.clearLocalCache() }
 
-        // Without this the WebView session cookie survived, and on going back to "Add account" the
-        // login page came up ALREADY authenticated as the previous user.
+        // With the WebView session cookie still there, "Add account" would open the login page already
+        // authenticated as the previous user.
         step("WebView cookies") { clearWebViewCookies() }
 
         // The session goes last: any of the cleanups above may need it.
@@ -130,10 +127,5 @@ class SessionUseCase(
     
     suspend fun getSavedCredentials(): SavedCredentials? {
         return authRepository.getSavedCredentials()
-    }
-    
-    suspend fun clearSavedCredentials() {
-        logger.d { "Clearing saved credentials" }
-        authRepository.clearSavedCredentials()
     }
 }

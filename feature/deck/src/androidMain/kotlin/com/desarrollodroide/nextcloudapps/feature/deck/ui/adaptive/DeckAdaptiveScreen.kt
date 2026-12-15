@@ -233,10 +233,10 @@ fun DeckAdaptiveScreen(
                         //
                         // An empty `boards` means "still loading", not "no longer there": without that guard the pane
                         // would flicker to empty on every start.
-                        val sigueExistiendo = uiState.boards.isEmpty() ||
+                        val stillExists = uiState.boards.isEmpty() ||
                             uiState.boards.any { it.id == content.boardId }
 
-                        if (!sigueExistiendo) {
+                        if (!stillExists) {
                             EmptyDetailPane()
                             return@AnimatedPane
                         }

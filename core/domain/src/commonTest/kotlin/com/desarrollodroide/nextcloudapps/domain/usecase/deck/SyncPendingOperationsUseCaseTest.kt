@@ -58,26 +58,6 @@ class SyncPendingOperationsUseCaseTest {
 
     // ── syncWithRetry ────────────────────────────────────────────────
 
-    @Test
-    fun `syncWithRetry succeeds on first attempt`() = runTest {
-        syncManager.syncResult = Result.success(5)
-
-        val result = useCase.syncWithRetry(account, maxRetries = 3)
-
-        assertTrue(result.isSuccess)
-        assertEquals(5, result.getOrNull())
-    }
-
-    @Test
-    fun `syncWithRetry fails after maxRetries`() = runTest {
-        syncManager.syncResult = Result.failure(Exception("Network"))
-
-        val result = useCase.syncWithRetry(account, maxRetries = 1)
-
-        assertTrue(result.isFailure)
-        assertEquals("Failed to sync after 1 attempts", result.exceptionOrNull()?.message)
-    }
-
     // ── getPendingSyncCount ──────────────────────────────────────────
 
     @Test
@@ -132,11 +112,8 @@ class SyncPendingOperationsUseCaseTest {
 
     @Test
     fun `discarding a board delete BRINGS BACK the board`() = runTest {
-        // This used to call `markBoardAsSynced`, which only changes `syncStatus` and leaves
-        // `deletedAt` set: since all the table queries filter `deletedAt = 0`, the board stayed
-        // hidden, and on the next sync `handleLocalDeletedRemoteActive` put it back in
-        // PENDING_DELETE and it ended up deleted on the server. The user discarded the delete and
-        // lost the board anyway, with no way back.
+        // `markBoardAsSynced` is not enough: it leaves `deletedAt` set, the board stays hidden and the next
+        // sync deletes it on the server anyway.
         val operation = PendingSyncOperation(
             id = "op-board-del",
             type = PendingSyncOperationType.BOARD_DELETE,
@@ -252,8 +229,7 @@ class SyncPendingOperationsUseCaseTest {
 
     @Test
     fun `discardPendingOperation STACK_DELETE brings back the list`() = runTest {
-        // This used to assert `markStackAsSynced`, which leaves `deletedAt` set and the list
-        // hidden. Discarding a delete has to bring the list back, not just take it out of the queue.
+        // Not `markStackAsSynced`, which leaves `deletedAt` set and the list hidden.
         val operation = PendingSyncOperation(
             id = "op6",
             type = PendingSyncOperationType.STACK_DELETE,
@@ -272,8 +248,8 @@ class SyncPendingOperationsUseCaseTest {
 
     @Test
     fun `discardPendingOperation USER_ASSIGN drops only the queued assignment`() = runTest {
-        // It used to fall into the `else`: the trash button of "Pending Sync" did nothing. The uid
-        // with underscores checks that it is read correctly from the id, which uses them as separator too.
+        // The uid with underscores checks that it is read correctly from the id, which uses them as
+        // separator too.
         val operation = userOperation(PendingSyncOperationType.USER_ASSIGN, cardId = 818, uid = "city_ville_1")
 
         val result = useCase.discardPendingOperation(operation)

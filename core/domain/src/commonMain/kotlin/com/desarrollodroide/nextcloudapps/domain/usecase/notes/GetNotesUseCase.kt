@@ -37,15 +37,4 @@ class GetNotesUseCase(
     fun observeNotes(account: NextcloudAccount): Flow<List<Note>> {
         return notesRepository.observeNotes(account)
     }
-
-    suspend fun getCategories(
-        account: NextcloudAccount
-    ): Result<List<String>> {
-        return notesRepository.getNotes(account).map { notes ->
-            notes.map { it.category }
-                .filter { it.isNotBlank() }
-                .distinct()
-                .sorted()
-        }
-    }
 }

@@ -8,6 +8,7 @@ import com.desarrollodroide.nextcloudapps.network.ktor.nextcloudHeaders
 import com.desarrollodroide.nextcloudapps.network.model.response.news.*
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
+import io.ktor.client.plugins.timeout
 import io.ktor.client.request.*
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.*
@@ -25,6 +26,17 @@ internal class KtorNewsApi(
 
     companion object {
         private const val API_BASE_PATH = "/index.php/apps/news/api/v1-3"
+        private const val ARTICLES_REQUEST_TIMEOUT_MS = 120_000L
+        private const val ARTICLES_SOCKET_TIMEOUT_MS = 60_000L
+    }
+
+    /**
+     * With thousands of articles, a small server can take over 20 s to send the first byte, whatever the batch
+     * size. With the general timeouts the articles would never arrive.
+     */
+    private fun HttpRequestBuilder.articlesTimeout() = timeout {
+        requestTimeoutMillis = ARTICLES_REQUEST_TIMEOUT_MS
+        socketTimeoutMillis = ARTICLES_SOCKET_TIMEOUT_MS
     }
 
     // Folder operations
@@ -105,26 +117,6 @@ internal class KtorNewsApi(
             throw HttpException(
                 response.status.value,
                 "Failed to rename folder: ${response.status}"
-            )
-        }
-    }
-
-    override suspend fun markFolderRead(folderId: Long, newestItemId: Long) {
-        val session = sessionProvider()
-        val requestUrl = "${session.baseUrl}$API_BASE_PATH/folders/$folderId/read"
-        logger.d { "API Request - POST $requestUrl" }
-
-        val request = MarkFeedReadRequestDTO(newestItemId = newestItemId)
-        val response = httpClient.post(requestUrl) {
-            nextcloudHeaders(session)
-            contentType(ContentType.Application.Json)
-            setBody(json.encodeToString(MarkFeedReadRequestDTO.serializer(), request))
-        }
-
-        if (!response.status.isSuccess()) {
-            throw HttpException(
-                response.status.value,
-                "Failed to mark folder read: ${response.status}"
             )
         }
     }
@@ -231,26 +223,6 @@ internal class KtorNewsApi(
         }
     }
 
-    override suspend fun markFeedRead(feedId: Long, newestItemId: Long) {
-        val session = sessionProvider()
-        val requestUrl = "${session.baseUrl}$API_BASE_PATH/feeds/$feedId/read"
-        logger.d { "API Request - POST $requestUrl" }
-
-        val request = MarkFeedReadRequestDTO(newestItemId = newestItemId)
-        val response = httpClient.post(requestUrl) {
-            nextcloudHeaders(session)
-            contentType(ContentType.Application.Json)
-            setBody(json.encodeToString(MarkFeedReadRequestDTO.serializer(), request))
-        }
-
-        if (!response.status.isSuccess()) {
-            throw HttpException(
-                response.status.value,
-                "Failed to mark feed read: ${response.status}"
-            )
-        }
-    }
-
     // Item operations
     override suspend fun getItems(
         batchSize: Int,
@@ -266,6 +238,7 @@ internal class KtorNewsApi(
 
         val response = httpClient.get(requestUrl) {
             nextcloudHeaders(session)
+            articlesTimeout()
             parameter("batchSize", batchSize)
             parameter("offset", offset)
             parameter("type", type)
@@ -300,6 +273,7 @@ internal class KtorNewsApi(
 
         val response = httpClient.get(requestUrl) {
             nextcloudHeaders(session)
+            articlesTimeout()
             parameter("lastModified", lastModified)
             parameter("type", type)
             parameter("id", id)
@@ -318,40 +292,6 @@ internal class KtorNewsApi(
         // ContentNegotiation decodes the same DI Json streaming from the network
         // buffer, and Dispatchers.Default keeps it off the main thread.
         response.body()
-    }
-
-    override suspend fun markItemRead(itemId: Long) {
-        val session = sessionProvider()
-        val requestUrl = "${session.baseUrl}$API_BASE_PATH/items/$itemId/read"
-        logger.d { "API Request - POST $requestUrl" }
-
-        val response = httpClient.post(requestUrl) {
-            nextcloudHeaders(session)
-        }
-
-        if (!response.status.isSuccess()) {
-            throw HttpException(
-                response.status.value,
-                "Failed to mark item read: ${response.status}"
-            )
-        }
-    }
-
-    override suspend fun markItemUnread(itemId: Long) {
-        val session = sessionProvider()
-        val requestUrl = "${session.baseUrl}$API_BASE_PATH/items/$itemId/unread"
-        logger.d { "API Request - POST $requestUrl" }
-
-        val response = httpClient.post(requestUrl) {
-            nextcloudHeaders(session)
-        }
-
-        if (!response.status.isSuccess()) {
-            throw HttpException(
-                response.status.value,
-                "Failed to mark item unread: ${response.status}"
-            )
-        }
     }
 
     override suspend fun markMultipleItemsRead(itemIds: List<Long>) {
@@ -390,40 +330,6 @@ internal class KtorNewsApi(
             throw HttpException(
                 response.status.value,
                 "Failed to mark multiple items unread: ${response.status}"
-            )
-        }
-    }
-
-    override suspend fun markItemStarred(itemId: Long) {
-        val session = sessionProvider()
-        val requestUrl = "${session.baseUrl}$API_BASE_PATH/items/$itemId/star"
-        logger.d { "API Request - POST $requestUrl" }
-
-        val response = httpClient.post(requestUrl) {
-            nextcloudHeaders(session)
-        }
-
-        if (!response.status.isSuccess()) {
-            throw HttpException(
-                response.status.value,
-                "Failed to star item: ${response.status}"
-            )
-        }
-    }
-
-    override suspend fun markItemUnstarred(itemId: Long) {
-        val session = sessionProvider()
-        val requestUrl = "${session.baseUrl}$API_BASE_PATH/items/$itemId/unstar"
-        logger.d { "API Request - POST $requestUrl" }
-
-        val response = httpClient.post(requestUrl) {
-            nextcloudHeaders(session)
-        }
-
-        if (!response.status.isSuccess()) {
-            throw HttpException(
-                response.status.value,
-                "Failed to unstar item: ${response.status}"
             )
         }
     }
@@ -468,64 +374,5 @@ internal class KtorNewsApi(
         }
     }
 
-    override suspend fun markAllItemsRead(newestItemId: Long) {
-        val session = sessionProvider()
-        val requestUrl = "${session.baseUrl}$API_BASE_PATH/items/read"
-        logger.d { "API Request - POST $requestUrl" }
-
-        val request = MarkAllReadRequestDTO(newestItemId = newestItemId)
-        val response = httpClient.post(requestUrl) {
-            nextcloudHeaders(session)
-            contentType(ContentType.Application.Json)
-            setBody(json.encodeToString(MarkAllReadRequestDTO.serializer(), request))
-        }
-
-        if (!response.status.isSuccess()) {
-            throw HttpException(
-                response.status.value,
-                "Failed to mark all items read: ${response.status}"
-            )
-        }
-    }
-
     // Status operations
-    override suspend fun getVersion(): NewsVersionDTO {
-        val session = sessionProvider()
-        val requestUrl = "${session.baseUrl}$API_BASE_PATH/version"
-        logger.d { "API Request - GET $requestUrl" }
-
-        val response = httpClient.get(requestUrl) {
-            nextcloudHeaders(session)
-        }
-
-        if (!response.status.isSuccess()) {
-            throw HttpException(
-                response.status.value,
-                "Failed to fetch version: ${response.status}"
-            )
-        }
-
-        val responseText = response.bodyAsText()
-        return json.decodeFromString(responseText)
-    }
-
-    override suspend fun getStatus(): NewsStatusDTO {
-        val session = sessionProvider()
-        val requestUrl = "${session.baseUrl}$API_BASE_PATH/status"
-        logger.d { "API Request - GET $requestUrl" }
-
-        val response = httpClient.get(requestUrl) {
-            nextcloudHeaders(session)
-        }
-
-        if (!response.status.isSuccess()) {
-            throw HttpException(
-                response.status.value,
-                "Failed to fetch status: ${response.status}"
-            )
-        }
-
-        val responseText = response.bodyAsText()
-        return json.decodeFromString(responseText)
-    }
 }

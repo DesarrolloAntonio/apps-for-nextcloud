@@ -139,32 +139,6 @@ class LoginUseCaseTest {
 
     // MARK: - verifyServer
 
-    @Test
-    fun `verifyServer with valid server returns true`() = runTest {
-        authRepository.verifyServerResult = true
-
-        val result = useCase.verifyServer("https://cloud.example.com")
-
-        assertTrue(result)
-    }
-
-    @Test
-    fun `verifyServer with blank url returns false`() = runTest {
-        val result = useCase.verifyServer("")
-
-        assertFalse(result)
-        assertEquals(0, authRepository.verifyServerCalls.size)
-    }
-
-    @Test
-    fun `verifyServer with invalid server returns false`() = runTest {
-        authRepository.verifyServerResult = false
-
-        val result = useCase.verifyServer("https://not-nextcloud.com")
-
-        assertFalse(result)
-    }
-
     // MARK: - saveSession / saveCredentials / clearSavedCredentials
 
     @Test

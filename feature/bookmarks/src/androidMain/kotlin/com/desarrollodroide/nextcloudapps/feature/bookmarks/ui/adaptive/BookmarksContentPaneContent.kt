@@ -201,7 +201,7 @@ fun BookmarksContentPaneContent(
                             onDelete = onBulkDelete,
                             onMoveToFolder = onBulkMove,
                             onAddTags = onBulkTag,
-                            permiteEditar = activeFilter != BookmarkFilter.TRASH
+                            allowsEditing = activeFilter != BookmarkFilter.TRASH
                         )
                     } else {
                         TopAppBar(

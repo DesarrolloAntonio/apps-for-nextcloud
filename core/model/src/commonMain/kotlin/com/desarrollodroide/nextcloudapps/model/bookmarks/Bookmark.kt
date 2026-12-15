@@ -1,6 +1,5 @@
 package com.desarrollodroide.nextcloudapps.model.bookmarks
 
-import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -48,16 +47,4 @@ data class UpdateBookmarkRequest(
     val description: String? = null,
     val tags: List<String>? = null,
     val folders: List<Int>? = null
-)
-
-@Serializable
-data class BookmarkResponse(
-    val status: String,
-    val item: Bookmark? = null,
-    val data: List<Bookmark>? = null
-)
-
-@Serializable
-data class BookmarkClickRequest(
-    val url: String
 )

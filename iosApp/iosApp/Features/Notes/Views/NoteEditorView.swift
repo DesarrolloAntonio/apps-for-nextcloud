@@ -23,7 +23,7 @@ struct NoteEditorView: View {
 
     /// The cursor starts in the Title when the note is new. Without it you created a note and were left
     /// with no cursor and no keyboard, only the "Title" placeholder.
-    @FocusState private var tituloEnfocado: Bool
+    @FocusState private var titleFocused: Bool
 
     /// Whether this is a brand new note (vs editing an existing one).
     private var isNew: Bool {
@@ -81,11 +81,11 @@ struct NoteEditorView: View {
             .font(.system(size: 26, weight: .bold))
             .padding(.horizontal, 16)
             .padding(.top, 12)
-            .focused($tituloEnfocado)
+            .focused($titleFocused)
             .onAppear {
                 // Only on a new note: opening an existing one must not pop the keyboard up by itself
                 // (same criterion as on Android).
-                if isNew { tituloEnfocado = true }
+                if isNew { titleFocused = true }
             }
 
             // Category chip — tap to change

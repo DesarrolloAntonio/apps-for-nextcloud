@@ -24,10 +24,9 @@ interface NewsItemDao {
     /**
      * The account-wide lists carry a **truncated** body.
      *
-     * `SELECT *` on the three global queries loaded the whole `body` of every article: with a large
-     * account that is ~9,500 articles and about 50 MB of bodies in memory, just to draw a
-     * 100-character preview. 500 bytes is plenty for that preview even after stripping HTML tags. The
-     * detail screen does **not** use this row: `selectItem` fetches the whole article by id (see
+     * The whole `body` of every article of a large account is tens of MB in memory, just to draw a
+     * 100-character preview. 500 characters are plenty for it even after stripping HTML tags. The detail
+     * screen does **not** use this row: `selectItem` fetches the whole article by id (see
      * `NewsViewModel.selectItem`).
      */
     @Query("SELECT id, guid, guidHash, url, title, author, pubDate, substr(body, 1, 500) AS body, enclosureMime, enclosureLink, mediaThumbnail, mediaDescription, feedId, unread, starred, lastModified, fingerprint, rtl, accountId, cachedAt, readSyncStatus, starSyncStatus FROM news_items WHERE accountId = :accountId ORDER BY pubDate DESC")
@@ -40,9 +39,8 @@ interface NewsItemDao {
     fun observeStarredItems(accountId: String): Flow<List<NewsItemEntity>>
 
     /**
-     * Feed and folder, truncated like the global ones: a single feed can weigh just as much. With a
-     * large account two feeds have ~5,400 and ~11,900 articles and 43 MB of bodies each; `SELECT *`
-     * blew the 256 MB heap of a mid-range phone when opening them (OOM in `nativeGetText`).
+     * Feed and folder, truncated like the global ones: a single feed can weigh just as much, enough to
+     * run out of memory on a mid-range phone.
      */
     @Query("SELECT id, guid, guidHash, url, title, author, pubDate, substr(body, 1, 500) AS body, enclosureMime, enclosureLink, mediaThumbnail, mediaDescription, feedId, unread, starred, lastModified, fingerprint, rtl, accountId, cachedAt, readSyncStatus, starSyncStatus FROM news_items WHERE accountId = :accountId AND feedId = :feedId ORDER BY pubDate DESC")
     fun observeItemsByFeed(accountId: String, feedId: Long): Flow<List<NewsItemEntity>>
@@ -71,8 +69,8 @@ interface NewsItemDao {
 
     // === Local state operations (optimistic update) ===
 
-    // Each operation touches ONLY its own column. Marking as read can no longer erase a starred
-    // change that is pending upload, or the other way round.
+    // Each operation touches ONLY its own column. Marking as read does not erase a starred change
+    // that is pending upload, or the other way round.
 
     @Query("UPDATE news_items SET unread = :unread, readSyncStatus = :syncStatus WHERE id = :itemId")
     suspend fun updateReadStatus(itemId: Long, unread: Boolean, syncStatus: NewsReadSyncStatus)
@@ -82,9 +80,6 @@ interface NewsItemDao {
 
     @Query("UPDATE news_items SET unread = :unread, readSyncStatus = :syncStatus WHERE id IN (:itemIds)")
     suspend fun updateMultipleReadStatus(itemIds: List<Long>, unread: Boolean, syncStatus: NewsReadSyncStatus)
-
-    @Query("UPDATE news_items SET starred = :starred, starSyncStatus = :syncStatus WHERE id IN (:itemIds)")
-    suspend fun updateMultipleStarredStatus(itemIds: List<Long>, starred: Boolean, syncStatus: NewsStarSyncStatus)
 
     /**
      * Marks SYNCED **only if the row is still in the state that was uploaded**.
@@ -118,9 +113,8 @@ interface NewsItemDao {
     /**
      * Marks **exactly** these articles as read.
      *
-     * In *Starred* and in a search there is no feed or folder, so "mark all read" fell back to
-     * [markAllAsRead], which cuts by id over the WHOLE account — and the dialog promised "every
-     * article in "Starred"". No way back. Here the list of ids IS the scope.
+     * In *Starred* and in a search there is no feed or folder to cut by, and [markAllAsRead] cuts by id
+     * over the WHOLE account. Here the list of ids IS the scope.
      */
     @Query("UPDATE news_items SET unread = 0, readSyncStatus = :syncStatus WHERE accountId = :accountId AND unread = 1 AND id IN (:itemIds)")
     suspend fun markPendingRead(accountId: String, itemIds: List<Long>, syncStatus: NewsReadSyncStatus)
@@ -159,14 +153,8 @@ interface NewsItemDao {
 
     // === Counts ===
 
-    @Query("SELECT COUNT(*) FROM news_items WHERE accountId = :accountId AND unread = 1")
-    fun observeUnreadCount(accountId: String): Flow<Int>
-
     @Query("SELECT COUNT(*) FROM news_items WHERE accountId = :accountId AND starred = 1")
     fun observeStarredCount(accountId: String): Flow<Int>
-
-    @Query("SELECT COUNT(*) FROM news_items WHERE accountId = :accountId AND feedId = :feedId AND unread = 1")
-    fun observeUnreadCountByFeed(accountId: String, feedId: Long): Flow<Int>
 
     // === Reconciliation ===
 
@@ -200,12 +188,6 @@ interface NewsItemDao {
     suspend fun markItemsAsRead(itemIds: List<Long>)
 
     /**
-     * Get total count of locally starred SYNCED items.
-     */
-    @Query("SELECT COUNT(*) FROM news_items WHERE accountId = :accountId AND starred = 1 AND starSyncStatus = 'SYNCED'")
-    suspend fun getSyncedStarredCount(accountId: String): Int
-
-    /**
      * Get IDs of starred SYNCED items, ordered oldest first.
      * Used by SyncManager to compute which items to unstar during reconciliation.
      */
@@ -223,9 +205,6 @@ interface NewsItemDao {
     suspend fun unstarItems(itemIds: List<Long>)
 
     // === Cleanup ===
-
-    @Query("DELETE FROM news_items WHERE accountId = :accountId")
-    suspend fun deleteAllForAccount(accountId: String)
 
     @Query("DELETE FROM news_items")
     suspend fun deleteAll()

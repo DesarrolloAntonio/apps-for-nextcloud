@@ -10,7 +10,7 @@ class CardOrderTest {
 
     @Test
     fun `a card created offline goes last even when order ties`() {
-        // It used to jump from the first position to the last one on sync.
+        // Otherwise it would jump from the first position to the last one on sync.
         val cards = listOf(card(10, 999), card(-5, 999), card(11, 999))
         assertEquals(listOf(10, 11, -5), cards.sortedWith(cardBoardOrder).map { it.id })
     }

@@ -5,7 +5,6 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import com.desarrollodroide.nextcloudapps.data.database.entities.PendingCloneOpEntity
-import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface PendingCloneOpDao {
@@ -27,7 +26,4 @@ interface PendingCloneOpDao {
 
     @Query("SELECT COUNT(*) FROM pending_clone_ops")
     suspend fun count(): Int
-
-    @Query("SELECT COUNT(*) FROM pending_clone_ops")
-    fun observeCount(): Flow<Int>
 }

@@ -5,18 +5,12 @@ import com.desarrollodroide.nextcloudapps.model.deck.Comment
 import kotlinx.coroutines.flow.Flow
 
 interface CommentRepository {
-    fun observeComments(cardId: Int): Flow<List<Comment>>
 
     suspend fun getComments(
         account: NextcloudAccount,
         cardId: Int,
         limit: Int = 100,
         offset: Int = 0
-    ): Result<List<Comment>>
-
-    suspend fun refreshComments(
-        account: NextcloudAccount,
-        cardId: Int
     ): Result<List<Comment>>
 
     suspend fun createComment(

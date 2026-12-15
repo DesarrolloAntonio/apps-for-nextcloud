@@ -5,11 +5,9 @@ import com.desarrollodroide.nextcloudapps.data.database.entities.NoteEntity
 import com.desarrollodroide.nextcloudapps.model.notes.NotesSyncStatus
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.network.api.notes.NotesApi
-import com.desarrollodroide.nextcloudapps.network.ktor.ConflictException
 import com.desarrollodroide.nextcloudapps.model.HttpException
 import com.desarrollodroide.nextcloudapps.model.NotModifiedException
 import com.desarrollodroide.nextcloudapps.network.model.response.notes.NoteDTO
-import com.desarrollodroide.nextcloudapps.network.model.response.notes.NotesSettingsDTO
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
@@ -17,7 +15,6 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlinx.coroutines.launch
 import kotlin.test.assertEquals
-import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import com.desarrollodroide.nextcloudapps.model.notes.NoteConflictResolution
@@ -231,9 +228,8 @@ class NotesRepositoryImplTest {
     @Test
     fun `a 412 on a read-only note is NOT counted as saved`() = runTest {
         // The Notes server answers **412** —not 403— to a PUT on a note shared read-only. `stashConflict`
-        // already reverted the row and marked it readonly, but this still returned SUCCESS: the editor
-        // closed and the user read "Note updated" over an edit that the server had rejected and that no
-        // longer existed even locally. (Measured with a second account as the recipient.)
+        // reverts the row, so with a success the user would read "Note updated" over a text that no longer
+        // exists anywhere.
         fakeDao.stored.add(entity(id = 5, accountId = accountAId, etag = "old"))
         fakeApi.throwOnUpdate = HttpException(412, "Precondition Failed")
         fakeApi.notesToReturn = listOf(dto(id = 5, etag = "remote-etag", readonly = true))
@@ -353,10 +349,8 @@ class NotesRepositoryImplTest {
 
     @Test
     fun `a 403 on save is NOT queued - it marks the note read-only`() = runTest {
-        // Found with a second account as the recipient of a read-only share. This used to fall into the
-        // "we could not reach the server" branch: it returned SUCCESS, the editor closed, the user read
-        // "Note updated" and the row stayed PENDING_UPDATE, retried against a server that would always
-        // say no.
+        // Treated as "we could not reach the server", the user would read "Note updated" and the row would
+        // be retried forever against a server that always says no.
         fakeDao.stored.add(entity(id = 5, accountId = accountAId, etag = "old"))
         fakeApi.throwOnUpdate = HttpException(403, "Forbidden")
 
@@ -569,10 +563,9 @@ class NotesRepositoryImplTest {
     @Test
     fun `after creating a note - the next pull is NOT conditional`() = runTest {
         // The list ETag is a hash of the content, so it goes back to an earlier value when the server
-        // goes back to an earlier state (measured: creating a note changes it and deleting it brings it
-        // back to the previous one). If the app changes the list by itself and keeps sending the old
-        // ETag, the next load gets a 304 and **does not prune**: a note deleted from another device
-        // stayed visible until the app was restarted.
+        // goes back to an earlier state: creating a note changes it and deleting it brings it back. If the
+        // app changes the list by itself and keeps sending the old ETag, the next load gets a 304 and
+        // **does not prune**: a note deleted from another device would stay visible.
         fakeApi.etagToReturn = "etag-1"
         repository.getNotes(accountA)
 
@@ -595,19 +588,6 @@ class NotesRepositoryImplTest {
         repository.getNotes(accountA)
 
         assertEquals("etag-1", fakeApi.getNotesCalls.last().ifNoneMatch)
-    }
-
-    @Test
-    fun getCachedNotes_returnsOnlyThisAccountsNotes() = runTest {
-        fakeDao.stored.add(entity(id = 1, accountId = accountAId, title = "Mine"))
-        fakeDao.stored.add(entity(id = 2, accountId = "bob@https://other.test.com", title = "Bob's"))
-
-        val result = repository.getCachedNotes(accountA)
-
-        assertTrue(result.isSuccess)
-        val notes = result.getOrThrow()
-        assertEquals(1, notes.size)
-        assertEquals("Mine", notes[0].title)
     }
 
     // ==================== Fixtures ====================
@@ -876,10 +856,6 @@ internal class FakeNotesApi : NotesApi {
         throwOnDelete?.let { throw it }
         deletedIds.add(id)
     }
-
-    override suspend fun getSettings(): NotesSettingsDTO = NotesSettingsDTO()
-
-    override suspend fun updateSettings(settings: NotesSettingsDTO): NotesSettingsDTO = settings
 }
 
 
@@ -895,9 +871,6 @@ internal class FakeNoteDao : NoteDao {
     override suspend fun deleteNotesByIds(accountId: String, ids: List<Int>) {
         stored.removeAll { it.accountId == accountId && it.id in ids }
     }
-
-    override fun observeAllNotes(accountId: String): Flow<List<NoteEntity>> =
-        flowOf(stored.filter { it.accountId == accountId })
 
     override suspend fun getAllNotes(accountId: String): List<NoteEntity> =
         stored.filter { it.accountId == accountId }
@@ -919,10 +892,6 @@ internal class FakeNoteDao : NoteDao {
         stored.removeAll { it.id == noteId && it.accountId == accountId }
     }
 
-    override suspend fun deleteAllForAccount(accountId: String) {
-        stored.removeAll { it.accountId == accountId }
-    }
-
     override suspend fun deleteAll() {
         stored.clear()
     }
@@ -940,9 +909,6 @@ internal class FakeNoteDao : NoteDao {
                 NotesSyncStatus.PENDING_DELETE
             )
         }
-
-    override suspend fun getNotesBySyncStatus(accountId: String, status: NotesSyncStatus): List<NoteEntity> =
-        stored.filter { it.accountId == accountId && it.syncStatus == status }
 
     override fun observePendingSyncCount(accountId: String): Flow<Int> =
         flowOf(getPendingNotesSnapshot(accountId).size)
@@ -965,9 +931,6 @@ internal class FakeNoteDao : NoteDao {
 
     override fun observeConflicts(accountId: String): Flow<List<NoteEntity>> =
         flowOf(stored.filter { it.accountId == accountId && it.syncStatus == NotesSyncStatus.CONFLICT })
-
-    override fun observeConflictCount(accountId: String): Flow<Int> =
-        flowOf(stored.count { it.accountId == accountId && it.syncStatus == NotesSyncStatus.CONFLICT })
 
     override suspend fun replacePendingNote(tempId: Int, accountId: String, newNote: NoteEntity) {
         deleteNote(tempId, accountId)

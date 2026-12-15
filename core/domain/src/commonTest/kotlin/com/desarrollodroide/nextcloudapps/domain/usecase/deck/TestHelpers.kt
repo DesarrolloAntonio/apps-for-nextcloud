@@ -159,7 +159,6 @@ class FakeCardRepository : CardRepository {
     var unassignUserResult: Result<Unit> = Result.success(Unit)
     var assignLabelResult: Result<Unit> = Result.success(Unit)
     var removeLabelResult: Result<Unit> = Result.success(Unit)
-    var getCardResult: Result<Card> = Result.success(testCard())
     var allCards: List<Card> = emptyList()
     var boardIdByStackId: MutableMap<Int, Int> = mutableMapOf()
 
@@ -231,18 +230,12 @@ class FakeCardRepository : CardRepository {
         account: NextcloudAccount, boardId: Int, stackId: Int, cardId: Int, labelId: Int
     ) = removeLabelResult
 
-    override suspend fun getCard(
-        account: NextcloudAccount, boardId: Int, stackId: Int, cardId: Int
-    ) = getCardResult
-
     override suspend fun hasPendingOperations() = false
     override suspend fun getPendingCreateCards() = emptyList<Card>()
     override suspend fun getPendingUpdateCards() = emptyList<Card>()
     override suspend fun getPendingUpdateFields(cardId: Int): Set<String> = emptySet()
     override suspend fun getPendingDeleteCards() = emptyList<Card>()
-    override suspend fun getPendingCreateCardsCount() = 0
-    override suspend fun getPendingUpdateCardsCount() = 0
-    override suspend fun getPendingDeleteCardsCount() = 0
+
     override fun observePendingCreateCards() = flowOf(emptyList<Card>())
     override fun observePendingUpdateCards() = flowOf(emptyList<Card>())
     override fun observePendingDeleteCards() = flowOf(emptyList<Card>())
@@ -250,8 +243,7 @@ class FakeCardRepository : CardRepository {
     override suspend fun markCardAsSynced(cardId: Int) { syncedCardIds.add(cardId) }
     override suspend fun deletePendingCard(cardId: Int) { deletedPendingCardIds.add(cardId) }
     override suspend fun getBoardIdForStack(stackId: Int) = boardIdByStackId[stackId] ?: 1
-    override fun observeCardsWithDueDate() = flowOf(emptyList<Card>())
-    override suspend fun getCardsWithDueDate() = emptyList<Card>()
+
     override fun observeAllCards() = flowOf(allCards)
     override suspend fun getAllCards() = allCards
     override suspend fun getPendingAssignUsers() = emptyList<AssignedUser>()
@@ -283,7 +275,6 @@ class FakeBoardRepository : BoardRepository {
     var mergeResult: Result<Unit> = Result.success(Unit)
     var refreshBoardResult: Result<Boolean> = Result.success(true)
     var boardsFlow: Flow<List<Board>> = flowOf(emptyList())
-    var boardFlow: Flow<Board?> = flowOf(null)
     var storedBoard: Board? = null
     var hasPendingOps: Boolean = false
     var hasCached: Boolean = false
@@ -302,7 +293,7 @@ class FakeBoardRepository : BoardRepository {
     var clearLocalCacheCalled = false
 
     override fun observeBoards(account: NextcloudAccount) = boardsFlow
-    override fun observeBoard(account: NextcloudAccount, boardId: Int) = boardFlow
+
     override suspend fun getBoard(account: NextcloudAccount, boardId: Int) = storedBoard
     override suspend fun fetchBoardsFromServer(account: NextcloudAccount) = fetchBoardsResult
     override suspend fun mergeAndSaveBoards(serverBoards: List<Board>) = mergeResult
@@ -325,9 +316,7 @@ class FakeBoardRepository : BoardRepository {
     override suspend fun getPendingCreateBoards() = emptyList<Board>()
     override suspend fun getPendingUpdateBoards() = emptyList<Board>()
     override suspend fun getPendingDeleteBoards() = emptyList<Board>()
-    override suspend fun getPendingCreateBoardsCount() = 0
-    override suspend fun getPendingUpdateBoardsCount() = 0
-    override suspend fun getPendingDeleteBoardsCount() = 0
+
     override suspend fun replacePendingBoard(oldId: Int, newBoard: Board) {}
     /** Ids marked "synced" without touching the delete. */
     val markedSynced = mutableListOf<Int>()
@@ -384,7 +373,6 @@ class FakeStackRepository : StackRepository {
     var createStackResult: Result<Stack> = Result.success(testStack())
     var updateStackResult: Result<Stack> = Result.success(testStack())
     var deleteStackResult: Result<Unit> = Result.success(Unit)
-    var refreshStacksResult: Result<Unit> = Result.success(Unit)
     var hasLocalCardsResult: Boolean = false
     var stackIdForCard: Int = 1
     var fetchArchivedResult: Result<Unit> = Result.success(Unit)
@@ -400,20 +388,15 @@ class FakeStackRepository : StackRepository {
         return getStacksResult
     }
     override fun observeStacks(boardId: Int) = stacksFlow
-    override suspend fun refreshStacks(account: NextcloudAccount, boardId: Int) = refreshStacksResult
+
     override suspend fun createStack(account: NextcloudAccount, boardId: Int, title: String, order: Int) = createStackResult
     override suspend fun updateStack(account: NextcloudAccount, boardId: Int, stackId: Int, request: UpdateStackRequest) = updateStackResult
     override suspend fun deleteStack(account: NextcloudAccount, boardId: Int, stackId: Int) = deleteStackResult
-    override suspend fun hasPendingOperations(boardId: Int) = false
+
     override suspend fun getPendingCreateStacks(boardId: Int) = emptyList<Stack>()
     override suspend fun getPendingUpdateStacks(boardId: Int) = emptyList<Stack>()
     override suspend fun getPendingDeleteStacks(boardId: Int) = emptyList<Stack>()
-    override suspend fun getPendingCreateStacksCount(boardId: Int) = 0
-    override suspend fun getPendingUpdateStacksCount(boardId: Int) = 0
-    override suspend fun getPendingDeleteStacksCount(boardId: Int) = 0
-    override suspend fun getTotalPendingCreateStacksCount() = 0
-    override suspend fun getTotalPendingUpdateStacksCount() = 0
-    override suspend fun getTotalPendingDeleteStacksCount() = 0
+
     override fun observePendingCreateStacks(boardId: Int) = flowOf(emptyList<Stack>())
     override fun observePendingUpdateStacks(boardId: Int) = flowOf(emptyList<Stack>())
     override fun observePendingDeleteStacks(boardId: Int) = flowOf(emptyList<Stack>())
@@ -440,9 +423,8 @@ class FakeCommentRepository : CommentRepository {
     var updateCommentResult: Result<Comment> = Result.success(testComment())
     var deleteCommentResult: Result<Unit> = Result.success(Unit)
 
-    override fun observeComments(cardId: Int) = flowOf(emptyList<Comment>())
     override suspend fun getComments(account: NextcloudAccount, cardId: Int, limit: Int, offset: Int) = getCommentsResult
-    override suspend fun refreshComments(account: NextcloudAccount, cardId: Int) = getCommentsResult
+
     override suspend fun createComment(account: NextcloudAccount, cardId: Int, message: String, parentId: Int?) = createCommentResult
     override suspend fun updateComment(account: NextcloudAccount, cardId: Int, commentId: Int, message: String) = updateCommentResult
     override suspend fun deleteComment(account: NextcloudAccount, cardId: Int, commentId: Int) = deleteCommentResult
@@ -498,7 +480,7 @@ class FakeAuthRepository : AuthRepository {
     override suspend fun startLoginFlow(serverUrl: String) = AuthResult.Error("Not implemented")
     override suspend fun pollLoginFlow(pollEndpoint: String, token: String): PollResponse? = null
     override suspend fun createAccountFromPollResponse(pollResponse: PollResponse, originalServerUrl: String) = testAccount()
-    override suspend fun verifyServer(serverUrl: String) = false
+
     override suspend fun validateServer(
         serverUrl: String,
     ): com.desarrollodroide.nextcloudapps.model.ServerValidationResult =
@@ -518,7 +500,6 @@ class FakeAuthRepository : AuthRepository {
     override suspend fun saveCredentials(credentials: SavedCredentials) {}
     override suspend fun getSavedCredentials(): SavedCredentials? = null
     override suspend fun clearSavedCredentials() {}
-    override suspend fun updateRememberCredentialsState(remember: Boolean) {}
 }
 
 // ── Fake DeckPreferencesRepository ───────────────────────────────────
@@ -527,8 +508,6 @@ class FakeDeckPreferencesRepository : DeckPreferencesRepository {
     private val _compactMode = MutableStateFlow(false)
     private val _showCoverImages = MutableStateFlow(true)
     private val _showArchived = MutableStateFlow(false)
-    private val _offlineBoards = MutableStateFlow(emptySet<Int>())
-    var _lastBoardsSyncNotModifiedValue: Long = 0L
 
     override fun getCompactMode(): StateFlow<Boolean> = _compactMode
     override suspend fun setCompactMode(enabled: Boolean) { _compactMode.value = enabled }
@@ -536,13 +515,6 @@ class FakeDeckPreferencesRepository : DeckPreferencesRepository {
     override suspend fun setShowCardCoverImages(enabled: Boolean) { _showCoverImages.value = enabled }
     override fun getShowArchivedCards(): StateFlow<Boolean> = _showArchived
     override suspend fun setShowArchivedCards(enabled: Boolean) { _showArchived.value = enabled }
-    override fun observeOfflineBoards(): Flow<Set<Int>> = _offlineBoards
-    override suspend fun addOfflineBoard(boardId: Int) { _offlineBoards.value = _offlineBoards.value + boardId }
-    override suspend fun removeOfflineBoard(boardId: Int) { _offlineBoards.value = _offlineBoards.value - boardId }
-    override suspend fun isOfflineBoard(boardId: Int) = boardId in _offlineBoards.value
-    override suspend fun setLastBoardsSyncNotModified(timestamp: Long) { _lastBoardsSyncNotModifiedValue = timestamp }
-    override fun getLastBoardsSyncNotModified() = _lastBoardsSyncNotModifiedValue
-    override suspend fun clearBoardsSyncNotModified() { _lastBoardsSyncNotModifiedValue = 0L }
 }
 
 // ── Fake SyncManager ─────────────────────────────────────────────────

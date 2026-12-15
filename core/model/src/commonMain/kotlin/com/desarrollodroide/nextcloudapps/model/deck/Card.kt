@@ -79,19 +79,3 @@ data class UpdateCardRequest(
     /** Guarded server-side, so it is only sent when explicitly patched. */
     val archived: Patch<Boolean> = Patch.Unchanged
 )
-
-@Serializable
-data class ReorderCardRequest(
-    val order: Int,
-    val stackId: Int
-)
-
-@Serializable
-data class AssignLabelRequest(
-    val labelId: Int
-)
-
-@Serializable
-data class AssignUserRequest(
-    val userId: String
-)

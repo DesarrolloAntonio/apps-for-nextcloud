@@ -27,7 +27,7 @@ final class UpcomingCardsMenuUITest: BaseUITest {
         upcoming.tap()
     }
 
-    func testUpcoming_traeTarjetasYSuMenuTieneLasAccionesDeLaWeb() {
+    func testUpcoming_bringsCardsAndTheirMenuHasTheWebActions() {
         launchAppAuthenticated()
         openUpcoming()
 

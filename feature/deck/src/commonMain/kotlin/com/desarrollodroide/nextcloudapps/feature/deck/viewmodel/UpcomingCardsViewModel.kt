@@ -148,14 +148,14 @@ class UpcomingCardsViewModel(
         loadEveryBoardJob = viewModelScope.launch {
             _isFetchingBoards.value = true
             try {
-                traerTodosLosTableros()
+                loadAllBoards()
             } finally {
                 _isFetchingBoards.value = false
             }
         }
     }
 
-    private suspend fun traerTodosLosTableros() {
+    private suspend fun loadAllBoards() {
         run {
             val boards = runCatching { observeBoardsUseCase.observeAvailableBoards().first() }
                 .getOrElse { e ->
@@ -179,9 +179,9 @@ class UpcomingCardsViewModel(
             _expandedSections.value + category
         }
         settingsRepository?.let { repo ->
-            val plegadas = DateUtils.UpcomingCategory.entries
+            val collapsed = DateUtils.UpcomingCategory.entries
                 .filter { it !in _expandedSections.value }.map { it.name }.toSet()
-            viewModelScope.launch { repo.setCollapsedUpcomingSections(plegadas) }
+            viewModelScope.launch { repo.setCollapsedUpcomingSections(collapsed) }
         }
     }
 

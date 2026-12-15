@@ -21,8 +21,8 @@ import org.junit.runner.RunWith
 /**
  * `moveFeedsToRoot` against a REAL database.
  *
- * Real Room is needed: the foreign key of `news_feeds.folderId` only exists here, and it is exactly
- * what used to break. With the fake DAO in `commonTest` the failure does not show.
+ * Real Room is needed: the foreign key of `news_feeds.folderId` does not exist in the fake DAO of
+ * `commonTest`.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(AndroidJUnit4::class)
@@ -52,10 +52,8 @@ class NewsFeedDaoInstrumentedTest {
 
     @Test
     fun feedsOfDeletedFolderStayAtTheRoot() = runTest {
-        // This used to set `folderId = 0`, and there is no folder 0: SQLite rejected the write
-        // ("FOREIGN KEY constraint failed") AFTER the server had already deleted the folder, so the feeds
-        // kept pointing at a nonexistent folder and disappeared from the screen. And even if it went
-        // through, the root is drawn with `folderId == null`.
+        // The root is `folderId == null`. There is no folder 0: SQLite would reject the write ("FOREIGN KEY
+        // constraint failed") and the feeds would keep pointing at a folder that is gone.
         folderDao.upsertFolders(listOf(NewsFolderEntity(id = 7, name = "Technology", accountId = account)))
         feedDao.upsertFeeds(listOf(feed(id = 1, folderId = 7), feed(id = 2, folderId = 7)))
 

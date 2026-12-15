@@ -64,7 +64,6 @@ class BoardSerializationTest {
         assertEquals(1759474597, board.stacks[0].lastModified)
         assertEquals("Haciendo", board.stacks[1].title)
         
-        assertTrue(board.activeSessions.isEmpty())
         
         assertNotNull(board.settings)
         assertEquals("all", board.settings.notifyDue)

@@ -19,14 +19,14 @@ import androidx.compose.ui.unit.sp
  * that does not exist.
  */
 @Composable
-internal fun TagChip(texto: String, modifier: Modifier = Modifier) {
+internal fun TagChip(text: String, modifier: Modifier = Modifier) {
     Surface(
         modifier = modifier,
         shape = RoundedCornerShape(8.dp),
         color = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f)
     ) {
         Text(
-            text = texto,
+            text = text,
             fontSize = 12.sp,
             color = MaterialTheme.colorScheme.primary,
             style = MaterialTheme.typography.labelLarge,

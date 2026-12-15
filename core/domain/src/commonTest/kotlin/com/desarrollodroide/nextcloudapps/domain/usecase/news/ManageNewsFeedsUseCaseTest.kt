@@ -24,28 +24,6 @@ class ManageNewsFeedsUseCaseTest {
 
     // MARK: - getFeeds
 
-    @Test
-    fun `getFeeds returns feeds from repository`() = runTest {
-        val feeds = listOf(testNewsFeed(id = 1), testNewsFeed(id = 2))
-        repository.getFeedsResult = Result.success(feeds)
-
-        val result = useCase.getFeeds(account)
-
-        assertTrue(result.isSuccess)
-        assertEquals(2, result.getOrNull()?.size)
-        assertEquals(1, repository.getFeedsCalls.size)
-    }
-
-    @Test
-    fun `getFeeds propagates failure`() = runTest {
-        repository.getFeedsResult = Result.failure(RuntimeException("Server error"))
-
-        val result = useCase.getFeeds(account)
-
-        assertTrue(result.isFailure)
-        assertEquals("Server error", result.exceptionOrNull()?.message)
-    }
-
     // MARK: - createFeed
 
     @Test

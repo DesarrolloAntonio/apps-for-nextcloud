@@ -13,8 +13,6 @@ interface NewsApi {
 
     suspend fun renameFolder(folderId: Long, name: String)
 
-    suspend fun markFolderRead(folderId: Long, newestItemId: Long)
-
     // Feed operations
     suspend fun getFeeds(): NewsFeedResponseDTO
 
@@ -25,8 +23,6 @@ interface NewsApi {
     suspend fun moveFeed(feedId: Long, folderId: Long?)
 
     suspend fun renameFeed(feedId: Long, feedTitle: String)
-
-    suspend fun markFeedRead(feedId: Long, newestItemId: Long)
 
     // Item operations
     suspend fun getItems(
@@ -44,26 +40,13 @@ interface NewsApi {
         id: Long = 0
     ): NewsItemResponseDTO
 
-    suspend fun markItemRead(itemId: Long)
-
-    suspend fun markItemUnread(itemId: Long)
-
     suspend fun markMultipleItemsRead(itemIds: List<Long>)
 
     suspend fun markMultipleItemsUnread(itemIds: List<Long>)
-
-    suspend fun markItemStarred(itemId: Long)
-
-    suspend fun markItemUnstarred(itemId: Long)
 
     suspend fun markMultipleItemsStarred(itemIds: List<Long>)
 
     suspend fun markMultipleItemsUnstarred(itemIds: List<Long>)
 
-    suspend fun markAllItemsRead(newestItemId: Long)
-
     // Status operations
-    suspend fun getVersion(): NewsVersionDTO
-
-    suspend fun getStatus(): NewsStatusDTO
 }

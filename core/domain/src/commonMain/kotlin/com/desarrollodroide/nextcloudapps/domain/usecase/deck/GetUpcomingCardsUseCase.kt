@@ -19,12 +19,6 @@ class GetUpcomingCardsUseCase(
             }
     }
 
-    suspend fun getUpcomingCards(): List<Card> {
-        return cardRepository.getVisibleCards()
-            .filter { !it.archived && it.done.isNullOrEmpty() && it.deletedAt == 0 }
-            .sortedWith(compareBy(nullsLast()) { it.duedate })
-    }
-
     suspend fun getBoardIdForStack(stackId: Int): Int {
         return cardRepository.getBoardIdForStack(stackId)
     }

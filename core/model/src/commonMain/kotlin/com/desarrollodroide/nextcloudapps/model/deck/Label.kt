@@ -12,15 +12,3 @@ data class Label(
     val lastModified: Long = 0,
     val etag: String? = null
 )
-
-@Serializable
-data class CreateLabelRequest(
-    val title: String,
-    val color: String
-)
-
-@Serializable
-data class UpdateLabelRequest(
-    val title: String? = null,
-    val color: String? = null
-)

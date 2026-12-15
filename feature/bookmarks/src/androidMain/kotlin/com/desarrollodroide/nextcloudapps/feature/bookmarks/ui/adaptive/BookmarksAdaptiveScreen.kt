@@ -138,8 +138,8 @@ fun BookmarksAdaptiveScreen(
     var bookmarkToPermanentlyDeleteId by rememberSaveable { mutableStateOf<Int?>(null) }
     var bookmarkToMoveId by rememberSaveable { mutableStateOf<Int?>(null) }
     val porId: (Int?) -> Bookmark? = { id ->
-        id?.let { buscado ->
-            uiState.bookmarks.find { it.id == buscado } ?: uiState.selectedBookmark?.takeIf { it.id == buscado }
+        id?.let { searched ->
+            uiState.bookmarks.find { it.id == searched } ?: uiState.selectedBookmark?.takeIf { it.id == searched }
         }
     }
     val editingBookmark = porId(editingBookmarkId)

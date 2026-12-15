@@ -56,28 +56,6 @@ class ObserveBoardsUseCaseTest {
 
     // ── observeAllBoards ─────────────────────────────────────────────
 
-    @Test
-    fun `observeAllBoards includes archived boards`() = runTest {
-        val boards = listOf(
-            testBoard(id = 1, archived = false),
-            testBoard(id = 2, archived = true)
-        )
-        boardRepository.boardsFlow = flowOf(boards)
-
-        val result = useCase.observeAllBoards().first()
-
-        assertEquals(2, result.size)
-    }
-
-    @Test
-    fun `observeAllBoards with no session emits empty list`() = runTest {
-        authRepository.currentSession = null
-
-        val result = useCase.observeAllBoards().first()
-
-        assertTrue(result.isEmpty())
-    }
-
     // ── getBoard ─────────────────────────────────────────────────────
 
     @Test
@@ -124,8 +102,6 @@ class ObserveBoardsUseCaseTest {
 
     @Test
     fun `if the read fails it is a failure - not an empty board`() = runTest {
-        // This used to return `emptyList()` and the move/copy picker said "No lists
-        // available": the user thought the board had no columns and went somewhere else.
         stackRepository.getStacksResult = Result.failure(Exception("Error"))
 
         val result = useCase.getStacksForBoard(1)

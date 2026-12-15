@@ -14,6 +14,9 @@ import com.desarrollodroide.nextcloudapps.network.api.news.NewsApi
 import com.desarrollodroide.nextcloudapps.network.model.response.news.*
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -52,52 +55,7 @@ class NewsRepositoryImplTest {
 
     // ==================== getFolders ====================
 
-    @Test
-    fun getFolders_success_returnsMappedFolders() = runTest {
-        fakeFolderDao.foldersToReturn = listOf(
-            createTestFolderEntity(id = 1, name = "Tech"),
-            createTestFolderEntity(id = 2, name = "News")
-        )
-
-        val result = repository.getFolders(testAccount)
-
-        assertTrue(result.isSuccess)
-        val folders = result.getOrThrow()
-        assertEquals(2, folders.size)
-        assertEquals(1L, folders[0].id)
-        assertEquals("Tech", folders[0].name)
-        assertEquals(2L, folders[1].id)
-        assertEquals("News", folders[1].name)
-    }
-
-    @Test
-    fun getFolders_daoThrows_returnsFailure() = runTest {
-        fakeFolderDao.shouldThrow = true
-
-        val result = repository.getFolders(testAccount)
-
-        assertTrue(result.isFailure)
-    }
-
     // ==================== getFeeds ====================
-
-    @Test
-    fun getFeeds_success_returnsMappedFeeds() = runTest {
-        fakeFeedDao.feedsToReturn = listOf(
-            createTestFeedEntity(id = 1, title = "Ars Technica"),
-            createTestFeedEntity(id = 2, title = "Hacker News")
-        )
-
-        val result = repository.getFeeds(testAccount)
-
-        assertTrue(result.isSuccess)
-        val feeds = result.getOrThrow()
-        assertEquals(2, feeds.size)
-        assertEquals(1L, feeds[0].id)
-        assertEquals("Ars Technica", feeds[0].title)
-        assertEquals(2L, feeds[1].id)
-        assertEquals("Hacker News", feeds[1].title)
-    }
 
     // ==================== createFolder ====================
 
@@ -278,11 +236,25 @@ class NewsRepositoryImplTest {
         assertTrue(fakeItemDao.upsertedItems.isEmpty())
     }
 
+    @Test
+    fun fetchOlderItems_whileAnotherIsInFlight_doesNotAskAgain() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        fakeNewsApi.getItemsGate = gate
+        val first = async { repository.fetchOlderItems(testAccount) }
+        runCurrent()
+
+        assertTrue(repository.fetchOlderItems(testAccount).isSuccess)
+        assertEquals(1, fakeNewsApi.getItemsOffsets.size)
+
+        gate.complete(Unit)
+        first.await()
+        repository.fetchOlderItems(testAccount)
+        assertEquals(2, fakeNewsApi.getItemsOffsets.size, "once it finishes, the next one does ask")
+    }
+
     /**
-     * The first sync was cut AFTER saving the feeds and BEFORE the first article. The ViewModel only
-     * repeats the initial sync if there are no feeds either, so this was the only thing that could
-     * complete it — and with zero articles it did nothing: News stayed empty forever (seen on the
-     * emulator: 13 feeds, 0 articles).
+     * The first sync was cut AFTER saving the feeds and BEFORE the first article. The ViewModel only repeats the
+     * initial sync if there are no feeds either, so this is the only thing that can complete it.
      */
     @Test
     fun fetchOlderItems_withNothingStored_pagesFromTheNewest() = runTest {
@@ -296,18 +268,6 @@ class NewsRepositoryImplTest {
 
         assertEquals(250, result.getOrNull())
         assertEquals(listOf(0L, 101L), fakeNewsApi.getItemsOffsets)
-    }
-
-    // ==================== getVersion ====================
-
-    @Test
-    fun getVersion_success_returnsVersionString() = runTest {
-        fakeNewsApi.versionResponse = NewsVersionDTO(version = "15.3.0")
-
-        val result = repository.getVersion(testAccount)
-
-        assertTrue(result.isSuccess)
-        assertEquals("15.3.0", result.getOrThrow())
     }
 
     // ==================== clearLocalCache ====================
@@ -357,7 +317,6 @@ private class FakeNewsApi : NewsApi {
     var createFeedResponse = NewsFeedResponseDTO(feeds = emptyList())
     var createFeedCalledWithUrl: String? = null
     var deleteFeedCalledWith: Long? = null
-    var versionResponse = NewsVersionDTO(version = "1.0")
     var getItemsResponses = listOf(NewsItemResponseDTO(items = emptyList()))
     private var getItemsCallIndex = 0
 
@@ -380,8 +339,6 @@ private class FakeNewsApi : NewsApi {
         if (shouldFail) throw Exception("API failure")
     }
 
-    override suspend fun markFolderRead(folderId: Long, newestItemId: Long) {}
-
     override suspend fun getFeeds(): NewsFeedResponseDTO {
         if (shouldFail) throw Exception("API failure")
         return feedsResponse
@@ -400,15 +357,17 @@ private class FakeNewsApi : NewsApi {
 
     override suspend fun moveFeed(feedId: Long, folderId: Long?) {}
     override suspend fun renameFeed(feedId: Long, feedTitle: String) {}
-    override suspend fun markFeedRead(feedId: Long, newestItemId: Long) {}
 
     val getItemsOffsets = mutableListOf<Long>()
+
+    var getItemsGate: CompletableDeferred<Unit>? = null
 
     override suspend fun getItems(
         batchSize: Int, offset: Long, type: Int, id: Long, getRead: Boolean, oldestFirst: Boolean
     ): NewsItemResponseDTO {
         if (shouldFail) throw Exception("API failure")
         getItemsOffsets.add(offset)
+        getItemsGate?.await()
         val response = getItemsResponses.getOrElse(getItemsCallIndex) {
             NewsItemResponseDTO(items = emptyList())
         }
@@ -419,22 +378,11 @@ private class FakeNewsApi : NewsApi {
     override suspend fun getUpdatedItems(lastModified: Long, type: Int, id: Long) =
         NewsItemResponseDTO(items = emptyList())
 
-    override suspend fun markItemRead(itemId: Long) {}
-    override suspend fun markItemUnread(itemId: Long) {}
     override suspend fun markMultipleItemsRead(itemIds: List<Long>) {}
     override suspend fun markMultipleItemsUnread(itemIds: List<Long>) {}
-    override suspend fun markItemStarred(itemId: Long) {}
-    override suspend fun markItemUnstarred(itemId: Long) {}
+
     override suspend fun markMultipleItemsStarred(itemIds: List<Long>) {}
     override suspend fun markMultipleItemsUnstarred(itemIds: List<Long>) {}
-    override suspend fun markAllItemsRead(newestItemId: Long) {}
-
-    override suspend fun getVersion() = versionResponse
-
-    override suspend fun getStatus() = NewsStatusDTO(
-        version = "1.0",
-        warnings = NewsWarningsDTO(improperlyConfiguredCron = false, incorrectDbCharset = false)
-    )
 }
 
 private data class ReadStatusCall(val itemId: Long, val unread: Boolean, val syncStatus: NewsReadSyncStatus)
@@ -463,7 +411,6 @@ private class FakeNewsItemDao : NewsItemDao {
     }
 
     override suspend fun updateMultipleReadStatus(itemIds: List<Long>, unread: Boolean, syncStatus: NewsReadSyncStatus) {}
-    override suspend fun updateMultipleStarredStatus(itemIds: List<Long>, starred: Boolean, syncStatus: NewsStarSyncStatus) {}
 
     /**
      * Compare-and-set. It only becomes SYNCED if the row is **still** in the state that was uploaded;
@@ -491,9 +438,9 @@ private class FakeNewsItemDao : NewsItemDao {
     override suspend fun getMinItemId(accountId: String): Long? = minItemId
     override suspend fun getPendingSyncItems(accountId: String) = emptyList<NewsItemEntity>()
     override fun observePendingSyncCount(accountId: String): Flow<Int> = flowOf(0)
-    override fun observeUnreadCount(accountId: String): Flow<Int> = flowOf(0)
+
     override fun observeStarredCount(accountId: String): Flow<Int> = flowOf(0)
-    override fun observeUnreadCountByFeed(accountId: String, feedId: Long): Flow<Int> = flowOf(0)
+
     override suspend fun markAllAsRead(accountId: String, newestItemId: Long, syncStatus: NewsReadSyncStatus) {}
     override suspend fun markFeedAsRead(accountId: String, feedId: Long, newestItemId: Long, syncStatus: NewsReadSyncStatus) {}
     override suspend fun markFolderAsRead(accountId: String, folderId: Long, newestItemId: Long, syncStatus: NewsReadSyncStatus) {}
@@ -509,11 +456,10 @@ private class FakeNewsItemDao : NewsItemDao {
     ) {
         readByExactIds += itemIds
     }
-    override suspend fun getSyncedStarredCount(accountId: String): Int = 0
+
     override suspend fun getStarredSyncedItemIds(accountId: String): List<Long> = emptyList()
     override suspend fun unstarItems(itemIds: List<Long>) {}
     override suspend fun deleteAll() { deleteAllCalled = true }
-    override suspend fun deleteAllForAccount(accountId: String) {}
 }
 
 private class FakeNewsFeedDao : NewsFeedDao {
@@ -529,14 +475,13 @@ private class FakeNewsFeedDao : NewsFeedDao {
     var deleteAllCalled = false
 
     override fun observeFeeds(accountId: String) = flowOf(emptyList<NewsFeedEntity>())
-    override fun observeFeedsByFolder(accountId: String, folderId: Long) = flowOf(emptyList<NewsFeedEntity>())
+
     override suspend fun getFeeds(accountId: String): List<NewsFeedEntity> = feedsToReturn
     override suspend fun upsertFeeds(feeds: List<NewsFeedEntity>) { upsertedFeeds.addAll(feeds) }
     override suspend fun deleteRemovedFeeds(accountId: String, serverIds: List<Long>) {
         deleteRemovedFeedsCalls.add(serverIds)
     }
     override suspend fun deleteAll() { deleteAllCalled = true }
-    override suspend fun deleteAllForAccount(accountId: String) {}
 }
 
 private class FakeNewsFolderDao : NewsFolderDao {
@@ -555,5 +500,4 @@ private class FakeNewsFolderDao : NewsFolderDao {
     override suspend fun upsertFolders(folders: List<NewsFolderEntity>) { upsertedFolders.addAll(folders) }
     override suspend fun deleteRemovedFolders(accountId: String, serverIds: List<Long>) {}
     override suspend fun deleteAll() { deleteAllCalled = true }
-    override suspend fun deleteAllForAccount(accountId: String) {}
 }

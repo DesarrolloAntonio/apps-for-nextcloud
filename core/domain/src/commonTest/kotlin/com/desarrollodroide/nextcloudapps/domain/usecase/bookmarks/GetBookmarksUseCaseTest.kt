@@ -119,17 +119,6 @@ class GetBookmarksUseCaseTest {
 
     // MARK: - searchBookmarks
 
-    @Test
-    fun `searchBookmarks delegates to repository`() = runTest {
-        val bookmarks = listOf(testBookmark(id = 1, title = "Found"))
-        repository.searchBookmarksResult = Result.success(bookmarks)
-
-        val result = useCase.searchBookmarks(account, "Found")
-
-        assertTrue(result.isSuccess)
-        assertEquals(1, result.getOrNull()?.size)
-    }
-
     // MARK: - getArchivedBookmarks
 
     @Test

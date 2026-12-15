@@ -3,8 +3,6 @@ package com.desarrollodroide.nextcloudapps
 import android.app.Application
 import co.touchlab.kermit.Logger
 import co.touchlab.kermit.Severity
-import com.desarrollodroide.nextcloudapps.data.database.initDatabase
-import com.desarrollodroide.nextcloudapps.data.security.initSecureSettings
 import com.desarrollodroide.nextcloudapps.feature.settings.platform.PlatformActionsProvider
 import com.desarrollodroide.nextcloudapps.di.appModule
 import com.desarrollodroide.nextcloudapps.feature.settings.platform.AndroidPlatformActions
@@ -36,16 +34,9 @@ class NextcloudApplication : Application() {
     override fun onCreate() {
         super.onCreate()
 
-        // In release, errors only. Kermit had no minimum level and the `logger.d` calls reached the
-        // logcat of the published build with the user, the server (`AuthRepositoryImpl`) and card
-        // titles. It goes first: everything initialized after it already logs.
+        // In release, errors only: the `logger.d` calls carry the user, the server and card titles. It
+        // goes first: everything initialized after it already logs.
         Logger.setMinSeverity(if (BuildConfig.DEBUG) Severity.Verbose else Severity.Error)
-
-        // Initialize Room database with application context
-        initDatabase(this)
-
-        // Initialize secure settings with application context
-        initSecureSettings(this)
 
         PlatformActionsProvider.setPlatformActions(AndroidPlatformActions(this))
 
@@ -57,12 +48,10 @@ class NextcloudApplication : Application() {
         }
 
         // As soon as something is pending, the upload is scheduled, also with the app open: the
-        // task waits for network and uploads on its own. Before, it was only scheduled when going
-        // to the background, so a change made offline with the app in front stayed waiting for
-        // "Sync" even if the network came back. KEEP: if one is already waiting, no other is
+        // task waits for network and uploads on its own. KEEP: if one is already waiting, no other is
         // created; it only reacts when going from "nothing pending" to "something pending".
-        // Without News: its queue fills just by reading, and scheduling the upload for every
-        // article that scrolls past kept the list syncing endlessly.
+        // Without News: its queue fills just by reading, and it would schedule an upload for every article
+        // that scrolls past.
         appScope.launch {
             get<AuthRepository>().sessionState
                 .flatMapLatest { account ->

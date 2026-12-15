@@ -13,7 +13,6 @@ class ManageBoardUseCaseTest {
     private lateinit var boardRepository: FakeBoardRepository
     private lateinit var cardRepository: FakeCardRepository
     private lateinit var syncManager: FakeSyncManager
-    private lateinit var preferencesRepository: FakeDeckPreferencesRepository
     private lateinit var useCase: ManageBoardUseCase
     private val account = testAccount()
 
@@ -22,12 +21,10 @@ class ManageBoardUseCaseTest {
         boardRepository = FakeBoardRepository()
         cardRepository = FakeCardRepository()
         syncManager = FakeSyncManager()
-        preferencesRepository = FakeDeckPreferencesRepository()
         useCase = ManageBoardUseCase(
             boardRepository = boardRepository,
             cardRepository = cardRepository,
-            syncManager = syncManager,
-            preferencesRepository = preferencesRepository
+            syncManager = syncManager
         )
     }
 
@@ -83,47 +80,6 @@ class ManageBoardUseCaseTest {
     }
 
     // ── updateBoardColor ─────────────────────────────────────────────
-
-    @Test
-    fun `updateBoardColor with valid hex color calls repository`() = runTest {
-        val board = testBoard(id = 1, title = "Board", color = "000000")
-        boardRepository.updateBoardResult = Result.success(board.copy(color = "FF5733"))
-
-        val result = useCase.updateBoardColor(account, 1, board, "FF5733")
-
-        assertTrue(result.isSuccess)
-        val request = boardRepository.updateBoardCalls[0].second
-        assertEquals("FF5733", request.color)
-        assertEquals("Board", request.title) // preserves title
-    }
-
-    @Test
-    fun `updateBoardColor with invalid hex returns failure`() = runTest {
-        val board = testBoard()
-
-        val result = useCase.updateBoardColor(account, 1, board, "ZZZZZZ")
-
-        assertTrue(result.isFailure)
-        assertEquals("Color must be a valid hex color (6 characters)", result.exceptionOrNull()?.message)
-    }
-
-    @Test
-    fun `updateBoardColor with hash prefix returns failure`() = runTest {
-        val board = testBoard()
-
-        val result = useCase.updateBoardColor(account, 1, board, "#FF5733")
-
-        assertTrue(result.isFailure)
-    }
-
-    @Test
-    fun `updateBoardColor with 3-char hex returns failure`() = runTest {
-        val board = testBoard()
-
-        val result = useCase.updateBoardColor(account, 1, board, "FFF")
-
-        assertTrue(result.isFailure)
-    }
 
     // ── archiveBoard ─────────────────────────────────────────────────
 
@@ -215,12 +171,6 @@ class ManageBoardUseCaseTest {
     fun `clearBoardsCache calls repository`() = runTest {
         useCase.clearBoardsCache()
         assertTrue(boardRepository.clearBoardsCacheCalled)
-    }
-
-    @Test
-    fun `clearLocalCache calls repository`() = runTest {
-        useCase.clearLocalCache()
-        assertTrue(boardRepository.clearLocalCacheCalled)
     }
 
     // ── Label management ─────────────────────────────────────────────

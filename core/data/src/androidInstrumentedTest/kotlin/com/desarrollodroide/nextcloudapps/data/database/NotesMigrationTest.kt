@@ -14,8 +14,8 @@ import org.junit.Test
  *
  * What is tested is that `postAttempted` comes out `NOT NULL DEFAULT 1` —if the `ALTER` and the
  * entity do not match, `runMigrationsAndValidate` flags it— and that a note that was already
- * queued stays at 1: what existed before this version can still adopt its twin, which is how it
- * behaved until now. Only what is written offline from here on will be marked with 0.
+ * queued stays at 1, so it can still adopt its twin. Only what is written offline after the migration is
+ * marked with 0.
  */
 class NotesMigrationTest {
 

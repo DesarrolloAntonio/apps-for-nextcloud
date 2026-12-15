@@ -105,8 +105,8 @@ fun CardDetailsScreen(
     }
     val pendingNotice = attachmentError ?: uiState.error
     LaunchedEffect(pendingNotice) {
-        pendingNotice?.let { mensaje ->
-            Toast.makeText(context, mensaje, Toast.LENGTH_LONG).show()
+        pendingNotice?.let { message ->
+            Toast.makeText(context, message, Toast.LENGTH_LONG).show()
             attachmentError = null
             viewModel.clearError()
         }

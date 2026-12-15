@@ -11,36 +11,14 @@ import kotlin.test.assertTrue
 class LoadBoardUseCaseTest {
 
     private lateinit var authRepository: FakeAuthRepository
-    private lateinit var preferencesRepository: FakeDeckPreferencesRepository
     private lateinit var stackRepository: FakeStackRepository
     private lateinit var useCase: LoadBoardUseCase
 
     @BeforeTest
     fun setup() {
         authRepository = FakeAuthRepository()
-        preferencesRepository = FakeDeckPreferencesRepository()
         stackRepository = FakeStackRepository()
-        useCase = LoadBoardUseCase(authRepository, preferencesRepository, stackRepository)
-    }
-
-    // ── hasLocalData ─────────────────────────────────────────────────
-
-    @Test
-    fun `hasLocalData returns true when stack repository has local cards`() = runTest {
-        stackRepository.hasLocalCardsResult = true
-
-        val result = useCase.hasLocalData(boardId = 1)
-
-        assertTrue(result)
-    }
-
-    @Test
-    fun `hasLocalData returns false when no local cards`() = runTest {
-        stackRepository.hasLocalCardsResult = false
-
-        val result = useCase.hasLocalData(boardId = 1)
-
-        assertEquals(false, result)
+        useCase = LoadBoardUseCase(authRepository, stackRepository)
     }
 
     // ── invoke ───────────────────────────────────────────────────────
@@ -56,73 +34,15 @@ class LoadBoardUseCaseTest {
     }
 
     @Test
-    fun `invoke with forceRefresh always fetches stacks from server`() = runTest {
+    fun `the stacks are requested even with local cards`() = runTest {
+        // The board list (`GET /boards?details=true`) carries neither cards nor labels, so nothing it
+        // says excuses this request. `getStacks` sends its own `If-None-Match`.
         stackRepository.hasLocalCardsResult = true
-        // Set a very recent 304 timestamp (should be valid cache)
-        preferencesRepository._lastBoardsSyncNotModifiedValue = Long.MAX_VALUE / 2
-
-        val result = useCase(boardId = 1, forceRefresh = true)
-
-        assertTrue(result.isSuccess)
-        // Should have called getStacks despite valid cache
-        assertEquals(1, stackRepository.getStacksCalls.size)
-        assertEquals(1, stackRepository.getStacksCalls[0])
-    }
-
-    @Test
-    fun `a 304 from boards does NOT excuse requesting the stacks`() = runTest {
-        // This test used to say the opposite and cemented the bug. The premise was that "the ETag of
-        // `/boards?details=true` covers what is inside the board". Measured against the server, it
-        // does not:
-        //
-        //   GET /boards?details=true  → the `stacks` come **without the `cards` key**.
-        //   GET /boards/{id}/stacks   → the cards come **with their `labels`**.
-        //
-        // Not a single card or label comes in through the response the shortcut took as sufficient.
-        // The result was 0 rows in `card_label_cross_ref` forever: on Android the labels were not
-        // drawn on the board cards and the filters by label and by person did not even appear.
-        //
-        // No heuristic is needed: `getStacks` already sends its own `If-None-Match`, so the
-        // conditional request is where it has to be.
-        stackRepository.hasLocalCardsResult = true
-        preferencesRepository._lastBoardsSyncNotModifiedValue = 1L
 
         val result = useCase(boardId = 1)
 
         assertTrue(result.isSuccess)
         assertEquals(1, stackRepository.getStacksCalls.size, "the stacks are the ONLY source of the labels")
-    }
-
-    @Test
-    fun `invoke without local cards fetches from server even with valid cache`() = runTest {
-        stackRepository.hasLocalCardsResult = false
-        preferencesRepository._lastBoardsSyncNotModifiedValue = Long.MAX_VALUE / 2
-
-        val result = useCase(boardId = 1)
-
-        assertTrue(result.isSuccess)
-        assertEquals(1, stackRepository.getStacksCalls.size)
-    }
-
-    @Test
-    fun `invoke with zero lastNotModified treats cache as invalid`() = runTest {
-        stackRepository.hasLocalCardsResult = true
-        preferencesRepository._lastBoardsSyncNotModifiedValue = 0L
-
-        val result = useCase(boardId = 1)
-
-        assertTrue(result.isSuccess)
-        // lastNotModified > 0 is false, so cache is invalid
-        assertEquals(1, stackRepository.getStacksCalls.size)
-    }
-
-    @Test
-    fun `invoke adds board to offline boards`() = runTest {
-        val result = useCase(boardId = 42)
-
-        assertTrue(result.isSuccess)
-        // The use case calls preferencesRepository.addOfflineBoard(boardId)
-        assertTrue(preferencesRepository.isOfflineBoard(42))
     }
 
     // ── fetchArchivedCards ───────────────────────────────────────────
@@ -143,16 +63,15 @@ class LoadBoardUseCaseTest {
         assertTrue(result.isFailure)
     }
 
-    // MARK: - A getStacks failure is no longer swallowed
+    // ── A getStacks failure ──────────────────────────────────────────
 
     @Test
     fun `invoke propagates the getStacks failure when there is no local cache`() = runTest {
-        // This used to ALWAYS return success: opening a board offline gave an empty screen with no
-        // warning, and the ViewModel's .onFailure was dead code.
+        // Otherwise opening a board offline would show an empty screen with no warning.
         stackRepository.hasLocalCardsResult = false
         stackRepository.getStacksResult = Result.failure(RuntimeException("offline"))
 
-        val result = useCase(boardId = 1, forceRefresh = true)
+        val result = useCase(boardId = 1)
 
         assertTrue(result.isFailure, "the network failure was swallowed and there is nothing to show")
         assertEquals("offline", result.exceptionOrNull()?.message)
@@ -164,7 +83,7 @@ class LoadBoardUseCaseTest {
         stackRepository.hasLocalCardsResult = true
         stackRepository.getStacksResult = Result.failure(RuntimeException("offline"))
 
-        val result = useCase(boardId = 1, forceRefresh = true)
+        val result = useCase(boardId = 1)
 
         assertTrue(result.isSuccess, "a network failure broke offline mode despite having a cache")
     }

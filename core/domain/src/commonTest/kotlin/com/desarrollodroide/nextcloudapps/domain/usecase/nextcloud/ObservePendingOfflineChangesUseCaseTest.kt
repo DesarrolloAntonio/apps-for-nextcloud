@@ -15,9 +15,8 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 /**
- * The logout warning used to leave out the pending items of **News**. Each
- * test leaves pending items in ONE module only, so if someone removes a module from the sum, its
- * own test fails and not the others, which is what says which one was lost.
+ * Each test leaves pending items in ONE module only: if a module is missing from the sum, the test that
+ * fails says which one.
  */
 class ObservePendingOfflineChangesUseCaseTest {
 
@@ -78,24 +77,22 @@ private class FakeDeckSync(private val pending: Int) : SyncManager {
 
 private class FakeNotesSync(private val pending: Int) : NotesSyncManagerContract {
     override suspend fun pushPending(account: NextcloudAccount) = Result.success(0)
-    override suspend fun pullUpdates(account: NextcloudAccount) = Result.success(Unit)
-    override suspend fun performFullSync(account: NextcloudAccount) = Result.success(Unit)
+
     override fun observePendingSyncCount(account: NextcloudAccount): Flow<Int> = flowOf(pending)
     override fun observePendingNoteIds(account: NextcloudAccount): Flow<Set<Int>> = flowOf(emptySet())
-    override fun observeConflictCount(account: NextcloudAccount): Flow<Int> = flowOf(0)
 }
 
 private class FakeBookmarksSync(private val pending: Int) : BookmarksSyncManagerContract {
+    override fun observePendingBookmarkIds(account: NextcloudAccount): Flow<Set<Int>> = flowOf(emptySet())
     override suspend fun pushPending(account: NextcloudAccount) = Result.success(0)
     override val lastPushErrors: List<String> = emptyList()
-    override suspend fun pullUpdates(account: NextcloudAccount) = Result.success(Unit)
-    override suspend fun performFullSync(account: NextcloudAccount) = Result.success(Unit)
+
     override fun observePendingSyncCount(account: NextcloudAccount): Flow<Int> = flowOf(pending)
 }
 
 private class FakeNewsSync(private val pending: Int) : NewsSyncManagerContract {
     override suspend fun pushPendingChanges(accountId: String, waitForInFlight: Boolean) = Result.success(0)
-    override suspend fun pullUpdates(accountId: String) = Result.success(Unit)
+
     override suspend fun performFullSync(accountId: String) = Result.success(Unit)
     override fun observePendingSyncCount(accountId: String): Flow<Int> = flowOf(pending)
 }

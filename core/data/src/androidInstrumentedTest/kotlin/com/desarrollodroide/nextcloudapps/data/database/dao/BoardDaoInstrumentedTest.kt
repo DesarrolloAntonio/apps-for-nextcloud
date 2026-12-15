@@ -50,7 +50,7 @@ class BoardDaoInstrumentedTest {
     fun insertBoard_insertsSuccessfully() = runTest {
         val board = createTestBoard(id = 1)
         
-        boardDao.insertBoard(board = board)
+        boardDao.insertBoardIfNotExists(board)
         
         val retrieved = boardDao.getBoardById(boardId = 1)
         assertNotNull(retrieved)
@@ -65,7 +65,7 @@ class BoardDaoInstrumentedTest {
             createTestBoard(id = 3, title = "Board 3")
         )
         
-        boardDao.insertBoards(boards = boards)
+        boards.forEach { boardDao.insertBoardIfNotExists(it) }
         
         val allBoards = boardDao.getAllBoardsSync()
         assertEquals(3, allBoards.size)
@@ -76,7 +76,7 @@ class BoardDaoInstrumentedTest {
         val board1 = createTestBoard(id = 1, title = "Board 1")
         val board2 = createTestBoard(id = 2, title = "Board 2")
         
-        boardDao.insertBoards(boards = listOf(board1, board2))
+        listOf(board1, board2).forEach { boardDao.insertBoardIfNotExists(it) }
         
         val retrieved = boardDao.getBoardById(boardId = 2)
         assertNotNull(retrieved)
@@ -93,7 +93,7 @@ class BoardDaoInstrumentedTest {
     @Test
     fun updateBoard_updatesSuccessfully() = runTest {
         val board = createTestBoard(id = 1, title = "Original Title")
-        boardDao.insertBoard(board = board)
+        boardDao.insertBoardIfNotExists(board)
         
         val updatedBoard = board.copy(title = "Updated Title")
         boardDao.updateBoard(board = updatedBoard)
@@ -102,22 +102,11 @@ class BoardDaoInstrumentedTest {
         assertNotNull(retrieved)
         assertEquals("Updated Title", retrieved!!.title)
     }
-    
-    @Test
-    fun deleteBoard_removesBoard() = runTest {
-        val board = createTestBoard(id = 1)
-        boardDao.insertBoard(board = board)
-        
-        boardDao.deleteBoard(board = board)
-        
-        val retrieved = boardDao.getBoardById(boardId = 1)
-        assertNull(retrieved)
-    }
-    
+
     @Test
     fun deleteBoardById_removesBoard() = runTest {
         val board = createTestBoard(id = 1)
-        boardDao.insertBoard(board = board)
+        boardDao.insertBoardIfNotExists(board)
         
         boardDao.deleteBoardById(boardId = 1)
         
@@ -132,7 +121,7 @@ class BoardDaoInstrumentedTest {
             createTestBoard(id = 2),
             createTestBoard(id = 3)
         )
-        boardDao.insertBoards(boards = boards)
+        boards.forEach { boardDao.insertBoardIfNotExists(it) }
         
         boardDao.deleteAllBoards()
         
@@ -145,9 +134,9 @@ class BoardDaoInstrumentedTest {
         val activeBoard = createTestBoard(id = 1, deletedAt = 0)
         val deletedBoard = createTestBoard(id = 2, deletedAt = 1234567890)
         
-        boardDao.insertBoards(boards = listOf(activeBoard, deletedBoard))
+        listOf(activeBoard, deletedBoard).forEach { boardDao.insertBoardIfNotExists(it) }
         
-        val boards = boardDao.observeBoards().first()
+        val boards = boardDao.observeBoardsWithAcl().first().map { it.board }
         assertEquals(1, boards.size)
         assertEquals(1, boards[0].id)
     }
@@ -157,9 +146,9 @@ class BoardDaoInstrumentedTest {
         val activeBoard = createTestBoard(id = 1, syncStatus = SyncStatus.SYNCED)
         val pendingDeleteBoard = createTestBoard(id = 2, syncStatus = SyncStatus.PENDING_DELETE)
         
-        boardDao.insertBoards(boards = listOf(activeBoard, pendingDeleteBoard))
+        listOf(activeBoard, pendingDeleteBoard).forEach { boardDao.insertBoardIfNotExists(it) }
         
-        val boards = boardDao.observeBoards().first()
+        val boards = boardDao.observeBoardsWithAcl().first().map { it.board }
         assertEquals(1, boards.size)
         assertEquals(1, boards[0].id)
     }
@@ -170,9 +159,9 @@ class BoardDaoInstrumentedTest {
         val board2 = createTestBoard(id = 2, lastModified = 3000L)
         val board3 = createTestBoard(id = 3, lastModified = 2000L)
         
-        boardDao.insertBoards(boards = listOf(board1, board2, board3))
+        listOf(board1, board2, board3).forEach { boardDao.insertBoardIfNotExists(it) }
         
-        val boards = boardDao.observeBoards().first()
+        val boards = boardDao.observeBoardsWithAcl().first().map { it.board }
         assertEquals(3, boards.size)
         assertEquals(2, boards[0].id)
         assertEquals(3, boards[1].id)
@@ -185,7 +174,7 @@ class BoardDaoInstrumentedTest {
         val pendingBoard = createTestBoard(id = 2, syncStatus = SyncStatus.PENDING_UPDATE)
         val deleteBoard = createTestBoard(id = 3, syncStatus = SyncStatus.PENDING_DELETE)
         
-        boardDao.insertBoards(boards = listOf(syncedBoard, pendingBoard, deleteBoard))
+        listOf(syncedBoard, pendingBoard, deleteBoard).forEach { boardDao.insertBoardIfNotExists(it) }
         
         val pendingBoards = boardDao.getBoardsBySyncStatus(status = SyncStatus.PENDING_UPDATE)
         assertEquals(1, pendingBoards.size)
@@ -195,7 +184,7 @@ class BoardDaoInstrumentedTest {
     @Test
     fun updateSyncStatus_updatesSuccessfully() = runTest {
         val board = createTestBoard(id = 1, syncStatus = SyncStatus.PENDING_UPDATE)
-        boardDao.insertBoard(board = board)
+        boardDao.insertBoardIfNotExists(board)
         
         boardDao.updateSyncStatus(boardId = 1, status = SyncStatus.SYNCED)
         
@@ -203,20 +192,7 @@ class BoardDaoInstrumentedTest {
         assertNotNull(retrieved)
         assertEquals(SyncStatus.SYNCED, retrieved!!.syncStatus)
     }
-    
-    @Test
-    fun insertBoard_withConflict_replacesExisting() = runTest {
-        val original = createTestBoard(id = 1, title = "Original")
-        val replacement = createTestBoard(id = 1, title = "Replacement")
-        
-        boardDao.insertBoard(board = original)
-        boardDao.insertBoard(board = replacement)
-        
-        val allBoards = boardDao.getAllBoardsSync()
-        assertEquals(1, allBoards.size)
-        assertEquals("Replacement", allBoards[0].title)
-    }
-    
+
     @Test
     fun board_allFieldsPersistCorrectly() = runTest {
         val board = BoardEntity(
@@ -240,7 +216,7 @@ class BoardDaoInstrumentedTest {
             cachedAt = 9876543210L
         )
         
-        boardDao.insertBoard(board = board)
+        boardDao.insertBoardIfNotExists(board)
         
         val retrieved = boardDao.getBoardById(boardId = 42)
         assertNotNull(retrieved)

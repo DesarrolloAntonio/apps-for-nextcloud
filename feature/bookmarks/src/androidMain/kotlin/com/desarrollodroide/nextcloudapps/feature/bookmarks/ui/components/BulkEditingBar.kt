@@ -28,7 +28,7 @@ fun BulkEditingBar(
      * in the local cache, and deleted items are not there: the repository answers
      * "it isn't in the local cache". Only *Select all* and *Cancel* are left, which do work.
      */
-    permiteEditar: Boolean = true
+    allowsEditing: Boolean = true
 ) {
     Surface(
         modifier = modifier.fillMaxWidth().testTag("bm_bulk_bar"),
@@ -62,7 +62,7 @@ fun BulkEditingBar(
                 )
             }
 
-            if (permiteEditar) {
+            if (allowsEditing) {
                 IconButton(onClick = onAddTags, modifier = Modifier.testTag("bm_bulk_add_tags")) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.Label,

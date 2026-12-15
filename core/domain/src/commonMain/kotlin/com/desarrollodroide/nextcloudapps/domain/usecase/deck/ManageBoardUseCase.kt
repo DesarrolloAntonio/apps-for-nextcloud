@@ -3,21 +3,19 @@ package com.desarrollodroide.nextcloudapps.domain.usecase.deck
 import co.touchlab.kermit.Logger
 import com.desarrollodroide.nextcloudapps.domain.repository.deck.board.BoardRepository
 import com.desarrollodroide.nextcloudapps.domain.repository.deck.card.CardRepository
-import com.desarrollodroide.nextcloudapps.domain.repository.deck.DeckPreferencesRepository
 import com.desarrollodroide.nextcloudapps.domain.sync.SyncManager
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
+import com.desarrollodroide.nextcloudapps.model.NotModifiedException
 import com.desarrollodroide.nextcloudapps.model.deck.Activity
 import com.desarrollodroide.nextcloudapps.model.deck.Board
+import com.desarrollodroide.nextcloudapps.model.deck.Label
 import kotlinx.coroutines.flow.Flow
 import com.desarrollodroide.nextcloudapps.model.deck.UpdateBoardRequest
-import kotlin.time.Clock
-import kotlin.time.ExperimentalTime
 
 class ManageBoardUseCase(
     private val boardRepository: BoardRepository,
     private val cardRepository: CardRepository,
-    private val syncManager: SyncManager,
-    private val preferencesRepository: DeckPreferencesRepository
+    private val syncManager: SyncManager
 ) {
 
     private val logger = Logger.withTag("ManageBoardUseCase")
@@ -29,15 +27,7 @@ class ManageBoardUseCase(
     fun observeBoards(account: NextcloudAccount): Flow<List<Board>> {
         return boardRepository.observeBoards(account)
     }
-    
-    /**
-     * Observe a single board reactively.
-     * Pure observation without side effects.
-     */
-    fun observeBoard(account: NextcloudAccount, boardId: Int): Flow<Board?> {
-        return boardRepository.observeBoard(account, boardId)
-    }
-    
+
     /**
      * Get a single board (one-time read from Room).
      * No reactive updates.
@@ -54,7 +44,6 @@ class ManageBoardUseCase(
      * IMPORTANT: ETags are NOT used if there are pending operations, because we need
      * fresh server data to properly sync and resolve conflicts.
      */
-    @OptIn(ExperimentalTime::class)
     suspend fun syncBoards(account: NextcloudAccount): Result<Unit> {
         return runCatching {
             val hasPendingBoardOperations = boardRepository.hasPendingOperations()
@@ -64,19 +53,16 @@ class ManageBoardUseCase(
             if (hasPendingOperations) {
                 logger.d { "🔄 Pending operations detected (boards=$hasPendingBoardOperations, cards=$hasPendingCardOperations) - clearing ETag cache to force full sync" }
                 boardRepository.clearBoardsCache()
-                preferencesRepository.clearBoardsSyncNotModified()
             } else {
                 logger.d { "✅ No pending operations - ETags will be used if available" }
             }
 
             val initialBoards = boardRepository.fetchBoardsFromServer(account)
                 .getOrElse { error ->
-                    if (error is com.desarrollodroide.nextcloudapps.model.NotModifiedException) {
+                    if (error is NotModifiedException) {
                         // Check if we actually have cached data
                         if (boardRepository.hasCachedBoards()) {
                             logger.d { "📦 Boards not modified (304) - using cached data" }
-                            // Record that we got 304 - boards haven't changed, so stacks/cards are also up to date
-                            preferencesRepository.setLastBoardsSyncNotModified(Clock.System.now().epochSeconds)
                             return Result.success(Unit)
                         } else {
                             // Cache is empty (e.g., after DB migration), force a full reload
@@ -88,9 +74,6 @@ class ManageBoardUseCase(
                     }
                     throw error
                 }
-
-            // We got new data from server, clear the 304 flag
-            preferencesRepository.clearBoardsSyncNotModified()
 
             val serverSnapshot = initialBoards.toMutableList()
 
@@ -137,30 +120,7 @@ class ManageBoardUseCase(
         
         return boardRepository.updateBoard(account, boardId, request)
     }
-    
-    /**
-     * Update board color
-     */
-    suspend fun updateBoardColor(
-        account: NextcloudAccount,
-        boardId: Int,
-        board: Board,
-        newColor: String
-    ): Result<Board> {
-        // Validate color
-        if (!newColor.matches(Regex("^[0-9A-Fa-f]{6}$"))) {
-            return Result.failure(IllegalArgumentException("Color must be a valid hex color (6 characters)"))
-        }
-        
-        val request = UpdateBoardRequest(
-            title = board.title,
-            color = newColor,
-            archived = board.archived
-        )
-        
-        return boardRepository.updateBoard(account, boardId, request)
-    }
-    
+
     /**
      * Archive a board
      */
@@ -245,14 +205,7 @@ class ManageBoardUseCase(
     suspend fun clearBoardsCache() {
         boardRepository.clearBoardsCache()
     }
-    
-    /**
-     * Clear local cache (for debugging)
-     */
-    suspend fun clearLocalCache() {
-        boardRepository.clearLocalCache()
-    }
-    
+
     suspend fun shareBoard(
         account: NextcloudAccount,
         boardId: Int,
@@ -313,7 +266,7 @@ class ManageBoardUseCase(
         boardId: Int,
         title: String,
         color: String
-    ): Result<com.desarrollodroide.nextcloudapps.model.deck.Label> {
+    ): Result<Label> {
         if (title.isBlank()) {
             return Result.failure(IllegalArgumentException("Label title cannot be empty"))
         }
@@ -329,7 +282,7 @@ class ManageBoardUseCase(
         labelId: Int,
         title: String,
         color: String
-    ): Result<com.desarrollodroide.nextcloudapps.model.deck.Label> {
+    ): Result<Label> {
         if (title.isBlank()) {
             return Result.failure(IllegalArgumentException("Label title cannot be empty"))
         }

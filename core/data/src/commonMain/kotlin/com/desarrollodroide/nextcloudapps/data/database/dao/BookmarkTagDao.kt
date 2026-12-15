@@ -35,9 +35,6 @@ interface BookmarkTagDao {
     @Query("DELETE FROM bookmark_tags WHERE name = :name AND accountId = :accountId")
     suspend fun deleteTag(name: String, accountId: String)
 
-    @Query("DELETE FROM bookmark_tags WHERE accountId = :accountId")
-    suspend fun deleteAllForAccount(accountId: String)
-
     @Query("DELETE FROM bookmark_tags")
     suspend fun deleteAll()
 

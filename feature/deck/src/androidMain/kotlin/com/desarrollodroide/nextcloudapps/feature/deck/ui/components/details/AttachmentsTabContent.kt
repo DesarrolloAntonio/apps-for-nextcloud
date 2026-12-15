@@ -220,7 +220,7 @@ private fun AttachmentItem(
     val fileSize = attachment.extendedData?.filesize ?: 0L
     // Deleting removes the attachment from the server for good, so ask first (cards, boards,
     // lists, folders, bookmarks, notes and feeds all do).
-    var confirmandoBorrado by remember { mutableStateOf(false) }
+    var confirmingDelete by remember { mutableStateOf(false) }
     val mimeType = attachment.extendedData?.mimetype ?: ""
     val isImage = mimeType.startsWith("image/") && mimeType !in listOf("image/svg+xml", "image/x-icon")
 
@@ -303,7 +303,7 @@ private fun AttachmentItem(
             }
 
             // Delete button on the right
-            IconButton(onClick = { confirmandoBorrado = true }) {
+            IconButton(onClick = { confirmingDelete = true }) {
                 Icon(
                     imageVector = Icons.Outlined.Delete,
                     contentDescription = "Delete",
@@ -313,9 +313,9 @@ private fun AttachmentItem(
         }
     }
 
-    if (confirmandoBorrado) {
+    if (confirmingDelete) {
         AlertDialog(
-            onDismissRequest = { confirmandoBorrado = false },
+            onDismissRequest = { confirmingDelete = false },
             icon = {
                 Icon(
                     imageVector = Icons.Outlined.Delete,
@@ -336,7 +336,7 @@ private fun AttachmentItem(
             confirmButton = {
                 TextButton(
                     onClick = {
-                        confirmandoBorrado = false
+                        confirmingDelete = false
                         onDelete()
                     },
                     colors = ButtonDefaults.textButtonColors(
@@ -347,7 +347,7 @@ private fun AttachmentItem(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { confirmandoBorrado = false }) {
+                TextButton(onClick = { confirmingDelete = false }) {
                     Text("Cancel")
                 }
             }

@@ -1,51 +1,32 @@
 package com.desarrollodroide.nextcloudapps.data.repository.deck.card
 
 import com.desarrollodroide.nextcloudapps.model.HttpException
-import com.desarrollodroide.nextcloudapps.data.database.DeckDatabase
-import com.desarrollodroide.nextcloudapps.data.database.dao.AclRuleDao
-import com.desarrollodroide.nextcloudapps.data.database.dao.AssignedUserDao
-import com.desarrollodroide.nextcloudapps.data.database.dao.AttachmentDao
-import com.desarrollodroide.nextcloudapps.data.database.dao.BoardDao
 import com.desarrollodroide.nextcloudapps.data.database.dao.CardDao
-import com.desarrollodroide.nextcloudapps.data.database.dao.CommentDao
-import com.desarrollodroide.nextcloudapps.data.database.dao.LabelDao
-import com.desarrollodroide.nextcloudapps.data.database.dao.PendingCloneOpDao
 import com.desarrollodroide.nextcloudapps.data.database.entities.PendingCloneOpEntity
 import com.desarrollodroide.nextcloudapps.data.database.mappers.toDomain
 import com.desarrollodroide.nextcloudapps.data.repository.deck.FakeAssignedUserDao
 import com.desarrollodroide.nextcloudapps.data.repository.deck.FakeCardDao
 import com.desarrollodroide.nextcloudapps.data.repository.deck.FakeDeckApi
-import com.desarrollodroide.nextcloudapps.data.repository.deck.UpdateCardArgs
 import com.desarrollodroide.nextcloudapps.data.repository.deck.FakeDeckDatabase
 import com.desarrollodroide.nextcloudapps.data.repository.deck.FakeLabelDao
 import com.desarrollodroide.nextcloudapps.data.repository.deck.FakePendingCloneOpDao
 import com.desarrollodroide.nextcloudapps.data.repository.deck.FakeStackDao
 import com.desarrollodroide.nextcloudapps.data.repository.deck.deckLabel
-import com.desarrollodroide.nextcloudapps.data.database.dao.StackDao
 import com.desarrollodroide.nextcloudapps.data.database.entities.AssignedUserEntity
 import com.desarrollodroide.nextcloudapps.data.database.entities.CardEntity
-import com.desarrollodroide.nextcloudapps.data.database.entities.CommentEntity
 import com.desarrollodroide.nextcloudapps.data.database.entities.CardLabelCrossRef
-import com.desarrollodroide.nextcloudapps.data.database.entities.LabelEntity
 import com.desarrollodroide.nextcloudapps.data.database.entities.StackEntity
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.deck.CreateCardRequest
 import com.desarrollodroide.nextcloudapps.model.deck.Patch
 import com.desarrollodroide.nextcloudapps.model.deck.SyncStatus
 import com.desarrollodroide.nextcloudapps.model.deck.UpdateCardRequest
-import com.desarrollodroide.nextcloudapps.network.api.deck.BoardsResponse
 import com.desarrollodroide.nextcloudapps.network.api.deck.DeckApi
-import com.desarrollodroide.nextcloudapps.network.api.deck.StacksResponse
-import com.desarrollodroide.nextcloudapps.network.model.response.deck.AclRuleDTO
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.AssignedUserDTO
-import com.desarrollodroide.nextcloudapps.network.model.response.deck.BoardDTO
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.CardDTO
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.LabelDTO
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.OwnerDTO
-import com.desarrollodroide.nextcloudapps.network.model.response.deck.StackDTO
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import kotlin.test.BeforeTest
@@ -125,17 +106,6 @@ class CardRepositoryImplTest {
             "the Upcoming list did not notice the assignment"
         )
         collection.cancel()
-    }
-
-    @Test
-    fun `a card pending delete is not among the visible ones`() = runTest {
-        fakeCardDao.cards[1] = createTestCardEntity(id = 1, stackId = 1, title = "Sigue viva")
-        fakeCardDao.cards[2] = createTestCardEntity(id = 2, stackId = 1, title = "Deleted offline")
-            .copy(syncStatus = SyncStatus.PENDING_DELETE)
-
-        val visible = repository.getVisibleCards()
-
-        assertEquals(expected = listOf(1), actual = visible.map { it.id })
     }
 
     @Test
@@ -238,7 +208,7 @@ class CardRepositoryImplTest {
         // with "Failed to update card: 403 Forbidden".
         fakeCardDao.cards[-5] = createTestCardEntity(id = -5, stackId = 1, title = "Vieja")
             .copy(syncStatus = SyncStatus.PENDING_CREATE)
-        fakeDeckApi.rechazaIdsTemporales = true
+        fakeDeckApi.rejectsTemporaryIds = true
 
         val result = repository.updateCard(testAccount, 1, 1, -5, UpdateCardRequest(title = Patch.Set("Nueva")))
 
@@ -253,7 +223,7 @@ class CardRepositoryImplTest {
         // that does exist, the 403 is still a rejection.
         fakeCardDao.cards[-5] = createTestCardEntity(id = -5, stackId = 1, title = "Not uploaded")
             .copy(syncStatus = SyncStatus.PENDING_CREATE)
-        fakeDeckApi.rechazaIdsTemporales = true
+        fakeDeckApi.rejectsTemporaryIds = true
 
         val result = repository.assignLabelToCard(testAccount, boardId = 1, stackId = 1, cardId = -5, labelId = 3)
 
@@ -291,8 +261,6 @@ class CardRepositoryImplTest {
 
     @Test
     fun `adding a label offline leaves it queued and visible`() = runTest {
-        // Card labels used to be online-only: offline the checkbox did not change and the user was left
-        // with a warning. Now the row goes in as PENDING_CREATE.
         seedCardWithLabel()
         fakeDeckApi.assignLabelError = RuntimeException("Unable to resolve host")
 
@@ -480,6 +448,41 @@ class CardRepositoryImplTest {
     }
 
     @Test
+    fun `a 403 when copying a card leaves no placeholder behind`() = runTest {
+        fakeCardDao.cards[5] = createTestCardEntity(id = 5, stackId = 1, title = "Original")
+        fakeDeckApi.cloneCardError = HttpException(403, "Forbidden")
+
+        val result = repository.cloneCard(testAccount, targetBoardId = 9, targetStackId = 2, cardId = 5)
+
+        assertTrue(result.isFailure)
+        assertEquals(setOf(5), fakeCardDao.cards.keys)
+        assertTrue(fakePendingCloneOpDao.ops.isEmpty(), "what the server rejects is not queued")
+    }
+
+    @Test
+    fun `copying a card that is not on the server yet waits for the queue`() = runTest {
+        fakeCardDao.cards[-5] = createTestCardEntity(id = -5, stackId = 1, title = "Offline")
+        fakeDeckApi.cloneCardError = HttpException(403, "Forbidden")
+
+        val result = repository.cloneCard(testAccount, targetBoardId = 9, targetStackId = 2, cardId = -5)
+
+        assertTrue(result.isSuccess)
+        assertEquals(0, fakeDeckApi.cloneCardCalls, "the server does not know that id")
+        assertEquals(1, fakePendingCloneOpDao.ops.size)
+    }
+
+    @Test
+    fun `two copies made offline in a row are both kept`() = runTest {
+        // With the same temporary id, the second one would replace the first.
+        fakeCardDao.cards[5] = createTestCardEntity(id = 5, stackId = 1, title = "Original")
+
+        repeat(2) { repository.cloneCard(testAccount, targetBoardId = 9, targetStackId = 2, cardId = 5) }
+
+        assertEquals(2, fakeCardDao.cards.values.count { it.syncStatus == SyncStatus.PENDING_CLONE })
+        assertEquals(2, fakePendingCloneOpDao.ops.size)
+    }
+
+    @Test
     fun cloneCard_offline_keepsOptimisticPlaceholderAndBridgeRow() = runTest {
         // Source has a due date the server clone would drop — the optimistic copy must keep it.
         fakeCardDao.cards[5] = createTestCardEntity(id = 5, stackId = 1, title = "Original")
@@ -529,10 +532,10 @@ class CardRepositoryImplTest {
 
         assertEquals(
             listOf("me"),
-            fakeAssignedUserDao.getAssignedUsersForCard(995).map { it.participantUid },
+            fakeAssignedUserDao.getVisibleAssignedUsersForCard(995).map { it.participantUid },
             "the assignment made offline has to follow the card"
         )
-        assertTrue(fakeAssignedUserDao.getAssignedUsersForCard(-7).isEmpty())
+        assertTrue(fakeAssignedUserDao.getVisibleAssignedUsersForCard(-7).isEmpty())
     }
 
     @Test
@@ -849,40 +852,7 @@ class CardRepositoryImplTest {
 
     // ── 5. getCard_success_returnsCard ──
 
-    @Test
-    fun getCard_success_returnsCard() = runTest {
-        val cardDTO = createTestCardDTO(id = 7, title = "Fetched Card", stackId = 1)
-        fakeDeckApi.getCardResult = cardDTO
-
-        val result = repository.getCard(
-            account = testAccount,
-            boardId = 1,
-            stackId = 1,
-            cardId = 7
-        )
-
-        assertTrue(result.isSuccess)
-        val card = result.getOrNull()
-        assertNotNull(card)
-        assertEquals(expected = 7, actual = card.id)
-        assertEquals(expected = "Fetched Card", actual = card.title)
-    }
-
     // ── 6. getCard_apiFailure_returnsError ──
-
-    @Test
-    fun getCard_apiFailure_returnsError() = runTest {
-        fakeDeckApi.getCardResult = null // Will throw
-
-        val result = repository.getCard(
-            account = testAccount,
-            boardId = 1,
-            stackId = 1,
-            cardId = 7
-        )
-
-        assertTrue(result.isFailure)
-    }
 
     // ── 7. assignUserToCard_success_returnsAssignedUser ──
 
@@ -1005,6 +975,34 @@ class CardRepositoryImplTest {
         val row = assertNotNull(fakeCardDao.cards[20])
         assertEquals("From the server", row.title)
         assertEquals(SyncStatus.SYNCED, row.syncStatus)
+    }
+
+    @Test
+    fun `moving a card offline queues the position and nothing else`() = runTest {
+        // Without a record of what was touched, the queue would upload the whole row and run over whatever
+        // was changed on the web.
+        fakeCardDao.cards[20] = createTestCardEntity(id = 20, stackId = 1, order = 0)
+
+        repository.reorderCard(testAccount, boardId = 1, stackId = 1, cardId = 20, order = 3, newStackId = 2)
+
+        assertEquals(SyncStatus.PENDING_UPDATE, fakeCardDao.cards[20]?.syncStatus)
+        assertEquals(setOf("order"), repository.getPendingUpdateFields(20))
+    }
+
+    @Test
+    fun `a 403 when moving a card puts everything back where it was`() = runTest {
+        val moved = createTestCardEntity(id = 20, stackId = 1, order = 0)
+        val neighbour = createTestCardEntity(id = 21, stackId = 2, order = 0)
+        fakeCardDao.cards[20] = moved
+        fakeCardDao.cards[21] = neighbour
+        fakeDeckApi.reorderCardError = HttpException(403, "Forbidden")
+
+        val result =
+            repository.reorderCard(testAccount, boardId = 1, stackId = 1, cardId = 20, order = 0, newStackId = 2)
+
+        assertTrue(result.isFailure)
+        assertEquals(moved, fakeCardDao.cards[20])
+        assertEquals(neighbour, fakeCardDao.cards[21], "the ones that made room go back too")
     }
 
     // ── 10. getPendingCreateCards_returnsCorrectList ──

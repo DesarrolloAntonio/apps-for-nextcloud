@@ -20,7 +20,6 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
-import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -57,7 +56,7 @@ class BoardsListViewModelTest {
 
     private fun createViewModel(): BoardsListViewModel {
         val createBoardUseCase = CreateBoardUseCase(boardRepo)
-        val manageBoardUseCase = ManageBoardUseCase(boardRepo, cardRepo, syncManager, prefsRepo)
+        val manageBoardUseCase = ManageBoardUseCase(boardRepo, cardRepo, syncManager)
         val manageStacksUseCase = ManageStacksUseCase(stackRepo)
         val manageCardsUseCase = ManageCardsUseCase(cardRepo)
         val syncPendingOperationsUseCase = SyncPendingOperationsUseCase(syncManager, stackRepo, cardRepo, boardRepo, FakeCommentRepository())

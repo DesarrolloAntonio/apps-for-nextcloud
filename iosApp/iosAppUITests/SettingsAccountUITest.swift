@@ -38,7 +38,7 @@ final class SettingsAccountUITest: BaseUITest {
         gear.tap()
     }
 
-    func testSettings_muestraElUsuarioConectado() {
+    func testSettings_showsTheSignedInUser() {
         launchAppAuthenticated()
         openSettings()
 

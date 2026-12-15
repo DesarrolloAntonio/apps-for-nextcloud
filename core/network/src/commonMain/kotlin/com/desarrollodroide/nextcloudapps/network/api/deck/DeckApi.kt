@@ -71,15 +71,7 @@ interface DeckApi {
     suspend fun deleteBoard(
         boardId: Int
     )
-    
-    /**
-     * Restore a deleted board
-     * @param boardId The board ID
-     */
-    suspend fun undoDeleteBoard(
-        boardId: Int
-    ): BoardDTO
-    
+
     /**
      * Add ACL rule to board
      * @param boardId The board ID
@@ -143,19 +135,7 @@ interface DeckApi {
     suspend fun getArchivedStacks(
         boardId: Int
     ): List<StackDTO>
-    
-    /**
-     * Get single stack
-     * @param boardId The board ID
-     * @param stackId The stack ID
-     * @param ifNoneMatch ETag header value for conditional requests
-     */
-    suspend fun getStack(
-        boardId: Int,
-        stackId: Int,
-        ifNoneMatch: String? = null
-    ): StackDTO
-    
+
     /**
      * Create stack
      * @param boardId The board ID
@@ -354,17 +334,7 @@ interface DeckApi {
         cardId: Int,
         labelId: Int
     )
-    
-    /**
-     * Get label details
-     * @param boardId The board ID
-     * @param labelId The label ID
-     */
-    suspend fun getLabel(
-        boardId: Int,
-        labelId: Int
-    ): LabelDTO
-    
+
     /**
      * Create label
      * @param boardId The board ID

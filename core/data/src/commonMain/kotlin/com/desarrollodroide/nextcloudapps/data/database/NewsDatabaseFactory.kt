@@ -1,20 +1,15 @@
 package com.desarrollodroide.nextcloudapps.data.database
 
-import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.SQLiteConnection
-import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import androidx.sqlite.execSQL
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 
 /**
- * See the policy note in `DeckDatabaseFactory`.
- *
  * v1 → v2: the single `syncStatus` of `news_items` is split into `readSyncStatus` +
  * `starSyncStatus`. The reason for the change is also why the migration cannot be a plain
  * `ADD COLUMN`: **an article can have a pending read change and a pending starred change at the
- * same time**, and with a single field the second one overwrote the first.
+ * same time**, and a single field can only hold one of them.
  *
  * The table is recreated instead of `ADD COLUMN` + `DROP COLUMN` for two reasons:
  * 1. The two new columns are `NOT NULL`. `ADD COLUMN NOT NULL` requires a `DEFAULT`, which gets
@@ -75,15 +70,5 @@ val NEWS_MIGRATION_1_2: Migration = object : Migration(1, 2) {
     }
 }
 
-fun getNewsRoomDatabase(
-    builder: RoomDatabase.Builder<NewsDatabase>
-): NewsDatabase {
-    return builder
-        .setDriver(BundledSQLiteDriver())
-        .setQueryCoroutineContext(Dispatchers.IO)
-        .addMigrations(NEWS_MIGRATION_1_2)
-        .fallbackToDestructiveMigrationOnDowngrade(dropAllTables = true)
-        .build()
-}
-
-expect fun getNewsDatabaseBuilder(): RoomDatabase.Builder<NewsDatabase>
+fun openNewsDatabase(): NewsDatabase =
+    databaseBuilder<NewsDatabase>("news_database.db").open(NEWS_MIGRATION_1_2)

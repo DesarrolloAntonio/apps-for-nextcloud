@@ -13,8 +13,6 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface LabelDao {
-    @Query("SELECT * FROM labels WHERE boardId = :boardId")
-    fun getLabelsByBoardId(boardId: Int): Flow<List<LabelEntity>>
 
     @Query("SELECT * FROM labels WHERE boardId = :boardId")
     suspend fun getLabelsByBoardIdSync(boardId: Int): List<LabelEntity>
@@ -24,9 +22,6 @@ interface LabelDao {
 
     @Query("SELECT * FROM labels WHERE syncStatus IN ('PENDING_CREATE', 'PENDING_UPDATE', 'PENDING_DELETE')")
     suspend fun getPendingLabels(): List<LabelEntity>
-
-    @Query("SELECT * FROM labels WHERE boardId = :boardId AND syncStatus IN ('PENDING_CREATE', 'PENDING_UPDATE', 'PENDING_DELETE')")
-    suspend fun getPendingLabelsByBoardId(boardId: Int): List<LabelEntity>
 
     @Query("SELECT * FROM labels WHERE syncStatus = :syncStatus")
     fun observeLabelsBySyncStatus(syncStatus: SyncStatus): Flow<List<LabelEntity>>
@@ -50,9 +45,8 @@ interface LabelDao {
     """)
     suspend fun getVisibleLabelsForCard(cardId: Int): List<LabelEntity>
 
-    // @Upsert (UPDATE in place) instead of @Insert(REPLACE) (DELETE +
-    // INSERT). REPLACE cascade-deleted card_label_cross_ref rows (FK onDelete
-    // CASCADE), wiping card-label assignments on every board sync.
+    // @Upsert (UPDATE in place) and not @Insert(REPLACE), which is a DELETE + INSERT: the CASCADE of
+    // card_label_cross_ref would take the label off every card.
     @Upsert
     suspend fun insertLabel(label: LabelEntity)
 
@@ -71,11 +65,14 @@ interface LabelDao {
     @Query("UPDATE labels SET syncStatus = :syncStatus WHERE id = :labelId")
     suspend fun updateSyncStatus(labelId: Int, syncStatus: SyncStatus)
 
-    @Query("DELETE FROM labels WHERE boardId = :boardId")
-    suspend fun deleteLabelsByBoardId(boardId: Int)
-
-    @Query("DELETE FROM labels WHERE boardId = :boardId AND syncStatus = 'SYNCED'")
-    suspend fun deleteSyncedLabelsByBoardId(boardId: Int)
+    /**
+     * Prunes the labels the server no longer has, leaving the queued ones.
+     *
+     * Only those: `card_label_cross_ref` hangs from this table with CASCADE, so deleting a label that is
+     * going to be inserted again would take it off every card.
+     */
+    @Query("DELETE FROM labels WHERE boardId = :boardId AND syncStatus = 'SYNCED' AND id NOT IN (:serverIds)")
+    suspend fun deleteLabelsRemovedOnServer(boardId: Int, serverIds: List<Int>)
 
     @Query("DELETE FROM labels WHERE id = :labelId")
     suspend fun deleteLabelById(labelId: Int)
@@ -83,8 +80,8 @@ interface LabelDao {
     /**
      * Moves the relations of a temporary card to its real id.
      *
-     * The rows hang from `cardId` with `onDelete = CASCADE`, so deleting the temporary card on
-     * reconcile took the labels set offline with it. Same as `CommentDao.reassignCardId`.
+     * The rows hang from `cardId` with `onDelete = CASCADE`, so deleting the temporary card would
+     * take the labels set offline with it. Same as `CommentDao.reassignCardId`.
      */
     @Query("UPDATE OR REPLACE card_label_cross_ref SET cardId = :newId WHERE cardId = :oldId")
     suspend fun reassignCardId(oldId: Int, newId: Int)
@@ -97,8 +94,8 @@ interface LabelDao {
 
     /**
      * To dump what the server says WITHOUT overwriting what is queued: if the row already exists it is
-     * left as it is, which may be `PENDING_DELETE`. With REPLACE, refreshing the board silently undid
-     * the label the user had just removed offline.
+     * left as it is, which may be `PENDING_DELETE`. With REPLACE, refreshing the board would
+     * undo the label the user had just removed offline.
      */
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertCardLabelCrossRefIfAbsent(crossRef: CardLabelCrossRef)
@@ -116,19 +113,14 @@ interface LabelDao {
     fun observeCardLabelsBySyncStatus(syncStatus: SyncStatus): Flow<List<CardLabelCrossRef>>
 
     /**
-     * Prunes the labels the server no longer has, keeping the queued ones. The counterpart of
-     * [deleteCardLabelsByCardId], which also removes what is pending.
+     * Prunes the labels of a card the server no longer has, keeping the queued ones.
      */
     @Query("DELETE FROM card_label_cross_ref WHERE cardId = :cardId AND syncStatus = :syncStatus")
     suspend fun deleteSyncedCardLabelsForCard(cardId: Int, syncStatus: SyncStatus = SyncStatus.SYNCED)
 
-    @Query("DELETE FROM card_label_cross_ref WHERE cardId = :cardId")
-    suspend fun deleteCardLabelsByCardId(cardId: Int)
-
     /**
-     * Atomically replaces a card's label relations: the delete and the
-     * re-inserts run in ONE transaction, so a failure mid-way can no longer
-     * leave the card with zero labels in cache.
+     * Replaces a card's label relations in ONE transaction, so a failure mid-way cannot leave the card
+     * with no labels in cache.
      */
     @Transaction
     suspend fun replaceCardLabelRelations(

@@ -437,7 +437,7 @@ class BoardContentViewModel(
         viewModelScope.launch {
             _isRefreshing.value = true
             try {
-                loadBoardUseCase(boardId, forceRefresh = true)
+                loadBoardUseCase(boardId)
                     .onFailure { error ->
                         logger.e(error) { "Refresh failed for board $boardId" }
                         // Same criterion as in loadBoard: the use case only fails with nothing local.
@@ -581,7 +581,7 @@ class BoardContentViewModel(
                         title = title
                     )
                         .onSuccess {
-                            loadBoardUseCase(boardId, forceRefresh = true)
+                            loadBoardUseCase(boardId)
                         }
                         .onFailure { error ->
                             _error.value = error.message ?: "Error creating stack"
@@ -1165,7 +1165,7 @@ class BoardContentViewModel(
     fun syncCurrentBoard() {
         val boardId = _boardId.value ?: return
         viewModelScope.launch {
-            loadBoardUseCase(boardId, forceRefresh = true)
+            loadBoardUseCase(boardId)
         }
     }
 
@@ -1186,7 +1186,7 @@ class BoardContentViewModel(
                         order = currentOrder
                     )
                         .onSuccess {
-                            loadBoardUseCase(boardId, forceRefresh = true)
+                            loadBoardUseCase(boardId)
                         }
                         .onFailure { error ->
                             _error.value = error.message ?: "Error renaming stack"
@@ -1226,7 +1226,7 @@ class BoardContentViewModel(
                                 }
                             }
                         }
-                        loadBoardUseCase(boardId, forceRefresh = true)
+                        loadBoardUseCase(boardId)
                         if (failed > 0) {
                             _error.value = "$failed card(s) couldn't be archived" +
                                 (lastError?.let { ": $it" } ?: "")
@@ -1287,7 +1287,7 @@ class BoardContentViewModel(
                         }
                     }
 
-                    loadBoardUseCase(boardId, forceRefresh = true)
+                    loadBoardUseCase(boardId)
                     if (failed > 0) {
                         _error.value = "$failed list(s) couldn't be reordered" +
                             (lastError?.let { ": $it" } ?: "")
@@ -1312,7 +1312,7 @@ class BoardContentViewModel(
                         stackId = stackId
                     )
                         .onSuccess {
-                            loadBoardUseCase(boardId, forceRefresh = true)
+                            loadBoardUseCase(boardId)
                         }
                         .onFailure { error ->
                             _error.value = error.message ?: "Error deleting stack"
@@ -1362,7 +1362,7 @@ class BoardContentViewModel(
                             // optimistic (marks PENDING_DELETE first → Room flow emits
                             // instantly → UI hides the card). The copy path is also
                             // optimistic in createCard. The board view stays consistent
-                            // via observeStacks() without an extra forceRefresh call.
+                            // via observeStacks() without loading the board again.
                             _error.value = null
                         }
                         .onFailure { error ->
@@ -1448,7 +1448,7 @@ class BoardContentViewModel(
                                 _error.value =
                                     "${countOf(leftover, "change")} could not be synced. They are still queued."
                             }
-                            loadBoardUseCase(boardId, forceRefresh = true)
+                            loadBoardUseCase(boardId)
                         }
                         .onFailure { error ->
                             logger.e(error) { "❌ Sync failed" }

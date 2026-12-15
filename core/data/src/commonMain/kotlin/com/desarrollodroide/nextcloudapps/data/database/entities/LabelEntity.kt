@@ -56,7 +56,7 @@ data class CardLabelCrossRef(
     val cardId: Int,
     val labelId: Int,
     /**
-     * A card's labels are no longer online-only.
+     * State of the label on this card.
      *
      * `PENDING_CREATE` = added offline and the server does not have it yet; `PENDING_DELETE` =
      * removed offline and the server still has it, so the row stays here to be able to send the

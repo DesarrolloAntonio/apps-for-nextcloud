@@ -12,7 +12,6 @@ import com.desarrollodroide.nextcloudapps.domain.usecase.deck.ManageCommentsUseC
 import com.desarrollodroide.nextcloudapps.domain.usecase.deck.ManageStacksUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.deck.ObserveBoardsUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.deck.SyncPendingOperationsUseCase
-import com.desarrollodroide.nextcloudapps.domain.usecase.deck.ToggleOfflineBoardUseCase
 import org.koin.dsl.module
 
 val deckDomainModule = module {
@@ -22,21 +21,12 @@ val deckDomainModule = module {
         ManageBoardUseCase(
             boardRepository = get(),
             cardRepository = get(),
-            syncManager = get(),
-            preferencesRepository = get()
+            syncManager = get()
         )
     }
     factory {
         LoadBoardUseCase(
             authRepository = get(),
-            preferencesRepository = get(),
-            stackRepository = get()
-        )
-    }
-    factory {
-        ToggleOfflineBoardUseCase(
-            authRepository = get(),
-            preferencesRepository = get(),
             stackRepository = get()
         )
     }

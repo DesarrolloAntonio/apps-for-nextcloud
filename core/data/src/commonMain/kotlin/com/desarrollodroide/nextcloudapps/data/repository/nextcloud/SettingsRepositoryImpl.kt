@@ -6,7 +6,6 @@ import com.desarrollodroide.nextcloudapps.model.ThemeMode
 import com.russhwolf.settings.Settings
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.serialization.json.Json
 
 /**
  * Implementation of SettingsRepository using multiplatform-settings
@@ -15,31 +14,12 @@ class SettingsRepositoryImpl(
     private val settings: Settings
 ) : SettingsRepository {
 
-    /**
-     * JSON serializer with common configuration
-     */
-    private val json = Json {
-        ignoreUnknownKeys = true
-        encodeDefaults = true
-        isLenient = true
-    }
-
     // Lazy initialization of StateFlows
     private val _themeMode by lazy { MutableStateFlow(getThemeModeFromSettings()) }
     private val _useDynamicColors by lazy { MutableStateFlow(getUseDynamicColorsFromSettings()) }
-    private val _compactView by lazy { MutableStateFlow(getCompactViewFromSettings()) }
     private val _seedColor by lazy { MutableStateFlow(getSeedColorFromSettings()) }
     private val _notesListStyle by lazy { MutableStateFlow(getNotesListStyleFromSettings()) }
     private val _useBlurEffects by lazy { MutableStateFlow(getUseBlurEffectsFromSettings()) }
-
-    private fun resetStateFlows() {
-        _themeMode.value = ThemeMode.AUTO
-        _useDynamicColors.value = true
-        _compactView.value = false
-        _seedColor.value = null
-        _notesListStyle.value = NotesListStyle.COMPACT
-        _useBlurEffects.value = true
-    }
 
     override fun getThemeMode(): StateFlow<ThemeMode> = _themeMode
     
@@ -50,7 +30,7 @@ class SettingsRepositoryImpl(
     
     private fun getThemeModeFromSettings(): ThemeMode {
         val ordinal = settings.getIntOrNull(KEY_THEME_MODE) ?: ThemeMode.AUTO.ordinal
-        return ThemeMode.values().getOrElse(ordinal) { ThemeMode.AUTO }
+        return ThemeMode.entries.getOrElse(ordinal) { ThemeMode.AUTO }
     }
 
     override fun getUseDynamicColors(): StateFlow<Boolean> = _useDynamicColors
@@ -61,12 +41,8 @@ class SettingsRepositoryImpl(
     }
     
     /**
-     * **Off** by default: with minSdk 31 dynamic color is always supported, so having it on made the
-     * wallpaper win over the app palette on every install and the brand never showed. Anyone who
-     * wants it turns it on in Settings.
-     *
-     * Note: this only affects new installs. Whoever already has the key stored —including anyone who
-     * turned it on by accident— keeps whatever they have set.
+     * **Off** by default: otherwise the wallpaper would win over the app palette on every install. Anyone
+     * who wants it turns it on in Settings.
      */
     private fun getUseDynamicColorsFromSettings(): Boolean {
         return settings.getBoolean(KEY_USE_DYNAMIC_COLORS, false)
@@ -81,17 +57,6 @@ class SettingsRepositoryImpl(
 
     private fun getUseBlurEffectsFromSettings(): Boolean {
         return settings.getBoolean(KEY_USE_BLUR_EFFECTS, true)
-    }
-
-    override fun getCompactView(): StateFlow<Boolean> = _compactView
-    
-    override suspend fun setCompactView(compactView: Boolean) {
-        settings.putBoolean(KEY_COMPACT_VIEW, compactView)
-        _compactView.value = compactView
-    }
-    
-    private fun getCompactViewFromSettings(): Boolean {
-        return settings.getBoolean(KEY_COMPACT_VIEW, false)
     }
 
     override fun getSeedColor(): StateFlow<Int?> = _seedColor
@@ -138,7 +103,6 @@ class SettingsRepositoryImpl(
         private const val KEY_THEME_MODE = "theme_mode"
         private const val KEY_USE_DYNAMIC_COLORS = "use_dynamic_colors"
         private const val KEY_USE_BLUR_EFFECTS = "use_blur_effects"
-        private const val KEY_COMPACT_VIEW = "compact_view"
         private const val KEY_SEED_COLOR = "seed_color"
         private const val KEY_NOTES_LIST_STYLE = "notes_list_style"
         private const val KEY_UPCOMING_COLLAPSED = "upcoming_collapsed_sections"

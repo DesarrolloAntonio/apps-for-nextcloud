@@ -49,21 +49,7 @@ class GetBookmarksUseCase(
     ): Result<Unit> {
         return bookmarksRepository.pruneBookmarksNotIn(account, serverIds)
     }
-    
-    suspend fun searchBookmarks(
-        account: NextcloudAccount,
-        query: String,
-        tags: List<String> = emptyList(),
-        folder: Int = -1
-    ): Result<List<Bookmark>> {
-        return bookmarksRepository.searchBookmarks(
-            account = account,
-            query = query,
-            tags = tags,
-            folder = folder
-        )
-    }
-    
+
     suspend fun getArchivedBookmarks(
         account: NextcloudAccount,
         limit: Int = 50
@@ -105,32 +91,6 @@ class GetBookmarksUseCase(
             account = account,
             duplicated = true,
             limit = limit
-        )
-    }
-
-    /**
-     * Bookmarks in the root ("No folder") — i.e. not filed under any folder.
-     *
-     * Uses an explicit `folder=-1` server query (via [rootOnly]) instead of the historical
-     * "omit -1 = all" behaviour.
-     *
-     * VERIFY: `?folder=-1` returning root-only is UNVERIFIED against the server. If the
-     * server returns ALL bookmarks for folder=-1, switch to filtering locally here with
-     * `it.folders.contains(-1)` (root bookmarks carry `folders: [-1]` per the Bookmarks API).
-     */
-    suspend fun getRootBookmarks(
-        account: NextcloudAccount,
-        limit: Int = 100,
-        sortBy: String = "lastmodified",
-        search: String? = null
-    ): Result<List<Bookmark>> {
-        val searchTerms = search?.split(" ")?.filter { it.isNotBlank() } ?: emptyList()
-        return bookmarksRepository.getBookmarks(
-            account = account,
-            rootOnly = true,
-            limit = limit,
-            sortBy = sortBy,
-            search = searchTerms
         )
     }
 

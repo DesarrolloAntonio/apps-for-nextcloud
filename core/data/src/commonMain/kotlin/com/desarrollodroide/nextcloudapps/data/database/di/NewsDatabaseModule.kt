@@ -1,14 +1,11 @@
 package com.desarrollodroide.nextcloudapps.data.database.di
 
 import com.desarrollodroide.nextcloudapps.data.database.NewsDatabase
-import com.desarrollodroide.nextcloudapps.data.database.getNewsDatabaseBuilder
-import com.desarrollodroide.nextcloudapps.data.database.getNewsRoomDatabase
+import com.desarrollodroide.nextcloudapps.data.database.openNewsDatabase
 import org.koin.dsl.module
 
 val newsDatabaseModule = module {
-    single<NewsDatabase> {
-        getNewsRoomDatabase(getNewsDatabaseBuilder())
-    }
+    single<NewsDatabase> { openNewsDatabase() }
 
     single { get<NewsDatabase>().newsFolderDao() }
     single { get<NewsDatabase>().newsFeedDao() }

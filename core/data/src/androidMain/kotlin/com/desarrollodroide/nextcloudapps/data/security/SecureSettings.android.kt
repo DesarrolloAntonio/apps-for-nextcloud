@@ -1,6 +1,7 @@
 package com.desarrollodroide.nextcloudapps.data.security
 
 import android.content.Context
+import com.desarrollodroide.nextcloudapps.data.applicationContext
 import android.content.SharedPreferences
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
@@ -35,22 +36,6 @@ class AndroidSecureSettings(context: Context) : SecureSettings {
     override fun remove(key: String) {
         sharedPreferences.edit { remove(key) }
     }
-
-    override fun clear() {
-        sharedPreferences.edit { clear() }
-    }
 }
 
-private var appContext: Context? = null
-
-fun initSecureSettings(context: Context) {
-    appContext = context.applicationContext
-}
-
-actual fun createSecureSettings(): SecureSettings {
-    return AndroidSecureSettings(
-        appContext ?: throw IllegalStateException(
-            "SecureSettings not initialized. Call initSecureSettings(context) first."
-        )
-    )
-}
+actual fun createSecureSettings(): SecureSettings = AndroidSecureSettings(applicationContext())

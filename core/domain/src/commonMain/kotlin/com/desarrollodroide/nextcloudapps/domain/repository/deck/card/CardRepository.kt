@@ -9,13 +9,7 @@ import com.desarrollodroide.nextcloudapps.model.deck.PendingCloneOp
 import com.desarrollodroide.nextcloudapps.model.deck.UpdateCardRequest
 
 interface CardRepository {
-    suspend fun getCard(
-        account: NextcloudAccount,
-        boardId: Int,
-        stackId: Int,
-        cardId: Int
-    ): Result<Card>
-    
+
     suspend fun createCard(
         account: NextcloudAccount,
         boardId: Int,
@@ -107,10 +101,7 @@ interface CardRepository {
     suspend fun getPendingDeleteCards(): List<Card>
 
     // Pending count operations
-    suspend fun getPendingCreateCardsCount(): Int
-    suspend fun getPendingUpdateCardsCount(): Int
-    suspend fun getPendingDeleteCardsCount(): Int
-    
+
     fun observePendingCreateCards(): kotlinx.coroutines.flow.Flow<List<Card>>
     fun observePendingUpdateCards(): kotlinx.coroutines.flow.Flow<List<Card>>
     fun observePendingDeleteCards(): kotlinx.coroutines.flow.Flow<List<Card>>
@@ -132,8 +123,7 @@ interface CardRepository {
     suspend fun getBoardIdForStack(stackId: Int): Int
 
     // Upcoming cards
-    fun observeCardsWithDueDate(): kotlinx.coroutines.flow.Flow<List<Card>>
-    suspend fun getCardsWithDueDate(): List<Card>
+
     fun observeAllCards(): kotlinx.coroutines.flow.Flow<List<Card>>
     suspend fun getAllCards(): List<Card>
 
@@ -145,7 +135,6 @@ interface CardRepository {
      * need to see all the rows.
      */
     fun observeVisibleCards(): kotlinx.coroutines.flow.Flow<List<Card>> = observeAllCards()
-    suspend fun getVisibleCards(): List<Card> = getAllCards()
 
     // AssignedUsers sync methods
     suspend fun getPendingAssignUsers(): List<AssignedUser>

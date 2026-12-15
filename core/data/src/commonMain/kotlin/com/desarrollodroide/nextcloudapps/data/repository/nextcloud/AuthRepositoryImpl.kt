@@ -22,7 +22,6 @@ class AuthRepositoryImpl(
     private val ioDispatcher: CoroutineDispatcher,
     private val json: Json = Json {
         ignoreUnknownKeys = true
-        prettyPrint = true
     }
 ) : AuthRepository {
 
@@ -45,27 +44,26 @@ class AuthRepositoryImpl(
     }
 
     private fun loadSessionFromSettings() {
-        val sessionJson = secureSettings.getString(KEY_CURRENT_SESSION)
-        if (sessionJson != null) {
-            try {
-                val account = json.decodeFromString(NextcloudAccount.serializer(), sessionJson)
-                networkSession.initializeSession(
-                    serverUrl = account.serverUrl,
-                    username = account.username,
-                    appPassword = account.appPassword
-                )
-                _sessionState.value = account
-                logger.d { "Session loaded from secure storage: ${account.username}@${account.serverUrl}" }
-            } catch (e: Exception) {
-                logger.e(e) { "Error loading session from secure storage" }
-                networkSession.clearSession()
-                _sessionState.value = null
-            }
-        } else {
-            _sessionState.value = null
+        val account = readStoredSession() ?: return
+        networkSession.initializeSession(
+            serverUrl = account.serverUrl,
+            username = account.username,
+            appPassword = account.appPassword
+        )
+        _sessionState.value = account
+        logger.d { "Session loaded from secure storage: ${account.username}@${account.serverUrl}" }
+    }
+
+    private fun readStoredSession(): NextcloudAccount? {
+        val sessionJson = secureSettings.getString(KEY_CURRENT_SESSION) ?: return null
+        return try {
+            json.decodeFromString(NextcloudAccount.serializer(), sessionJson)
+        } catch (e: Exception) {
+            logger.e(e) { "Error reading the saved session from secure storage" }
+            null
         }
     }
-    
+
     override suspend fun exchangeOneTimePassword(
         serverUrl: String,
         loginName: String,
@@ -155,8 +153,6 @@ class AuthRepositoryImpl(
                 
                 val flowResponse = authApi.startLoginFlow(normalizedUrl)
                 logger.d { "Login Flow started successfully" }
-                logger.d { "Login URL: ${flowResponse.login}" }
-                logger.d { "Poll endpoint: ${flowResponse.poll.endpoint}" }
                 
                 AuthResult.Requires2FA(
                     loginFlowUrl = flowResponse.login,
@@ -183,16 +179,6 @@ class AuthRepositoryImpl(
             null
         }
     }
-    
-    override suspend fun verifyServer(serverUrl: String): Boolean =
-        withContext(ioDispatcher) {
-            try {
-                authApi.verifyServer(serverUrl)
-            } catch (e: Exception) {
-                logger.e(e) { "Server verification failed" }
-                false
-            }
-        }
 
     override suspend fun validateServer(serverUrl: String): ServerValidationResult =
         withContext(ioDispatcher) {
@@ -208,35 +194,14 @@ class AuthRepositoryImpl(
 
 
     override suspend fun getCurrentSession(): NextcloudAccount? = withContext(ioDispatcher) {
-        if (!networkSession.hasSession()) {
-            val sessionJson = secureSettings.getString(KEY_CURRENT_SESSION)
-            if (sessionJson != null) {
-                try {
-                    val account = json.decodeFromString(NextcloudAccount.serializer(), sessionJson)
-                    networkSession.initializeSession(
-                        serverUrl = account.serverUrl,
-                        username = account.username,
-                        appPassword = account.appPassword
-                    )
-                    return@withContext account
-                } catch (e: Exception) {
-                    logger.e(e) { "Error parsing saved session from secure storage" }
-                    return@withContext null
-                }
+        readStoredSession()?.also { account ->
+            if (!networkSession.hasSession()) {
+                networkSession.initializeSession(
+                    serverUrl = account.serverUrl,
+                    username = account.username,
+                    appPassword = account.appPassword
+                )
             }
-            return@withContext null
-        }
-
-        val sessionJson = secureSettings.getString(KEY_CURRENT_SESSION)
-        return@withContext if (sessionJson != null) {
-            try {
-                json.decodeFromString(NextcloudAccount.serializer(), sessionJson)
-            } catch (e: Exception) {
-                logger.e(e) { "Error parsing saved session from secure storage" }
-                null
-            }
-        } else {
-            null
         }
     }
 
@@ -318,23 +283,12 @@ class AuthRepositoryImpl(
             val isValid = userInfo != null
             logger.d { "Session validation: ${if (isValid) "valid" else "invalid"}" }
 
-            // The session is NOT cleared here, even though the original comment said it was only cleared on
-            // an explicit rejection from the server.
-            //
-            // `getUserInfo` swallowed any exception and returned `null` (see
-            // `KtorNextcloudAuthApi.getUserInfo`), so "the server rejected me" and "I could not reach the
-            // server" arrived here **indistinguishable**. Result: starting the app without coverage deleted the
-            // credentials from secure storage and sent the user to the login screen — losing anything pending
-            // upload along the way. The catch below, the one that said "network failure, keep the session", was
-            // **unreachable**.
-            //
-            // The `catch` below **now works**. `getUserInfo` propagates the network exception instead of
-            // returning `null`, so reaching here with `isValid = false` means the server answered and said no —
-            // and only then does it make sense for the caller to close the session.
+            // `getUserInfo` throws if the server cannot be reached, so a `false` means that it answered and
+            // said no. The session is not cleared here: that is for the caller to decide.
             isValid
         } catch (e: Exception) {
-            // The server could not be reached. The session is kept: this is an offline-first app and being
-            // without network must not cost you the account or what you have not uploaded.
+            // The server could not be reached: being without network must not cost the user the account or
+            // what has not been uploaded.
             logger.w(e) { "Could not validate the session (no network); keeping it for offline use" }
             true
         }
@@ -344,14 +298,9 @@ class AuthRepositoryImpl(
      * The password is NEVER persisted here.
      *
      * Login already swaps the primary password for an **app password** (`getAppPassword`) and that is
-     * what the session stores: it can be revoked from Nextcloud without touching the account. The
-     * primary one, on the other hand, used to be kept in full and forever **just to fill in the form**
-     * next time — a password that opens the user's mail, files and settings, living on the device in
-     * exchange for saving them from typing it. And with backups that have no rules it also travels in
-     * a device-to-device transfer.
-     *
-     * The server and the user are remembered, which is all that is needed to prefill. The deletion
-     * happens here and not in the caller so that no future code path can skip it.
+     * what the session stores: it can be revoked from Nextcloud without touching the account. Here only
+     * the server and the user are remembered, to prefill the form. The password is cleared here and not
+     * in the caller so that no code path can skip it.
      */
     override suspend fun saveCredentials(credentials: SavedCredentials) = withContext(ioDispatcher) {
         try {
@@ -360,15 +309,7 @@ class AuthRepositoryImpl(
                 credentials.copy(password = "")
             )
             secureSettings.putString(KEY_SAVED_CREDENTIALS, credentialsJson)
-            // No identity or password-shaped details in logs — Kermit emits
-            // in release builds too.
             logger.d { "Credentials saved securely" }
-
-            // Verify save was successful
-            val verifyRead = secureSettings.getString(KEY_SAVED_CREDENTIALS)
-            if (verifyRead == null) {
-                logger.e { "Credentials verify-read returned null — secure storage write failed" }
-            }
         } catch (e: Exception) {
             logger.e(e) { "Error saving credentials to secure storage" }
         }
@@ -381,9 +322,8 @@ class AuthRepositoryImpl(
             try {
                 val credentials = json.decodeFromString(SavedCredentials.serializer(), credentialsJson)
                 if (credentials.password.isNotEmpty()) {
-                    // Installation from before the fix: the primary password is already on disk.
-                    // Stopping writing it is not enough, the one left behind has to be removed.
-                    logger.w { "Found a saved password from an earlier version; deleting it" }
+                    // An early version stored it. Not writing it is not enough: it has to be removed.
+                    logger.w { "Found a saved password; deleting it" }
                     saveCredentials(credentials)
                 }
                 credentials.copy(password = "")
@@ -400,13 +340,5 @@ class AuthRepositoryImpl(
     override suspend fun clearSavedCredentials() = withContext(ioDispatcher) {
         secureSettings.remove(KEY_SAVED_CREDENTIALS)
         logger.d { "Saved credentials cleared from secure storage" }
-    }
-
-    override suspend fun updateRememberCredentialsState(remember: Boolean) = withContext(ioDispatcher) {
-        val credentials = getSavedCredentials()
-        if (credentials != null) {
-            saveCredentials(credentials.copy(rememberCredentials = remember))
-            logger.d { "Updated remember credentials state to: $remember" }
-        }
     }
 }

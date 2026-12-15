@@ -7,7 +7,6 @@ import kotlinx.coroutines.test.runTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class GetUpcomingCardsUseCaseTest {
@@ -22,77 +21,6 @@ class GetUpcomingCardsUseCaseTest {
     }
 
     // ── getUpcomingCards ─────────────────────────────────────────────
-
-    @Test
-    fun `getUpcomingCards filters out archived cards`() = runTest {
-        cardRepository.allCards = listOf(
-            testCard(id = 1, archived = false, duedate = "2024-12-01"),
-            testCard(id = 2, archived = true, duedate = "2024-12-02"),
-            testCard(id = 3, archived = false, duedate = "2024-12-03")
-        )
-
-        val result = useCase.getUpcomingCards()
-
-        assertEquals(2, result.size)
-        assertTrue(result.none { it.archived })
-    }
-
-    @Test
-    fun `getUpcomingCards filters out done cards`() = runTest {
-        cardRepository.allCards = listOf(
-            testCard(id = 1, done = null, duedate = "2024-12-01"),
-            testCard(id = 2, done = "2024-01-01T00:00:00Z", duedate = "2024-12-02"),
-            testCard(id = 3, done = "", duedate = "2024-12-03") // empty string treated as not done
-        )
-
-        val result = useCase.getUpcomingCards()
-
-        // done = null → not done (included)
-        // done = "2024-..." → done (excluded)
-        // done = "" → isNullOrEmpty() = true → not done (included)
-        assertEquals(2, result.size)
-        assertEquals(1, result[0].id)
-        assertEquals(3, result[1].id)
-    }
-
-    @Test
-    fun `getUpcomingCards sorts by duedate with nulls last`() = runTest {
-        cardRepository.allCards = listOf(
-            testCard(id = 1, duedate = null),
-            testCard(id = 2, duedate = "2024-12-15"),
-            testCard(id = 3, duedate = "2024-12-01"),
-            testCard(id = 4, duedate = "2024-12-31")
-        )
-
-        val result = useCase.getUpcomingCards()
-
-        assertEquals(3, result[0].id) // 2024-12-01
-        assertEquals(2, result[1].id) // 2024-12-15
-        assertEquals(4, result[2].id) // 2024-12-31
-        assertEquals(1, result[3].id) // null (last)
-    }
-
-    @Test
-    fun `getUpcomingCards returns empty when no cards`() = runTest {
-        cardRepository.allCards = emptyList()
-
-        val result = useCase.getUpcomingCards()
-
-        assertTrue(result.isEmpty())
-    }
-
-    @Test
-    fun `getUpcomingCards excludes archived AND done cards`() = runTest {
-        cardRepository.allCards = listOf(
-            testCard(id = 1, archived = true, done = "2024-01-01T00:00:00Z"),
-            testCard(id = 2, archived = false, done = null)
-        )
-
-        val result = useCase.getUpcomingCards()
-
-        assertEquals(1, result.size)
-        assertEquals(2, result[0].id)
-    }
 
     // ── observeUpcomingCards ─────────────────────────────────────────
 

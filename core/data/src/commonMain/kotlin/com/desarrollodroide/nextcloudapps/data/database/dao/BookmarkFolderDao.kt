@@ -10,9 +10,6 @@ import kotlinx.coroutines.flow.Flow
 @Dao
 interface BookmarkFolderDao {
 
-    @Query("SELECT * FROM bookmark_folders WHERE accountId = :accountId ORDER BY title ASC")
-    fun observeFolders(accountId: String): Flow<List<BookmarkFolderEntity>>
-
     /**
      * Folders visible in the UI: everything except those soft-deleted offline (PENDING_DELETE),
      * which must vanish from the tree at once while the row survives until the server confirms.
@@ -50,9 +47,6 @@ interface BookmarkFolderDao {
 
     @Query("DELETE FROM bookmark_folders WHERE id = :folderId AND accountId = :accountId")
     suspend fun deleteFolder(folderId: Int, accountId: String)
-
-    @Query("DELETE FROM bookmark_folders WHERE accountId = :accountId")
-    suspend fun deleteAllForAccount(accountId: String)
 
     @Query("DELETE FROM bookmark_folders")
     suspend fun deleteAll()

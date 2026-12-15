@@ -14,8 +14,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
- * With the app password revoked, every module used to show "401 Unauthorized" with a "Retry" that
- * failed again, and nothing said the user had to sign in again.
+ * With the app password revoked, retrying is useless: the user has to sign in again.
  *
  * Each "is flagged" case has its "is not flagged" counterpart: a 401 from the login (credentials
  * someone is typing) must not drop the stored session, and neither must a 500.

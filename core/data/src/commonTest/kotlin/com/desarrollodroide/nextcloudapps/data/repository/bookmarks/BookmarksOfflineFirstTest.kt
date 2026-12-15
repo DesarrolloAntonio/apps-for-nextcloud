@@ -1,5 +1,7 @@
 package com.desarrollodroide.nextcloudapps.data.repository.bookmarks
 
+import com.desarrollodroide.nextcloudapps.data.database.mappers.toDomain
+import com.desarrollodroide.nextcloudapps.data.database.mappers.encodeTags
 import com.desarrollodroide.nextcloudapps.domain.repository.bookmarks.BookmarksRepository
 import com.desarrollodroide.nextcloudapps.model.HttpException
 import com.desarrollodroide.nextcloudapps.data.database.dao.BookmarkDao
@@ -103,8 +105,8 @@ class BookmarksOfflineFirstTest {
 
     @Test
     fun `a 401 on create leaves the bookmark queued - it is the session`() = runTest {
-        // With the session revoked, the bookmark used to vanish as if the server had rejected it
-        // (and Bookmarks does not report it). It waits in the queue. The pair is the 400 below.
+        // With the session revoked, the server has not rejected the bookmark: it waits in the queue. The
+        // pair is the 400 below.
         fakeApi.failWith = HttpException(401, "Unauthorized")
 
         val result = repository.createBookmark(account, url = "https://x.com", title = "X")
@@ -190,6 +192,62 @@ class BookmarksOfflineFirstTest {
     }
 
     @Test
+    fun `a tag with a vertical bar is still one tag after editing it offline`() = runTest {
+        // The column joins the tags with `|`, which is also valid inside a tag.
+        dao.stored.add(bookmarkEntity(id = 5, accountId = accId))
+        fakeApi.shouldFail = true
+        repository.updateBookmark(account, 5, UpdateBookmarkRequest(tags = listOf("a|b", "c")))
+
+        val row = dao.getBookmarkById(5, accId)!!
+
+        assertEquals(listOf("a|b", "c"), row.toDomain().tags, "on the screen")
+        assertEquals(listOf("a|b", "c"), row.pendingUpdateRequest().tags, "and in what the queue uploads")
+    }
+
+    @Test
+    fun `a tag with a vertical bar can be renamed and deleted`() = runTest {
+        fakeApi.shouldFail = true
+        tagDao.stored.add(tagEntity(name = "a|b", accountId = accId))
+        dao.stored.add(bookmarkEntity(id = 1, accountId = accId, tags = encodeTags(listOf("a|b", "c"))))
+
+        repository.renameTag(account, oldTag = "a|b", newTag = "x|y")
+        assertEquals(listOf("x|y", "c"), dao.getBookmarkById(1, accId)!!.toDomain().tags)
+
+        repository.deleteTag(account, "x|y")
+        assertEquals(listOf("c"), dao.getBookmarkById(1, accId)!!.toDomain().tags)
+    }
+
+    @Test
+    fun `loading the bookmarks does not overwrite what is pending`() = runTest {
+        dao.stored.add(
+            bookmarkEntity(id = 5, accountId = accId, title = "Local", syncStatus = BookmarksSyncStatus.PENDING_UPDATE)
+        )
+        dao.stored.add(bookmarkEntity(id = 6, accountId = accId, title = "Old"))
+        // A tag renamed offline rewrites the bookmarks that carry it without marking them as pending.
+        tagDao.stored.add(
+            tagEntity(
+                name = "job", accountId = accId,
+                syncStatus = BookmarksSyncStatus.PENDING_UPDATE, pendingOldName = "work"
+            )
+        )
+        dao.stored.add(bookmarkEntity(id = 7, accountId = accId, tags = "job"))
+        fakeApi.bookmarkResponse = BookmarkResponseDTO(
+            status = "success",
+            data = listOf(
+                bookmarkDTO(id = 5, title = "Server"),
+                bookmarkDTO(id = 6, title = "Server"),
+                bookmarkDTO(id = 7, tags = listOf("work"))
+            )
+        )
+
+        repository.getBookmarks(account).getOrThrow()
+
+        assertEquals("Local", dao.getBookmarkById(5, accId)!!.title)
+        assertEquals("Server", dao.getBookmarkById(6, accId)!!.title, "with nothing pending, the server rules")
+        assertEquals("job", dao.getBookmarkById(7, accId)!!.tags)
+    }
+
+    @Test
     fun updateBookmark_pendingCreateRow_staysPendingCreate_noOnlineCall() = runTest {
         dao.stored.add(
             bookmarkEntity(id = -500, accountId = accId, title = "Old", syncStatus = BookmarksSyncStatus.PENDING_CREATE)
@@ -236,9 +294,8 @@ class BookmarksOfflineFirstTest {
     @Test
     fun `deleting a bookmark from a read-only folder owned by someone else is NOT counted as done`() = runTest {
         // User A deletes a bookmark from a folder that B shares read-only; the server answers 400
-        // "Not found" when removing it from the folder. The failure used to be read as "offline": the
-        // bookmark disappeared, "1 bookmark deleted" showed and it stayed PENDING_DELETE forever (the
-        // drain would retry it endlessly).
+        // "Not found" when removing it from the folder. Read as "offline", it would stay PENDING_DELETE
+        // forever and the app would say "1 bookmark deleted".
         dao.stored.add(bookmarkEntity(id = 790, accountId = accId, folders = "167"))
         fakeApi.failWith = HttpException(400, "Not found")
 
@@ -333,6 +390,31 @@ class BookmarksOfflineFirstTest {
         val row = folderDao.getFolderById(8, accId)!!
         assertEquals("New", row.title)
         assertEquals(BookmarksSyncStatus.PENDING_UPDATE, row.syncStatus)
+    }
+
+    @Test
+    fun `a folder renamed offline keeps its name when it is moved online`() = runTest {
+        folderDao.stored.add(
+            folderEntity(
+                id = 8, accountId = accId, title = "Title offline",
+                syncStatus = BookmarksSyncStatus.PENDING_UPDATE
+            )
+        )
+
+        repository.updateFolder(account, 8, UpdateFolderRequest(parentFolder = 3))
+
+        val put = fakeApi.updateFolderRequests.single()
+        assertEquals("Title offline", put.title, "the row is counted as uploaded, so the title has to go along")
+        assertEquals(3, put.parentFolder)
+    }
+
+    @Test
+    fun `with nothing pending - moving a folder sends only its parent`() = runTest {
+        folderDao.stored.add(folderEntity(id = 8, accountId = accId, title = "Same"))
+
+        repository.updateFolder(account, 8, UpdateFolderRequest(parentFolder = 3))
+
+        assertNull(fakeApi.updateFolderRequests.single().title)
     }
 
     // ==================== tags ====================
@@ -617,9 +699,6 @@ fun folderDTO(
 class FakeBookmarkDao : BookmarkDao {
     val stored = mutableListOf<BookmarkEntity>()
 
-    override fun observeAllBookmarks(accountId: String): Flow<List<BookmarkEntity>> =
-        flowOf(stored.filter { it.accountId == accountId })
-
     override fun observeVisibleBookmarks(accountId: String): Flow<List<BookmarkEntity>> =
         flowOf(stored.filter { it.accountId == accountId && it.syncStatus != BookmarksSyncStatus.PENDING_DELETE })
 
@@ -628,9 +707,6 @@ class FakeBookmarkDao : BookmarkDao {
 
     override suspend fun getBookmarkById(bookmarkId: Int, accountId: String): BookmarkEntity? =
         stored.firstOrNull { it.id == bookmarkId && it.accountId == accountId }
-
-    override suspend fun getMaxLastModified(accountId: String): Long? =
-        stored.filter { it.accountId == accountId }.mapNotNull { it.lastmodified }.maxOrNull()
 
     override suspend fun upsertBookmarks(bookmarks: List<BookmarkEntity>) {
         bookmarks.forEach { upsertBookmark(it) }
@@ -643,10 +719,6 @@ class FakeBookmarkDao : BookmarkDao {
 
     override suspend fun deleteBookmark(bookmarkId: Int, accountId: String) {
         stored.removeAll { it.id == bookmarkId && it.accountId == accountId }
-    }
-
-    override suspend fun deleteAllForAccount(accountId: String) {
-        stored.removeAll { it.accountId == accountId }
     }
 
     override suspend fun deleteAll() {
@@ -695,9 +767,6 @@ class FakeBookmarkFolderDao : BookmarkFolderDao {
         stored.removeAll { it.accountId == accountId && it.id in ids }
     }
 
-    override fun observeFolders(accountId: String): Flow<List<BookmarkFolderEntity>> =
-        flowOf(stored.filter { it.accountId == accountId })
-
     override fun observeVisibleFolders(accountId: String): Flow<List<BookmarkFolderEntity>> =
         flowOf(stored.filter { it.accountId == accountId && it.syncStatus != BookmarksSyncStatus.PENDING_DELETE })
 
@@ -718,10 +787,6 @@ class FakeBookmarkFolderDao : BookmarkFolderDao {
 
     override suspend fun deleteFolder(folderId: Int, accountId: String) {
         stored.removeAll { it.id == folderId && it.accountId == accountId }
-    }
-
-    override suspend fun deleteAllForAccount(accountId: String) {
-        stored.removeAll { it.accountId == accountId }
     }
 
     override suspend fun deleteAll() {
@@ -776,10 +841,6 @@ class FakeBookmarkTagDao : BookmarkTagDao {
 
     override suspend fun deleteTag(name: String, accountId: String) {
         stored.removeAll { it.name == name && it.accountId == accountId }
-    }
-
-    override suspend fun deleteAllForAccount(accountId: String) {
-        stored.removeAll { it.accountId == accountId }
     }
 
     override suspend fun deleteAll() {

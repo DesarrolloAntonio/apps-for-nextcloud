@@ -6,17 +6,12 @@ import kotlinx.coroutines.flow.Flow
 
 /**
  * Business-layer wrapper over [BookmarksSyncManagerContract] (mirrors SyncNotesUseCase): drains
- * queued offline bookmark mutations and refreshes from the server, and exposes the reactive
+ * queued offline bookmark mutations and exposes the reactive
  * pending-sync count for the UI badge.
- *
- * Distinct from [SyncBookmarksUseCase], which is the older folder-hash diff helper.
  */
 class SyncPendingBookmarksUseCase(
     private val syncManager: BookmarksSyncManagerContract
 ) {
-    /** Push queued offline mutations, then pull the latest from the server. */
-    suspend fun syncAll(account: NextcloudAccount): Result<Unit> =
-        syncManager.performFullSync(account)
 
     /** Push queued offline mutations only (e.g. on app foreground / pull-to-refresh). */
     suspend fun push(account: NextcloudAccount): Result<Int> =

@@ -3,8 +3,6 @@ package com.desarrollodroide.nextcloudapps.domain.usecase.bookmarks
 import com.desarrollodroide.nextcloudapps.domain.repository.bookmarks.BookmarksRepository
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.bookmarks.Folder
-import com.desarrollodroide.nextcloudapps.model.bookmarks.FolderChildOrder
-import com.desarrollodroide.nextcloudapps.model.bookmarks.FolderWithContents
 import com.desarrollodroide.nextcloudapps.model.bookmarks.UpdateFolderRequest
 import kotlinx.coroutines.flow.Flow
 
@@ -24,14 +22,7 @@ class ManageFoldersUseCase(
     ): Flow<List<Folder>> {
         return bookmarksRepository.observeFolders(account)
     }
-    
-    suspend fun getFolder(
-        account: NextcloudAccount,
-        folderId: Int
-    ): Result<Folder> {
-        return bookmarksRepository.getFolder(account, folderId)
-    }
-    
+
     suspend fun createFolder(
         account: NextcloudAccount,
         title: String,
@@ -101,38 +92,7 @@ class ManageFoldersUseCase(
         account: NextcloudAccount,
         folderId: Int
     ): Result<Unit> = bookmarksRepository.permanentlyDeleteFolder(account, folderId)
-    
-    suspend fun getFolderContents(
-        account: NextcloudAccount,
-        folderId: Int,
-        layers: Int = 0
-    ): Result<List<FolderWithContents>> {
-        return bookmarksRepository.getFolderContents(account, folderId, layers)
-    }
-    
-    suspend fun getFolderBookmarkCount(
-        account: NextcloudAccount,
-        folderId: Int
-    ): Result<Int> {
-        return bookmarksRepository.getFolderBookmarkCount(account, folderId)
-    }
-    
-    suspend fun getFolderChildOrder(
-        account: NextcloudAccount,
-        folderId: Int,
-        layers: Int = 0
-    ): Result<List<FolderChildOrder>> {
-        return bookmarksRepository.getFolderChildOrder(account, folderId, layers)
-    }
-    
-    suspend fun setFolderChildOrder(
-        account: NextcloudAccount,
-        folderId: Int,
-        order: List<FolderChildOrder>
-    ): Result<Unit> {
-        return bookmarksRepository.setFolderChildOrder(account, folderId, order)
-    }
-    
+
     suspend fun moveFolder(
         account: NextcloudAccount,
         folderId: Int,
@@ -184,11 +144,9 @@ class ManageFoldersUseCase(
     /**
      * Fingerprint of a folder's content, to skip the download if nothing has changed.
      *
-     * The default fields used to be only `title` and `url`, so editing the **description** or the
-     * **tags** from the web did not move the fingerprint and the app skipped the download: Room kept
-     * the old data until someone touched the title (checked against the server: with `title,url` the
-     * hash does not change; with `description,tags` it does). The server does not support `target`
-     * (400 "Unsupported operation"), so these four are the maximum.
+     * The server hashes only the fields it is asked for: without `description` and `tags`, editing them on
+     * the web would not change the fingerprint and the app would keep the old data. It does not support
+     * `target` (400 "Unsupported operation"), so these four are the maximum.
      */
     suspend fun getFolderHash(
         account: NextcloudAccount,

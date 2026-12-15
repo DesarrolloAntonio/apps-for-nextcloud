@@ -251,20 +251,20 @@ fun CommentsTabContent(
                                 )
                             }
 
-                            val puedeEnviar = commentText.isNotBlank()
+                            val canSend = commentText.isNotBlank()
                             Box(
                                 modifier = Modifier
                                     .padding(start = 8.dp)
                                     .size(44.dp)
                                     .clip(ExpressiveShape.Squircle.asShape())
                                     .background(
-                                        if (puedeEnviar) {
+                                        if (canSend) {
                                             MaterialTheme.colorScheme.primary
                                         } else {
                                             MaterialTheme.colorScheme.surfaceContainerHighest
                                         }
                                     )
-                                    .clickable(enabled = puedeEnviar) {
+                                    .clickable(enabled = canSend) {
                                         onAddComment(commentText, replyingTo?.id)
                                         commentText = ""
                                         replyingTo = null
@@ -275,7 +275,7 @@ fun CommentsTabContent(
                                     imageVector = Icons.AutoMirrored.Outlined.Send,
                                     contentDescription = "Send",
                                     modifier = Modifier.size(20.dp),
-                                    tint = if (puedeEnviar) {
+                                    tint = if (canSend) {
                                         MaterialTheme.colorScheme.onPrimary
                                     } else {
                                         MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
@@ -308,19 +308,19 @@ private fun CommentItem(
     onDelete: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val esquina = 28.dp
-    val pico = 8.dp
-    val forma = if (isMine) {
-        RoundedCornerShape(esquina, pico, esquina, esquina)
+    val corner = 28.dp
+    val tip = 8.dp
+    val shape = if (isMine) {
+        RoundedCornerShape(corner, tip, corner, corner)
     } else {
-        RoundedCornerShape(pico, esquina, esquina, esquina)
+        RoundedCornerShape(tip, corner, corner, corner)
     }
-    val fondo = if (isMine) {
+    val backgroundColor = if (isMine) {
         MaterialTheme.colorScheme.primaryContainer
     } else {
         MaterialTheme.colorScheme.surfaceContainerLow
     }
-    val contenido = if (isMine) {
+    val contentColor = if (isMine) {
         MaterialTheme.colorScheme.onPrimaryContainer
     } else {
         MaterialTheme.colorScheme.onSurface
@@ -338,8 +338,8 @@ private fun CommentItem(
             modifier = Modifier
                 .padding(horizontal = 12.dp)
                 .weight(1f, fill = false)
-                .clip(forma)
-                .background(fondo)
+                .clip(shape)
+                .background(backgroundColor)
                 .padding(horizontal = 16.dp, vertical = 12.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -347,13 +347,13 @@ private fun CommentItem(
                     text = comment.actorDisplayName,
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.Bold,
-                    color = contenido,
+                    color = contentColor,
                 )
                 Text(
                     text = formatRelativeTime(comment.creationDateTime),
                     modifier = Modifier.padding(start = 8.dp),
                     style = MaterialTheme.typography.bodySmall,
-                    color = contenido.copy(alpha = 0.65f),
+                    color = contentColor.copy(alpha = 0.65f),
                 )
                 Spacer(modifier = Modifier.weight(1f))
                 IconButton(onClick = onReply, modifier = Modifier.size(30.dp)) {
@@ -361,7 +361,7 @@ private fun CommentItem(
                         imageVector = Icons.AutoMirrored.Outlined.Reply,
                         contentDescription = "Reply",
                         modifier = Modifier.size(17.dp),
-                        tint = contenido.copy(alpha = 0.7f),
+                        tint = contentColor.copy(alpha = 0.7f),
                     )
                 }
                 IconButton(onClick = onDelete, modifier = Modifier.size(30.dp)) {
@@ -369,7 +369,7 @@ private fun CommentItem(
                         imageVector = Icons.Outlined.Delete,
                         contentDescription = "Delete",
                         modifier = Modifier.size(17.dp),
-                        tint = contenido.copy(alpha = 0.7f),
+                        tint = contentColor.copy(alpha = 0.7f),
                     )
                 }
             }
@@ -379,7 +379,7 @@ private fun CommentItem(
                     modifier = Modifier
                         .padding(top = 6.dp)
                         .clip(RoundedCornerShape(8.dp))
-                        .background(contenido.copy(alpha = 0.08f))
+                        .background(contentColor.copy(alpha = 0.08f))
                         .padding(horizontal = 10.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -388,21 +388,21 @@ private fun CommentItem(
                             .width(2.dp)
                             .height(22.dp)
                             .clip(RoundedCornerShape(1.dp))
-                            .background(contenido.copy(alpha = 0.5f))
+                            .background(contentColor.copy(alpha = 0.5f))
                     )
                     Column(modifier = Modifier.padding(start = 8.dp)) {
                         Text(
                             text = parentComment.actorDisplayName,
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Medium,
-                            color = contenido.copy(alpha = 0.8f),
+                            color = contentColor.copy(alpha = 0.8f),
                         )
                         Text(
                             text = parentComment.message,
                             style = MaterialTheme.typography.bodySmall,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
-                            color = contenido.copy(alpha = 0.7f),
+                            color = contentColor.copy(alpha = 0.7f),
                         )
                     }
                 }
@@ -412,7 +412,7 @@ private fun CommentItem(
                 text = comment.message,
                 modifier = Modifier.padding(top = 3.dp),
                 style = MaterialTheme.typography.bodyLarge,
-                color = contenido,
+                color = contentColor,
             )
         }
 

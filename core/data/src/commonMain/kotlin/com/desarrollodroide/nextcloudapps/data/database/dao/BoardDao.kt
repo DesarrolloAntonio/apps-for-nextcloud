@@ -1,7 +1,6 @@
 package com.desarrollodroide.nextcloudapps.data.database.dao
 
 import androidx.room.Dao
-import androidx.room.Delete
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
@@ -10,29 +9,18 @@ import androidx.room.Update
 import com.desarrollodroide.nextcloudapps.data.database.entities.BoardEntity
 import com.desarrollodroide.nextcloudapps.model.deck.SyncStatus
 import com.desarrollodroide.nextcloudapps.data.database.entities.relations.BoardWithAcl
-import com.desarrollodroide.nextcloudapps.data.database.entities.relations.BoardWithStacks
 import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface BoardDao {
-    @Query("SELECT * FROM boards WHERE syncStatus != 'PENDING_DELETE' AND deletedAt = 0 ORDER BY lastModified DESC")
-    fun observeBoards(): Flow<List<BoardEntity>>
-    
+
     @Transaction
     @Query("SELECT * FROM boards WHERE syncStatus != 'PENDING_DELETE' AND deletedAt = 0 ORDER BY lastModified DESC")
     fun observeBoardsWithAcl(): Flow<List<BoardWithAcl>>
     
     @Query("SELECT * FROM boards WHERE id = :boardId AND deletedAt = 0")
     suspend fun getBoardById(boardId: Int): BoardEntity?
-    
-    @Transaction
-    @Query("SELECT * FROM boards WHERE id = :boardId AND deletedAt = 0")
-    fun observeBoardWithAcl(boardId: Int): Flow<BoardWithAcl?>
-    
-    @Transaction
-    @Query("SELECT * FROM boards WHERE id = :boardId AND deletedAt = 0")
-    fun observeBoardWithStacks(boardId: Int): Flow<BoardWithStacks?>
-    
+
     /**
      * Insert a board if it doesn't exist, using IGNORE strategy to prevent CASCADE deletes.
      * Returns -1 if the board already exists, otherwise returns the row ID.
@@ -40,23 +28,9 @@ interface BoardDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertBoardIfNotExists(board: BoardEntity): Long
 
-    /**
-     * @deprecated Use upsertBoard() in BoardRepositoryImpl instead to prevent CASCADE deletes.
-     * This method uses REPLACE which triggers DELETE+INSERT, causing CASCADE deletes on child tables.
-     */
-    @Deprecated("Use BoardRepositoryImpl.upsertBoard() instead to preserve foreign key relations")
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun insertBoard(board: BoardEntity)
-
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun insertBoards(boards: List<BoardEntity>)
-
     @Update
     suspend fun updateBoard(board: BoardEntity)
-    
-    @Delete
-    suspend fun deleteBoard(board: BoardEntity)
-    
+
     @Query("DELETE FROM boards WHERE id = :boardId")
     suspend fun deleteBoardById(boardId: Int)
     
@@ -75,11 +49,8 @@ interface BoardDao {
     /**
      * Undoes a local delete: clears the delete mark and leaves the row synced.
      *
-     * Discarding a pending "Delete board" used to change only `syncStatus` and leave `deletedAt` set.
-     * Since ALL queries on this table filter `deletedAt = 0`, the board stayed hidden; and on the next
-     * sync `handleLocalDeletedRemoteActive` marked it `PENDING_DELETE` again (`deletedAt >
-     * remote.lastModified`) and it ended up deleted on the server. So the user discarded the delete
-     * and lost the board anyway.
+     * Clearing only `syncStatus` is not enough. All queries on this table filter `deletedAt = 0`, so the
+     * board would stay hidden, and the next sync would take it for a pending delete again.
      */
     @Query("UPDATE boards SET syncStatus = 'SYNCED', deletedAt = 0 WHERE id = :boardId")
     suspend fun undoLocalDelete(boardId: Int)
@@ -93,15 +64,6 @@ interface BoardDao {
     
     @Query("SELECT * FROM boards ORDER BY lastModified DESC")
     suspend fun getAllBoardsSync(): List<BoardEntity>
-
-    @Query("SELECT COUNT(*) FROM boards WHERE syncStatus = 'PENDING_CREATE'")
-    suspend fun getPendingCreateBoardsCount(): Int
-
-    @Query("SELECT COUNT(*) FROM boards WHERE syncStatus = 'PENDING_UPDATE'")
-    suspend fun getPendingUpdateBoardsCount(): Int
-
-    @Query("SELECT COUNT(*) FROM boards WHERE syncStatus = 'PENDING_DELETE'")
-    suspend fun getPendingDeleteBoardsCount(): Int
 
     @Query("UPDATE boards SET etag = NULL WHERE id = :boardId")
     suspend fun clearBoardEtag(boardId: Int)

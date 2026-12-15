@@ -1,7 +1,6 @@
 package com.desarrollodroide.nextcloudapps.network.api.notes
 
 import com.desarrollodroide.nextcloudapps.network.model.response.notes.NoteDTO
-import com.desarrollodroide.nextcloudapps.network.model.response.notes.NotesSettingsDTO
 
 interface NotesApi {
 
@@ -36,8 +35,4 @@ interface NotesApi {
     ): NoteDTO
 
     suspend fun deleteNote(id: Int)
-
-    suspend fun getSettings(): NotesSettingsDTO
-
-    suspend fun updateSettings(settings: NotesSettingsDTO): NotesSettingsDTO
 }

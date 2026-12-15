@@ -518,8 +518,8 @@ private fun DescriptionSection(
 
                 // Tapping "Edit" opened the field without focus or keyboard: you had to tap it again, and
                 // what was typed before that tap went nowhere.
-                val focoDescripcion = remember { FocusRequester() }
-                LaunchedEffect(Unit) { focoDescripcion.requestFocus() }
+                val descriptionFocus = remember { FocusRequester() }
+                LaunchedEffect(Unit) { descriptionFocus.requestFocus() }
 
                 // Edit mode - simple TextField without border
                 BasicTextField(
@@ -527,7 +527,7 @@ private fun DescriptionSection(
                     onValueChange = { editingDescription = it },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .focusRequester(focoDescripcion)
+                        .focusRequester(descriptionFocus)
                         // Own tag and name: the hint text of the `decorationBox` does not reach the accessibility
                         // tree, and a test that fell on "the first EditText" typed the description into the TITLE.
                         .testTag("card_description_input")

@@ -21,6 +21,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The share sheet for Bookmarks and Notes remembers the last folder or category even when the local
   cache is still empty when it opens.
 - On Android, the date of a News article reads "12 Jan 2024" instead of "12 JAN 2024".
+- Deck: refreshing the list of boards no longer takes the labels off the cards stored on the device,
+  nor discards lists, labels and renames that were still waiting to be uploaded.
+- Deck: creating a board or a list no longer deletes another one with the same name that was created
+  offline.
+- Deck: when the server rejects creating a board, copying a card or moving a card, the app says so and
+  undoes the change instead of keeping it as pending.
+- Deck: two copies of a card made offline in a row are both kept, and copying a card that has not been
+  uploaded yet waits for it.
+- Deck: moving a card offline uploads only its position, so it no longer overwrites what was changed on
+  the web.
+- Deck: an attachment deleted on the server disappears from the app too, and lists pending in any board
+  are included in the number of pending changes.
+- Deck: a board created offline stays at the top of the list once uploaded, instead of jumping to the end.
+- Bookmarks: a tag that contains `|` is no longer split in two.
+- Bookmarks: moving a folder that was renamed offline no longer loses the new name.
+- News: articles load from slow servers too, where the download was cut off after 20 seconds. If the
+  first download is interrupted, coming back to News completes it.
 
 ### Removed
 - Unused code: the unfinished Maps module, the old login screen, and dead Kotlin and Swift helpers.

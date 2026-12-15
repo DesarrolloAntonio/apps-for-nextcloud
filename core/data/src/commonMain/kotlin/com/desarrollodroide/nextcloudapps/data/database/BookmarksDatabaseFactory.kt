@@ -1,20 +1,13 @@
 package com.desarrollodroide.nextcloudapps.data.database
 
-import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.SQLiteConnection
-import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import androidx.sqlite.execSQL
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 
 /**
- * See the policy note in `DeckDatabaseFactory`: every schema change comes with its `Migration`.
- */
-
-/**
  * 1 → 2: `bookmarks.pendingFields`, the list of fields edited offline.
- * Nullable on purpose: anything already queued is sent in full, as before.
+ * Nullable: rows already queued have no record of what was edited and are sent in full.
  */
 val BOOKMARKS_MIGRATION_1_2: Migration = object : Migration(1, 2) {
     override fun migrate(connection: SQLiteConnection) {
@@ -22,15 +15,5 @@ val BOOKMARKS_MIGRATION_1_2: Migration = object : Migration(1, 2) {
     }
 }
 
-fun getBookmarksRoomDatabase(
-    builder: RoomDatabase.Builder<BookmarksDatabase>
-): BookmarksDatabase {
-    return builder
-        .setDriver(BundledSQLiteDriver())
-        .setQueryCoroutineContext(Dispatchers.IO)
-        .addMigrations(BOOKMARKS_MIGRATION_1_2)
-        .fallbackToDestructiveMigrationOnDowngrade(dropAllTables = true)
-        .build()
-}
-
-expect fun getBookmarksDatabaseBuilder(): RoomDatabase.Builder<BookmarksDatabase>
+fun openBookmarksDatabase(): BookmarksDatabase =
+    databaseBuilder<BookmarksDatabase>("bookmarks_database.db").open(BOOKMARKS_MIGRATION_1_2)

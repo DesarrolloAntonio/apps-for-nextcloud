@@ -30,14 +30,6 @@ class ManageNewsItemsUseCase(
         return newsRepository.markItemUnstarred(account, itemId)
     }
 
-    suspend fun markMultipleItemsStarred(account: NextcloudAccount, itemIds: List<Long>): Result<Unit> {
-        return newsRepository.markMultipleItemsStarred(account, itemIds)
-    }
-
-    suspend fun markMultipleItemsUnstarred(account: NextcloudAccount, itemIds: List<Long>): Result<Unit> {
-        return newsRepository.markMultipleItemsUnstarred(account, itemIds)
-    }
-
     suspend fun markItemsRead(account: NextcloudAccount, itemIds: List<Long>): Result<Unit> {
         return newsRepository.markItemsRead(account, itemIds)
     }

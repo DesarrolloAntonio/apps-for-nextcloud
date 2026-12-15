@@ -40,28 +40,7 @@ class ManageSharesUseCase(
             canShare = canShare
         )
     }
-    
-    suspend fun shareWithGroup(
-        account: NextcloudAccount,
-        folderId: Int,
-        groupName: String,
-        canWrite: Boolean = false,
-        canShare: Boolean = false
-    ): Result<Share> {
-        if (groupName.isBlank()) {
-            return Result.failure(IllegalArgumentException("Group name cannot be empty"))
-        }
-        
-        return bookmarksRepository.createShare(
-            account = account,
-            folderId = folderId,
-            participant = groupName,
-            type = SHARE_TYPE_GROUP,
-            canWrite = canWrite,
-            canShare = canShare
-        )
-    }
-    
+
     suspend fun updateSharePermissions(
         account: NextcloudAccount,
         shareId: Int,
@@ -86,13 +65,9 @@ class ManageSharesUseCase(
     /**
      * Reads the EXISTING public link of a folder. It never creates one.
      *
-     * Any failure when querying the token (a timeout, a 500, a 401, not only the 404 of "there is no
-     * link") used to fall into `createPublicLink` and **publish the folder**. And the only caller is
-     * `loadPublicLink`, which fires when the share dialog is OPENED: a network hiccup while looking
-     * at a folder's permissions was enough to leave it accessible by URL.
-     *
-     * Creating a link is a destructive privacy action and has to be explicit: that is what
-     * [createPublicLink] does, which is what the user invokes from the toggle.
+     * A failure here must not fall back to [createPublicLink]: this is called when the share dialog is
+     * **opened**, so a network hiccup while looking at a folder's permissions would leave it accessible by
+     * URL. Publishing a folder is always the user's explicit choice, from the toggle.
      */
     suspend fun getPublicLink(
         account: NextcloudAccount,
@@ -120,16 +95,5 @@ class ManageSharesUseCase(
         // Remove trailing slash from baseUrl if present
         val baseUrl = account.serverUrl.removeSuffix("/")
         return "$baseUrl/index.php/apps/bookmarks/public/$token"
-    }
-    
-    suspend fun isPubliclyShared(
-        account: NextcloudAccount,
-        folderId: Int
-    ): Boolean {
-        return try {
-            bookmarksRepository.getFolderPublicToken(account, folderId).isSuccess
-        } catch (e: Exception) {
-            false
-        }
     }
 }

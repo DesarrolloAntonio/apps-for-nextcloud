@@ -13,14 +13,14 @@ struct FeedRenameSheet: View {
     let onConfirm: (String) -> Void
 
     @State private var title: String = ""
-    @FocusState private var campoEnfocado: Bool
+    @FocusState private var focusedField: Bool
 
     var body: some View {
         NavigationStack {
             Form {
                 Section {
                     TextField("Feed name", text: $title)
-                        .focused($campoEnfocado)
+                        .focused($focusedField)
                         .submitLabel(.done)
                         .onSubmit { if canSave { onConfirm(title.trimmed) } }
                 }
@@ -39,7 +39,7 @@ struct FeedRenameSheet: View {
         }
         .onAppear {
             title = feed.title
-            campoEnfocado = true
+            focusedField = true
         }
     }
 
@@ -58,10 +58,10 @@ struct FeedMoveSheet: View {
     /// `nil` = root.
     let onConfirm: (Int64?) -> Void
 
-    @State private var seleccionada: Int64?
+    @State private var selected: Int64?
 
     /// In the News API the root is `folderId == 0`, not `nil`; it is shown as "No folder".
-    private var actual: Int64? {
+    private var current: Int64? {
         guard let id = feed.folderId?.int64Value, id != 0 else { return nil }
         return id
     }
@@ -73,9 +73,9 @@ struct FeedMoveSheet: View {
                     Text("You don't have any folders yet. Create one first.")
                         .foregroundStyle(.secondary)
                 } else {
-                    fila(titulo: "No folder", id: nil)
+                    row(title: "No folder", id: nil)
                     ForEach(folders, id: \.id) { folder in
-                        fila(titulo: folder.name, id: folder.id)
+                        row(title: folder.name, id: folder.id)
                     }
                 }
             }
@@ -86,24 +86,24 @@ struct FeedMoveSheet: View {
                     Button("Cancel") { onCancel() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Move") { onConfirm(seleccionada) }
-                        .disabled(folders.isEmpty || seleccionada == actual)
+                    Button("Move") { onConfirm(selected) }
+                        .disabled(folders.isEmpty || selected == current)
                 }
             }
         }
-        .onAppear { seleccionada = actual }
+        .onAppear { selected = current }
     }
 
     @ViewBuilder
-    private func fila(titulo: String, id: Int64?) -> some View {
+    private func row(title: String, id: Int64?) -> some View {
         Button {
-            seleccionada = id
+            selected = id
         } label: {
             HStack {
-                Text(titulo)
+                Text(title)
                     .foregroundStyle(.primary)
                 Spacer()
-                if seleccionada == id {
+                if selected == id {
                     Image(systemName: "checkmark")
                         .foregroundStyle(.tint)
                 }

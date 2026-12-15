@@ -28,7 +28,6 @@ data class BoardDTO(
     val users: List<@Serializable(with = OwnerDTOSerializer::class) OwnerDTO> = emptyList(),
     val shared: Int = 0,
     val stacks: List<StackDTO> = emptyList(),
-    val activeSessions: List<SessionDTO> = emptyList(),
     val deletedAt: Int = 0,
     val lastModified: Int,
     @Serializable(with = BoardSettingsSerializer::class)

@@ -311,8 +311,8 @@ fun AppTheme(
     val view = LocalView.current
     if (!view.isInEditMode) {
         SideEffect {
-            val ventana = (view.context as? Activity)?.window ?: return@SideEffect
-            WindowCompat.getInsetsController(ventana, view).apply {
+            val window = (view.context as? Activity)?.window ?: return@SideEffect
+            WindowCompat.getInsetsController(window, view).apply {
                 isAppearanceLightStatusBars = !isDarkTheme
                 isAppearanceLightNavigationBars = !isDarkTheme
             }

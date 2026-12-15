@@ -2,7 +2,6 @@ package com.desarrollodroide.nextcloudapps.data.sync
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
@@ -26,12 +25,5 @@ class TempIdsTest {
             // -1 means "root folder" in Bookmarks; using it as a temporary id would be a disaster.
             assertTrue(id != -1, "-1 is reserved")
         }
-    }
-
-    @Test
-    fun `isTemp tells local from server`() {
-        assertTrue(TempIds.isTemp(TempIds.next()))
-        assertFalse(TempIds.isTemp(42), "a server id is not temporary")
-        assertFalse(TempIds.isTemp(-1), "-1 is the root folder, not a pending entity")
     }
 }

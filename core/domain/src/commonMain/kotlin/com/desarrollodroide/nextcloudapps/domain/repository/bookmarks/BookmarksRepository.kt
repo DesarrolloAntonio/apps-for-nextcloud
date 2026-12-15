@@ -59,21 +59,7 @@ interface BookmarksRepository {
         account: NextcloudAccount,
         bookmarkId: Int
     ): Result<Unit>
-    
-    suspend fun getBookmarkImage(
-        account: NextcloudAccount,
-        bookmarkId: Int
-    ): Result<ByteArray>
-    
-    suspend fun getBookmarkFavicon(
-        account: NextcloudAccount,
-        bookmarkId: Int
-    ): Result<ByteArray>
-    
-    suspend fun exportBookmarks(
-        account: NextcloudAccount
-    ): Result<String>
-    
+
     suspend fun clickBookmark(
         account: NextcloudAccount,
         url: String
@@ -85,12 +71,7 @@ interface BookmarksRepository {
         root: Int = -1,
         layers: Int? = null
     ): Result<List<Folder>>
-    
-    suspend fun getFolder(
-        account: NextcloudAccount,
-        folderId: Int
-    ): Result<Folder>
-    
+
     suspend fun createFolder(
         account: NextcloudAccount,
         title: String,
@@ -107,30 +88,7 @@ interface BookmarksRepository {
         account: NextcloudAccount,
         folderId: Int
     ): Result<Unit>
-    
-    suspend fun getFolderContents(
-        account: NextcloudAccount,
-        folderId: Int,
-        layers: Int = 0
-    ): Result<List<FolderWithContents>>
-    
-    suspend fun getFolderBookmarkCount(
-        account: NextcloudAccount,
-        folderId: Int
-    ): Result<Int>
-    
-    suspend fun getFolderChildOrder(
-        account: NextcloudAccount,
-        folderId: Int,
-        layers: Int = 0
-    ): Result<List<FolderChildOrder>>
-    
-    suspend fun setFolderChildOrder(
-        account: NextcloudAccount,
-        folderId: Int,
-        order: List<FolderChildOrder>
-    ): Result<Unit>
-    
+
     suspend fun addBookmarkToFolder(
         account: NextcloudAccount,
         folderId: Int,
@@ -203,12 +161,7 @@ interface BookmarksRepository {
         canWrite: Boolean = false,
         canShare: Boolean = false
     ): Result<Share>
-    
-    suspend fun getShare(
-        account: NextcloudAccount,
-        shareId: Int
-    ): Result<Share>
-    
+
     suspend fun updateShare(
         account: NextcloudAccount,
         shareId: Int,
@@ -236,22 +189,9 @@ interface BookmarksRepository {
     ): Flow<List<String>>
     
     // Search operations
-    suspend fun searchBookmarks(
-        account: NextcloudAccount,
-        query: String,
-        tags: List<String> = emptyList(),
-        folder: Int = -1
-    ): Result<List<Bookmark>>
-    
-    // Quick bookmark creation (from share intent)
-    suspend fun quickCreateBookmark(
-        account: NextcloudAccount,
-        url: String,
-        title: String? = null
-    ): Result<Bookmark>
 
     // Offline cache operations
-    suspend fun performInitialSync(account: NextcloudAccount): Result<Unit>
+
     suspend fun clearLocalCache()
 
     /**

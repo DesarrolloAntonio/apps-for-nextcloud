@@ -88,8 +88,7 @@ class FakeSettingsRepository(
         setUseBlurEffectsCalls += useBlurEffects
         this.useBlurEffects.value = useBlurEffects
     }
-    override fun getCompactView(): StateFlow<Boolean> = compactView
-    override suspend fun setCompactView(compactView: Boolean) { this.compactView.value = compactView }
+
     override fun getNotesListStyle(): StateFlow<NotesListStyle> = notesListStyle
     override suspend fun setNotesListStyle(style: NotesListStyle) { notesListStyle.value = style }
 }
@@ -127,7 +126,7 @@ class FakeAuthRepository : AuthRepository {
     override suspend fun pollLoginFlow(pollEndpoint: String, token: String): PollResponse? = null
     override suspend fun createAccountFromPollResponse(pollResponse: PollResponse, originalServerUrl: String) =
         testAccount()
-    override suspend fun verifyServer(serverUrl: String) = true
+
     override suspend fun validateServer(serverUrl: String): ServerValidationResult =
         ServerValidationResult.Valid("33.0.0", "33.0.0", "Nextcloud")
     override suspend fun probeLoginEndpoint(pollEndpointUrl: String): ServerValidationResult =
@@ -135,7 +134,6 @@ class FakeAuthRepository : AuthRepository {
     override suspend fun saveCredentials(credentials: SavedCredentials) {}
     override suspend fun getSavedCredentials(): SavedCredentials? = null
     override suspend fun clearSavedCredentials() {}
-    override suspend fun updateRememberCredentialsState(remember: Boolean) {}
 }
 
 // =============================================================================
@@ -159,7 +157,7 @@ class MinimalFakeBoardRepository : BoardRepository {
     override suspend fun clearBoardsCache() {}
 
     override fun observeBoards(account: NextcloudAccount) = flowOf(emptyList<Board>())
-    override fun observeBoard(account: NextcloudAccount, boardId: Int) = flowOf<Board?>(null)
+
     override suspend fun getBoard(account: NextcloudAccount, boardId: Int): Board? = null
     override suspend fun fetchBoardsFromServer(account: NextcloudAccount) = Result.success(emptyList<Board>())
     override suspend fun mergeAndSaveBoards(serverBoards: List<Board>) = Result.success(Unit)
@@ -191,9 +189,7 @@ class MinimalFakeBoardRepository : BoardRepository {
     override suspend fun markBoardAsSynced(boardId: Int) {}
     override suspend fun undoPendingBoardDelete(boardId: Int) {}
     override suspend fun deletePendingBoard(boardId: Int) {}
-    override suspend fun getPendingCreateBoardsCount() = 0
-    override suspend fun getPendingUpdateBoardsCount() = 0
-    override suspend fun getPendingDeleteBoardsCount() = 0
+
     override fun observePendingCreateBoards() = flowOf(emptyList<Board>())
     override fun observePendingUpdateBoards() = flowOf(emptyList<Board>())
     override fun observePendingDeleteBoards() = flowOf(emptyList<Board>())
@@ -247,14 +243,13 @@ class MinimalFakeNewsRepository : NewsRepository {
 
     override suspend fun clearLocalCache() { clearLocalCacheCalls++ }
 
-    override suspend fun getFolders(account: NextcloudAccount) = Result.success(emptyList<NewsFolder>())
     override suspend fun createFolder(account: NextcloudAccount, name: String) =
         Result.failure<NewsFolder>(NotImplementedError())
     override suspend fun deleteFolder(account: NextcloudAccount, folderId: Long) = Result.success(Unit)
     override suspend fun renameFolder(account: NextcloudAccount, folderId: Long, name: String) = Result.success(Unit)
     override suspend fun markFolderRead(account: NextcloudAccount, folderId: Long, newestItemId: Long) =
         Result.success(Unit)
-    override suspend fun getFeeds(account: NextcloudAccount) = Result.success(emptyList<NewsFeed>())
+
     override suspend fun createFeed(account: NextcloudAccount, url: String, folderId: Long?) =
         Result.failure<NewsFeed>(NotImplementedError())
     override suspend fun deleteFeed(account: NextcloudAccount, feedId: Long) = Result.success(Unit)
@@ -262,44 +257,27 @@ class MinimalFakeNewsRepository : NewsRepository {
     override suspend fun renameFeed(account: NextcloudAccount, feedId: Long, feedTitle: String) = Result.success(Unit)
     override suspend fun markFeedRead(account: NextcloudAccount, feedId: Long, newestItemId: Long) =
         Result.success(Unit)
-    override suspend fun getItems(
-        account: NextcloudAccount,
-        batchSize: Int,
-        offset: Long,
-        type: NewsItemType,
-        id: Long,
-        getRead: Boolean,
-        oldestFirst: Boolean
-    ) = Result.success(emptyList<NewsItem>())
-    override suspend fun getUnreadItems(account: NextcloudAccount) = Result.success(emptyList<NewsItem>())
-    override suspend fun getStarredItems(account: NextcloudAccount) = Result.success(emptyList<NewsItem>())
-    override suspend fun getUpdatedItems(account: NextcloudAccount, lastModified: Long, type: NewsItemType, id: Long) =
-        Result.success(emptyList<NewsItem>())
+
     override suspend fun markItemRead(account: NextcloudAccount, itemId: Long) = Result.success(Unit)
     override suspend fun markItemUnread(account: NextcloudAccount, itemId: Long) = Result.success(Unit)
     override suspend fun markMultipleItemsRead(account: NextcloudAccount, itemIds: List<Long>) = Result.success(Unit)
     override suspend fun markMultipleItemsUnread(account: NextcloudAccount, itemIds: List<Long>) = Result.success(Unit)
     override suspend fun markItemStarred(account: NextcloudAccount, itemId: Long) = Result.success(Unit)
     override suspend fun markItemUnstarred(account: NextcloudAccount, itemId: Long) = Result.success(Unit)
-    override suspend fun markMultipleItemsStarred(account: NextcloudAccount, itemIds: List<Long>) = Result.success(Unit)
-    override suspend fun markMultipleItemsUnstarred(account: NextcloudAccount, itemIds: List<Long>) =
-        Result.success(Unit)
+
     override suspend fun markAllItemsRead(account: NextcloudAccount, newestItemId: Long) = Result.success(Unit)
     override suspend fun markItemsRead(account: NextcloudAccount, itemIds: List<Long>): Result<Unit> =
         Result.success(Unit)
     override suspend fun getFullItem(account: NextcloudAccount, itemId: Long) = null
-    override suspend fun getVersion(account: NextcloudAccount) = Result.success("15.3.0")
-    override suspend fun getStatus(account: NextcloudAccount) =
-        Result.success(NewsStatus("15.3.0", NewsWarnings(false, false)))
+
     override fun observeFolders(account: NextcloudAccount) = flowOf(emptyList<NewsFolder>())
     override fun observeFeeds(account: NextcloudAccount) = flowOf(emptyList<NewsFeed>())
     override fun observeItems(account: NextcloudAccount, type: NewsItemType, id: Long) = flowOf(emptyList<NewsItem>())
     override fun observeUnreadItems(account: NextcloudAccount) = flowOf(emptyList<NewsItem>())
-    override fun observeStarredItems(account: NextcloudAccount) = flowOf(emptyList<NewsItem>())
+
     override fun observeStarredCount(account: NextcloudAccount) = flowOf(0)
     override suspend fun performInitialSync(account: NextcloudAccount, onProgress: ((itemsSynced: Int) -> Unit)?) =
         Result.success(Unit)
-    override suspend fun syncItems(account: NextcloudAccount, lastModified: Long) = Result.success(Unit)
 }
 
 // =============================================================================
@@ -322,23 +300,21 @@ class FakeNotesSyncManager : NotesSyncManagerContract {
     val observedAccounts = mutableListOf<NextcloudAccount>()
 
     override suspend fun pushPending(account: NextcloudAccount): Result<Int> = Result.success(0)
-    override suspend fun pullUpdates(account: NextcloudAccount): Result<Unit> = Result.success(Unit)
-    override suspend fun performFullSync(account: NextcloudAccount): Result<Unit> = Result.success(Unit)
+
     override fun observePendingSyncCount(account: NextcloudAccount): Flow<Int> {
         observedAccounts += account
         return pendingCount
     }
     override fun observePendingNoteIds(account: NextcloudAccount): Flow<Set<Int>> = flowOf(emptySet())
-    override fun observeConflictCount(account: NextcloudAccount): Flow<Int> = flowOf(0)
 }
 
 class FakeBookmarksSyncManager : BookmarksSyncManagerContract {
+    override fun observePendingBookmarkIds(account: NextcloudAccount): Flow<Set<Int>> = flowOf(emptySet())
     val pendingCount = MutableStateFlow(0)
     override val lastPushErrors: List<String> = emptyList()
 
     override suspend fun pushPending(account: NextcloudAccount): Result<Int> = Result.success(0)
-    override suspend fun pullUpdates(account: NextcloudAccount): Result<Unit> = Result.success(Unit)
-    override suspend fun performFullSync(account: NextcloudAccount): Result<Unit> = Result.success(Unit)
+
     override fun observePendingSyncCount(account: NextcloudAccount): Flow<Int> = pendingCount
 }
 
@@ -349,7 +325,7 @@ class FakeNewsSyncManager : NewsSyncManagerContract {
 
     override suspend fun pushPendingChanges(accountId: String, waitForInFlight: Boolean): Result<Int> =
         Result.success(0)
-    override suspend fun pullUpdates(accountId: String): Result<Unit> = Result.success(Unit)
+
     override suspend fun performFullSync(accountId: String): Result<Unit> = Result.success(Unit)
     override fun observePendingSyncCount(accountId: String): Flow<Int> {
         observedAccountIds += accountId

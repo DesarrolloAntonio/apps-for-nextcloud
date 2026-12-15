@@ -12,8 +12,3 @@ data class Tag(
 data class RenameTagRequest(
     val name: String
 )
-
-@Serializable
-data class TagResponse(
-    val status: String
-)

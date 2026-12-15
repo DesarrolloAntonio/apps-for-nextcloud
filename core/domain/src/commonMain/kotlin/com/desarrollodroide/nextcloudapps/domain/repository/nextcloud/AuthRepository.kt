@@ -53,8 +53,6 @@ interface AuthRepository {
         pollResponse: PollResponse,
         originalServerUrl: String
     ): NextcloudAccount
-    
-    suspend fun verifyServer(serverUrl: String): Boolean
 
     /**
      * Structured pre-OAuth server validation. Prefer this over [verifyServer]
@@ -83,10 +81,9 @@ interface AuthRepository {
     /**
      * Returns `Result` because **saving the session can fail**.
      *
-     * It used to be `Unit` and the failure was swallowed in a `catch` that only wrote to the log: if
-     * the Keychain or the secure store would not allow writing, the app said "welcome", took you to
-     * the main screen... and there was no session at all. Everything after that failed without
-     * explanation, and on reopening the app it asked you to sign in again.
+     * The Keychain or the secure store may not allow writing. If that went unnoticed, the app would open
+     * the main screen with no session: everything after it would fail without explanation, and on the next
+     * launch it would ask to sign in again.
      */
     suspend fun saveSession(account: NextcloudAccount): Result<Unit>
     
@@ -101,6 +98,4 @@ interface AuthRepository {
     suspend fun getSavedCredentials(): SavedCredentials?
     
     suspend fun clearSavedCredentials()
-    
-    suspend fun updateRememberCredentialsState(remember: Boolean)
 }

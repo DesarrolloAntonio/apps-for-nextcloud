@@ -21,9 +21,6 @@ interface NewsFolderDao {
     @Query("DELETE FROM news_folders WHERE accountId = :accountId AND id NOT IN (:serverIds)")
     suspend fun deleteRemovedFolders(accountId: String, serverIds: List<Long>)
 
-    @Query("DELETE FROM news_folders WHERE accountId = :accountId")
-    suspend fun deleteAllForAccount(accountId: String)
-
     @Query("DELETE FROM news_folders")
     suspend fun deleteAll()
 }

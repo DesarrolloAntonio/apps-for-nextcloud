@@ -60,7 +60,7 @@ fun BookmarksDialogs(
     onRequestDelete: (Bookmark) -> Unit = {},
     onBookmarkClick: (Bookmark) -> Unit
 ) {
-    val portapapeles = LocalClipboard.current
+    val clipboard = LocalClipboard.current
     val scope = rememberCoroutineScope()
 
     if (showCreateDialog) {
@@ -233,7 +233,7 @@ fun BookmarksDialogs(
             onCopyPublicLink = { enlace ->
                 // Same label the old `ClipboardManager` used.
                 val clip = ClipData.newPlainText("plain text", enlace)
-                scope.launch { portapapeles.setClipEntry(clip.toClipEntry()) }
+                scope.launch { clipboard.setClipEntry(clip.toClipEntry()) }
             }
         )
     }

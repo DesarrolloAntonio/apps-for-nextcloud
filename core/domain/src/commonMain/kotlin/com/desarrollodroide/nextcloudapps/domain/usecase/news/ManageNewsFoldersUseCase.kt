@@ -8,9 +8,6 @@ import kotlinx.coroutines.flow.Flow
 class ManageNewsFoldersUseCase(
     private val newsRepository: NewsRepository
 ) {
-    suspend fun getFolders(account: NextcloudAccount): Result<List<NewsFolder>> {
-        return newsRepository.getFolders(account)
-    }
 
     suspend fun createFolder(account: NextcloudAccount, name: String): Result<NewsFolder> {
         return newsRepository.createFolder(account, name)

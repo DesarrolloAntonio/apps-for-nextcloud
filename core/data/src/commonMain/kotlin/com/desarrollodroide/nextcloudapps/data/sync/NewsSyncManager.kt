@@ -2,6 +2,7 @@ package com.desarrollodroide.nextcloudapps.data.sync
 
 import co.touchlab.kermit.Logger
 import com.desarrollodroide.nextcloudapps.data.database.dao.NewsFeedDao
+import com.desarrollodroide.nextcloudapps.data.database.entities.NewsFeedEntity
 import com.desarrollodroide.nextcloudapps.data.database.dao.NewsFolderDao
 import com.desarrollodroide.nextcloudapps.data.database.dao.NewsItemDao
 import com.desarrollodroide.nextcloudapps.data.database.mappers.toEntity
@@ -39,13 +40,12 @@ class NewsSyncManager(
         /** Cap on the rounds of [drainPendingChanges]. See why there. */
         const val MAX_PUSH_ROUNDS = 5
     }
+
     /**
      * ONE lock for both the push and the full sync.
      *
-     * There used to be two, `syncMutex` and `pushMutex`, and each path took its own: a pull-to-refresh
-     * and a background push could drain **the same queue at once** and upload every pending change
-     * twice. With a single one, whoever arrives second skips its turn, which is what each path already
-     * did on its own.
+     * With one for each, a pull-to-refresh and a background push could drain the same queue at once and
+     * upload every pending change twice. Whoever arrives second skips its turn.
      */
     private val syncMutex = Mutex()
 
@@ -58,12 +58,9 @@ class NewsSyncManager(
      *
      * @param waitForInFlight wait for the push that is already running instead of giving up.
      *
-     * Background pushes (switching feed, coming back to the screen) give up if they find the lock
-     * taken, and that is fine: the one inside will pick up their work. But when the caller is
-     * **the user tapping the button**, giving up is lying — `success(0)` came back at once, the
-     * spinner stopped and the queue was still full, so the button stayed there and tapping it again
-     * did nothing either. With `waitForInFlight` the tap waits its turn and then looks at the queue
-     * again, which is what the user believes they are asking for.
+     * Background pushes (switching feed, coming back to the screen) give up if they find the lock taken:
+     * the one inside will pick up their work. When it is **the user tapping the button**, giving up would
+     * report success with the queue still full, so it waits its turn and then looks at the queue again.
      *
      * @return the number of items successfully synced.
      */
@@ -85,14 +82,9 @@ class NewsSyncManager(
     /**
      * Pushes, and **looks again** at whether more queue came in meanwhile.
      *
-     * `pushPendingChangesInternal` works on the snapshot it took when it started. If new rows arrive
-     * while it uploads —marking a large feed as read generates hundreds and takes a while— those rows
-     * were left out: whoever tried to upload them found the lock taken and left with a `success(0)`
-     * without a trace, and nobody went back for them. Result: the sync button stayed lit forever with
-     * unuploaded changes behind it.
-     *
-     * Now whoever holds the lock does not release it until the queue is empty. Whoever finds it taken
-     * can keep leaving without doing anything, because it knows the one inside will pick up its work.
+     * `pushPendingChangesInternal` works on the snapshot it took when it started, and new rows can arrive
+     * while it uploads. Whoever holds the lock does not release it until the queue is empty, so whoever
+     * finds it taken can leave without doing anything.
      *
      * The round cap is a net, not an optimization: if a row never gets to `SYNCED` —the
      * compare-and-set leaves it pending when the user touches it while the request is in flight— it
@@ -121,8 +113,7 @@ class NewsSyncManager(
             return Result.success(0)
         }
 
-        // The same row can be in two lists at once (read AND newly starred). Before it was impossible by
-        // construction, and that is why one of the two changes was lost.
+        // The same row can be in two lists at once (read AND newly starred).
         val pendingRead = pending
             .filter { it.readSyncStatus == NewsReadSyncStatus.PENDING_READ }
             .map { it.id }
@@ -182,7 +173,7 @@ class NewsSyncManager(
      * Pull delta updates from the server: updated items, feeds, and folders.
      * Uses `getUpdatedItems(lastModified)` for items and full refresh for feeds/folders.
      */
-    override suspend fun pullUpdates(accountId: String): Result<Unit> {
+    internal suspend fun pullUpdates(accountId: String): Result<Unit> {
         return try {
             val lastModified = newsItemDao.getMaxLastModified(accountId) ?: 0L
 
@@ -191,11 +182,7 @@ class NewsSyncManager(
                 return Result.success(Unit)
             }
 
-            // Order matters: folders → feeds → items (same as performInitialSync)
-            // because news_items has FK CASCADE to news_feeds, and REPLACE strategy
-            // triggers DELETE+INSERT which cascade-deletes child items.
-            // By upserting feeds BEFORE items, the cascade only deletes stale items
-            // that will be re-inserted in the delta pull.
+            // Order matters: folders → feeds → items, the order of their foreign keys.
 
             // 1. Refresh folders first (feeds have FK to folders)
             val foldersResponse = newsApi.getFolders()
@@ -203,7 +190,7 @@ class NewsSyncManager(
             newsFolderDao.upsertFolders(folderEntities)
             newsFolderDao.deleteRemovedFolders(accountId, folderEntities.map { it.id })
 
-            // 2. Refresh feeds (upsert before items to avoid cascade-deleting delta items)
+            // 2. Refresh feeds (items have FK to feeds)
             val feedsResponse = newsApi.getFeeds()
             val feedEntities = feedsResponse.feeds.map { it.toEntity(accountId) }
             newsFeedDao.upsertFeeds(feedEntities)
@@ -227,8 +214,7 @@ class NewsSyncManager(
                 logger.d { "Delta pull: no updated items" }
             }
 
-            // 4. Reconcile counts: if local counts exceed server counts,
-            // mark oldest excess items as read/unstarred. This fixes stale counts when
+            // 4. Reconcile counts. This fixes stale counts when
             // the delta pull doesn't cover all state changes.
             reconcileUnreadCounts(accountId, feedEntities)
             reconcileStarredCount(accountId, feedsResponse.starredCount)
@@ -254,7 +240,7 @@ class NewsSyncManager(
      */
     private suspend fun reconcileUnreadCounts(
         accountId: String,
-        feedEntities: List<com.desarrollodroide.nextcloudapps.data.database.entities.NewsFeedEntity>
+        feedEntities: List<NewsFeedEntity>
     ) {
         val localCounts = newsItemDao.getUnreadCountByFeed(accountId)
             .associate { it.feedId to it.cnt }
@@ -288,13 +274,11 @@ class NewsSyncManager(
     /**
      * Removing stars **by identity**, never by age.
      *
-     * Before, this compared two numbers —how many starred items I have, how many the server says— and
-     * if mine was larger it **un-starred the N oldest**. The counter says *how many*, not *which*:
-     * someone's starred list is something they have curated by hand, and the app trimmed it by date at
-     * the first discrepancy. And there are many innocent discrepancies: an article purged on the
-     * server, a partial pull, a deleted feed.
+     * The server's counter says *how many*, not *which*, and there are innocent discrepancies: an article
+     * purged on the server, a partial pull, a deleted feed. Trimming by date would remove stars the user
+     * put by hand.
      *
-     * Now the real list is requested (`type = 2` is "starred" in the News API) and only what the server
+     * So the real list is requested (`type = 2` is "starred" in the News API) and only what the server
      * effectively no longer has loses its star. With three brakes: if the request fails nothing is
      * touched, if what arrives does not match the server's counter neither (it was a partial
      * response), and rows with changes pending upload are never touched.

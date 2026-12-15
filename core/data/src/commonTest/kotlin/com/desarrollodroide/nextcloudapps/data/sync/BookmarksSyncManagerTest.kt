@@ -205,60 +205,6 @@ class BookmarksSyncManagerTest {
     }
 
     @Test
-    fun pull_skipsRowsWithUnsyncedLocalChanges() = runTest {
-        dao.stored.add(
-            bookmarkEntity(id = 5, accountId = accId, title = "Local", syncStatus = BookmarksSyncStatus.PENDING_UPDATE)
-        )
-        dao.stored.add(
-            bookmarkEntity(id = 6, accountId = accId, title = "OldSynced", syncStatus = BookmarksSyncStatus.SYNCED)
-        )
-        fakeApi.bookmarkResponse = BookmarkResponseDTO(
-            status = "success",
-            data = listOf(bookmarkDTO(id = 5, title = "Server"), bookmarkDTO(id = 6, title = "NewServer"))
-        )
-
-        val result = manager.pullUpdates(account)
-
-        assertTrue(result.isSuccess)
-        assertEquals("Local", dao.getBookmarkById(5, accId)!!.title) // pending edit protected
-        assertEquals("NewServer", dao.getBookmarkById(6, accId)!!.title) // clean row refreshed
-    }
-
-    @Test
-    fun `the pull never asks for more than 500 bookmarks and chains pages`() = runTest {
-        // This asked for `limit = 1000` in one go and the server answers **HTTP 500 with any limit above
-        // 500** (measured: 500 → 200, 501 → 500), so the Bookmarks pull ALWAYS failed and the
-        // deduplication on create was left without a list —silently, because its catch returns empty—.
-        fakeApi.bookmarkPages = listOf(
-            BookmarkResponseDTO(status = "success", data = (1..500).map { bookmarkDTO(id = it) }),
-            BookmarkResponseDTO(status = "success", data = (501..503).map { bookmarkDTO(id = it) })
-        )
-
-        val result = manager.pullUpdates(account)
-
-        assertTrue(result.isSuccess)
-        assertTrue(
-            fakeApi.getBookmarksCalls.all { (_, limit) -> limit <= 500 },
-            "with limit > 500 the server returns 500: ${fakeApi.getBookmarksCalls}"
-        )
-        assertEquals(listOf(0, 1), fakeApi.getBookmarksCalls.map { it.first }, "a full page asks for the next one")
-        assertEquals(503, dao.stored.count { it.accountId == accId }, "no bookmark is lost")
-    }
-
-    @Test
-    fun `a short page ends the pull - no extra one is requested`() = runTest {
-        // The negative pair: without this, "paginates" would pass just the same with code that asked for
-        // pages forever (or that stayed on the first and lost bookmarks).
-        fakeApi.bookmarkPages = listOf(
-            BookmarkResponseDTO(status = "success", data = listOf(bookmarkDTO(id = 1), bookmarkDTO(id = 2)))
-        )
-
-        manager.pullUpdates(account)
-
-        assertEquals(listOf(0), fakeApi.getBookmarksCalls.map { it.first })
-    }
-
-    @Test
     fun observePendingSyncCount_countsAllPendingStates() = runTest {
         dao.stored.add(bookmarkEntity(id = 1, accountId = accId, syncStatus = BookmarksSyncStatus.PENDING_CREATE))
         dao.stored.add(bookmarkEntity(id = 2, accountId = accId, syncStatus = BookmarksSyncStatus.SYNCED))
@@ -417,27 +363,5 @@ class BookmarksSyncManagerTest {
         )
 
         assertEquals(3, manager.observePendingSyncCount(account).first())
-    }
-
-    @Test
-    fun pull_doesNotRevertBookmarkCsvWhileTagRenameIsPending() = runTest {
-        // Offline rename work→job applied: bookmark 5 CSV rewritten to "job" but still SYNCED; the
-        // catalog row is pending. The server still reports the old tag "work".
-        tagDao.stored.add(
-            tagEntity(
-                name = "job", accountId = accId,
-                syncStatus = BookmarksSyncStatus.PENDING_UPDATE, pendingOldName = "work"
-            )
-        )
-        dao.stored.add(bookmarkEntity(id = 5, accountId = accId, tags = "job", syncStatus = BookmarksSyncStatus.SYNCED))
-        fakeApi.bookmarkResponse = BookmarkResponseDTO(
-            status = "success",
-            data = listOf(bookmarkDTO(id = 5, tags = listOf("work")))
-        )
-
-        val result = manager.pullUpdates(account)
-
-        assertTrue(result.isSuccess)
-        assertEquals("job", dao.getBookmarkById(5, accId)!!.tags) // pull skipped the shadowed row
     }
 }

@@ -11,10 +11,8 @@ import com.desarrollodroide.nextcloudapps.network.model.response.notes.NoteDTO
  *
  * They are needed to read a **412** correctly. The server changes the note's `etag` on any
  * change —also marking it as favorite from the web—, so a 412 does not say which field collided.
- * Before, only the content was compared: if it matched, "the server already has ours", and the row
- * was counted as uploaded. Changing the category offline while someone else marked the note as
- * favorite ended like that: the category was never sent and the next refresh brought back the old
- * one, with no warning (measured).
+ * Comparing only the content is not enough: with the category changed here and the note marked as
+ * favorite elsewhere, the content matches and the category would never be sent.
  */
 internal object NoteFields {
     const val TITLE = "title"

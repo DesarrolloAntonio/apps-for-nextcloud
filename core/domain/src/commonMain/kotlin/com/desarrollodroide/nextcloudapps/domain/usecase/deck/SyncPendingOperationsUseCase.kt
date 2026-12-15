@@ -1,5 +1,12 @@
 package com.desarrollodroide.nextcloudapps.domain.usecase.deck
 
+import com.desarrollodroide.nextcloudapps.model.deck.Stack
+import com.desarrollodroide.nextcloudapps.model.deck.PendingCardLabel
+import com.desarrollodroide.nextcloudapps.model.deck.Label
+import com.desarrollodroide.nextcloudapps.model.deck.Comment
+import com.desarrollodroide.nextcloudapps.model.deck.Card
+import com.desarrollodroide.nextcloudapps.model.deck.Board
+import com.desarrollodroide.nextcloudapps.model.deck.AssignedUser
 import com.desarrollodroide.nextcloudapps.domain.repository.deck.board.BoardRepository
 import com.desarrollodroide.nextcloudapps.domain.repository.deck.comment.CommentRepository
 
@@ -11,10 +18,8 @@ import com.desarrollodroide.nextcloudapps.model.deck.PendingSyncOperation
 import com.desarrollodroide.nextcloudapps.model.deck.PendingSyncOperationType
 import com.desarrollodroide.nextcloudapps.model.deck.assignedUserUid
 import com.desarrollodroide.nextcloudapps.model.deck.pendingLabelId
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
-import kotlin.math.pow
 
 /**
  * UseCase for synchronizing pending offline operations with the server.
@@ -39,34 +44,7 @@ class SyncPendingOperationsUseCase(
     suspend fun syncPendingOperations(account: NextcloudAccount): Result<Int> {
         return syncManager.syncPendingOperations(account)
     }
-    
-    /**
-     * Sync with automatic retry on failure.
-     * Uses exponential backoff: 1s, 2s, 4s, 8s...
-     */
-    suspend fun syncWithRetry(
-        account: NextcloudAccount,
-        maxRetries: Int = 3
-    ): Result<Int> {
-        repeat(maxRetries) { attempt ->
-            val result = syncManager.syncPendingOperations(account)
-            
-            if (result.isSuccess) {
-                return result
-            }
-            
-            // Don't delay after last attempt
-            if (attempt < maxRetries - 1) {
-                val delayMs = 2.0.pow(attempt).toLong() * 1000
-                delay(delayMs)
-            }
-        }
-        
-        return Result.failure(
-            Exception("Failed to sync after $maxRetries attempts")
-        )
-    }
-    
+
     /**
      * Get count of pending sync operations
      */
@@ -124,37 +102,28 @@ class SyncPendingOperationsUseCase(
                 }
                 PendingSyncOperationType.STACK_UPDATE -> {
                     stackRepository.discardPendingStackUpdate(operation.entityId)
-                    // Like CARD_UPDATE: without invalidating the ETag, the next refresh gives 304 and the
-                    // discarded name stays on the phone.
+                    // Without invalidating the ETag, the next refresh gives 304 and the discarded name stays on
+                    // the phone.
                     clearStacksEtagForStack(operation.entityId)
                 }
                 PendingSyncOperationType.STACK_DELETE -> {
-                    // Same as with boards, discarding the delete has to bring the list back; with a plain
-                    // "synced" it stayed hidden (`deletedAt`).
+                    // Discarding the delete has to bring the list back: marked only as synced, `deletedAt`
+                    // would keep it hidden.
                     stackRepository.undoPendingStackDelete(operation.entityId)
                 }
-                // Boards, labels and comments used to fall into an empty `else`.
-                //
-                // The user opened "Sync pending changes", tapped discard, the sheet said yes and **the
-                // operation stayed in the queue**: it came back at the next launch and was retried against
-                // the server. Discarding something and having it not be discarded is one of the things that
-                // breeds the most distrust. All the primitives already existed in the repositories; they
-                // just had to be called.
                 PendingSyncOperationType.BOARD_CREATE -> {
                     // Created offline and no longer wanted: the local row is dropped, it never reached the server.
                     boardRepository.deletePendingBoard(operation.entityId)
                 }
                 PendingSyncOperationType.BOARD_UPDATE -> {
-                    // It leaves the queue and the next refresh brings the server's version. Without
-                    // invalidating the list ETag, that refresh gave 304 and the discarded title stayed on the
-                    // phone forever, and it traveled in the next PUT of the board (archiving, for example),
-                    // which sends the whole title.
+                    // It leaves the queue and the next refresh brings the server's version. The list ETag has
+                    // to be invalidated too: with a 304 the discarded title would stay on the phone, and the
+                    // next PUT of the board (archiving, for example) would upload it.
                     boardRepository.discardPendingBoardUpdate(operation.entityId)
                 }
                 PendingSyncOperationType.BOARD_DELETE -> {
-                    // Discarding the delete has to **bring the board back**. Marking it plain "synced" left
-                    // `deletedAt` set: the board stayed hidden (all queries filter `deletedAt = 0`) and the
-                    // next sync put it back in PENDING_DELETE, so it ended up deleted on the server anyway.
+                    // Discarding the delete has to **bring the board back**. Marking it as synced is not enough:
+                    // with `deletedAt` still set, every query hides it.
                     boardRepository.undoPendingBoardDelete(operation.entityId)
                 }
                 PendingSyncOperationType.LABEL_CREATE -> {
@@ -228,14 +197,10 @@ class SyncPendingOperationsUseCase(
     }
 
     /**
-     * Observe pending sync count for a specific board.
-     * Combines stack and card pending operations filtered by board.
+     * Pending changes of one board: the board itself, its lists, cards, assignments, labels and comments.
      */
     @Suppress("UNCHECKED_CAST")
     fun observePendingSyncCountForBoard(boardId: Int, stackIds: Set<Int>): Flow<Int> {
-        // Only lists and cards used to be counted. An assignment, a label or a comment made offline
-        // (or the board itself renamed) left the board without a sync button while the board list
-        // said "1".
         val otherPending = combine(
             listOf(
                 cardRepository.observeAllCards(),
@@ -253,17 +218,17 @@ class SyncPendingOperationsUseCase(
                 boardRepository.observePendingDeleteLabels()
             )
         ) { v: Array<List<*>> ->
-            val cardIds = v[0].filterIsInstance<com.desarrollodroide.nextcloudapps.model.deck.Card>()
+            val cardIds = v[0].filterIsInstance<Card>()
                 .filter { it.stackId in stackIds }.map { it.id }.toSet()
-            val assignments = (v[1] + v[2]).filterIsInstance<com.desarrollodroide.nextcloudapps.model.deck.AssignedUser>()
+            val assignments = (v[1] + v[2]).filterIsInstance<AssignedUser>()
                 .count { it.cardId in cardIds }
-            val cardLabels = (v[3] + v[4]).filterIsInstance<com.desarrollodroide.nextcloudapps.model.deck.PendingCardLabel>()
+            val cardLabels = (v[3] + v[4]).filterIsInstance<PendingCardLabel>()
                 .count { it.cardId in cardIds }
-            val comments = (v[5] + v[6] + v[7]).filterIsInstance<com.desarrollodroide.nextcloudapps.model.deck.Comment>()
+            val comments = (v[5] + v[6] + v[7]).filterIsInstance<Comment>()
                 .count { it.objectId in cardIds }
-            val boardPending = (v[8] + v[9]).filterIsInstance<com.desarrollodroide.nextcloudapps.model.deck.Board>()
+            val boardPending = (v[8] + v[9]).filterIsInstance<Board>()
                 .count { it.id == boardId }
-            val labels = (v[10] + v[11] + v[12]).filterIsInstance<com.desarrollodroide.nextcloudapps.model.deck.Label>()
+            val labels = (v[10] + v[11] + v[12]).filterIsInstance<Label>()
                 .count { it.boardId == boardId }
             assignments + cardLabels + comments + boardPending + labels
         }
@@ -281,13 +246,13 @@ class SyncPendingOperationsUseCase(
             cardRepository.observePendingDeleteCards(),
             cardRepository.observePendingCloneCards()
         ) { values: Array<*> ->
-            val createStacks = values[0] as List<com.desarrollodroide.nextcloudapps.model.deck.Stack>
-            val updateStacks = values[1] as List<com.desarrollodroide.nextcloudapps.model.deck.Stack>
-            val deleteStacks = values[2] as List<com.desarrollodroide.nextcloudapps.model.deck.Stack>
-            val createCards = values[3] as List<com.desarrollodroide.nextcloudapps.model.deck.Card>
-            val updateCards = values[4] as List<com.desarrollodroide.nextcloudapps.model.deck.Card>
-            val deleteCards = values[5] as List<com.desarrollodroide.nextcloudapps.model.deck.Card>
-            val cloneCards = values[6] as List<com.desarrollodroide.nextcloudapps.model.deck.Card>
+            val createStacks = values[0] as List<Stack>
+            val updateStacks = values[1] as List<Stack>
+            val deleteStacks = values[2] as List<Stack>
+            val createCards = values[3] as List<Card>
+            val updateCards = values[4] as List<Card>
+            val deleteCards = values[5] as List<Card>
+            val cloneCards = values[6] as List<Card>
 
             val boardCreateCards = createCards.filter { it.stackId in stackIds }
             val boardUpdateCards = updateCards.filter { it.stackId in stackIds }

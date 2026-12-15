@@ -49,16 +49,6 @@ class ManageFoldersUseCaseTest {
 
     // MARK: - getFolder
 
-    @Test
-    fun `getFolder delegates to repository`() = runTest {
-        repository.getFolderResult = Result.success(testFolder(id = 5))
-
-        val result = useCase.getFolder(account, folderId = 5)
-
-        assertTrue(result.isSuccess)
-        assertEquals(5, result.getOrNull()?.id)
-    }
-
     // MARK: - createFolder
 
     @Test
@@ -202,25 +192,7 @@ class ManageFoldersUseCaseTest {
 
     // MARK: - getFolderContents
 
-    @Test
-    fun `getFolderContents delegates to repository`() = runTest {
-        val result = useCase.getFolderContents(account, folderId = 1)
-
-        assertTrue(result.isSuccess)
-        assertEquals(1, repository.getFolderContentsCalls.size)
-    }
-
     // MARK: - getFolderBookmarkCount
-
-    @Test
-    fun `getFolderBookmarkCount delegates to repository`() = runTest {
-        repository.getFolderBookmarkCountResult = Result.success(42)
-
-        val result = useCase.getFolderBookmarkCount(account, folderId = 1)
-
-        assertTrue(result.isSuccess)
-        assertEquals(42, result.getOrNull())
-    }
 
     // MARK: - getFolderHash
 

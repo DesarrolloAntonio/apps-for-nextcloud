@@ -1,5 +1,7 @@
 package com.desarrollodroide.nextcloudapps.data.repository.deck.board
 
+import com.desarrollodroide.nextcloudapps.model.deck.Label
+import com.desarrollodroide.nextcloudapps.data.database.entities.CardLabelCrossRef
 import com.desarrollodroide.nextcloudapps.data.repository.deck.FakeDeckApi
 import com.desarrollodroide.nextcloudapps.data.repository.deck.FakeDeckDatabase
 import com.desarrollodroide.nextcloudapps.data.repository.deck.StubActivityApi
@@ -109,7 +111,7 @@ class BoardRepositoryImplTest {
 
         assertNotNull(db.store.boards[1], "a board with pending changes cannot be swept")
         assertNotNull(db.store.stacks[10])
-        assertNotNull(db.store.cards[100], "the card used to go by cascade with the board")
+        assertNotNull(db.store.cards[100], "the card would go by cascade with the board")
         assertNotNull(db.store.comments[1000], "and the comment behind the card")
         assertEquals(SyncStatus.PENDING_UPDATE, db.store.boards[1]?.syncStatus)
     }
@@ -186,8 +188,6 @@ class BoardRepositoryImplTest {
 
     @Test
     fun `transferring ownership calls the endpoint with the requested uid`() = runTest {
-        // This used to do an `updateBoard` with the title and color it ALREADY had, ignored the uid
-        // and returned `success`: the UI said "done" and nothing changed on the server.
         val result = repository.transferBoardOwnership(account, boardId = 7, newOwnerUid = "bea")
 
         assertTrue(result.isSuccess)
@@ -248,6 +248,79 @@ class BoardRepositoryImplTest {
         val row = db.store.boards.getValue(7)
         assertEquals(SyncStatus.SYNCED, row.syncStatus)
         assertEquals(0, row.deletedAt, "the board is still visible")
+    }
+
+    @Test
+    fun `a 403 when creating a board does NOT leave it pending forever`() = runTest {
+        // The server can be set so that only some groups create boards.
+        api.createBoardError = HttpException(403, "Creating boards has been disabled for your account.")
+
+        val result = repository.createBoard(account, title = "Mine", color = "0082c9")
+
+        assertTrue(result.isFailure)
+        assertTrue(db.store.boards.isEmpty())
+    }
+
+    @Test
+    fun `with no network - the new board IS queued`() = runTest {
+        api.createBoardError = RuntimeException("no network")
+
+        val result = repository.createBoard(account, title = "Mine", color = "0082c9")
+
+        assertTrue(result.isSuccess)
+        assertEquals(SyncStatus.PENDING_CREATE, db.store.boards.values.single().syncStatus)
+    }
+
+    @Test
+    fun `a board uploaded after being created offline keeps its place in the list`() = runTest {
+        // The server answers the creation with `lastModified = 0`, and the list goes by date.
+        db.store.boards[-1] = deckBoard(-1).copy(syncStatus = SyncStatus.PENDING_CREATE, lastModified = 500)
+
+        repository.replacePendingBoard(oldId = -1, newBoard = serverBoard(9).copy(lastModified = 0))
+
+        assertEquals(setOf(9), db.store.boards.keys)
+        assertEquals(500, db.store.boards[9]?.lastModified)
+    }
+
+    // ── What is pending inside a board survives a refresh of the board list ─────────────────────
+
+    @Test
+    fun `refreshing the boards keeps the lists and labels changed offline`() = runTest {
+        db.store.boards[1] = deckBoard(1)
+        db.store.stacks[10] = deckStack(10, 1, title = "List offline").copy(syncStatus = SyncStatus.PENDING_UPDATE)
+        db.store.stacks[11] = deckStack(11, 1).copy(syncStatus = SyncStatus.PENDING_DELETE, deletedAt = 5)
+        db.store.labels[50] = deckLabel(50, 1, title = "Label offline").copy(syncStatus = SyncStatus.PENDING_UPDATE)
+        val fromServer = serverBoard(1, stacks = listOf(serverStack(10, 1), serverStack(11, 1)))
+            .copy(labels = listOf(Label(id = 50, title = "Old", color = "FF0000", boardId = 1, lastModified = 1)))
+
+        repository.mergeAndSaveBoards(listOf(fromServer)).getOrThrow()
+
+        assertEquals("List offline", db.store.stacks[10]?.title)
+        assertEquals(SyncStatus.PENDING_UPDATE, db.store.stacks[10]?.syncStatus)
+        assertEquals(SyncStatus.PENDING_DELETE, db.store.stacks[11]?.syncStatus)
+        assertEquals("Label offline", db.store.labels[50]?.title)
+        assertEquals(SyncStatus.PENDING_UPDATE, db.store.labels[50]?.syncStatus)
+    }
+
+    @Test
+    fun `refreshing the boards does not take the labels off the cards`() = runTest {
+        seedFullBoard()
+        db.store.cardLabels += CardLabelCrossRef(cardId = 100, labelId = 50)
+        val fromServer = serverBoard(1, stacks = listOf(serverStack(10, 1)))
+            .copy(labels = listOf(Label(id = 50, title = "Label 50", color = "FF0000", boardId = 1, lastModified = 1)))
+
+        repository.mergeAndSaveBoards(listOf(fromServer)).getOrThrow()
+
+        assertEquals(1, db.store.cardLabels.size, "deleting the label to insert it again drags them by CASCADE")
+    }
+
+    @Test
+    fun `a label deleted on the server IS removed`() = runTest {
+        seedFullBoard()
+
+        repository.mergeAndSaveBoards(listOf(serverBoard(1, stacks = listOf(serverStack(10, 1))))).getOrThrow()
+
+        assertTrue(db.store.labels.isEmpty())
     }
 
     // ── Discarding an edit gives back the server's version ──────────────────────────────────────

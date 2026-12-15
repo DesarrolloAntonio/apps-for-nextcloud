@@ -109,7 +109,7 @@ final class BookmarksFolderDeleteUITest: BaseUITest {
             .joined(separator: ", ")
     }
 
-    func testBookmarks_borrarUnaSubcarpetaDesdeLaBarraLateral() throws {
+    func testBookmarks_deleteSubfolderFromTheSidebar() throws {
         let childId = try XCTUnwrap(childFolderId)
 
         launchAppAuthenticated()
@@ -132,7 +132,7 @@ final class BookmarksFolderDeleteUITest: BaseUITest {
             "The parent folder's expand control is not visible (bm_folder_chevron_\(parentFolderId))"
         )
         // How many root folders there are before expanding: the reference to know whether it expanded.
-        let raices = folderRowCount()
+        let rootRows = folderRowCount()
 
         // The child is rendered right under the parent, which is on screen: there is no need to scroll to find
         // it. What is needed is to **wait**, because the folder is created through the API milliseconds before
@@ -148,7 +148,7 @@ final class BookmarksFolderDeleteUITest: BaseUITest {
         // seconds, so it was closed half of the time. It is checked by the number of folder rows: with only the
         // roots, it is collapsed.
         var attempts = 0
-        while folderRowCount() <= raices && attempts < 4 {
+        while folderRowCount() <= rootRows && attempts < 4 {
             // Tap by COORDINATE, not with a plain `tap()`. On the iPhone the chevron is a button inside the row's
             // `Button` and XCUITest did not manage to activate it: the test spent minutes "expanding" without the
             // parent ever opening, while the same tap by pixels (idb) does open it. On the iPad `tap()` was enough.
@@ -175,14 +175,14 @@ final class BookmarksFolderDeleteUITest: BaseUITest {
             waitForExpectations(timeout: timeout)
             bookmarks2.tap()
             _ = chevron.waitForExistence(timeout: longTimeout)
-            var reintentos = 0
+            var retries = 0
             let base = folderRowCount()
-            while folderRowCount() <= base && reintentos < 4 {
+            while folderRowCount() <= base && retries < 4 {
                 if chevron.exists {
                     chevron.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
                 }
                 _ = row.waitForExistence(timeout: 4)
-                reintentos += 1
+                retries += 1
             }
             _ = row.waitForExistence(timeout: 60)
         }

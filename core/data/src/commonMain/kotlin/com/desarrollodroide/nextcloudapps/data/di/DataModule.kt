@@ -1,7 +1,7 @@
 package com.desarrollodroide.nextcloudapps.data.di
 
 import com.desarrollodroide.nextcloudapps.data.database.di.bookmarksDatabaseModule
-import com.desarrollodroide.nextcloudapps.data.database.di.databaseModule
+import com.desarrollodroide.nextcloudapps.data.database.di.deckDatabaseModule
 import com.desarrollodroide.nextcloudapps.data.database.di.newsDatabaseModule
 import com.desarrollodroide.nextcloudapps.data.database.di.notesDatabaseModule
 import com.desarrollodroide.nextcloudapps.domain.repository.nextcloud.AuthRepository
@@ -60,7 +60,7 @@ val dataModule = module {
         bookmarksNetworkModule,
         newsNetworkModule,
         notesNetworkModule,
-        databaseModule,
+        deckDatabaseModule,
         newsDatabaseModule,
         bookmarksDatabaseModule,
         notesDatabaseModule

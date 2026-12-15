@@ -2,10 +2,8 @@ package com.desarrollodroide.nextcloudapps.data.repository.bookmarks
 
 import com.desarrollodroide.nextcloudapps.data.database.dao.BookmarkDao
 import com.desarrollodroide.nextcloudapps.data.database.dao.BookmarkFolderDao
-import com.desarrollodroide.nextcloudapps.data.database.dao.BookmarkTagDao
 import com.desarrollodroide.nextcloudapps.data.database.entities.BookmarkEntity
 import com.desarrollodroide.nextcloudapps.data.database.entities.BookmarkFolderEntity
-import com.desarrollodroide.nextcloudapps.data.database.entities.BookmarkTagEntity
 import com.desarrollodroide.nextcloudapps.domain.repository.bookmarks.BookmarksRepository
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.bookmarks.UpdateBookmarkRequest
@@ -127,8 +125,7 @@ class BookmarksRepositoryImplTest {
 
     @Test
     fun deleteBookmark_softDeletes_byDetachingFromParentFolders() = runTest {
-        // Without a cached row a delete is no longer possible (it used to say "success" without deleting
-        // anything), so it is seeded, which is what really happens when deleting from the list.
+        // A delete needs the cached row, which is always there when deleting from the list.
         bookmarkDao.seeded = BookmarkEntity(
             id = 5, url = "https://x.test", title = "x", description = "", added = 0,
             lastmodified = 0, clickcount = 0, available = true, tags = "", folders = "7",
@@ -209,41 +206,7 @@ class BookmarksRepositoryImplTest {
 
     // ==================== Search Tests ====================
 
-    @Test
-    fun searchBookmarks_success_returnsResults() = runTest {
-        fakeApi.bookmarkResponse = BookmarkResponseDTO(
-            status = "success",
-            data = listOf(
-                createTestBookmarkDTO(id = 7, title = "Kotlin Guide")
-            )
-        )
-
-        val result = repository.searchBookmarks(
-            account = testAccount,
-            query = "kotlin guide"
-        )
-
-        assertTrue(result.isSuccess)
-        val bookmarks = result.getOrNull()!!
-        assertEquals(1, bookmarks.size)
-        assertEquals("Kotlin Guide", bookmarks[0].title)
-        // searchBookmarks delegates to getBookmarks internally
-        assertTrue(fakeApi.calledMethods.contains("getBookmarks"))
-    }
-
     // ==================== Export Tests ====================
-
-    @Test
-    fun exportBookmarks_success_returnsString() = runTest {
-        fakeApi.exportResponse = "<html><body><a href=\"https://example.com\">Example</a></body></html>"
-
-        val result = repository.exportBookmarks(account = testAccount)
-
-        assertTrue(result.isSuccess)
-        val html = result.getOrNull()!!
-        assertTrue(html.contains("example.com"))
-        assertTrue(fakeApi.calledMethods.contains("exportBookmarks"))
-    }
 
     // ==================== Test Helpers ====================
 
@@ -283,15 +246,11 @@ class FakeBookmarksApi : BookmarksApi {
     var shouldFail = false
     var bookmarkResponse = BookmarkResponseDTO(status = "success")
     var folderResponse = FolderResponseDTO(status = "success")
-    var folderContentsResponse = FolderContentsResponseDTO(status = "success", data = emptyList())
-    var folderCountResponse = FolderCountResponseDTO(status = "success", item = 0)
-    var folderChildOrderResponse = FolderChildOrderResponseDTO(status = "success")
     var publicTokenResponse = PublicTokenResponseDTO(status = "success", item = "token-123")
     var folderHashResponse = FolderHashResponseDTO(status = "success", data = "abc123")
     var shareResponse = ShareResponseDTO(status = "success")
     var tagsResponse = listOf<String>()
     var tagResponse = TagResponseDTO(status = "success")
-    var exportResponse = ""
     var lastDeletedTag: String? = null
     var lastRenamedFrom: String? = null
     val calledMethods = mutableListOf<String>()
@@ -354,26 +313,6 @@ class FakeBookmarksApi : BookmarksApi {
         bookmarkResponse
     }
 
-    override suspend fun deleteBookmark(id: Int): BookmarkResponseDTO = checkFail {
-        calledMethods.add("deleteBookmark")
-        bookmarkResponse
-    }
-
-    override suspend fun getBookmarkImage(id: Int): ByteArray = checkFail {
-        calledMethods.add("getBookmarkImage")
-        ByteArray(0)
-    }
-
-    override suspend fun getBookmarkFavicon(id: Int): ByteArray = checkFail {
-        calledMethods.add("getBookmarkFavicon")
-        ByteArray(0)
-    }
-
-    override suspend fun exportBookmarks(): String = checkFail {
-        calledMethods.add("exportBookmarks")
-        exportResponse
-    }
-
     override suspend fun clickBookmark(url: String): BookmarkResponseDTO = checkFail {
         calledMethods.add("clickBookmark")
         bookmarkResponse
@@ -394,7 +333,10 @@ class FakeBookmarksApi : BookmarksApi {
         folderResponse
     }
 
+    val updateFolderRequests = mutableListOf<UpdateFolderRequestDTO>()
+
     override suspend fun updateFolder(id: Int, request: UpdateFolderRequestDTO): FolderResponseDTO = checkFail {
+        updateFolderRequests.add(request)
         calledMethods.add("updateFolder")
         folderResponse
     }
@@ -402,29 +344,6 @@ class FakeBookmarksApi : BookmarksApi {
     override suspend fun deleteFolder(id: Int): FolderResponseDTO = checkFail {
         calledMethods.add("deleteFolder")
         folderResponse
-    }
-
-    override suspend fun getFolderContents(folderId: Int, layers: Int): FolderContentsResponseDTO = checkFail {
-        calledMethods.add("getFolderContents")
-        folderContentsResponse
-    }
-
-    override suspend fun getFolderCount(folderId: Int): FolderCountResponseDTO = checkFail {
-        calledMethods.add("getFolderCount")
-        folderCountResponse
-    }
-
-    override suspend fun getFolderChildOrder(folderId: Int, layers: Int): FolderChildOrderResponseDTO = checkFail {
-        calledMethods.add("getFolderChildOrder")
-        folderChildOrderResponse
-    }
-
-    override suspend fun setFolderChildOrder(
-        folderId: Int,
-        order: List<FolderChildOrderDTO>
-    ): FolderChildOrderResponseDTO = checkFail {
-        calledMethods.add("setFolderChildOrder")
-        folderChildOrderResponse
     }
 
     override suspend fun addBookmarkToFolder(folderId: Int, bookmarkId: Int): BookmarkResponseDTO = checkFail {
@@ -496,11 +415,6 @@ class FakeBookmarksApi : BookmarksApi {
         shareResponse
     }
 
-    override suspend fun getShare(shareId: Int): ShareResponseDTO = checkFail {
-        calledMethods.add("getShare")
-        shareResponse
-    }
-
     override suspend fun updateShare(shareId: Int, request: UpdateShareRequestDTO): ShareResponseDTO = checkFail {
         calledMethods.add("updateShare")
         shareResponse
@@ -557,16 +471,16 @@ private class NoopBookmarkDao : BookmarkDao {
      * root and returned success without deleting anything—, so now it can be seeded.
      */
     var seeded: BookmarkEntity? = null
-    override fun observeAllBookmarks(accountId: String): Flow<List<BookmarkEntity>> = flowOf(emptyList())
+
     override fun observeVisibleBookmarks(accountId: String): Flow<List<BookmarkEntity>> = flowOf(emptyList())
     override suspend fun getAllBookmarks(accountId: String): List<BookmarkEntity> = emptyList()
     override suspend fun getBookmarkById(bookmarkId: Int, accountId: String): BookmarkEntity? =
         seeded?.takeIf { it.id == bookmarkId }
-    override suspend fun getMaxLastModified(accountId: String): Long? = null
+
     override suspend fun upsertBookmarks(bookmarks: List<BookmarkEntity>) = Unit
     override suspend fun upsertBookmark(bookmark: BookmarkEntity) = Unit
     override suspend fun deleteBookmark(bookmarkId: Int, accountId: String) = Unit
-    override suspend fun deleteAllForAccount(accountId: String) = Unit
+
     override suspend fun deleteAll() = Unit
     override suspend fun getPendingBookmarks(accountId: String): List<BookmarkEntity> = emptyList()
     override fun observePendingSyncCount(accountId: String): Flow<Int> = flowOf(0)
@@ -580,14 +494,14 @@ private class NoopBookmarkFolderDao : BookmarkFolderDao {
 
     override suspend fun getSyncedFolderIds(accountId: String): List<Int> = emptyList()
     override suspend fun deleteFoldersByIds(accountId: String, ids: List<Int>) {}
-    override fun observeFolders(accountId: String): Flow<List<BookmarkFolderEntity>> = flowOf(emptyList())
+
     override fun observeVisibleFolders(accountId: String): Flow<List<BookmarkFolderEntity>> = flowOf(emptyList())
     override suspend fun getFolders(accountId: String): List<BookmarkFolderEntity> = emptyList()
     override suspend fun getFolderById(folderId: Int, accountId: String): BookmarkFolderEntity? = null
     override suspend fun upsertFolders(folders: List<BookmarkFolderEntity>) = Unit
     override suspend fun upsertFolder(folder: BookmarkFolderEntity) = Unit
     override suspend fun deleteFolder(folderId: Int, accountId: String) = Unit
-    override suspend fun deleteAllForAccount(accountId: String) = Unit
+
     override suspend fun deleteAll() = Unit
     override suspend fun getPendingFolders(accountId: String): List<BookmarkFolderEntity> = emptyList()
     override fun observePendingSyncCount(accountId: String): Flow<Int> = flowOf(0)

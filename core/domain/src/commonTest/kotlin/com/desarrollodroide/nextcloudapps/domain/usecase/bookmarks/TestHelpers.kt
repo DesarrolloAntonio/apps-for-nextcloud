@@ -102,21 +102,12 @@ class FakeBookmarksRepository : BookmarksRepository {
     var getBookmarkResult: Result<Bookmark> = Result.success(testBookmark())
     var updateBookmarkResult: Result<Bookmark> = Result.success(testBookmark())
     var deleteBookmarkResult: Result<Unit> = Result.success(Unit)
-    var getBookmarkImageResult: Result<ByteArray> = Result.success(ByteArray(0))
-    var getBookmarkFaviconResult: Result<ByteArray> = Result.success(ByteArray(0))
-    var exportBookmarksResult: Result<String> = Result.success("<html></html>")
     var clickBookmarkResult: Result<Unit> = Result.success(Unit)
-    var quickCreateBookmarkResult: Result<Bookmark> = Result.success(testBookmark())
 
     var getFolderHierarchyResult: Result<List<Folder>> = Result.success(emptyList())
-    var getFolderResult: Result<Folder> = Result.success(testFolder())
     var createFolderResult: Result<Folder> = Result.success(testFolder())
     var updateFolderResult: Result<Folder> = Result.success(testFolder())
     var deleteFolderResult: Result<Unit> = Result.success(Unit)
-    var getFolderContentsResult: Result<List<FolderWithContents>> = Result.success(emptyList())
-    var getFolderBookmarkCountResult: Result<Int> = Result.success(0)
-    var getFolderChildOrderResult: Result<List<FolderChildOrder>> = Result.success(emptyList())
-    var setFolderChildOrderResult: Result<Unit> = Result.success(Unit)
     var addBookmarkToFolderResult: Result<Unit> = Result.success(Unit)
     var removeBookmarkFromFolderResult: Result<Unit> = Result.success(Unit)
     var getFolderPublicTokenResult: Result<String> = Result.success("public-token-123")
@@ -130,11 +121,9 @@ class FakeBookmarksRepository : BookmarksRepository {
 
     var getFolderSharesResult: Result<List<Share>> = Result.success(emptyList())
     var createShareResult: Result<Share> = Result.success(testShare())
-    var getShareResult: Result<Share> = Result.success(testShare())
     var updateShareResult: Result<Share> = Result.success(testShare())
     var deleteShareResult: Result<Unit> = Result.success(Unit)
 
-    var searchBookmarksResult: Result<List<Bookmark>> = Result.success(emptyList())
 
     // --- Flow sources ---
     var observeBookmarksFlow: Flow<List<Bookmark>> = flowOf(emptyList())
@@ -161,19 +150,12 @@ class FakeBookmarksRepository : BookmarksRepository {
     val getBookmarkByIdCalls = mutableListOf<Pair<NextcloudAccount, Int>>()
     val updateBookmarkCalls = mutableListOf<Triple<NextcloudAccount, Int, UpdateBookmarkRequest>>()
     val deleteBookmarkCalls = mutableListOf<Pair<NextcloudAccount, Int>>()
-    val exportBookmarksCalls = mutableListOf<NextcloudAccount>()
     val clickBookmarkCalls = mutableListOf<Pair<NextcloudAccount, String>>()
-    val quickCreateBookmarkCalls = mutableListOf<Triple<NextcloudAccount, String, String?>>()
 
     val getFolderHierarchyCalls = mutableListOf<Any>()
-    val getFolderCalls = mutableListOf<Pair<NextcloudAccount, Int>>()
     val createFolderCalls = mutableListOf<Triple<NextcloudAccount, String, Int>>()
     val updateFolderCalls = mutableListOf<Triple<NextcloudAccount, Int, UpdateFolderRequest>>()
     val deleteFolderCalls = mutableListOf<Pair<NextcloudAccount, Int>>()
-    val getFolderContentsCalls = mutableListOf<Any>()
-    val getFolderBookmarkCountCalls = mutableListOf<Pair<NextcloudAccount, Int>>()
-    val getFolderChildOrderCalls = mutableListOf<Any>()
-    val setFolderChildOrderCalls = mutableListOf<Any>()
     val addBookmarkToFolderCalls = mutableListOf<Triple<NextcloudAccount, Int, Int>>()
     val removeBookmarkFromFolderCalls = mutableListOf<Triple<NextcloudAccount, Int, Int>>()
     val getFolderPublicTokenCalls = mutableListOf<Pair<NextcloudAccount, Int>>()
@@ -187,11 +169,9 @@ class FakeBookmarksRepository : BookmarksRepository {
 
     val getFolderSharesCalls = mutableListOf<Pair<NextcloudAccount, Int>>()
     val createShareCalls = mutableListOf<Any>()
-    val getShareCalls = mutableListOf<Pair<NextcloudAccount, Int>>()
     val updateShareCalls = mutableListOf<Any>()
     val deleteShareCalls = mutableListOf<Pair<NextcloudAccount, Int>>()
 
-    val searchBookmarksCalls = mutableListOf<Any>()
 
     // --- Implementations ---
 
@@ -237,14 +217,6 @@ class FakeBookmarksRepository : BookmarksRepository {
         return deleteBookmarkResult
     }
 
-    override suspend fun getBookmarkImage(account: NextcloudAccount, bookmarkId: Int): Result<ByteArray> = getBookmarkImageResult
-    override suspend fun getBookmarkFavicon(account: NextcloudAccount, bookmarkId: Int): Result<ByteArray> = getBookmarkFaviconResult
-
-    override suspend fun exportBookmarks(account: NextcloudAccount): Result<String> {
-        exportBookmarksCalls.add(account)
-        return exportBookmarksResult
-    }
-
     override suspend fun clickBookmark(account: NextcloudAccount, url: String): Result<Unit> {
         clickBookmarkCalls.add(account to url)
         return clickBookmarkResult
@@ -253,11 +225,6 @@ class FakeBookmarksRepository : BookmarksRepository {
     override suspend fun getFolderHierarchy(account: NextcloudAccount, root: Int, layers: Int?): Result<List<Folder>> {
         getFolderHierarchyCalls.add(Unit)
         return getFolderHierarchyResult
-    }
-
-    override suspend fun getFolder(account: NextcloudAccount, folderId: Int): Result<Folder> {
-        getFolderCalls.add(account to folderId)
-        return getFolderResult
     }
 
     override suspend fun createFolder(account: NextcloudAccount, title: String, parentFolder: Int): Result<Folder> {
@@ -273,26 +240,6 @@ class FakeBookmarksRepository : BookmarksRepository {
     override suspend fun deleteFolder(account: NextcloudAccount, folderId: Int): Result<Unit> {
         deleteFolderCalls.add(account to folderId)
         return deleteFolderResult
-    }
-
-    override suspend fun getFolderContents(account: NextcloudAccount, folderId: Int, layers: Int): Result<List<FolderWithContents>> {
-        getFolderContentsCalls.add(Unit)
-        return getFolderContentsResult
-    }
-
-    override suspend fun getFolderBookmarkCount(account: NextcloudAccount, folderId: Int): Result<Int> {
-        getFolderBookmarkCountCalls.add(account to folderId)
-        return getFolderBookmarkCountResult
-    }
-
-    override suspend fun getFolderChildOrder(account: NextcloudAccount, folderId: Int, layers: Int): Result<List<FolderChildOrder>> {
-        getFolderChildOrderCalls.add(Unit)
-        return getFolderChildOrderResult
-    }
-
-    override suspend fun setFolderChildOrder(account: NextcloudAccount, folderId: Int, order: List<FolderChildOrder>): Result<Unit> {
-        setFolderChildOrderCalls.add(Unit)
-        return setFolderChildOrderResult
     }
 
     override suspend fun addBookmarkToFolder(account: NextcloudAccount, folderId: Int, bookmarkId: Int): Result<Unit> {
@@ -363,11 +310,6 @@ class FakeBookmarksRepository : BookmarksRepository {
         return createShareResult
     }
 
-    override suspend fun getShare(account: NextcloudAccount, shareId: Int): Result<Share> {
-        getShareCalls.add(account to shareId)
-        return getShareResult
-    }
-
     override suspend fun updateShare(
         account: NextcloudAccount, shareId: Int, canWrite: Boolean, canShare: Boolean
     ): Result<Share> {
@@ -383,18 +325,6 @@ class FakeBookmarksRepository : BookmarksRepository {
     override fun observeBookmarks(account: NextcloudAccount, folder: Int): Flow<List<Bookmark>> = observeBookmarksFlow
     override fun observeFolders(account: NextcloudAccount): Flow<List<Folder>> = observeFoldersFlow
     override fun observeTags(account: NextcloudAccount): Flow<List<String>> = observeTagsFlow
-
-    override suspend fun searchBookmarks(
-        account: NextcloudAccount, query: String, tags: List<String>, folder: Int
-    ): Result<List<Bookmark>> {
-        searchBookmarksCalls.add(Unit)
-        return searchBookmarksResult
-    }
-
-    override suspend fun quickCreateBookmark(account: NextcloudAccount, url: String, title: String?): Result<Bookmark> {
-        quickCreateBookmarkCalls.add(Triple(account, url, title))
-        return quickCreateBookmarkResult
-    }
 
     // --- Trash + sharing endpoints (introduced by Bookmarks P0 refactor) ---
 
@@ -418,11 +348,6 @@ class FakeBookmarksRepository : BookmarksRepository {
     val restoreFolderCalls = mutableListOf<Pair<NextcloudAccount, Int>>()
     val permanentlyDeleteBookmarkCalls = mutableListOf<Triple<NextcloudAccount, Int, Int>>()
     val permanentlyDeleteFolderCalls = mutableListOf<Pair<NextcloudAccount, Int>>()
-
-    override suspend fun performInitialSync(account: NextcloudAccount): Result<Unit> {
-        performInitialSyncCalls.add(account)
-        return performInitialSyncResult
-    }
 
     override suspend fun clearLocalCache() {
         clearLocalCacheCalls.add(Unit)

@@ -1,6 +1,5 @@
 package com.desarrollodroide.nextcloudapps.network.model.response.bookmarks
 
-import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -45,14 +44,4 @@ data class BookmarkResponseDTO(
     val status: String,
     val item: BookmarkDTO? = null,
     val data: List<BookmarkDTO>? = null
-)
-
-@Serializable
-data class BookmarkClickRequestDTO(
-    val url: String
-)
-
-@Serializable
-data class SimpleResponseDTO(
-    val status: String
 )

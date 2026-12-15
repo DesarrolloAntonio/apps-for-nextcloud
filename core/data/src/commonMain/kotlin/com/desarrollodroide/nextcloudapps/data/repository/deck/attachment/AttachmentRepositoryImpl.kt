@@ -28,30 +28,17 @@ class AttachmentRepositoryImpl(
                 stackId = stackId,
                 cardId = cardId
             )
-            // The endpoint ALSO returns deleted attachments, with `deletedAt` set, and nobody filtered them:
-            // the card kept showing the file with its size and its delete button, but on the server it was
-            // gone — opening it gave a 404 (measured). It shows most when uploading a file with the same name
-            // as a deleted one: Deck does not restore it, and the ghost row made it look as if it did.
+            // The endpoint ALSO returns deleted attachments for a while, with `deletedAt` set.
             val domainAttachments = attachments
                 .map { it.toDomain() }
                 .filter { it.deletedAt == 0 }
 
-            domainAttachments.forEach { attachment ->
-                try {
-                    database.attachmentDao().insertAttachment(attachment.toEntity())
-                } catch (e: Exception) {
-                    logger.w(e) { "Failed to save attachment ${attachment.id} to DB" }
-                }
-            }
-
-            // And the ones already stored from before have to be removed from the cache, or the ghost
-            // survives the filter.
-            attachments.filter { it.deletedAt != 0 }.forEach { deletedAttachment ->
-                try {
-                    database.attachmentDao().deleteAttachmentById(deletedAttachment.id)
-                } catch (e: Exception) {
-                    logger.w(e) { "Failed to purge deleted attachment ${deletedAttachment.id} from DB" }
-                }
+            try {
+                // What the server sends is the whole list: whatever else is cached is gone.
+                database.attachmentDao()
+                    .replaceAttachmentsForCard(cardId, domainAttachments.map { it.toEntity() })
+            } catch (e: Exception) {
+                logger.w(e) { "Failed to cache the attachments of card $cardId" }
             }
 
             Result.success(domainAttachments)

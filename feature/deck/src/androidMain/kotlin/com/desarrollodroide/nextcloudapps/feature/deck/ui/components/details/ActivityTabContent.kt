@@ -181,7 +181,7 @@ private fun ActivityItem(
     modifier: Modifier = Modifier
 ) {
     val whenText = remember(activity.datetime) { DateUtils.formatRelativeTime(activity.datetime) }
-    val icono = remember(activity.subject) { activityIcon(activity.subject) }
+    val icon = remember(activity.subject) { activityIcon(activity.subject) }
 
     // `IntrinsicSize.Min` so the left column knows the height of the text on the right: without it
     // the `weight(1f)` of the line is zero (there is no height to share) and the timeline
@@ -205,7 +205,7 @@ private fun ActivityItem(
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    imageVector = icono,
+                    imageVector = icon,
                     contentDescription = null,
                     modifier = Modifier.size(19.dp),
                     tint = MaterialTheme.colorScheme.onSecondaryContainer

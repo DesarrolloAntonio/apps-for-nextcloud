@@ -68,7 +68,6 @@ private class FakeSecureSettings(
     override fun putString(key: String, value: String) { values[key] = value }
     override fun getString(key: String): String? = values[key]
     override fun remove(key: String) { values.remove(key) }
-    override fun clear() = values.clear()
 }
 
 /** Only `getUserInfo` matters; the rest is not called in these tests. */

@@ -21,14 +21,3 @@ data class Mention(
     val mentionType: String,
     val mentionDisplayName: String
 )
-
-@Serializable
-data class CreateCommentRequest(
-    val message: String,
-    val parentId: Int? = null
-)
-
-@Serializable
-data class UpdateCommentRequest(
-    val message: String
-)

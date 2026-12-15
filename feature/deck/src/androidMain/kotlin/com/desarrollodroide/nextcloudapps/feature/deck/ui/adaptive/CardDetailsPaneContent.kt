@@ -145,8 +145,8 @@ fun CardDetailsPaneContent(
         // never if another success set `error` to null on the way.
         val snackbarHostState = remember { SnackbarHostState() }
         LaunchedEffect(uiState.error) {
-            uiState.error?.let { mensaje ->
-                snackbarHostState.showSnackbar(message = mensaje, duration = SnackbarDuration.Long)
+            uiState.error?.let { message ->
+                snackbarHostState.showSnackbar(message = message, duration = SnackbarDuration.Long)
                 viewModel.clearError()
             }
         }

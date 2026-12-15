@@ -244,9 +244,9 @@ internal fun flattenFolders(
     writableSharedFolders: Set<Int>,
     depth: Int = 0
 ): List<FolderInList> = folders.flatMap { folder ->
-    val propia = folder.userId == null || folder.userId == currentUserId ||
+    val own = folder.userId == null || folder.userId == currentUserId ||
         folder.id in writableSharedFolders
-    if (!propia) {
+    if (!own) {
         emptyList()
     } else {
         listOf(FolderInList(folder, depth)) +

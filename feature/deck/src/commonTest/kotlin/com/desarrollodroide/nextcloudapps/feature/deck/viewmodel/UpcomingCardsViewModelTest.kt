@@ -7,7 +7,6 @@ import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.SessionUseCas
 import com.desarrollodroide.nextcloudapps.feature.deck.utils.DateUtils
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -287,8 +286,7 @@ private class NoSettings : com.desarrollodroide.nextcloudapps.domain.repository.
     override suspend fun setUseDynamicColors(useDynamicColors: Boolean) {}
     override fun getUseBlurEffects() = f
     override suspend fun setUseBlurEffects(useBlurEffects: Boolean) {}
-    override fun getCompactView() = f
-    override suspend fun setCompactView(compactView: Boolean) {}
+
     override fun getSeedColor() = kotlinx.coroutines.flow.MutableStateFlow<Int?>(null)
     override suspend fun setSeedColor(seedColor: Int?) {}
     override fun getNotesListStyle() = kotlinx.coroutines.flow.MutableStateFlow(com.desarrollodroide.nextcloudapps.model.notes.NotesListStyle.COMPACT)

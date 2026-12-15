@@ -3,15 +3,6 @@ package com.desarrollodroide.nextcloudapps.network.ktor
 import com.desarrollodroide.nextcloudapps.model.HttpException
 
 /**
- * Thrown when a write is rejected because the server's copy changed since the
- * client last synced (e.g. HTTP 412 Precondition Failed on a note update).
- * Carries a user-facing message; the caller decides how to resolve it.
- */
-class ConflictException(
-    override val message: String
-) : Exception(message)
-
-/**
  * The server answered and said **no**: 401 (not authenticated) or 403 (no permission).
  *
  * It exists to tell this apart from "the server could not be reached", which is what triggers

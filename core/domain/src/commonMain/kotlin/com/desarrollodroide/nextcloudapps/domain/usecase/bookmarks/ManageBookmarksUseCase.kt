@@ -108,22 +108,6 @@ class ManageBookmarksUseCase(
         bookmarkId: Int
     ): Result<Unit> = bookmarksRepository.permanentlyDeleteBookmark(account, folderId, bookmarkId)
 
-    suspend fun quickCreateBookmark(
-        account: NextcloudAccount,
-        url: String,
-        title: String? = null
-    ): Result<Bookmark> {
-        if (url.isBlank()) {
-            return Result.failure(IllegalArgumentException("URL cannot be empty"))
-        }
-        
-        if (!isValidUrl(url)) {
-            return Result.failure(IllegalArgumentException("Invalid URL format"))
-        }
-        
-        return bookmarksRepository.quickCreateBookmark(account, url, title)
-    }
-    
     suspend fun clickBookmark(
         account: NextcloudAccount,
         url: String
@@ -146,13 +130,7 @@ class ManageBookmarksUseCase(
     ): Result<Unit> {
         return bookmarksRepository.removeBookmarkFromFolder(account, folderId, bookmarkId)
     }
-    
-    suspend fun exportBookmarks(
-        account: NextcloudAccount
-    ): Result<String> {
-        return bookmarksRepository.exportBookmarks(account)
-    }
-    
+
     private fun isValidUrl(url: String): Boolean {
         return try {
             // Basic URL validation

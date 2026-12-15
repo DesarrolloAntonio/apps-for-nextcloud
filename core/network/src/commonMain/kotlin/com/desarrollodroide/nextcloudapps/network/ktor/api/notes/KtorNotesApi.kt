@@ -7,7 +7,6 @@ import com.desarrollodroide.nextcloudapps.model.NotModifiedException
 import com.desarrollodroide.nextcloudapps.model.SessionInfo
 import com.desarrollodroide.nextcloudapps.network.ktor.nextcloudHeaders
 import com.desarrollodroide.nextcloudapps.network.model.response.notes.NoteDTO
-import com.desarrollodroide.nextcloudapps.network.model.response.notes.NotesSettingsDTO
 import io.ktor.client.HttpClient
 import io.ktor.client.request.*
 import io.ktor.client.statement.bodyAsText
@@ -174,37 +173,5 @@ internal class KtorNotesApi(
             // instead of faking a successful delete (which left client and server inconsistent).
             else -> throw HttpException(response.status.value, "Failed to delete note $id: ${response.status}")
         }
-    }
-
-    override suspend fun getSettings(): NotesSettingsDTO {
-        val session = sessionProvider()
-        val requestUrl = "${session.baseUrl}$API_BASE_PATH/settings"
-
-        val response = httpClient.get(requestUrl) {
-            nextcloudHeaders(session)
-        }
-
-        if (!response.status.isSuccess()) {
-            throw HttpException(response.status.value, "Failed to fetch settings: ${response.status}")
-        }
-
-        return json.decodeFromString(response.bodyAsText())
-    }
-
-    override suspend fun updateSettings(settings: NotesSettingsDTO): NotesSettingsDTO {
-        val session = sessionProvider()
-        val requestUrl = "${session.baseUrl}$API_BASE_PATH/settings"
-
-        val response = httpClient.put(requestUrl) {
-            nextcloudHeaders(session)
-            contentType(ContentType.Application.Json)
-            setBody(json.encodeToString(NotesSettingsDTO.serializer(), settings))
-        }
-
-        if (!response.status.isSuccess()) {
-            throw HttpException(response.status.value, "Failed to update settings: ${response.status}")
-        }
-
-        return json.decodeFromString(response.bodyAsText())
     }
 }

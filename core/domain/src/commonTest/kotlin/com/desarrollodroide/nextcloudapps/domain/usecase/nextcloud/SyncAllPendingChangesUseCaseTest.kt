@@ -112,24 +112,22 @@ private class RecordingDeckSync(private val r: PushRecorder) : SyncManager {
 
 private class RecordingNotesSync(private val r: PushRecorder) : NotesSyncManagerContract {
     override suspend fun pushPending(account: NextcloudAccount) = r.push()
-    override suspend fun pullUpdates(account: NextcloudAccount) = Result.success(Unit)
-    override suspend fun performFullSync(account: NextcloudAccount) = Result.success(Unit)
+
     override fun observePendingSyncCount(account: NextcloudAccount): Flow<Int> = flowOf(r.pending)
     override fun observePendingNoteIds(account: NextcloudAccount): Flow<Set<Int>> = flowOf(emptySet())
-    override fun observeConflictCount(account: NextcloudAccount): Flow<Int> = flowOf(0)
 }
 
 private class RecordingBookmarksSync(private val r: PushRecorder) : BookmarksSyncManagerContract {
+    override fun observePendingBookmarkIds(account: NextcloudAccount): Flow<Set<Int>> = flowOf(emptySet())
     override suspend fun pushPending(account: NextcloudAccount) = r.push()
     override val lastPushErrors: List<String> = emptyList()
-    override suspend fun pullUpdates(account: NextcloudAccount) = Result.success(Unit)
-    override suspend fun performFullSync(account: NextcloudAccount) = Result.success(Unit)
+
     override fun observePendingSyncCount(account: NextcloudAccount): Flow<Int> = flowOf(r.pending)
 }
 
 private class RecordingNewsSync(private val r: PushRecorder) : NewsSyncManagerContract {
     override suspend fun pushPendingChanges(accountId: String, waitForInFlight: Boolean) = r.push()
-    override suspend fun pullUpdates(accountId: String) = Result.success(Unit)
+
     override suspend fun performFullSync(accountId: String) = Result.success(Unit)
     override fun observePendingSyncCount(accountId: String): Flow<Int> = flowOf(r.pending)
 }

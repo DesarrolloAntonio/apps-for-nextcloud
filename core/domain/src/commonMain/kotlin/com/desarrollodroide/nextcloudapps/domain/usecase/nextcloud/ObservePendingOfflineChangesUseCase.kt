@@ -13,8 +13,6 @@ import kotlinx.coroutines.flow.flowOf
  * How many changes made offline still have not reached the server, adding up **all four modules**.
  *
  * The logout warning uses it: signing out deletes the local databases and, with them, that queue.
- * The sum used to live in `SettingsViewModel` and **had left News out**: with an article marked
- * read offline, the dialog did not warn and the mark was lost.
  * A new module with an offline queue has to be added here.
  */
 class ObservePendingOfflineChangesUseCase(

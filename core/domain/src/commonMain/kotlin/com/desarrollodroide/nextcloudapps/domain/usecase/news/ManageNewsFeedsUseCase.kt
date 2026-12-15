@@ -8,9 +8,6 @@ import kotlinx.coroutines.flow.Flow
 class ManageNewsFeedsUseCase(
     private val newsRepository: NewsRepository
 ) {
-    suspend fun getFeeds(account: NextcloudAccount): Result<List<NewsFeed>> {
-        return newsRepository.getFeeds(account)
-    }
 
     suspend fun createFeed(
         account: NextcloudAccount,

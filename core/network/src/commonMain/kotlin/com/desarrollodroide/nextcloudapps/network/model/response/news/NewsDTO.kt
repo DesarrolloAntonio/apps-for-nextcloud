@@ -64,11 +64,6 @@ data class RenameNewsFeedRequestDTO(
     val feedTitle: String
 )
 
-@Serializable
-data class MarkFeedReadRequestDTO(
-    val newestItemId: Long
-)
-
 // Item DTOs
 @Serializable
 data class NewsItemDTO(
@@ -102,25 +97,4 @@ data class MarkMultipleItemsRequestDTO(
     val itemIds: List<Long>
 )
 
-@Serializable
-data class MarkAllReadRequestDTO(
-    val newestItemId: Long
-)
-
 // Status DTOs
-@Serializable
-data class NewsVersionDTO(
-    val version: String
-)
-
-@Serializable
-data class NewsStatusDTO(
-    val version: String,
-    val warnings: NewsWarningsDTO
-)
-
-@Serializable
-data class NewsWarningsDTO(
-    val improperlyConfiguredCron: Boolean = false,
-    val incorrectDbCharset: Boolean = false
-)

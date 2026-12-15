@@ -86,6 +86,19 @@ class AttachmentRepositoryImplTest {
         assertNull(db.store.attachments[5], "the cache cannot resurrect a deleted attachment")
     }
 
+    @Test
+    fun `a cached attachment the server does not mention at all is purged too`() = runTest {
+        db.store.attachments[5] = AttachmentEntity(
+            id = 5, cardId = 3, type = "deck_file", data = "gone.txt", lastModified = 0, createdAt = 0,
+            createdBy = "testuser"
+        )
+        api.attachments = listOf(attachment(id = 6, name = "alive.txt"))
+
+        repository.getAttachments(account, boardId = 1, stackId = 2, cardId = 3)
+
+        assertEquals(setOf(6), db.store.attachments.keys)
+    }
+
     private fun attachment(id: Int, name: String, deletedAt: Int = 0) = AttachmentDTO(
         id = id,
         cardId = 3,
@@ -103,13 +116,6 @@ private class FakeAttachmentsApi : DeckAttachmentsApi {
 
     override suspend fun getAttachments(boardId: Int, stackId: Int, cardId: Int) = attachments
 
-    override suspend fun getAttachmentFile(
-        boardId: Int,
-        stackId: Int,
-        cardId: Int,
-        attachmentId: Int
-    ): ByteArray = throw NotImplementedError()
-
     override suspend fun uploadAttachment(
         boardId: Int,
         stackId: Int,
@@ -119,25 +125,7 @@ private class FakeAttachmentsApi : DeckAttachmentsApi {
         type: String
     ): AttachmentDTO = throw NotImplementedError()
 
-    override suspend fun updateAttachment(
-        boardId: Int,
-        stackId: Int,
-        cardId: Int,
-        attachmentId: Int,
-        fileName: String,
-        fileData: ByteArray,
-        type: String
-    ): AttachmentDTO = throw NotImplementedError()
-
     override suspend fun deleteAttachment(
-        boardId: Int,
-        stackId: Int,
-        cardId: Int,
-        attachmentId: Int,
-        type: String
-    ): Unit = throw NotImplementedError()
-
-    override suspend fun restoreAttachment(
         boardId: Int,
         stackId: Int,
         cardId: Int,

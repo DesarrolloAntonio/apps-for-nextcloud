@@ -5,8 +5,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
 /**
- * On the web, a card whose title is a URL shows the page title; the app used to show the bare URL.
- * The data always came from the server (`referenceData`), but the mapper dropped it.
+ * A card whose title is a URL shows the page title, like on the web. The data comes from the server in
+ * `referenceData`.
  *
  * What is parsed here is filled by a foreign server with data from **a foreign web page**, so the
  * rule is: if something does not add up, `null`, never an exception.
@@ -43,9 +43,8 @@ class CardReferenceTest {
 
     @Test
     fun `a link that is NOT open-graph resolves all the same`() {
-        // The pair that justifies the change: pointing to another Deck card, `richObject` carries
-        // the fields of that type (without `name` or `link`) and this used to return null, so the bare
-        // URL was shown, without an icon. `openGraphObject` always has them.
+        // Pointing to another Deck card, `richObject` carries the fields of that type, without `name` or
+        // `link`. `openGraphObject` always has them.
         val ref = cardReferenceOf(
             """
             {"richObjectType":"deck-card",
@@ -81,7 +80,6 @@ class CardReferenceTest {
 
     @Test
     fun `without openGraphObject it falls back to richObject`() {
-        // Plan B: it is what was read until now, it cannot stop working.
         assertEquals(
             "GitHub - diegosouzapw/OmniRoute: Never stop coding",
             cardReferenceOf(openGraph)?.title

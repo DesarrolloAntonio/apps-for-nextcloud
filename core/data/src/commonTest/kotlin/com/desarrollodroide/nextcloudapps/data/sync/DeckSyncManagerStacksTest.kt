@@ -1,35 +1,18 @@
 package com.desarrollodroide.nextcloudapps.data.sync
 
-import com.desarrollodroide.nextcloudapps.domain.repository.deck.board.BoardRepository
-import com.desarrollodroide.nextcloudapps.domain.repository.deck.card.CardRepository
-import com.desarrollodroide.nextcloudapps.domain.repository.deck.stack.StackRepository
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
-import com.desarrollodroide.nextcloudapps.model.deck.AssignedUser
 import com.desarrollodroide.nextcloudapps.model.deck.Board
-import com.desarrollodroide.nextcloudapps.model.deck.BoardSettings
-import com.desarrollodroide.nextcloudapps.model.deck.CreateCardRequest
-import com.desarrollodroide.nextcloudapps.model.deck.Owner
-import com.desarrollodroide.nextcloudapps.model.deck.Permissions
 import com.desarrollodroide.nextcloudapps.model.deck.Stack
-import com.desarrollodroide.nextcloudapps.model.deck.SyncStatus
-import com.desarrollodroide.nextcloudapps.model.deck.UpdateBoardRequest
-import com.desarrollodroide.nextcloudapps.model.deck.UpdateCardRequest
-import com.desarrollodroide.nextcloudapps.model.deck.UpdateStackRequest
 import com.desarrollodroide.nextcloudapps.network.api.deck.DeckApi
 import com.desarrollodroide.nextcloudapps.network.api.deck.BoardsResponse
 import com.desarrollodroide.nextcloudapps.network.api.deck.StacksResponse
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.AclRuleDTO
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.AssignedUserDTO
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.BoardDTO
-import com.desarrollodroide.nextcloudapps.network.model.response.deck.BoardSettingsDTO
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.CardDTO
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.LabelDTO
-import com.desarrollodroide.nextcloudapps.network.model.response.deck.OwnerDTO
-import com.desarrollodroide.nextcloudapps.network.model.response.deck.PermissionsDTO
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.StackDTO
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -312,6 +295,16 @@ class DeckSyncManagerStacksTest {
     }
     
     @Test
+    fun `the pending count includes the lists of boards that are already on the server`() = runTest {
+        fakeStackRepository.pendingUpdateStacksByBoard[1] =
+            mutableListOf(createTestStack(id = 10, boardId = 1, title = "Renamed offline"))
+        fakeStackRepository.pendingDeleteStacksByBoard[2] =
+            mutableListOf(createTestStack(id = 20, boardId = 2, title = "Deleted offline"))
+
+        assertEquals(2, syncManager.getPendingSyncCount())
+    }
+
+    @Test
     fun `sync stack with order preserves order value`() = runTest {
         val board = createTestBoard(id = 1)
         val stack = createTestStack(id = -1, boardId = 1, title = "Ordered Stack", order = 42)
@@ -385,13 +378,13 @@ class FakeStackDeckApi : DeckApi {
     override suspend fun updateBoard(boardId: Int, title: String?, color: String?, archived: Boolean?): BoardDTO = throw NotImplementedError()
     override suspend fun deleteBoard(boardId: Int) = throw NotImplementedError()
     override suspend fun getBoard(boardId: Int, ifNoneMatch: String?): BoardDTO = throw NotImplementedError()
-    override suspend fun undoDeleteBoard(boardId: Int): BoardDTO = throw NotImplementedError()
+
     override suspend fun addAcl(boardId: Int, type: Int, participant: String, permissionEdit: Boolean, permissionShare: Boolean, permissionManage: Boolean): AclRuleDTO = throw NotImplementedError()
     override suspend fun updateAcl(boardId: Int, aclId: Int, permissionEdit: Boolean?, permissionShare: Boolean?, permissionManage: Boolean?): AclRuleDTO = throw NotImplementedError()
     override suspend fun deleteAcl(boardId: Int, aclId: Int) = throw NotImplementedError()
     override suspend fun getStacks(boardId: Int, modifiedSince: String?, ifNoneMatch: String?): StacksResponse = throw NotImplementedError()
     override suspend fun getArchivedStacks(boardId: Int): List<StackDTO> = throw NotImplementedError()
-    override suspend fun getStack(boardId: Int, stackId: Int, ifNoneMatch: String?): StackDTO = throw NotImplementedError()
+
     override suspend fun getCard(boardId: Int, stackId: Int, cardId: Int, ifNoneMatch: String?): CardDTO = throw NotImplementedError()
     override suspend fun createCard(boardId: Int, stackId: Int, title: String, type: String, description: String?, order: Int?, duedate: String?): CardDTO = throw NotImplementedError()
     override suspend fun cloneCard(cardId: Int, targetStackId: Int): CardDTO = throw NotImplementedError()
@@ -402,7 +395,7 @@ class FakeStackDeckApi : DeckApi {
     override suspend fun unassignUser(boardId: Int, stackId: Int, cardId: Int, userId: String) = throw NotImplementedError()
     override suspend fun assignLabel(boardId: Int, stackId: Int, cardId: Int, labelId: Int) = throw NotImplementedError()
     override suspend fun removeLabel(boardId: Int, stackId: Int, cardId: Int, labelId: Int) = throw NotImplementedError()
-    override suspend fun getLabel(boardId: Int, labelId: Int): LabelDTO = throw NotImplementedError()
+
     override suspend fun createLabel(boardId: Int, title: String, color: String): LabelDTO = throw NotImplementedError()
     override suspend fun updateLabel(boardId: Int, labelId: Int, title: String?, color: String?): LabelDTO = throw NotImplementedError()
     override suspend fun deleteLabel(boardId: Int, labelId: Int) = throw NotImplementedError()

@@ -155,84 +155,7 @@ internal class KtorBookmarksApi(
         val responseText = response.bodyAsText()
         return json.decodeFromString(responseText)
     }
-    
-    override suspend fun deleteBookmark(id: Int): BookmarkResponseDTO {
-        val session = sessionProvider()
-        val requestUrl = "${session.baseUrl}$API_BASE_PATH/bookmark/$id"
-        logger.d { "🌐 API Request - DELETE $requestUrl" }
-        
-        val response = httpClient.delete(requestUrl) {
-            nextcloudHeaders(session)
-        }
-        
-        if (!response.status.isSuccess()) {
-            throw HttpException(
-                response.status.value,
-                "Failed to delete bookmark: ${response.status}"
-            )
-        }
-        
-        val responseText = response.bodyAsText()
-        return json.decodeFromString(responseText)
-    }
-    
-    override suspend fun getBookmarkImage(id: Int): ByteArray {
-        val session = sessionProvider()
-        val requestUrl = "${session.baseUrl}$API_BASE_PATH/bookmark/$id/image"
-        logger.d { "🌐 API Request - GET $requestUrl" }
-        
-        val response = httpClient.get(requestUrl) {
-            nextcloudHeaders(session)
-        }
-        
-        if (!response.status.isSuccess()) {
-            throw HttpException(
-                response.status.value,
-                "Failed to fetch bookmark image: ${response.status}"
-            )
-        }
-        
-        return response.body()
-    }
-    
-    override suspend fun getBookmarkFavicon(id: Int): ByteArray {
-        val session = sessionProvider()
-        val requestUrl = "${session.baseUrl}$API_BASE_PATH/bookmark/$id/favicon"
-        logger.d { "🌐 API Request - GET $requestUrl" }
-        
-        val response = httpClient.get(requestUrl) {
-            nextcloudHeaders(session)
-        }
-        
-        if (!response.status.isSuccess()) {
-            throw HttpException(
-                response.status.value,
-                "Failed to fetch bookmark favicon: ${response.status}"
-            )
-        }
-        
-        return response.body()
-    }
-    
-    override suspend fun exportBookmarks(): String {
-        val session = sessionProvider()
-        val requestUrl = "${session.baseUrl}$API_BASE_PATH/bookmark/export"
-        logger.d { "🌐 API Request - GET $requestUrl" }
-        
-        val response = httpClient.get(requestUrl) {
-            nextcloudHeaders(session)
-        }
-        
-        if (!response.status.isSuccess()) {
-            throw HttpException(
-                response.status.value,
-                "Failed to export bookmarks: ${response.status}"
-            )
-        }
-        
-        return response.bodyAsText()
-    }
-    
+
     override suspend fun clickBookmark(url: String): BookmarkResponseDTO {
         val session = sessionProvider()
         val requestUrl = "${session.baseUrl}$API_BASE_PATH/bookmark/click"
@@ -362,96 +285,7 @@ internal class KtorBookmarksApi(
         val responseText = response.bodyAsText()
         return json.decodeFromString(responseText)
     }
-    
-    override suspend fun getFolderContents(folderId: Int, layers: Int): FolderContentsResponseDTO {
-        val session = sessionProvider()
-        val requestUrl = "${session.baseUrl}$API_BASE_PATH/folder/$folderId/children"
-        logger.d { "🌐 API Request - GET $requestUrl" }
-        
-        val response = httpClient.get(requestUrl) {
-            nextcloudHeaders(session)
-            parameter("layers", layers)
-        }
-        
-        if (!response.status.isSuccess()) {
-            throw HttpException(
-                response.status.value,
-                "Failed to fetch folder contents: ${response.status}"
-            )
-        }
-        
-        val responseText = response.bodyAsText()
-        return json.decodeFromString(responseText)
-    }
-    
-    override suspend fun getFolderCount(folderId: Int): FolderCountResponseDTO {
-        val session = sessionProvider()
-        val requestUrl = "${session.baseUrl}$API_BASE_PATH/folder/$folderId/count"
-        logger.d { "🌐 API Request - GET $requestUrl" }
-        
-        val response = httpClient.get(requestUrl) {
-            nextcloudHeaders(session)
-        }
-        
-        if (!response.status.isSuccess()) {
-            throw HttpException(
-                response.status.value,
-                "Failed to fetch folder count: ${response.status}"
-            )
-        }
-        
-        val responseText = response.bodyAsText()
-        return json.decodeFromString(responseText)
-    }
-    
-    override suspend fun getFolderChildOrder(folderId: Int, layers: Int): FolderChildOrderResponseDTO {
-        val session = sessionProvider()
-        val requestUrl = "${session.baseUrl}$API_BASE_PATH/folder/$folderId/childorder"
-        logger.d { "🌐 API Request - GET $requestUrl" }
-        
-        val response = httpClient.get(requestUrl) {
-            nextcloudHeaders(session)
-            parameter("layers", layers)
-        }
-        
-        if (!response.status.isSuccess()) {
-            throw HttpException(
-                response.status.value,
-                "Failed to fetch folder child order: ${response.status}"
-            )
-        }
-        
-        val responseText = response.bodyAsText()
-        return json.decodeFromString(responseText)
-    }
-    
-    override suspend fun setFolderChildOrder(
-        folderId: Int,
-        order: List<FolderChildOrderDTO>
-    ): FolderChildOrderResponseDTO {
-        val session = sessionProvider()
-        val requestUrl = "${session.baseUrl}$API_BASE_PATH/folder/$folderId/childorder"
-        logger.d { "🌐 API Request - PATCH $requestUrl" }
-        
-        val requestBody = FolderChildOrderRequestDTO(data = order)
-        
-        val response = httpClient.patch(requestUrl) {
-            nextcloudHeaders(session)
-            contentType(ContentType.Application.Json)
-            setBody(json.encodeToString(FolderChildOrderRequestDTO.serializer(), requestBody))
-        }
-        
-        if (!response.status.isSuccess()) {
-            throw HttpException(
-                response.status.value,
-                "Failed to set folder child order: ${response.status}"
-            )
-        }
-        
-        val responseText = response.bodyAsText()
-        return json.decodeFromString(responseText)
-    }
-    
+
     override suspend fun addBookmarkToFolder(folderId: Int, bookmarkId: Int): BookmarkResponseDTO {
         val session = sessionProvider()
         val requestUrl = "${session.baseUrl}$API_BASE_PATH/folder/$folderId/bookmarks/$bookmarkId"
@@ -793,27 +627,7 @@ internal class KtorBookmarksApi(
         val responseText = response.bodyAsText()
         return json.decodeFromString(responseText)
     }
-    
-    override suspend fun getShare(shareId: Int): ShareResponseDTO {
-        val session = sessionProvider()
-        val requestUrl = "${session.baseUrl}$API_BASE_PATH/share/$shareId"
-        logger.d { "🌐 API Request - GET $requestUrl" }
-        
-        val response = httpClient.get(requestUrl) {
-            nextcloudHeaders(session)
-        }
-        
-        if (!response.status.isSuccess()) {
-            throw HttpException(
-                response.status.value,
-                "Failed to fetch share: ${response.status}"
-            )
-        }
-        
-        val responseText = response.bodyAsText()
-        return json.decodeFromString(responseText)
-    }
-    
+
     override suspend fun updateShare(shareId: Int, request: UpdateShareRequestDTO): ShareResponseDTO {
         val session = sessionProvider()
         val requestUrl = "${session.baseUrl}$API_BASE_PATH/share/$shareId"

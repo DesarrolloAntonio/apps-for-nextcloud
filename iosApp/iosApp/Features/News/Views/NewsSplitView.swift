@@ -68,8 +68,8 @@ struct NewsSplitView: View {
             FeedRenameSheet(
                 feed: feed,
                 onCancel: { feedToRename = nil },
-                onConfirm: { nuevo in
-                    viewModel.renameFeed(feedId: feed.id, newTitle: nuevo)
+                onConfirm: { newTitle in
+                    viewModel.renameFeed(feedId: feed.id, newTitle: newTitle)
                     feedToRename = nil
                 }
             )

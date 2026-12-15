@@ -10,9 +10,6 @@ import kotlinx.coroutines.flow.Flow
 @Dao
 interface BookmarkDao {
 
-    @Query("SELECT * FROM bookmarks WHERE accountId = :accountId ORDER BY lastmodified DESC")
-    fun observeAllBookmarks(accountId: String): Flow<List<BookmarkEntity>>
-
     /**
      * Bookmarks visible in the UI: everything except those soft-deleted offline (PENDING_DELETE),
      * which must vanish from the list at once while the row survives until the server confirms.
@@ -29,9 +26,6 @@ interface BookmarkDao {
     @Query("SELECT * FROM bookmarks WHERE id = :bookmarkId AND accountId = :accountId")
     suspend fun getBookmarkById(bookmarkId: Int, accountId: String): BookmarkEntity?
 
-    @Query("SELECT MAX(lastmodified) FROM bookmarks WHERE accountId = :accountId")
-    suspend fun getMaxLastModified(accountId: String): Long?
-
     @Upsert
     suspend fun upsertBookmarks(bookmarks: List<BookmarkEntity>)
 
@@ -40,9 +34,6 @@ interface BookmarkDao {
 
     @Query("DELETE FROM bookmarks WHERE id = :bookmarkId AND accountId = :accountId")
     suspend fun deleteBookmark(bookmarkId: Int, accountId: String)
-
-    @Query("DELETE FROM bookmarks WHERE accountId = :accountId")
-    suspend fun deleteAllForAccount(accountId: String)
 
     @Query("DELETE FROM bookmarks")
     suspend fun deleteAll()

@@ -7,7 +7,6 @@ import kotlinx.coroutines.flow.Flow
 interface NewsRepository {
 
     // Folder operations
-    suspend fun getFolders(account: NextcloudAccount): Result<List<NewsFolder>>
 
     suspend fun createFolder(account: NextcloudAccount, name: String): Result<NewsFolder>
 
@@ -18,7 +17,6 @@ interface NewsRepository {
     suspend fun markFolderRead(account: NextcloudAccount, folderId: Long, newestItemId: Long): Result<Unit>
 
     // Feed operations
-    suspend fun getFeeds(account: NextcloudAccount): Result<List<NewsFeed>>
 
     suspend fun createFeed(account: NextcloudAccount, url: String, folderId: Long? = null): Result<NewsFeed>
 
@@ -31,26 +29,6 @@ interface NewsRepository {
     suspend fun markFeedRead(account: NextcloudAccount, feedId: Long, newestItemId: Long): Result<Unit>
 
     // Item operations
-    suspend fun getItems(
-        account: NextcloudAccount,
-        batchSize: Int = -1,
-        offset: Long = 0,
-        type: NewsItemType = NewsItemType.ALL,
-        id: Long = 0,
-        getRead: Boolean = true,
-        oldestFirst: Boolean = false
-    ): Result<List<NewsItem>>
-
-    suspend fun getUnreadItems(account: NextcloudAccount): Result<List<NewsItem>>
-
-    suspend fun getStarredItems(account: NextcloudAccount): Result<List<NewsItem>>
-
-    suspend fun getUpdatedItems(
-        account: NextcloudAccount,
-        lastModified: Long,
-        type: NewsItemType = NewsItemType.ALL,
-        id: Long = 0
-    ): Result<List<NewsItem>>
 
     suspend fun markItemRead(account: NextcloudAccount, itemId: Long): Result<Unit>
 
@@ -63,10 +41,6 @@ interface NewsRepository {
     suspend fun markItemStarred(account: NextcloudAccount, itemId: Long): Result<Unit>
 
     suspend fun markItemUnstarred(account: NextcloudAccount, itemId: Long): Result<Unit>
-
-    suspend fun markMultipleItemsStarred(account: NextcloudAccount, itemIds: List<Long>): Result<Unit>
-
-    suspend fun markMultipleItemsUnstarred(account: NextcloudAccount, itemIds: List<Long>): Result<Unit>
 
     suspend fun markAllItemsRead(account: NextcloudAccount, newestItemId: Long): Result<Unit>
 
@@ -93,9 +67,6 @@ interface NewsRepository {
     suspend fun fetchOlderItems(account: NextcloudAccount): Result<Int> = Result.success(0)
 
     // Status operations
-    suspend fun getVersion(account: NextcloudAccount): Result<String>
-
-    suspend fun getStatus(account: NextcloudAccount): Result<NewsStatus>
 
     // Flow operations for reactive UI
     fun observeFolders(account: NextcloudAccount): Flow<List<NewsFolder>>
@@ -110,8 +81,6 @@ interface NewsRepository {
 
     fun observeUnreadItems(account: NextcloudAccount): Flow<List<NewsItem>>
 
-    fun observeStarredItems(account: NextcloudAccount): Flow<List<NewsItem>>
-
     fun observeStarredCount(account: NextcloudAccount): Flow<Int>
 
     // Initial sync
@@ -121,7 +90,6 @@ interface NewsRepository {
     ): Result<Unit>
 
     // Regular sync
-    suspend fun syncItems(account: NextcloudAccount, lastModified: Long): Result<Unit>
 
     // Cache management
     suspend fun clearLocalCache()

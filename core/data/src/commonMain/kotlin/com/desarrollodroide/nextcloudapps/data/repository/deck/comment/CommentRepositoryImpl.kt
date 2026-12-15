@@ -29,11 +29,6 @@ class CommentRepositoryImpl(
 
     private val logger = Logger.withTag("CommentRepository")
 
-    override fun observeComments(cardId: Int): Flow<List<Comment>> {
-        return commentDao.observeCommentsByCardId(cardId)
-            .map { entities -> entities.toDomainWithReplyTo() }
-    }
-
     override suspend fun getComments(
         account: NextcloudAccount,
         cardId: Int,
@@ -65,11 +60,6 @@ class CommentRepositoryImpl(
             cached.toDomainWithReplyTo()
         }
     }
-
-    override suspend fun refreshComments(
-        account: NextcloudAccount,
-        cardId: Int
-    ): Result<List<Comment>> = getComments(account, cardId)
 
     @OptIn(ExperimentalTime::class)
     override suspend fun createComment(

@@ -91,13 +91,6 @@ class LoginUseCase(
         
         return AuthResult.Success(account)
     }
-    
-    suspend fun verifyServer(serverUrl: String): Boolean {
-        if (serverUrl.isBlank()) return false
-
-        val normalizedUrl = serverUrl.normalizeServerUrl()
-        return authRepository.verifyServer(normalizedUrl)
-    }
 
     /**
      * Structured server validation used by the login UI.

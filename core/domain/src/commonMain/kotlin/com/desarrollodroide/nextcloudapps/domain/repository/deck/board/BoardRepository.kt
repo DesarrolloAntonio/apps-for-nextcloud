@@ -10,8 +10,7 @@ import kotlinx.coroutines.flow.Flow
 interface BoardRepository {
     // Core operations - Reactive (SSOT)
     fun observeBoards(account: NextcloudAccount): Flow<List<Board>>
-    fun observeBoard(account: NextcloudAccount, boardId: Int): Flow<Board?>
-    
+
     // One-time read operations (no reactive updates)
     suspend fun getBoard(account: NextcloudAccount, boardId: Int): Board?
     
@@ -76,10 +75,7 @@ interface BoardRepository {
     suspend fun deletePendingBoard(boardId: Int)
 
     // Pending count operations
-    suspend fun getPendingCreateBoardsCount(): Int
-    suspend fun getPendingUpdateBoardsCount(): Int
-    suspend fun getPendingDeleteBoardsCount(): Int
-    
+
     // Observable sync operations
     fun observePendingCreateBoards(): Flow<List<Board>>
     fun observePendingUpdateBoards(): Flow<List<Board>>

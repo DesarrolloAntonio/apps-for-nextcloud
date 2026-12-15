@@ -7,7 +7,7 @@ import kotlinx.coroutines.flow.Flow
  */
 interface NewsSyncManagerContract {
     suspend fun pushPendingChanges(accountId: String, waitForInFlight: Boolean = false): Result<Int>
-    suspend fun pullUpdates(accountId: String): Result<Unit>
+
     suspend fun performFullSync(accountId: String): Result<Unit>
     fun observePendingSyncCount(accountId: String): Flow<Int>
 }

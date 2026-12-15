@@ -187,10 +187,10 @@ class NewsViewModelTest {
         newsRepo.itemsFlow.value = listOf(truncated.copy(starred = false)) // e.g. remove the star
 
         advanceUntilIdle()
-        val abierto = viewModel.uiState.value.selectedItem
-        assertEquals(2_000, abierto?.body?.length)
+        val opened = viewModel.uiState.value.selectedItem
+        assertEquals(2_000, opened?.body?.length)
         // The pair: what does change in the list (read, star) must keep arriving.
-        assertFalse(abierto!!.starred)
+        assertFalse(opened!!.starred)
     }
 
     @Test
@@ -759,6 +759,18 @@ class NewsViewModelTest {
 
         assertTrue(syncManager.fullSyncCalls.isNotEmpty())
         assertFalse(viewModel.uiState.value.isRefreshing)
+    }
+
+    @Test
+    fun `coming back to News completes a first sync that was cut off`() = runTest {
+        setupSession()
+        prefsRepo.setRefreshOnOpen(true)
+        val viewModel = createViewModel()
+        newsRepo.fetchOlderItemsCalls = 0
+
+        viewModel.onAction(NewsUiAction.OnScreenResumed)
+
+        assertEquals(1, newsRepo.fetchOlderItemsCalls)
     }
 
     @Test

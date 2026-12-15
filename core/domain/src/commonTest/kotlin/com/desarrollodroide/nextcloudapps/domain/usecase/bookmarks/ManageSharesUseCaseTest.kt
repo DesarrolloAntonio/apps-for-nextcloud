@@ -5,7 +5,6 @@ import kotlinx.coroutines.test.runTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -58,25 +57,6 @@ class ManageSharesUseCaseTest {
 
     // MARK: - shareWithGroup
 
-    @Test
-    fun `shareWithGroup with valid group calls repository`() = runTest {
-        val share = testShare(participant = "developers", type = 1)
-        repository.createShareResult = Result.success(share)
-
-        val result = useCase.shareWithGroup(account, folderId = 1, groupName = "developers")
-
-        assertTrue(result.isSuccess)
-        assertEquals(1, repository.createShareCalls.size)
-    }
-
-    @Test
-    fun `shareWithGroup with blank group returns failure`() = runTest {
-        val result = useCase.shareWithGroup(account, folderId = 1, groupName = "")
-
-        assertTrue(result.isFailure)
-        assertEquals("Group name cannot be empty", result.exceptionOrNull()?.message)
-    }
-
     // MARK: - updateSharePermissions
 
     @Test
@@ -117,9 +97,7 @@ class ManageSharesUseCaseTest {
 
     @Test
     fun `getPublicLink NEVER creates a link when the read fails`() = runTest {
-        // This test used to assert exactly the opposite (that a read failure creates the link),
-        // and so it enshrined the bug: any network hiccup when opening the share dialog published
-        // the folder. Creating is a privacy action and must be explicit.
+        // A network hiccup when opening the share dialog must not publish the folder.
         repository.getFolderPublicTokenResult = Result.failure(RuntimeException("Not found"))
         repository.createFolderPublicTokenResult = Result.success("new-token")
 
@@ -167,22 +145,4 @@ class ManageSharesUseCaseTest {
     }
 
     // MARK: - isPubliclyShared
-
-    @Test
-    fun `isPubliclyShared returns true when token exists`() = runTest {
-        repository.getFolderPublicTokenResult = Result.success("token")
-
-        val result = useCase.isPubliclyShared(account, folderId = 1)
-
-        assertTrue(result)
-    }
-
-    @Test
-    fun `isPubliclyShared returns false when no token`() = runTest {
-        repository.getFolderPublicTokenResult = Result.failure(RuntimeException("Not found"))
-
-        val result = useCase.isPubliclyShared(account, folderId = 1)
-
-        assertFalse(result)
-    }
 }

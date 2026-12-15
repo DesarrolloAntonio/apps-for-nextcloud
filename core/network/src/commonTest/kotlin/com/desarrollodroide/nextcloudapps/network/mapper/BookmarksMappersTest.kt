@@ -7,11 +7,8 @@ import com.desarrollodroide.nextcloudapps.model.bookmarks.Share
 import com.desarrollodroide.nextcloudapps.model.bookmarks.UpdateBookmarkRequest
 import com.desarrollodroide.nextcloudapps.model.bookmarks.UpdateFolderRequest
 import com.desarrollodroide.nextcloudapps.network.model.response.bookmarks.BookmarkDTO
-import com.desarrollodroide.nextcloudapps.network.model.response.bookmarks.BookmarkResponseDTO
 import com.desarrollodroide.nextcloudapps.network.model.response.bookmarks.FolderDTO
-import com.desarrollodroide.nextcloudapps.network.model.response.bookmarks.FolderResponseDTO
 import com.desarrollodroide.nextcloudapps.network.model.response.bookmarks.ShareDTO
-import com.desarrollodroide.nextcloudapps.network.model.response.bookmarks.TagDTO
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -63,38 +60,6 @@ class BookmarksMappersTest {
         assertEquals(listOf(1, 2), domain.folders)
         assertEquals("<p>x</p>", domain.htmlContent)
         assertEquals("x", domain.textContent)
-    }
-
-    @Test
-    fun bookmark_toDTO_roundTrips() {
-        val domain = Bookmark(
-            id = 7,
-            url = "https://example.com",
-            title = "Example",
-            added = 1000L,
-            tags = listOf("a"),
-            folders = listOf(3)
-        )
-
-        assertEquals(domain, domain.toDTO().toDomain())
-    }
-
-    @Test
-    fun bookmarkResponseDto_toDomain_mapsItemAndData() {
-        val dto = BookmarkResponseDTO(
-            status = "success",
-            item = BookmarkDTO(id = 1, url = "https://a.com", title = "A", added = 1L),
-            data = listOf(
-                BookmarkDTO(id = 2, url = "https://b.com", title = "B", added = 2L),
-                BookmarkDTO(id = 3, url = "https://c.com", title = "C", added = 3L)
-            )
-        )
-
-        val domain = dto.toDomain()
-
-        assertEquals("success", domain.status)
-        assertEquals(1, domain.item?.id)
-        assertEquals(listOf(2, 3), domain.data?.map { it.id })
     }
 
     @Test
@@ -159,22 +124,6 @@ class BookmarksMappersTest {
     }
 
     @Test
-    fun folderResponseDto_toDomain_coalescesNullParentsInData() {
-        val dto = FolderResponseDTO(
-            status = "success",
-            data = listOf(
-                FolderDTO(id = 1, title = "A", parentFolder = null),
-                FolderDTO(id = 2, title = "B", parentFolder = 1)
-            )
-        )
-
-        val domain = dto.toDomain()
-
-        assertEquals("success", domain.status)
-        assertEquals(listOf(-1, 1), domain.data?.map { it.parentFolder })
-    }
-
-    @Test
     fun createFolderRequest_toDTO_mapsParentFolder() {
         val dto = CreateFolderRequest(title = "New", parentFolder = 8).toDTO()
 
@@ -191,17 +140,6 @@ class BookmarksMappersTest {
     }
 
     // ==================== Tag ====================
-
-    @Test
-    fun tagDto_toDomain_mapsNameAndCount() {
-        assertEquals(12, TagDTO(name = "kotlin", count = 12).toDomain().count)
-        assertEquals("kotlin", TagDTO(name = "kotlin", count = 12).toDomain().name)
-    }
-
-    @Test
-    fun tagDto_toDomain_nullCountPreserved() {
-        assertNull(TagDTO(name = "kotlin", count = null).toDomain().count)
-    }
 
     // ==================== Share ====================
 
@@ -222,12 +160,5 @@ class BookmarksMappersTest {
         assertEquals(0, domain.type)
         assertTrue(domain.canWrite)
         assertEquals(false, domain.canShare)
-    }
-
-    @Test
-    fun share_toDTO_roundTrips() {
-        val domain = Share(id = 1, folderId = 5, participant = "bob", type = 1, canWrite = true, canShare = true)
-
-        assertEquals(domain, domain.toDTO().toDomain())
     }
 }
