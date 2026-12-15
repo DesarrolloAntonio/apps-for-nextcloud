@@ -19,18 +19,3 @@ enum class ThemeMode {
      */
     AUTO
 }
-
-/**
- * Enum that defines the view types for bookmarks.
- */
-enum class BookmarkViewType {
-    /**
-     * Full view with all details
-     */
-    FULL,
-    
-    /**
-     * Compact view with reduced information
-     */
-    SMALL
-}

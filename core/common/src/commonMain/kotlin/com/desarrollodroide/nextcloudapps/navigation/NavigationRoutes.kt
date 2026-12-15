@@ -33,16 +33,11 @@ object NavigationRoutes {
         const val graph = "bookmarks_graph"
         const val list = "bookmarks_list"
         const val folders = "bookmarks_folders"
-        const val tags = "bookmarks_tags"
     }
 
     object News {
         const val graph = "news_graph"
         const val feeds = "news_feeds"
-        const val articles = "news_articles"
-        const val articleDetail = "news_article/{itemId}"
-
-        fun createArticleDetailRoute(itemId: Long) = "news_article/$itemId"
     }
 
     object Notes {

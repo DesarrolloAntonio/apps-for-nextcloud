@@ -20,9 +20,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   app, instead of handing any scheme from the feed to the system.
 - The share sheet for Bookmarks and Notes remembers the last folder or category even when the local
   cache is still empty when it opens.
+- On Android, the date of a News article reads "12 Jan 2024" instead of "12 JAN 2024".
 
 ### Removed
 - Unused code: the unfinished Maps module, the old login screen, and dead Kotlin and Swift helpers.
+- 5.5 MB of background images that shipped with the Android app and nothing used.
 
 ## [1.0.0] - 2026-11-24
 

@@ -3,21 +3,6 @@ package com.desarrollodroide.nextcloudapps.common.utils
 object HtmlUtils {
 
     /**
-     * Strips HTML tags and converts to plain text with line breaks preserved.
-     * Suitable for full content display.
-     */
-    fun stripHtmlTags(html: String): String {
-        return html
-            .replace(Regex("<br\\s*/?>"), "\n")
-            .replace(Regex("<p\\s*[^>]*>"), "\n")
-            .replace(Regex("</p>"), "\n")
-            .replace(Regex("<[^>]*>"), "")
-            .decodeEntities()
-            .replace(Regex("\n{3,}"), "\n\n")
-            .trim()
-    }
-
-    /**
      * Strips HTML tags for preview/summary text.
      * Converts all whitespace to single spaces for compact display.
      */

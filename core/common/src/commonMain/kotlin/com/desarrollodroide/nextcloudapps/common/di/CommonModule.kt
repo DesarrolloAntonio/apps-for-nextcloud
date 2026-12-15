@@ -7,6 +7,4 @@ import org.koin.dsl.module
 
 val commonModule = module {
     single(named("IO")) { Dispatchers.IO }
-    single(named("Main")) { Dispatchers.Main }
-    single(named("Default")) { Dispatchers.Default }
 }

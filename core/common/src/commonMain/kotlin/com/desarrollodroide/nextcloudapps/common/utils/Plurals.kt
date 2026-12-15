@@ -3,9 +3,7 @@ package com.desarrollodroide.nextcloudapps.common.utils
 /**
  * "1 member", not "1 members".
  *
- * Many call sites used to concatenate the count with a fixed plural, so a single item read
- * "1 members", "1 cards", "1 items waiting to sync", "Move 1 bookmarks"… This is the one place
- * for that condition.
+ * The one place for that condition, so no call site concatenates the count with a fixed plural.
  *
  * It only covers regular English plurals. When the app is localized this has to move to
  * `plurals.xml` / `stringsdict`, the only thing that knows languages with more than two forms;
