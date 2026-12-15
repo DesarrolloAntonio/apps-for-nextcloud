@@ -1,7 +1,5 @@
 package com.desarrollodroide.nextcloudapps.di
 
-import com.desarrollodroide.nextcloudapps.domain.repository.nextcloud.AuthRepository
-import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.SessionUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.SyncAllPendingChangesUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.share.ExportShareDestinationsUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.share.ImportSharedItemsUseCase
@@ -127,10 +125,6 @@ class KoinIOSHelper : KoinComponent {
 
     // MARK: - Repositories & UseCases (for auth state checking)
 
-    fun getAuthRepository(): AuthRepository = get()
-
-    fun getSessionUseCase(): SessionUseCase = get()
-
     /**
      * Uploads what was left without network in the four modules (see
      * `SyncAllPendingChangesUseCase`). `PendingSyncCoordinator` calls it when the app returns to
@@ -169,12 +163,6 @@ class KoinIOSHelper : KoinComponent {
      * Returns SessionInfo with baseUrl, username, appPassword, authHeader.
      */
     fun getSessionInfo(): SessionInfo = networkSession.getSessionInfo()
-
-    /**
-     * Get the auth header for authenticated requests (e.g., image loading).
-     * Returns "Basic <base64>" format.
-     */
-    fun getAuthHeader(): String = networkSession.getAuthHeader()
 
     // MARK: - Flow Wrappers for SwiftUI observation
 
@@ -401,10 +389,6 @@ class KoinIOSHelper : KoinComponent {
 
     fun newsOnScreenResumed() {
         getNewsViewModel().onAction(NewsUiAction.OnScreenResumed)
-    }
-
-    fun newsAutoSelectFirstUnreadFeed(): NewsFeed? {
-        return getNewsViewModel().autoSelectFirstUnreadFeed()
     }
 
     // MARK: - Board Details Flow Wrappers

@@ -6,7 +6,6 @@ import androidx.test.uiautomator.By
 import androidx.test.uiautomator.Until
 import com.desarrollodroide.nextcloudapps.e2e.deck.BaseE2ETest
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Ignore
 import org.junit.Test

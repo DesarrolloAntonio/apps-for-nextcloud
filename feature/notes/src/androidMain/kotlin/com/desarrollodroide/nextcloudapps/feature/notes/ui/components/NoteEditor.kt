@@ -10,7 +10,6 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -20,7 +19,6 @@ import androidx.compose.material.icons.automirrored.filled.Label
 import androidx.compose.material.icons.automirrored.outlined.FormatListBulleted
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.graphicsLayer
@@ -319,10 +317,10 @@ fun NoteEditor(
                 // The date was in the list and was lost right when opening the note, which is when
                 // one wonders whether what is being read is from this week or from a year ago. It goes here, as
                 // in the design (*11 — Note*).
-                val modifiedAgo = formatRelativeTime(modified)
-                if (modifiedAgo.isNotBlank()) {
+                val modifiedDate = formatNoteDate(modified)
+                if (modifiedDate.isNotBlank()) {
                     Text(
-                        text = "Modified $modifiedAgo",
+                        text = "Modified $modifiedDate",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp)

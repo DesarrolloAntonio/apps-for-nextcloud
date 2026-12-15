@@ -21,13 +21,9 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.*
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsFilter
-import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsSettings
 import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsSortOption
 import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsUiAction
 import com.desarrollodroide.nextcloudapps.feature.news.viewmodel.NewsViewModel
-import com.desarrollodroide.nextcloudapps.model.news.NewsFeed
-import com.desarrollodroide.nextcloudapps.model.news.NewsFolder
-import com.desarrollodroide.nextcloudapps.model.news.NewsItem
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 
@@ -305,7 +301,6 @@ fun NewsAdaptiveScreen(
                         viewModel.onAction(NewsUiAction.UpdateSearchQuery(query))
                     },
                     searchResultCountByFeed = uiState.searchResultCountByFeed,
-                    searchResultTotalCount = uiState.searchResultTotalCount,
                     searchResultUnreadCount = uiState.searchResultUnreadCount,
                     searchResultStarredCount = uiState.searchResultStarredCount,
                     onFeedClick = { feed ->
@@ -424,7 +419,6 @@ fun NewsAdaptiveScreen(
                             isLoading = uiState.isLoading,
                             isRefreshing = uiState.isRefreshing,
                             settings = settings,
-                            isExpanded = isExpanded,
                             searchQuery = uiState.searchQuery,
                             articlesListState = articlesListState,
                             // The sync button is also inside the feed, as on iOS.
@@ -550,7 +544,6 @@ fun NewsAdaptiveScreen(
                             ArticleDetailPane(
                                 item = item,
                                 feedTitle = feed?.title,
-                                isExpanded = isExpanded,
                                 onToggleRead = {
                                     viewModel.onAction(NewsUiAction.ToggleItemRead(item.id, !item.unread))
                                 },

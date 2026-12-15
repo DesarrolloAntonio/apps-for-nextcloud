@@ -148,14 +148,6 @@ fun NextcloudNavHost(
             navController.navigateOnce(DeckRoutes.boardDetails(boardId))
         }
 
-        override fun navigateToCardDetails(boardId: Int, cardId: Int) {
-            navController.navigateOnce(DeckRoutes.cardDetails(boardId, cardId))
-        }
-
-        override fun navigateToUpcomingCards() {
-            navController.navigateOnce(DeckRoutes.UPCOMING_CARDS)
-        }
-
         override fun navigateUp() {
             navController.navigateUp()
         }

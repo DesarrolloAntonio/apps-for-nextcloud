@@ -7,15 +7,15 @@ import androidx.navigation.NavType
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.navigation
 import androidx.navigation.navArgument
-import com.desarrollodroide.nextcloudapps.feature.deck.ui.DeckBoardsScreen
+import com.desarrollodroide.nextcloudapps.feature.deck.ui.adaptive.DeckAdaptiveScreen
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.screens.BoardDetailsScreen
-import com.desarrollodroide.nextcloudapps.feature.deck.ui.screens.CardDetailsScreen
-import com.desarrollodroide.nextcloudapps.feature.deck.ui.screens.UpcomingCardsScreen
-import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.BoardContentViewModel
 import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.BoardsListViewModel
-import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.UpcomingCardsViewModel
 import org.koin.compose.koinInject
-import org.koin.compose.viewmodel.koinViewModel
+
+interface DeckNavigator {
+    fun navigateToBoardDetails(boardId: Int)
+    fun navigateUp()
+}
 
 fun NavGraphBuilder.deckNavGraph(
     navigator: DeckNavigator
@@ -24,35 +24,14 @@ fun NavGraphBuilder.deckNavGraph(
         startDestination = DeckRoutes.BOARDS,
         route = DeckRoutes.GRAPH
     ) {
-        // Main boards screen - uses adaptive layout on Android tablets
+        // Boards, the open board, its cards and the upcoming cards: the panes have their own navigator.
         composable(DeckRoutes.BOARDS) {
-            val viewModel: BoardsListViewModel = koinInject()
-
-            DeckBoardsScreen(
-                viewModel = viewModel,
-                // Android opens the board by itself (DeckAdaptiveScreen); this callback is never invoked
-                // on any platform. See the note below.
-                onBoardClick = { },
-                onBackClick = {
-                    navigator.navigateUp()
-                },
-                onBoardDetailsClick = { boardId ->
-                    navigator.navigateToBoardDetails(boardId)
-                },
-                onUpcomingCardsClick = {
-                    navigator.navigateToUpcomingCards()
-                },
-                onNavigateToCardDetails = { boardId, cardId ->
-                    navigator.navigateToCardDetails(boardId, cardId)
-                }
+            DeckAdaptiveScreen(
+                boardsListViewModel = koinInject(),
+                onBackClick = navigator::navigateUp,
+                onBoardDetailsClick = navigator::navigateToBoardDetails
             )
         }
-        
-        // The `boardDetail` route used to live here, with `BoardWorkspaceScreen`. It was removed because it
-        // was unreachable: it compiled and was wired into the graph, but the only way in was `onBoardClick`
-        // of `DeckBoardsScreen`, and the Android `actual` (`DeckBoardsScreen.android.kt`) ignores it. The
-        // board is opened by `DeckAdaptiveScreen` with its own navigator. The iOS one is an empty stub.
-        // `navigateToBoardDetail`, `createBoardDetailRoute` and the `boardDetail` constant went with it.
 
         composable(
             route = DeckRoutes.BOARD_DETAILS,
@@ -75,50 +54,9 @@ fun NavGraphBuilder.deckNavGraph(
             if (board != null) {
                 BoardDetailsScreen(
                     board = board,
-                    onBackClick = {
-                        navigator.navigateUp()
-                    }
+                    onBackClick = navigator::navigateUp
                 )
             }
-        }
-
-        composable(
-            route = DeckRoutes.CARD_DETAILS,
-            arguments = listOf(
-                navArgument("boardId") { type = NavType.IntType },
-                navArgument("cardId") { type = NavType.IntType }
-            )
-        ) { navBackStackEntry ->
-            val boardId = navBackStackEntry.savedStateHandle.get<Int>("boardId") ?: 0
-            val cardId = navBackStackEntry.savedStateHandle.get<Int>("cardId") ?: 0
-
-            val viewModel: BoardContentViewModel = koinInject()
-
-            LaunchedEffect(boardId) {
-                viewModel.loadBoard(boardId)
-            }
-
-            CardDetailsScreen(
-                cardId = cardId,
-                viewModel = viewModel,
-                onBackClick = {
-                    navigator.navigateUp()
-                }
-            )
-        }
-
-        composable(DeckRoutes.UPCOMING_CARDS) {
-            val viewModel: UpcomingCardsViewModel = koinViewModel()
-
-            UpcomingCardsScreen(
-                viewModel = viewModel,
-                onBackClick = {
-                    navigator.navigateUp()
-                },
-                onCardClick = { boardId, cardId ->
-                    navigator.navigateToCardDetails(boardId, cardId)
-                }
-            )
         }
     }
 }

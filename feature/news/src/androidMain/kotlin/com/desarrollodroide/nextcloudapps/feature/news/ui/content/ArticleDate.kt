@@ -1,9 +1,9 @@
 package com.desarrollodroide.nextcloudapps.feature.news.ui.content
 
-import kotlinx.datetime.Instant
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.ExperimentalTime
+import kotlin.time.Instant
 
 /**
  * Epoch seconds as "12 Jan 2024 at 14:30", in the device's time zone.
@@ -17,7 +17,7 @@ internal fun formatArticleDate(epochSeconds: Long): String {
         val month = local.month.name.take(3).lowercase().replaceFirstChar { it.uppercase() }
         val hour = local.hour.toString().padStart(2, '0')
         val minute = local.minute.toString().padStart(2, '0')
-        "${local.dayOfMonth} $month ${local.year} at $hour:$minute"
+        "${local.day} $month ${local.year} at $hour:$minute"
     } catch (_: Exception) {
         ""
     }

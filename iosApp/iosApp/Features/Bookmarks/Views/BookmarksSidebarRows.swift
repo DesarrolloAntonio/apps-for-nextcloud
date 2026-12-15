@@ -6,8 +6,8 @@ import ComposeApp
 /// Single row in the sidebar for a folder. Includes context menu for rename/delete.
 ///
 /// Supports tree rendering (Android parity): `level` indents the row, and when
-/// `isExpanded` is non-nil a chevron to the LEFT of the folder icon toggles the
-/// children (nil = leaf folder, no chevron).
+/// `isExpanded` is non-nil a trailing chevron toggles the children (nil = leaf
+/// folder, no chevron).
 struct BookmarksSidebarFolderRow: View {
     @Environment(\.appAccent) private var accent
     @Environment(\.colorScheme) private var colorScheme
@@ -71,7 +71,7 @@ struct BookmarksSidebarFolderRow: View {
                             Image(systemName: isExpanded ? "chevron.down" : "chevron.right")
                             .font(.system(size: 13, weight: .semibold))
                             .foregroundStyle(s.tertiary)
-                            // 36pt touch target (20 was nearly impossible to hit by finger).
+                            // 36pt touch target: the glyph alone is nearly impossible to hit with a finger.
                             .frame(width: 36, height: 36)
                             .contentShape(Rectangle())
                     }
@@ -85,7 +85,7 @@ struct BookmarksSidebarFolderRow: View {
                     Image(systemName: "ellipsis")
                         .font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(s.tertiary)
-                        // 36pt touch target (20 was nearly impossible to hit by finger).
+                        // 36pt touch target: the glyph alone is nearly impossible to hit with a finger.
                         .frame(width: 36, height: 36)
                         .contentShape(Rectangle())
                 }
@@ -119,8 +119,7 @@ struct BookmarksSidebarFolderRow: View {
     /// Shared action list — shown both in the visible ⋮ menu and on long-press.
     @ViewBuilder
     private var folderActions: some View {
-        // When actions are missing, say WHY: five entries used to vanish with no explanation and the
-        // app seemed broken.
+        // When actions are missing, say WHY: entries that vanish with no explanation look like a bug.
         if !canManage {
             SwiftUI.Label(
                 sharedByDisplayName.map { "Shared by \($0) · read-only" } ?? "Shared with you · read-only",

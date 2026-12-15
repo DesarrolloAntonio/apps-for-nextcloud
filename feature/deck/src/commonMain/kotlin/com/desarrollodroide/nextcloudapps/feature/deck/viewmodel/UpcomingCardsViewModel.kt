@@ -272,7 +272,6 @@ class UpcomingCardsViewModel(
             manageCardsUseCase.moveCardToBoard(
                 account = account,
                 card = card,
-                sourceBoardId = boardId,
                 sourceStackId = card.stackId,
                 targetBoardId = targetBoardId,
                 targetStackId = targetStackId

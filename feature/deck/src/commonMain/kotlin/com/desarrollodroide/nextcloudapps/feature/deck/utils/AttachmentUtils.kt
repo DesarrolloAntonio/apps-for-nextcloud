@@ -3,89 +3,35 @@ package com.desarrollodroide.nextcloudapps.feature.deck.utils
 import com.desarrollodroide.nextcloudapps.model.deck.Attachment
 
 object AttachmentUtils {
-    
+
     /**
-     * Build the URL for an attachment image
-     * Uses Nextcloud's preview API with the fileId from extendedData
-     * /index.php/core/preview?fileId={fileid}&x={width}&y={height}
+     * URL of the thumbnail of an attachment: Nextcloud's preview API when the file id is known, and the attachment
+     * itself otherwise. With a [height] of 0 the server scales to the width and keeps the aspect ratio.
      */
     fun buildAttachmentPreviewUrl(
         serverUrl: String,
-        boardId: Int,
-        stackId: Int,
         cardId: Int,
-        attachmentId: Int,
-        attachment: Attachment? = null,
-        width: Int = 400,
-        height: Int = 400
+        attachment: Attachment,
+        width: Int,
+        height: Int
     ): String {
         val baseUrl = serverUrl.trimEnd('/')
-        
-        // If we have the attachment object with extendedData and fileid, use the preview API
-        attachment?.extendedData?.fileid?.let { fileId ->
-            // If height is not provided (or <= 0), request a square bounding box with aspect ratio preserved
-            val useHeight = if (height > 0) height else width
-            val aspectRatioParam = if (height <= 0) "&a=1" else ""
-            
-            val url = "$baseUrl/index.php/core/preview?fileId=$fileId&x=$width&y=$useHeight$aspectRatioParam"
-            return url
-        }
+        val fileId = attachment.extendedData?.fileid
+            ?: return "$baseUrl/index.php/apps/deck/cards/$cardId/attachment/${attachment.id}"
+        val size = if (height > 0) "x=$width&y=$height" else "x=$width&y=$width&a=1"
+        return "$baseUrl/index.php/core/preview?fileId=$fileId&$size"
+    }
 
-        // Fallback to the legacy deck attachment endpoint
-        return "$baseUrl/index.php/apps/deck/cards/$cardId/attachment/$attachmentId"
-    }
-    
-    /**
-     * Build simplified attachment URL (overload for backward compatibility)
-     */
-    fun buildAttachmentPreviewUrl(
-        serverUrl: String,
-        boardId: Int,
-        stackId: Int,
-        cardId: Int,
-        attachmentId: Int
-    ): String {
-        return buildAttachmentPreviewUrl(
-            serverUrl = serverUrl,
-            boardId = boardId,
-            stackId = stackId,
-            cardId = cardId,
-            attachmentId = attachmentId,
-            attachment = null,
-            width = 400,
-            height = 400
-        )
-    }
-    
-    /**
-     * Filter attachments to only get image types
-     */
-    fun filterImageAttachments(attachments: List<Attachment>?): List<Attachment> {
-        if (attachments.isNullOrEmpty()) return emptyList()
-        
-        return attachments.filter { attachment ->
-            val mimeType = attachment.extendedData?.mimetype ?: ""
-            isImageMimeType(mimeType)
-        }
-    }
-    
-    /**
-     * Check if a MIME type represents an image
-     */
-    private fun isImageMimeType(mimeType: String): Boolean {
-        if (mimeType.isEmpty()) return false
-        val cleanMimeType = mimeType.lowercase()
-        return cleanMimeType.startsWith("image/") && 
-               cleanMimeType !in listOf("image/svg+xml", "image/x-icon") // Exclude SVG and icons for preview
-    }
-    
-    /**
-     * Get the first N image attachments for preview
-     * Sorts by newest first (higher lastModified timestamp) to avoid obsolete files
-     */
-    fun getPreviewImages(attachments: List<Attachment>?, maxCount: Int = 3): List<Attachment> {
-        return filterImageAttachments(attachments)
-            .sortedByDescending { it.lastModified ?: 0 } // Newest first
+    /** The newest [maxCount] images, for the preview on the board. */
+    fun getPreviewImages(attachments: List<Attachment>?, maxCount: Int = 3): List<Attachment> =
+        attachments.orEmpty()
+            .filter { isPreviewable(it.extendedData?.mimetype) }
+            .sortedByDescending { it.lastModified ?: 0 }
             .take(maxCount)
+
+    /** The server does not make previews of SVG files or icons. */
+    fun isPreviewable(mimeType: String?): Boolean {
+        val type = mimeType.orEmpty().lowercase()
+        return type.startsWith("image/") && type != "image/svg+xml" && type != "image/x-icon"
     }
 }

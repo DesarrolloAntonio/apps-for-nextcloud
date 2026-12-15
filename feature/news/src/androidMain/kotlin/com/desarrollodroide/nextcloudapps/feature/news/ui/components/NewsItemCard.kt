@@ -33,24 +33,23 @@ import com.desarrollodroide.nextcloudapps.feature.news.ui.models.ImageSize
 import com.desarrollodroide.nextcloudapps.feature.ui.image.OversizedImages
 import com.desarrollodroide.nextcloudapps.feature.ui.image.isImageTooLarge
 import com.desarrollodroide.nextcloudapps.model.news.NewsItem
-import kotlinx.datetime.Instant
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.number
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.ExperimentalTime
+import kotlin.time.Instant
 
 @Composable
 fun NewsItemCard(
     item: NewsItem,
     feedTitle: String?,
     onClick: () -> Unit,
-    onStarClick: () -> Unit,
     modifier: Modifier = Modifier,
     isSelected: Boolean = false,
     showThumbnails: Boolean = true,
     dimReadArticles: Boolean = false,
     imagePosition: ImagePosition = ImagePosition.RIGHT,
-    imageSize: ImageSize = ImageSize.COMPACT,
-    onToggleRead: (() -> Unit)? = null
+    imageSize: ImageSize = ImageSize.COMPACT
 ) {
     val cardAlpha = if (dimReadArticles && !item.unread) 0.6f else 1f
 
@@ -543,10 +542,10 @@ private fun formatRelativeDate(timestamp: Long): String {
             daysDiff == 1L -> "Yesterday"
             daysDiff < 7L -> "${daysDiff}d ago"
             localDateTime.year == now.year -> {
-                "${localDateTime.dayOfMonth} ${localDateTime.month.name.take(3).lowercase().replaceFirstChar { it.uppercase() }}"
+                "${localDateTime.day} ${localDateTime.month.name.take(3).lowercase().replaceFirstChar { it.uppercase() }}"
             }
             else -> {
-                "${localDateTime.dayOfMonth}/${localDateTime.monthNumber}/${localDateTime.year}"
+                "${localDateTime.day}/${localDateTime.month.number}/${localDateTime.year}"
             }
         }
     } catch (e: Exception) {
@@ -595,7 +594,7 @@ private val previewItem = NewsItem(
 @Composable
 fun NewsItemCardUnreadPreview() {
     MaterialTheme {
-        NewsItemCard(item = previewItem, feedTitle = "Nextcloud Blog", onClick = {}, onStarClick = {})
+        NewsItemCard(item = previewItem, feedTitle = "Nextcloud Blog", onClick = {})
     }
 }
 
@@ -608,7 +607,6 @@ fun NewsItemCardReadDimmedPreview() {
             item = previewItem.copy(unread = false),
             feedTitle = "Nextcloud Blog",
             onClick = {},
-            onStarClick = {},
             dimReadArticles = true
         )
     }
@@ -627,7 +625,6 @@ fun NewsItemCardStarredNoThumbnailPreview() {
             ),
             feedTitle = "A feed with an equally long name",
             onClick = {},
-            onStarClick = {},
             showThumbnails = false
         )
     }

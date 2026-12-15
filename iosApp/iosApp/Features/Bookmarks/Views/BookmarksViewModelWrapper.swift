@@ -18,7 +18,7 @@ class BookmarksViewModelWrapper: ObservableObject {
     // MARK: - Computed Properties
 
     var bookmarks: [Bookmark] { Array(uiState.bookmarks) }
-    /// Changes made offline and waiting to upload. Notes, News and Deck show them; here they were not even exposed.
+    /// Changes made offline and waiting to upload.
     var pendingSyncCount: Int { Int(uiState.pendingSyncCount) }
     /// The bookmark has not uploaded yet (its row says "Pending").
     func isPending(_ bookmark: Bookmark) -> Bool { uiState.pendingBookmarkIds.contains(KotlinInt(int: bookmark.id)) }
@@ -118,10 +118,9 @@ class BookmarksViewModelWrapper: ObservableObject {
         case .brokenLinks: return .brokenLinks
         case .untagged: return .untagged
         case .trash: return .trash
-        // ⚠️ This `default` is required (the enum comes from Kotlin via Obj-C) and it is also a trap: it
-        // swallows any missing filter and turns it into "All" **silently**. That is how UNTAGGED was lost:
-        // the filter was selected but the title said "Bookmarks" and the row was not marked. If you add a
-        // filter to the Kotlin enum, add it HERE too.
+        // This `default` is required (the enum comes from Kotlin via Obj-C) and it is also a trap: it turns
+        // any missing filter into "All" silently, with the wrong title and no row marked. A filter added to
+        // the Kotlin enum has to be added HERE too.
         default: return .all
         }
     }
@@ -224,9 +223,9 @@ class BookmarksViewModelWrapper: ObservableObject {
 
     func refresh() async {
         viewModel.refreshBookmarks()
-        // Wait for it to really finish, not half a second blindly. `refreshBookmarks()` raises
-        // `isRefreshing`, not `isLoading`: watching only `isLoading` there was nothing to wait for and the
-        // indicator went away on release.
+        // Wait for it to really finish. `refreshBookmarks()` raises `isRefreshing`, not `isLoading`, so
+        // watching only `isLoading` there would be nothing to wait for and the indicator would go away on
+        // release.
         await awaitLoadingFinished { [weak self] in
             guard let self else { return false }
             return self.uiState.isRefreshing || self.isLoading
@@ -473,10 +472,6 @@ class BookmarksViewModelWrapper: ObservableObject {
     }
 
     // MARK: - Bulk Operations
-
-    func toggleBulkMode() {
-        viewModel.toggleBulkMode()
-    }
 
     func toggleBookmarkSelection(_ bookmarkId: Int32) {
         viewModel.toggleBookmarkSelection(bookmarkId: bookmarkId)

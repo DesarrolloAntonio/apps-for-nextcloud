@@ -19,15 +19,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Event
 import androidx.compose.material.icons.outlined.Link
-import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -43,7 +40,6 @@ import androidx.compose.ui.text.Placeholder
 import androidx.compose.ui.text.PlaceholderVerticalAlign
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
@@ -177,7 +173,6 @@ fun CardItem(
                     ImagePreviewPlaceholder(
                         imageAttachments = imageAttachments,
                         card = card,
-                        boardId = boardId,
                         serverUrl = serverUrl,
                         authHeader = authHeader
                     )
@@ -201,7 +196,6 @@ fun CardItem(
 private fun ImagePreviewPlaceholder(
     imageAttachments: List<Attachment>,
     card: Card,
-    boardId: Int,
     serverUrl: String,
     authHeader: String
 ) {
@@ -227,10 +221,7 @@ private fun ImagePreviewPlaceholder(
             imageAttachments.forEach { attachment ->
                 val imageUrl = AttachmentUtils.buildAttachmentPreviewUrl(
                     serverUrl = serverUrl,
-                    boardId = boardId,
-                    stackId = card.stackId,
                     cardId = card.id,
-                    attachmentId = attachment.id,
                     attachment = attachment,
                     width = imagePreviewWidth,
                     height = 0 // Request width-based scaling to preserve aspect ratio (avoid server crop)

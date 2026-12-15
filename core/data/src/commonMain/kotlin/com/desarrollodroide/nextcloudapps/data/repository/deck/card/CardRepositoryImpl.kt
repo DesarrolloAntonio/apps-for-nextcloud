@@ -893,8 +893,6 @@ class CardRepositoryImpl(
     override suspend fun executePendingClone(op: PendingCloneOp): Result<Card> =
         runCatching { executeClone(op) }
 
-    override suspend fun getPendingCloneCardsCount(): Int = pendingCloneOpDao.count()
-
     override fun observePendingCloneCards(): Flow<List<Card>> =
         cardDao.observeCardsBySyncStatus(SyncStatus.PENDING_CLONE)
             .map { cards -> cards.map { it.toDomain() } }

@@ -20,16 +20,3 @@ data class Activity(
     val icon: String,
     val link: String
 )
-
-/**
- * Enum for Activity object types
- */
-enum class ActivityObjectType(val value: String) {
-    BOARD("deck_board"),
-    CARD("deck_card");
-
-    companion object {
-        fun fromValue(value: String): ActivityObjectType? =
-            entries.find { it.value == value }
-    }
-}

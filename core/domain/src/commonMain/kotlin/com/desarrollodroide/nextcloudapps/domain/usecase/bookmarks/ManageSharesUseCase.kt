@@ -10,7 +10,6 @@ class ManageSharesUseCase(
     
     companion object {
         const val SHARE_TYPE_USER = 0
-        const val SHARE_TYPE_GROUP = 1
     }
     
     suspend fun getFolderShares(

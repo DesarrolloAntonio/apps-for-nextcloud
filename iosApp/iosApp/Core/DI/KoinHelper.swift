@@ -40,16 +40,4 @@ final class KoinHelper {
     func getNotesViewModel() -> NotesViewModel {
         helper.getNotesViewModel()
     }
-
-    // MARK: - Auth (using Any to avoid export issues)
-
-    /// Get auth repository - returns as Any since type isn't exported
-    func getAuthRepository() -> Any {
-        helper.getAuthRepository()
-    }
-
-    /// Get session use case - returns as Any since type isn't exported
-    func getSessionUseCase() -> Any {
-        helper.getSessionUseCase()
-    }
 }

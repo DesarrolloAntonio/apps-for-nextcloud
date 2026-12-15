@@ -29,9 +29,6 @@ fun NavGraphBuilder.homeNavGraph(
                         NextcloudApp.BOOKMARKS -> navigator.goToBookmarks()
                         NextcloudApp.NEWS -> navigator.goToNews()
                         NextcloudApp.NOTES -> navigator.goToNotes()
-                        // Home only shows the apps with `isAvailable`: the rest of the enum are the
-                        // upcoming ones ("More apps · SOON") and cannot be opened yet.
-                        else -> Unit
                     }
                 },
                 onSettingsClick = {

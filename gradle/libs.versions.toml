@@ -17,6 +17,8 @@ androidx-test-orchestrator = "1.5.1"
 androidx-uiautomator = "2.3.0"
 coil = "3.3.0"
 compose-plugin = "1.10.3"
+# The extended icons are frozen at this version.
+compose-material-icons = "1.7.3"
 # JetBrains Compose Material 3 versions independently from the rest of the
 # Compose Multiplatform plugin. CMP 1.10.3 still bundles material3 1.9.0,
 # which doesn't include the M3 Expressive APIs (MaterialShapes/cookies,
@@ -37,10 +39,7 @@ play-review = "2.0.2"
 navigationCompose = "2.9.1"
 kotlinx_serialization_json = "1.9.0"
 coroutines = "1.10.2"
-buildConfig = "5.6.7"
 kermit = "2.0.8"
-uiTooling = "1.9.0"
-datastorePreferences = "1.1.7"
 kotlinx-datetime = "0.7.1"
 multiplatform-settings = "1.3.0"
 androidx-security-crypto = "1.1.0"
@@ -53,7 +52,6 @@ multiplatform-markdown-renderer = "0.31.0"
 room = "2.8.0"
 ksp = "2.2.20-2.0.4"
 sqlite = "2.6.0"
-skie = "0.10.1"
 haze = "1.7.2"
 
 [libraries]
@@ -62,9 +60,13 @@ androidx-work-runtime = { module = "androidx.work:work-runtime-ktx", version.ref
 androidx-lifecycle-process = { module = "androidx.lifecycle:lifecycle-process", version.ref = "androidx-lifecycleProcess" }
 play-review = { module = "com.google.android.play:review", version.ref = "play-review" }
 compose-material3-expressive = { module = "org.jetbrains.compose.material3:material3", version.ref = "compose-material3-expressive" }
-# El `Preview` NO deprecado, multiplataforma: da androidx.compose.ui.tooling.preview.Preview.
+compose-runtime = { module = "org.jetbrains.compose.runtime:runtime", version.ref = "compose-plugin" }
+compose-foundation = { module = "org.jetbrains.compose.foundation:foundation", version.ref = "compose-plugin" }
+compose-ui = { module = "org.jetbrains.compose.ui:ui", version.ref = "compose-plugin" }
+compose-ui-tooling = { module = "org.jetbrains.compose.ui:ui-tooling", version.ref = "compose-plugin" }
+compose-material-icons-extended = { module = "org.jetbrains.compose.material:material-icons-extended", version.ref = "compose-material-icons" }
 compose-ui-tooling-preview = { module = "org.jetbrains.compose.ui:ui-tooling-preview", version.ref = "compose-plugin" }
-androidx-lifecycle-viewmodel = { module = "org.jetbrains.androidx.lifecycle:lifecycle-viewmodel-compose", version.ref = "lifecycle" }
+androidx-lifecycle-viewmodel = { module = "org.jetbrains.androidx.lifecycle:lifecycle-viewmodel", version.ref = "lifecycle" }
 androidx-lifecycle-runtimeCompose = { module = "org.jetbrains.androidx.lifecycle:lifecycle-runtime-compose", version.ref = "lifecycle" }
 coil-network-ktor = { module = "io.coil-kt.coil3:coil-network-ktor3", version.ref = "coil" }
 coil_compose = { module = "io.coil-kt.coil3:coil-compose", version.ref = "coil" }
@@ -83,11 +85,11 @@ androidx-camera-lifecycle = { module = "androidx.camera:camera-lifecycle", versi
 androidx-camera-view = { module = "androidx.camera:camera-view", version.ref = "androidx-camera" }
 zxing-core = { module = "com.google.zxing:core", version.ref = "zxing-core" }
 androidx-material = { group = "com.google.android.material", name = "material", version.ref = "androidx-material" }
-androidx-datastore-preferences = { module = "androidx.datastore:datastore-preferences", version.ref = "datastorePreferences" }
 androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "androidx-activityCompose" }
 navigation-compose = { module = "org.jetbrains.androidx.navigation:navigation-compose", version.ref = "navigationCompose" }
 koin-android = { module = "io.insert-koin:koin-android", version.ref = "koin" }
 koin-core = { module = "io.insert-koin:koin-core", version.ref = "koin" }
+koin-core-viewmodel = { module = "io.insert-koin:koin-core-viewmodel", version.ref = "koin" }
 koin-compose = { module = "io.insert-koin:koin-compose", version.ref = "koinComposeMultiplatform" }
 koin-composeVM = { module = "io.insert-koin:koin-compose-viewmodel", version.ref = "koinComposeMultiplatform" }
 ktor-client-core = { module = "io.ktor:ktor-client-core", version.ref = "ktor" }
@@ -102,7 +104,6 @@ ktor-serialization-kotlinx-json = { group = "io.ktor", name = "ktor-serializatio
 kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "coroutines" }
 kotlinx-coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version.ref = "coroutines" }
 kotlinx_serialization_json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "kotlinx_serialization_json" }
-androidx-ui-tooling = { group = "androidx.compose.ui", name = "ui-tooling", version.ref = "uiTooling" }
 androidx-activity-ktx = { module = "androidx.activity:activity-ktx", version.ref = "androidx-activityCompose" }
 kotlinx-datetime = { module = "org.jetbrains.kotlinx:kotlinx-datetime", version.ref = "kotlinx-datetime" }
 multiplatform-settings = { module = "com.russhwolf:multiplatform-settings", version.ref = "multiplatform-settings" }
@@ -137,12 +138,9 @@ jetbrainsCompose = { id = "org.jetbrains.compose", version.ref = "compose-plugin
 compose-compiler = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
 kotlinMultiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin" }
 kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
-kotlin-parcelize = { id = "org.jetbrains.kotlin.plugin.parcelize", version.ref = "kotlin" }
-buildConfig = { id = "com.github.gmazzo.buildconfig", version.ref = "buildConfig" }
 
 # Plugins defined by this project
 nextcloudapps-composeMultiplatform = { id = "com.desarrollodroide.nextcloudapps.composeMultiplatform", version = "unspecified" }
 nextcloudapps-kotlinMultiplatform = { id = "com.desarrollodroide.nextcloudapps.kotlinMultiplatform", version = "unspecified" }
 androidx-room = { id = "androidx.room", version.ref = "room" }
 ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
-skie = { id = "co.touchlab.skie", version.ref = "skie" }

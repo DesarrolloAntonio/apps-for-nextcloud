@@ -3,19 +3,12 @@ import ComposeApp
 
 /// The "Details" tab of a card.
 ///
-/// Before the redesign this was six grey boxes of the same size and visual weight (labels, people,
-/// due date, start date, color, done), each about 110 pt tall **even when empty**, plus a grid of
-/// eleven color circles always expanded. The first screen was taken up by five things that were not
-/// set, the description sat below the fold, and the title, the one thing you usually want to change,
-/// **could not be edited**.
+/// 1. The title is a field, at the very top.
+/// 2. The attributes are a list of rows with the value on the right, each one edited where it belongs
+///    (menu, sheet, popover). What has no value is offered as an "Add …" pill.
+/// 3. The description takes the rest of the space.
 ///
-/// Now:
-/// 1. **The title is a field**, at the very top.
-/// 2. The attributes are **a list of rows** (46 pt) with the value on the right: what is set and
-///    what is not is visible at a glance, and each one is edited where it belongs (menu, sheet,
-///    popover).
-/// 3. The description moves up and takes the space.
-/// 4. Archive moved to the bar's ⋯ menu: it is a rare action and used to be a giant button.
+/// Archiving is in the bar's ⋯ menu.
 struct DetailsTab: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.appAccent) private var accent
@@ -62,8 +55,8 @@ struct DetailsTab: View {
             .padding(.horizontal, 16)
             .padding(.top, 16)
             .padding(.bottom, 32)
-            // On iPad and Mac the column stretched edge to edge: a 900 pt line is not readable. The
-            // content width is limited and centred.
+            // On iPad and Mac the content width is limited and centred: a line from edge to edge is not
+            // readable.
             .frame(maxWidth: 720)
             .frame(maxWidth: .infinity)
         }
@@ -78,11 +71,9 @@ struct DetailsTab: View {
         }
     }
 
-    // MARK: - Cabecera
+    // MARK: - Header
 
-    /// The design's header (`06 — Deck · Card`): a card tinted with the card's color, with the
-    /// column in small caps above the title. It replaces the 44 pt color strip, which was the only
-    /// thing telling what color the card was.
+    /// A card tinted with the card's color, with the column in small caps above the title.
     private var header: some View {
         let mist = MistScheme.current(colorScheme)
         let tint = card.color.flatMap { $0.isEmpty ? nil : Color(hex: $0) }
@@ -104,8 +95,7 @@ struct DetailsTab: View {
                 onCommit: onTitleChange
             )
 
-            // The labels go in the header as in the design: they say what the card "is about", and in
-            // a list row they were reduced to two chips and a "+3".
+            // The labels go in the header, which has room for all of them, unlike a row of the list.
             if !selectedLabels.isEmpty {
                 CardFlowLayout(spacing: 6) {
                     ForEach(selectedLabels, id: \.id) { label in
@@ -131,8 +121,7 @@ struct DetailsTab: View {
         }
     }
 
-    /// The design's "Mark as done": a large pill at the top, not a switch buried in the attribute
-    /// list. It is the most common action on a card.
+    /// "Mark as done": a large pill at the top, because it is the most common action on a card.
     private var markAsDoneButton: some View {
         let mist = MistScheme.current(colorScheme)
         return Button(action: onMarkAsDone) {
@@ -170,7 +159,7 @@ struct DetailsTab: View {
         .clipShape(RoundedRectangle(cornerRadius: 12))
     }
 
-    // MARK: - Atributos
+    // MARK: - Attributes
 
     private enum Attribute: Hashable { case assignees, due, start, color }
 
@@ -178,7 +167,7 @@ struct DetailsTab: View {
     private var hasStart: Bool { !(card.startdate ?? "").isEmpty }
     private var hasColor: Bool { !(card.color ?? "").isEmpty }
 
-    /// The attributes that HAVE a value, in the design's order.
+    /// The attributes that HAVE a value, in display order.
     private var setAttributes: [Attribute] {
         var list: [Attribute] = []
         if !assignedUsers.isEmpty { list.append(.assignees) }
@@ -190,8 +179,8 @@ struct DetailsTab: View {
 
     /// What is set, as rows; what is empty, as "Add …" pills underneath.
     ///
-    /// Same rule as Android (`DetailsTabContent.kt`, "ADD TO CARD") and the iOS design: a freshly
-    /// created card had four rows in a row saying "None" (four icons, four titles and no data).
+    /// Same rule as Android (`DetailsTabContent.kt`, "ADD TO CARD"): a freshly created card would
+    /// otherwise be a list of rows saying "None".
     /// Labels get no row: they show in the header, and only their pill remains here.
     private var propertiesGroup: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -340,8 +329,7 @@ struct DetailsTab: View {
 
     // MARK: - Metadata
 
-    /// Created and modified, in small print at the end. The "Order: 999" that used to show here was
-    /// an internal server value: it tells nobody anything and took a whole line.
+    /// Created and modified, in small print at the end.
     private var metadataFooter: some View {
         Text("Created \(formatTimestamp(card.createdAt)) · Modified \(formatTimestamp(card.lastModified))")
             .font(.caption2)

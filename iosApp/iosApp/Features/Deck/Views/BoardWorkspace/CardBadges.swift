@@ -38,13 +38,9 @@ struct UserAvatarView: View {
         )
     }
 
-    /// This used to use `string.hashValue` with its own 8-colour palette, which had two
-    /// problems: it did not match Android's **and**, worse, in Swift `hashValue` carries a
-    /// **random per-process seed**, so a person's colour changed on every launch
-    /// of the app. A colour that changes does not identify anyone.
-    ///
-    /// It is now computed by `UserColorsKt.userColorHex` (`core/model`), the same function
-    /// Android uses: same palette, same hash, same colour for the same person on both platforms.
+    /// Computed by `UserColorsKt.userColorHex` (`core/model`), the same function Android uses, so a person has
+    /// the same colour on both platforms. `string.hashValue` would not work: in Swift it carries a random
+    /// per-process seed and the colour would change on every launch.
     private func stringToColor(_ string: String) -> String {
         UserColorsKt.userColorHex(uid: string)
     }

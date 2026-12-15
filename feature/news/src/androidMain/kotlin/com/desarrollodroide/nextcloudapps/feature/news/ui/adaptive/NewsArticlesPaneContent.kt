@@ -73,7 +73,6 @@ fun NewsArticlesPaneContent(
     isLoading: Boolean,
     isRefreshing: Boolean,
     settings: NewsSettings,
-    isExpanded: Boolean,
     searchQuery: String = "",
     onItemClick: (NewsItem) -> Unit,
     onToggleItemRead: (Long, Boolean) -> Unit,
@@ -167,10 +166,6 @@ fun NewsArticlesPaneContent(
         modifier = Modifier.fillMaxSize(),
         color = MaterialTheme.colorScheme.background
     ) {
-        // Brand wash now lives inside the Scaffold body (and inside the Haze
-        // source) so the blurred bars actually pick it up. Legacy
-        // `GradientBackground()` removed to avoid double-tinting.
-
         Scaffold(
             modifier = Modifier.fillMaxSize(),
             containerColor = Color.Transparent,

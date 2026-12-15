@@ -343,10 +343,9 @@ final class DeckBoardUITest: BaseUITest {
         )
         takeScreenshot("crud_06_clone_archived")
 
-        // Expand the archived boards. Since the Mist redesign the header reads "Archived (N)" and
-        // has a Show/Hide button; there's no "Archived" text to tap any more.
-        // The header is the last thing in the list and starts out under the floating search bar,
-        // which takes the tap: scroll to the end first, and again after expanding.
+        // Expand the archived boards. Their header is the last thing in the list and starts out under
+        // the floating search bar, which takes the tap: scroll to the end first, and again after
+        // expanding.
         let archivedToggle = app.buttons["deck_archived_toggle"]
         XCTAssert(
             archivedToggle.waitForExistence(timeout: timeout),

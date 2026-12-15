@@ -14,8 +14,8 @@ struct NotesListView: View {
     /// Title when there is no filter. On iPhone the list **is** the section, so "Notes"; on iPad the
     /// sidebar is already called "Notes" and repeating it in the next pane looks odd.
     var rootTitle: String = "Notes"
-    /// The iPad already shows the conflicts ⚠️ in the sidebar, and this list lives in the next pane:
-    /// without this, two identical warnings appeared at once.
+    /// The iPad already shows the conflicts ⚠️ in the sidebar, next to this list: without this, two
+    /// identical warnings would show at once.
     var showConflictsButton: Bool = true
     /// Large title? Yes on iPhone; no in the iPad detail pane, same as Bookmarks.
     var usesLargeTitle: Bool = true
@@ -35,8 +35,6 @@ struct NotesListView: View {
                     .padding(.top, 12)
             }
         }
-        // The same tinted gradient as News: `AppBackgroundGradient()` in dark mode is almost black and
-        // the rows got lost in it.
         .background { MistBackground(spansSplitView: true) }
         .navigationTitle(navigationTitle)
         .navigationBarTitleDisplayMode(usesLargeTitle ? .large : .inline)
@@ -49,12 +47,10 @@ struct NotesListView: View {
             NoteEditorView(viewModel: viewModel)
         }
         .onChange(of: viewModel.selectedNote?.id) { oldId, newId in
-            // iPad: picking a category, "Favorites" or "All notes" in the sidebar while a note is open. The
-            // ViewModel drops `selectedNote` but keeps `isEditing`, so the editor stayed on top with the
-            // note's text and the title "New note". Changing filter means going back to the list: the editor
-            // is popped and the `onChange(of: pushEditor)` below saves and cleans up. It also applies to the
-            // viewer (not editing), which used to go blank. For a new note `selectedNote` was already `nil`,
-            // so it doesn't enter.
+            // iPad: picking a category, "Favorites" or "All notes" in the sidebar while a note is open drops
+            // `selectedNote` but keeps `isEditing`. Changing filter means going back to the list, so the editor is
+            // popped, also when only viewing, and the `onChange(of: pushEditor)` below saves and cleans up. For a
+            // new note `selectedNote` is already `nil`, so it doesn't enter.
             if oldId != nil && newId == nil && pushEditor
                 && (!viewModel.isEditing || viewModel.editingNoteId != nil) {
                 pushEditor = false
@@ -71,15 +67,13 @@ struct NotesListView: View {
             }
         }
         .onChange(of: pushEditor) { _, isPushed in
-            // N11/T0.1: when the editor is popped, clear the selection (and any
-            // in-progress edit) so re-tapping the SAME note changes selectedNote.id
-            // again and re-triggers the push. Without this, re-opening the same note
-            // did nothing because the id never changed. Resetting isEditing first
-            // avoids a re-push loop (selectNote(nil) would otherwise re-fire while
-            // isEditing was still true).
+            // When the editor is popped, clear the selection (and any in-progress edit) so that
+            // re-tapping the SAME note changes selectedNote.id again and re-triggers the push.
+            // The edit is closed first to avoid a re-push loop: selectNote(nil) would re-fire
+            // while isEditing is still true.
             if !isPushed {
-                // Going back SAVES. It used to call `cancelEditing()`, and the edge-drag gesture (the normal way
-                // back on iPhone) threw away everything typed, without asking or warning.
+                // Going back SAVES: the edge-drag gesture is the normal way back on iPhone, and it must not throw
+                // away what was typed.
                 if viewModel.isEditing { viewModel.closeEditorSaving() }
                 viewModel.selectNote(nil)
             }
@@ -92,8 +86,8 @@ struct NotesListView: View {
 
     private var navigationTitle: String {
         if viewModel.showFavoritesOnly { return "Favorites" }
-        // "" is the sentinel for "no category": without this case the title was empty when coming
-        // from the "Uncategorized" sidebar row. Android already told them apart.
+        // "" is the sentinel for "no category": without this case the title would be empty when coming
+        // from the "Uncategorized" sidebar row.
         if let cat = viewModel.selectedCategory { return cat.isEmpty ? "Uncategorized" : cat }
         return rootTitle
     }
@@ -131,8 +125,8 @@ struct NotesListView: View {
                     }
                 }
 
-                // Uncategorized notes need their own filter here too: the sidebar already had its row, but the
-                // Compact style is the phone's default and they were only reachable through "All".
+                // Uncategorized notes need their own filter here too: the Compact style is the phone's default and
+                // without it they are only reachable through "All".
                 if viewModel.uncategorizedCount > 0 {
                     // "" is the sentinel for "no category"; nil means "all".
                     categoryChip(label: "Uncategorized", isSelected: viewModel.selectedCategory == "") {
@@ -283,8 +277,7 @@ struct NoteConflictSheetView: View {
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                 }
-                // If resolving failed, the message went to the list's snackbar, which sits BELOW this sheet: the
-                // user saw nothing.
+                // The error is drawn here because the list's snackbar sits BELOW this sheet and would not be seen.
                 if let error = viewModel.resolveConflictError {
                     Section {
                         Label(error, systemImage: "exclamationmark.triangle.fill")
@@ -294,14 +287,12 @@ struct NoteConflictSheetView: View {
                 }
                 ForEach(viewModel.conflicts, id: \.id) { conflict in
                     Section(conflict.title.isEmpty ? "Untitled note" : conflict.title) {
-                        // BOTH versions. With only the title, choosing which one to keep was a blind choice in the only
-                        // action of the app that can destroy text.
+                        // BOTH versions: choosing from the title alone would be blind, and this can destroy text.
                         ConflictVersion(label: "Yours", body: conflict.localContent)
                         ConflictVersion(label: "Server", body: conflict.remoteContent)
 
-                        // Resolving a conflict is a network call and can take a while. With no signal, the user taps
-                        // "Keep mine" and can't tell whether anything happened: they stare at the screen for 20-30 s
-                        // until a message shows up.
+                        // Resolving a conflict is a network call and can take 20-30 s: without an indicator the user
+                        // can't tell whether the tap did anything.
                         if resolving == conflict.id {
                             HStack(spacing: 8) {
                                 ProgressView()

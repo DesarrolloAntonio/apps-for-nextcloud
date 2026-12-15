@@ -5,15 +5,12 @@ import ComposeApp
 /// Sidebar: Quick Access filters (All, Favorites) + Categories
 /// Detail: the notes list, with the editor **pushed** on top when one is picked.
 ///
-/// **Why there are TWO columns and not three.** Notes was the only section with three
-/// (sidebar + list + detail), and that caused two problems: on a **portrait** iPad three columns
-/// do not fit in 820 pt, so iPadOS hid the sidebar on its own (it had to be pulled out with the
-/// button) and it could only come back **overlaid** on the list. `columnVisibility
-/// = .all` does not fix it: it is a request that the system rewrites when there is no room.
+/// Two columns and not three: three do not fit in the 820 pt of a portrait iPad, so iPadOS hides the
+/// sidebar on its own and only brings it back overlaid on the list (`columnVisibility = .all` is a
+/// request that the system rewrites when there is no room).
 ///
-/// With two columns the problem goes away at the root and Notes behaves like Deck, News and Bookmarks,
-/// which were always two. The editor is pushed over the list just like on iPhone; in fact
-/// `NotesListView` is reused, which already has that navigation worked out, including save-on-back.
+/// The editor is pushed over the list like on iPhone, by reusing `NotesListView`, which already has
+/// that navigation worked out, including save-on-back.
 struct NotesSplitView: View {
     @Environment(\.appAccent) private var accent
     var onDismiss: (() -> Void)?
@@ -23,12 +20,12 @@ struct NotesSplitView: View {
     @State private var columnVisibility: NavigationSplitViewVisibility = .all
     @State private var showConflicts: Bool = false
 
-    /// See the note in `NotesSidebarListView`: the sidebar had the same gap.
+    /// Same as in `NotesSidebarListView`: nothing cached to show yet.
     private var isInitialLoad: Bool { viewModel.isLoading && viewModel.allNotes.isEmpty }
 
     var body: some View {
-        // The shared view models only report writes through `snackbarMessage` and no
-        // view read it. See `AppSnackbar`.
+        // The shared ViewModel only reports how writes went through `snackbarMessage`. See
+        // `AppSnackbar`.
         snackbarContent
             .appSnackbar(message: viewModel.snackbarMessage) { viewModel.clearSnackbar() }
     }
@@ -38,8 +35,7 @@ struct NotesSplitView: View {
         NavigationSplitView(columnVisibility: $columnVisibility) {
             sidebarContent
         } detail: {
-            // `NotesListView` is the same list as on iPhone: it already has the editor push,
-            // save-on-back and reopening the same note sorted out. No chips, because the
+            // The same list as on iPhone, with its editor push and save-on-back. No chips, because the
             // categories are already in the sidebar.
             NavigationStack {
                 NotesListView(
@@ -53,7 +49,7 @@ struct NotesSplitView: View {
             }
         }
         .navigationSplitViewStyle(.balanced)
-        // A single background for all panes: with one per pane there was a cut at the divider.
+        // A single background for all panes: with one per pane there is a cut at the divider.
         .mistSharedCanvas(tint: nil)
         .errorAlert(error: $viewModel.error)
         .sheet(isPresented: $showConflicts) {
@@ -64,8 +60,7 @@ struct NotesSplitView: View {
     // MARK: - Sidebar
 
     /// Same structure as the Bookmarks sidebar (hero, "Quick access", glass groups) instead of
-    /// a `List(.sidebar)`: the native list added double the margin and drew the header and the
-    /// rows its own way, and Notes was the only sidebar that did not look like the other three.
+    /// a `List(.sidebar)`, which adds double the margin and draws the header and the rows its own way.
     private var sidebarContent: some View {
         ScrollView {
             VStack(spacing: 0) {
@@ -108,9 +103,8 @@ struct NotesSplitView: View {
                     .padding(.bottom, 14)
                 }
 
-                // The guard ALSO looks at loose notes: with no categories but with uncategorised notes the
-                // whole section used to disappear and those notes could only be reached through
-                // "All notes" (the same bug Android fixed earlier).
+                // The guard ALSO looks at uncategorised notes: with no categories the whole section would
+                // disappear and those notes could only be reached through "All notes".
                 if !viewModel.categories.isEmpty || viewModel.uncategorizedCount > 0 {
                     MistGroupLabel("Categories")
                     MistGroup {
@@ -141,18 +135,12 @@ struct NotesSplitView: View {
         }
         .scrollIndicators(.hidden)
         // No background of its own (like Deck). The system sidebar is glass and what is behind it
-        // shows through; an opaque background here covered it.
+        // shows through; an opaque background here would cover it.
         .navigationTitle("Notes")
-        // In the bar, like "Boards", "Bookmarks" and "News": the large title was only on Notes.
         .navigationBarTitleDisplayMode(.inline)
-        // NO `.searchable` here. On iPad both columns are visible at once and `NotesListView`
-        // (the iPhone one, reused as the right pane) already has its own bound to
-        // `$viewModel.searchQuery`. With both on the same state there were two mirrored
-        // bars: you typed in one and the other filled itself in.
-        //
-        // The one in the right pane stays because that is where the notes are: you type and the results
-        // appear in that same column. This sidebar lists categories, and a "Search" above
-        // categories suggests it searches categories.
+        // NO `.searchable` here: both columns are visible at once on iPad and `NotesListView` already has
+        // its own, bound to `$viewModel.searchQuery`. Two of them on the same state would mirror each
+        // other. The one next to the notes stays, because the results appear in that column.
         .toolbar { sidebarToolbarContent }
         .refreshable {
             await viewModel.refresh()

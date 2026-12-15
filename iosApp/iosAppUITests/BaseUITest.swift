@@ -108,8 +108,8 @@ class BaseUITest: XCTestCase {
         passwordField.tap()
         passwordField.clearAndTypeText(E2ETestConfig.appPassword)
 
-        // Remember user and server. It is looked up by identifier, not by visible text: the text changed
-        // ("Remember me" suggested the password is saved, and it is not).
+        // Remember user and server. It is looked up by identifier, not by visible text, so rewording the label
+        // does not break the login.
         let rememberToggle = app.switches["rememberSessionToggle"]
         if rememberToggle.waitForExistence(timeout: 3) {
             if rememberToggle.value as? String == "0" {
@@ -219,8 +219,8 @@ class BaseUITest: XCTestCase {
     /// Swipes the board until `element` is on screen. Its `frame` says which way: if it is to the right,
     /// swipe left, and the other way around; if it is below, swipe up.
     ///
-    /// Tests used to assume their column was visible, and one extra column in front (a `QA_E2E_*` left by a
-    /// failed Android run) was enough to make them fail on the iPhone.
+    /// A test cannot assume that its column is visible: on the iPhone, one extra column in front is enough to push
+    /// it off screen.
     @discardableResult
     func scrollBoardUntilOnScreen(_ element: XCUIElement, maxSwipes: Int = 8) -> Bool {
         for _ in 0..<maxSwipes {
@@ -280,11 +280,12 @@ class BaseUITest: XCTestCase {
 
     /// Relaunches the app in simulated offline mode.
     ///
-    /// The app registers `OfflineSimulationProtocol` (a URLProtocol subclass)
-    /// when it sees `--simulate-offline` in launch arguments. All network
-    /// requests will fail with `NSURLErrorNotConnectedToInternet` instantly.
+    /// The app registers `OfflineBlockingProtocol` (a URLProtocol subclass)
+    /// when it sees `--simulate-offline` in launch arguments. Network requests,
+    /// except the ones that validate the session, fail with
+    /// `NSURLErrorNotConnectedToInternet` instantly.
     ///
-    /// The session is persisted in UserDefaults, so the user stays logged in
+    /// The session is persisted in the Keychain, so the user stays logged in
     /// across relaunch.
     func goOffline() {
         app.terminate()
@@ -295,7 +296,7 @@ class BaseUITest: XCTestCase {
 
     /// Relaunches the app in normal (online) mode.
     ///
-    /// Removes the offline flag so the `OfflineSimulationProtocol` stops
+    /// Removes the offline flag so the `OfflineBlockingProtocol` stops
     /// intercepting requests (or doesn't register at all).
     func goOnline() {
         app.terminate()
@@ -328,8 +329,7 @@ extension XCUIElement {
             return
         }
         // Cursor at the end, then delete character by character. A triple tap does not work: on iOS 27 it selects
-        // only the "word", and in "UITEST_STK_845229" it took the end and left "UITEST_STK_" in front of the new
-        // name.
+        // only the last "word", and the rest of the old name would stay in front of the new one.
         coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.5)).tap()
         typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: currentValue.count))
         typeText(text)

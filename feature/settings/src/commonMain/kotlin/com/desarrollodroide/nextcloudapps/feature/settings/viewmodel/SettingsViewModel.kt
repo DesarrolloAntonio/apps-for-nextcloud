@@ -31,22 +31,7 @@ class SettingsViewModel(
         observePendingOfflineChanges()
     }
 
-    /**
-     * Logout deletes the local databases, and with them the queue of changes made offline that have
-     * not reached the server yet. They are counted here so the dialog can warn instead of silently
-     * destroying them.
-     *
-     * The sum over the four modules is done by [ObservePendingOfflineChangesUseCase]; with no
-     * session there is nothing pending to lose.
-     */
-    /**
-     * Publishes server and username so the screen can show them.
-     *
-     * The session was already queried below to count pending changes, but it never reached the
-     * state. This runs in its own coroutine and not inside [observePendingOfflineChanges] because
-     * that one **hangs forever** in the `collect` of the `combine`; if the account data lived
-     * there, a change in that logic would take it down with it.
-     */
+    /** Publishes server and username so the screen can show them. */
     private fun loadAccount() {
         viewModelScope.launch {
             val account = sessionUseCase.getCurrentSession() ?: return@launch
@@ -60,10 +45,13 @@ class SettingsViewModel(
         }
     }
 
+    /**
+     * Logout deletes the local databases, and with them the changes made offline that have not been uploaded. They
+     * are counted so the dialog can warn.
+     */
     private fun observePendingOfflineChanges() {
         viewModelScope.launch {
             val account = sessionUseCase.getCurrentSession() ?: return@launch
-            // All four modules: News must be included.
             observePendingOfflineChangesUseCase(account)
                 .collect { total -> _state.update { it.copy(pendingOfflineChanges = total) } }
         }
@@ -82,21 +70,12 @@ class SettingsViewModel(
                 _state.update {
                     it.copy(
                         themeMode = appearance.themeMode,
-                        isDarkMode = appearance.themeMode == ThemeMode.DARK,
                         useDynamicColors = appearance.useDynamicColors,
                         seedColor = appearance.seedColor,
                         useBlurEffects = appearance.useBlurEffects
                     )
                 }
             }
-        }
-    }
-
-    fun toggleTheme() {
-        viewModelScope.launch {
-            val newTheme = if (state.value.isDarkMode) ThemeMode.LIGHT else ThemeMode.DARK
-            settingsRepository.setThemeMode(newTheme)
-            logger.d { "Theme changed to: $newTheme" }
         }
     }
 

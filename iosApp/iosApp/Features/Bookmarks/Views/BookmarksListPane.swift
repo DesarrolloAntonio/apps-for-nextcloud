@@ -1,18 +1,18 @@
 import SwiftUI
 import ComposeApp
 
-/// Shared bookmarks grid/list used by `BookmarksSplitView` (sidebar collapses on
-/// iPhone). Columns adapt to the available width (~2 on iPhone, ~3 on iPad).
+/// Shared bookmarks grid/list, for the iPhone list and the iPad detail pane. Columns adapt to the
+/// available width (~2 on iPhone, ~3 on iPad).
 struct BookmarksListPane: View {
     @ObservedObject var viewModel: BookmarksViewModelWrapper
     @Binding var editingBookmark: Bookmark?
     @Binding var detailBookmark: Bookmark?
-    /// Folder cards to show above the bookmarks. Used by the "Shared with You" and Trash
-    /// views, whose folders live in `currentFolderChildren` (not `bookmarks`). Tapping one
-    /// opens it. Empty for every other view.
+    /// Folder cards to show above the bookmarks: the folders of "Shared with You" and Trash, and the
+    /// subfolders when browsing inside a folder. They live in `currentFolderChildren` (not
+    /// `bookmarks`). Tapping one opens it.
     var folders: [Folder] = []
-    /// Set when the user asks to permanently delete a trashed bookmark — drives the confirm
-    /// alert (an irreversible action used to fire with no prompt).
+    /// Set when the user asks to permanently delete a trashed bookmark: drives the confirm alert,
+    /// because the action is irreversible.
     @State private var bookmarkToPurge: Bookmark?
     /// Bookmark being moved: opens the destination folder picker.
     /// Parity with Android, whose menu has "Move to folder".
@@ -23,8 +23,8 @@ struct BookmarksListPane: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 0) {
-                // Subfolders in ONE group with their label, and the links below with theirs. They used to be loose
-                // cards, each with its own material, and it was not clear where the folders ended.
+                // Subfolders in ONE group with their label, and the links below with theirs, so it is clear where the
+                // folders end.
                 if !folders.isEmpty {
                     MistGroupLabel("Folders")
                     MistGroup {
@@ -49,12 +49,9 @@ struct BookmarksListPane: View {
                 bookmarksSection
             }
             .padding(.top, 12)
-            // The space for the floating button goes INSIDE the scroll, not outside.
-            //
-            // It used to be `.padding(.bottom, 80)` on the `ScrollView` itself: that does not reserve space at the end
-            // of the content, it **shrinks the scroll** by 80 pt and leaves a dead band below. The last element was cut
-            // at half height against that edge and there was no way to see it fully. With flat rows it was barely
-            // noticeable; with cards one shows up cut in half.
+            // The space for the floating button goes INSIDE the scroll: a bottom padding on the `ScrollView` itself
+            // does not reserve space at the end of the content, it shrinks the scroll and cuts the last element
+            // against that edge.
             .padding(.bottom, 92)
         }
         .refreshable {
@@ -110,8 +107,8 @@ struct BookmarksListPane: View {
             }
             .padding(.horizontal, MistScheme.pad)
         } else {
-            // ONE glass group with all the rows inside, separated by hairlines, not one card per bookmark. It is what
-            // the design asks for and it also stops breaking the list into pieces when there are many.
+            // ONE glass group with all the rows inside, separated by hairlines, not one card per bookmark: a long list
+            // does not break into pieces.
             MistGroup {
                 LazyVStack(spacing: 0) {
                     ForEach(Array(viewModel.bookmarks.enumerated()), id: \.element.id) { index, bookmark in
@@ -155,11 +152,10 @@ struct BookmarksListPane: View {
 
 // MARK: - Folder card (content pane)
 
-/// A tappable folder card shown in the content pane above the bookmarks — used by the
-/// "Shared with You" and Trash views. Styled like a bookmark row (white rounded card),
-/// not the sidebar folder row (which is List-styled and carries rename/delete menus).
-/// In `trashMode` a long-press offers Restore / Delete permanently (parity with the
-/// trashed-bookmark rows and the Android folder kebab).
+/// A tappable folder row shown in the content pane above the bookmarks, inside a glass group.
+/// It is not the sidebar folder row, which carries rename/delete menus. In `trashMode` the ⋯ and
+/// a long press offer Restore / Delete permanently, like the trashed-bookmark rows and the
+/// Android folder kebab.
 struct BookmarksFolderCard: View {
     @Environment(\.appAccent) private var accent
     let folder: Folder
@@ -177,7 +173,7 @@ struct BookmarksFolderCard: View {
         let s = MistScheme.current(colorScheme)
         return Button(action: onTap) {
             HStack(spacing: 13) {
-                // The design's folder: filled glyph in the accent color, no box behind it.
+                // Filled glyph in the accent color, no box behind it.
                 Image(systemName: "folder.fill")
                     .font(.system(size: 24))
                     .foregroundStyle(accent)

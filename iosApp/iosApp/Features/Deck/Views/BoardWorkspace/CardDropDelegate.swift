@@ -55,8 +55,7 @@ struct CardDropDelegate: DropDelegate {
                     // `dropIndex` is computed over a list that STILL contains the dragged card, but the repository
                     // re-indexes with it already removed (`CardRepositoryImpl.reorderCard` does
                     // `.filter { it.id != cardId }`). When dragging down inside the same stack, everything between
-                    // the origin and the destination moves up one position, so the requested index was always off by
-                    // one: you dropped at position 3 and the card ended up at 4.
+                    // the origin and the destination moves up one position, so the index has to be one less.
                     var targetIndex = dropIndex
                     if droppedCard.stackId == stack.id,
                        let currentIndex = cards.firstIndex(where: { $0.id == droppedCard.cardId }) {
@@ -90,18 +89,15 @@ struct CardDropDelegate: DropDelegate {
         }
     }
 
-    /// Known gaps, still open:
+    /// Known limitations:
     ///
-    /// (a) `cards` comes from `uiState` **already filtered** (archived cards are hidden by default) and
-    ///     the resulting index travels as an ABSOLUTE position to `reorderCard`, which re-indexes over
-    ///     ALL the cards of the stack reading the unfiltered DAO. With archived cards in between, the
-    ///     card lands in the wrong place. Fixing it needs the unfiltered list here (or moving the
-    ///     calculation to Kotlin, which has it); it is not a tweak to this function.
-    ///
-    /// (c) `headerAndPaddingOffset` is hard-wired to 52 pt to reconcile the two coordinate spaces. With
-    ///     large Dynamic Type the header grows and the offset drifts by ~20 pt, enough to get the
-    ///     position wrong at the edges. The right fix is to measure the header with a GeometryReader in
-    ///     the same named space as `cardFrames`.
+    /// - `cards` is already filtered (archived cards are hidden by default), but the resulting index travels
+    ///   as an ABSOLUTE position to `reorderCard`, which re-indexes over ALL the cards of the stack. With
+    ///   archived cards in between, the card lands in the wrong place. Fixing it needs the unfiltered list
+    ///   here, or moving the calculation to Kotlin, which has it.
+    /// - `headerAndPaddingOffset` is hard-wired to 52 pt to reconcile the two coordinate spaces. With large
+    ///   Dynamic Type the header grows by ~20 pt, enough to get the position wrong at the edges. The fix is to
+    ///   measure the header with a GeometryReader in the same named space as `cardFrames`.
     private func calculateDropIndex(at location: CGPoint, cards: [Card]) -> Int {
         let adjustedY = location.y - headerAndPaddingOffset
 

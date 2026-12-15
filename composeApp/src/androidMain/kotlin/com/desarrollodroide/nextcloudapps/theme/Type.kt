@@ -11,19 +11,10 @@ import androidx.compose.ui.unit.sp
  * Type scale from the Claude Design canvas ("Nextcloud apps Android", `m3.jsx`).
  *
  * The family is [FontFamily.Default], which on Android **is Roboto** — the same family the canvas
- * uses (there in its Roboto Flex variant). The app used Quicksand before, and that was the whole
- * difference: the sizes, line heights and spacings here already matched the design one to one.
+ * uses (there in its Roboto Flex variant). It is variable since Android 12, so every weight is real.
  *
- * Quicksand was also registered with **a single weight**, so every `FontWeight.Bold` in the app
- * was faked by the renderer (synthetic bold, dirtier and not reaching the requested weight).
- * Roboto is variable since Android 12 and minSdk is 31, so the weights are real.
- *
- * What is NOT touched —and still departs from the design— are three inherited weights:
- * `titleLarge` in Bold (the design wants w400), `titleMedium` in Bold 18sp (w500 16sp) and
- * `labelSmall` at 10sp (11sp). Changing them would lighten half the app at once; do it when each
- * screen is redesigned, not now.
- *
- * The Quicksand and Lugrasimo .ttf files were deleted: nobody used them any more.
+ * Three styles depart from the design: `titleLarge` in Bold (the design wants w400), `titleMedium` in Bold
+ * 18sp (w500 16sp) and `labelSmall` at 10sp (11sp).
  */
 @Composable
 fun getAppTypography(): Typography {

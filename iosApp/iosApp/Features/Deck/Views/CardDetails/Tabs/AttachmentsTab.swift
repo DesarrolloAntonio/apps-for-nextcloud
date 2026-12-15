@@ -6,8 +6,7 @@ struct AttachmentsTab: View {
     let isLoading: Bool
     /// Empty because loading failed, not because there are none.
     var loadFailed: Bool = false
-    /// Without this the tab is **read-only**: you could upload a file and there was no way to remove
-    /// it from iOS. Android did have it.
+    /// `nil` = the tab is read-only.
     var onDelete: ((Attachment) -> Void)?
 
     @State private var deleting: Attachment?

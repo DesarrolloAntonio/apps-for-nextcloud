@@ -63,7 +63,6 @@ import com.desarrollodroide.nextcloudapps.feature.ui.components.SettingsSectionH
 import com.desarrollodroide.nextcloudapps.feature.settings.ui.components.ThemeColor
 import com.desarrollodroide.nextcloudapps.feature.settings.ui.components.ThemeColors
 import com.desarrollodroide.nextcloudapps.feature.ui.components.ExpressiveShape
-import com.desarrollodroide.nextcloudapps.feature.settings.platform.PlatformActionsProvider
 import com.desarrollodroide.nextcloudapps.feature.settings.viewmodel.SettingsViewModel
 import com.desarrollodroide.nextcloudapps.feature.ui.components.asShape
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -86,7 +85,6 @@ fun AppThemeScreen(
     themeMode: ThemeMode,
     seedColor: Int?,
     useDynamicColors: Boolean,
-    showDynamicColorsOption: Boolean,
     onThemeModeChanged: (ThemeMode) -> Unit,
     onSeedColorSelected: (Int?) -> Unit,
     onDynamicColorsChanged: (Boolean) -> Unit,
@@ -164,19 +162,17 @@ fun AppThemeScreen(
                 }
             }
 
-            if (showDynamicColorsOption) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp)
-                        .padding(top = 32.dp)
-                ) {
-                    SettingsSectionHeader(icon = Icons.Outlined.Wallpaper, label = "Wallpaper")
-                    WallpaperTile(
-                        checked = useDynamicColors,
-                        onCheckedChange = onDynamicColorsChanged,
-                    )
-                }
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp)
+                    .padding(top = 32.dp)
+            ) {
+                SettingsSectionHeader(icon = Icons.Outlined.Wallpaper, label = "Wallpaper")
+                WallpaperTile(
+                    checked = useDynamicColors,
+                    onCheckedChange = onDynamicColorsChanged,
+                )
             }
 
             Column(modifier = Modifier.padding(top = 32.dp)) {
@@ -656,20 +652,11 @@ fun AppThemeRoute(
     onBackClick: () -> Unit,
 ) {
     val state by viewModel.state.collectAsState()
-    val platformActions = remember { PlatformActionsProvider.getPlatformActions() }
-    val isDynamicColorSupported = remember {
-        try {
-            platformActions.isDynamicColorSupported()
-        } catch (e: Exception) {
-            false
-        }
-    }
 
     AppThemeScreen(
         themeMode = state.themeMode,
         seedColor = state.seedColor,
         useDynamicColors = state.useDynamicColors,
-        showDynamicColorsOption = isDynamicColorSupported,
         onThemeModeChanged = viewModel::setThemeMode,
         onSeedColorSelected = viewModel::setSeedColor,
         onDynamicColorsChanged = viewModel::setUseDynamicColors,

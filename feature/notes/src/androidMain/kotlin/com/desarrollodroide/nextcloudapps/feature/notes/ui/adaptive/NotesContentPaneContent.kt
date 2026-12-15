@@ -31,7 +31,6 @@ import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenu
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenuSelectableItem
 import com.desarrollodroide.nextcloudapps.feature.notes.ui.components.EmptyNotesContent
 import com.desarrollodroide.nextcloudapps.feature.notes.ui.components.EmptyNotesReason
-import com.desarrollodroide.nextcloudapps.feature.notes.ui.components.NoteCard
 import com.desarrollodroide.nextcloudapps.feature.notes.ui.components.NoteGridCard
 import com.desarrollodroide.nextcloudapps.feature.notes.ui.components.SwipeableNoteCard
 import com.desarrollodroide.nextcloudapps.feature.notes.ui.models.NoteSortBy
@@ -53,7 +52,6 @@ import com.desarrollodroide.nextcloudapps.model.notes.Note
 @Composable
 fun NotesContentPaneContent(
     notes: List<Note>,
-    selectedNote: Note?,
     searchQuery: String,
     selectedCategory: String?,
     showFavoritesOnly: Boolean,
@@ -652,7 +650,6 @@ private fun NotesContentPanePreviewHost(
     MaterialTheme {
         NotesContentPaneContent(
             notes = notes,
-            selectedNote = null,
             searchQuery = "",
             selectedCategory = null,
             showFavoritesOnly = false,

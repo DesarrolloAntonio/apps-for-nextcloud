@@ -15,11 +15,7 @@ let cardColorPalette: [String] = [
     "000000"  // Black
 ]
 
-/// The card's colour (Deck 1.18.0+), as a row showing the swatch.
-///
-/// It used to be eleven 40 pt circles in a grid that was always open: the least important attribute
-/// of the card took the biggest piece of the screen. Now the row shows the chosen colour and the
-/// palette opens in a popover.
+/// The card's colour (Deck 1.18.0+), as a row showing the swatch. The palette opens in a popover.
 ///
 /// `onColorChange(nil)` removes the colour. On the shared side that is `Patch.Set(null)`, which the
 /// repository tells apart from "don't touch the colour".

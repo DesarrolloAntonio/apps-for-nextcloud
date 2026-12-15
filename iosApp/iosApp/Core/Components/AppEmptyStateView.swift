@@ -72,9 +72,8 @@ extension AppEmptyStateView {
         )
     }
 
-    /// Empty state for stacks in a board
-    /// Twin of `NoSearchResultsContent` on Android: a board left without columns **because the search finds
-    /// nothing** is not an empty board. Offering "Add Stack" there would be a lie.
+    /// Empty state for a board whose search finds nothing, the twin of `NoSearchResultsContent` on
+    /// Android. The board itself is not empty, so there is no "Add Stack" button here.
     static func noSearchResults(query: String) -> AppEmptyStateView {
         AppEmptyStateView(
             icon: "magnifyingglass",
@@ -114,15 +113,6 @@ extension AppEmptyStateView {
             actionTitle: AppStrings.addFeed,
             accentColor: accentColor,
             onAction: onAddFeed
-        )
-    }
-
-    /// Empty state for articles
-    static func noArticles() -> AppEmptyStateView {
-        AppEmptyStateView(
-            icon: "doc.text",
-            title: AppStrings.noArticles,
-            description: AppStrings.noArticlesInFeed
         )
     }
 

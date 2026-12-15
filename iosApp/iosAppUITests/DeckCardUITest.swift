@@ -199,8 +199,8 @@ final class DeckCardUITest: BaseUITest {
             app.buttons["Delete card"].tap()
             waitFor(longWait)
         }
-        // A cleanup that fails silently leaves junk in `card_tests`, and that junk breaks the next run
-        // (an extra column pushed `stack1` off screen).
+        // A cleanup that fails silently leaves junk in `card_tests`, and that junk breaks the next run: an extra
+        // column is enough to push `stack1` off screen.
         XCTAssert(
             app.staticTexts.matching(identifier: cardName).count < before,
             "Cleanup: card '\(cardName)' should have been deleted"

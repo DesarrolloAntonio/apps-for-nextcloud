@@ -7,7 +7,6 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -134,11 +133,6 @@ internal fun BoardDetailsContent(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
     ) {
-        // No `GradientBackground()`: the gradient painted the page pale pink at the top and peach at
-        // the bottom, and with the terracotta palette that added to the surface tint: two tints on top
-        // of each other. The canvas paints a flat `surface`. (Removed from News for the same reason:
-        // "to avoid double-tinting".)
-
         Scaffold(
             modifier = Modifier.fillMaxSize(),
             containerColor = Color.Transparent,

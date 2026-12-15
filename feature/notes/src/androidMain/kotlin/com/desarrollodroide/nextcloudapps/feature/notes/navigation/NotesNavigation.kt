@@ -3,7 +3,7 @@ package com.desarrollodroide.nextcloudapps.feature.notes.navigation
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.navigation
-import com.desarrollodroide.nextcloudapps.feature.notes.ui.screens.NotesScreen
+import com.desarrollodroide.nextcloudapps.feature.notes.ui.adaptive.NotesAdaptiveScreen
 import com.desarrollodroide.nextcloudapps.feature.notes.viewmodel.NotesViewModel
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -21,7 +21,7 @@ fun NavGraphBuilder.notesNavGraph(
         composable(route = NotesRoutes.LIST) {
             val viewModel = koinViewModel<NotesViewModel>()
 
-            NotesScreen(
+            NotesAdaptiveScreen(
                 viewModel = viewModel,
                 onBackClick = navigator::navigateUp
             )

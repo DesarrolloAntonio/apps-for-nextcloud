@@ -6,8 +6,8 @@ import ComposeApp
 /// A plain pushable view — the NavigationStack comes from HomeView, exactly like
 /// `NewsFeedsView` / `BoardListView`. The sidebar List is the root; selecting a
 /// filter/folder/tag pushes the bookmark list, and tapping a bookmark pushes its
-/// detail. No NavigationSplitView/NavigationStack of its own, so Bookmarks now slides
-/// in from the right like Deck/News/Notes instead of covering the screen.
+/// detail. It has no NavigationSplitView/NavigationStack of its own, so it slides in
+/// from the right like Deck, News and Notes.
 struct BookmarksListView: View {
     @StateObject private var viewModel = BookmarksViewModelWrapper()
 
@@ -17,7 +17,7 @@ struct BookmarksListView: View {
     @State private var editingBookmark: Bookmark?
     @State private var detailBookmark: Bookmark?
     @State private var showCreateSheet = false
-    /// When set, the create sheet hides its folder picker and saves into this folder (item 3).
+    /// When set, the create sheet hides its folder picker and saves into this folder.
     @State private var lockedCreateFolder: Folder?
     /// When true, the create sheet locks to root — from the "No folder" list's "+".
     @State private var lockCreateToRoot = false
@@ -31,8 +31,8 @@ struct BookmarksListView: View {
     @State private var showEmptyTrashConfirm = false
 
     var body: some View {
-        // The shared VMs only report writes through `snackbarMessage` and no
-        // view was reading it. See `AppSnackbar`.
+        // The shared ViewModel only reports how writes went through `snackbarMessage`. See
+        // `AppSnackbar`.
         snackbarContent
             .appSnackbar(message: viewModel.snackbarMessage) { viewModel.clearSnackbar() }
     }
@@ -53,9 +53,9 @@ struct BookmarksListView: View {
             onBulkMoveFolders: { showBulkMoveSheet = true }
         )
         .toolbar { sidebarToolbarContent }
-        // System Back pops the list view but never tells the ViewModel — `selectedFolder`
-        // stayed set, silently scoping the next search/refresh/move to the old folder
-        // (the sidebar did not refresh after a move; search returned nothing).
+        // The system Back pops the list view but does not tell the ViewModel: `selectedFolder`
+        // would stay set and silently scope the next search, refresh or move to a folder that is
+        // not on screen.
         .onChange(of: showList) { _, isShowing in
             if !isShowing && viewModel.selectedFolder != nil {
                 viewModel.navigateToRoot()
@@ -77,8 +77,8 @@ struct BookmarksListView: View {
         }
         .sheet(isPresented: $showCreateSheet) {
             CreateBookmarkSheet(
-                // Only own folders are valid create destinations (foreign ones are read-only).
-                // A bookmark can be moved to a shared folder WITH write access, not only to the user's own.
+                // Own folders and shared ones WITH write access are valid destinations; the other foreign
+                // folders are read-only.
                 folders: viewModel.folders.filter { viewModel.canManageFolder($0) },
                 initialFolderId: viewModel.selectedFolder?.id,
                 lockedFolder: lockedCreateFolder,

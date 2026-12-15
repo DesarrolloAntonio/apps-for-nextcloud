@@ -44,12 +44,11 @@ struct NextcloudAppsApp: App {
             RootView()
                 .environmentObject(authManager)
                 .environmentObject(themeManager)
-                // The accent is distributed from here by both routes. `themeManager` is a
-                // `@StateObject`, so when it changes in Settings this `body` is re-evaluated and both
-                // values flow down the tree; without this, every view would have to observe it on its own.
-                // The tint, in its readable version (`mistControlTint`): with a light accent, such as
-                // yellow, the native controls tinted from here were hard to read on light backgrounds. The
-                // `appAccent` goes in untouched: fills use it, where the exact colour does matter.
+                // The accent reaches the tree from here by both routes: `themeManager` is a `@StateObject`, so a
+                // change in Settings re-evaluates this `body` and both values flow down.
+                // `.tint` takes the readable version (`mistControlTint`), because native controls in a light
+                // accent, such as yellow, are hard to read on light backgrounds. `appAccent` goes in untouched:
+                // fills need the exact colour.
                 .tint(themeManager.accentColor.mistControlTint)
                 .environment(\.appAccent, themeManager.accentColor)
         }

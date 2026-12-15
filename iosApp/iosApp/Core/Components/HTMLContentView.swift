@@ -6,10 +6,9 @@ struct HTMLContentView: View {
     let html: String
     /// URLs that the header is already drawing and that must be removed from the body.
     ///
-    /// It is a **list**, not a single URL: the server injects the `enclosure` preferentially and only falls back
-    /// to `media:thumbnail`, while the client prefers the `thumbnail` for the header. If the article carries both
-    /// and they differ, comparing against only one did not match and they showed up stacked: header
-    /// (thumbnail) + injected image (enclosure).
+    /// It is a list, not a single URL: the server puts the `enclosure` in the body and only falls back to
+    /// `media:thumbnail`, while the header prefers the `thumbnail`. If an article carries both and they differ,
+    /// comparing against only one would show the two images stacked.
     var featuredImageURLs: [String] = []
 
     /// Parsed content segments (text blocks and images)
@@ -97,13 +96,11 @@ struct NativeHTMLText: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
-        // This is where it is really needed: it is the default render of a note body and of the News detail. The
-        // `.textSelection` of the plain `Text` in NoteEditorView only applies to the "View source" mode, which
-        // almost nobody opens.
+        // The default render of a note body and of the News detail goes through here, so this is where the text has
+        // to be selectable.
         .textSelection(.enabled)
-        // The key used to be only the color scheme, so if the HTML changed (the News detail first draws the
-        // truncated body from the list and then the full one arrives) the first parse stayed on screen: the article
-        // stayed on its first sentence.
+        // The key includes the HTML, not only the color scheme: the News detail draws the truncated body from the
+        // list first and the full one when it arrives, and without it the first parse would stay on screen.
         .task(id: "\(colorScheme)|\(html.hashValue)") {
             attributedString = await parseHTML(html, isDarkMode: colorScheme == .dark)
             isLoading = false

@@ -24,8 +24,8 @@ struct FolderRowView: View {
     var onRenameFeed: ((NewsFeed) -> Void)?
     var onMoveFeed: ((NewsFeed) -> Void)?
 
-    /// It used to read `ThemeManager.shared`, which is not the app's `@StateObject` instance and
-    /// is a static read: it gave the right colour but did not redraw when it changed.
+    /// From the environment and not from `ThemeManager.shared`: a static read gives the right colour but
+    /// does not redraw when it changes.
     @Environment(\.appAccent) private var accentColor
 
     /// Separates it from the row above inside the glass group.
@@ -33,12 +33,11 @@ struct FolderRowView: View {
 
     @Environment(\.colorScheme) private var colorScheme
 
-    /// The canvas folder (`V4News`, "Folders" group): glyph, name with "N feeds" below, tonal
-    /// figure and a chevron **on the right** that rotates when expanding. The feeds inside go below,
-    /// indented, in the same card.
+    /// Glyph, name with "N feeds" below, tonal figure and a chevron on the right that rotates when
+    /// expanding. The feeds inside go below, indented, in the same card.
     ///
-    /// `DisclosureGroup` is no longer used: it drew its own chevron and its own indentation, and
-    /// there was no way to make it match the rest of the glass group.
+    /// It is not a `DisclosureGroup` because that draws its own chevron and its own indentation, which
+    /// cannot be made to match the rest of the glass group.
     var body: some View {
         VStack(spacing: 0) {
             folderRow
@@ -100,9 +99,7 @@ struct FolderRowView: View {
             case .chevronOnly: onFolderTap()
             }
         }
-        // In "whole row" mode, opening the articles used to be a long press that was not visible
-        // anywhere. Now the long press is the native menu, and "Open articles" is its first
-        // entry: the same action, but discoverable.
+        // In "whole row" mode a tap only expands the folder, so this menu is the way to open its articles.
         .contextMenu {
             Button { onFolderTap() } label: {
                 SwiftUI.Label("Open articles", systemImage: "list.bullet.rectangle")
@@ -127,7 +124,7 @@ struct FolderRowView: View {
             .foregroundStyle(MistScheme.current(colorScheme).tertiary)
             .rotationEffect(.degrees(isExpanded ? 90 : 0))
             .animation(.easeInOut(duration: 0.2), value: isExpanded)
-            // 36 pt target: with a 14 pt glyph it was impossible to hit with a finger.
+            // 36 pt target: the 14 pt glyph alone is impossible to hit with a finger.
             .frame(width: 36, height: 36)
             .contentShape(Rectangle())
             .onTapGesture {

@@ -11,7 +11,7 @@ struct BookmarkGridCard: View {
     let onEdit: () -> Void
     let onDelete: () -> Void
     /// Optional callback when user wants to view bookmark detail.
-    /// If nil, tapping the card opens the URL directly (legacy behavior).
+    /// If nil, tapping the card opens the URL directly.
     var onShowDetail: (() -> Void)? = nil
     /// Opens the URL in the browser. Parity with Android, which has "Open in browser".
     var onOpenInBrowser: (() -> Void)? = nil
@@ -195,7 +195,7 @@ struct BookmarkGridCard: View {
         } label: {
             Image(systemName: "ellipsis")
                 .foregroundStyle(.secondary)
-                // 44pt touch target (24 was hard to hit by finger).
+                // 44pt touch target: the glyph alone is hard to hit with a finger.
                 .frame(width: 44, height: 44)
                 .contentShape(Rectangle())
         }
@@ -211,7 +211,7 @@ struct BookmarkListRow: View {
     let onEdit: () -> Void
     let onDelete: () -> Void
     /// Optional callback when user wants to view bookmark detail.
-    /// If nil, tapping the row opens the URL directly (legacy behavior).
+    /// If nil, tapping the row opens the URL directly.
     var onShowDetail: (() -> Void)? = nil
     /// Opens the URL in the browser. Parity with Android, which has "Open in browser".
     var onOpenInBrowser: (() -> Void)? = nil
@@ -223,11 +223,6 @@ struct BookmarkListRow: View {
     var onRestore: (() -> Void)? = nil
 
     /// The accent colour the user picks in Settings.
-    ///
-    /// A colour derived from the domain (the same site always getting the same tone) was tried and
-    /// dropped: it is a colour NOBODY chose, and the day a bookmark has its own colour, as Deck
-    /// boards already do, the two would fight. When that field exists it goes here first;
-    /// until then, a single accent for all.
     @EnvironmentObject private var themeManager: ThemeManager
     private var tint: Color { themeManager.accentColor }
 
@@ -279,10 +274,8 @@ struct BookmarkListRow: View {
                     }
                     .padding(.top, 3)
 
-                    // The list row dropped **the description and the tags**, which the equivalent Android
-                    // card (`BookmarkCard.kt`) does draw, and even the grid card next to it draws the tags,
-                    // so it was not even consistent with itself. Without this, the list gives no way
-                    // to see what a bookmark is about or how it is classified.
+                    // The description and the tags, as in the Android card (`BookmarkCard.kt`): without them
+                    // the list gives no way to see what a bookmark is about or how it is classified.
                     if !bookmark.descriptionText.isEmpty {
                         Text(bookmark.descriptionText)
                             .font(.system(size: 13))
@@ -407,7 +400,7 @@ struct BookmarkListRow: View {
                 } label: {
                     Image(systemName: "ellipsis")
                         .foregroundStyle(s.tertiary)
-                        // 44pt touch target (small icon was hard to hit by finger).
+                        // 44pt touch target: the glyph alone is hard to hit with a finger.
                         .frame(width: 44, height: 44)
                         .contentShape(Rectangle())
                 }
@@ -416,8 +409,8 @@ struct BookmarkListRow: View {
             .padding(.leading, 18)
             .padding(.trailing, 4)
             .frame(maxWidth: .infinity, alignment: .leading)
-            // No longer has a card of its own: in Mist the rows go inside ONE glass group
-            // (`MistGroup`) separated by hairlines, not as loose cards with space between them.
+            // No card of its own: in Mist the rows go inside ONE glass group (`MistGroup`) separated by
+            // hairlines.
             .contentShape(Rectangle())
             .overlay(alignment: .top) {
                 if showsTopSeparator {

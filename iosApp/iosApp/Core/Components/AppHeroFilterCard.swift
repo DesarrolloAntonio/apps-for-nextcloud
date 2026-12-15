@@ -1,17 +1,10 @@
 import SwiftUI
 
-/// Prominent "hero" filter card used at the top of sidebars (iPad) and feeds list (iPhone).
+/// Prominent "hero" filter card: white text on a coloured background, with an optional count badge
+/// and an optional trailing chevron (when used as a list-row-style card on iPhone).
 ///
-/// White text on a coloured background. Optional count badge, optional trailing chevron
-/// (when used as a list-row-style card on iPhone). Used for the most-used filters of each
-/// module:
-/// - News: Unread (accent), Starred (orange)
-/// - Notes: All notes (accent), Favorites (orange)
-/// - Bookmarks: All bookmarks (accent)
-/// - Deck: Upcoming cards (accent)
-///
-/// Mirrors the visual of the existing News `NewsFilterRow`, generalised so every module
-/// shares the same hero treatment.
+/// Deck uses it for "Upcoming cards". The heroes led by a figure (Bookmarks, Notes) are
+/// `MistHeroCard`.
 ///
 /// Usage:
 /// ```swift

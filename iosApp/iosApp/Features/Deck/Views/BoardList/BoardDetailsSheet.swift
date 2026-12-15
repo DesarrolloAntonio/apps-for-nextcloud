@@ -3,10 +3,9 @@ import ComposeApp
 
 // MARK: - Board Details Sheet (Tabbed like Android)
 
-/// Dressed in **Mist**: the tabs go from underlined icons to `MistSegmented` (like the card detail, its
-/// sibling) and the content to glass groups. The background carries the board color, like the kanban. The
-/// bar and its back button are native and untouched; the sheets it opens (add user, permissions, label
-/// editor) stay native.
+/// Tabs in a `MistSegmented` (like the card detail, its sibling) and content in glass groups. The background
+/// carries the board color, like the kanban. The bar, its back button and the sheets it opens (add user,
+/// permissions, label editor) are native.
 struct BoardDetailsSheet: View {
     @Environment(\.dismiss) private var dismiss
     @StateObject private var detailsViewModel: BoardDetailsViewModelWrapper
@@ -160,9 +159,9 @@ class BoardDetailsViewModelWrapper: ObservableObject {
         // Initialize selected board in ViewModel and load activity
         viewModel.initializeSelectedBoard(board: currentBoard)
         // …and complete it, as Android does (`DeckNavigation` → `selectBoard`). The board that arrives from the
-        // list comes from `observeBoards`, which joins the board with its ACL but NOT with its labels: the Labels
-        // tab said "No labels yet" on boards that had them. `selectBoard` refreshes from the server and rereads
-        // from Room with the labels; offline, it keeps the ones from Room.
+        // list comes from `observeBoards`, which joins the board with its ACL but NOT with its labels, so the Labels
+        // tab would say "No labels yet". `selectBoard` refreshes from the server and rereads from Room with the
+        // labels; offline, it keeps the ones from Room.
         viewModel.selectBoard(boardId: currentBoard.id)
         viewModel.loadBoardActivity(boardId: currentBoard.id)
     }
@@ -588,7 +587,7 @@ struct LabelsTabView: View {
         }
     }
 
-    /// The usual ⋯ with the row tap editing, instead of visible pencil and trash buttons.
+    /// Tapping the row edits the label; the ⋯ holds both actions.
     @ViewBuilder
     private func labelRow(label: ComposeApp.Label, canManage: Bool, isLast: Bool) -> some View {
         if canManage {

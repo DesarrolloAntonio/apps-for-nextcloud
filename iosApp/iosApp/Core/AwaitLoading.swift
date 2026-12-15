@@ -1,23 +1,18 @@
 import Foundation
 
-/// Wait for the load to **really finish**, instead of sleeping half a second.
+/// Waits for a load to really finish, instead of sleeping a fixed time: a fixed sleep hides the
+/// indicator while a slow server is still answering, and makes the user wait for nothing with a
+/// fast one.
 ///
-/// The four `refresh()` calls in the wrappers used to run `viewModel.loadX()` and then
-/// `Task.sleep(500 ms)`. The pull-to-refresh indicator disappeared after 500 ms whatever happened:
-/// with a slow server the list kept the old data with no sign that work was still going on; and if
-/// the load was instant, half a second of waiting was wasted.
-///
-/// This waits for the ViewModel's real state, with two limits so it never hangs: a short grace
-/// period in case the load hasn't started yet, and an overall timeout.
+/// It watches the ViewModel's real state, with two limits so it never hangs: a short grace period
+/// in case the load hasn't started yet, and an overall timeout.
 ///
 /// - Parameter isLoading: queried on every iteration; returns the ViewModel's loading flag.
 ///
-/// **The wait is not cut short by the caller's cancellation.** SwiftUI cancels the `.refreshable`
-/// task a few milliseconds after it starts on these screens (measured on an iPhone with a simulated
-/// slow network: `Task.isCancelled == true` after 7 ms), and the loop used to exit as soon as it saw
-/// that: the indicator went away when the finger was released even though the reload lasted 9 s
-/// more, in all four features. So the polling runs in its own task and this function only waits for
-/// its result; the two limits below still guarantee that it ends.
+/// The wait is not cut short by the caller's cancellation. SwiftUI cancels the `.refreshable` task
+/// a few milliseconds after it starts on these screens, so a loop that honoured it would drop the
+/// indicator as soon as the finger is released. The polling runs in its own task and this function
+/// only waits for its result; the two limits still guarantee that it ends.
 @MainActor
 func awaitLoadingFinished(
     timeout: TimeInterval = 30,

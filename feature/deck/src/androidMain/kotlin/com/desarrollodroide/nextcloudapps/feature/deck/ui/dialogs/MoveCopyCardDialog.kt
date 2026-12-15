@@ -30,7 +30,6 @@ import com.desarrollodroide.nextcloudapps.common.utils.countOf
 
 @Composable
 fun MoveCopyCardDialog(
-    card: Card,
     currentBoardId: Int,
     availableBoards: List<Board>,
     onDismiss: () -> Unit,

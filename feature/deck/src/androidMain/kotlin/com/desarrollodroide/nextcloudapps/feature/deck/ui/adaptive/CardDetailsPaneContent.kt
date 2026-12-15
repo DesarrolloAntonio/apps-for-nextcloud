@@ -6,20 +6,13 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.details.CardDetailHero
-import androidx.compose.ui.unit.sp
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.content.CardDetailsContent
 import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.BoardContentViewModel
 import com.desarrollodroide.nextcloudapps.model.deck.Activity
@@ -134,15 +127,6 @@ fun CardDetailsPaneContent(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
     ) {
-        // Background gradient
-        // No `GradientBackground()`: the gradient painted the page pale pink at the top and peach at
-        // the bottom, and with the terracotta palette that added to the surface tint: two tints on top
-        // of each other. The canvas paints a flat `surface`. (Removed from News for the same reason:
-        // "to avoid double-tinting".)
-
-        // This pane had no `SnackbarHost`, so detail errors (labels that cannot be set, a 4xx on save,
-        // a title that is too long) were not seen: they showed up late on returning to the board, or
-        // never if another success set `error` to null on the way.
         val snackbarHostState = remember { SnackbarHostState() }
         LaunchedEffect(uiState.error) {
             uiState.error?.let { message ->

@@ -3,9 +3,7 @@ package com.desarrollodroide.nextcloudapps
 import android.app.Application
 import co.touchlab.kermit.Logger
 import co.touchlab.kermit.Severity
-import com.desarrollodroide.nextcloudapps.feature.settings.platform.PlatformActionsProvider
 import com.desarrollodroide.nextcloudapps.di.appModule
-import com.desarrollodroide.nextcloudapps.feature.settings.platform.AndroidPlatformActions
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
@@ -37,8 +35,6 @@ class NextcloudApplication : Application() {
         // In release, errors only: the `logger.d` calls carry the user, the server and card titles. It
         // goes first: everything initialized after it already logs.
         Logger.setMinSeverity(if (BuildConfig.DEBUG) Severity.Verbose else Severity.Error)
-
-        PlatformActionsProvider.setPlatformActions(AndroidPlatformActions(this))
 
         startKoin {
             // Don't dump the DI graph to Logcat in release builds

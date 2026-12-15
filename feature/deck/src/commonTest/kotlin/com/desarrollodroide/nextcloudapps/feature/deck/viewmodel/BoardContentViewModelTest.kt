@@ -557,7 +557,7 @@ class BoardContentViewModelTest {
             viewModel.setDueDateFilter(DueDateFilter.OVERDUE)
 
             assertTrue(viewModel.uiState.value.hasActiveFilters)
-            assertTrue(viewModel.getActiveFiltersCount() > 0)
+            assertEquals(4, viewModel.uiState.value.activeFiltersCount)
 
             viewModel.clearAllFilters()
 
@@ -574,8 +574,8 @@ class BoardContentViewModelTest {
         val viewModel = createViewModel()
 
         runWithSubscription(viewModel) {
-            assertFalse(viewModel.hasActiveFilters())
-            assertEquals(0, viewModel.getActiveFiltersCount())
+            assertFalse(viewModel.uiState.value.hasActiveFilters)
+            assertEquals(0, viewModel.uiState.value.activeFiltersCount)
         }
     }
 

@@ -15,8 +15,8 @@ class CardDetailsViewModelWrapper: ObservableObject {
     @Published private(set) var isLoadingAttachments = false
     @Published private(set) var isLoadingComments = false
     @Published private(set) var isLoadingActivity = false
-    /// The load failed (usually offline). Without this the tab said "No Comments", as if the card had none,
-    /// because network errors are silenced on purpose (they are not alerts).
+    /// The load failed (usually offline). Without this the tab would say "No Comments", as if the card had
+    /// none, because network errors are silenced on purpose (they are not alerts).
     @Published private(set) var attachmentsLoadFailed = false
     @Published private(set) var commentsLoadFailed = false
     @Published private(set) var activityLoadFailed = false
@@ -61,8 +61,7 @@ class CardDetailsViewModelWrapper: ObservableObject {
 
     // MARK: - Card Actions
 
-    /// Renames the card from its own detail. It used to be possible only from the card's ⋯ on the board, so
-    /// the screen that exists to edit it was the one that did not let you change its name.
+    /// Renames the card from its own detail.
     func updateTitle(_ newTitle: String) {
         let trimmed = newTitle.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, trimmed != card.title else { return }
@@ -163,9 +162,7 @@ class CardDetailsViewModelWrapper: ObservableObject {
     }
 
     /// Deletes an attachment and refreshes the list.
-    ///
-    /// The tab used to be **read-only** on iOS: a file could be uploaded but not removed. Android had it from
-    /// the start.
+    /// The row goes away at once and the reload confirms it.
     func deleteAttachment(_ attachment: Attachment) {
         Task {
             do {

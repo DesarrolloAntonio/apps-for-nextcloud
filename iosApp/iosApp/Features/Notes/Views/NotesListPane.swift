@@ -1,22 +1,19 @@
 import SwiftUI
 import ComposeApp
 
-/// Shared notes list (loading / empty / grid-or-list), used by both the iPhone
-/// `NotesListView` and the iPad `NotesSplitView` middle column. This is the part
-/// that used to be duplicated in both files.
+/// The notes list (loading / empty / grid-or-list) that `NotesListView` shows on iPhone and in the
+/// iPad detail pane.
 struct NotesListPane<Header: View>: View {
     @ObservedObject var viewModel: NotesViewModelWrapper
-    /// iPad highlights the selected note; iPhone pushes instead, so no highlight.
+    /// Highlights the selected note. Only useful where the list stays next to the open note.
     var showsSelection: Bool = false
     /// Invoked by the empty-state "create note" action.
     var onCreateNote: () -> Void
-    /// What goes above the notes (the iPhone category chips). It goes INSIDE the scroll, as
-    /// in Bookmarks: outside it, only the notes scrolled and the large title did not move up into the bar.
+    /// What goes above the notes (the iPhone category chips). It goes INSIDE the scroll, as in Bookmarks:
+    /// outside it, only the notes would scroll and the large title would not move up into the bar.
     @ViewBuilder var header: () -> Header
 
-    /// Deleting from the row did not ask for confirmation. The editor does confirm
-    /// (`NoteEditorView`) and Android confirms in both entry points; here a brush against the last menu
-    /// item deleted the note on the server at the next push, with no undo and no trash.
+    /// Deleting from the row asks for confirmation, like the editor (`NoteEditorView`) and Android.
     @State private var noteToDelete: Note?
 
     var body: some View {
@@ -35,17 +32,11 @@ struct NotesListPane<Header: View>: View {
                     noteToDelete = nil
                 }
             } message: { note in
-                // Not "permanently": Nextcloud sends the note to the Files trash, from
-                // where it can be recovered. There are TWO of these dialogs in Notes on iOS: this one and the one in
-                // `NoteEditorView`.
+                // Not "permanently": Nextcloud sends the note to the Files trash, from where it can be recovered.
+                // `NoteEditorView` has the same dialog.
                 Text("\"\(note.title)\" will be moved to the server's trash.")
             }
-            // "Change category" from the row did not open anything.
-            //
-            // The row menu set `showCategoryDialog(true)` and that was it: no view consumed that
-            // state, so the button existed, could be tapped, and did absolutely nothing. The category sheet
-            // was already written and in use from the editor (`CategoryPickerSheet`); it only
-            // needed to be presented here too.
+            // "Change category" from the row opens the same sheet as the editor (`CategoryPickerSheet`).
             //
             // Choosing saves: whoever comes from the list expects it to be applied, not to have to
             // open the note and press save.
@@ -136,8 +127,7 @@ struct NotesListPane<Header: View>: View {
                 .padding(.horizontal, 16)
                 .padding(.vertical, 12)
             } else {
-                // ONE glass group with all the notes inside, separated by hairlines: the same as
-                // the Bookmarks list. Each note used to be a loose card with space around it.
+                // ONE glass group with all the notes inside, separated by hairlines, like the Bookmarks list.
                 MistGroup {
                     LazyVStack(spacing: 0) {
                         ForEach(Array(viewModel.notes.enumerated()), id: \.element.id) { index, note in
@@ -163,10 +153,8 @@ struct NotesListPane<Header: View>: View {
                 .padding(.vertical, 12)
             }
         }
-        // The gap for the floating button goes INSIDE the scroll. It used to be `.padding(.bottom, 80)`
-        // on the `ScrollView` itself, which does not reserve space at the end: it **shrinks the scroll** and leaves
-        // a dead band below, with the last item cut off halfway against that edge.
-        // Same fault Bookmarks had.
+        // The gap for the floating button goes INSIDE the scroll: a bottom padding on the `ScrollView` itself
+        // does not reserve space at the end, it shrinks the scroll and cuts the last item against that edge.
         .safeAreaPadding(.bottom, 92)
         .refreshable {
             await viewModel.refresh()

@@ -1,168 +1,21 @@
 package com.desarrollodroide.nextcloudapps.feature.deck.utils
 
-import kotlinx.datetime.*
+import kotlinx.datetime.DatePeriod
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.number
+import kotlinx.datetime.plus
+import kotlinx.datetime.toLocalDateTime
+import kotlin.time.Clock
 import kotlin.time.ExperimentalTime
+import kotlin.time.Instant
 
+/** Dates of the cards. The server sends them in ISO-8601 and they are shown in the device's time zone. */
+@OptIn(ExperimentalTime::class)
 object DateUtils {
-    
-    /**
-     * Format due date based on proximity:
-     * - Today: shows only time (14:30)
-     * - Other days: shows date (25/12)
-     */
-    @OptIn(ExperimentalTime::class)
-    fun formatDueDate(dateString: String?): String {
-        if (dateString.isNullOrBlank()) return ""
-        
-        return try {
-            val instant = Instant.parse(dateString)
-            val localDateTime = instant.toLocalDateTime(TimeZone.currentSystemDefault())
-            val today = kotlin.time.Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date
-            
-            if (localDateTime.date == today) {
-                // Today: show only time
-                val hour = localDateTime.hour.toString().padStart(2, '0')
-                val minute = localDateTime.minute.toString().padStart(2, '0')
-                "$hour:$minute"
-            } else {
-                // Other days: show date
-                val day = localDateTime.dayOfMonth.toString().padStart(2, '0')
-                val month = localDateTime.monthNumber.toString().padStart(2, '0')
-                "$day/$month"
-            }
-        } catch (e: Exception) {
-            ""
-        }
-    }
-    
-    /**
-     * Check if a date is overdue (past current time)
-     * Returns true only if the exact time has passed
-     */
-    @OptIn(ExperimentalTime::class)
-    fun isOverdue(dateString: String?): Boolean {
-        if (dateString.isNullOrBlank()) return false
-        
-        return try {
-            val instant = Instant.parse(dateString)
-            val now = kotlin.time.Clock.System.now()
-            instant < now  // Only overdue if the exact moment has already passed
-        } catch (e: Exception) {
-            false
-        }
-    }
-    
-    /**
-     * Check if date is today
-     */
-    @OptIn(ExperimentalTime::class)
-    fun isToday(dateString: String?): Boolean {
-        if (dateString.isNullOrBlank()) return false
-        
-        return try {
-            val instant = Instant.parse(dateString)
-            val localDateTime = instant.toLocalDateTime(TimeZone.currentSystemDefault())
-            val today = kotlin.time.Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date
-            localDateTime.date == today
-        } catch (e: Exception) {
-            false
-        }
-    }
-    
-    /**
-     * Check if date is tomorrow
-     */
-    @OptIn(ExperimentalTime::class)
-    fun isTomorrow(dateString: String?): Boolean {
-        if (dateString.isNullOrBlank()) return false
-        
-        return try {
-            val instant = Instant.parse(dateString)
-            val localDateTime = instant.toLocalDateTime(TimeZone.currentSystemDefault())
-            val tomorrow = kotlin.time.Clock.System.now()
-                .plus(DatePeriod(days = 1), TimeZone.currentSystemDefault())
-                .toLocalDateTime(TimeZone.currentSystemDefault()).date
-            localDateTime.date == tomorrow
-        } catch (e: Exception) {
-            false
-        }
-    }
-    
-    /**
-     * Get the proximity level for color coding:
-     * 0 = overdue (red) - past the exact time
-     * 1 = today (orange) - today but still future
-     * 2 = tomorrow (yellow)
-     * 3 = future (normal)
-     */
-    @OptIn(ExperimentalTime::class)
-    fun getProximityLevel(dateString: String?): Int {
-        if (dateString.isNullOrBlank()) return 3
-        
-        return when {
-            isOverdue(dateString) -> 0  // Already past the due time
-            isToday(dateString) && !isOverdue(dateString) -> 1  // Today but not yet due
-            isTomorrow(dateString) -> 2
-            else -> 3
-        }
-    }
-    
-    
-    /**
-     * Format a date for display with time if it's today, otherwise just date
-     */
-    @OptIn(ExperimentalTime::class)
-    fun formatDateTime(dateString: String?): String {
-        if (dateString.isNullOrBlank()) return ""
-        
-        return try {
-            val instant = Instant.parse(dateString)
-            val localDateTime = instant.toLocalDateTime(TimeZone.currentSystemDefault())
-            val today = kotlin.time.Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date
-            
-            if (localDateTime.date == today) {
-                val hour = localDateTime.hour.toString().padStart(2, '0')
-                val minute = localDateTime.minute.toString().padStart(2, '0')
-                "today at $hour:$minute"
-            } else {
-                val day = localDateTime.dayOfMonth.toString().padStart(2, '0')
-                val month = localDateTime.monthNumber.toString().padStart(2, '0')
-                val year = localDateTime.year
-                "$day/$month/$year"
-            }
-        } catch (e: Exception) {
-            dateString
-        }
-    }
-    
-    /**
-     * Format timestamp (Long) as date/time for display
-     * Used for lastModified, createdAt fields
-     */
-    @OptIn(ExperimentalTime::class)
-    fun formatTimestamp(timestamp: Long): String {
-        return try {
-            val instant = Instant.fromEpochSeconds(timestamp)
-            val localDateTime = instant.toLocalDateTime(TimeZone.currentSystemDefault())
-            val today = kotlin.time.Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date
 
-            if (localDateTime.date == today) {
-                val hour = localDateTime.hour.toString().padStart(2, '0')
-                val minute = localDateTime.minute.toString().padStart(2, '0')
-                "$hour:$minute"
-            } else {
-                val day = localDateTime.dayOfMonth.toString().padStart(2, '0')
-                val month = localDateTime.monthNumber.toString().padStart(2, '0')
-                "$day/$month"
-            }
-        } catch (e: Exception) {
-            "Invalid date"
-        }
-    }
-
-    /**
-     * Categories for upcoming cards view
-     */
+    /** The sections of the upcoming cards. */
     enum class UpcomingCategory {
         OVERDUE,
         TODAY,
@@ -172,141 +25,83 @@ object DateUtils {
         NO_DUE_DATE
     }
 
-    /**
-     * Categorize a date string into upcoming category
-     */
-    @OptIn(ExperimentalTime::class)
-    fun getUpcomingCategory(dateString: String?): UpcomingCategory {
-        if (dateString.isNullOrBlank()) return UpcomingCategory.NO_DUE_DATE
+    /** "14:30" if it is today, "25/12" otherwise. */
+    fun formatDueDate(dateString: String?): String = parse(dateString)?.shortFormat().orEmpty()
 
-        return try {
-            val instant = Instant.parse(dateString)
-            val localDate = instant.toLocalDateTime(TimeZone.currentSystemDefault()).date
-            val now = kotlin.time.Clock.System.now()
-            val today = now.toLocalDateTime(TimeZone.currentSystemDefault()).date
+    /** The same for a date in epoch seconds. */
+    fun formatTimestamp(timestamp: Long): String = Instant.fromEpochSeconds(timestamp).shortFormat()
 
-            // For overdue check, we compare the instant (includes time)
-            if (instant < now && localDate < today) {
-                return UpcomingCategory.OVERDUE
-            }
-
-            // Today but time might have passed
-            if (localDate == today) {
-                return if (instant < now) UpcomingCategory.OVERDUE else UpcomingCategory.TODAY
-            }
-
-            val tomorrow = today.plus(DatePeriod(days = 1))
-            if (localDate == tomorrow) return UpcomingCategory.TOMORROW
-
-            val next7Days = today.plus(DatePeriod(days = 7))
-            if (localDate <= next7Days) return UpcomingCategory.NEXT_7_DAYS
-
-            UpcomingCategory.LATER
-        } catch (e: Exception) {
-            UpcomingCategory.NO_DUE_DATE
-        }
+    /** "today at 14:30" or "25/12/2026". */
+    fun formatDateTime(dateString: String?): String {
+        val local = parse(dateString)?.toLocal() ?: return dateString.orEmpty()
+        return if (local.date == today()) "today at ${local.clock()}" else "${local.dayAndMonth()}/${local.year}"
     }
 
-    /**
-     * Check if date is within the next 7 days (excluding today and tomorrow)
-     */
-    @OptIn(ExperimentalTime::class)
-    fun isWithinNext7Days(dateString: String?): Boolean {
-        if (dateString.isNullOrBlank()) return false
+    fun isOverdue(dateString: String?): Boolean = parse(dateString)?.let { it < Clock.System.now() } ?: false
 
-        return try {
-            val instant = Instant.parse(dateString)
-            val localDate = instant.toLocalDateTime(TimeZone.currentSystemDefault()).date
-            val today = kotlin.time.Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date
-            val tomorrow = today.plus(DatePeriod(days = 1))
-            val next7Days = today.plus(DatePeriod(days = 7))
+    fun isToday(dateString: String?): Boolean = localDate(dateString) == today()
 
-            localDate > tomorrow && localDate <= next7Days
-        } catch (e: Exception) {
-            false
-        }
-    }
-
-    /**
-     * True if the due date falls within the next [days] days counting from today
-     * (inclusive: today through today+days). Cards with no due date, or due
-     * before today, return false. Used by the board due-date filter (WEEK/MONTH).
-     */
-    @OptIn(ExperimentalTime::class)
+    /** True if it falls between today and [days] days from now, both included. */
     fun isDueWithinDays(dateString: String?, days: Int): Boolean {
-        if (dateString.isNullOrBlank()) return false
+        val date = localDate(dateString) ?: return false
+        return date in today()..today().plusDays(days)
+    }
 
-        return try {
-            val instant = Instant.parse(dateString)
-            val localDate = instant.toLocalDateTime(TimeZone.currentSystemDefault()).date
-            val today = kotlin.time.Clock.System.now()
-                .toLocalDateTime(TimeZone.currentSystemDefault()).date
-            val limit = today.plus(DatePeriod(days = days))
-            localDate >= today && localDate <= limit
-        } catch (e: Exception) {
-            false
+    /** How close the date is, for its color: 0 overdue, 1 today, 2 tomorrow, 3 later or with no date. */
+    fun getProximityLevel(dateString: String?): Int = when (getUpcomingCategory(dateString)) {
+        UpcomingCategory.OVERDUE -> 0
+        UpcomingCategory.TODAY -> 1
+        UpcomingCategory.TOMORROW -> 2
+        else -> 3
+    }
+
+    fun getUpcomingCategory(dateString: String?): UpcomingCategory {
+        val instant = parse(dateString) ?: return UpcomingCategory.NO_DUE_DATE
+        val date = instant.toLocal().date
+        val today = today()
+        return when {
+            instant < Clock.System.now() -> UpcomingCategory.OVERDUE
+            date == today -> UpcomingCategory.TODAY
+            date == today.plusDays(1) -> UpcomingCategory.TOMORROW
+            date <= today.plusDays(7) -> UpcomingCategory.NEXT_7_DAYS
+            else -> UpcomingCategory.LATER
         }
     }
 
-    /**
-     * Check if date is after 7 days from now
-     */
-    @OptIn(ExperimentalTime::class)
-    fun isLater(dateString: String?): Boolean {
-        if (dateString.isNullOrBlank()) return false
-
-        return try {
-            val instant = Instant.parse(dateString)
-            val localDate = instant.toLocalDateTime(TimeZone.currentSystemDefault()).date
-            val today = kotlin.time.Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date
-            val next7Days = today.plus(DatePeriod(days = 7))
-
-            localDate > next7Days
-        } catch (e: Exception) {
-            false
-        }
-    }
-
-    /**
-     * Format relative time for upcoming cards (e.g., "in 4 days", "2 months ago")
-     */
-    @OptIn(ExperimentalTime::class)
+    /** "in 4 days", "2 months ago", "at 14:30" if it is today. */
     fun formatRelativeTime(dateString: String?): String {
-        if (dateString.isNullOrBlank()) return ""
-
-        return try {
-            val instant = Instant.parse(dateString)
-            val localDate = instant.toLocalDateTime(TimeZone.currentSystemDefault()).date
-            val today = kotlin.time.Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date
-
-            val daysDiff = (localDate.toEpochDays() - today.toEpochDays()).toInt()
-
-            when {
-                daysDiff < -30 -> {
-                    val months = (-daysDiff) / 30
-                    if (months == 1) "1 month ago" else "$months months ago"
-                }
-                daysDiff < -1 -> "${-daysDiff} days ago"
-                daysDiff == -1 -> "1 day ago"
-                daysDiff == 0 -> {
-                    val localDateTime = instant.toLocalDateTime(TimeZone.currentSystemDefault())
-                    val hour = localDateTime.hour.toString().padStart(2, '0')
-                    val minute = localDateTime.minute.toString().padStart(2, '0')
-                    "at ${hour}:${minute}"
-                }
-                daysDiff == 1 -> "tomorrow"
-                daysDiff <= 7 -> "in $daysDiff days"
-                daysDiff <= 30 -> {
-                    val weeks = daysDiff / 7
-                    if (weeks == 1) "in 1 week" else "in $weeks weeks"
-                }
-                else -> {
-                    val months = daysDiff / 30
-                    if (months == 1) "in 1 month" else "in $months months"
-                }
-            }
-        } catch (e: Exception) {
-            ""
+        val local = parse(dateString)?.toLocal() ?: return ""
+        val days = (local.date.toEpochDays() - today().toEpochDays()).toInt()
+        return when {
+            days < -30 -> "${count(-days / 30, "month")} ago"
+            days < 0 -> "${count(-days, "day")} ago"
+            days == 0 -> "at ${local.clock()}"
+            days == 1 -> "tomorrow"
+            days <= 7 -> "in $days days"
+            days <= 30 -> "in ${count(days / 7, "week")}"
+            else -> "in ${count(days / 30, "month")}"
         }
     }
+
+    private fun parse(dateString: String?): Instant? =
+        if (dateString.isNullOrBlank()) null else runCatching { Instant.parse(dateString) }.getOrNull()
+
+    private fun localDate(dateString: String?): LocalDate? = parse(dateString)?.toLocal()?.date
+
+    private fun today(): LocalDate = Clock.System.now().toLocal().date
+
+    private fun Instant.toLocal(): LocalDateTime = toLocalDateTime(TimeZone.currentSystemDefault())
+
+    private fun Instant.shortFormat(): String =
+        toLocal().let { if (it.date == today()) it.clock() else it.dayAndMonth() }
+
+    private fun LocalDate.plusDays(days: Int): LocalDate = plus(DatePeriod(days = days))
+
+    private fun LocalDateTime.clock(): String = "${hour.twoDigits()}:${minute.twoDigits()}"
+
+    private fun LocalDateTime.dayAndMonth(): String = "${day.twoDigits()}/${month.number.twoDigits()}"
+
+    private fun Int.twoDigits(): String = toString().padStart(2, '0')
+
+    private fun count(n: Int, unit: String): String = if (n == 1) "1 $unit" else "$n ${unit}s"
 }

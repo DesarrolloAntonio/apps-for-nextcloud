@@ -6,32 +6,29 @@ plugins {
 kotlin {
     sourceSets {
         commonMain.dependencies {
-            api(projects.core.common)
-            implementation(projects.core.model)
             api(projects.core.domain)
-            implementation(projects.feature.ui)
-            
-            implementation(libs.kotlinx.coroutines.core)
+            implementation(projects.core.model)
             implementation(libs.androidx.lifecycle.viewmodel)
-            implementation(libs.androidx.lifecycle.runtimeCompose)
-            implementation(libs.koin.core)
-            implementation(libs.koin.compose)
-            implementation(libs.koin.composeVM)
-            implementation(libs.navigation.compose)
+            implementation(libs.koin.core.viewmodel)
             implementation(libs.kotlinx.datetime)
-            implementation(libs.multiplatform.markdown.renderer.m3)
-        }
-        
-        commonTest.dependencies {
-            implementation(libs.kotlin.test)
-            implementation(libs.kotlinx.coroutines.test)
         }
 
         androidMain.dependencies {
-            // Adaptive layouts for tablets
+            implementation(projects.feature.ui)
+            implementation(libs.androidx.lifecycle.runtimeCompose)
+            implementation(libs.koin.composeVM)
+            implementation(libs.navigation.compose)
+            implementation(libs.androidx.activity.compose)
+            implementation(libs.multiplatform.markdown.renderer.m3)
+            // List and detail side by side on tablets
             implementation(libs.compose.material3.adaptive)
             implementation(libs.compose.material3.adaptive.layout)
             implementation(libs.compose.material3.adaptive.navigation)
+        }
+
+        commonTest.dependencies {
+            implementation(libs.kotlin.test)
+            implementation(libs.kotlinx.coroutines.test)
         }
     }
 }

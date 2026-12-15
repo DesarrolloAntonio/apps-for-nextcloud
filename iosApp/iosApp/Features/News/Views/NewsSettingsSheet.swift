@@ -184,11 +184,10 @@ enum FolderTapBehavior: String, CaseIterable, Identifiable {
 }
 
 /// Settings sheet for News app configuration
-/// Now uses shared ViewModel settings instead of @AppStorage
+/// The settings live in the shared ViewModel, not in @AppStorage.
 ///
 /// Styled with **Mist** like the app's Settings (`SettingsFullView`): glass groups with icon rows
-/// instead of the grey grouped `Form`, which clashed with them. The bar and its "Done" are native
-/// and left alone.
+/// instead of a `Form`. The bar and its "Done" are native.
 struct NewsSettingsSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL

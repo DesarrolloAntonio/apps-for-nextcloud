@@ -214,7 +214,6 @@ fun DeckAdaptiveScreen(
                     onDeleteBoard = { boardId ->
                         boardsListViewModel.deleteBoard(boardId)
                     },
-                    onSyncPendingClick = { showSheet -> /* handled internally */ },
                     onSyncAll = { boardsListViewModel.syncAll() },
                     onDiscardItem = { boardsListViewModel.discardPendingOperation(it) },
                     onRefresh = { boardsListViewModel.refresh() },
@@ -272,8 +271,7 @@ fun DeckAdaptiveScreen(
                             viewModel = upcomingCardsViewModel,
                             onBackClick = if (isExpanded) null else {
                                 { scope.launch { navigator.navigateBack() } }
-                            },
-                            isExpanded = isExpanded
+                            }
                         )
                     }
                     null -> {

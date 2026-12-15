@@ -2,11 +2,6 @@ import SwiftUI
 
 /// A card property row: icon + name on the left, value on the right.
 ///
-/// It replaces the box each attribute used to have (labels, people, dates, colour). Those
-/// took ~110 pt **even when empty**, so five boxes that said nothing filled half the screen
-/// and the description, the only thing that is actually read, fell below the
-/// fold. A row takes 46 pt and shows the value that is set, without opening anything.
-///
 /// The row is layout only: whoever uses it decides whether to wrap it in a `Menu`, a `Button` or
 /// nothing. That way the same look serves labels (multi-select menu), dates
 /// (calendar sheet) and colour (popover with the palette).

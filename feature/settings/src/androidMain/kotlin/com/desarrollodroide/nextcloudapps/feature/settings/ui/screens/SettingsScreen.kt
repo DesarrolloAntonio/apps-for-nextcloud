@@ -4,15 +4,9 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.os.Build
 import android.widget.Toast
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -30,10 +24,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.Brightness4
-import androidx.compose.material.icons.filled.Brightness7
 import androidx.compose.material.icons.filled.DarkMode
-import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.BlurOn
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Share
@@ -57,25 +48,15 @@ import androidx.core.net.toUri
 import com.desarrollodroide.nextcloudapps.model.AppLinks
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -88,19 +69,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.desarrollodroide.nextcloudapps.model.ThemeMode
 import com.desarrollodroide.nextcloudapps.feature.settings.viewmodel.SettingsViewModel
-import com.desarrollodroide.nextcloudapps.feature.settings.platform.PlatformActionsProvider
 import com.desarrollodroide.nextcloudapps.feature.ui.components.SettingsGroup
 import com.desarrollodroide.nextcloudapps.feature.ui.components.SettingsRow
 import com.desarrollodroide.nextcloudapps.feature.ui.components.SettingsSectionHeader
@@ -126,29 +100,12 @@ fun SettingsScreen(
         }
     }
 
-    val platformActions = remember { PlatformActionsProvider.getPlatformActions() }
-
-    val appVersion = remember {
-        try {
-            platformActions.getAppVersion()
-        } catch (e: Exception) {
-            "Unknown"
-        }
-    }
-
     // "Share from other apps": the state lives in the PackageManager (activity enabled or not), not
     // in the VM, which is shared with iOS where none of this exists.
     val context = LocalContext.current
+    val appVersion = remember { appVersion(context) }
     var shareTargets by remember {
         mutableStateOf(ShareTarget.entries.associateWith { it.isEnabled(context) })
-    }
-
-    val isBlurSupported = remember {
-        try {
-            platformActions.isBlurSupported()
-        } catch (e: Exception) {
-            false
-        }
     }
 
     SettingsContent(
@@ -157,7 +114,6 @@ fun SettingsScreen(
         onThemeClick = onNavigateToAppTheme,
         onLogoutClick = { showLogoutDialog = true },
         onBackPress = onBackClick,
-        showBlurOption = isBlurSupported,
         onBlurEffectsChanged = viewModel::setUseBlurEffects,
         onDarkThemeChanged = { dark ->
             viewModel.setThemeMode(if (dark) ThemeMode.DARK else ThemeMode.LIGHT)
@@ -218,7 +174,6 @@ fun SettingsContent(
     state: SettingsState,
     appVersion: String,
     onThemeClick: () -> Unit,
-    showBlurOption: Boolean = false,
     onBlurEffectsChanged: (Boolean) -> Unit = {},
     onDarkThemeChanged: (Boolean) -> Unit = {},
     /** The three entries of the system share sheet and whether they show. Empty = no section. */
@@ -334,31 +289,28 @@ fun SettingsContent(
                         pressShape = ExpressiveShape.Clover,
                         onClick = { onDarkThemeChanged(!showsDark) },
                         toggled = showsDark,
-                        showDivider = showBlurOption,
                         trailing = {
                             // No onCheckedChange: the row handles the tap.
                             Switch(checked = showsDark, onCheckedChange = null)
                         }
                     )
-                    if (showBlurOption) {
-                        SettingsRow(
-                            icon = Icons.Default.BlurOn,
-                            title = "Blurred bars",
-                            subtitle = if (state.useBlurEffects) {
-                                "Top and bottom bars blur the content behind them"
-                            } else {
-                                "Bars are solid — lighter on the battery"
-                            },
-                            restShape = ExpressiveShape.Sunny,
-                            pressShape = ExpressiveShape.Burst,
-                            onClick = { onBlurEffectsChanged(!state.useBlurEffects) },
-                            toggled = state.useBlurEffects,
-                            showDivider = false,
-                            trailing = {
-                                Switch(checked = state.useBlurEffects, onCheckedChange = null)
-                            }
-                        )
-                    }
+                    SettingsRow(
+                        icon = Icons.Default.BlurOn,
+                        title = "Blurred bars",
+                        subtitle = if (state.useBlurEffects) {
+                            "Top and bottom bars blur the content behind them"
+                        } else {
+                            "Bars are solid — lighter on the battery"
+                        },
+                        restShape = ExpressiveShape.Sunny,
+                        pressShape = ExpressiveShape.Burst,
+                        onClick = { onBlurEffectsChanged(!state.useBlurEffects) },
+                        toggled = state.useBlurEffects,
+                        showDivider = false,
+                        trailing = {
+                            Switch(checked = state.useBlurEffects, onCheckedChange = null)
+                        }
+                    )
                 }
 
                 if (shareTargets.isNotEmpty()) {
@@ -522,6 +474,12 @@ fun SettingsContent(
             Spacer(modifier = Modifier.height(24.dp))
         }
     }
+}
+
+/** "1.0.0 (7)" */
+private fun appVersion(context: android.content.Context): String {
+    val info = context.packageManager.getPackageInfo(context.packageName, 0)
+    return "${info.versionName} (${info.longVersionCode})"
 }
 
 /** Package of the Play release. Not `context.packageName`: the debug build has the `.debug` suffix. */
@@ -728,7 +686,6 @@ fun SettingsContentWithBlurOptionPreview() {
             state = SettingsState(username = "antonio", serverUrl = "https://nube.example"),
             appVersion = "1.0.0",
             onThemeClick = {},
-            showBlurOption = true,
             onLogoutClick = {},
             onBackPress = {}
         )

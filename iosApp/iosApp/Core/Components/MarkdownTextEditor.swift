@@ -1,8 +1,7 @@
 import SwiftUI
 import UIKit
 
-// Shared markdown editor. It used to live in `Features/Notes/`, but Notes **and** the
-// Deck card description both use it, so it belongs in `Core/Components/`.
+// Shared markdown editor, used by Notes and by the Deck card description.
 
 /// Bridges a `UITextView` to SwiftUI so the markdown toolbar can insert syntax at the
 /// caret (or wrap the current selection) — something SwiftUI's `TextEditor` can't do
@@ -54,17 +53,13 @@ final class MarkdownEditorController: ObservableObject {
 ///
 /// While the user types, the `UITextView` is the source of truth.
 ///
-/// The text does not go straight to the binding: it goes up to the Kotlin ViewModel and comes back
-/// through a `watch` that hops to the `@MainActor`, so with a delay. `updateUIView` used to take that
-/// value back and, if it did not match,
-/// **rewrite the whole `UITextView`**. Type fast: you send "abc", type the "d",
-/// and then the echo of "abc" arrives, the editor was rewritten to "abc" and the "d" vanished. Even if
-/// no letter was lost, assigning `.text` **sends the cursor to the end**, so whatever you typed next
-/// ended up somewhere else.
+/// The text goes up to the Kotlin ViewModel and comes back through a `watch` that hops to the
+/// `@MainActor`, so with a delay. Writing that echo into the view would lose the letters typed
+/// meanwhile, and assigning `.text` also sends the cursor to the end.
 ///
-/// Now the view is only written when the change really comes from outside: either the user is not
-/// typing, or the edited note changed ([documentId]), which is the legitimate case (opening
-/// another note with the editor open on the iPad).
+/// So the view is only written when the change comes from outside: either the user is not typing,
+/// or the edited note changed ([documentId]), for example when opening another note with the
+/// editor open on the iPad.
 struct MarkdownTextView: UIViewRepresentable {
     @Binding var text: String
     /// Identity of what is being edited. When it changes, the view is force-resynced.
@@ -113,8 +108,8 @@ struct MarkdownTextView: UIViewRepresentable {
             return
         }
 
-        // Typing: do not touch. Anything that arrives here is the echo of what we just
-        // sent, and applying it is exactly what ate letters.
+        // Typing: do not touch. Anything that arrives here is the echo of what was just sent, and
+        // applying it would eat letters.
         guard !uiView.isFirstResponder else { return }
 
         if uiView.text != text {
@@ -122,10 +117,10 @@ struct MarkdownTextView: UIViewRepresentable {
         }
     }
 
-    /// Without its own scroll, the `intrinsicContentSize` of a `UITextView` is **the whole text on a
-    /// single line**: SwiftUI gave it that width, the editor ran off both sides of the screen
-    /// (each paragraph one unbroken line) and the detail `ScrollView` stopped responding. Here
-    /// the proposed width is imposed and the height needed at that width is measured.
+    /// Without its own scroll, the `intrinsicContentSize` of a `UITextView` is the whole text on a
+    /// single line: with that width the editor runs off both sides of the screen and the detail
+    /// `ScrollView` stops responding. Here the proposed width is imposed and only the height needed
+    /// at that width is computed.
     func sizeThatFits(_ proposal: ProposedViewSize, uiView: UITextView, context: Context) -> CGSize? {
         guard !scrollsInternally, let width = proposal.width, width.isFinite, width > 0 else { return nil }
         let fitting = uiView.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude))

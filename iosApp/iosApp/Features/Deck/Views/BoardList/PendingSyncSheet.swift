@@ -122,12 +122,10 @@ private struct PendingSyncItemRow: View {
 
             Spacer()
 
-            // The discard button, VISIBLE. The whole row is inert (neither `Button` nor `onTapGesture`) and
-            // the only other real action, swiping left, is not discoverable, so the button is the way to act.
+            // The discard button is visible because the other way to discard, swiping left, is not discoverable.
             //
-            // `.borderless` is required: inside a `List`, a `Button` with the default style takes **the whole
-            // row** as its touch area. With two tappable zones in the same row that is exactly the "it feels like
-            // you tap the whole dialog" problem.
+            // `.borderless` is required: inside a `List`, a `Button` with the default style takes the whole row as
+            // its touch area.
             Button(role: .destructive) {
                 confirmingDiscard = true
             } label: {
@@ -168,9 +166,8 @@ private struct PendingSyncItemRow: View {
         case .boardDelete, .stackDelete, .cardDelete, .labelDelete, .commentDelete:
             return "trash"
         case .cardClone:
-            // `cardClone` is one of the few types that actually show up in this sheet: copying a card offline
-            // is the typical case. Without it, it falls into the `default` and shows a grey question mark.
-            // Android has it (`CARD_CLONE -> ContentCopy`).
+            // Copying a card offline is the typical case in this sheet: without its own entry it would fall into
+            // the `default` and show a grey question mark. Same as Android (`CARD_CLONE -> ContentCopy`).
             return "doc.on.doc"
         case .userAssign:
             return "person.badge.plus"

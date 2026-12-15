@@ -18,11 +18,8 @@ kotlin {
             api(projects.core.network)
             api(projects.core.domain)
 
-            implementation(libs.kotlinx.coroutines.core)
-            implementation(libs.androidx.datastore.preferences)
             implementation(libs.multiplatform.settings)
             implementation(libs.multiplatform.settings.no.arg)
-            implementation(libs.koin.core)
             implementation(libs.androidx.room.runtime)
             implementation(libs.androidx.sqlite.bundled)
             implementation(libs.kotlinx.datetime)

@@ -22,8 +22,6 @@ struct LoginView: View {
     var body: some View {
         GeometryReader { geometry in
             ZStack {
-                // The Mist wash. The animated blue gradient and the floating clouds are gone: they were
-                // tied to the blue and do not fit on the lavender (the design does not have them either).
                 MistBackground()
 
                 // Main content
@@ -85,8 +83,6 @@ struct LoginView: View {
     private var logoSection: some View {
         let s = MistScheme.current(colorScheme)
         return VStack(spacing: 14) {
-            // The design's mark: a 92 pt square with the hero gradient, not a loose icon with a
-            // halo. On the lavender the white halo was not visible.
             Image(systemName: "cloud.fill")
                 .font(.system(size: 46, weight: .medium))
                 .foregroundStyle(.white)
@@ -106,7 +102,7 @@ struct LoginView: View {
         }
     }
 
-    /// The design's field: a 52 pt pill with `fieldBg` and a card edge.
+    /// The base of the text fields: a 52 pt pill with `fieldBg` and a card edge.
     private func mistField<Content: View>(
         systemImage: String,
         isFocused: Bool,
@@ -157,14 +153,9 @@ struct LoginView: View {
                 // Password field
                 passwordField
 
-                // Remember me toggle
-                // The change is pushed to Kotlin RIGHT AWAY, not when Connect is tapped.
-                //
-                // The Toggle used to write only to Swift's `@Published` and the value was sent to
-                // Kotlin on login (`performLogin`). Meanwhile, the state observer does an "always sync"
-                // from Kotlin on EVERY emission (and the state emits when typing the username or
-                // password), so it put the toggle back: you unchecked it, typed a letter and it was
-                // checked again. It was impossible to sign in without remembering the session.
+                // "Remember" toggle. The change is pushed to Kotlin right away, not when Connect is tapped:
+                // the state observer copies `rememberSession` from Kotlin on every emission, typing the
+                // username included, so a value kept only in Swift would be put back.
                 Toggle(isOn: Binding(
                     get: { viewModel.rememberSession },
                     set: { newValue in
@@ -172,10 +163,8 @@ struct LoginView: View {
                         viewModel.updateRememberSession(remember: newValue)
                     }
                 )) {
-                    // The label used to say just "Remember me" and looked broken ("the password is not
-                    // remembered"). It is not: the password is **deliberately not stored** (the session
-                    // uses a revocable app password; the primary password opens mail, files and
-                    // settings). Only the label was wrong.
+                    // Not just "Remember me", which suggests that the password is stored. It deliberately is
+                    // not: the session uses a revocable app password.
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Remember username and server")
                             .font(.subheadline)
@@ -187,9 +176,8 @@ struct LoginView: View {
                             .foregroundStyle(.secondary)
                     }
                     // Outside a `Form`, SwiftUI does NOT toggle a `Toggle` when its text is tapped; only
-                    // the switch responds, which is small, while the text is the big part that invites
-                    // a tap. Measured with real touches. The gesture goes ONLY on the text: put on the
-                    // whole `Toggle`, tapping the switch would change it twice and leave it unchanged.
+                    // the switch responds. The gesture goes ONLY on the text: put on the whole `Toggle`,
+                    // tapping the switch would change it twice and leave it unchanged.
                     .contentShape(Rectangle())
                     .onTapGesture {
                         let newValue = !viewModel.rememberSession
@@ -198,8 +186,7 @@ struct LoginView: View {
                     }
                 }
                 .tint(accent)
-                // Fixed identifier for the UI test: finding it by the visible text tied the test to
-                // the wording, and changing the wording would have broken it.
+                // Fixed identifier for the UI tests, so they do not depend on the wording.
                 .accessibilityIdentifier("rememberSessionToggle")
             }
 
@@ -257,8 +244,7 @@ struct LoginView: View {
                       isFocused: focusedField == .serverUrl,
                       hasError: viewModel.urlError) {
                 TextField("e.g. cloud.yourdomain.com", text: $viewModel.serverUrl)
-                    // The UI tests find it by this, not by the placeholder: changing the example
-                    // text made the BaseUITest login stop finding the field.
+                    // Fixed identifier for the UI tests, so they do not depend on the example text.
                     .accessibilityIdentifier("login_server")
                     .textContentType(.URL)
                     .autocapitalization(.none)
@@ -457,7 +443,6 @@ struct LoginView: View {
     }
 }
 
-// MARK: - Floating Clouds Animation
 // MARK: - Nextcloud WebView Sheet (OAuth)
 
 struct NextcloudWebViewSheet: View {
@@ -752,7 +737,7 @@ class LoginViewModelWrapper: ObservableObject {
     }
 
     /// Pushes the toggle to Kotlin as soon as the user changes it. See the Toggle's comment:
-    /// without this, the observer's "always sync" put it back on the next emission.
+    /// without this, the state observer puts it back on the next emission.
     func updateRememberSession(remember: Bool) {
         viewModel.updateRememberSession(remember: remember)
     }

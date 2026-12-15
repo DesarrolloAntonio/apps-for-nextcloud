@@ -28,7 +28,6 @@ import androidx.compose.ui.platform.toClipEntry
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.window.core.layout.WindowSizeClass
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.models.BookmarkAction
-import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.models.BookmarkFilter
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.viewmodel.BookmarksViewModel
 import com.desarrollodroide.nextcloudapps.model.bookmarks.Bookmark
 import kotlinx.coroutines.CoroutineScope
@@ -259,7 +258,6 @@ fun BookmarksAdaptiveScreen(
                         BookmarksContentPaneContent(
                             bookmarks = uiState.bookmarks,
                             pendingBookmarkIds = uiState.pendingBookmarkIds,
-                            folders = uiState.folders,
                             currentFolderChildren = uiState.currentFolderChildren,
                             tags = uiState.tags,
                             selectedFolder = uiState.selectedFolder,
@@ -275,7 +273,6 @@ fun BookmarksAdaptiveScreen(
                             pendingSyncCount = uiState.pendingSyncCount,
                             isBulkMode = uiState.isBulkMode,
                             selectedBookmarks = uiState.selectedBookmarks,
-                            isExpanded = isExpanded,
                             onSearchQueryChange = { viewModel.updateSearchQuery(it) },
                             onSortByChange = { viewModel.changeSortBy(it) },
                             onViewModeChange = { viewModel.changeViewMode(it) },

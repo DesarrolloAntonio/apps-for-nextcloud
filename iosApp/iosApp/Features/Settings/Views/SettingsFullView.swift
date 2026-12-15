@@ -3,11 +3,8 @@ import ComposeApp
 
 /// Full settings view with Appearance, Account, and About sections.
 ///
-/// Painted with the **Mist** direction (`Core/Theme/MistTheme.swift` + `MistComponents.swift`).
-/// The structure is the same as before: the canvas proposed splitting Appearance into sub-screens and
-/// adding a "Blurred bars" switch, and both were dropped. On iOS the bar blur comes from the
-/// platform, it is not a setting. The navigation bar and its "Done" button
-/// (set by `HomeView`) are native and left alone.
+/// Styled with **Mist** (`Core/Theme/MistTheme.swift` + `MistComponents.swift`). The navigation bar
+/// and its "Done" button (set by `HomeView`) are native.
 struct SettingsFullView: View {
     @EnvironmentObject private var authManager: AuthManager
     @EnvironmentObject private var themeManager: ThemeManager
@@ -35,8 +32,8 @@ struct SettingsFullView: View {
 
                 MistGroupLabel("About")
                 aboutGroup
-                // Nextcloud's brand guidelines ask to make clear this is not their app; the notice
-                // used to be only in the store listing. Same text as Android.
+                // Nextcloud's brand guidelines ask to make clear this is not their app. Same text as
+                // Android.
                 MistGroupFooter("Apps for Nextcloud is an independent app, not affiliated with or "
                     + "endorsed by Nextcloud GmbH. Nextcloud is a trademark of Nextcloud GmbH.")
             }
@@ -209,8 +206,7 @@ struct SettingsFullView: View {
                 MistChip("DEBUG", accent: .gold)
                 #endif
             }
-            // Settings did not link the privacy policy or the help. The same URLs
-            // as the login (`AppLinks`, in core/model).
+            // The same URLs as the login (`AppLinks`, in core/model).
             if AppLinks.shared.hasPrivacyPolicy, let url = URL(string: AppLinks.shared.PRIVACY_POLICY) {
                 MistRow(title: "Privacy Policy",
                         systemImage: "hand.raised.fill",
@@ -278,12 +274,8 @@ struct SettingsFullView: View {
         return username.isEmpty ? "Logged In" : username
     }
 
-    /// The server **without the scheme**, as on Android (`AccountCard`).
-    ///
-    /// The whole URL used to be drawn with `.truncationMode(.middle)`, and on an iPhone that gave
-    /// `https://cloud....ple.ts.net:8086`: it ate exactly the host, the only thing the user
-    /// recognises, to make room for an `https://` that adds nothing. Without the scheme it fits
-    /// whole.
+    /// The server without the scheme, as on Android (`AccountCard`): the `https://` adds nothing and
+    /// takes the room that the host, the only thing the user recognises, needs on an iPhone.
     private var sessionServerUrl: String {
         let url = KoinIOSHelperKt.koinHelper.getSessionInfo().baseUrl
         guard !url.isEmpty else { return "Connected to Nextcloud" }
@@ -295,9 +287,7 @@ struct SettingsFullView: View {
 
 // MARK: - Theme Option Button
 
-/// The three theme modes. The canvas has no such control (its Appearance is rows with a
-/// switch), so it is dressed with what it does define: `fieldBg` + muted `cardRim`, `tint`
-/// on, and the family's large radius.
+/// One of the theme modes. The selected one is filled with the accent.
 struct ThemeOptionButton: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.appAccent) private var accent

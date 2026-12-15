@@ -29,7 +29,7 @@ struct BoardListSidebarContent: View {
             .scrollIndicators(.hidden)
             // iPad (signal: the parent passes `onDismiss`, see `showsDisclosure`): no background of its
             // own. The system sidebar is glass and the board passes underneath when scrolling
-            // horizontally; an opaque background here covered it and cut the columns off sharply
+            // horizontally; an opaque background here would cover it and cut the columns off sharply
             // against the sidebar.
             .background { if onDismiss == nil { MistBackground(spansSplitView: true) } }
             .refreshable {
@@ -106,7 +106,6 @@ struct BoardListSidebarContent: View {
     // MARK: - List Sections
 
     private var upcomingCardsSection: some View {
-        // The design's hero, using the same component as Bookmarks, News and Notes.
         AppHeroFilterCard(
             title: "Upcoming cards",
             subtitle: "View all upcoming cards",
@@ -139,8 +138,8 @@ struct BoardListSidebarContent: View {
     private var archivedBoardsSection: some View {
         if !archivedBoards.isEmpty {
             MistGroupLabel("Archived (\(archivedBoards.count))") {
-                // The design swaps the `DisclosureGroup` for a "Show/Hide" in the header: the archive
-                // is a footnote, not another group with the same weight as "Boards".
+                // A "Show/Hide" in the header instead of a `DisclosureGroup`: the archive is a footnote,
+                // not another group with the same weight as "Boards".
                 Button {
                     withAnimation(.easeInOut(duration: 0.2)) { showArchived.toggle() }
                 } label: {
@@ -180,9 +179,8 @@ struct BoardListSidebarContent: View {
             },
             showsTopSeparator: showsTopSeparator,
             // `isPadLayout(horizontalSizeClass)` CANNOT be used: inside the sidebar of a
-            // `NavigationSplitView` the iPad reports `.compact` (see the comment on `toolbarContent`
-            // below, which already ran into this). The reliable signal is the one that toolbar uses:
-            // on the iPad the parent passes `onDismiss`.
+            // `NavigationSplitView` the iPad reports `.compact`. The reliable signal is that on the
+            // iPad the parent passes `onDismiss`.
             showsDisclosure: onDismiss == nil
         )
     }
@@ -231,7 +229,7 @@ struct BoardListSidebarContent: View {
     private var toolbarContent: some ToolbarContent {
         // Back-to-Home button whenever a dismiss handler is set (iPad). Kept
         // OUTSIDE the size-class check: inside a NavigationSplitView sidebar the
-        // size class can report .compact even on iPad, which was hiding it.
+        // size class can report .compact even on iPad, which would hide it.
         if let onDismiss = onDismiss {
             ToolbarItem(placement: .topBarLeading) {
                 Button {
@@ -313,7 +311,7 @@ struct BoardListSidebarContent: View {
         case .unarchive:
             viewModel.unarchiveBoard(boardId: board.id)
         case .delete:
-            // It used to delete on the first tap, without confirming (Android asks).
+            // Asks for confirmation first, as on Android.
             boardToDelete = board
         }
     }

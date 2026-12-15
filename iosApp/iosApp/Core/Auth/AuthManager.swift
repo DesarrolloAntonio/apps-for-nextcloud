@@ -13,7 +13,7 @@ enum AuthState: Equatable {
 @MainActor
 final class AuthManager: ObservableObject {
     /// Changes made offline that haven't been uploaded yet. Logging out deletes the local databases
-    /// and these changes with them; Android warned about it and iOS didn't.
+    /// and these changes with them, so Settings warns about it first.
     @Published private(set) var pendingOfflineChanges: Int = 0
     @Published private(set) var state: AuthState = .loading
 
@@ -39,8 +39,8 @@ final class AuthManager: ObservableObject {
 
     private func checkAuthState() {
         checkTask?.cancel()
-        // `[weak self]` outside too: the closures inside already ask for it weak, and if the `Task`
-        // captured it strongly underneath, that weakness was useless (a Swift 6 warning).
+        // `[weak self]` on the outer closure too: if the `Task` captured it strongly, the weak captures of
+        // the closures inside would be useless (Swift 6 warns about it).
         checkTask = Task { [weak self] in
             guard let self else { return }
             // Observe LoginViewModel's UI state
@@ -60,13 +60,12 @@ final class AuthManager: ObservableObject {
                 }
             }
 
-            // Subscribe to login state changes. LoginViewModel is guaranteed
-            // to emit either Success or Empty/Error once it finishes reading
-            // the saved session from the Keychain and optionally validating
-            // it against the server, so this subscription is the source of
-            // truth. We no longer time out aggressively — showing the
-            // LoadingView for a second on a slow device is strictly better
-            // UX than flashing the Login screen and then bouncing to Home.
+            // Subscribe to login state changes. LoginViewModel always emits either
+            // Success or Empty/Error once it has read the saved session from the
+            // Keychain and optionally validated it against the server, so this
+            // subscription is the source of truth. There is no short timeout on
+            // purpose: showing the LoadingView for a second on a slow device is
+            // better than flashing the Login screen and then bouncing to Home.
             loginStateCancellable = uiStateWrapper.watch { [weak self] newState in
                 Task { @MainActor in
                     guard let self = self else { return }
@@ -115,8 +114,8 @@ final class AuthManager: ObservableObject {
                     KoinIOSHelperKt.koinHelper.consumeLogoutNavigation()
                     // The feature ViewModels cache the account in their init and the helper is a process-wide
                     // singleton. Without this, signing in with another account of the same server without killing
-                    // the app left Bookmarks evaluating folder ownership against the previous user. The logout has
-                    // already finished here.
+                    // the app would leave Bookmarks evaluating folder ownership against the previous user. The
+                    // logout has already finished here.
                     KoinIOSHelperKt.koinHelper.resetFeatureViewModels()
                     // Reload saved credentials in LoginViewModel for "remember me" functionality
                     KoinIOSHelperKt.koinHelper.reloadLoginCredentials()

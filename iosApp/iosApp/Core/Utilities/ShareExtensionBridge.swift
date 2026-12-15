@@ -14,7 +14,7 @@ enum ShareExtensionBridge {
 
     /// One import at a time: `syncNow` and the background task both call it, and an app that
     /// is suspended midway and returns to the foreground would launch another on the same queue, giving a
-    /// duplicated card or "Add to note" (the same fault as `InFlightCreates` in Kotlin).
+    /// duplicated card or "Add to note" (the same problem `InFlightCreates` avoids in Kotlin).
     @MainActor private static var importing = false
 
     /// Item by item, removing each from the queue as soon as Room has it: if the app dies

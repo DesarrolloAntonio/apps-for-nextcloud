@@ -1,31 +1,20 @@
 import XCTest
 
-/// Deleting a **subfolder** from the Bookmarks sidebar (iOS side).
+/// Deleting a subfolder from the Bookmarks sidebar, with the ⋮ menu of its row.
 ///
-/// ## Why it exists
+/// The whole row is a `Button` and the ⋮ is a `Menu` inside its label (`BookmarksSidebarRows.swift`), a
+/// nesting where the outer button can swallow the tap. That is why the test uses the visible ⋮, like a person
+/// would, and not a long press.
 ///
-/// A user reported that deleting a folder that is **inside another one** "doesn't work". On Android the same
-/// operation works end to end: `DELETE /folder/{id}` is sent and the folder disappears from the server. So if
-/// there is a bug, it is on iOS.
+/// The row must disappear from the screen and the server must stop returning the folder. The first alone would
+/// pass if the UI hid the row without deleting anything; the second alone cannot tell "the app deleted it"
+/// from "`tearDown` deleted it".
 ///
-/// No test covered this.
-///
-/// ## What it checks, and why
-///
-/// The concrete suspect is the ⋮ menu: on iOS the whole row is a `Button` and the menu is a `Menu` **inside its
-/// label** (`BookmarksSidebarRows.swift`). That nesting is the classic case where the outer button swallows the
-/// tap. It is mitigated with `.buttonStyle(.borderless)`, which usually is enough, but it is the first thing to
-/// rule out. That is why the test does **not** use a long press: it uses the visible ⋮, like a person would.
-///
-/// The oracle is double on purpose: the row must disappear from the screen **and** the server must no longer
-/// return it. The first alone would pass if the UI hid the row without deleting anything; the second alone
-/// cannot tell "the app deleted it" from "`tearDown` deleted it".
-///
-/// The folder is created through the API on every run (`QA_SUB_DEL_<n>`), so the test can be repeated and does
-/// not depend on anyone leaving data prepared in the account.
+/// The folder is created through the API on every run, so the test can be repeated. The account only needs
+/// the parent folder.
 final class BookmarksFolderDeleteUITest: BaseUITest {
 
-    /// Parent folder of the test account.
+    /// Id of the root folder of the test account that acts as the parent.
     private let parentFolderId = 6
     private var childFolderId: Int?
     private var childTitle = ""
@@ -92,8 +81,6 @@ final class BookmarksFolderDeleteUITest: BaseUITest {
         return walk(data)
     }
 
-    /// Which folder rows XCUITest sees right now. It goes in the failure message: a bare "not found"
-    /// without saying what IS there forces another full run to find out.
     /// How many folder rows there are right now. Tells whether a parent is expanded.
     private func folderRowCount() -> Int {
         app.descendants(matching: .any)
@@ -134,24 +121,17 @@ final class BookmarksFolderDeleteUITest: BaseUITest {
         // How many root folders there are before expanding: the reference to know whether it expanded.
         let rootRows = folderRowCount()
 
-        // The child is rendered right under the parent, which is on screen: there is no need to scroll to find
-        // it. What is needed is to **wait**, because the folder is created through the API milliseconds before
-        // launch and the app first draws its local copy of the tree. Expanding is retried in case a refresh
-        // collapses the parent again.
-        //
-        // Checked by hand in the iPhone simulator: creating a folder on the server and relaunching the app shows
-        // it, so this is a wait and not an app bug.
+        // The child is rendered right under the parent, which is on screen, so there is no need to scroll to find
+        // it, only to wait: the folder is created through the API milliseconds before launch and the app first draws
+        // its local copy of the tree.
         let row = app.buttons["bm_folder_row_\(childId)"]
 
-        // First: make sure the parent ends up EXPANDED. The earlier attempt retried "if the child is missing,
-        // tap the chevron", and since the child was never there it **toggled** expand/collapse every five
-        // seconds, so it was closed half of the time. It is checked by the number of folder rows: with only the
-        // roots, it is collapsed.
+        // First: make sure the parent ends up EXPANDED. It is checked by the number of folder rows (with only the
+        // roots, it is collapsed): tapping the chevron just because the child is missing would collapse it again.
         var attempts = 0
         while folderRowCount() <= rootRows && attempts < 4 {
-            // Tap by COORDINATE, not with a plain `tap()`. On the iPhone the chevron is a button inside the row's
-            // `Button` and XCUITest did not manage to activate it: the test spent minutes "expanding" without the
-            // parent ever opening, while the same tap by pixels (idb) does open it. On the iPad `tap()` was enough.
+            // Tap by COORDINATE, not with a plain `tap()`: on the iPhone the chevron is a button inside the row's
+            // `Button` and XCUITest does not manage to activate it.
             if chevron.exists {
                 chevron.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
             }
@@ -159,14 +139,10 @@ final class BookmarksFolderDeleteUITest: BaseUITest {
             attempts += 1
         }
 
-        // Now just wait, without touching the chevron again: the folder is created through the API
-        // milliseconds before launch and the app first draws its local copy of the tree.
-        // Checked by hand in the simulator: creating a folder on the server and relaunching the app shows it,
-        // so this is a wait and not an app bug.
+        // Now just wait, without touching the chevron again.
         if !row.waitForExistence(timeout: 30) {
-            // Relaunch the app. Checked by hand in the simulator: creating a folder on the server and **reopening**
-            // the app shows it. On launch the app first draws its local copy of the tree and refreshes afterwards,
-            // and the folder is created seconds before the first launch, so sometimes it misses that first refresh.
+            // Relaunch the app: on launch it first draws its local copy of the tree and refreshes afterwards, and a
+            // folder created just before the first launch can miss that first refresh.
             app.terminate()
             app.launch()
             let bookmarks2 = app.descendants(matching: .any)["home_tile_bookmarks"].firstMatch
@@ -194,8 +170,7 @@ final class BookmarksFolderDeleteUITest: BaseUITest {
                 "Tree:\n\(String(app.debugDescription.prefix(3000)))"
         )
 
-        // The visible ⋮, not the long press: it is what a person uses, and it is exactly the control under
-        // suspicion.
+        // The visible ⋮, not the long press: see the class comment.
         let menu = app.buttons["bm_folder_menu_\(childId)"]
         XCTAssertTrue(menu.waitForExistence(timeout: timeout), "The subfolder has no ⋮ menu")
         menu.tap()

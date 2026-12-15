@@ -156,8 +156,7 @@ struct CardDetailsView: View {
 
     // MARK: - ⋯ menu
 
-    /// Archive used to be a wide grey button in the middle of the content, competing with the
-    /// description for attention. It is a rare action: its place is the bar menu.
+    /// Archiving is a rare action: its place is the bar menu, not the content.
     private var overflowMenu: some View {
         Menu {
             if viewModel.card.archived {
@@ -199,8 +198,7 @@ struct CardDetailsView: View {
     }
 
     private var tabBar: some View {
-        // The design's segmented control instead of underlined tabs. The file and comment counters
-        // are kept: the design does not have them, but here they are informative.
+        // Segmented control with the file and comment counters.
         MistSegmented(
             items: CardDetailTab.allCases,
             selection: Binding(

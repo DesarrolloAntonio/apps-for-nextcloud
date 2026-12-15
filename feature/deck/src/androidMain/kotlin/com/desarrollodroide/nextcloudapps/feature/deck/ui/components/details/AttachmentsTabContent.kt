@@ -132,9 +132,7 @@ fun AttachmentsTabContent(
                         attachment = attachment,
                         serverUrl = serverUrl,
                         authHeader = authHeader,
-                        boardId = boardId,
                         cardId = cardId,
-                        stackId = stackId,
                         onDelete = { onDeleteAttachment(attachment.id) },
                         modifier = Modifier.padding(horizontal = 16.dp)
                     )
@@ -210,9 +208,7 @@ private fun AttachmentItem(
     attachment: Attachment,
     serverUrl: String,
     authHeader: String,
-    boardId: Int,
     cardId: Int,
-    stackId: Int,
     onDelete: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -222,7 +218,7 @@ private fun AttachmentItem(
     // lists, folders, bookmarks, notes and feeds all do).
     var confirmingDelete by remember { mutableStateOf(false) }
     val mimeType = attachment.extendedData?.mimetype ?: ""
-    val isImage = mimeType.startsWith("image/") && mimeType !in listOf("image/svg+xml", "image/x-icon")
+    val isImage = AttachmentUtils.isPreviewable(mimeType)
 
     Card(
         modifier = modifier,
@@ -242,10 +238,7 @@ private fun AttachmentItem(
             if (isImage) {
                 val imageUrl = AttachmentUtils.buildAttachmentPreviewUrl(
                     serverUrl = serverUrl,
-                    boardId = boardId,
-                    stackId = stackId,
                     cardId = cardId,
-                    attachmentId = attachment.id,
                     attachment = attachment,
                     width = 200,
                     height = 200

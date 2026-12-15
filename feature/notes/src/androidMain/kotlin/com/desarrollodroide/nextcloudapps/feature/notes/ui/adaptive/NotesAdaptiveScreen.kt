@@ -13,7 +13,6 @@ import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
 import androidx.compose.material3.adaptive.layout.AnimatedPane
 import androidx.compose.material3.adaptive.layout.ListDetailPaneScaffoldRole
-import androidx.compose.material3.adaptive.layout.PaneScaffoldDirective
 import androidx.compose.material3.adaptive.layout.calculatePaneScaffoldDirective
 import androidx.compose.material3.adaptive.navigation.BackNavigationBehavior
 import androidx.compose.material3.adaptive.navigation.NavigableListDetailPaneScaffold
@@ -383,7 +382,6 @@ fun NotesAdaptiveScreen(
                     uiState.conflicts.map { it.id }.toSet()
                 },
                 pendingNoteIds = uiState.pendingNoteIds,
-                selectedNote = uiState.selectedNote,
                 searchQuery = uiState.searchQuery,
                 selectedCategory = uiState.selectedCategory,
                 showFavoritesOnly = uiState.showFavoritesOnly,

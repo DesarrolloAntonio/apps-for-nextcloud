@@ -37,8 +37,7 @@ class NotesViewModelWrapper: ObservableObject {
     var editingNoteId: Int32? { uiState.editingNoteId?.int32Value }
     var editCategory: String { uiState.editCategory }
     // Settable + @Published so a view can bind `.errorAlert(error:)` and the framework can clear it on
-    // dismiss (mirrors News/Bookmarks). A computed get-only property could not back a Binding, so Notes
-    // errors were swallowed.
+    // dismiss (mirrors News/Bookmarks); a computed get-only property cannot back a Binding.
     @Published var error: String?
     var snackbarMessage: String? { uiState.snackbarMessage }
     var showDeleteDialog: Bool { uiState.showDeleteDialog }
@@ -57,8 +56,7 @@ class NotesViewModelWrapper: ObservableObject {
     /// Total counts for sidebar badges.
     var allNotesCount: Int { allNotes.count }
     var favoritesCount: Int { allNotes.filter { $0.favorite }.count }
-    /// Notes without a category. Android always had its "Uncategorized" row and iOS did not, so on the
-    /// iPhone sidebar and on iPad there was no way to reach those notes except through "All notes".
+    /// Notes without a category, which have their own "Uncategorized" row.
     var uncategorizedCount: Int { allNotes.filter { $0.category.isEmpty }.count }
     func countForCategory(_ category: String) -> Int {
         allNotes.filter { $0.category == category }.count
@@ -73,10 +71,9 @@ class NotesViewModelWrapper: ObservableObject {
     var resolveConflictError: String? { uiState.resolveConflictError }
 
     /// Phone list style (Compact chips vs Sidebar categories), persisted in the shared VM.
-    /// Kept apart from `uiState` ON PURPOSE: the change has to be **synchronous** so it can be wrapped
-    /// in `withAnimation`. Read from `uiState`, the new value arrived through the `StateFlow` observer
-    /// inside a later `Task`, that is, already outside the animation transaction, and the button bar went
-    /// from 1 to 3 at once. See `toggleListStyle()`.
+    /// Kept apart from `uiState` ON PURPOSE: the change has to be synchronous so it can be wrapped in
+    /// `withAnimation`. Through `uiState` the new value arrives inside a later `Task`, outside the
+    /// animation transaction, and the button bar jumps. See `toggleListStyle()`.
     @Published private(set) var listStyle: NotesListStyle
 
     // MARK: - Init
@@ -114,8 +111,8 @@ class NotesViewModelWrapper: ObservableObject {
             pendingNoteIds: [],
             conflictCount: 0,
             conflicts: [],
-            // Which conflict is being resolved. Nothing on iOS reads it yet (the tray here has no per-row
-            // spinner), but the Obj-C init requires every field.
+            // Which conflict is being resolved. iOS does not read it (the tray keeps its own `resolving`), but
+            // the Obj-C init requires every field.
             resolvingConflictId: nil,
             resolveConflictError: nil,
             // The saved style, not the default one. If `.compact` is set blindly here, the first frame draws the
@@ -133,9 +130,9 @@ class NotesViewModelWrapper: ObservableObject {
         uiStateCancellable = wrapper.watch { [weak self] state in
             Task { @MainActor in
                 self?.uiState = state
-                // Do NOT rewrite the search field with the echo of what we just sent. It went up to the Kotlin
-                // ViewModel and came back late: when typing fast, the echo of "abc" arrived after you had typed
-                // "abcd" and ate the letter. Only adopt a value that really differs from the one this field sent.
+                // Do NOT rewrite the search field with the echo of what was just sent: it comes back from the Kotlin
+                // ViewModel late, and when typing fast it would eat letters. Only adopt a value that really differs
+                // from the one this field sent.
                 if state.searchQuery != self?.lastSentSearchQuery {
                     self?.searchQuery = state.searchQuery
                     self?.lastSentSearchQuery = state.searchQuery
@@ -158,7 +155,7 @@ class NotesViewModelWrapper: ObservableObject {
 
     func refresh() async {
         viewModel.loadNotes()
-        // Wait for it to really finish, not half a second blindly.
+        // Wait for it to really finish.
         await awaitLoadingFinished { [weak self] in self?.isLoading ?? false }
     }
 
@@ -209,8 +206,8 @@ class NotesViewModelWrapper: ObservableObject {
         viewModel.toggleFavorite(note: note)
     }
 
-    /// Flip the persisted phone list style (Compact <-> Sidebar). The state observer
-    /// updates `listStyle`, which re-routes NotesPhoneRootView.
+    /// Flips the phone list style (Compact <-> Sidebar), which re-routes NotesPhoneRootView, and
+    /// persists it.
     func toggleListStyle() {
         let next: NotesListStyle = (listStyle == .compact) ? .sidebar : .compact
         // Locally first and inside the animation, so the button bar animates the change from 1 to 3 (or

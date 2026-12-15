@@ -60,14 +60,12 @@ import org.koin.compose.koinInject
  *
  * @param viewModel ViewModel for upcoming cards
  * @param onBackClick Callback when navigating back (only shown on phones)
- * @param isExpanded Whether the layout is in expanded mode (tablet with both panes visible)
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun UpcomingCardsPaneContent(
     viewModel: UpcomingCardsViewModel,
-    onBackClick: (() -> Unit)?,
-    isExpanded: Boolean = false
+    onBackClick: (() -> Unit)?
 ) {
     val detailNavController = rememberNavController()
 
@@ -276,7 +274,6 @@ private fun UpcomingCardsListContent(
         }
 
         MoveCopyCardDialog(
-            card = card,
             currentBoardId = sourceBoardId ?: 0,
             availableBoards = availableBoards,
             onDismiss = { moveCopyCard = null },

@@ -80,40 +80,24 @@ class SettingsViewModelTest {
         val state = createViewModel().state.value
 
         assertEquals(ThemeMode.DARK, state.themeMode)
-        assertTrue(state.isDarkMode)
         assertFalse(state.useDynamicColors)
         assertEquals(0xFF336699.toInt(), state.seedColor)
         assertFalse(state.useBlurEffects)
     }
 
     @Test
-    fun `isDarkMode comes from the stored mode and is false in AUTO`() = runTest {
+    fun `the theme follows the stored one when it changes elsewhere`() = runTest {
         val viewModel = createViewModel()
         assertEquals(ThemeMode.AUTO, viewModel.state.value.themeMode)
-        assertFalse(viewModel.state.value.isDarkMode)
 
         // The repository changes from elsewhere (another screen, iOS): the state follows it live.
         settingsRepo.theme.value = ThemeMode.DARK
 
         assertEquals(ThemeMode.DARK, viewModel.state.value.themeMode)
-        assertTrue(viewModel.state.value.isDarkMode)
     }
 
     @Test
-    fun `toggleTheme pasa de AUTO a DARK y de DARK a LIGHT`() = runTest {
-        val viewModel = createViewModel()
-
-        viewModel.toggleTheme()
-        assertEquals(ThemeMode.DARK, viewModel.state.value.themeMode)
-
-        viewModel.toggleTheme()
-        assertEquals(ThemeMode.LIGHT, viewModel.state.value.themeMode)
-        assertFalse(viewModel.state.value.isDarkMode)
-        assertEquals(listOf(ThemeMode.DARK, ThemeMode.LIGHT), settingsRepo.setThemeModeCalls)
-    }
-
-    @Test
-    fun `setThemeMode guarda el modo elegido`() = runTest {
+    fun `setThemeMode stores the chosen mode`() = runTest {
         val viewModel = createViewModel()
 
         viewModel.setThemeMode(ThemeMode.LIGHT)

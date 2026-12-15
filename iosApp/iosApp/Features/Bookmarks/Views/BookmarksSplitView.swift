@@ -12,10 +12,9 @@ struct BookmarksSplitView: View {
     @StateObject private var viewModel = BookmarksViewModelWrapper()
 
     @State private var columnVisibility: NavigationSplitViewVisibility = .all
-    /// Drives sidebar → list navigation when the split collapses on iPhone.
-    /// Sidebar rows are Buttons (not List selection), so flipping this to
-    /// .detail is what actually pushes the list; the system Back sets it
-    /// back to .sidebar. Ignored on iPad (regular width).
+    /// Column shown if the split collapses to a single one; ignored in regular width.
+    /// Sidebar rows are Buttons (not List selection), so flipping this to .detail is
+    /// what pushes the list; the system Back sets it back to .sidebar.
     @State private var preferredCompactColumn: NavigationSplitViewColumn = .sidebar
     @State private var showCreateSheet = false
     /// When set, the create sheet hides its folder picker and saves into this folder.
@@ -34,8 +33,8 @@ struct BookmarksSplitView: View {
     @State private var showEmptyTrashConfirm = false
 
     var body: some View {
-        // The shared view models only report writes through `snackbarMessage` and no
-        // view read it. See `AppSnackbar`.
+        // The shared ViewModel only reports how writes went through `snackbarMessage`. See
+        // `AppSnackbar`.
         snackbarContent
             .appSnackbar(message: viewModel.snackbarMessage) { viewModel.clearSnackbar() }
     }
@@ -48,10 +47,10 @@ struct BookmarksSplitView: View {
             detailContent
         }
         .navigationSplitViewStyle(.balanced)
-        // A single background for all panes: with one per pane there was a cut at the divider.
+        // A single background for all panes: with one per pane there is a cut at the divider.
         .mistSharedCanvas(tint: nil)
-        // Compact-width back-to-sidebar never told the ViewModel — `selectedFolder` stayed
-        // set, silently scoping search/refresh/move to the old folder.
+        // Going back to the sidebar in compact width does not tell the ViewModel: `selectedFolder`
+        // would stay set and silently scope search/refresh/move to a folder that is not on screen.
         // On regular width the detail stays visible, so the selection is legitimately kept.
         .onChange(of: preferredCompactColumn) { _, column in
             if column == .sidebar && viewModel.selectedFolder != nil {
@@ -60,8 +59,8 @@ struct BookmarksSplitView: View {
         }
         .sheet(isPresented: $showCreateSheet) {
             CreateBookmarkSheet(
-                // Only own folders are valid create destinations (foreign ones are read-only).
-                // Moving to a shared folder WITH write access is allowed, not only to your own.
+                // Own folders and shared ones WITH write access are valid destinations; the other foreign
+                // folders are read-only.
                 folders: viewModel.folders.filter { viewModel.canManageFolder($0) },
                 initialFolderId: viewModel.selectedFolder?.id,
                 lockedFolder: lockedCreateFolder,
@@ -131,7 +130,7 @@ struct BookmarksSplitView: View {
         .errorAlert(error: $viewModel.error)
     }
 
-    /// Show the bookmarks list when a sidebar option is tapped on iPhone.
+    /// Shows the bookmarks list when a sidebar option is tapped and the split is collapsed.
     private func showListPane() {
         preferredCompactColumn = .detail
     }

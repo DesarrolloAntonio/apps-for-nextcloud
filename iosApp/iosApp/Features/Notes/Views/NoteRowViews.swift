@@ -15,7 +15,7 @@ struct NoteListRow: View {
     let onChangeCategory: () -> Void
     /// Not uploaded to the server yet.
     var isPending: Bool = false
-    /// Android's row said "Conflict"; on iOS there was only the banner at the top.
+    /// The note has a sync conflict, and the row says so, as on Android.
     var hasConflict: Bool = false
 
     /// The accent colour from Settings, as in Bookmarks.
@@ -91,7 +91,7 @@ struct NoteListRow: View {
             .padding(.leading, 18)
             .padding(.trailing, 4)
             .frame(maxWidth: .infinity, alignment: .leading)
-            // On iPad it is the only thing that says which note you are viewing in the other pane.
+            // Where the list stays next to the open note, it is the only thing that says which one it is.
             .background { if isSelected { Rectangle().fill(accent.opacity(0.16)) } }
             .contentShape(Rectangle())
             .overlay(alignment: .top) {
@@ -139,7 +139,7 @@ struct NoteListRow: View {
         } label: {
             Image(systemName: "ellipsis")
                 .foregroundStyle(MistScheme.current(colorScheme).tertiary)
-                // 44 pt target, as in Bookmarks: with 20 you had to hit it with the tip of your finger.
+                // 44 pt target, as in Bookmarks: the glyph alone is hard to hit with a finger.
                 .frame(width: 44, height: 44)
                 .contentShape(Rectangle())
         }
@@ -160,7 +160,7 @@ struct NoteGridCard: View {
     let onChangeCategory: () -> Void
     /// Not uploaded to the server yet.
     var isPending: Bool = false
-    /// Android's row said "Conflict"; on iOS there was only the banner at the top.
+    /// The note has a sync conflict, and the card says so, as on Android.
     var hasConflict: Bool = false
 
     var body: some View {
@@ -198,8 +198,8 @@ struct NoteGridCard: View {
                         MistChip("Pending", accent: .gold)
                     }
                     if !note.category.isEmpty {
-                        // A single line: in the narrow iPhone column "QA_IOS_Cat" broke in two with a hyphen inside the
-                        // capsule.
+                        // A single line: in the narrow iPhone column a long category would break in two with a hyphen
+                        // inside the capsule.
                         Text(note.category)
                             .font(.caption2)
                             .fontWeight(.medium)
@@ -273,7 +273,7 @@ enum NoteContentUtils {
             ("(?m)^\\s*\\d+\\.\\s+", ""),
             ("(?m)^\\s*>\\s?", ""),
             // Tables: the separator row says nothing; in the other rows the pipes become spaces. Without
-            // this the summary read "… | a | b | |---|---| | 1 | 2 | …".
+            // this the summary would read "… | a | b | |---|---| | 1 | 2 | …".
             ("(?m)^\\s*\\|?[\\s:|-]*-[\\s:|-]*\\|?\\s*$", ""),
             ("(?m)^\\s*\\|(.*)\\|\\s*$", "$1"),
             ("\\|", " "),
@@ -282,9 +282,8 @@ enum NoteContentUtils {
             ("\\*(.+?)\\*", "$1"),
             ("~~(.+?)~~", "$1"),
             ("`+([^`]*)`+", "$1"),
-            // An underscore only marks emphasis OUTSIDE a word. The old rule (`_{1,3}([^_]+)_{1,3}`) ate the
-            // inner ones, and `OFFLINE_EDIT_BACK` was drawn as `OFFLINEEDITBACK`. CommonMark doesn't allow
-            // intraword emphasis with `_` either.
+            // An underscore only marks emphasis OUTSIDE a word, as in CommonMark: matching the inner ones
+            // would turn `SOME_LONG_NAME` into `SOMELONGNAME`.
             ("(?<![\\p{L}\\p{N}_])__(.+?)__(?![\\p{L}\\p{N}_])", "$1"),
             ("(?<![\\p{L}\\p{N}_])_(.+?)_(?![\\p{L}\\p{N}_])", "$1")
         ]

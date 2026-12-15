@@ -2,15 +2,10 @@ import SwiftUI
 
 /// A card date (due or start), as **one row** that opens a calendar.
 ///
-/// Each date used to be a box with an inline `DatePicker`, which had two serious problems:
+/// The sheet writes once, on tapping "Save": an inline `DatePicker` would call `onChange`, and send a
+/// PUT, on every turn of the wheel.
 ///
-/// 1. **It wrote on every turn of the wheel.** The binding's `set:` called `onChange` on every picker
-///    change, so moving the minute from 00 to 45 fired dozens of PUTs against the server. Now it
-///    writes **once**, on tapping "Save".
-/// 2. It took a whole box just to say "no date".
-///
-/// The sheet also brings the shortcuts the web has (today, tomorrow, next week), which is how 90 % of
-/// dates get set.
+/// The sheet also brings the shortcuts the web has (today, tomorrow, next week).
 struct CardDateRow: View {
     enum Kind {
         case due

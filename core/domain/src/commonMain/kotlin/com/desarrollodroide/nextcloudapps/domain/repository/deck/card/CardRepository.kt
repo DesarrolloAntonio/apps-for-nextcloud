@@ -115,7 +115,7 @@ interface CardRepository {
     suspend fun getPendingCloneOps(): List<PendingCloneOp> = emptyList()
     suspend fun executePendingClone(op: PendingCloneOp): Result<Card> =
         Result.failure(NotImplementedError())
-    suspend fun getPendingCloneCardsCount(): Int = 0
+
     fun observePendingCloneCards(): kotlinx.coroutines.flow.Flow<List<Card>> =
         kotlinx.coroutines.flow.flowOf(emptyList())
     suspend fun discardPendingClone(tempCardId: Int) {}

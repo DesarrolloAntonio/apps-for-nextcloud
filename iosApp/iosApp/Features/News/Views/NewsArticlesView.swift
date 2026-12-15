@@ -22,15 +22,6 @@ enum ArticleFilterOption: String, CaseIterable {
     }
 
     var index: Int { Self.allCases.firstIndex(of: self) ?? 0 }
-
-    /// Convert to NewsFilter for ViewModel
-    var newsFilter: NewsFilter {
-        switch self {
-        case .all: return .all
-        case .unread: return .unread
-        case .starred: return .starred
-        }
-    }
 }
 
 // MARK: - Glass Segmented Filter Bar
@@ -124,9 +115,9 @@ struct NewsArticlesView: View {
 
     /// The filter the `sticky` set was last seeded for.
     ///
-    /// `.task(id:)` also runs **every time the view reappears**, not only when the id changes.
-    /// Coming back from the detail view it re-seeded the sticky set with whatever was unread AT THAT
-    /// MOMENT, without the article that had just been read, so that article vanished from the list.
+    /// `.task(id:)` also runs every time the view reappears, not only when the id changes. Without this,
+    /// coming back from the detail view would re-seed the sticky set without the article that has just
+    /// been read, and that article would vanish from the list.
     @State private var seededFilter: ArticleFilterOption?
 
     /// The chip is seeded from the ViewModel once per view (see `onAppear`).
@@ -208,12 +199,6 @@ struct NewsArticlesView: View {
         viewModel.items.filter { $0.unread }.count
     }
 
-    /// Compute filtered and sorted items (used for async update)
-    /// Uses sticky IDs so items remain visible after being marked as read during scroll
-    /// Sets the chip to whatever the ViewModel says.
-    ///
-    /// It only assigns when the value differs: the chip does not write to the ViewModel (see the
-    /// `onChange` of `selectedFilter`), but the guard avoids needless recompositions.
     /// The ViewModel's filter, translated to the chip.
     private var filterFromViewModel: ArticleFilterOption {
         switch viewModel.uiState.currentFilter {
@@ -232,11 +217,9 @@ struct NewsArticlesView: View {
 
     /// Recomputes the list, first keeping whatever is being viewed and still unread.
     ///
-    /// The `sticky` set used to be seeded ONLY when the filter changed, with the articles loaded at
-    /// that instant. Entering with the filter already set (sidebar "Unread") there were none yet, so
-    /// it stayed empty. Result: opening an article marked it as read and it **vanished from the
-    /// list**, which then shifted under the finger. Accumulating here, what has been seen unread
-    /// stays until the next refresh, which is what the sticky set promises.
+    /// Seeding the `sticky` set only when the filter changes is not enough: on entering with the filter
+    /// already set (sidebar "Unread") there are no articles loaded yet, so the set would stay empty and
+    /// opening an article would remove it from the list, which would shift under the finger.
     private func refreshDisplayedItems() {
         if selectedFilter == .unread {
             stickyUnreadIds.formUnion(viewModel.items.filter { $0.unread }.map { $0.id })
@@ -286,7 +269,7 @@ struct NewsArticlesView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         // The background goes here and not on the list: on the list alone, "Loading articles…" and
-        // the empty state showed over the system white.
+        // the empty state would show over the system white.
         .background { MistBackground(spansSplitView: true) }
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -431,24 +414,18 @@ struct NewsArticlesView: View {
             refreshDisplayedItems()
         }
         .onChange(of: viewModel.items) { _, _ in
-            // Don't clear sticky IDs here - they should persist until filter changes or refresh
-            // The sticky IDs are cleared in .task(id: selectedFilter) and .refreshable
+            // Don't clear sticky IDs here - they should persist until filter changes or refresh.
+            // They are cleared in .task(id: selectedFilter), .refreshable and resetScrollState().
 
             // Don't reset scroll tracking on item changes - just update displayed items
             refreshDisplayedItems()
         }
         .onAppear {
-            // The chip used to ALWAYS start at `.all` and nothing seeded it from the ViewModel.
-            // Entering through the "Unread" card on the home screen, the VM did filter (its query
-            // becomes `observeUnreadItems`) but the bar said "All". And since "All" already showed as
-            // selected, tapping it emitted no change: **there was no way back to all the articles**
-            // from this screen.
-            //
-            // Only the FIRST time. `onAppear` also fires when returning from the detail view, and the
-            // chip filters locally (the ViewModel stays on "All" with a feed selected): re-seeding it
-            // there put the chip back on "All" and the list changed under the finger, so you came
-            // back with "Unread" and landed at another position with read items mixed in. Real
-            // ViewModel changes are followed by the list's `onChange(of: currentFilter)`.
+            // The chip is seeded from the ViewModel, but only the FIRST time. `onAppear` also fires when
+            // returning from the detail view, and the chip filters locally (the ViewModel stays on "All"
+            // with a feed selected): re-seeding it there would put it back on "All" and change the list
+            // under the finger. Later ViewModel changes are followed by the list's
+            // `onChange(of: currentFilter)`.
             if !chipSeededFromViewModel {
                 chipSeededFromViewModel = true
                 syncFilterChipFromViewModel()
@@ -602,19 +579,13 @@ struct NewsArticlesView: View {
                     ) {
                         selectedArticle = article
                     }
-                    // The canvas glass card goes on the row; the padding goes INSIDE the card, or its
-                    // `clipShape` cuts the text.
+                    // The padding goes INSIDE the card, or its `clipShape` cuts the text.
                     .padding(.horizontal, 15)
                     .padding(.vertical, 13)
                     .mistCard(radius: 26)
                     .padding(.vertical, 7)
-                    // The swipe actions come from the SETTINGS, not hard-wired.
-                    //
-                    // They used to be fixed (swipe right marked as read, left starred) and the
-                    // "Swipe actions" setting did nothing at all: you could pick Share or None and
-                    // still get the same thing. In SwiftUI the `leading` edge is revealed by dragging
-                    // to the RIGHT, so it uses `swipeRightAction`, and `trailing` uses
-                    // `swipeLeftAction`.
+                    // In SwiftUI the `leading` edge is revealed by dragging to the RIGHT, so it uses
+                    // `swipeRightAction`, and `trailing` uses `swipeLeftAction`.
                     .swipeActions(edge: .leading, allowsFullSwipe: true) {
                         swipeButton(for: viewModel.settings.swipeRightAction, article: article)
                     }
@@ -622,23 +593,16 @@ struct NewsArticlesView: View {
                         swipeButton(for: viewModel.settings.swipeLeftAction, article: article)
                     }
                     // Measure `minY`, not `maxY`: the `List` drops the cell as soon as its bottom edge
-                    // crosses the top one, so a row's `maxY` never reports a negative value (measured:
-                    // the last one that arrives is 0.67 or 2.0). It used to work by accident, because
-                    // the 8 pt `listRowInsets` left the row taller than its cell; with the padding
-                    // inside the row that is gone.
+                    // crosses the top one, so a row's `maxY` never reports a negative value.
                     .onGeometryChange(for: CGFloat.self) { geo in
                         geo.frame(in: .named("articleListSpace")).minY
                     } action: { _, newMinY in
                         rowMinYs[article.id] = newMinY
                         updateMarkAsReadFromGeometry()
                     }
-                    // The `listRow*` modifiers must go **last**, AFTER `.onGeometryChange`.
-                    //
-                    // Found by bisection: placed before it, that modifier wraps them and the `List`
-                    // no longer sees them (opaque white background on every row, separators between
-                    // cards, insets ignored). Three minimal rows with the same `listRow*` as the last
-                    // modifier looked perfect in this same list, so the container was fine and the
-                    // problem was the order.
+                    // The `listRow*` modifiers must go LAST, after `.onGeometryChange`: placed before it, that
+                    // modifier wraps them and the `List` does not see them (opaque white background on every
+                    // row, separators between cards, insets ignored).
                     .listRowInsets(EdgeInsets(top: 0, leading: MistScheme.pad,
                                               bottom: 0, trailing: MistScheme.pad))
                     .listRowBackground(Color.clear)
@@ -661,34 +625,23 @@ struct NewsArticlesView: View {
                 rowMinYs.removeAll()
                 await viewModel.refresh()
             }
-            // Changing the filter or the sort order replaces ALL of `displayedItems` and animates a
-            // scroll to the top, but `resetScrollState()` (the only thing that opens the 0.6 s window
-            // in which geometry is ignored) was only called when changing feed or folder. With
-            // `lastReadIndex` and `rowMinYs` still alive over a new list, the read marker fired on
-            // articles the user had never seen: up to 50 at once. On the iPad it is worse, because
-            // toggling Unread/Starred there leaves feed and folder at `nil`, so no reset was possible.
-            // `onAppear` is not enough: `updateFilter` goes to Kotlin and the state is published
-            // **afterwards**, so when seeding the chip the old value is still read. This follows it
-            // once it really changes.
+            // `updateFilter` goes to Kotlin and the state is published afterwards, so `onAppear` can
+            // still read the old value when it seeds the chip. This follows it once it really changes.
             .onChange(of: viewModel.uiState.currentFilter) { _, _ in
                 syncFilterChipFromViewModel()
             }
-            // NOTE: do NOT call `viewModel.updateFilter` here. It was tried, so the chip would really
-            // drive the filter, and it **empties the screen**: with `ALL` and no feed or folder
-            // selected the ViewModel deliberately loads nothing (see the `else` of `observeItems`,
-            // "No selection, no filter → feeds list only"). Entering through the "Unread" card there
-            // is no selection, so switching to `ALL` leaves "No Articles". The chip filters locally
-            // only.
+            // Do NOT call `viewModel.updateFilter` here: the chip only filters locally. With `ALL` and no
+            // feed or folder selected the ViewModel deliberately loads nothing (see the `else` of
+            // `observeItems`), so on entering through the "Unread" card, where there is no selection,
+            // switching to `ALL` would empty the screen.
             .onChange(of: selectedFilter) { _, newFilter in
-                // Filtering means changing list, and scrolling to the top is right there. But when
-                // RETURNING FROM THE DETAIL the chip catches up with the ViewModel (`onAppear` →
-                // `syncFilterChipFromViewModel`), and that fired this same `onChange`: the list was
-                // the same and still jumped to the top.
-                //
-                // It is told apart WITHOUT state: if the chip ends up exactly on what the ViewModel
-                // already says, it has just caught up. An "I am doing this" flag gets stuck if the
-                // `onChange` that consumes it never arrives, and then it stops scrolling up when it
-                // should.
+                // When the chip catches up with the ViewModel (`syncFilterChipFromViewModel`) the list is
+                // the same and must not jump to the top. It is recognised because the chip ends up on
+                // what the ViewModel already says; a flag would get stuck if the `onChange` that consumes
+                // it never arrived.
+                // Any other change replaces ALL of `displayedItems`, so the scroll state has to be reset:
+                // with the old positions over a new list, the read marker would fire on articles the user
+                // has never seen. The same goes for the sort order below.
                 if newFilter == filterFromViewModel {
                     return
                 }
@@ -703,9 +656,8 @@ struct NewsArticlesView: View {
                     proxy.scrollTo(topID, anchor: .top)
                 }
             }
-            // The 1 s Timer was never invalidated anywhere (there was not a single `.onDisappear` in
-            // the whole News module): leaving the screen during the debounce left the fire pending
-            // and it marked as read after you had left.
+            // Without this, leaving the screen during the 1 s debounce would mark articles as read after
+            // the user has left.
             .onDisappear {
                 markAsReadTimer?.invalidate()
                 markAsReadTimer = nil
@@ -1047,9 +999,8 @@ struct ArticleRowView: View {
                             .font(.subheadline)
                             .foregroundStyle(article.unread ? .primary : .secondary)
                             .lineLimit(2)
-                            // Without this, on rows WITH a thumbnail the `List` gave it a single line
-                            // and cut the headline with "…" despite `lineLimit(2)`; rows without an
-                            // image did get two lines.
+                            // Without this, on rows WITH a thumbnail the `List` gives it a single line and
+                            // cuts the headline with "…" despite `lineLimit(2)`.
                             .fixedSize(horizontal: false, vertical: true)
                             .fontWeight(article.unread ? .bold : .regular)
                     }
@@ -1098,12 +1049,9 @@ struct ArticleRowView: View {
 
     // MARK: - Link-only article
 
-    /// The URL to show when the article **is nothing but a link** (Hacker News style feeds:
-    /// `hnrss.org` sends a body like "Article URL: … Comments URL: … Points: … # Comments: …").
-    ///
-    /// The design (`N_LINKS` in `ios4-news.jsx`) draws those articles with a "🔗 URL" line instead
-    /// of an excerpt. The app used to dump the raw body and showed "Article URL: https://… Comments
-    /// URL: https://…".
+    /// The URL to show when the article is nothing but a link (Hacker News style feeds: `hnrss.org`
+    /// sends a body like "Article URL: … Comments URL: … Points: … # Comments: …"). Those rows show the
+    /// URL instead of an excerpt of that body.
     ///
     /// The rule does not look at the feed name: it strips the URLs and the labels of that format
     /// from the text, and if no prose is left, the article is a link.
@@ -1196,12 +1144,11 @@ struct ArticleRowView: View {
 
     private func stripHTML(_ html: String) -> String {
         html.replacingOccurrences(of: "<[^>]+>", with: "", options: .regularExpression)
-            // The list brings the body cut to 500 characters and the cut can fall inside a tag:
-            // `<a target="_blank" …` without `>` showed as is (same fix as Android,
-            // `HtmlUtils.stripHtmlTagsForPreview`). It goes before decoding entities so a legitimate
-            // `&lt;` is not eaten.
+            // The list brings the body cut to 500 characters and the cut can fall inside a tag, such as
+            // `<a target="_blank" …` without `>` (same as Android, `HtmlUtils.stripHtmlTagsForPreview`). It
+            // goes before decoding entities so a legitimate `&lt;` is not eaten.
             .replacingOccurrences(of: "<[^>]*$", with: "", options: .regularExpression)
-            // The same cut can fall inside an entity ("&#03", "&") and showed as is.
+            // The same cut can fall inside an entity ("&#03", "&").
             .replacingOccurrences(of: "&[#a-zA-Z0-9]{0,8}$", with: "", options: .regularExpression)
             .decodingHTMLEntities()
             .trimmingCharacters(in: .whitespacesAndNewlines)

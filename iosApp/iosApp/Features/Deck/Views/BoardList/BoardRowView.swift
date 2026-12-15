@@ -13,8 +13,8 @@ struct BoardRowView: View {
     /// Separates it from the row above inside the glass group.
     var showsTopSeparator: Bool = true
     /// Chevron at the end? On iPhone the row leads to another screen and asks for it; in the iPad split it
-    /// leads nowhere (the selection is shown in the adjacent pane) and there it only steals width from the board
-    /// name, which got truncated.
+    /// leads nowhere (the selection is shown in the adjacent pane) and would only steal width from the board
+    /// name.
     var showsDisclosure: Bool = true
 
     @Environment(\.colorScheme) private var colorScheme
@@ -23,8 +23,7 @@ struct BoardRowView: View {
         let s = MistScheme.current(colorScheme)
         let boardColor = Color(hex: board.color)
         return HStack(spacing: 13) {
-            // The board color goes from being the glyph's tint to being the SHEET: in the design each board is
-            // recognised by its colored square, not by a tinted icon.
+            // The board color fills the square instead of tinting the glyph: each board is recognised by it.
             Image(systemName: isArchived ? "archivebox.fill" : "rectangle.split.3x3.fill")
                 .font(.system(size: 18, weight: .medium))
                 .foregroundStyle(boardColor.mistOnColor)
@@ -48,8 +47,7 @@ struct BoardRowView: View {
                         .foregroundStyle(s.secondary)
 
                     if hasPendingSync {
-                        // The gold chip from the design: "this has changes not uploaded yet". It used to be a small red
-                        // crossed-out cloud icon next to the title, which read as an error.
+                        // Gold and not red: changes that are not uploaded yet are not an error.
                         MistChip("Pending", accent: .gold)
                     }
 

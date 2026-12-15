@@ -14,9 +14,8 @@ import Foundation
 ///   - E2E_B_USERNAME / E2E_B_APP_PASSWORD   (recipient account)
 ///   - E2E_C_USERNAME / E2E_C_APP_PASSWORD   (unrelated account, a negative control)
 ///
-/// Note: `e2e.properties` is **not** read here, because Xcode does not look at it. The same values
-/// have to be set by hand in the scheme's environment variables. It is duplication, but the file
-/// is the source of truth, so copy from there.
+/// Note: `e2e.properties` is not read here, because Xcode does not look at it. The same values have
+/// to be set by hand in the scheme's environment variables.
 ///
 /// ## Why three accounts
 ///
@@ -24,11 +23,6 @@ import Foundation
 /// live on the same device: the tests pair an iOS simulator with an Android emulator, one account
 /// on each. Account C receives nothing and exists as a negative control. Without it, "B sees the
 /// shared folder" would pass just the same with a bug that showed it to everybody.
-///
-/// NOTE: Earlier revisions of this file shipped a real server URL, username
-/// and app-password as defaults. Those were removed. If you cloned an old
-/// version, revoke the app-password on the server and scrub it from your
-/// local git history.
 enum E2ETestConfig {
 
     /// A test account. The password is always an **app password**, never the account's own.
@@ -60,7 +54,7 @@ enum E2ETestConfig {
         appPassword: ProcessInfo.processInfo.environment["E2E_C_APP_PASSWORD"] ?? ""
     )
 
-    // Compatibility alias: the Deck suites use these.
+    // Shortcuts for account A, the one most suites use.
     static var username: String { accountA.username }
     static var appPassword: String { accountA.appPassword }
 

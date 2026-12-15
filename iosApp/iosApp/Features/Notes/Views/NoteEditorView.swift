@@ -21,8 +21,7 @@ struct NoteEditorView: View {
     /// Drives the markdown toolbar's insert-at-caret behavior over the UITextView body.
     @StateObject private var mdController = MarkdownEditorController()
 
-    /// The cursor starts in the Title when the note is new. Without it you created a note and were left
-    /// with no cursor and no keyboard, only the "Title" placeholder.
+    /// The cursor starts in the Title when the note is new, so the keyboard is already up.
     @FocusState private var titleFocused: Bool
 
     /// Whether this is a brand new note (vs editing an existing one).
@@ -64,7 +63,7 @@ struct NoteEditorView: View {
             }
         } message: {
             // Not "permanent": Nextcloud moves the note to the Files trash, and it can be recovered from
-            // there. Saying otherwise scares people for nothing and is false.
+            // there.
             Text("This note will be moved to the server's trash.")
         }
     }
@@ -133,11 +132,8 @@ struct NoteEditorView: View {
 
     // MARK: - Viewer (selected, not editing)
 
-    /// The Notes editor canvas screen in reading mode: large headline, "Modified …" with the
-    /// category as a chip, and the body inside the glass card.
-    ///
-    /// The canvas draws the body in monospace because its sample note is code; here the markdown
-    /// is still rendered, which is what the app does.
+    /// The note in reading mode: large headline, "Modified …" with the category as a chip, and the body,
+    /// rendered from markdown, inside the glass card.
     private func viewerContent(for note: Note) -> some View {
         let mist = MistScheme.current(colorScheme)
         return ScrollView {
@@ -197,18 +193,12 @@ struct NoteEditorView: View {
     @ToolbarContentBuilder
     private var toolbarContent: some ToolbarContent {
         if viewModel.isEditing {
-            // There used to be a "Cancel" button here, and it was a lie: the editor autosaves with a 2 s debounce,
-            // so by the time you tap it what you typed is ALREADY in Room and **already uploaded to the
-            // server**. Typing ` CANCELLED`, tapping Cancel and calling `GET /notes/{id}` returned that text.
-            // `cancelEditing()` only cleared the on-screen buffer, which is the worst of both worlds: it
-            // looks like it discards and it does not.
-            //
-            // With autosave there is no "cancel", there is undo: that is what Apple Notes and the Nextcloud
-            // web app do, and neither has that button. Leaving with `<` saves, and Android does the same.
+            // There is no "Cancel" button on purpose: the editor autosaves with a 2 s debounce, so by the time it
+            // is tapped the text is already in Room and on the server. It would look like it discards and it
+            // would not. Leaving with `<` saves, as on Android.
             ToolbarItem(placement: .confirmationAction) {
-                // Saving can take a while: the server locks the note's file and waits of 20-30 s have been
-                // measured. With no signal you tap "Save" and cannot tell whether anything happened, which is
-                // exactly what a user reported on the conflicts sheet.
+                // Saving can take 20-30 s, because the server locks the note's file: without a sign of progress you
+                // cannot tell whether the tap did anything.
                 if viewModel.isSavingNote {
                     HStack(spacing: 6) {
                         ProgressView()
@@ -218,10 +208,8 @@ struct NoteEditorView: View {
                 Button("Save") {
                     viewModel.saveNote()
                 }
-                // Nextcloud Notes derives the title from the first line, so requiring it separately
-                // blocked saving a note where you had only typed the body, with a dead button and no
-                // explanation. It is only blocked if there is NOTHING to save, which is also what the
-                // server rejects.
+                // Nextcloud Notes derives the title from the first line, so a note with only a body can be saved. It
+                // is only blocked if there is NOTHING to save, which is also what the server rejects.
                 .disabled(
                     viewModel.editTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
                     viewModel.editContent.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -273,9 +261,8 @@ struct NoteEditorView: View {
 private extension String {
     /// Minimal markdown → HTML conversion good enough for inline preview.
     ///
-    /// Covers the same as Android's renderer (`com.mikepenz.markdown`) so that **the same note
-    /// does not look broken on one platform and fine on the other**: **tables** and **quotes** used
-    /// to show up raw (`| a | b |`, `> quote`) here while Android rendered them.
+    /// Covers the same as Android's renderer (`com.mikepenz.markdown`), tables and quotes included, so
+    /// that the same note looks right on both platforms.
     func markdownToHTML() -> String {
         // Escape HTML first: from here on the `>` of quotes travels as `&gt;`.
         var html = self
@@ -284,8 +271,7 @@ private extension String {
             .replacingOccurrences(of: ">", with: "&gt;")
 
         // Tables. Done in one pass over the lines (a table is a BLOCK, not a loose line) and the
-        // result is parked behind a placeholder: otherwise the final `\n → <br/>` would put breaks
-        // inside the `<table>` and break it.
+        // result is parked behind a placeholder, so that the rules below do not touch it.
         var tables: [String] = []
         html = html.extractingTables(into: &tables)
 
@@ -359,10 +345,8 @@ private extension String {
                     j += 1
                 }
                 // No `<table>` is emitted: `NativeHTMLText` goes through `NSAttributedString`, whose HTML
-                // importer does not lay out tables. Tested in the simulator: it produced **one cell per
-                // line** (a / b / 1 / 2), which loses the rows and looks like a list. Instead each row is
-                // emitted on ONE line, with the header in bold: it is not the table Android draws, but it
-                // keeps what matters (what goes with what) and does not show `| a | b |` raw.
+                // importer does not lay out tables and puts each cell on its own line. Instead each row is
+                // emitted on ONE line, with the header in bold, which keeps what goes with what.
                 let separator = " &nbsp;·&nbsp; "
                 var table = "<p>" + header.map { "<strong>\($0)</strong>" }
                     .joined(separator: separator) + "</p>"

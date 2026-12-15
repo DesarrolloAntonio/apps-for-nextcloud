@@ -7,11 +7,9 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.Shape
@@ -44,7 +42,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import coil3.compose.SubcomposeAsyncImage
 import coil3.compose.SubcomposeAsyncImageContent
 import com.desarrollodroide.nextcloudapps.model.news.NewsFeed
@@ -313,7 +310,7 @@ fun NewsFolderItem(
                     // M3 Expressive mosaic: pick shape AND colour pair from
                     // a deterministic palette based on folder id so the list
                     // reads as a hand-crafted set, like the M3 list reference.
-                    val tile = rememberFolderTile(folder.id)
+                    val tile = rememberFolderTile()
                     Surface(
                         modifier = Modifier.size(48.dp),
                         shape = tile.shape,
@@ -553,7 +550,7 @@ private data class FolderTile(
  * for a soft, brand-tinted disk that works across themes.
  */
 @Composable
-private fun rememberFolderTile(folderId: Long): FolderTile {
+private fun rememberFolderTile(): FolderTile {
     val cs = MaterialTheme.colorScheme
     return FolderTile(
         shape = cookieLikeShape,

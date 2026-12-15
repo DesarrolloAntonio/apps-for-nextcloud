@@ -2,7 +2,6 @@ package com.desarrollodroide.nextcloudapps.feature.deck.ui.adaptive
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.*
@@ -59,7 +58,6 @@ fun BoardListPaneContent(
     onArchiveBoard: (Int) -> Unit,
     onUnarchiveBoard: (Int) -> Unit,
     onDeleteBoard: (Int) -> Unit,
-    onSyncPendingClick: (Boolean) -> Unit,
     onSyncAll: () -> Unit,
     onDiscardItem: (PendingSyncOperation) -> Unit,
     onRefresh: () -> Unit,

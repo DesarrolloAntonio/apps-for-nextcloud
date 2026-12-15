@@ -1,13 +1,10 @@
 import SwiftUI
 
-/// Result channel for writes, which did not exist on iOS.
+/// Shows the result of a write.
 ///
-/// The shared ViewModels use `snackbarMessage` as the **only** channel to say how a write went
-/// (Notes and Bookmarks together make more than 35 calls to `showSnackbar(...)`). The wrappers
-/// exposed it and no SwiftUI view read it. The only iOS alert listens to `uiState.error`, which
-/// is filled only when a LOAD fails. Result: moving eight folders and getting a 403 from the
-/// server changed nothing on screen, so any failure felt like "the app hung". Android has the
-/// same fix; this is its twin.
+/// `snackbarMessage` is the only channel the shared ViewModels use to say how a write went:
+/// `uiState.error` is filled only when a LOAD fails. A screen that does not draw it gives no sign
+/// that, for example, moving a folder got a 403 from the server.
 ///
 /// It is drawn at the bottom, over the content, and goes away by itself after 4 s (or when
 /// tapped). When it disappears it tells the ViewModel through `onShown` so it clears the state;

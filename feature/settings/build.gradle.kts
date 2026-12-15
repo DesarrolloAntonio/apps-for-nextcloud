@@ -6,15 +6,18 @@ plugins {
 kotlin {
     sourceSets {
         commonMain.dependencies {
-            api(projects.core.common)
-            implementation(projects.core.model)
             api(projects.core.domain)
+            implementation(projects.core.model)
+            implementation(libs.androidx.lifecycle.viewmodel)
+            implementation(libs.koin.core.viewmodel)
+        }
+
+        androidMain.dependencies {
             implementation(projects.feature.ui)
-            
+            implementation(libs.androidx.lifecycle.runtimeCompose)
             implementation(libs.koin.composeVM)
             implementation(libs.navigation.compose)
-            implementation(libs.androidx.lifecycle.viewmodel)
-            implementation(libs.androidx.lifecycle.runtimeCompose)
+            implementation(libs.androidx.core.ktx)
         }
 
         commonTest.dependencies {

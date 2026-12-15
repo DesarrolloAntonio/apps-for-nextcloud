@@ -3,16 +3,11 @@ import SwiftUI
 // this import they are not visible.
 import ComposeApp
 
-/// The card description: the block that is actually read and written.
+/// The card description.
 ///
-/// Design notes:
-///
-/// - **Editing starts by tapping the description**, not only with a 20 pt pencil in the corner. The
-///   empty text said "Tap edit to add a description…", which invites a tap and then nothing happened.
-/// - **Save and discard are buttons with a name**, not a loose ✓ and ✕.
-/// - The editor is the same `MarkdownTextView` Notes uses, so the markdown bar inserts
-///   **at the cursor** and wraps the selection. The old one did `text += "**bold text**"`:
-///   wherever you typed, the result landed at the end of the text.
+/// - Editing starts by tapping the text, not only with the "Edit" button.
+/// - The editor is the same `MarkdownTextView` Notes uses, so the markdown bar inserts at the cursor
+///   and wraps the selection.
 struct DescriptionSection: View {
     let cardId: Int32
     let description: String
@@ -168,9 +163,8 @@ final class DescriptionDraft: ObservableObject {
 
 /// Cancel and Save, pinned to the bottom edge while the description is edited.
 ///
-/// They used to sit below the editor, inside the `ScrollView`. With a long description they ended up
-/// several screens away and it was not clear how to save. Now `DetailsTab` puts them in a
-/// `safeAreaInset`: always visible and, with the keyboard open, right above it.
+/// `DetailsTab` puts them in a `safeAreaInset`: always visible and, with the keyboard open, right
+/// above it. Inside the `ScrollView`, a long description would push them several screens away.
 struct DescriptionEditBar: View {
     @ObservedObject var draft: DescriptionDraft
     let description: String
@@ -218,16 +212,12 @@ struct DescriptionEditBar: View {
 
 /// Reading markdown with **tappable** task checkboxes, the twin of Android's `TaskListMarkdown`.
 ///
-/// This used to draw plain `MarkdownText(description)`. That component already drew
-/// the checkboxes (`square` / `checkmark.square.fill`), so they **looked** like buttons and did
-/// nothing. Worse than not drawing them: they invite a tap and nothing happens. Android and
-/// the Deck web app already let you tick them.
+/// `MarkdownText` on its own draws the checkboxes but does not react to taps.
 ///
 /// The split is the same as on Android: this view draws the task lines, and the runs
 /// that are not tasks pile up and are sent in one go to `MarkdownText`. One `MarkdownText` per line
-/// would split paragraphs, tables and code blocks.
+/// would split paragraphs and code blocks.
 ///
-/// - Parameter onToggle: `nil` = read only (archived card), same as Android.
 /// - Parameter onToggle: `nil` = read only (archived card), same as Android.
 struct TaskListMarkdownText: View {
     let content: String

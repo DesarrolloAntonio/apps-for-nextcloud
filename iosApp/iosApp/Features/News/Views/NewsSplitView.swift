@@ -24,8 +24,7 @@ struct NewsSplitView: View {
     @State private var scrollToFeedId: Int64?
     @State private var feedToRename: NewsFeed?
     @State private var feedToMove: NewsFeed?
-    /// Unsubscribing from a feed cannot be undone, so on iPad it asks first, as iPhone and Android
-    /// do.
+    /// Unsubscribing removes the feed's articles, so it asks first, as on iPhone and Android.
     @State private var feedToUnsubscribe: NewsFeed?
     /// Sync local search text with ViewModel for global article search
     private func syncSearchQuery() {
@@ -51,7 +50,7 @@ struct NewsSplitView: View {
             detailContent
         }
         .navigationSplitViewStyle(.balanced)
-        // One background for all panes: one per pane showed a cut at the separator.
+        // One background for all panes: one per pane shows a cut at the separator.
         .mistSharedCanvas(tint: nil)
         .onChange(of: viewModel.selectedFeed?.id) { _, _ in
             // Kotlin ViewModel auto-selects after sync — sync to local SwiftUI state

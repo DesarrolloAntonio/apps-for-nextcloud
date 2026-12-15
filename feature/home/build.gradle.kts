@@ -5,17 +5,9 @@ plugins {
 
 kotlin {
     sourceSets {
-        commonMain.dependencies {
-            api(projects.core.common)
-            implementation(projects.core.model)
-            api(projects.core.domain)
+        androidMain.dependencies {
             implementation(projects.feature.ui)
-            
-            implementation(libs.koin.composeVM)
             implementation(libs.navigation.compose)
-            implementation(libs.androidx.lifecycle.viewmodel)
-            implementation(libs.androidx.lifecycle.runtimeCompose)
-            implementation(libs.coil.compose)
         }
     }
 }

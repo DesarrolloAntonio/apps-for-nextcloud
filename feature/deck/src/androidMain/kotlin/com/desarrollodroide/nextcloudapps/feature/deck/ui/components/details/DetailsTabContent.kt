@@ -1,15 +1,7 @@
 package com.desarrollodroide.nextcloudapps.feature.deck.ui.components.details
 
-import androidx.compose.animation.AnimatedVisibility
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -26,7 +18,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Label
-import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material.icons.automirrored.outlined.FormatListBulleted
 import androidx.compose.material3.*
@@ -43,7 +34,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.desarrollodroide.nextcloudapps.feature.deck.utils.ColorUtils
 import com.desarrollodroide.nextcloudapps.feature.ui.components.ExpressiveShape
-import com.desarrollodroide.nextcloudapps.feature.deck.utils.DateUtils
 import com.desarrollodroide.nextcloudapps.model.deck.AssignedUser
 import com.desarrollodroide.nextcloudapps.model.deck.Card
 import com.desarrollodroide.nextcloudapps.model.deck.Label
@@ -137,8 +127,6 @@ fun DetailsTabContent(
     availableUsers: List<Owner>,
     description: String,
     onDescriptionChange: (String) -> Unit,
-    onMarkAsDone: () -> Unit,
-    onArchiveCard: () -> Unit,
     onUnarchiveCard: () -> Unit,
     onToggleLabel: (Label) -> Unit,
     onAssignUser: (Owner) -> Unit,
@@ -404,7 +392,7 @@ private fun DescriptionSection(
     var showDiscardDialog by rememberSaveable { mutableStateOf(false) }
 
     // Back does not leave the screen while there is unsaved text: it asks first.
-    InterceptBackWhile(enabled = hasUnsavedDescription) { showDiscardDialog = true }
+    BackHandler(enabled = hasUnsavedDescription) { showDiscardDialog = true }
 
     if (showDiscardDialog) {
         AlertDialog(

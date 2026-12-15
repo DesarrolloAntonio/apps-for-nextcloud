@@ -18,9 +18,7 @@ struct StackColumnView: View {
     /// `manage` permission of the board: renaming and deleting columns require it. See `fabButton`.
     var canManage: Bool = true
     /// Pulling down on any column reloads the whole board. The board scrolls
-    /// horizontally, so the gesture goes on the vertical scroll of each column (on the iPhone
-    /// there was no way to bring in a change made on the web without opening a card). The iPad uses the same
-    /// column, so it behaves the same.
+    /// horizontally, so the gesture goes on the vertical scroll of each column.
     var onRefresh: (() async -> Void)? = nil
     let onLoadImages: () -> Void
     /// Callback when a card is dropped (from same or different stack)
@@ -78,9 +76,9 @@ struct StackColumnView: View {
                         dropIndicator
                     }
                 }
-                // Margin for the card shadow (radius 10, y 6): with 4 pt the scroll
-                // clipped it and every card had a halo with square corners, on the right and below
-                // the last one. The outer negative padding gives the width back.
+                // Margin for the card shadow (radius 10, y 6): with less, the scroll clips it and
+                // every card gets a halo with square corners. The outer negative padding gives the
+                // width back.
                 .padding(.horizontal, 14)
                 .padding(.top, 4)
                 .padding(.bottom, 16)
@@ -94,8 +92,8 @@ struct StackColumnView: View {
         }
         .frame(width: columnWidth)
         .padding(.horizontal, 4)
-        // No solid card behind: on the canvas the column is only its floating header and the
-        // cards. When dropping on top, the highlight stays: it is the only sign of where it will land.
+        // No solid card behind: the column is only its floating header and the cards. The highlight
+        // on drop is the only sign of where the card will land.
         .background {
             RoundedRectangle(cornerRadius: 22, style: .continuous)
                 .fill(Color(hex: boardColor).opacity(isDropTargeted ? 0.10 : 0))
@@ -143,9 +141,9 @@ struct StackColumnView: View {
     }
 
     private var stackHeader: some View {
-        // Variant C: a pill with a VEIL of the board colour. Cards are
-        // neutral; this separates them without the solid block of variant B. The text is still
-        // `label`, and the dot and the counter use `mistCanvasInk` to stay readable with light colours.
+        // A pill with a veil of the board colour, which sets the header apart from the neutral cards.
+        // The text is `label`, and the dot and the counter use `mistCanvasInk` to stay readable with
+        // light colours.
         let s = MistScheme.current(colorScheme)
         let tint = Color(hex: boardColor)
         let ink = tint.mistCanvasInk(dark: s.isDark)
@@ -155,8 +153,8 @@ struct StackColumnView: View {
                 .frame(width: 8, height: 8)
 
             // Text styles, not fixed sizes: cards use `.subheadline`, which grows with the
-            // system font size. With a fixed 15 pt, on an iPhone with large text the column
-            // title ended up smaller than the titles of its cards.
+            // system font size, and a fixed column title would end up smaller than the titles
+            // of its cards.
             Text(stack.title)
                 .font(.headline.weight(.bold))
                 .foregroundStyle(s.label)

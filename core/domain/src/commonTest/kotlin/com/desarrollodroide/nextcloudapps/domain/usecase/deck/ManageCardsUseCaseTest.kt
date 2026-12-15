@@ -329,8 +329,7 @@ class ManageCardsUseCaseTest {
         cardRepository.reorderCardResult = Result.success(listOf(testCard(id = 5)))
 
         val result = useCase.moveCardToBoard(
-            account, card = sourceCard,
-            sourceBoardId = 1, sourceStackId = 10,
+            account, card = sourceCard, sourceStackId = 10,
             targetBoardId = 2, targetStackId = 20
         )
 
@@ -348,8 +347,7 @@ class ManageCardsUseCaseTest {
         cardRepository.reorderCardResult = Result.failure(Exception("Move failed"))
 
         val result = useCase.moveCardToBoard(
-            account, card = testCard(id = 5),
-            sourceBoardId = 1, sourceStackId = 10,
+            account, card = testCard(id = 5), sourceStackId = 10,
             targetBoardId = 2, targetStackId = 20
         )
 

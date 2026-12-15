@@ -42,7 +42,6 @@ enum AppStrings {
 
     // MARK: Empty State Titles
     static let noBoards = "No Boards"
-    static let noArticles = "No Articles"
     static let noBookmarks = "No Bookmarks"
     static let noFeeds = "No Feeds"
     static let noStacks = "No Stacks"
@@ -51,7 +50,6 @@ enum AppStrings {
 
     // MARK: Empty State Descriptions
     static let createFirstBoard = "Create your first board to get started organizing your tasks."
-    static let noArticlesInFeed = "No articles found in this feed"
     static let createFirstBookmark = "Add your first bookmark to get started."
     static let addFirstFeed = "Add your first RSS feed to get started"
     static let createFirstStack = "Create your first stack to start organizing cards."

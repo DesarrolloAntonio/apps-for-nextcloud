@@ -43,14 +43,3 @@ fun connectedListItemShape(
         ListGroupPosition.Single -> RoundedCornerShape(fullCorner)
     }
 }
-
-/**
- * Convenience that computes the [ListGroupPosition] for an item by its
- * index within a list.
- */
-fun listGroupPosition(index: Int, lastIndex: Int): ListGroupPosition = when {
-    lastIndex == 0 -> ListGroupPosition.Single
-    index == 0 -> ListGroupPosition.Top
-    index == lastIndex -> ListGroupPosition.Bottom
-    else -> ListGroupPosition.Middle
-}

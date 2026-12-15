@@ -2,16 +2,10 @@ import XCTest
 
 /// Upcoming cards on iOS: twin of `UpcomingCardsMenuE2ETest` (Android).
 ///
-/// It covers the two halves of the same screen:
-///
-/// 1. **The list brings in cards.** The screen only observed Room and cards only entered when
-///    each board was opened, so on a fresh install it said "you have nothing" with three overdue.
-///    The fix is in the **shared** ViewModel, so iOS inherits it, and this test proves it
-///    instead of assuming it.
-/// 2. **The ⋯ opens a menu.** iOS had none; Android drew a dead one.
-///
-/// *Move/copy card* is not required: it is not on iOS yet (it needs a board and stack picker) and it
-/// was preferred not to offer it rather than offer it dead. It stays as a parity gap.
+/// 1. The list brings in cards. Without a fetch of its own, the screen would only show what is already in
+///    Room, which on a fresh install is nothing.
+/// 2. The ⋯ opens a menu with the actions the web offers, except *Move/copy card*, which iOS does not have
+///    (it needs a board and stack picker).
 final class UpcomingCardsMenuUITest: BaseUITest {
 
     private func openUpcoming() {
@@ -31,7 +25,7 @@ final class UpcomingCardsMenuUITest: BaseUITest {
         launchAppAuthenticated()
         openUpcoming()
 
-        // 1) The test account has cards with a due date (seen on the web).
+        // 1) The test account has cards with a due date.
         let menuButton = app.buttons["deck_card_menu"].firstMatch
         XCTAssertTrue(
             menuButton.waitForExistence(timeout: 30),

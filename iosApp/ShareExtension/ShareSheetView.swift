@@ -84,7 +84,7 @@ final class ShareSheetModel: ObservableObject {
         noteId = notesInCategory.first?.id
     }
 
-    // MARK: - Guardar
+    // MARK: - Save
 
     var supportsAppend: Bool { target == .deck || target == .notes }
 
@@ -188,8 +188,8 @@ struct ShareSheetView: View {
 
     private var form: some View {
         Form {
-            // Both pickers together in a single row with no background: in separate sections each
-            // one added its own gap and the fields ended up halfway down the screen (seen on iPhone).
+            // Both pickers together in a single row with no background: in separate sections each one adds its
+            // own gap and the fields end up halfway down the screen on iPhone.
             if model.targets.count > 1 || model.supportsAppend {
                 Section {
                     VStack(spacing: 10) {

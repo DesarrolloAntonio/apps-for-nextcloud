@@ -1,16 +1,14 @@
 import SwiftUI
 
-/// The content primitives of the **Mist** direction, transcribed from the design canvas
-/// (`GroupLabel`, `Inset`, `SetRow4`, `Chip` from `ios4.jsx` / `ios4-settings.jsx`).
+/// The content primitives of the **Mist** style: group headers, glass groups, rows, chips.
 ///
-/// Colours and sizes all come from `MistScheme`: no hex value or loose radius is written here.
-/// What the canvas draws as native chrome (bar, bar buttons, search) is not here and never will be:
-/// iOS provides it.
+/// Colours and sizes come from `MistScheme`; avoid hex values and loose radii here. The native
+/// chrome (bar, bar buttons, search) has no primitive because iOS provides it.
 
 // MARK: - Group header
 
-/// The `GroupLabel`: small caps above the group, no box. It accepts something on the right (the
-/// canvas uses it for the "Show/Hide" of archived boards and for counters).
+/// Small caps above the group, no box. It accepts something on the right, such as the "Show/Hide" of
+/// archived boards or a counter.
 struct MistGroupLabel<Trailing: View>: View {
     @Environment(\.colorScheme) private var colorScheme
     let text: String
@@ -45,7 +43,7 @@ extension MistGroupLabel where Trailing == EmptyView {
 
 // MARK: - Group
 
-/// The `Inset`: the glass card that groups rows, with its side margin already applied.
+/// The glass card that groups rows, with its side margin already applied.
 struct MistGroup<Content: View>: View {
     var radius: CGFloat = MistScheme.cardRadius
     @ViewBuilder var content: () -> Content
@@ -60,13 +58,13 @@ struct MistGroup<Content: View>: View {
 
 // MARK: - Row
 
-/// The small coloured square that opens each row (34×34, radius 11 in the canvas).
+/// The small coloured square that opens each row.
 struct MistIconTile: View {
     @Environment(\.colorScheme) private var colorScheme
     let systemImage: String
     var accent: MistAccent = .lilac
     var danger: Bool = false
-    /// Free colour instead of a canvas pair: the colour of a Deck label, which the user picks.
+    /// Free colour instead of one of the tonal pairs: the colour of a Deck label, which the user picks.
     /// Diluted sheet and glyph in `mistInk`, like the pairs.
     var color: Color? = nil
     var size: CGFloat = 34
@@ -108,7 +106,7 @@ struct MistAvatar: View {
     }
 }
 
-/// The `SetRow4`: icon, title, subtitle and whatever goes at the end.
+/// Icon, title, subtitle and whatever goes at the end.
 ///
 /// The hairline is inset 62 pt (not edge to edge) so that it starts under the text and not under
 /// the icon, which is how iOS separates its grouped lists.
@@ -253,9 +251,9 @@ extension MistRow where Trailing == EmptyView {
     }
 }
 
-/// Row with a switch. **It toggles the whole row**, not only the switch: with a `Toggle` outside
-/// a `Form`, tapping the text does nothing, and on the login screen that read as "hard to tap".
-/// The switch sits outside the `labelAction` area, so it does not toggle twice.
+/// Row with a switch. It toggles the whole row, not only the switch: with a `Toggle` outside a
+/// `Form`, tapping the text does nothing. The switch sits outside the `labelAction` area, so it
+/// does not toggle twice.
 struct MistToggleRow: View {
     let title: String
     var subtitle: String? = nil
@@ -341,9 +339,8 @@ struct MistDisclosure: View {
 
 // MARK: - Featured card
 
-/// The canvas hero: the figure leads. Kicker on top, the number big, the phrase beside it and the
-/// chevron in a round button. It is the "number" variant; the chevron-row one still lives in
-/// `AppHeroFilterCard`, which Deck and News use.
+/// Card led by a figure: kicker on top, the number big, the phrase beside it and the chevron in a
+/// round button. The variant without a big number is `AppHeroFilterCard`.
 struct MistHeroCard: View {
     let kicker: String
     let count: Int
@@ -450,8 +447,8 @@ struct MistQuickCard: View {
 
 // MARK: - Glyph row
 
-/// The other row shape of the canvas: no coloured square, with the glyph in a 24-wide column.
-/// It is the one "Manage" and the folders use.
+/// The other row shape: no coloured square, with the glyph in a 24-wide column. "Manage" and the
+/// folders use it.
 struct MistGlyphRow<Trailing: View>: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.appAccent) private var accent
@@ -550,7 +547,7 @@ extension MistGlyphRow where Trailing == EmptyView {
     }
 }
 
-/// The tonal counter (`I2Count`): the figure in the section colour on a sheet of the same colour.
+/// The tonal counter: the figure in the section colour on a sheet of the same colour.
 struct MistCount: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.appAccent) private var accent
@@ -560,7 +557,7 @@ struct MistCount: View {
     var body: some View {
         let s = MistScheme.current(colorScheme)
         let t = tint ?? accent
-        // The real figure, with no "999+" cap (the user's decision).
+        // The real figure, with no "999+" cap.
         Text(value.formatted())
             .font(.system(size: 13, weight: .semibold))
             .foregroundStyle(t.mistInk(dark: s.isDark))
@@ -572,11 +569,10 @@ struct MistCount: View {
 
 // MARK: - Site badge
 
-/// The canvas badge: the domain's initial on a coloured sheet.
+/// The badge of a site: the domain's initial on a coloured sheet.
 ///
-/// Bookmarks **has no favicons** (`FaviconAsyncImage` is only used by News, and the row drew an
-/// identical globe for every bookmark), so the colour is derived from the domain itself: the same
-/// site always gets the same hue and the list stops being a column of identical icons.
+/// Bookmarks have no favicons, so the colour is derived from the domain itself: the same site
+/// always gets the same hue and the list is not a column of identical icons.
 struct MistSiteBadge: View {
     @Environment(\.colorScheme) private var colorScheme
     let host: String
@@ -639,8 +635,8 @@ struct MistMetaLine: View {
                     .lineLimit(1)
                     .truncationMode(.tail)
                     // Only the first piece (the domain) gives up space. Without this, short pieces
-                    // ("1 click") took their share and the domain was truncated while leaving spare room
-                    // on the right.
+                    // ("1 click") take their share and the domain is truncated while there is spare
+                    // room on the right.
                     .fixedSize(horizontal: index > 0, vertical: false)
             }
         }
@@ -651,15 +647,14 @@ struct MistMetaLine: View {
 
 // MARK: - Segmented
 
-/// The canvas `Segmented`: a pill with a sliding indicator. It replaces the underlined tabs
-/// in the card detail.
+/// A pill with a sliding indicator, used as the tabs of the card and board details.
 struct MistSegmented<Item: Hashable>: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.appAccent) private var accent
     let items: [Item]
     @Binding var selection: Item
     let title: (Item) -> String
-    /// Optional counter next to the title. The canvas does not have it, the app does (files, comments).
+    /// Optional counter next to the title (files, comments).
     var badge: (Item) -> Int = { _ in 0 }
     var tint: Color?
 
@@ -712,11 +707,9 @@ struct MistSegmented<Item: Hashable>: View {
 
 // MARK: - ⋯ button
 
-/// The ⋯ that takes the place of the chevron: **same visible gap** (22 pt) so it does not steal width
-/// from the row name, but with a ~38 pt target thanks to the widened `contentShape`.
-///
-/// Added to the News sidebar: the feed menu on long press was not
-/// discoverable, and a 36 pt ⋯ plus the chevron truncated names again on the iPad.
+/// The ⋯ that takes the place of the chevron: same visible gap (22 pt), so it does not steal width
+/// from the row name, but with a ~38 pt target thanks to the widened `contentShape`. Actions that are
+/// on a long press need it too, because the long press is not discoverable.
 struct MistMoreMenu<Content: View>: View {
     @Environment(\.colorScheme) private var colorScheme
     @ViewBuilder var content: () -> Content
@@ -738,8 +731,8 @@ struct MistMoreMenu<Content: View>: View {
 
 // MARK: - "Add …" pill
 
-/// The canvas "add" pill (`06 — Deck · Card`: "Add start date", "Add colour"): an
-/// attribute that is not set does not take a whole row saying "None", it is offered as an action.
+/// The "add" pill ("Add start date", "Add colour"): an attribute that is not set does not take a
+/// whole row saying "None", it is offered as an action.
 struct MistAddPill: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.appAccent) private var accent

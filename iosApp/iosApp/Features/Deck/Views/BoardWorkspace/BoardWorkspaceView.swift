@@ -1,10 +1,8 @@
 import SwiftUI
 import ComposeApp
 
-/// Kanban board workspace showing stacks and cards
-/// Adapts layout based on screen size:
-/// - iPhone (compact): Horizontal scroll with stack columns
-/// - iPad (regular): Vertical grid with 2 columns of stacks
+/// Kanban board workspace showing stacks and cards: a horizontal scroll of stack columns on both
+/// iPhone and iPad, with wider columns on iPad.
 struct BoardWorkspaceView: View {
     let board: Board
 
@@ -21,7 +19,7 @@ struct BoardWorkspaceView: View {
     @State private var stackToReorder: Stack?
     @State private var cardToMoveCopy: (card: Card, stackId: Int32)?
     @State private var showPendingSyncSheet = false
-    /// Only to ignore the search field's echo when leaving the screen. See the binding's `set:`.
+    /// Only to ignore the search field's echo when leaving the screen. See the `onChange` of `searchText`.
     @State private var isOnScreen = true
     /// Search text. It lives here and not in the ViewModel: see `.searchable`.
     @State private var searchText = ""
@@ -36,10 +34,9 @@ struct BoardWorkspaceView: View {
             // Background
             backgroundGradient
 
-            // `isLoading` is already `!stacksReady` and that is enough. With an extra `&& stacks.isEmpty` it never
-            // went away after a login: the columns arrive from the board sync before their cards, so there were empty
-            // columns with no indicator until everything came down. Going back to an already loaded board is still
-            // instant (`stacksReady` is already true).
+            // `isLoading` is already `!stacksReady`. Do not add `&& stacks.isEmpty`: after a login the columns arrive
+            // from the board sync before their cards, and the board would show empty columns with no indicator. Going
+            // back to an already loaded board is instant because `stacksReady` is already true.
             if viewModel.isLoading {
                 loadingView
             } else if viewModel.stacks.isEmpty {
@@ -61,28 +58,21 @@ struct BoardWorkspaceView: View {
         }
         .navigationTitle(board.title)
         .navigationBarTitleDisplayMode(.inline)
-        // Search for columns and cards: the **native, plain** `.searchable`, with no `placement` and no
-        // conditional mounting. Every attempt to move it or hide it turned out worse:
+        // The plain `.searchable`, because none of its variants fits this board:
         //
-        // - `placement: .navigationBarDrawer(.automatic)` ties the bar to the **vertical** scroll, and this board
-        //   scrolls **horizontally**: it only appeared when moving columns sideways.
-        // - `.navigationBarDrawer(.always)` is **ignored by iOS 26** on the iPhone: it draws it at the bottom anyway.
+        // - `.navigationBarDrawer(.automatic)` ties the bar to the vertical scroll, and the board scrolls
+        //   horizontally.
+        // - `.navigationBarDrawer(.always)` is ignored by iOS 26 on the iPhone, which draws it at the bottom anyway.
         // - `.searchToolbarBehavior(.minimize)` leaves a round button at the bottom, above the FAB.
-        // - Mounting it only when a magnifier is tapped worked, but the bar jumped around depending on the case and
-        //   an `\.isSearching` observer was needed to close it.
         //
-        // Without any of that, the bar shows up wherever iOS puts it (at the bottom on iPhone 26, in the navigation
-        // bar on iPad) and behaves like in any system app. It always takes its space, and that is the agreed price
-        // for being predictable.
-        // The field writes to a local `@State` and from there it is sent to the ViewModel. Before, the `get` read
-        // `viewModel.boardSearchQuery`, which comes back from Kotlin with a delay: when typing fast, each new letter
-        // was overwritten with the old value and characters were lost ("kauri" ended up as "kau", measured on an
-        // iPhone).
+        // The field writes to a local `@State` and from there it is sent to the ViewModel. Bound directly to
+        // `viewModel.boardSearchQuery`, which comes back from Kotlin with a delay, it would lose letters when typing
+        // fast.
         .searchable(text: $searchText, prompt: "Search cards and lists")
         .onChange(of: searchText) { _, newValue in
-            // When leaving the screen the search field rewrites its last text. Without this guard, that echo
-            // arrives after the `clearBoardSearch()` below and the filter travels to the next board (the ViewModel is
-            // a single instance).
+            // When leaving the screen the search field rewrites its last text. Without this guard, that echo would
+            // arrive after the `clearBoardSearch()` below and the filter would travel to the next board (the ViewModel
+            // is a single instance).
             guard isOnScreen else { return }
             viewModel.updateBoardSearchQuery(newValue)
         }
@@ -101,11 +91,9 @@ struct BoardWorkspaceView: View {
             isOnScreen = false
             viewModel.clearBoardSearch()
         }
-        // `onDisappear` also fires when opening a card (the detail is stacked on top), and without this
-        // `isOnScreen` stayed `false` forever: on return, the search field kept accepting text but the guard
-        // dropped every letter and nothing was filtered. On return the step is reopened and what was being
-        // searched is restored; if what happened was leaving the board, the `@State` dies with the view and
-        // there is nothing to restore.
+        // `onDisappear` also fires when opening a card (the detail is stacked on top), so on return `isOnScreen`
+        // has to be set again, or the guard above would drop every letter typed, and the search is restored. After
+        // leaving the board there is nothing to restore: the `@State` dies with the view.
         .onAppear {
             isOnScreen = true
             if !searchText.isEmpty {
@@ -194,8 +182,7 @@ struct BoardWorkspaceView: View {
     // MARK: - Background
 
     private var backgroundGradient: some View {
-        // The board color takes the place of the purple blob: it brings back the per-board tint that existed
-        // before Mist (`BoardTintedBackgroundGradient`).
+        // The board color takes the place of the violet blob.
         MistBackground(tint: Color(hex: board.color), spansSplitView: true)
     }
 
@@ -300,13 +287,9 @@ struct BoardWorkspaceView: View {
             HStack(spacing: 12) {
                 // The sync button goes FIRST in the group, not in the middle.
                 //
-                // It is the only conditional of the three (`pendingSyncCount > 0`), and the group is right-aligned: in
-                // the middle, every time it appeared or went away it **moved the filter button**, right when the user
-                // has just made a change offline and is about to tap something. In front, only the transient one takes
-                // and frees space on the outside, and the two fixed ones never move.
-                //
-                // It is also what News (`NewsFeedsView`) and Notes (`NotesSplitView`) already do: the conditional
-                // first, the permanent ones last. Deck was the odd one out.
+                // It is the only conditional one of the three (`pendingSyncCount > 0`) and the group is right-aligned:
+                // in the middle, it would move the filter button every time it appears or goes away. News
+                // (`NewsFeedsView`) and Notes (`NotesSplitView`) use the same order.
                 if viewModel.pendingSyncCount > 0 {
                     Button {
                         showPendingSyncSheet = true

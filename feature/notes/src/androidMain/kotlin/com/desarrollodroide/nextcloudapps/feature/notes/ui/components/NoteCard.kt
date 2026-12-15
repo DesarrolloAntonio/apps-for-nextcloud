@@ -23,10 +23,10 @@ import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenuD
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenuItem
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppMenuAccent
 import com.desarrollodroide.nextcloudapps.model.notes.Note
-import kotlinx.datetime.Instant
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.ExperimentalTime
+import kotlin.time.Instant
 
 @Composable
 fun NoteCard(
@@ -311,7 +311,7 @@ fun NoteCard(
                 }
 
                 Text(
-                    text = formatRelativeTime(note.modified),
+                    text = formatNoteDate(note.modified),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(start = 8.dp)
@@ -409,24 +409,11 @@ internal fun stripMarkdown(content: String): String {
         .trim()
 }
 
-/**
- * Formats a Unix timestamp (seconds) into a readable date string, e.g. "Feb 5, 2026".
- */
+/** Epoch seconds as "Feb 5, 2026", in the device's time zone. Empty for a note that has no date yet. */
 @OptIn(ExperimentalTime::class)
-internal fun formatRelativeTime(epochSeconds: Long): String {
+internal fun formatNoteDate(epochSeconds: Long): String {
     if (epochSeconds <= 0) return ""
-    return try {
-        // kotlinx-datetime handles leap years and real month lengths. The previous manual
-        // math (365.25-day years + fixed 28-day February) drifted and could emit wrong dates.
-        val localDateTime = Instant.fromEpochSeconds(epochSeconds)
-            .toLocalDateTime(TimeZone.currentSystemDefault())
-        val months = arrayOf(
-            "Jan", "Feb", "Mar", "Apr", "May", "Jun",
-            "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"
-        )
-        val month = months[localDateTime.monthNumber - 1]
-        "$month ${localDateTime.dayOfMonth}, ${localDateTime.year}"
-    } catch (e: Exception) {
-        ""
-    }
+    val date = Instant.fromEpochSeconds(epochSeconds).toLocalDateTime(TimeZone.currentSystemDefault())
+    val month = date.month.name.take(3).lowercase().replaceFirstChar { it.uppercase() }
+    return "$month ${date.day}, ${date.year}"
 }

@@ -13,9 +13,6 @@ pluginManagement {
         }
         mavenCentral()
         gradlePluginPortal()
-        // `firework/dev` removed: it existed only for the Compose Hot Reload plugin, which is no
-        // longer applied. It was a *dev* repo without content filtering, so any dependency
-        // could resolve from it without anyone noticing.
     }
 }
 

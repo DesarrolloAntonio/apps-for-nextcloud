@@ -214,10 +214,8 @@ struct UpcomingCardsView: View {
 
     // MARK: - Card menu
 
-    /// Builds the ⋯ menu of a card with the actions the web offers.
-    ///
-    /// *Move/copy card* is missing: it needs a board and stack picker, and **better no entry than one that does
-    /// nothing**. It stays as a parity gap.
+    /// Builds the ⋯ menu of a card with the actions the web offers, except *Move/copy card*. See
+    /// `UpcomingCardMenu`.
     private func menu(for card: Card) -> UpcomingCardMenu {
         UpcomingCardMenu(
             isAssignedToMe: isAssignedToMe(card),
@@ -239,7 +237,6 @@ struct UpcomingCardsView: View {
         let me = KoinIOSHelperKt.koinHelper.getSessionInfo().username
         guard !me.isEmpty, let assigned = card.assignedUsers else { return false }
         // `participant` is non-null in Kotlin, so in Swift it is NOT optional: a `?.` here does not compile.
-        // Checked against `BoardWorkspaceView`, which already does `assignment.participant.uid`.
         return assigned.contains { $0.participant.uid == me }
     }
 
@@ -270,9 +267,7 @@ struct CollapsibleSection<Content: View>: View {
     var body: some View {
         let s = MistScheme.current(colorScheme)
         return VStack(spacing: 0) {
-            // The header stops being a solid full-width block of color and becomes the canvas's small label: the
-            // color stays on the glyph. Collapsing is kept, which the canvas does not have but the app does, with the
-            // chevron on the right.
+            // A small label with the section color only on the glyph. Tapping it collapses the section.
             Button {
                 withAnimation(.easeInOut(duration: 0.3)) {
                     onToggle()
@@ -315,9 +310,8 @@ struct CollapsibleSection<Content: View>: View {
 
 /// Actions of the ⋯ menu of an *Upcoming cards* card.
 ///
-/// It is passed whole or not at all: if an action is not implemented, the entry is **not drawn**, instead of
-/// being drawn and doing nothing. *Move/copy card* is currently missing; the web has it and it needs a board
-/// and stack picker.
+/// An action that is not implemented gets no entry, instead of an entry that does nothing. *Move/copy card*,
+/// which the web has, is missing because it needs a board and stack picker.
 struct UpcomingCardMenu {
     let isAssignedToMe: Bool
     let onDetails: () -> Void
@@ -332,8 +326,7 @@ struct UpcomingCardMenu {
 struct UpcomingCardRow: View {
     let card: Card
 
-    /// Actions of the ⋯ menu, the same ones the web offers in this view.
-    /// `nil` = no menu, and then the button is not drawn (no controls that do nothing).
+    /// Actions of the ⋯ menu. `nil` = no menu, and then the button is not drawn.
     ///
     /// It goes **before** `onTap` on purpose: Swift's trailing closure binds to the LAST parameter, so putting it
     /// after would break the six `UpcomingCardRow(card:) { … }` calls.
@@ -443,8 +436,7 @@ struct UpcomingCardRow: View {
         .buttonStyle(.plain)
     }
 
-    /// It used to show "2026-11-20" as is (and VoiceOver read it that way). Now "20 Nov", like Android's short
-    /// date; if it cannot be parsed, the string is left as it came.
+    /// "20 Nov", like Android's short date; if it cannot be parsed, only the date part of the string is kept.
     private func formatDueDate(_ dateString: String) -> String {
         let iso = ISO8601DateFormatter()
         guard let date = iso.date(from: dateString) else {
@@ -500,13 +492,7 @@ extension Binding where Value == (card: Card, boardId: Int32)? {
     }
 }
 
-extension Optional where Wrapped == (card: Card, boardId: Int32) {
-    var asIdentifiable: CardWithBoardId? {
-        self.map { CardWithBoardId(card: $0.card, boardId: $0.boardId) }
-    }
-}
-
-// Fix sheet binding
+// `sheet` and `navigationDestination` for an optional tuple, which cannot be `Identifiable`
 extension View {
     func sheet(item: Binding<(card: Card, boardId: Int32)?>, @ViewBuilder content: @escaping ((card: Card, boardId: Int32)) -> some View) -> some View {
         let identifiableBinding = Binding<CardWithBoardId?>(
@@ -560,7 +546,7 @@ class UpcomingCardsViewModelWrapper: ObservableObject {
     var isLoading: Bool { uiState.isLoading }
     /// Boards are still being fetched; the list may grow.
     var isFetchingBoards: Bool { uiState.isFetchingBoards }
-    /// The notice of a ⋮ action that failed. Android showed it; iOS did not read it.
+    /// The notice of a ⋮ action that failed.
     var actionError: String? { uiState.actionError }
     func clearActionError() { viewModel.clearActionError() }
     /// Fetch the boards again (the ViewModel lives as long as the app).
@@ -604,11 +590,8 @@ class UpcomingCardsViewModelWrapper: ObservableObject {
 
     // MARK: - Card menu actions
     //
-    // They are implemented by the shared ViewModel, the same one Android uses: here we only delegate, so the
-    // two platforms cannot diverge on WHAT each action does.
-    //
-    // "Move/copy card" is missing, which the web has: it needs a board and stack picker, and that is a separate
-    // sheet. Not offering it is preferred over offering it dead.
+    // They are implemented by the shared ViewModel, the same one Android uses, so the two platforms cannot
+    // diverge on WHAT each action does.
 
     func toggleMarkDone(_ card: Card) { viewModel.toggleMarkDone(card: card) }
     func archiveCard(_ card: Card) { viewModel.archiveCard(card: card) }

@@ -41,7 +41,6 @@ fun ServerUrlTextField(
     serverErrorState: Boolean,
     validationState: ServerValidationUiState,
     onValueChange: (String) -> Unit,
-    onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val isInvalidValidation = validationState is ServerValidationUiState.Invalid

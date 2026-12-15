@@ -11,7 +11,6 @@ import com.desarrollodroide.nextcloudapps.model.ThemeMode
  */
 data class SettingsState(
     val themeMode: ThemeMode = ThemeMode.AUTO,
-    val isDarkMode: Boolean = false,
     val useDynamicColors: Boolean = true,
     val seedColor: Int? = null,
     /** Background blur on the bars (Android 12+ only). */

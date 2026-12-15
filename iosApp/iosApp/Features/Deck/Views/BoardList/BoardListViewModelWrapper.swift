@@ -97,7 +97,7 @@ class BoardListViewModelWrapper: ObservableObject {
 
     func refresh(selectedBoardId: Int32? = nil) async {
         viewModel.refreshBoards()
-        // Wait for it to really finish, not half a second blindly.
+        // Wait for it to really finish.
         await awaitLoadingFinished { [weak self] in self?.isLoading ?? false }
         // Also refresh the selected board's stacks if one is selected
         if let boardId = selectedBoardId {

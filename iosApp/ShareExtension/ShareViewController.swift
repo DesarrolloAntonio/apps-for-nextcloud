@@ -97,8 +97,8 @@ struct SharedContent {
     }
 
     /// The URL without `utm_*`, `fbclid`... Safari adds `utm_campaign=safari_share_1` to everything it
-    /// shares, and it ended up saved in the card or the bookmark. Same as Android's `withoutTracking`
-    /// (`SharedText.kt`).
+    /// shares, and that must not be saved in the card or the bookmark. Same as Android's
+    /// `withoutTracking` (`SharedText.kt`).
     static func withoutTracking(_ url: String) -> String {
         let tracking: Set<String> = ["fbclid", "gclid", "dclid", "msclkid", "mc_cid", "mc_eid", "igshid"]
         let parts = url.split(separator: "#", maxSplits: 1, omittingEmptySubsequences: false)

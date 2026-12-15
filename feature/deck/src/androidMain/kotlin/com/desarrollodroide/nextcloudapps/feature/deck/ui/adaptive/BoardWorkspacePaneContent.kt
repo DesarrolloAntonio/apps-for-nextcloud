@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.rememberTextFieldState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.*
@@ -636,7 +635,6 @@ fun BoardWorkspacePaneContent(
             .collectAsStateWithLifecycle(initialValue = emptyList())
 
         MoveCopyCardDialog(
-            card = card,
             currentBoardId = boardId,
             availableBoards = availableBoards,
             onDismiss = {
@@ -645,7 +643,6 @@ fun BoardWorkspacePaneContent(
             onMoveCard = { targetBoardId, targetStackId ->
                 viewModel.moveCardToBoard(
                     card = card,
-                    sourceBoardId = boardId,
                     sourceStackId = card.stackId,
                     targetBoardId = targetBoardId,
                     targetStackId = targetStackId

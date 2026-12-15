@@ -202,7 +202,6 @@ class ManageCardsUseCase(
     suspend fun moveCardToBoard(
         account: NextcloudAccount,
         card: Card,
-        sourceBoardId: Int,
         sourceStackId: Int,
         targetBoardId: Int,
         targetStackId: Int

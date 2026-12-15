@@ -126,29 +126,6 @@ class NewsReadStateDiffHolder(
     }
 
     /**
-     * Check if an item has a pending read state change.
-     * Returns null if no pending change, true if pending unread, false if pending read.
-     */
-    fun getPendingState(itemId: Long): Boolean? {
-        return diffMap[itemId]?.isUnread
-    }
-
-    /**
-     * Get effective read state considering pending diffs.
-     * @param itemId The item ID to check
-     * @param originalUnread The original unread state from the server
-     * @return The effective unread state (considering pending diffs)
-     */
-    fun getEffectiveUnreadState(itemId: Long, originalUnread: Boolean): Boolean {
-        return diffMap[itemId]?.isUnread ?: originalUnread
-    }
-
-    /**
-     * Check if there are any pending changes.
-     */
-    fun hasPendingChanges(): Boolean = _diffMap.isNotEmpty()
-
-    /**
      * Clear all pending diffs (e.g., after successful full sync).
      */
     fun clearDiffs() {

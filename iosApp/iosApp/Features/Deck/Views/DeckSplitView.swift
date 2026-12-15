@@ -1,10 +1,9 @@
 import SwiftUI
 import ComposeApp
 
-/// Deck view for iPad: NavigationSplitView with the SHARED board list in the
+/// Deck view for iPad: NavigationSplitView with the shared board list in the
 /// sidebar (BoardListSidebarContent — the same component iPhone uses) and the
-/// board workspace in the detail pane. The ~200 lines of board-list code that
-/// used to be duplicated here now come from the shared component.
+/// board workspace in the detail pane.
 struct DeckSplitView: View {
     /// Optional callback to dismiss and return to Home
     var onDismiss: (() -> Void)?
@@ -48,7 +47,7 @@ struct DeckSplitView: View {
         }
         .navigationSplitViewStyle(.balanced)
         // A single background for the sidebar and the board, tinted with the colour of the open
-        // board: with one per pane there was a hard cut at the divider.
+        // board: with one per pane there is a hard cut at the divider.
         .mistSharedCanvas(tint: showUpcomingCards ? nil : selectedBoard.map { Color(hex: $0.color) })
         // Auto-select the first board so the detail pane isn't empty on iPad.
         .onChange(of: viewModel.isLoading) { _, isLoading in
@@ -86,7 +85,7 @@ struct DeckSplitView: View {
             }
             .id("\(board.id)-\(workspaceRefreshId)") // Force recreation when board changes or refresh requested
         } else {
-            // Same background as the rest: without it, the panel stayed system white.
+            // Same background as the rest: without it, the panel stays system white.
             Group {
                 if viewModel.isLoading {
                     AppLoadingView(message: AppStrings.loadingBoards)

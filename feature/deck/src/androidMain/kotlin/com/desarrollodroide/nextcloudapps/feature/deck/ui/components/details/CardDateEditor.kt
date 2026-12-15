@@ -33,6 +33,7 @@ import com.desarrollodroide.nextcloudapps.feature.deck.utils.DateUtils
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.number
 import kotlinx.datetime.atStartOfDayIn
 import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
@@ -199,8 +200,8 @@ private fun parseDateTime(value: String?): LocalDateTime? {
 internal fun formatDisplayDate(dateString: String?): String {
     val localDateTime = parseDateTime(dateString) ?: return dateString.orEmpty()
 
-    val day = localDateTime.dayOfMonth.toString().padStart(2, '0')
-    val month = localDateTime.monthNumber.toString().padStart(2, '0')
+    val day = localDateTime.day.toString().padStart(2, '0')
+    val month = localDateTime.month.number.toString().padStart(2, '0')
     val year = localDateTime.year
     val hour = localDateTime.hour.toString().padStart(2, '0')
     val minute = localDateTime.minute.toString().padStart(2, '0')

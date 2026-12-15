@@ -15,8 +15,7 @@ struct NewsFeedsView: View {
     @State private var showAllArticles = false
     @State private var expandedFolders: Set<Int64> = []
 
-    /// Deleting a feed or a News folder is **irreversible** (its articles go with it) and used to
-    /// ask for no confirmation: one brush on the context menu and it was gone. Android confirms.
+    /// What is waiting for confirmation: deleting a feed or a News folder asks first, as on Android.
     private enum PendingDeletion: Identifiable {
         case feed(NewsFeed)
         case folder(NewsFolder)
@@ -38,8 +37,7 @@ struct NewsFeedsView: View {
         var message: String {
             switch self {
             case .feed:
-                // It can be undone: you subscribe again with the same URL. It is the text Android and
-                // the iPad already use.
+                // Same text as on Android and the iPad: a feed can be recovered by subscribing again.
                 return "\"\(name)\" and its articles will be removed from the server. " +
                     "You can subscribe again with the same URL."
             case .folder:
@@ -104,9 +102,8 @@ struct NewsFeedsView: View {
 
     @ViewBuilder
     private var feedsContent: some View {
-        // The design's glass groups (`V4News`) in a `ScrollView`, not a `List`: this list does not
-        // use `swipeActions` (its actions are on long press), so nothing needs the `List`, and
-        // with it there was no way to group several rows in one card.
+        // Glass groups in a `ScrollView`, not a `List`: a `List` cannot group several rows in one card,
+        // and nothing here needs it, since the actions are in menus and not in `swipeActions`.
         ScrollView {
             VStack(spacing: 0) {
                 if viewModel.isLoading && viewModel.feeds.isEmpty {
@@ -134,8 +131,8 @@ struct NewsFeedsView: View {
         .scrollIndicators(.hidden)
         .background { MistBackground() }
         .navigationTitle("News")
-        // Large title, like "Boards", "Bookmarks" and "Notes" on iPhone. Without this it inherited
-        // Home's `.inline` and News was the only one of the four with a small centred title.
+        // Large title, like "Boards", "Bookmarks" and "Notes" on iPhone. Without this it inherits
+        // Home's `.inline`.
         .navigationBarTitleDisplayMode(.large)
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
@@ -273,7 +270,7 @@ struct NewsFeedsView: View {
                             viewModel.selectFeed(feed)
                             selectedFeed = feed
                         },
-                        // Deleting a feed or a folder is irreversible, so it asks first.
+                        // Deleting a feed or a folder asks first.
                         onDeleteFolder: { pendingDeletion = .folder(folder) },
                         onDeleteFeed: { feed in pendingDeletion = .feed(feed) },
                         onRenameFeed: { feed in feedToRename = feed },
@@ -312,8 +309,7 @@ struct NewsFeedsView: View {
         }
     }
 
-    /// "Syncing feeds…": it used to be the whole section header; now it goes to the right of the
-    /// first group's label, which is where the design puts accessories.
+    /// "Syncing feeds…", to the right of the first group's label.
     @ViewBuilder
     private var syncingIndicator: some View {
         // With the large notice in view, this one is redundant.

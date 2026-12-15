@@ -2,20 +2,14 @@ import SwiftUI
 
 // MARK: - Tokens
 
-/// Visual direction **"Mist"** of the iOS redesign, taken from the design canvas (`mist` variant of `ios3.jsx`).
+/// The visual style of the app, **"Mist"**: pastel and frost. A lavender background with three very open colour
+/// blobs (peach top left, violet top right, aqua at the bottom), thick glass cards that are almost white, and
+/// very large corner radii (32-34).
 ///
-/// Pastel and frost: a lavender background with three very open colour blobs (peach top left,
-/// violet top right, aqua at the bottom), thick glass cards that are almost white,
-/// and very large corner radii (32-34).
+/// The navigation bar, the toolbar and the search field are iOS's own, so they have no tokens here. `fieldBg`
+/// is for chips, segmented controls and headers, never for the background of a search field.
 ///
-/// **The native chrome is deliberately left out.** The canvas draws its own navigation bar
-/// (`NavBar`/`Toolbar` in `ios4.jsx`) and its own search pill (`Field`); the app keeps iOS's
-/// `NavigationStack`, `.toolbar` and `.searchable()`. That is why the canvas's `nav` token is NOT
-/// transcribed. `fieldBg` is, but for chips, segmented controls and headers, never as the
-/// background of a search field.
-///
-/// Rule that keeps this in sync with the canvas: **no file outside this one hard-codes a colour
-/// or a radius.** A token is not fixed in Swift alone; it changes in the canvas too, or not at all.
+/// Only this file and `MistComponents` should hard-code a colour or a radius.
 struct MistScheme {
     let isDark: Bool
 
@@ -24,17 +18,15 @@ struct MistScheme {
     let secondary: Color
     let tertiary: Color
     let separator: Color
-    // The canvas's `tint` and `onTint` are NOT transcribed, on purpose: **the accent the user picks
-    // in Settings wins** (`\.appAccent`), and Mist's violet (`#6541D8` / `#B49BFF`) is not used.
-    // They are left out of the struct so that a new use fails to compile instead of relying on
-    // memory. The ink on top of the accent is computed with `Color.mistOnColor`, because the accent
-    // can be any colour, yellow included.
+    // There is no `tint` token on purpose: the accent is the one the user picks in Settings
+    // (`\.appAccent`), and the ink on top of it is computed with `Color.mistOnColor`, because it can be
+    // any colour, yellow included.
 
     /// Background for minor surfaces: muted chips, segmented controls, kanban column headers,
     /// the progress bar track. It is **not** the background of a search bar: that one is native.
     let fieldBg: Color
 
-    /// Tint that goes **on top of** the material to reach the design's 68 % white: plain
+    /// Tint that goes **on top of** the material to reach about 68 % white: plain
     /// `.ultraThinMaterial` falls short, and `.regularMaterial` hides the wash behind it.
     let cardTint: Color
     /// Highlight on the top edge (the CSS `inset 0 1px 0`) and the card border.
@@ -42,8 +34,7 @@ struct MistScheme {
     let cardRim: Color
     let shadows: [MistShadow]
 
-    // Status colours. In light mode `warn` is `#C2410C`: the brown `#8F5400` did not work on the
-    // light glass.
+    // Status colours. The light `warn` is a vivid orange because a brown is hard to read on the glass.
     let warn: Color
     let warnBg: Color
     let error: Color
@@ -59,7 +50,7 @@ struct MistScheme {
 
     func accent(_ a: MistAccent) -> MistAccentPair { accents[a] ?? accents[.lilac]! }
 
-    // Radii and spacing from the canvas.
+    // Radii and spacing.
     static let cardRadius: CGFloat = 34
     static let tileRadius: CGFloat = 32
     /// Radius of the minor boxes: the "More apps" row, the quick-access groups.
@@ -68,8 +59,8 @@ struct MistScheme {
     static let pad: CGFloat = 16
     static let headPad: CGFloat = 24
 
-    // Geometry of the app tile (`tilePad` / `tileDescMinH` in the canvas). The space left under a
-    // one-line description is intentional: the two columns have to line up.
+    // Geometry of the app tile. The space left under a one-line description is intentional: the two
+    // columns have to line up.
     static let tilePadTop: CGFloat = 18
     static let tilePadSide: CGFloat = 16
     static let tilePadBottom: CGFloat = 16
@@ -125,8 +116,8 @@ struct MistScheme {
         secondary: Color(hex: "EEE8FA").opacity(0.70),
         tertiary: Color(hex: "EEE8FA").opacity(0.32),
         separator: .white.opacity(0.08),
-        // The material already comes out light grey on the almost black canvas: tinting with more white turned it into
-        // grey slabs. It is darkened with the canvas itself so the glass sits only slightly above the background.
+        // The material already comes out light grey on the almost black canvas: tinting with more white turns it into
+        // grey slabs. It is darkened with the canvas colour so the glass sits only slightly above the background.
         fieldBg: .white.opacity(0.04),
         cardTint: Color(hex: "0C0A14").opacity(0.40),
         cardShine: .white.opacity(0.18),
@@ -183,24 +174,20 @@ struct MistWash {
     let fade: Double
 }
 
-// MARK: - Fondo
+// MARK: - Background
 
 /// The lavender with the three blobs. It goes under everything and is what the glass refracts.
 struct MistBackground: View {
     @Environment(\.colorScheme) private var colorScheme
 
     /// The screen's own colour, if it has one: the board's colour in the kanban. It takes the place of the
-    /// violet blob (top right) with **the same intensity**; the other two do not change.
-    ///
-    /// Conscious deviation from the canvas: the canvas paints the board over the normal wash, which lost
-    /// the per-board tint the app had (`BoardTintedBackgroundGradient`). It is not a token: the tokens
-    /// are still the canvas's.
+    /// violet blob (top right) with the same intensity; the other two do not change.
     var tint: Color? = nil
 
-    /// Paints its slice of **a single background** spanning the whole `NavigationSplitView`, instead of
-    /// one of its own. Without this, on iPad each pane painted its blobs at its own size and there was a
-    /// hard cut at the divider. It only has an effect if a `\.mistCanvas` is set (see
-    /// `mistSharedCanvas(tint:)`); on iPhone there is none and it behaves as usual.
+    /// Paints its slice of a single background spanning the whole `NavigationSplitView`, instead of one
+    /// of its own. Without this, on iPad each pane paints its blobs at its own size and there is a hard
+    /// cut at the divider. It only has an effect if a `\.mistCanvas` is set (see
+    /// `mistSharedCanvas(tint:)`); on iPhone there is none.
     var spansSplitView: Bool = false
 
     @Environment(\.mistCanvas) private var canvas
@@ -274,7 +261,7 @@ struct MistCanvas: Equatable {
 
 /// `false` inside a split view (set by `mistSharedCanvas`): card shadows fall only downwards,
 /// without spilling over the sides. Each column clips whatever goes past the divider, and the
-/// accumulated side shadow of the cards left a darker strip there with a straight cut.
+/// accumulated side shadow of the cards would leave a darker strip there with a straight cut.
 private struct MistShadowSideSpillKey: EnvironmentKey {
     static let defaultValue = true
 }
@@ -375,8 +362,8 @@ extension View {
                     shape.fill(.black).blendMode(.destinationOut)
                 }
                 .compositingGroup()
-                // It fades over the 8 pt on each side: cut dead at the card width, the shadow left a vertical
-                // edge. 8 pt does not reach the divider (the margin is 16).
+                // It fades over the 8 pt on each side: cut dead at the card width, the shadow would leave a
+                // vertical edge. 8 pt does not reach the divider (the margin is 16).
                 .mask {
                     HStack(spacing: 0) {
                         LinearGradient(colors: [.clear, .black], startPoint: .leading, endPoint: .trailing)
@@ -407,8 +394,8 @@ extension View {
 
 // MARK: - App mark
 
-/// The canvas's `tone: 'soft'`: a circle with a very diluted gradient of the app's colour and the
-/// glyph in the dark tone. No squircle with a saturated gradient: that is the Aurora direction.
+/// The mark of an app: a circle with a very diluted gradient of its colour and the glyph in the dark
+/// tone.
 struct MistAppMark: View {
     @Environment(\.colorScheme) private var colorScheme
     let palette: MistAppPalette
@@ -435,7 +422,7 @@ struct MistAppMark: View {
     }
 }
 
-/// The two colours of each app in the canvas, plus the glyph tone in light mode.
+/// The two colours of each app, plus the glyph tone in light mode.
 struct MistAppPalette {
     let from: Color
     let to: Color
@@ -449,10 +436,7 @@ struct MistAppPalette {
     }
 }
 
-/// It lives here and not in `NextcloudApp` so the whole Mist direction fits in one file.
-///
-/// Note: in the canvas `APPS4` **swapped the colours of Deck and Bookmarks** compared with the first
-/// version (`I2_APPS`). Deck becomes violet (Mist's own family) and Bookmarks blue.
+/// It lives here and not in `NextcloudApp` so all the colours are in one file.
 extension NextcloudApp {
     var mistPalette: MistAppPalette {
         switch self {
@@ -460,7 +444,6 @@ extension NextcloudApp {
         case .bookmarks: return MistAppPalette(from: "5AA9F5", to: "0A6FD0", glyph: "085DAF")
         case .news:      return MistAppPalette(from: "FF8C78", to: "D6412A", glyph: "B43723")
         case .notes:     return MistAppPalette(from: "FFC24B", to: "D98A00", glyph: "B67400")
-        default:         return MistAppPalette(from: "8E8E93", to: "636366", glyph: "53535A")
         }
     }
 }
@@ -470,9 +453,7 @@ extension NextcloudApp {
 extension Color {
     /// Mixes the colour towards white (`amount` > 0) or towards black (`amount` < 0).
     ///
-    /// Used to derive the hero gradient stops from the colour its caller passes in, instead of nailing
-    /// down the canvas violet: News tints "Starred" orange and Notes "Favorites" too, and with a fixed
-    /// violet they would lose their distinction.
+    /// Used to derive the hero gradient stops from the colour its caller passes in.
     func mistShifted(_ amount: Double) -> Color {
         guard let comps = UIColor(self).cgColor.components, comps.count >= 3 else { return self }
         let target: Double = amount > 0 ? 1 : 0
@@ -486,7 +467,7 @@ extension Color {
 }
 
 /// Background of the highlighted cards: a gradient of the section's own colour, a white edge at the
-/// top and a soft patch of light at the top right. It is the canvas's `heroBg`, generalised.
+/// top and a soft patch of light at the top right.
 struct MistHeroSurface: View {
     @Environment(\.mistShadowSideSpill) private var sideSpill
     let tint: Color
@@ -526,8 +507,7 @@ struct MistHeroSurface: View {
 }
 
 extension Color {
-    /// Legible ink **on top of** this colour, with the same criterion as the canvas (`dOn`):
-    /// luminance > 0.45 gives dark ink, otherwise white.
+    /// Legible ink **on top of** this colour: luminance > 0.45 gives dark ink, otherwise white.
     ///
     /// Needed because the Deck board colours are picked by the user and range from
     /// pale yellow to purple: a fixed white disappears on the light ones.
@@ -537,15 +517,11 @@ extension Color {
 }
 
 extension Color {
-    /// The accent used as **ink** (text and small glyphs): the same in light mode, lightened in dark mode.
+    /// The accent used as **ink** (text and small glyphs). Surfaces (fills, sheets) use the accent as is.
     ///
-    /// In dark mode the canvas used a light violet (`#B49BFF`) precisely so it read on the dark glass.
-    /// Since the user's accent wins, that tone is lost, and Nextcloud blue (`#0082C9`) in a "999" counter
-    /// on a dark background was hard to read (measured in the simulator). Surfaces (fills, sheets) still
-    /// use the accent as is.
-    ///
-    /// And the other way round in light mode: a very bright accent (the palette's yellow, `#FFEB3B`) as
-    /// text on white is unreadable, so it is darkened.
+    /// In dark mode it is lightened: Nextcloud blue (`#0082C9`) is hard to read on a dark background. In
+    /// light mode only a very bright accent (the palette's yellow, `#FFEB3B`) is darkened, because as text
+    /// on white it is unreadable.
     func mistInk(dark: Bool) -> Color {
         if dark { return mistShifted(0.40) }
         return mistLuminance > 0.55 ? mistShifted(-0.48) : self
@@ -553,8 +529,8 @@ extension Color {
 
     /// Like `mistInk`, but for **loose text on the canvas** with a colour the user picks
     /// (a Deck board's): in light mode it darkens in steps down to luminance <= 0.21, which is
-    /// about 3.5:1 against the lavender background. `mistInk`'s 0.55 threshold lets mid greens through
-    /// (`#4ECB7F`, luminance 0.46, 1.8:1) that were unreadable on "Add Card".
+    /// about 3.5:1 against the lavender background. `mistInk`'s 0.55 threshold lets through mid greens
+    /// (`#4ECB7F`, luminance 0.46, 1.8:1) that are unreadable on "Add Card".
     /// Colours that already pass (Nextcloud blue, 0.20) stay untouched.
     func mistCanvasInk(dark: Bool) -> Color {
         if dark { return mistInk(dark: true) }
@@ -582,11 +558,11 @@ extension Color {
     /// The accent as the app's **root tint** (`.tint`), which is where native controls take their
     /// colour from: the "Done" and the ⋯ in the bars, `Menu` texts, links.
     ///
-    /// With the accent as is, the palette's yellow (`#FFEB3B`) made all those controls
-    /// **unreadable on a light background**. Here:
+    /// With the accent as is, the palette's yellow (`#FFEB3B`) makes all those controls
+    /// unreadable on a light background. So:
     /// - in **light** mode, a very bright accent is darkened;
     /// - in **dark** mode, a very dull one (brown, blue-grey) is lightened.
-    /// The rest stays **intact**, Nextcloud blue included, which is the one almost everyone sees.
+    /// The rest stays untouched, Nextcloud blue included.
     ///
     /// Resolved according to the current appearance (dynamic `UIColor`), so switching between
     /// light and dark needs no recomputation. The fills Mist paints still use the untouched accent

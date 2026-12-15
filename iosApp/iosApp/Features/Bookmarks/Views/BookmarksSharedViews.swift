@@ -31,10 +31,9 @@ struct BookmarksSidebarContent: View {
     var onShareFolder: (Folder) -> Void = { _ in }
     /// Present the bulk-move destination picker (parent owns it).
     var onBulkMoveFolders: () -> Void = {}
-    /// On iPad this view is **one column next to another**, and with the normal app background the two
-    /// panes looked the same, so you could not tell where one ended. With this the sidebar takes the gradient
-    /// tinted with the accent colour, the same approach News and Notes already use.
-    /// On iPhone it fills the whole screen and there is nothing to tell it apart from, so it is `false`.
+    /// `true` when this view is the iPad sidebar, next to the list: it draws no background of its own
+    /// (see `body`), marks "All bookmarks" when it is active and uses a single column in "Quick access".
+    /// On iPhone it fills the whole screen, so it is `false`.
     var usesTintedSidebarBackground: Bool = false
     @EnvironmentObject private var themeManager: ThemeManager
     /// Folders whose subtree is expanded in the sidebar. Lives here (not per-row @State)
@@ -46,16 +45,14 @@ struct BookmarksSidebarContent: View {
     @State private var tagBeingRenamed: String?
     @State private var renamedTagText: String = ""
     @State private var tagToDelete: String?
-    /// Deleting a Bookmarks folder asks for confirmation, because it takes its contents with it.
-    /// Android warns too.
+    /// Deleting a folder asks for confirmation, as on Android, because its subfolders go with it.
     @State private var folderToDelete: Folder?
 
     var body: some View {
         ScrollView {
             VStack(spacing: 0) {
-                // The "46 links · 4 folders" line of the design. It goes in the content and not in
-                // `.navigationSubtitle`: that modifier switches the bar to an inline title and the large title is
-                // lost, which is exactly what the design wants to keep (checked in the simulator).
+                // The "46 links · 4 folders" line. It goes in the content and not in `.navigationSubtitle`: that
+                // modifier switches the bar to an inline title and the large title is lost.
                 Text(librarySummary)
                     .font(.system(size: 15))
                     .foregroundStyle(MistScheme.current(colorScheme).secondary)
@@ -132,8 +129,8 @@ struct BookmarksSidebarContent: View {
         } message: { _ in
             Text("The new name applies to every bookmark with this tag.")
         }
-        // Checked against the server: the folder and its subfolders go to the TRASH (restorable) and the
-        // bookmarks inside are NOT deleted, they are left without a folder.
+        // The folder and its subfolders go to the TRASH (restorable) and the bookmarks inside are NOT deleted,
+        // they are left without a folder.
         .alert(
             "Move folder to trash",
             isPresented: Binding(
@@ -198,9 +195,9 @@ struct BookmarksSidebarContent: View {
         }
     }
 
-    /// The four quick-access shortcuts, in a grid. The design shortens the labels ("Frequent", not
-    /// "Frequently Clicked") because the long name does not fit in half a column; the enum's `displayName`
-    /// stays as it is, since that is the one used in the list bar.
+    /// The four quick-access shortcuts, in a grid. The labels are short ("Frequent", not "Frequently
+    /// Clicked") because the long name does not fit in half a column; the enum's `displayName` is the one
+    /// used in the list bar.
     private var quickAccessGrid: some View {
         let items: [(BookmarkFilterOption, String, String, Color)] = [
             (.recent, "Recent", "clock.arrow.circlepath", Color(hex: "0A84FF")),
@@ -208,8 +205,7 @@ struct BookmarksSidebarContent: View {
             (.sharedWithYou, "Shared", "person.2.fill", Color(hex: "30B0C7")),
             (.untagged, "Untagged", "tag.fill", Color(hex: "8E63E8"))
         ]
-        // Two columns on iPhone; **one** in the iPad sidebar, which is narrow and cut the labels
-        // ("Frequ…", "Unta…").
+        // Two columns on iPhone; one in the iPad sidebar, which is narrow and would cut the labels.
         let columns: [GridItem] = usesTintedSidebarBackground
             ? [GridItem(.flexible())]
             : [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)]
@@ -227,7 +223,7 @@ struct BookmarksSidebarContent: View {
         }
     }
 
-    /// "Manage": what the design takes out of the grid and moves down to a group of rows.
+    /// "Manage": the less frequent filters, as a group of rows below the grid.
     private var manageGroup: some View {
         let s = MistScheme.current(colorScheme)
         let items: [(BookmarkFilterOption, String, Bool)] = [
@@ -420,7 +416,7 @@ struct BookmarksBookmarkListContent: View {
 
             VStack(spacing: 0) {
                 if usesLargeTitle {
-                    // The "6 of 46 · by recently added" line of the design. It goes in the content: with
+                    // The "6 of 46 · by recently added" line. It goes in the content: with
                     // `.navigationSubtitle` the bar switches to an inline title and the large one is lost.
                     MistMetaLine(parts: summaryParts)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -430,9 +426,9 @@ struct BookmarksBookmarkListContent: View {
 
                 tagChips
 
-                // "Shared with You" and Trash surface folders (shared-with-me / deleted) that live
-                // in `currentFolderChildren`, not `bookmarks`. Render them as cards above the list;
-                // for other views this is always empty.
+                // "Shared with You", Trash and the inside of a folder have folders that live in
+                // `currentFolderChildren`, not `bookmarks`. Render them as cards above the list; for
+                // other views this is empty.
                 let folderCards = folderCardsForActiveFilter
                 let hasContent = !viewModel.bookmarks.isEmpty || !folderCards.isEmpty
 
@@ -455,15 +451,15 @@ struct BookmarksBookmarkListContent: View {
             }
         }
         .navigationTitle(viewModel.screenTitle)
-        // Large title on iPhone, as in the design. On iPad this same view is the detail pane of a split,
-        // where a large title does not belong: there the parent passes `false`.
+        // Large title on iPhone. On iPad this same view is the detail pane of a split, where a large title
+        // does not belong: there the parent passes `false`.
         .navigationBarTitleDisplayMode(usesLargeTitle ? .large : .inline)
         .toolbar { toolbarContent }
     }
 
     /// The summary under the large title. Inside a folder it counts what is IN it
-    /// ("3 folders · 1 link", as in the design): the old "1 of 46" mixed the folder's contents with the
-    /// total for the whole account and was confusing.
+    /// ("3 folders · 1 link"): "1 of 46" would mix the folder's contents with the total for the whole
+    /// account.
     private var summaryParts: [String] {
         let links = viewModel.bookmarks.count
         if viewModel.selectedFolder != nil {
@@ -582,16 +578,13 @@ struct BookmarksBookmarkListContent: View {
     @ToolbarContentBuilder
     private var toolbarContent: some ToolbarContent {
         ToolbarItemGroup(placement: .primaryAction) {
-            // ONE "+", ALWAYS present. `addBookmark()` already decides the destination: inside the open
-            // folder, in the root for the "No folder" list, or the general sheet.
-            //
-            // Two buttons conditioned on `viewModel.selectedFolder` / `activeFilter` caused two problems:
-            //  - Entering through a **tag** met no condition and the screen was left without an add button.
-            //  - On entering a folder, `selectedFolder` arrives from the Kotlin flow **after** the transition,
-            //    so the "+" was inserted into a toolbar that had already settled: the other two buttons
-            //    animated and this one popped in. With a fixed-size group there is no insertion to animate.
-            // Nothing is created inside the TRASH: the bookmark would be created in the root and vanish from
-            // the screen at once. Same as Android.
+            // ONE "+", present in every list except the trash: `addBookmark()` decides the destination (the open
+            // folder, the root for the "No folder" list, or the general sheet). Do not condition it on
+            // `viewModel.selectedFolder` / `activeFilter`: a tag's list would be left without it, and since
+            // `selectedFolder` arrives from the Kotlin flow after the transition, the button would pop into a
+            // toolbar that has already settled.
+            // Nothing is created inside the trash: the bookmark would go to the root and vanish from the screen
+            // at once. Same as Android.
             if showsAddButton && !viewModel.isTrashFilter {
                 Button {
                     addBookmark()

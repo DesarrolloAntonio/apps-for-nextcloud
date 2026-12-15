@@ -124,7 +124,7 @@ fun NoteGridCard(
                 }
 
                 Text(
-                    text = formatRelativeTime(note.modified),
+                    text = formatNoteDate(note.modified),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

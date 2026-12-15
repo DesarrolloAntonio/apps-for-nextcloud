@@ -39,7 +39,6 @@ fun NewsListContent(
     isRefreshing: Boolean,
     settings: NewsSettings,
     searchQuery: String = "",
-    onSearchQueryChange: ((String) -> Unit)? = null,
     onItemClick: (NewsItem) -> Unit,
     onToggleItemRead: (Long, Boolean) -> Unit,
     onToggleItemStarred: (Long, Boolean) -> Unit,

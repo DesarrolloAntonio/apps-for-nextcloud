@@ -14,8 +14,6 @@ import com.desarrollodroide.nextcloudapps.feature.deck.ui.dialogs.CloneBoardOpti
 import com.desarrollodroide.nextcloudapps.model.User
 import com.desarrollodroide.nextcloudapps.model.deck.Activity
 import com.desarrollodroide.nextcloudapps.model.deck.Board
-import com.desarrollodroide.nextcloudapps.model.deck.Card
-import com.desarrollodroide.nextcloudapps.model.deck.CreateCardRequest
 import com.desarrollodroide.nextcloudapps.model.deck.PendingSyncOperation
 import com.desarrollodroide.nextcloudapps.model.deck.Stack
 import co.touchlab.kermit.Logger
@@ -405,8 +403,8 @@ class BoardsListViewModel(
                         withAssignments = options.cloneAssignments,
                         withLabels = options.cloneLabels,
                         withDueDate = options.cloneDueDates,
-                        moveCardsToLeftStack = options.moveCardsToTop,
-                        restoreArchivedCards = options.archiveCards
+                        moveCardsToLeftStack = options.moveAllCardsToFirstStack,
+                        restoreArchivedCards = options.includeArchivedCards
                     )
                         .onSuccess {
                             loadBoards()

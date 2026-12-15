@@ -164,21 +164,15 @@ struct MarkdownText: View {
                 i += 1
             }
             if paragraphLines.isEmpty {
-                // Without this the app FREEZES.
-                //
-                // Bullets are detected with "- " / "* " (WITH a space), but this collector stops at "-", "*" and "#"
-                // (WITHOUT a space). A line like `**Bold**`, `#tag` or `-dash` matches no block branch, ends up here,
-                // cuts the paragraph on the first pass and leaves `paragraphLines` empty… without having incremented
-                // `i`. The outer loop goes back to the same line forever and the main thread spins: frozen screen, the
-                // app has to be killed.
-                //
-                // The rule is simple: every pass must consume at least one line. If no branch claimed it, it is emitted
-                // as is, as a paragraph.
+                // Every pass must consume at least one line, or the outer loop spins forever on the main thread.
+                // The branches above need "- " / "* " WITH a space, but this collector stops at "-", "*" and "#"
+                // WITHOUT one: lines such as `**Bold**`, `#tag` or `-dash` get here with `paragraphLines` empty and
+                // `i` unchanged. They are emitted as is, as a paragraph.
                 blocks.append(.paragraph(text: line))
                 i += 1
             } else {
                 // With a line break, not a space: the Deck web shows each line on its own. Joined with a space, a list
-                // of links, one per line, came out as a single run-on paragraph.
+                // of links, one per line, would come out as a single run-on paragraph.
                 blocks.append(.paragraph(text: paragraphLines.joined(separator: "\n")))
             }
         }
@@ -279,13 +273,9 @@ struct MarkdownText: View {
 
     // MARK: - Inline Text Rendering
 
-    /// The **inline** markdown (bold, italic, code, strikethrough, links) is drawn by the system itself; here
-    /// only the blocks are split, which `Text` cannot do.
-    ///
-    /// This used to be a hand-written parser with regular expressions, and it failed at what Apple's parser
-    /// handles on its own: `<https://…>` links (what the Deck web stores when pasting a URL) came out raw, bare
-    /// URLs could not be tapped, a link followed by bold text was drawn with its brackets and `snake_case` came
-    /// out in italics.
+    /// The **inline** markdown (bold, italic, code, strikethrough, links) is parsed by the system; here only the
+    /// blocks are split, which `Text` cannot do. Apple's parser also handles `<https://…>` links (what the Deck
+    /// web stores when pasting a URL) and leaves `snake_case` alone.
     private func renderInlineText(_ text: String) -> Text {
         // `PreservingWhitespace`: the paragraph arrives with its line breaks and they must be kept.
         let options = AttributedString.MarkdownParsingOptions(

@@ -4,7 +4,7 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.navigation
 import com.desarrollodroide.nextcloudapps.common.utils.openUrl
-import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.screens.BookmarksScreen
+import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.adaptive.BookmarksAdaptiveScreen
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.viewmodel.BookmarksViewModel
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -22,7 +22,7 @@ fun NavGraphBuilder.bookmarksNavGraph(
         composable(route = BookmarksRoutes.LIST) {
             val viewModel = koinViewModel<BookmarksViewModel>()
 
-            BookmarksScreen(
+            BookmarksAdaptiveScreen(
                 viewModel = viewModel,
                 onBookmarkClick = { bookmark ->
                     // Do NOT use uriHandler.openUri here. A bookmark URL is remote content: a bookmarklet

@@ -3,10 +3,6 @@ import ComposeApp
 
 /// The card's title, **editable in place**.
 ///
-/// The title used to live only in the navigation bar, so from the card detail you could change the
-/// colour, the date and the labels, but not the one thing you most often want to change: its name.
-/// Renaming meant going back to the board and finding the ⋯ of the card.
-///
 /// It saves when "done" is tapped on the keyboard, when focus is lost and when leaving the screen,
 /// never on every keystroke: each save is a PUT to the server.
 struct CardTitleField: View {
@@ -24,8 +20,8 @@ struct CardTitleField: View {
     var body: some View {
         Group {
             if isEditable {
-                // `axis: .vertical`: a long title wraps onto several lines. With the single-line `TextField` it
-                // was cut off and you had to move the cursor to read all of it.
+                // `axis: .vertical`: a long title wraps onto several lines. The single-line `TextField` would
+                // cut it off.
                 TextField("Card title", text: $draft, axis: .vertical)
                     .font(.title3.weight(.semibold))
                     .textInputAutocapitalization(.sentences)
@@ -69,7 +65,7 @@ struct CardTitleField: View {
             if !focused { commit() }
         }
         // The system "back" doesn't remove focus before tearing the view down: without this, leaving
-        // with the keyboard open swallowed the change.
+        // with the keyboard open would lose the change.
         .onDisappear { commit() }
     }
 

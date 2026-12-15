@@ -12,7 +12,6 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -66,7 +65,6 @@ fun BookmarksContentPaneContent(
     bookmarks: List<Bookmark>,
     /** Bookmarks not uploaded yet ("Pending" label). */
     pendingBookmarkIds: Set<Int> = emptySet(),
-    folders: List<Folder>,
     currentFolderChildren: List<Folder>,
     tags: List<String>,
     selectedFolder: Folder?,
@@ -83,7 +81,6 @@ fun BookmarksContentPaneContent(
     pendingSyncCount: Int = 0,
     isBulkMode: Boolean,
     selectedBookmarks: Set<Int>,
-    isExpanded: Boolean,
     onSearchQueryChange: (String) -> Unit,
     onSortByChange: (BookmarkSortBy) -> Unit,
     onViewModeChange: (BookmarkViewMode) -> Unit,

@@ -1,5 +1,5 @@
-import org.jetbrains.kotlin.compose.compiler.gradle.ComposeFeatureFlag
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import org.jetbrains.kotlin.gradle.plugin.KotlinPlatformType
 import java.io.File
 import java.io.StringWriter
 import java.util.Properties
@@ -10,24 +10,9 @@ plugins {
     alias(libs.plugins.jetbrainsCompose)
     alias(libs.plugins.compose.compiler)
     alias(libs.plugins.kotlin.serialization)
-    alias(libs.plugins.kotlin.parcelize)
-    // Compose Hot Reload is not applied: the plugin used to be applied unconditionally, so its
-    // runtime (and the exported PreviewActivity and the permissions it implies in the merged
-    // manifest) also ended up in the RELEASE build.
-    //
-    // To bring it back for development ONLY, you need all three pieces:
-    //   1. restore the `packages.jetbrains.team/maven/p/firework/dev` repo in
-    //      settings.gradle.kts → pluginManagement (it was removed with the plugin);
-    //   2. apply the alias CONDITIONALLY, never unconditionally, e.g.:
-    //        if (providers.gradleProperty("hotReload").isPresent) apply(plugin = "org.jetbrains.compose-hot-reload")
-    //   3. do NOT wrap `App()` in `DevelopmentEntryPoint` again in commonMain:
-    //      commonMain goes into every build type. If needed, use a debug source set.
-    // The alias is still declared in gradle/libs.versions.toml (`composeHotReload`).
-    // SKIE disabled - doesn't support Kotlin 2.2.10 yet
-    // alias(libs.plugins.skie)
 }
 
-// Load API keys from local.properties
+// Version and release signing (see below)
 val localProperties = Properties()
 val localPropertiesFile = rootProject.file("local.properties")
 if (localPropertiesFile.exists()) {
@@ -71,8 +56,12 @@ kotlin {
     sourceSets {
         // Compose, navigation, koin-compose and Coil only here: iOS is SwiftUI and draws no Compose.
         androidMain.dependencies {
-            implementation(compose.material3)
-            implementation(compose.preview)
+            implementation(projects.feature.home)
+            implementation(projects.feature.ui)
+            implementation(libs.compose.runtime)
+            implementation(libs.compose.foundation)
+            implementation(libs.compose.ui)
+            implementation(libs.compose.material3.expressive)
             implementation(libs.compose.ui.tooling.preview)
             implementation(libs.navigation.compose)
             implementation(libs.koin.compose)
@@ -98,10 +87,8 @@ kotlin {
             implementation(libs.kermit)
             // Feature modules (api for iOS export)
             api(projects.feature.login)
-            implementation(projects.feature.home)
             api(projects.feature.deck)
             implementation(projects.feature.settings)
-            implementation(projects.feature.ui)
             api(projects.feature.bookmarks)
             api(projects.feature.news)
             api(projects.feature.notes)
@@ -116,8 +103,6 @@ kotlin {
             // DI
             api(libs.koin.core)
 
-            // Network
-            implementation(libs.ktor.client.core)
         }
 
         iosMain.dependencies {
@@ -245,7 +230,7 @@ android {
     }
     
     dependencies {
-        debugImplementation(compose.uiTooling)
+        debugImplementation(libs.compose.ui.tooling)
 
         // The Play review dialog (`review/StoreReview.kt` in the play flavor).
         "playImplementation"(libs.play.review)
@@ -324,13 +309,6 @@ androidComponents {
 }
 
 composeCompiler {
-    // Strong skipping is now enabled by default
+    // iOS is SwiftUI: there is no Compose to compile, nor its runtime.
+    targetKotlinPlatforms.set(setOf(KotlinPlatformType.androidJvm))
 }
-
-// SKIE disabled - doesn't support Kotlin 2.2.10 yet
-// When SKIE adds support, uncomment this:
-// skie {
-//     features {
-//         coroutinesInterop.set(true)
-//     }
-// }

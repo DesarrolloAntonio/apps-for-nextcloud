@@ -274,7 +274,6 @@ class NewsViewModel(
                     } else {
                         it.items
                     },
-                    stickyUnreadIds = emptySet(),
                     stickyStarredIds = emptySet()
                 )
             }
@@ -438,7 +437,6 @@ class NewsViewModel(
                 } else {
                     emptyMap()
                 }
-                val searchResultTotalCount = if (isSearching) filteredItems.size else 0
                 val searchResultUnreadCount = if (isSearching) filteredItems.count { it.unread } else 0
                 val searchResultStarredCount = if (isSearching) filteredItems.count { it.starred } else 0
 
@@ -458,7 +456,6 @@ class NewsViewModel(
                         items = filteredItems,
                         selectedItem = updatedSelectedItem,
                         searchResultCountByFeed = searchResultCountByFeed,
-                        searchResultTotalCount = searchResultTotalCount,
                         searchResultUnreadCount = searchResultUnreadCount,
                         searchResultStarredCount = searchResultStarredCount
                     )
@@ -496,7 +493,6 @@ class NewsViewModel(
                 selectedItem = null,
                 items = emptyList(),
                 currentFilter = NewsFilter.ALL,
-                stickyUnreadIds = emptySet(),
                 stickyStarredIds = emptySet()
             )
         }
@@ -512,7 +508,6 @@ class NewsViewModel(
                 selectedItem = null,
                 items = emptyList(),
                 currentFilter = NewsFilter.ALL,
-                stickyUnreadIds = emptySet(),
                 stickyStarredIds = emptySet()
             )
         }
@@ -724,10 +719,6 @@ class NewsViewModel(
     private fun updateFilter(filter: NewsFilter) {
         // Capture sticky IDs when applying a filter (items stay visible until refresh)
         val currentItems = _uiState.value.items
-        val newStickyUnreadIds = when (filter) {
-            NewsFilter.UNREAD -> currentItems.filter { it.unread }.map { it.id }.toSet()
-            else -> emptySet()
-        }
         val newStickyStarredIds = when (filter) {
             NewsFilter.STARRED -> currentItems.filter { it.starred }.map { it.id }.toSet()
             else -> emptySet()
@@ -742,7 +733,6 @@ class NewsViewModel(
                 // Start clean, as in selectFeed/selectFolder: otherwise the articles restored by the
                 // "unread only" filter would survive the filter change.
                 items = emptyList(),
-                stickyUnreadIds = newStickyUnreadIds,
                 stickyStarredIds = newStickyStarredIds
             )
         }

@@ -308,11 +308,7 @@ class LoginViewModel(
                         }
 
                         _uiState.update {
-                            LoginUiState.WaitingForBrowserLogin(
-                                loginUrl = result.loginFlowUrl,
-                                pollEndpoint = result.pollData.endpoint,
-                                token = result.pollData.token
-                            )
+                            LoginUiState.WaitingForBrowserLogin(result.loginFlowUrl)
                         }
 
                         startPolling(

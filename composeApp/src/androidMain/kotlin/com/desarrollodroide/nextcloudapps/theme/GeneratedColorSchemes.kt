@@ -24,29 +24,19 @@ fun getDynamicColorScheme(isDarkTheme: Boolean): ColorScheme {
 /**
  * Builds the full color scheme from the seed the user picks in the Settings palette.
  *
- * It uses `SchemeTonalSpot` + `MaterialDynamicColors`, not the old `Scheme` class. `Scheme` is the
- * 2021 API and **does not know the `surfaceContainer` family**: its 26 roles fell short, and the
- * missing ones (`surfaceContainer`, `…Low(est)`, `…High(est)`, `surfaceDim`, `surfaceBright`,
- * `scrim`, `surfaceTint`) were filled in by `lightColorScheme()` with **its default values**, which
- * are the purplish neutrals of the base M3 palette. As a result, picking "Ocean" left cards,
- * sheets and navigation bars leaning lilac, because those components are painted precisely with
- * `surfaceContainer*`. And it was silent: each role looked reasonable on its own.
+ * It uses `SchemeTonalSpot` + `MaterialDynamicColors`, not the `Scheme` class, which **does not know the
+ * `surfaceContainer` family**: `lightColorScheme()` would fill those roles with the purplish neutrals of the base
+ * M3 palette, and cards, sheets and bars are painted with them.
  *
- * `MaterialDynamicColors` is the API Google has used to generate the M3 tokens since 2023, and it
- * comes from the same library already in use (`com.google.android.material`), so no new dependency.
- *
- * Those classes (`color.utilities`) are marked as internal to the library, and Lint reports a
- * `RestrictedApi` for every use. It is suppressed knowingly: this is the reference implementation
- * of Material Color Utilities and the library has no other public one. The risk is that they change
- * without notice when Material is upgraded; the clean way out is a public library such as
- * MaterialKolor, which is still pending.
+ * Those classes (`color.utilities`) are internal to the Material library, hence the `RestrictedApi` suppression:
+ * it is the reference implementation of Material Color Utilities. They may change when Material is upgraded; the
+ * alternative is a public library such as MaterialKolor.
  */
 @SuppressLint("RestrictedApi")
 @Composable
 fun getColorSchemeFromSeed(seedColor: Int, isDarkTheme: Boolean): ColorScheme? =
     remember(seedColor, isDarkTheme) {
-        // contrastLevel 0.0 = standard contrast. Android's medium/high levels would go here
-        // (0.5 / 1.0) the day they are supported; see the unused *Contrast values in Color.kt.
+        // contrastLevel 0.0 = standard contrast; 0.5 and 1.0 are Android's medium and high levels.
         val scheme: DynamicScheme = SchemeTonalSpot(Hct.fromInt(seedColor), isDarkTheme, 0.0)
         val roles = MaterialDynamicColors()
 

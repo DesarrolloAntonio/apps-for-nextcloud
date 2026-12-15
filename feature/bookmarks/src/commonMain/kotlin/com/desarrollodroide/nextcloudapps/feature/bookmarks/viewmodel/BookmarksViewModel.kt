@@ -12,7 +12,6 @@ import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.models.BookmarkFi
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.bookmarks.Bookmark
 import com.desarrollodroide.nextcloudapps.model.bookmarks.Folder
-import com.desarrollodroide.nextcloudapps.model.bookmarks.UpdateBookmarkRequest
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
@@ -1865,15 +1864,6 @@ class BookmarksViewModel(
     // endregion
 
     // region Bulk operations
-
-    fun toggleBulkMode() {
-        _uiState.update {
-            it.copy(
-                isBulkMode = !it.isBulkMode,
-                selectedBookmarks = emptySet()
-            )
-        }
-    }
 
     fun toggleBookmarkSelection(bookmarkId: Int) {
         _uiState.update { state ->

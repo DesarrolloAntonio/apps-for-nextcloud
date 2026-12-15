@@ -1,7 +1,7 @@
 import SwiftUI
 import ComposeApp
 
-// MARK: - Renombrar un feed
+// MARK: - Rename a feed
 
 /// Rename sheet for a feed.
 ///

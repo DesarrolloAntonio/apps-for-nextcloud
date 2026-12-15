@@ -64,8 +64,7 @@ class NewsViewModelWrapper: ObservableObject {
     /// Whether a search is currently active
     var isSearching: Bool { !uiState.searchQuery.isEmpty }
 
-    /// Total search results count
-    var searchResultTotalCount: Int { Int(uiState.searchResultTotalCount) }
+    // While searching, these replace the unread and starred counts.
 
     /// Search results count for unread articles
     var searchResultUnreadCount: Int { Int(uiState.searchResultUnreadCount) }
@@ -135,10 +134,8 @@ class NewsViewModelWrapper: ObservableObject {
             totalUnreadCount: 0,
             totalStarredCount: 0,
             settings: defaultSettings,
-            stickyUnreadIds: Set(),
             stickyStarredIds: Set(),
             searchResultCountByFeed: [:],
-            searchResultTotalCount: 0,
             searchResultUnreadCount: 0,
             searchResultStarredCount: 0,
             pendingSyncCount: 0,
@@ -163,8 +160,7 @@ class NewsViewModelWrapper: ObservableObject {
 
     func refresh() async {
         helper.newsRefresh()
-        // Wait for it to really finish, not half a second blindly. News has its own refresh flag,
-        // so both are checked.
+        // Wait for it to really finish. News has its own refresh flag, so both are checked.
         await awaitLoadingFinished { [weak self] in
             (self?.isRefreshing ?? false) || (self?.isLoading ?? false)
         }
@@ -257,8 +253,7 @@ class NewsViewModelWrapper: ObservableObject {
         helper.newsMarkFeedRead(feedId: feedId, newestItemId: newestId)
     }
 
-    /// Marks ONE folder as read. This branch used to call `markAllRead()`, which cuts by id over
-    /// the whole account: tapping it inside a folder marked the entire account as read.
+    /// Marks ONE folder as read. Not with `markAllRead()`, which cuts by id over the whole account.
     func markFolderRead(folderId: Int64) {
         guard let newestId = items.map({ $0.id }).max() else { return }
         helper.newsMarkFolderRead(folderId: folderId, newestItemId: newestId)

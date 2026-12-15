@@ -36,7 +36,6 @@ struct TagChip: View {
     }
 }
 
-// MARK: - Stats Card
 // MARK: - Tags Horizontal Scroll
 
 /// Horizontal scroll of tag chips. Tap to toggle.

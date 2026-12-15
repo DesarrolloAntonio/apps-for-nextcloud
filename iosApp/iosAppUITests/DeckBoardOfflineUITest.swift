@@ -6,8 +6,8 @@ import XCTest
 /// Tests verify that Board CRUD operations work correctly offline
 /// and sync properly when connectivity is restored.
 ///
-/// The offline simulation uses `OfflineSimulationProtocol` (a URLProtocol
-/// subclass) that intercepts all network requests and returns
+/// The offline simulation uses `OfflineBlockingProtocol` (a URLProtocol
+/// subclass) that intercepts the network requests and returns
 /// `NSURLErrorNotConnectedToInternet` when `--simulate-offline` is passed
 /// as a launch argument. Going online relaunches with `--simulate-online`.
 ///

@@ -1,9 +1,7 @@
 import SwiftUI
 import ComposeApp
 
-// NewsFilterRow has been replaced by AppHeroFilterCard in Core/Components.
-// NewsQuickFiltersSection (below) now wraps AppHeroFilterCard so all modules share
-// the same hero-card visual.
+// Pieces shared by the iPhone and iPad layouts of News.
 
 // MARK: - Loading View
 
@@ -34,9 +32,9 @@ struct NewsLoadingView: View {
 // MARK: - Sync Banner
 
 /// Large "downloading articles" notice above the feed list. Feeds arrive in a second and articles
-/// take much longer; the 11 pt "Syncing…" next to the group label went unnoticed, and the list looked
-/// loaded and empty. It is only shown during the full sync (`initialSyncProgress != nil`) or the
-/// initial load; a normal refresh keeps the small indicator.
+/// take much longer, so without it the list looks loaded and empty. It is only shown during the
+/// full sync (`initialSyncProgress != nil`) or the initial load; a normal refresh keeps the small
+/// indicator.
 struct NewsSyncBanner: View {
     let progress: Int?
 
@@ -130,11 +128,8 @@ struct NewsQuickFiltersSection<Content: View>: View {
         self.additionalContent = additionalContent
     }
 
-    /// "Quick access" of the design (`V4News`): **two compact rows** in a glass group.
-    ///
-    /// Not two `AppHeroFilterCard`s (full-width gradient cards, blue and orange) like the design uses in
-    /// Bookmarks and Deck: in News they would take half the sidebar to show two numbers. The same applies
-    /// to the Notes sidebar.
+    /// "Quick access": two compact rows in a glass group. Two full-width hero cards would take half the
+    /// sidebar to show two numbers.
     var body: some View {
         VStack(spacing: 0) {
             MistGroupLabel("Quick access")

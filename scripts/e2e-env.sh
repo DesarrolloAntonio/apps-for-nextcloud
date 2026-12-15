@@ -25,7 +25,7 @@
 # changing the real password, and they work even if the account has 2FA — with 2FA, the account
 # password returns 401 on Basic Auth.
 #
-# How to prepare the server: composeApp/src/androidTest/…/e2e/deck/E2E_SERVER_SETUP.md.
+# How to prepare the server: composeApp/src/androidInstrumentedTest/…/e2e/deck/E2E_SERVER_SETUP.md.
 
 # NOTE: `set -e` is NOT used here. This file is used with `source`, so it runs in the user's shell:
 # a `set -e` would close the whole terminal on the first failure.

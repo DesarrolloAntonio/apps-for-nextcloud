@@ -174,10 +174,9 @@ class BoardWorkspaceViewModelWrapper: ObservableObject {
         viewModel.unassignCurrentUserFromCard(cardId: cardId, stackId: stackId)
     }
 
-    func moveCardToBoard(card: Card, sourceBoardId: Int32, sourceStackId: Int32, targetBoardId: Int32, targetStackId: Int32) {
+    func moveCardToBoard(card: Card, sourceStackId: Int32, targetBoardId: Int32, targetStackId: Int32) {
         viewModel.moveCardToBoard(
             card: card,
-            sourceBoardId: sourceBoardId,
             sourceStackId: sourceStackId,
             targetBoardId: targetBoardId,
             targetStackId: targetStackId
@@ -287,10 +286,7 @@ class BoardWorkspaceViewModelWrapper: ObservableObject {
 
     // MARK: - Refresh
 
-    /// Pull-to-refresh on the open board goes through `syncCurrentBoard()`, which forces the reload.
-    /// `loadBoard(boardId:)` would do nothing: it skips the call if that same board is already loading and
-    /// it respects a 300 s TTL.
-    /// Search inside the board. Closing the magnifier clears the text (see `BoardWorkspaceView`).
+    /// Search inside the board (filters columns and cards).
     func updateBoardSearchQuery(_ query: String) {
         viewModel.updateBoardSearchQuery(query: query)
     }

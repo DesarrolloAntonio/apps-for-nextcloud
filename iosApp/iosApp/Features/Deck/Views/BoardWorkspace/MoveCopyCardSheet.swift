@@ -141,16 +141,12 @@ struct MoveCopyCardSheet: View {
         }
     }
 
-    /// Loading a board's stacks is asynchronous, and it can be re-entered here.
+    /// Loading a board's stacks is asynchronous and can be re-entered here, by tapping another board while
+    /// the first one is still loading.
     ///
-    /// You tapped board A, changed your mind and tapped B: two `Task`s in flight. If A's response
-    /// arrived last, it overwrote `availableStacks` with **A's stacks** while the screen said B. You
-    /// picked one, hit "Move", and the card went to a different board from the one you were
-    /// looking at. Also, `availableStacks` was not emptied on change, so during the load the
-    /// previous board's stacks were still offered.
-    ///
-    /// "Job + staleness guard" pattern: the previous load is cancelled, what is no longer valid is
-    /// cleared, and the result is only written if it still belongs to the selected board.
+    /// The previous load is cancelled, the stacks on screen are cleared, and the result is only written if
+    /// it still belongs to the selected board. Otherwise a late response would offer the stacks of one
+    /// board under the name of another, and the card would go to the wrong board.
     private func selectBoard(_ board: Board) {
         stacksTask?.cancel()
         selectedBoard = board
@@ -179,7 +175,6 @@ struct MoveCopyCardSheet: View {
         guard let target = resolvedTarget() else { return }
         viewModel.moveCardToBoard(
             card: card,
-            sourceBoardId: currentBoardId,
             sourceStackId: currentStackId,
             targetBoardId: target.board.id,
             targetStackId: target.stack.id

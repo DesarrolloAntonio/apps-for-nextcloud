@@ -8,8 +8,6 @@ kotlin {
             api(projects.core.common)
             implementation(projects.core.model)
 
-            implementation(libs.kotlinx.coroutines.core)
-            implementation(libs.koin.core)
             // The JSON contract with the iOS share extension (usecase/share).
             implementation(libs.kotlinx.serialization.json)
         }

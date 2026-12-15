@@ -17,10 +17,10 @@ import androidx.compose.ui.unit.sp
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.dialogs.normalizeUrl
 import com.desarrollodroide.nextcloudapps.model.bookmarks.Bookmark
 import com.desarrollodroide.nextcloudapps.model.bookmarks.Folder
-import kotlinx.datetime.Instant
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.ExperimentalTime
+import kotlin.time.Instant
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -287,26 +287,12 @@ private fun DetailInfoRow(
     }
 }
 
+/** Epoch seconds as "2026-02-05 14:30", in the device's time zone. */
 @OptIn(ExperimentalTime::class)
 private fun formatTimestamp(timestamp: Long): String {
-    return try {
-        // Nextcloud Bookmarks returns `added` / `lastmodified` as Unix seconds.
-        // Use kotlinx-datetime for a calendar-correct conversion (the previous manual
-        // math assumed 30-day months and 365-day years, producing impossible dates
-        // like "2026-02-30" and drifting further over time).
-        val localDateTime = Instant.fromEpochSeconds(timestamp)
-            .toLocalDateTime(TimeZone.currentSystemDefault())
-
-        val year = localDateTime.year
-        val month = localDateTime.monthNumber.toString().padStart(2, '0')
-        val day = localDateTime.dayOfMonth.toString().padStart(2, '0')
-        val hour = localDateTime.hour.toString().padStart(2, '0')
-        val minute = localDateTime.minute.toString().padStart(2, '0')
-
-        "$year-$month-$day $hour:$minute"
-    } catch (e: Exception) {
-        "Unknown"
-    }
+    val local = Instant.fromEpochSeconds(timestamp).toLocalDateTime(TimeZone.currentSystemDefault())
+    fun Int.twoDigits() = toString().padStart(2, '0')
+    return "${local.date} ${local.hour.twoDigits()}:${local.minute.twoDigits()}"
 }
 
 /**

@@ -19,9 +19,8 @@ struct NewsArticleDetailView: View {
         viewModel.items.first { $0.id == article.id } ?? article
     }
 
-    /// The lists bring the body cut to 500 characters (`NewsItemDao`), and that cut used to be drawn
-    /// here: the article ended mid-word or at the first link. The full body comes from the shared
-    /// ViewModel's `selectItem`, as on Android; while it arrives, the list's body is shown.
+    /// The full body comes from the shared ViewModel's `selectItem`, as on Android. The lists carry it cut
+    /// to 500 characters (`NewsItemDao`), and that one is shown only while the full one arrives.
     private var fullBody: String? {
         if let selected = viewModel.selectedItem, selected.id == article.id, let body = selected.body {
             return body
@@ -29,7 +28,7 @@ struct NewsArticleDetailView: View {
         return article.body
     }
 
-    // Convenience init for backward compatibility
+    // Article on its own, without previous/next navigation
     init(article: NewsItem, viewModel: NewsViewModelWrapper) {
         self.article = article
         self.articles = [article]
@@ -111,9 +110,7 @@ struct NewsArticleDetailView: View {
                     .padding(.horizontal, MistScheme.pad)
                 }
 
-                // Header in the canvas style: first where it comes from, then when, and the headline
-                // large. The title used to come first in `title2` and the source was shown with two icon
-                // `Label`s; the feed was not named anywhere.
+                // First where it comes from, then when, and the headline large.
                 VStack(alignment: .leading, spacing: 0) {
                     if let feedName = viewModel.feedTitle(forFeedId: article.feedId), !feedName.isEmpty {
                         Text(article.author.map { a in a.isEmpty ? feedName : "\(feedName) (\(a))" } ?? feedName)

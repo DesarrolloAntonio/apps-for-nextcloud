@@ -27,12 +27,6 @@ data class NewsUiState(
     val totalUnreadCount: Int = 0,
     val totalStarredCount: Int = 0,
     val settings: NewsSettings = NewsSettings(),
-    /**
-     * Sticky IDs: Items that were unread/starred when filter was applied.
-     * These items remain visible even after state changes, until next refresh.
-     * This prevents items from disappearing during scroll-mark-as-read.
-     */
-    val stickyUnreadIds: Set<Long> = emptySet(),
     val stickyStarredIds: Set<Long> = emptySet(),
     /**
      * Search result counts by feed ID.
@@ -44,7 +38,6 @@ data class NewsUiState(
      * Total search results count (all matching articles).
      * Only populated when searchQuery is not blank.
      */
-    val searchResultTotalCount: Int = 0,
     /**
      * Search results count for unread articles only.
      * Only populated when searchQuery is not blank.

@@ -22,15 +22,12 @@ struct NotesSidebarListView: View {
 
     var body: some View {
         ZStack {
-            // The same tinted gradient as News: `AppBackgroundGradient()` in dark mode is almost
-            // black and the rows got lost in it.
             MistBackground()
 
             ScrollView {
                 VStack(spacing: 0) {
                     // Same header as the iPad sidebar and the Bookmarks root on iPhone: an "All notes"
-                    // hero and "Quick access" with Favorites. It used to be two loose rows, and it was
-                    // the only iPhone root without a hero.
+                    // hero and "Quick access" with Favorites.
                     // No selected outline: on iPhone the hero is the entry point, not a state (same
                     // rule as Bookmarks).
                     MistHeroCard(
@@ -64,9 +61,8 @@ struct NotesSidebarListView: View {
                     .padding(.horizontal, MistScheme.pad)
                     .padding(.bottom, 26)
 
-                    // The user enters, the server takes a few seconds, and this screen used to say
-                    // NOTHING: only the two cards with a 0 and no category. It looked like the account
-                    // was empty, not like it was loading.
+                    // Without this, while the server answers the screen would show only the two cards and
+                    // no category, as if the account were empty.
                     if isInitialLoad {
                         HStack(spacing: 10) {
                             ProgressView()
@@ -134,9 +130,8 @@ struct NotesSidebarListView: View {
     @ToolbarContentBuilder
     private var toolbarContent: some ToolbarContent {
         ToolbarItemGroup(placement: .primaryAction) {
-            // The view button goes FIRST, same as in `NotesListView`: it used to go after the pencil
-            // and jumped around when the view changed. Same order in both: view, sync, conflicts,
-            // new note.
+            // The view button goes FIRST, same as in `NotesListView`, so it does not jump around when
+            // the view changes. Same order in both: view, sync, conflicts, new note.
             Button {
                 onToggleStyle()
             } label: {
@@ -163,13 +158,11 @@ struct NotesSidebarListView: View {
                 .accessibilityLabel("Sync conflicts")
             }
 
-            // Create a note from HERE. In the Sidebar style this is the phone's entry screen and it
-            // had neither a "+" nor a FAB, so creating a note meant going into a category first.
-            // Android has it (`AppCreateFab` in `NotesSidebarPaneContent`).
+            // Create a note from HERE: in the Sidebar style this is the phone's entry screen. Same as
+            // Android (`AppCreateFab` in `NotesSidebarPaneContent`).
             //
             // It pushes the list: `NotesListView` already reacts to `isEditing` by opening the
-            // editor, so after coming back from the editor you stay in the list, which is where you
-            // want to be.
+            // editor, so after coming back from the editor you stay in the list.
             Button {
                 viewModel.startNewNote()
                 pushList = true

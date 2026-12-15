@@ -120,8 +120,8 @@ struct BookmarkDetailView: View {
                 )
             }
         }
-        // It used to say "permanently… cannot be undone", but the bookmark goes to the server's
-        // trash (it shows up in /bookmark/deleted and can be restored). Same text as Android.
+        // Not "permanently": the bookmark goes to the server's trash (it shows up in /bookmark/deleted and
+        // can be restored). Same text as Android.
         .alert("Move to trash?", isPresented: $showDeleteConfirm) {
             Button("Cancel", role: .cancel) { }
             Button("Move to trash", role: .destructive) {

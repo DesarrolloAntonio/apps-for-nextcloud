@@ -14,8 +14,8 @@ struct FeedRowView: View {
     var onRename: (() -> Void)?
     var onMove: (() -> Void)?
 
-    /// This used to read `ThemeManager.shared`, which, besides not being the App's `@StateObject`
-    /// instance, is a static read: it gave the right colour but did not redraw when it changed.
+    /// From the environment and not from `ThemeManager.shared`: a static read gives the right colour but
+    /// does not redraw when it changes.
     @Environment(\.appAccent) private var accentColor
 
     /// The count to show in the badge
@@ -28,12 +28,8 @@ struct FeedRowView: View {
 
     @Environment(\.colorScheme) private var colorScheme
 
-    /// The canvas row (`V4News`, "Feeds" group): round thumbnail, name, figure and chevron.
-    ///
-    /// It also used to carry the URL under the name, the pill counter and a ⋯ button, and in
-    /// the 240 pt iPad column the name was left with ~70 pt: "20MINU…". The canvas draws
-    /// none of those three. The actions (rename, move, unsubscribe) moved to the
-    /// long press, which is the native iOS menu.
+    /// Round thumbnail, name, figure and ⋯. The URL is left out so the name has room in the narrow iPad
+    /// column. Rename, move and unsubscribe are in the ⋯ and in the long press.
     var body: some View {
         let s = MistScheme.current(colorScheme)
         return HStack(spacing: 13) {
@@ -54,17 +50,16 @@ struct FeedRowView: View {
             Spacer(minLength: 6)
 
             if badgeCount > 0 {
-                // Plain figure, like the canvas. While searching, in the accent colour: it is the only thing that tells
-                // "search results" from "unread", which the pill colour used to do.
+                // Plain figure. While searching, in the accent colour: it is the only thing that tells "search
+                // results" from "unread".
                 Text(badgeCount.formatted())
                     .font(.system(size: 13, weight: isSearching ? .semibold : .regular))
                     .foregroundStyle(isSearching ? accentColor.mistInk(dark: s.isDark) : s.secondary)
                     .fixedSize()
             }
 
-            // The ⋯ in the chevron's place: the chevron said nothing (that a feed opens when
-            // tapped is already known) and the long-press menu was not discoverable. Same width, so
-            // the names still come out whole. The long press stays as a shortcut.
+            // The ⋯ goes in the chevron's place: that a feed opens when tapped is already known, and the
+            // long-press menu is not discoverable. With the width of a chevron, the names are not truncated.
             if hasActions {
                 MistMoreMenu { feedActions }
             }
@@ -95,7 +90,7 @@ struct FeedRowView: View {
         }
         if let onDelete {
             Button(role: .destructive) { onDelete() } label: {
-                // Same text as Android: "Delete feed" sounded like deleting only the row.
+                // Same text as Android: "Delete feed" would sound like deleting only the row.
                 SwiftUI.Label("Unsubscribe", systemImage: "trash")
             }
         }

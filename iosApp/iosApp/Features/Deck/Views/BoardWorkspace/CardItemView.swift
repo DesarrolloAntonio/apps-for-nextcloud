@@ -19,25 +19,12 @@ struct CardItemView: View {
 
     /// The title with the link mark **inside the text**, and that mark is tappable.
     ///
-    /// As a separate icon next to the ⋯ it reserved a column for the full height of the title: a
-    /// four-line title lost three lines of width to an icon that takes one. Inline, it reserves nothing.
+    /// Inline it reserves no width, while a separate icon next to the ⋯ would take a column for the full
+    /// height of the title.
     ///
-    /// Why not the SF symbol Android uses: in SwiftUI a `Text(Image(...))` takes no action, and
-    /// `AttributedString` (which does support `.link` per run) can't draw SF symbols. The mark has to be
-    /// a **character** to be a button without leaving the text flow.
-    ///
-    /// That is also why it is NOT 🔗: an emoji can't be tinted, so it skipped the blue iOS uses to say
-    /// "this is tappable" and looked like decoration. Tried in the simulator: `\u{FE0E}` (the text
-    /// presentation selector) does **not** work on 🔗 (U+1F517), which still renders in colour; it works
-    /// on ⛓ and isn't needed on ⚭ (U+26AD), which isn't an emoji. ⚭ is used because it is two
-    /// interlocked rings, the closest match to the Android icon; ⛓ is a vertical chain and looks messy
-    /// at this size.
-    ///
-    /// Being a normal text character it **inherits the link blue**, and that is enough: on iOS blue is
-    /// already the signal for "tappable", which is what the emoji lacked. A tonal `backgroundColor`,
-    /// like the Android pill, was tried and dropped: it looked like highlighted text rather than a
-    /// control, and several link cards in a row made the column look cluttered. That is why the mark
-    /// differs between the two platforms.
+    /// The mark has to be a character: a `Text(Image(...))` takes no action, and `AttributedString`, which
+    /// does support `.link` per run, can't draw SF symbols. It is ⚭ (U+26AD, two interlocked rings) because
+    /// it inherits the link blue, the iOS signal for "tappable"; an emoji such as 🔗 can't be tinted.
     ///
     /// Caveat: VoiceOver reads it by its Unicode name.
     private var cardTitleText: AttributedString {
@@ -47,8 +34,8 @@ struct CardItemView: View {
         var mark = AttributedString("⚭")
         mark.link = url
 
-        // Non-breaking space (U+00A0): with a normal one, a title made of one long word moved entirely
-        // to the second line and left the mark alone on top.
+        // Non-breaking space (U+00A0): with a normal one, a title made of one long word moves entirely
+        // to the second line and leaves the mark alone on top.
         return mark + AttributedString("\u{00A0}") + title
     }
 
@@ -63,8 +50,7 @@ struct CardItemView: View {
 
     // Get image attachments for preview
     private var imageAttachments: [Attachment] {
-        guard let attachments = card.attachments else { return [] }
-        return AttachmentUtils.getPreviewImages(Array(attachments), maxCount: 3)
+        AttachmentUtils.shared.getPreviewImages(attachments: card.attachments, maxCount: 3)
     }
 
     private var hasImages: Bool {
@@ -83,9 +69,9 @@ struct CardItemView: View {
     }
 
     var body: some View {
-        // NOTE: Using onTapGesture instead of Button to avoid expanded touch
-        // targets conflicting with .draggable() gesture recognizers, which caused
-        // long-pressing cards above the image card to drag the image card instead.
+        // `onTapGesture` instead of a Button: the expanded touch target of a Button
+        // conflicts with the .draggable() gesture recognizers, and long-pressing a
+        // card above one with an image would drag the one with the image instead.
         VStack(alignment: .leading, spacing: 0) {
             // Image preview section
             if shouldShowImagePreview {
@@ -202,9 +188,7 @@ struct CardItemView: View {
             }
             .padding(14)
         }
-        // Mist glass. The card's own colour tints the whole surface and the border instead of being a
-        // side stripe, as in the design: the stripe competed with the board's colour square and at 4 pt
-        // it was barely visible.
+        // Mist glass. The card's own colour tints the whole surface and the border.
         .background {
             let shape = RoundedRectangle(cornerRadius: 22, style: .continuous)
             let mist = MistScheme.current(colorScheme)
@@ -233,16 +217,13 @@ struct CardItemView: View {
 
     private var imagePreviewSection: some View {
         let imageHeight: CGFloat = 90
-        let cornerRadius: CGFloat = 11 // Slightly less than card's 12 to account for border
+        let cornerRadius: CGFloat = 11 // The card itself clips its corners to 22
 
         return HStack(spacing: 2) {
             ForEach(imageAttachments, id: \.id) { attachment in
-                let imageUrl = AttachmentUtils.buildAttachmentPreviewUrl(
+                let imageUrl = AttachmentUtils.shared.buildAttachmentPreviewUrl(
                     serverUrl: serverUrl,
-                    boardId: boardId,
-                    stackId: card.stackId,
                     cardId: card.id,
-                    attachmentId: attachment.id,
                     attachment: attachment,
                     width: imageAttachments.count == 1 ? 1024 : (imageAttachments.count == 2 ? 512 : 340),
                     height: 0
@@ -349,8 +330,7 @@ struct CardItemView: View {
         return assignedUsers.contains { $0.participant.uid == currentUserId }
     }
 
-    /// Overdue: only the text goes red, as on Android and the web. There is no filled pill; the web
-    /// is the reference and it shows just the icon and the date in red.
+    /// Overdue: only the text goes red, with no filled pill, as on Android and the web.
     private func dueDateBadge(dueDate: String) -> some View {
         let isOverdue = isDueDateOverdue(dueDate)
         return HStack(spacing: 2) {

@@ -61,7 +61,6 @@ fun SwipeableNewsItemCard(
     // card repeated the action with stale state (you could not unstar or mark as unread by
     // swiping). With `rememberUpdatedState` the gesture always reads the latest values without
     // recreating the `pointerInput` on every recomposition.
-    val latestItem by rememberUpdatedState(item)
     val latestOnToggleRead by rememberUpdatedState(onToggleRead)
     val latestOnStarClick by rememberUpdatedState(onStarClick)
     val latestOnShare by rememberUpdatedState(onShare)
@@ -115,13 +114,13 @@ fun SwipeableNewsItemCard(
                                 when {
                                     offsetX > 0 && swipeRightAction != NewsSwipeAction.NONE -> {
                                         executeSwipeAction(
-                                            swipeRightAction, latestItem,
+                                            swipeRightAction,
                                             latestOnToggleRead, latestOnStarClick, latestOnShare
                                         )
                                     }
                                     offsetX < 0 && swipeLeftAction != NewsSwipeAction.NONE -> {
                                         executeSwipeAction(
-                                            swipeLeftAction, latestItem,
+                                            swipeLeftAction,
                                             latestOnToggleRead, latestOnStarClick, latestOnShare
                                         )
                                     }
@@ -150,13 +149,11 @@ fun SwipeableNewsItemCard(
                 item = item,
                 feedTitle = feedTitle,
                 onClick = onClick,
-                onStarClick = onStarClick,
                 isSelected = isSelected,
                 showThumbnails = showThumbnails,
                 dimReadArticles = dimReadArticles,
                 imagePosition = imagePosition,
-                imageSize = imageSize,
-                onToggleRead = onToggleRead
+                imageSize = imageSize
             )
         }
     }
@@ -168,7 +165,6 @@ private enum class SwipeDirection {
 
 private fun executeSwipeAction(
     action: NewsSwipeAction,
-    item: NewsItem,
     onToggleRead: () -> Unit,
     onStarClick: () -> Unit,
     onShare: () -> Unit

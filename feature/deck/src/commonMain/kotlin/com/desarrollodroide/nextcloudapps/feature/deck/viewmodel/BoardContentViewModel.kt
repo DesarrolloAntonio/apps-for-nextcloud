@@ -209,7 +209,7 @@ class BoardContentViewModel(
     ) { loading, error, apiComplete, stacks ->
         val hasLocalContent = stacks.any { it.cards.isNotEmpty() }
         val stacksReady = hasLocalContent || apiComplete
-        LoadingState(loading, error, stacksReady, apiComplete)
+        LoadingState(loading, error, stacksReady)
     }
 
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -279,18 +279,8 @@ class BoardContentViewModel(
             filterByStatus = filters.status,
             filterByDueDate = filters.dueDate,
             boardSearchQuery = searchQuery,
-            hasActiveFilters = hasActiveFilters(
-                filters.tags,
-                filters.users,
-                filters.status,
-                filters.dueDate
-            ),
-            activeFiltersCount = countActiveFilters(
-                filters.tags,
-                filters.users,
-                filters.status,
-                filters.dueDate
-            ),
+            hasActiveFilters = countActiveFilters(filters) > 0,
+            activeFiltersCount = countActiveFilters(filters),
             initialLoadComplete = boardLoad.initialLoadComplete,
             stacksReady = loadState.stacksReady
         )
@@ -790,49 +780,10 @@ class BoardContentViewModel(
         _filterByDueDate.value = DueDateFilter.ALL
     }
 
-    fun hasActiveFilters(): Boolean {
-        return hasActiveFilters(
-            _filterByTags.value,
-            _filterByUsers.value,
-            _filterByStatus.value,
-            _filterByDueDate.value
-        )
-    }
-
-    fun getActiveFiltersCount(): Int {
-        return countActiveFilters(
-            _filterByTags.value,
-            _filterByUsers.value,
-            _filterByStatus.value,
-            _filterByDueDate.value
-        )
-    }
-
-    private fun hasActiveFilters(
-        tags: Set<Label>,
-        users: Set<Owner>,
-        status: CardFilterStatus,
-        dueDate: DueDateFilter
-    ): Boolean {
-        return tags.isNotEmpty() ||
-                users.isNotEmpty() ||
-                status != CardFilterStatus.ALL ||
-                dueDate != DueDateFilter.ALL
-    }
-
-    private fun countActiveFilters(
-        tags: Set<Label>,
-        users: Set<Owner>,
-        status: CardFilterStatus,
-        dueDate: DueDateFilter
-    ): Int {
-        var count = 0
-        count += tags.size
-        count += users.size
-        if (status != CardFilterStatus.ALL) count++
-        if (dueDate != DueDateFilter.ALL) count++
-        return count
-    }
+    private fun countActiveFilters(filters: BoardFilters): Int =
+        filters.tags.size + filters.users.size +
+            (if (filters.status != CardFilterStatus.ALL) 1 else 0) +
+            (if (filters.dueDate != DueDateFilter.ALL) 1 else 0)
 
     private var titleSaveJob: Job? = null
 
@@ -1157,11 +1108,6 @@ class BoardContentViewModel(
         _error.value = null
     }
 
-    /** For failures the screen detects on its own (loading comments, activity...). */
-    fun reportError(message: String) {
-        _error.value = message
-    }
-
     fun syncCurrentBoard() {
         val boardId = _boardId.value ?: return
         viewModelScope.launch {
@@ -1340,7 +1286,6 @@ class BoardContentViewModel(
 
     fun moveCardToBoard(
         card: Card,
-        sourceBoardId: Int,
         sourceStackId: Int,
         targetBoardId: Int,
         targetStackId: Int
@@ -1352,7 +1297,6 @@ class BoardContentViewModel(
                     manageCardsUseCase.moveCardToBoard(
                         account = account,
                         card = card,
-                        sourceBoardId = sourceBoardId,
                         sourceStackId = sourceStackId,
                         targetBoardId = targetBoardId,
                         targetStackId = targetStackId
@@ -1753,6 +1697,5 @@ data class LoadingState(
     val isLoading: Boolean,
     val error: String?,
     // No `initialLoadComplete` here: it travels with the board in `BoardLoad` (see `_boardLoad`).
-    val stacksReady: Boolean,
-    val apiLoadComplete: Boolean
+    val stacksReady: Boolean
 )

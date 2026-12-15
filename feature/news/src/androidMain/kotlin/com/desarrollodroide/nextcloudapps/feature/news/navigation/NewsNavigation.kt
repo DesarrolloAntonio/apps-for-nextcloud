@@ -4,27 +4,15 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.navigation
-import com.desarrollodroide.nextcloudapps.feature.news.ui.NewsMainScreen
+import com.desarrollodroide.nextcloudapps.feature.news.ui.adaptive.NewsAdaptiveScreen
 import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsUiAction
 import com.desarrollodroide.nextcloudapps.feature.news.viewmodel.NewsViewModel
 import org.koin.compose.koinInject
 
-/**
- * Simplified navigator interface for News navigation.
- * The adaptive layout handles internal navigation automatically.
- */
 interface NewsNavigator {
     fun navigateUp()
 }
 
-/**
- * Navigation graph for News with adaptive layout support.
- * Uses NewsMainScreen which automatically adapts:
- * - On tablets: Shows list-detail layout with feeds/articles and detail side by side
- * - On phones: Full-screen navigation handled by Material 3 Adaptive
- *
- * @param navigator The NewsNavigator for handling navigation actions
- */
 fun NavGraphBuilder.newsNavGraph(
     navigator: NewsNavigator
 ) {
@@ -42,7 +30,7 @@ fun NavGraphBuilder.newsNavGraph(
                 viewModel.onAction(NewsUiAction.OnScreenResumed)
             }
 
-            NewsMainScreen(
+            NewsAdaptiveScreen(
                 viewModel = viewModel,
                 onBackClick = navigator::navigateUp
             )

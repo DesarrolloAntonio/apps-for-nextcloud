@@ -208,8 +208,6 @@ fun CardDetailsContent(
                     localDescription = it
                     onDescriptionChange(it)
                 },
-                onMarkAsDone = onMarkAsDone,
-                onArchiveCard = onArchiveCard,
                 onUnarchiveCard = onUnarchiveCard,
                 onToggleLabel = onToggleLabel,
                 onAssignUser = onAssignUser,

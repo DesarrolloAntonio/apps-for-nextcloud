@@ -44,15 +44,13 @@ import kotlinx.coroutines.launch
 fun ArticleDetailPane(
     item: NewsItem,
     feedTitle: String?,
-    isExpanded: Boolean,
     onToggleRead: () -> Unit,
     onToggleStarred: () -> Unit,
     onBackClick: (() -> Unit)?,
     hasPreviousItem: Boolean = false,
     hasNextItem: Boolean = false,
     onPreviousItem: () -> Unit = {},
-    onNextItem: () -> Unit = {},
-    onShare: () -> Unit = {}
+    onNextItem: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -131,10 +129,6 @@ fun ArticleDetailPane(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
     ) {
-        // No GradientBackground — the legacy primary-tinted gradient made the
-        // detail screen look "different" from the rest of News (which is now
-        // flat). Plain `background` keeps everything in one visual language.
-
         Scaffold(
             modifier = Modifier
                 .fillMaxSize()

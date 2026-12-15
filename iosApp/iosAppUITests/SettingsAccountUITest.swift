@@ -1,27 +1,12 @@
 import XCTest
 
-/// Settings says which **server** and which **user** you are connected as (iOS side).
-///
-/// ## Why it exists if iOS already showed it
-///
-/// Because nobody was checking it. The original finding came from Android, where the *Account* section was
-/// only the sign-out button, and iOS was assumed to fail the same way. **It did not:** `SettingsFullView.swift`
-/// already drew it with `koinHelper.getSessionInfo()`. The check had searched for `Text("…")` with literals,
-/// and that screen uses variables, so the sweep gave a false positive.
-///
-/// The useful conclusion was not "iOS fails too" but: **Android↔iOS parity only helps if someone looks at it**,
-/// and Settings had no plan or tests on either platform. This test is the missing half, so that next time the
-/// harness says it and not a screenshot.
+/// Settings says which server and which user you are connected as.
 ///
 /// Twin of `SettingsAccountE2ETest` (Android), same identifiers.
 final class SettingsAccountUITest: BaseUITest {
 
-    /// The server is drawn **without the scheme**, as on Android.
-    ///
-    /// The whole URL used to be shown with `.truncationMode(.middle)` and on an iPhone it came out as
-    /// `https://cloud....example.net:8086`: it ate the host, the only thing that identifies the server, to make
-    /// room for an `https://` that says nothing. That is why this compares against the bare host and not against
-    /// `E2E_SERVER_URL` as is.
+    /// The server is drawn without the scheme, as on Android, so this compares against the bare host and not
+    /// against `E2E_SERVER_URL` as is.
     private var expectedHost: String {
         var host = E2ETestConfig.serverUrl
         if host.hasPrefix("https://") { host = String(host.dropFirst("https://".count)) }

@@ -42,9 +42,7 @@ enum BookmarkFilterOption: String, CaseIterable {
     case archived = "ARCHIVED"
     case duplicated = "DUPLICATED"
     case brokenLinks = "BROKEN_LINKS"
-    /// Bookmarks with no tag at all, the web's "Untagged". It existed in the Kotlin enum and across the whole
-    /// stack (API → repository → ViewModel), but iOS **did not draw it**: the sidebar had 8 filters where
-    /// Android has 9.
+    /// Bookmarks with no tag at all, the web's "Untagged".
     case untagged = "UNTAGGED"
     case trash = "TRASH"
 
