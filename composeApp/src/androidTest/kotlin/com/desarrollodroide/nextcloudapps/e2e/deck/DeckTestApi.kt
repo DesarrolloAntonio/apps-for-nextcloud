@@ -130,6 +130,18 @@ object DeckTestApi {
         return n
     }
 
+    /** Deletes the live `QA_E2E_*` boards (leftovers from aborted runs). */
+    fun deleteLeftoverBoards(): Int {
+        val boards = JSONArray(request("GET", "/boards"))
+        var n = 0
+        for (i in 0 until boards.length()) {
+            val b = boards.getJSONObject(i)
+            if (!b.getString("title").startsWith(PREFIX) || b.optLong("deletedAt", 0L) != 0L) continue
+            runCatching { request("DELETE", "/boards/${b.getInt("id")}") }.onSuccess { n++ }
+        }
+        return n
+    }
+
     // ==================== CARDS (starting fixture) ====================
 
     /** Creates a card and returns its id. [duedate] is ISO-8601, or null. */

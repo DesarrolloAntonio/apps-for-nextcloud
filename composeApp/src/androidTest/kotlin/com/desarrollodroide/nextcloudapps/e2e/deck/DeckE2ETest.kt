@@ -67,7 +67,7 @@ class DeckE2ETest : BaseE2ETest() {
         // Then: Should NOT show error messages
         val hasError = device.findObject(By.textContains("Something went wrong")) != null ||
                 device.findObject(By.textContains("Unauthorized")) != null ||
-                device.findObject(By.textContains("401")) != null ||
+                showsHttp401() ||
                 device.findObject(By.textContains("Failed to fetch")) != null
 
         assert(!hasError) { "Should NOT show error messages - check authentication" }

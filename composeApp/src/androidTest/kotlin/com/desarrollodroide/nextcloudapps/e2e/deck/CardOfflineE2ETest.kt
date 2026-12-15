@@ -202,7 +202,7 @@ class CardOfflineE2ETest : BaseE2ETest() {
     private fun verifyNoErrors(): Boolean {
         val hasError = device.findObject(By.textContains("Something went wrong")) != null ||
                 device.findObject(By.textContains("Unauthorized")) != null ||
-                device.findObject(By.textContains("401")) != null ||
+                showsHttp401() ||
                 device.findObject(By.textContains("Failed")) != null
         return !hasError
     }

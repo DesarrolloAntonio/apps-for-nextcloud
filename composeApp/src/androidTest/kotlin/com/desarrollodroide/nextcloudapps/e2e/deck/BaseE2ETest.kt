@@ -312,7 +312,7 @@ abstract class BaseE2ETest {
         device.waitForIdle(300)
         field.text = cardName
         device.waitForIdle(500)
-        val add = device.wait(Until.findObject(By.text("Add")), 5_000)
+        val add = findStill(By.text("Add"))
             ?: throw AssertionError("The \"Add card\" dialog has no \"Add\" button")
         add.click()
         val deadline = System.currentTimeMillis() + 15_000
@@ -324,6 +324,27 @@ abstract class BaseE2ETest {
         takeScreenshot("create_card_failed_$cardName")
         throw AssertionError("The card \"$cardName\" does not show up in the column \"$title\" after \"Add\"")
     }
+
+    /**
+     * Waits until [selector] stops moving. The keyboard pushes the dialogs up while it opens: a tap at the
+     * position of a moment ago lands outside and closes the dialog.
+     */
+    protected fun findStill(selector: androidx.test.uiautomator.BySelector, timeoutMs: Long = 5_000): UiObject2? {
+        val deadline = System.currentTimeMillis() + timeoutMs
+        var last: android.graphics.Rect? = null
+        while (System.currentTimeMillis() < deadline) {
+            clearA11yCache()
+            val bounds = runCatching { device.findObject(selector)?.visibleBounds }.getOrNull()
+            if (bounds != null && bounds == last) return device.findObject(selector)
+            last = bounds
+            Thread.sleep(300)
+        }
+        return device.findObject(selector)
+    }
+
+    /** A 401 shown on screen. As a whole word: the test names end in digits that can contain "401". */
+    protected fun showsHttp401(): Boolean =
+        device.hasObject(By.text(java.util.regex.Pattern.compile(".*\\b401\\b.*", java.util.regex.Pattern.DOTALL)))
 
     /**
      * Opens the ⋮ of a card in the column. Scrolls it up before tapping if it falls in the floating
@@ -501,8 +522,19 @@ abstract class BaseE2ETest {
         throw AssertionError("Could not find board: $boardName")
     }
 
-    protected fun findBoardScrolling(boardName: String, maxScrolls: Int = 12): UiObject2? =
-        findScrolling(By.textContains(boardName), maxScrolls)
+    protected fun findBoardScrolling(boardName: String, maxScrolls: Int = 12): UiObject2? {
+        device.wait(Until.hasObject(By.textContains(boardName)), 3_000)
+        // A row under the top bar cannot be tapped: it does not count as found.
+        device.findObjects(By.textContains(boardName))
+            .firstOrNull { it.visibleBounds.centerY() > device.displayHeight * 0.14 }?.let { return it }
+        // An earlier search may have left the list at the end.
+        repeat(maxScrolls) {
+            if (device.hasObject(By.textContains("Search boards"))) return@repeat
+            device.findObject(By.scrollable(true))?.scroll(Direction.UP, 0.8f)
+            device.waitForIdle(500)
+        }
+        return findScrolling(By.textContains(boardName), maxScrolls)
+    }
 
     /**
      * The general version of [findBoardScrolling]: works for cards, sections and anything inside a

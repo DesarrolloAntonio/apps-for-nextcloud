@@ -98,7 +98,7 @@ class SmokeE2ETest : BaseE2ETest() {
         // Verify NO error messages are shown
         val hasError = device.findObject(By.textContains("Something went wrong")) != null ||
                 device.findObject(By.textContains("Unauthorized")) != null ||
-                device.findObject(By.textContains("401")) != null ||
+                showsHttp401() ||
                 device.findObject(By.textContains("Failed")) != null
 
         assertFalse("Should NOT show error messages when authenticated", hasError)

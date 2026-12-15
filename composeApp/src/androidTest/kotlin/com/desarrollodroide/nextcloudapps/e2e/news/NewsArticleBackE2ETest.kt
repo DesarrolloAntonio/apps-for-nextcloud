@@ -66,7 +66,8 @@ class NewsArticleBackE2ETest : BaseE2ETest() {
         assertNotNull("\"Starred\" is not visible", device.wait(Until.findObject(By.text("Starred")), SYNC_TIMEOUT))
         device.wait(Until.gone(By.textStartsWith("Syncing feeds")), SYNC_TIMEOUT)
         tap(By.text("Starred"))
-        assertTrue("The starred list brought no articles", device.wait(Until.hasObject(LIST), TIMEOUT))
+        // After a fresh install the articles are still arriving, and the server can take its time.
+        assertTrue("The starred list brought no articles", device.wait(Until.hasObject(LIST), SYNC_TIMEOUT))
         assertTrue(
             "Not on \"Starred\" (phone: the sidebar should be gone); nothing is opened",
             device.hasObject(By.text("Starred")) && !device.hasObject(By.text("QUICK ACCESS"))

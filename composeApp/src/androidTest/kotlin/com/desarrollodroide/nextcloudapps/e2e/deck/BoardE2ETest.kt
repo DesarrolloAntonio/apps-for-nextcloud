@@ -7,6 +7,7 @@ import androidx.test.uiautomator.Direction
 import androidx.test.uiautomator.Until
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.util.UUID
@@ -22,6 +23,13 @@ class BoardE2ETest : BaseE2ETest() {
 
     companion object {
         private const val TIMEOUT = 5_000L
+    }
+
+    /** What a failed test leaves behind pushes the new items off the screen, and the next test fails too. */
+    @Before
+    override fun setUp() {
+        super.setUp()
+        DeckTestApi.deleteLeftoverBoards()
     }
 
     // ==================== HELPER METHODS ====================
@@ -108,17 +116,17 @@ class BoardE2ETest : BaseE2ETest() {
 
     private fun boardExists(boardName: String): Boolean {
         waitFor(500)
-        return device.findObject(By.textContains(boardName)) != null
+        return findBoardScrolling(boardName) != null
     }
 
     private fun verifyNoErrors(): Boolean {
         val hasError = device.findObject(By.textContains("Something went wrong")) != null ||
                 device.findObject(By.textContains("Unauthorized")) != null ||
-                device.findObject(By.textContains("401")) != null
+                showsHttp401()
         return !hasError
     }
 
-    private fun generateBoardName(): String = "E2E_${UUID.randomUUID().toString().take(8)}"
+    private fun generateBoardName(): String = "${DeckTestApi.PREFIX}E2E_${UUID.randomUUID().toString().take(8)}"
 
     // ==================== ONLINE TEST: FULL BOARD CRUD FLOW ====================
 
@@ -136,7 +144,7 @@ class BoardE2ETest : BaseE2ETest() {
     fun boardFullCrudFlow_online() {
         val boardName = generateBoardName()
         // Use shorter name to avoid UI truncation issues
-        val renamedName = "REN_${System.currentTimeMillis().toString().takeLast(6)}"
+        val renamedName = "${DeckTestApi.PREFIX}REN_${System.currentTimeMillis().toString().takeLast(6)}"
 
         launchAppAuthenticated()
         waitFor(2000)
@@ -211,16 +219,16 @@ class BoardE2ETest : BaseE2ETest() {
 
         // Wait for the renamed board to appear (active wait)
         val renameSucceeded = device.wait(
-            Until.hasObject(By.textContains(renamedName.take(8))),
+            Until.hasObject(By.textContains(renamedName.take(14))),
             10_000
         )
         takeScreenshot("06_after_rename")
 
-        assertTrue("Board should have new name (looking for: ${renamedName.take(8)})", renameSucceeded)
+        assertTrue("Board should have new name (looking for: ${renamedName.take(14)})", renameSucceeded)
 
         // ===== 4. CLONE BOARD =====
         // Find the renamed board using partial match
-        openBoardMenu(renamedName.take(8))
+        openBoardMenu(renamedName.take(14))
         clickMenuItem("Clone board")
 
         // Wait for clone dialog
@@ -248,7 +256,7 @@ class BoardE2ETest : BaseE2ETest() {
         assertTrue("Cloned board should exist", boardExists("(copy)"))
 
         // Use partial name for searches (first 8 chars of renamed board)
-        val searchName = renamedName.take(8)
+        val searchName = renamedName.take(14)
 
         // ===== 5. ARCHIVE THE CLONE =====
         // Archive the clone (identified by "(copy)") instead of original

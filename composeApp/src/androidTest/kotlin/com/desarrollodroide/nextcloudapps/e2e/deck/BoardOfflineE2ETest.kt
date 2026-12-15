@@ -8,6 +8,7 @@ import androidx.test.uiautomator.Until
 import org.junit.After
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -31,6 +32,13 @@ class BoardOfflineE2ETest : BaseE2ETest() {
     companion object {
         private const val TIMEOUT = 5_000L
         private const val SYNC_TIMEOUT = 15_000L
+    }
+
+    /** What a failed test leaves behind pushes the new items off the screen, and the next test fails too. */
+    @Before
+    override fun setUp() {
+        super.setUp()
+        DeckTestApi.deleteLeftoverBoards()
     }
 
     /**
@@ -107,18 +115,18 @@ class BoardOfflineE2ETest : BaseE2ETest() {
 
     private fun boardExists(boardName: String): Boolean {
         waitFor(500)
-        return device.findObject(By.textContains(boardName)) != null
+        return findBoardScrolling(boardName) != null
     }
 
     private fun verifyNoErrors(): Boolean {
         val hasError = device.findObject(By.textContains("Something went wrong")) != null ||
                 device.findObject(By.textContains("Unauthorized")) != null ||
-                device.findObject(By.textContains("401")) != null ||
+                showsHttp401() ||
                 device.findObject(By.textContains("Failed")) != null
         return !hasError
     }
 
-    private fun generateBoardName(): String = "OFF_${System.currentTimeMillis().toString().takeLast(8)}"
+    private fun generateBoardName(): String = "${DeckTestApi.PREFIX}OFF_${System.currentTimeMillis().toString().takeLast(8)}"
 
     /**
      * Check if there's a pending sync indicator visible for a specific board.
@@ -381,7 +389,7 @@ class BoardOfflineE2ETest : BaseE2ETest() {
     @Test
     fun boardOffline_update_thenSync() {
         val originalName = generateBoardName()
-        val renamedName = "REN_${System.currentTimeMillis().toString().takeLast(6)}"
+        val renamedName = "${DeckTestApi.PREFIX}REN_${System.currentTimeMillis().toString().takeLast(6)}"
 
         launchAppAuthenticated()
         waitFor(2000)
@@ -568,8 +576,8 @@ class BoardOfflineE2ETest : BaseE2ETest() {
      */
     @Test
     fun boardOffline_createTwoBoards_thenSync() {
-        val boardNameA = "TWO_A_${System.currentTimeMillis().toString().takeLast(6)}"
-        val boardNameB = "TWO_B_${System.currentTimeMillis().toString().takeLast(6)}"
+        val boardNameA = "${DeckTestApi.PREFIX}TWO_A_${System.currentTimeMillis().toString().takeLast(6)}"
+        val boardNameB = "${DeckTestApi.PREFIX}TWO_B_${System.currentTimeMillis().toString().takeLast(6)}"
 
         launchAppAuthenticated()
         waitFor(2000)
@@ -649,7 +657,7 @@ class BoardOfflineE2ETest : BaseE2ETest() {
     @Test
     fun boardOffline_fullCrudCycle() {
         val boardName = generateBoardName()
-        val renamedName = "CRUD_R_${System.currentTimeMillis().toString().takeLast(6)}"
+        val renamedName = "${DeckTestApi.PREFIX}CRUD_R_${System.currentTimeMillis().toString().takeLast(6)}"
 
         launchAppAuthenticated()
         waitFor(2000)
@@ -752,8 +760,8 @@ class BoardOfflineE2ETest : BaseE2ETest() {
      */
     @Test
     fun boardOffline_createThenRename_thenSync() {
-        val originalName = "CHAIN_${System.currentTimeMillis().toString().takeLast(6)}"
-        val renamedName = "CHAIN_R_${System.currentTimeMillis().toString().takeLast(5)}"
+        val originalName = "${DeckTestApi.PREFIX}CHAIN_${System.currentTimeMillis().toString().takeLast(6)}"
+        val renamedName = "${DeckTestApi.PREFIX}CHAIN_R_${System.currentTimeMillis().toString().takeLast(5)}"
 
         launchAppAuthenticated()
         waitFor(2000)
@@ -895,7 +903,7 @@ class BoardOfflineE2ETest : BaseE2ETest() {
      */
     @Test
     fun boardOffline_archive_thenSync() {
-        val boardName = "ARCH_${System.currentTimeMillis().toString().takeLast(6)}"
+        val boardName = "${DeckTestApi.PREFIX}ARCH_${System.currentTimeMillis().toString().takeLast(6)}"
 
         launchAppAuthenticated()
         waitFor(2000)
@@ -1044,7 +1052,7 @@ class BoardOfflineE2ETest : BaseE2ETest() {
      */
     @Test
     fun boardOffline_unarchive_thenSync() {
-        val boardName = "UNAR_${System.currentTimeMillis().toString().takeLast(6)}"
+        val boardName = "${DeckTestApi.PREFIX}UNAR_${System.currentTimeMillis().toString().takeLast(6)}"
 
         launchAppAuthenticated()
         waitFor(2000)
@@ -1069,8 +1077,8 @@ class BoardOfflineE2ETest : BaseE2ETest() {
         takeScreenshot("unarchive_02_archived_online")
 
         // Expand archived section to verify
-        expandArchivedSection()
-        waitFor(1000)
+        assertTrue("There should be an archived section", expandArchivedSection())
+        takeScreenshot("unarchive_02a_section_expanded")
         assertTrue("Board should be in archived section", boardExists(boardName))
 
         // Wait for sync
@@ -1139,8 +1147,8 @@ class BoardOfflineE2ETest : BaseE2ETest() {
      */
     @Test
     fun boardOffline_verifySyncButtonAndBadgeCount() {
-        val boardNameA = "BADGE_A_${System.currentTimeMillis().toString().takeLast(5)}"
-        val boardNameB = "BADGE_B_${System.currentTimeMillis().toString().takeLast(5)}"
+        val boardNameA = "${DeckTestApi.PREFIX}BADGE_A_${System.currentTimeMillis().toString().takeLast(5)}"
+        val boardNameB = "${DeckTestApi.PREFIX}BADGE_B_${System.currentTimeMillis().toString().takeLast(5)}"
 
         launchAppAuthenticated()
         waitFor(2000)

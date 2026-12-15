@@ -6,6 +6,7 @@ import androidx.test.uiautomator.By
 import androidx.test.uiautomator.Until
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -28,6 +29,13 @@ class StackE2ETest : BaseE2ETest() {
         private const val TIMEOUT = 5_000L
         private const val LONG_TIMEOUT = 10_000L
         private const val TEST_BOARD_NAME = "stack_tests"
+    }
+
+    /** What a failed test leaves behind pushes the new items off the screen, and the next test fails too. */
+    @Before
+    override fun setUp() {
+        super.setUp()
+        DeckTestApi.deleteLeftoverStacks(DeckTestApi.boardId(TEST_BOARD_NAME))
     }
 
     // ==================== HELPER METHODS ====================
@@ -214,7 +222,7 @@ class StackE2ETest : BaseE2ETest() {
     /**
      * Generates a unique stack name for testing.
      */
-    private fun generateStackName(): String = "E2E_Stack_${System.currentTimeMillis().toString().takeLast(6)}"
+    private fun generateStackName(): String = "${DeckTestApi.PREFIX}E2E_Stack_${System.currentTimeMillis().toString().takeLast(6)}"
 
     /**
      * Verifies no error messages are displayed.
@@ -222,7 +230,7 @@ class StackE2ETest : BaseE2ETest() {
     private fun verifyNoErrors(): Boolean {
         val hasError = device.findObject(By.textContains("Something went wrong")) != null ||
                 device.findObject(By.textContains("Unauthorized")) != null ||
-                device.findObject(By.textContains("401")) != null ||
+                showsHttp401() ||
                 device.findObject(By.textContains("Failed")) != null
         return !hasError
     }
@@ -335,7 +343,7 @@ class StackE2ETest : BaseE2ETest() {
     @Test
     fun stackFullCrudFlow_online() {
         val stackName = generateStackName()
-        val renamedName = "REN_${System.currentTimeMillis().toString().takeLast(6)}"
+        val renamedName = "${DeckTestApi.PREFIX}REN_${System.currentTimeMillis().toString().takeLast(6)}"
 
         launchAppAuthenticated()
         waitFor(2000)
@@ -487,8 +495,8 @@ class StackE2ETest : BaseE2ETest() {
      */
     @Test
     fun createMultipleStacks_allAppear() {
-        val stackNameA = "MULTI_A_${System.currentTimeMillis().toString().takeLast(5)}"
-        val stackNameB = "MULTI_B_${System.currentTimeMillis().toString().takeLast(5)}"
+        val stackNameA = "${DeckTestApi.PREFIX}MULTI_A_${System.currentTimeMillis().toString().takeLast(5)}"
+        val stackNameB = "${DeckTestApi.PREFIX}MULTI_B_${System.currentTimeMillis().toString().takeLast(5)}"
 
         launchAppAuthenticated()
         waitFor(2000)
@@ -757,15 +765,8 @@ class StackE2ETest : BaseE2ETest() {
         val fromBounds = fromHandle.visibleBounds
         val toBounds = toHandle.visibleBounds
 
-        // Use device.drag for long-press + move drag gesture
-        // Steps controls speed: higher = slower = more reliable
-        device.drag(
-            fromBounds.centerX(),
-            fromBounds.centerY(),
-            toBounds.centerX(),
-            toBounds.centerY(),
-            40 // Slow enough for the board drag & drop to register
-        )
+        // The list only moves after a long press: `UiObject2.drag` holds first, `UiDevice.drag` does not.
+        fromHandle.drag(android.graphics.Point(toBounds.centerX(), toBounds.centerY() - fromBounds.height()), 600)
         waitFor(1500)
     }
 
@@ -783,8 +784,8 @@ class StackE2ETest : BaseE2ETest() {
      */
     @Test
     fun reorderStacks_dragAndSave_orderChanges() {
-        val stackNameA = "ORDER_A_${System.currentTimeMillis().toString().takeLast(4)}"
-        val stackNameB = "ORDER_B_${System.currentTimeMillis().toString().takeLast(4)}"
+        val stackNameA = "${DeckTestApi.PREFIX}ORDER_A_${System.currentTimeMillis().toString().takeLast(4)}"
+        val stackNameB = "${DeckTestApi.PREFIX}ORDER_B_${System.currentTimeMillis().toString().takeLast(4)}"
 
         launchAppAuthenticated()
         waitFor(2000)
@@ -887,8 +888,8 @@ class StackE2ETest : BaseE2ETest() {
      */
     @Test
     fun reorderStacks_dismissWithoutSave_orderPreserved() {
-        val stackNameA = "NODRAG_A_${System.currentTimeMillis().toString().takeLast(4)}"
-        val stackNameB = "NODRAG_B_${System.currentTimeMillis().toString().takeLast(4)}"
+        val stackNameA = "${DeckTestApi.PREFIX}NODRAG_A_${System.currentTimeMillis().toString().takeLast(4)}"
+        val stackNameB = "${DeckTestApi.PREFIX}NODRAG_B_${System.currentTimeMillis().toString().takeLast(4)}"
 
         launchAppAuthenticated()
         waitFor(2000)
@@ -932,9 +933,8 @@ class StackE2ETest : BaseE2ETest() {
         dragStackInSheet(fromIndex = indexB, toIndex = indexA)
         takeScreenshot("no_save_04_after_drag")
 
-        // Verify Save button appeared (confirming drag was registered)
-        val saveVisible = device.findObject(By.text("Save")) != null
-        takeScreenshot("no_save_04b_save_visible_$saveVisible")
+        assertTrue("Save button should appear after reordering",
+            device.wait(Until.hasObject(By.text("Save")), TIMEOUT))
 
         // ===== DISMISS WITHOUT SAVING =====
         // Swipe down on the sheet handle to dismiss (more reliable than pressBack for ModalBottomSheet)
