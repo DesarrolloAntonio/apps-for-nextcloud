@@ -69,12 +69,10 @@ data class BookmarksUiState(
     // Current account's username, to tell own folders from ones shared WITH me
     // (folder.userId == currentUserId → mine; different → foreign).
     val currentUserId: String? = null,
-    // Folders owned by others on which the server DOES grant write permission, plus their descendants.
-    //
-    // Being the owner is not the same as being able to change a folder: Nextcloud shares each folder
-    // with its own `canWrite` (`GET /folder/{id}/shares`), and the web lets you rename, move and
-    // delete inside a shared folder with write access. Comparing names alone ("not the owner means
-    // Details only") would leave those folders dead. See [BookmarksViewModel.canManageFolder].
+    /**
+     * Folders of other users that can be changed here: the ones shared with write access and everything inside them.
+     * Being the owner is not the only way, so comparing names would leave them read-only.
+     */
     val writableSharedFolders: Set<Int> = emptySet()
 )
 

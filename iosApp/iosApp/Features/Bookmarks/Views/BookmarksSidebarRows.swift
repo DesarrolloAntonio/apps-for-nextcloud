@@ -167,12 +167,9 @@ struct BookmarksSidebarFolderTree: View {
     let onMoveFolder: (Folder) -> Void
     let onShareFolder: (Folder) -> Void
 
-    /// The parent was already manageable: the permission of a shared folder carries down to its children.
-    var inheritedWrite: Bool = false
-
     var body: some View {
         let children = folder.children ?? []
-        let canManage = viewModel.canManageFolder(folder, inherited: inheritedWrite)
+        let canManage = viewModel.canManageFolder(folder)
         BookmarksSidebarFolderRow(
             folder: folder,
             isSelected: viewModel.selectedFolder?.id == folder.id,
@@ -214,8 +211,7 @@ struct BookmarksSidebarFolderTree: View {
                     onDeleteFolder: onDeleteFolder,
                     onFolderDetails: onFolderDetails,
                     onMoveFolder: onMoveFolder,
-                    onShareFolder: onShareFolder,
-                    inheritedWrite: canManage
+                    onShareFolder: onShareFolder
                 )
             }
         }

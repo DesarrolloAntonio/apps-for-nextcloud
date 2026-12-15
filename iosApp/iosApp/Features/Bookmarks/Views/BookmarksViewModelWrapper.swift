@@ -28,7 +28,6 @@ class BookmarksViewModelWrapper: ObservableObject {
     var isLoading: Bool { uiState.isLoading }
     var isGridView: Bool { uiState.viewMode == .grid }
     var selectedFolder: Folder? { uiState.selectedFolder }
-    var folderStack: [Folder] { Array(uiState.folderStack) }
     var currentFolderChildren: [Folder] { Array(uiState.currentFolderChildren) }
     var totalBookmarkCount: Int { Int(uiState.totalBookmarkCount) }
     var tagCounts: [String: Int] {
@@ -60,38 +59,27 @@ class BookmarksViewModelWrapper: ObservableObject {
         }
         return result
     }
-    var currentUserId: String? { uiState.currentUserId }
-    /// A folder is "mine" if it has no owner set or its owner is the logged-in user.
-    func isOwnFolder(_ folder: Folder) -> Bool {
-        guard let owner = folder.userId, let me = uiState.currentUserId, !me.isEmpty else { return true }
-        return owner == me
+    /// Can I **manage** this folder (rename, move, delete, share)? Mine, and the ones shared with write access.
+    func canManageFolder(_ folder: Folder) -> Bool {
+        guard let owner = folder.userId, let me = uiState.currentUserId, !me.isEmpty, owner != me else { return true }
+        return (uiState.writableSharedFolders as? Set<Int32>)?.contains(folder.id) ?? false
     }
 
-    /// Roots shared WITH ME on which the server grants `canWrite`.
-    private var writableSharedFolders: Set<Int32> {
-        (uiState.writableSharedFolders as? Set<Int32>) ?? Set()
+    /// The folders where something can be put, in the order of the tree. A folder that cannot be changed takes what is
+    /// inside it with it, and so do the [excluded] ones: a folder cannot be moved into itself.
+    func folderDestinations(excluding excluded: Set<Int32> = []) -> [FolderDestination] {
+        var out: [FolderDestination] = []
+        func visit(_ list: [Folder], _ level: Int) {
+            for folder in list where !excluded.contains(folder.id) && canManageFolder(folder) {
+                out.append(FolderDestination(id: folder.id, title: folder.title, level: level))
+                visit(folder.children ?? [], level + 1)
+            }
+        }
+        visit(folders, 0)
+        return out
     }
 
-    /// Can I **manage** this folder (rename, move, delete, share)?
-    ///
-    /// Being the owner is not the only way: Nextcloud shares each folder with its own `canWrite`, and the
-    /// web lets you change a shared folder **with write access**. Checking only `isOwnFolder` would leave
-    /// those folders with *Details* as the only option.
-    ///
-    /// `inherited` is passed down by the tree: the permission is granted on the root of the shared
-    /// subtree and its children inherit it.
-    func canManageFolder(_ folder: Folder, inherited: Bool = false) -> Bool {
-        if isOwnFolder(folder) { return true }
-        return inherited || writableSharedFolders.contains(folder.id)
-    }
-
-    var isBulkMode: Bool { uiState.isBulkMode }
-    var selectedBookmarks: Set<Int32> { (uiState.selectedBookmarks as? Set<Int32>) ?? Set() }
-    var selectedBookmark: Bookmark? { uiState.selectedBookmark }
     var snackbarMessage: String? { uiState.snackbarMessage }
-
-    // Tag dialogs
-    var editingTag: String? { uiState.editingTag }
 
     /// The active view honours the sort picker (Recent and Frequent have a fixed order; server views
     /// are drawn as they arrive).
@@ -280,16 +268,9 @@ class BookmarksViewModelWrapper: ObservableObject {
         viewModel.selectFilter(filter: kotlinFilter)
     }
 
-    /// - Parameter folderIdOverride: destination folder chosen in the sheet.
-    ///   `-1` = root ("No folder"); `>= 0` = that folder id.
-    func createBookmark(url: String, title: String, description: String, tags: [String], folderIdOverride: Int32) {
-        viewModel.createBookmark(
-            url: url,
-            title: title,
-            description: description,
-            tags: tags,
-            folderIdOverride: KotlinInt(int: folderIdOverride)
-        )
+    /// - Parameter folderId: `-1` is the root ("No folder").
+    func createBookmark(url: String, title: String, description: String, tags: [String], folderId: Int32) {
+        viewModel.createBookmark(url: url, title: title, description: description, tags: tags, folderId: folderId)
     }
 
     func updateBookmark(bookmark: Bookmark, title: String, description: String, tags: [String], url: String) {
@@ -338,37 +319,13 @@ class BookmarksViewModelWrapper: ObservableObject {
 
     // MARK: - Folder Management
 
-    func showCreateFolderDialog() {
-        viewModel.showCreateFolderDialog()
-    }
-
-    func dismissCreateFolderDialog() {
-        viewModel.dismissCreateFolderDialog()
-    }
-
+    /// In the open folder, or in the root if there is none or it is read-only.
     func createFolder(title: String) {
-        let parentId = selectedFolder?.id ?? Int32(-1)
-        viewModel.createFolder(title: title, parentFolder: KotlinInt(int: parentId))
-    }
-
-    func showEditFolder(_ folder: Folder) {
-        viewModel.showEditFolder(folder: folder)
-    }
-
-    func dismissEditFolder() {
-        viewModel.dismissEditFolder()
+        viewModel.createFolder(title: title)
     }
 
     func renameFolder(_ folder: Folder, newTitle: String) {
         viewModel.renameFolder(folder: folder, newTitle: newTitle)
-    }
-
-    func showDeleteFolder(_ folder: Folder) {
-        viewModel.showDeleteFolder(folder: folder)
-    }
-
-    func dismissDeleteFolder() {
-        viewModel.dismissDeleteFolder()
     }
 
     func deleteFolder(_ folder: Folder) {
@@ -437,14 +394,6 @@ class BookmarksViewModelWrapper: ObservableObject {
         viewModel.permanentlyDeleteFolder(folder: folder)
     }
 
-    func showMoveFolderPicker(_ folder: Folder) {
-        viewModel.showMoveFolderPicker(folder: folder)
-    }
-
-    func dismissMoveFolderPicker() {
-        viewModel.dismissMoveFolderPicker()
-    }
-
     func moveFolder(_ folder: Folder, targetFolderId: Int32) {
         viewModel.moveFolder(folder: folder, targetFolderId: targetFolderId)
     }
@@ -454,14 +403,6 @@ class BookmarksViewModelWrapper: ObservableObject {
     }
 
     // MARK: - Tag Management
-
-    func showEditTag(_ tag: String) {
-        viewModel.showEditTag(tag: tag)
-    }
-
-    func dismissEditTag() {
-        viewModel.dismissEditTag()
-    }
 
     func renameTag(oldTag: String, newTag: String) {
         viewModel.renameTag(oldTag: oldTag, newTag: newTag)

@@ -12,11 +12,11 @@ import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.models.BookmarkFi
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.bookmarks.Bookmark
 import com.desarrollodroide.nextcloudapps.model.bookmarks.Folder
-import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -42,8 +42,12 @@ class BookmarksViewModel(
     val uiState: StateFlow<BookmarksUiState> = _uiState.asStateFlow()
 
     private var currentAccount: NextcloudAccount? = null
-    private var loadBookmarksJob: Job? = null
-    private var loadFolderChildrenJob: Job? = null
+    /** The download of the whole account, for the views that come from Room. One at a time. */
+    private var fullSyncJob: Job? = null
+    /** The request of a view that only the server can compute. It belongs to that view and goes away with it. */
+    private var serverViewJob: Job? = null
+    /** The request of the folder cards of the current view. */
+    private var folderCardsJob: Job? = null
     private var observeBookmarksJob: Job? = null
     private var observeFoldersJob: Job? = null
 
@@ -55,6 +59,12 @@ class BookmarksViewModel(
      * kept as internal VM plumbing, mirroring Notes' `allNotes` (which lives in its own UiState).
      */
     private var allBookmarks: List<Bookmark> = emptyList()
+
+    /** What the server answered for the current view, when only the server can compute it, before searching in it. */
+    private var serverBookmarks: List<Bookmark> = emptyList()
+
+    /** Ids of the folders shared with me with write access. */
+    private var writableRoots: Set<Int> = emptySet()
 
     /**
      * Option A change-detection: the root folder hash (`/folder/-1/hash`) as of the last successful
@@ -104,7 +114,7 @@ class BookmarksViewModel(
                 // 1b. Room is also the permanent source of the folder TREE. It used to be seeded
                 //     once and frozen as soon as you navigated into a folder.
                 observeFoldersFromRoom(account)
-                // 2. Seed folders/tags from the cache immediately (those still load via network below).
+                // 2. Seed the tags from the cache immediately (they still load via network below).
                 loadCachedData(account)
                 // 3. Keep the offline-sync badge live (consistent with Notes/News).
                 observePendingSync(account)
@@ -136,58 +146,21 @@ class BookmarksViewModel(
         }
     }
 
-    /**
-     * Seeds folders/tags from the Room cache so the sidebar renders instantly on launch.
-     * Bookmarks are intentionally NOT seeded here — [observeBookmarksFromRoom] is the SOT for the
-     * list and emits the first snapshot on its own.
-     */
+    /** Seeds the tags from the Room cache, so the sidebar is drawn at once. The rest comes from the observers. */
     private suspend fun loadCachedData(account: NextcloudAccount) {
-        try {
-            // `folders` is NOT seeded here: [observeFoldersFromRoom] owns it and keeps listening.
-            // What is seeded once is `currentFolderChildren`, the list of the current screen, which
-            // has different owners depending on the filter.
-            val cachedFolders = manageFoldersUseCase.observeFolders(account)
-                .firstOrNull() ?: emptyList()
-            val cachedTags = manageTagsUseCase.observeTags(account)
-                .firstOrNull() ?: emptyList()
-
-            if (cachedFolders.isNotEmpty() || cachedTags.isNotEmpty()) {
-                logger.d { "Loaded cached sidebar data: ${cachedFolders.size} folders, ${cachedTags.size} tags" }
-                _uiState.update {
-                    it.copy(
-                        currentFolderChildren = cachedFolders,
-                        tags = cachedTags
-                    )
-                }
-            }
-        } catch (e: Exception) {
-            logger.w(e) { "Failed to load cached data" }
-        }
+        val cachedTags = runCatching { manageTagsUseCase.observeTags(account).firstOrNull() }.getOrNull().orEmpty()
+        if (cachedTags.isNotEmpty()) _uiState.update { it.copy(tags = cachedTags) }
     }
 
     /**
-     * The folder tree follows Room PERMANENTLY.
-     *
-     * `uiState.folders` used to be seeded once at startup (`firstOrNull()`) and then only rewritten
-     * from `loadFolders()`, which **only touches it while at the root** (`rootId == -1`). Two
-     * consequences:
-     *
-     *  - Inside a folder the tree was never repopulated, so the "Move to folder" picker (which reads
-     *    this field) **only offered "Root folder"**. Moving a bookmark to another folder was
-     *    impossible except to the root.
-     *  - Offline, the optimistic write the repository DOES make in Room never reached the screen:
-     *    the success snackbar showed, the sidebar did not change, the user repeated the operation
-     *    and queued duplicates.
-     *
-     * With the collector, anything that touches Room (the network refresh, which upserts, or an
-     * offline create/rename/delete) shows up immediately. `loadFolders()` no longer writes this
-     * field: it still exists to ask the server for the hierarchy, but Room is what paints it.
+     * The folder tree follows Room permanently, so what is changed offline shows up too. [loadFolders] only asks the
+     * server for it: what arrives is stored, and drawn from here.
      */
     private fun observeFoldersFromRoom(account: NextcloudAccount) {
         observeFoldersJob?.cancel()
         observeFoldersJob = viewModelScope.launch {
             manageFoldersUseCase.observeFolders(account).collect { folders ->
-                _uiState.update { it.copy(folders = folders) }
+                _uiState.update { it.copy(folders = folders).withWritableFolders() }
             }
         }
     }
@@ -217,16 +190,20 @@ class BookmarksViewModel(
     /**
      * Projects the current view onto [allBookmarks] to produce [BookmarksUiState.bookmarks].
      *
-     * Only runs for Room-SOT filters ([ROOM_SOT_FILTERS]). Direct-network filters
-     * (SHARED_WITH_YOU, DUPLICATED, BROKEN_LINKS, TRASH) manage `uiState.bookmarks` themselves via
-     * [loadDirectNetworkFilter]; this self-guards and returns early so a Room emission from an
-     * unrelated upsert never clobbers, say, the trash list.
+     * The views of [ROOM_SOT_FILTERS] start from [allBookmarks]; the others, from what the server answered
+     * ([serverBookmarks]), so a Room emission never puts live bookmarks in, say, the trash.
      *
      * Folder scoping / tags / search / sort are all applied LOCALLY here.
      */
     private fun applyBookmarksFilter() {
         val state = _uiState.value
-        if (state.activeFilter !in ROOM_SOT_FILTERS) return
+        val query = state.searchQuery
+        if (state.activeFilter !in ROOM_SOT_FILTERS) {
+            val found = serverBookmarks.filter { it.matches(query) }
+            val list = if (state.activeFilter.supportsSorting) sortedForCache(found, state.sortBy) else found
+            _uiState.update { it.copy(bookmarks = list) }
+            return
+        }
 
         var list = allBookmarks
 
@@ -244,13 +221,7 @@ class BookmarksViewModel(
             list = list.filter { bm -> state.selectedTags.all { it in bm.tags } }
         }
 
-        // Local search over title + url.
-        val query = state.searchQuery
-        if (query.isNotBlank()) {
-            list = list.filter {
-                it.title.contains(query, ignoreCase = true) || it.url.contains(query, ignoreCase = true)
-            }
-        }
+        list = list.filter { it.matches(query) }
 
         // Sort. RECENT/FREQUENTLY_CLICKED are fixed-order views; the rest honour the sort picker.
         val sorted = when (state.activeFilter) {
@@ -260,6 +231,9 @@ class BookmarksViewModel(
         }
         _uiState.update { it.copy(bookmarks = sorted) }
     }
+
+    private fun Bookmark.matches(query: String) =
+        title.contains(query, ignoreCase = true) || url.contains(query, ignoreCase = true)
 
     // region Bookmarks loading
 
@@ -275,9 +249,9 @@ class BookmarksViewModel(
     fun loadBookmarks() {
         val account = currentAccount ?: return
         if (_uiState.value.activeFilter in ROOM_SOT_FILTERS) {
-            refreshRoomBackedBookmarks(account)
+            syncWholeAccount(account)
         } else {
-            loadDirectNetworkFilter(account)
+            loadServerView(account)
         }
     }
 
@@ -300,218 +274,151 @@ class BookmarksViewModel(
      * Search/tags/folder/sort are NEVER sent to the server; they are applied locally by
      * [applyBookmarksFilter]. Never writes the fetched list into `uiState.bookmarks` directly.
      */
-    private fun refreshRoomBackedBookmarks(account: NextcloudAccount) {
-        // This sync covers the WHOLE ACCOUNT: it downloads the same thing whichever view asks for
-        // it. Cancelling the one already running to start an identical one gains nothing, and with
-        // a big download on a slow network **none of them ever finishes**: `loadBookmarks()` is
-        // called from ~20 places and each call used to kill the previous one.
-        //
-        // Measured on the emulator: **68 requests to `/bookmark` and only ONE complete response**,
-        // while `/folder` (small) always answered. The user kept seeing "Couldn't sync — showing
-        // saved bookmarks" and the bookmark they had just created never appeared.
-        //
-        // So if one is already running, let it finish.
-        if (loadBookmarksJob?.isActive == true) {
-            logger.d { "A full sync is already running: not starting another" }
-            return
-        }
-        loadBookmarksJob?.cancel()
-        // `cancel()` is needed (it protects against the `loadBookmarks` race, since it is called
-        // from ~20 places) but it leaves a loose end: **a cancelled coroutine runs none of its
-        // exits**, and the exits below are what turn `isLoading` off. With an empty cache and two
-        // loads stepping on each other, `isLoading` stayed `true` forever: endless spinner, no
-        // response and no exception, because nothing failed.
-        //
-        // The fix is to turn the loader off on COMPLETION (whatever happens), not on every
-        // `return@launch`. `LAZY` plus a manual start guarantees `loadBookmarksJob` is already
-        // assigned when the body starts, so the comparison below is reliable.
-        val job = viewModelScope.launch(start = CoroutineStart.LAZY) {
-            // Only show the full-screen loader when we have nothing to show yet.
-            val hasCache = allBookmarks.isNotEmpty() || _uiState.value.bookmarks.isNotEmpty()
-            _uiState.update { it.copy(isLoading = !hasCache, error = null) }
+    private fun syncWholeAccount(account: NextcloudAccount) {
+        val hadCache = allBookmarks.isNotEmpty()
+        // The full-screen loader, only when there is nothing to show yet.
+        _uiState.update { it.copy(isLoading = !hadCache, error = null) }
+        // It downloads the same whichever view asks for it, and this is called from many places: cancelling the one
+        // that is running to start an identical one would mean that on a slow network none of them ever finishes.
+        if (fullSyncJob?.isActive == true) return
 
-            // Change-detection gate (applies to ALL Room-SOT views now that they all derive from the
-            // full Room set). If the fingerprint is unchanged and we have a populated cache, skip the
-            // network entirely — the sidebar counts already reflect Room via the observer.
-            val rootHash = manageFoldersUseCase.getFolderHash(account, folderId = -1).getOrNull()
-            if (hasCache && rootHash != null && rootHash == lastRootHash) {
-                logger.d { "Root hash unchanged ($rootHash) — skipping bookmark download" }
-                _uiState.update { it.copy(isLoading = false, error = null) }
-                return@launch
-            }
-
-            // Page through the ENTIRE account. The hard page cap guards against a server that ignores
-            // pagination; the short-page check ends the loop as soon as a page comes back under-full.
-            val pageSize = 200
-            val maxPages = 50 // ~10k bookmarks ceiling
-            val pagedBookmarks = mutableListOf<Bookmark>()
-            var page = 0
-            var errorMessage: String? = null
-            var errored = false
-            // The only sign that the walk reached the END is a short page. Leaving because
-            // `maxPages` ran out means there were bookmarks left to download.
-            var reachedEnd = false
-            while (page < maxPages) {
-                val result = getBookmarksUseCase(account = account, page = page, limit = pageSize)
-                val pageItems = result.getOrNull()
-                if (pageItems == null) {
-                    errorMessage = result.exceptionOrNull()?.message
-                    errored = true
-                    break
-                }
-                pagedBookmarks += pageItems
-                if (pageItems.size < pageSize) {
-                    reachedEnd = true
-                    break
-                }
-                page++
-            }
-
-            if (errored) {
-                // Offline / server error: the Room observer keeps whatever is cached on screen (and
-                // has already recomputed counts from it). Only surface an error when there is
-                // genuinely nothing to show; do NOT save the hash (Room is not fully synced).
-                val hasData = allBookmarks.isNotEmpty() || _uiState.value.bookmarks.isNotEmpty()
-                _uiState.update {
-                    it.copy(isLoading = false, error = if (hasData) null else errorMessage)
-                }
-                if (hasData) {
-                    logger.d { "Network failed, keeping ${allBookmarks.size} cached bookmarks" }
-                    // Keeping the cache is fine, staying silent about it is not. The user has just
-                    // pulled the list to refresh and would not know it failed. The snackbar warns
-                    // without removing the cached items, which is what they still want to see.
-                    showSnackbar("Couldn't sync — showing saved bookmarks")
-                }
-                return@launch
-            }
-
-            // If the loop ended because of the page cap and not because of a short page, the walk
-            // is INCOMPLETE. Pruning with that list would delete from Room everything beyond the
-            // cap (>10k bookmarks), and sealing the hash would make the next start skip the
-            // download because "nothing changed": the loss would be frozen in place.
-            //
-            // `pruneBookmarksNotIn` already documents this precondition ("callers MUST pass the id
-            // set from a full, successful paged fetch"); it just wasn't being checked.
-            if (!reachedEnd) {
-                logger.w {
-                    "Incomplete pagination: the page cap of $maxPages pages was reached. " +
-                        "Not pruning and not sealing the hash, so what is still missing is not lost."
-                }
-                applyBookmarkCounts(pagedBookmarks)
-                _uiState.update { it.copy(isLoading = false, error = null) }
-                return@launch
-            }
-
-            // Successful FULL sync. Prune first: this was a complete paged fetch, so any SYNCED row
-            // NOT in it was removed on the server (web / another device) and must be dropped locally —
-            // otherwise it lingers as a "ghost" now that Room is the SOT. Offline-pending rows are
-            // never pruned. The delete re-emits through the Room observer, so the list self-corrects.
-            getBookmarksUseCase.pruneBookmarksNotIn(account, pagedBookmarks.map { it.id })
-            // Recompute counts from the fetched set (authoritative for accounts >100) and remember the
-            // fingerprint so unchanged re-syncs can skip the download.
-            applyBookmarkCounts(pagedBookmarks)
-            lastRootHash = rootHash
-            // Persist the fingerprint so a later ViewModel (reopen) can skip the download when the
-            // account is unchanged. Only when the hash was actually fetched (null = hash call failed,
-            // sync still succeeded → keep whatever baseline was on disk).
-            rootHash?.let { manageFoldersUseCase.setPersistedRootHash(account, it) }
-            _uiState.update { it.copy(isLoading = false, error = null) }
-        }
-
-        loadBookmarksJob = job
-        // Safety net: `invokeOnCompletion` ALWAYS runs: normal end, error and also
-        // **cancellation**, which is the case that left the spinner hanging.
-        //
-        // The guard matters: if a newer job cancelled this one, sending the state is THAT job's
-        // business (it has just set `isLoading = true` on purpose). Without the guard, the dying
-        // job would turn off the loader of the load that is actually running.
-        job.invokeOnCompletion {
-            if (loadBookmarksJob === job) {
-                _uiState.update { it.copy(isLoading = false) }
+        fullSyncJob = viewModelScope.launch {
+            try {
+                runFullSync(account, hadCache)
+            } finally {
+                // Also when it is cancelled, or the spinner would stay forever. Another view has its own loader.
+                showInRoomView { it.copy(isLoading = false) }
             }
         }
-        job.start()
     }
 
-    /**
-     * Direct network fetch for server-computed filters that can't be derived from Room. Writes the
-     * result straight into `uiState.bookmarks` (unchanged from the pre-Room-SOT behaviour).
-     */
-    private fun loadDirectNetworkFilter(account: NextcloudAccount) {
-        loadBookmarksJob?.cancel()
-        loadBookmarksJob = viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, error = null) }
+    /** Applies a change of state that only makes sense while the list on screen comes from Room. */
+    private fun showInRoomView(change: (BookmarksUiState) -> BookmarksUiState) =
+        _uiState.update { if (it.activeFilter in ROOM_SOT_FILTERS) change(it) else it }
 
-            val result = when (_uiState.value.activeFilter) {
-                BookmarkFilter.SHARED_WITH_YOU -> {
-                    // Shared folders are painted as cards; the bookmark list stays empty on
-                    // purpose — you enter a folder to see what it holds.
-                    //
-                    // The load goes HERE, not in a loose `loadSharedFolders()`. On its own it ran
-                    // outside `isLoading`, so this branch returned an "empty list" at once,
-                    // `isLoading` went to false and the screen showed **"Nothing shared yet"** for the
-                    // ~30 s it took to fetch the folders (measured with 21 shared folders). The user
-                    // read that as having nothing.
-                    fetchSharedFolders(account)
-                    Result.success(emptyList())
-                }
-                // SERVER_FILTER_LIMIT + 1 is requested on purpose. The server computes these three
-                // filters and they can't be paginated like the main list, so there was a hard cap of
-                // 100 and **nobody said so**: with 350 archived you saw 100 and assumed that was all
-                // of them. Asking for one extra tells us whether there are more, so we can say so
-                // instead of lying by omission.
-                BookmarkFilter.ARCHIVED -> getBookmarksUseCase.getArchivedBookmarks(
-                    account = account,
-                    limit = SERVER_FILTER_LIMIT + 1
-                )
-                BookmarkFilter.DUPLICATED -> getBookmarksUseCase.getDuplicatedBookmarks(
-                    account = account,
-                    limit = SERVER_FILTER_LIMIT + 1
-                )
-                BookmarkFilter.BROKEN_LINKS -> getBookmarksUseCase.getUnavailableBookmarks(
-                    account = account,
-                    limit = SERVER_FILTER_LIMIT + 1
-                )
-                BookmarkFilter.UNTAGGED -> getBookmarksUseCase.getUntaggedBookmarks(
-                    account = account,
-                    limit = SERVER_FILTER_LIMIT + 1
-                )
-                BookmarkFilter.TRASH -> getBookmarksUseCase.getDeletedBookmarks(account)
-                else -> Result.success(emptyList()) // unreachable: Room-SOT filters route elsewhere
+    private suspend fun runFullSync(account: NextcloudAccount, hadCache: Boolean) {
+        val idsBefore = allBookmarks.map { it.id }.toSet()
+        // Change-detection gate (applies to ALL Room-SOT views now that they all derive from the
+        // full Room set). If the fingerprint is unchanged and we have a populated cache, skip the
+        // network entirely — the sidebar counts already reflect Room via the observer.
+        val rootHash = manageFoldersUseCase.getFolderHash(account, folderId = -1).getOrNull()
+        if (hadCache && rootHash != null && rootHash == lastRootHash) {
+            logger.d { "Root hash unchanged ($rootHash) — skipping bookmark download" }
+            return
+        }
+
+        // Page through the ENTIRE account. The hard page cap guards against a server that ignores
+        // pagination; the short-page check ends the loop as soon as a page comes back under-full.
+        val pageSize = 200
+        val maxPages = 50 // ~10k bookmarks ceiling
+        val pagedBookmarks = mutableListOf<Bookmark>()
+        var page = 0
+        var errorMessage: String? = null
+        var errored = false
+        // The only sign that the walk reached the END is a short page. Leaving because
+        // `maxPages` ran out means there were bookmarks left to download.
+        var reachedEnd = false
+        while (page < maxPages) {
+            val result = getBookmarksUseCase(account = account, page = page, limit = pageSize)
+            val pageItems = result.getOrNull()
+            if (pageItems == null) {
+                errorMessage = result.exceptionOrNull()?.message
+                errored = true
+                break
             }
+            pagedBookmarks += pageItems
+            if (pageItems.size < pageSize) {
+                reachedEnd = true
+                break
+            }
+            page++
+        }
 
-            result.fold(
-                onSuccess = { bookmarks ->
-                    // If the extra element came back, there are more than fit.
-                    val truncated = bookmarks.size > SERVER_FILTER_LIMIT
-                    val shown = if (truncated) bookmarks.take(SERVER_FILTER_LIMIT) else bookmarks
-                    networkBookmarks = shown
-                    _uiState.update { it.copy(bookmarks = applyLocalSearch(shown), isLoading = false) }
-                    if (truncated) {
-                        showSnackbar("Showing the first $SERVER_FILTER_LIMIT — there are more")
-                    }
-                },
-                onFailure = { exception ->
-                    if (_uiState.value.bookmarks.isNotEmpty()) {
-                        _uiState.update { it.copy(error = null, isLoading = false) }
-                        logger.d { "Network failed, keeping current bookmarks" }
-                        showSnackbar("Couldn't sync — showing saved bookmarks")
-                    } else {
-                        _uiState.update { it.copy(error = exception.message, isLoading = false) }
-                    }
+        if (errored) {
+            // The Room observer keeps on screen what is cached. The hash is not saved: Room is not fully synced.
+            if (allBookmarks.isEmpty()) {
+                showInRoomView { it.copy(error = errorMessage) }
+            } else {
+                logger.d { "Network failed, keeping ${allBookmarks.size} cached bookmarks" }
+                showSnackbar("Couldn't sync — showing saved bookmarks")
+            }
+            return
+        }
+
+        // If the loop ended because of the page cap and not because of a short page, the walk
+        // is INCOMPLETE. Pruning with that list would delete from Room everything beyond the
+        // cap (>10k bookmarks), and sealing the hash would make the next start skip the
+        // download because "nothing changed": the loss would be frozen in place.
+        //
+        // `pruneBookmarksNotIn` already documents this precondition ("callers MUST pass the id
+        // set from a full, successful paged fetch"); it just wasn't being checked.
+        if (!reachedEnd) {
+            logger.w {
+                "Incomplete pagination: the page cap of $maxPages pages was reached. " +
+                    "Not pruning and not sealing the hash, so what is still missing is not lost."
+            }
+            applyBookmarkCounts(pagedBookmarks)
+            return
+        }
+
+        // Successful FULL sync: a SYNCED row that is not in it was removed on the server and must be dropped here, or it
+        // would linger as a "ghost". Rows pending to be uploaded are never pruned, and the ones created while the pages
+        // were downloading are not in them.
+        val createdMeanwhile = allBookmarks.map { it.id } - idsBefore
+        getBookmarksUseCase.pruneBookmarksNotIn(account, pagedBookmarks.map { it.id } + createdMeanwhile)
+        // Recompute counts from the fetched set (authoritative for accounts >100) and remember the
+        // fingerprint so unchanged re-syncs can skip the download.
+        applyBookmarkCounts(pagedBookmarks)
+        lastRootHash = rootHash
+        // Persist the fingerprint so a later ViewModel (reopen) can skip the download when the
+        // account is unchanged. Only when the hash was actually fetched (null = hash call failed,
+        // sync still succeeded → keep whatever baseline was on disk).
+        rootHash?.let { manageFoldersUseCase.setPersistedRootHash(account, it) }
+    }
+
+    /** The views that only the server can compute: what it answers goes straight to the list. */
+    private fun loadServerView(account: NextcloudAccount) {
+        val filter = _uiState.value.activeFilter
+        // One more than fits is asked for: these views cannot be paginated, and if it comes there are more.
+        val limit = SERVER_FILTER_LIMIT + 1
+        serverViewJob?.cancel()
+        _uiState.update { it.copy(isLoading = true, error = null) }
+        serverViewJob = viewModelScope.launch {
+            val result = when (filter) {
+                BookmarkFilter.ARCHIVED -> getBookmarksUseCase.getArchivedBookmarks(account = account, limit = limit)
+                BookmarkFilter.DUPLICATED -> getBookmarksUseCase.getDuplicatedBookmarks(account = account, limit = limit)
+                BookmarkFilter.BROKEN_LINKS ->
+                    getBookmarksUseCase.getUnavailableBookmarks(account = account, limit = limit)
+                BookmarkFilter.UNTAGGED -> getBookmarksUseCase.getUntaggedBookmarks(account = account, limit = limit)
+                BookmarkFilter.TRASH -> getBookmarksUseCase.getDeletedBookmarks(account)
+                // SHARED_WITH_YOU: only the folder cards; you enter one to see what it holds.
+                else -> Result.success(emptyList())
+            }
+            // The cards are part of the view: without waiting for them, it would say "Nothing shared yet" meanwhile.
+            folderCardsJob?.join()
+            // The repository returns the cancellation as one more failure: the view is no longer on screen.
+            ensureActive()
+
+            result.onSuccess { bookmarks ->
+                val truncated = bookmarks.size > SERVER_FILTER_LIMIT
+                serverBookmarks = if (truncated) bookmarks.take(SERVER_FILTER_LIMIT) else bookmarks
+                applyBookmarksFilter()
+                _uiState.update { it.copy(isLoading = false) }
+                if (truncated) showSnackbar("Showing the first $SERVER_FILTER_LIMIT — there are more")
+            }.onFailure { error ->
+                if (serverBookmarks.isEmpty()) {
+                    _uiState.update { it.copy(error = error.message, isLoading = false) }
+                } else {
+                    logger.d { "Network failed, keeping current bookmarks" }
+                    _uiState.update { it.copy(isLoading = false) }
+                    showSnackbar("Couldn't sync — showing saved bookmarks")
                 }
-            )
+            }
         }
     }
 
     fun refreshBookmarks() {
-        val account = currentAccount
-        if (account == null) {
-            loadBookmarks()
-            loadFolders()
-            loadTags()
-            return
-        }
+        val account = currentAccount ?: return
         // Drain offline mutations first so the subsequent pull sees them on the server, then refresh.
         viewModelScope.launch {
             _uiState.update { it.copy(isRefreshing = true) }
@@ -524,7 +431,7 @@ class BookmarksViewModel(
                 loadFolders()
                 loadTags()
                 // Keep the pull spinner up until the main list load actually finishes.
-                loadBookmarksJob?.join()
+                awaitList()
                 // If the user had queued changes and some are STILL pending after a manual drain,
                 // tell them — otherwise a failed push (e.g. a 429 rate-limit) looks like "nothing
                 // happened". push() logs per-item failures but returns the
@@ -540,6 +447,11 @@ class BookmarksViewModel(
                 _uiState.update { it.copy(isRefreshing = false) }
             }
         }
+    }
+
+    /** Waits for the load of the list on screen. */
+    private suspend fun awaitList() {
+        (if (_uiState.value.activeFilter in ROOM_SOT_FILTERS) fullSyncJob else serverViewJob)?.join()
     }
 
     /** Recomputes the sidebar tag/folder/total counts from a bookmark list. */
@@ -593,36 +505,41 @@ class BookmarksViewModel(
         )
     }
 
+    /** Asks the server for the folder tree. It is stored in Room and drawn by [observeFoldersFromRoom]. */
     fun loadFolders() {
         val account = currentAccount ?: return
-
         viewModelScope.launch {
-            val rootId = _uiState.value.selectedFolder?.id ?: -1
-            manageFoldersUseCase.getFolderHierarchy(account, root = rootId).fold(
-                onSuccess = { folders ->
-                    _uiState.update { state ->
-                        // The sidebar tree is NOT written here any more. The network response has
-                        // been saved in Room and [observeFoldersFromRoom] paints it; writing it from
-                        // here too would leave `folders` frozen again as soon as you navigate into a
-                        // folder (`rootId != -1`), which was the original bug.
-                        val next = state
-                        // `currentFolderChildren` is an OVERLOADED field: under TRASH it
-                        // holds the deleted folders and under SHARED_WITH_YOU the shared ones
-                        // (see loadDeletedFolders / loadSharedFolders). Writing the LIVE
-                        // hierarchy into it while one of those filters is active is how a
-                        // destructive action could end up aimed at folders that were never in
-                        // the trash — both "Empty trash" and the per-row "delete permanently"
-                        // act on whatever this list contains. Never clobber it from here.
-                        val filterOwnsTheList = next.activeFilter == BookmarkFilter.TRASH ||
-                            next.activeFilter == BookmarkFilter.SHARED_WITH_YOU
-                        if (filterOwnsTheList) next else next.copy(currentFolderChildren = folders)
-                    }
-                },
-                onFailure = { error ->
-                    logger.d { "Network failed for folders, using cached data" }
-                }
-            )
+            manageFoldersUseCase.getFolderHierarchy(account, root = ROOT_FOLDER_ID)
+                .onFailure { logger.d { "Network failed for folders, using cached data" } }
         }
+    }
+
+    /**
+     * Puts another view on screen. Everything that belonged to the previous one goes away: what it had on the list,
+     * the requests still on their way (they would write into this one), the search and the selection, which would
+     * act on bookmarks that are no longer visible.
+     */
+    private fun openView(change: (BookmarksUiState) -> BookmarksUiState) {
+        serverViewJob?.cancel()
+        serverBookmarks = emptyList()
+        _uiState.update { state ->
+            val next = change(
+                state.copy(
+                    bookmarks = emptyList(),
+                    selectedTags = emptySet(),
+                    searchQuery = "",
+                    selectedBookmarks = emptySet(),
+                    isBulkMode = false,
+                    isLoading = false,
+                    error = null
+                )
+            )
+            // Instant, and the only thing there is offline.
+            next.copy(currentFolderChildren = next.selectedFolder?.let { state.findFolder(it.id) }?.children.orEmpty())
+        }
+        applyBookmarksFilter()
+        loadFolderCards()
+        loadBookmarks()
     }
 
     /**
@@ -643,256 +560,123 @@ class BookmarksViewModel(
         navigateToFolder(folder)
     }
 
-    fun navigateToFolder(folder: Folder) {
-        val currentFolder = _uiState.value.selectedFolder
-        _uiState.update { state ->
-            val newStack = if (currentFolder != null) {
-                state.folderStack + currentFolder
-            } else {
-                emptyList()
-            }
-            // When we enter the first folder of a navigation session, remember the filter
-            // we came from so that backing out can restore it (e.g. "Shared with you").
-            val entryFilter = state.folderEntryFilter ?: state.activeFilter
-            state.copy(
-                selectedFolder = folder,
-                folderStack = newStack,
-                activeFilter = BookmarkFilter.ALL,
-                folderEntryFilter = entryFilter,
-                selectedTags = emptySet(),
-                searchQuery = "",
-                // Multi-selection belongs to the folder being left behind. Without clearing it,
-                // the bar kept counting bookmarks that are no longer visible, and a bulk move or
-                // delete would act on them (seen on tablet, where sidebar and list coexist).
-                selectedBookmarks = emptySet(),
-                isBulkMode = false,
-                // Clear previous folder's contents so the user isn't shown
-                // the wrong bookmarks/subfolders while the new fetch is in flight.
-                bookmarks = emptyList(),
-                currentFolderChildren = emptyList()
-            )
-        }
-        // Instant: project the folder scope onto the cached set, then refresh in the background.
-        applyBookmarksFilter()
-        loadBookmarks()
-        loadFolderChildren(folder.id)
-    }
-
-    fun navigateUp(): Boolean {
-        val state = _uiState.value
-        if (state.selectedFolder == null) return false
-
-        val stack = state.folderStack
-        // If there is no parent on the stack, we're at the top of the folder stack
-        // (the user came from the sidebar/home).
-        if (stack.isEmpty()) {
-            // If we entered from a non-ALL filter (e.g. "Shared with you"), restore it
-            // so the user sees the filter they came from instead of exiting to home.
-            val entryFilter = state.folderEntryFilter
-            if (entryFilter != null && entryFilter != BookmarkFilter.ALL) {
-                _uiState.update {
-                    it.copy(
-                        selectedFolder = null,
-                        folderStack = emptyList(),
-                        folderEntryFilter = null,
-                        activeFilter = entryFilter,
-                        bookmarks = emptyList(),
-                        currentFolderChildren = emptyList()
-                    )
-                }
-                applyBookmarksFilter()
-                loadBookmarks()
-                if (entryFilter == BookmarkFilter.SHARED_WITH_YOU) {
-                    loadSharedFolders()
-                }
-                return true
-            }
-            // Entry was ALL (or no entry filter tracked) → pop out to the sidebar.
-            return false
-        }
-
-        val parentFolder = stack.last()
-        _uiState.update {
-            it.copy(
-                selectedFolder = parentFolder,
-                folderStack = stack.dropLast(1),
-                // Clear contents while the parent's data loads.
-                bookmarks = emptyList(),
-                currentFolderChildren = emptyList()
-            )
-        }
-        applyBookmarksFilter()
-        loadBookmarks()
-        loadFolderChildren(parentFolder.id)
-        return true
-    }
-
-    fun navigateToRoot() {
-        _uiState.update {
-            it.copy(
-                selectedFolder = null,
-                folderStack = emptyList(),
-                folderEntryFilter = null,
-                activeFilter = BookmarkFilter.ALL,
-                // Multi-selection belongs to the view being left behind. Without clearing it,
-                // the bar kept counting bookmarks that are no longer visible, and a bulk move or
-                // delete would act on them (seen on tablet, where sidebar and list coexist).
-                selectedBookmarks = emptySet(),
-                isBulkMode = false
-            )
-        }
-        applyBookmarksFilter()
-        loadBookmarks()
-        loadFolderChildren(-1)
-    }
-
-    /** Loads the folders shared with the current user into `currentFolderChildren`. */
-    private fun loadSharedFolders() {
-        val account = currentAccount ?: return
-        loadFolderChildrenJob?.cancel()
-        loadFolderChildrenJob = viewModelScope.launch {
-            fetchSharedFolders(account)
-        }
-    }
-
-    /**
-     * Fetches the folders others have shared with me. **Suspends**: the caller decides whether
-     * that happens inside an `isLoading` or in its own coroutine.
-     */
-    private suspend fun fetchSharedFolders(account: NextcloudAccount) {
-        getBookmarksUseCase.getSharedWithMeFolders(account).fold(
-            onSuccess = { folders ->
-                _uiState.update { it.copy(currentFolderChildren = folders.distinctById()) }
-            },
-            onFailure = { error ->
-                logger.w(error) { "Failed to load shared folders" }
-                _uiState.update { it.copy(currentFolderChildren = emptyList()) }
-            }
+    fun navigateToFolder(folder: Folder) = openView { state ->
+        state.copy(
+            selectedFolder = folder,
+            folderStack = state.selectedFolder?.let { state.folderStack + it }.orEmpty(),
+            activeFilter = BookmarkFilter.ALL,
+            // Where the first folder was entered from, to go back there (e.g. "Shared with you").
+            folderEntryFilter = state.folderEntryFilter ?: state.activeFilter
         )
     }
 
-    /** Loads folders currently in trash into `currentFolderChildren`. */
-    private fun loadDeletedFolders() {
+    /** @return `false` when there is nowhere to go up to and the screen has to leave the list. */
+    fun navigateUp(): Boolean {
+        val state = _uiState.value
+        val parent = state.folderStack.lastOrNull()
+        val entryFilter = state.folderEntryFilter ?: BookmarkFilter.ALL
+        when {
+            state.selectedFolder == null -> return false
+            parent != null -> openView { it.copy(selectedFolder = parent, folderStack = it.folderStack.dropLast(1)) }
+            entryFilter != BookmarkFilter.ALL -> selectFilter(entryFilter)
+            else -> return false
+        }
+        return true
+    }
+
+    fun navigateToRoot() = selectFilter(BookmarkFilter.ALL)
+
+    /** The folders that the current view shows as cards: the ones inside a folder, the shared ones or the deleted ones. */
+    private fun loadFolderCards() {
+        folderCardsJob?.cancel()
         val account = currentAccount ?: return
-        loadFolderChildrenJob?.cancel()
-        loadFolderChildrenJob = viewModelScope.launch {
-            getBookmarksUseCase.getDeletedFolders(account).fold(
-                onSuccess = { folders ->
-                    _uiState.update { it.copy(currentFolderChildren = folders.distinctById()) }
-                },
-                onFailure = { error ->
-                    logger.w(error) { "Failed to load deleted folders" }
-                    _uiState.update { it.copy(currentFolderChildren = emptyList()) }
-                }
-            )
+        val folder = _uiState.value.selectedFolder
+        val filter = _uiState.value.activeFilter
+        folderCardsJob = viewModelScope.launch {
+            val result = when {
+                folder != null -> manageFoldersUseCase.getFolderHierarchy(account, root = folder.id, layers = 1)
+                filter == BookmarkFilter.SHARED_WITH_YOU -> getBookmarksUseCase.getSharedWithMeFolders(account)
+                filter == BookmarkFilter.TRASH -> getBookmarksUseCase.getDeletedFolders(account)
+                else -> return@launch
+            }
+            ensureActive()
+            result.onSuccess { folders ->
+                // The server returns a deleted folder twice when its parent is deleted too, and a repeated key
+                // crashes the list.
+                _uiState.update { it.copy(currentFolderChildren = folders.distinctBy { folder -> folder.id }) }
+            }.onFailure { logger.w(it) { "Failed to load the folder cards" } }
         }
     }
 
     /**
-     * Deduplicates a folder list by `id`, keeping first occurrence order.
-     *
-     * Defensive: Nextcloud's `/folder/deleted` endpoint sometimes returns the
-     * same folder twice when a deleted folder also appears as a child of
-     * another deleted folder (the server flattens the tree). If we hand those
-     * duplicates to `LazyColumn` it throws `IllegalArgumentException: Key
-     * "folder_N" was already used`. Apply this filter at the state-write edge
-     * so every consumer (grid, list, tablet sidebar) sees a clean list.
+     * Runs a change on the folders and asks for them again. Its dialog is closed before calling this: waiting for the
+     * answer with it open allows pressing twice.
      */
-    private fun List<Folder>.distinctById(): List<Folder> =
-        distinctBy { it.id }
-
-    private fun loadFolderChildren(folderId: Int) {
+    private fun changeFolders(
+        done: String,
+        failure: String,
+        onDone: () -> Unit = {},
+        change: suspend (NextcloudAccount) -> Result<*>
+    ) {
         val account = currentAccount ?: return
-        // Cancel any in-flight folder-children fetch so a slower previous response
-        // cannot overwrite newer state (fixes race where entering a folder and
-        // pressing back quickly leaves currentFolderChildren = []).
-        loadFolderChildrenJob?.cancel()
-        loadFolderChildrenJob = viewModelScope.launch {
-            manageFoldersUseCase.getFolderHierarchy(account, root = folderId, layers = 1).fold(
-                onSuccess = { children ->
-                    _uiState.update { it.copy(currentFolderChildren = children) }
-                },
-                onFailure = { error ->
-                    logger.w(error) { "Failed to load folder children" }
-                    _uiState.update { it.copy(currentFolderChildren = emptyList()) }
+        viewModelScope.launch {
+            change(account)
+                .onSuccess {
+                    onDone()
+                    reloadFolders()
+                    showSnackbar(done)
                 }
-            )
+                .onFailure { showSnackbar("$failure: ${it.message}") }
         }
     }
 
-    fun createFolder(title: String, parentFolder: Int? = null) {
-        val account = currentAccount ?: return
-        viewModelScope.launch {
-            val parent = parentFolder ?: _uiState.value.selectedFolder?.id ?: -1
-            manageFoldersUseCase.createFolder(account, title, parent).fold(
-                onSuccess = {
-                    _uiState.update { it.copy(showCreateFolderDialog = false) }
-                    loadFolders()
-                    loadFolderChildren(_uiState.value.selectedFolder?.id ?: -1)
-                    showSnackbar("Folder created")
-                },
-                onFailure = { e ->
-                    showSnackbar("Failed to create folder: ${e.message}")
-                }
-            )
-        }
+    private fun reloadFolders() {
+        loadFolders()
+        loadFolderCards()
+    }
+
+    /** Creates it in the open folder, or in the root if there is none or it is read-only. */
+    fun createFolder(title: String) {
+        dismissCreateFolderDialog()
+        val open = _uiState.value.selectedFolder
+        val parent = open?.takeIf { _uiState.value.canManageFolder(it) }
+        changeFolders(
+            done = if (open != null && parent == null) "\"${open.title}\" is read-only: folder created in the root"
+            else "Folder created",
+            failure = "Failed to create folder"
+        ) { manageFoldersUseCase.createFolder(it, title, parent?.id ?: ROOT_FOLDER_ID) }
     }
 
     fun renameFolder(folder: Folder, newTitle: String) {
-        val account = currentAccount ?: return
-        viewModelScope.launch {
-            manageFoldersUseCase.updateFolder(account, folder.id, title = newTitle).fold(
-                onSuccess = {
-                    _uiState.update { it.copy(editingFolder = null) }
-                    loadFolders()
-                    loadFolderChildren(_uiState.value.selectedFolder?.id ?: -1)
-                    showSnackbar("Folder renamed")
-                },
-                onFailure = { e ->
-                    showSnackbar("Failed to rename folder: ${e.message}")
-                }
-            )
+        dismissEditFolder()
+        changeFolders(done = "Folder renamed", failure = "Failed to rename folder") {
+            manageFoldersUseCase.updateFolder(it, folder.id, title = newTitle)
         }
     }
 
     fun deleteFolder(folder: Folder) {
-        val account = currentAccount ?: return
-        viewModelScope.launch {
-            manageFoldersUseCase.deleteFolder(account, folder.id).fold(
-                onSuccess = {
-                    _uiState.update { it.copy(folderToDelete = null) }
-                    // If we're inside the deleted folder, navigate up
-                    if (_uiState.value.selectedFolder?.id == folder.id) {
-                        navigateUp()
-                    }
-                    loadFolders()
-                    loadFolderChildren(_uiState.value.selectedFolder?.id ?: -1)
-                    showSnackbar("Folder deleted")
-                },
-                onFailure = { e ->
-                    showSnackbar("Failed to delete folder: ${e.message}")
-                }
-            )
-        }
+        dismissDeleteFolder()
+        val inside = isInsideAny(setOf(folder.id))
+        changeFolders(
+            done = "Folder deleted",
+            failure = "Failed to delete folder",
+            onDone = { if (inside) navigateToRoot() }
+        ) { manageFoldersUseCase.deleteFolder(it, folder.id) }
     }
 
     fun moveFolder(folder: Folder, targetFolderId: Int) {
-        val account = currentAccount ?: return
-        viewModelScope.launch {
-            manageFoldersUseCase.moveFolder(account, folder.id, targetFolderId).fold(
-                onSuccess = {
-                    _uiState.update {
-                        it.copy(showMoveFolderPicker = false, movingFolder = null)
-                    }
-                    loadFolders()
-                    loadFolderChildren(_uiState.value.selectedFolder?.id ?: -1)
-                    showSnackbar("Folder moved")
-                },
-                onFailure = { e ->
-                    showSnackbar("Failed to move folder: ${e.message}")
-                }
-            )
+        dismissMoveFolderPicker()
+        changeFolders(done = "Folder moved", failure = "Failed to move folder") {
+            manageFoldersUseCase.moveFolder(it, folder.id, targetFolderId)
         }
+    }
+
+    /** Is the open folder one of [folderIds], or inside one of them? */
+    private fun isInsideAny(folderIds: Set<Int>): Boolean {
+        val state = _uiState.value
+        return generateSequence(state.selectedFolder) { state.findFolder(it.parentFolder) }
+            .take(MAX_FOLDER_DEPTH)
+            .any { it.id in folderIds }
     }
 
     fun showCreateFolderDialog() {
@@ -958,7 +742,7 @@ class BookmarksViewModel(
                     isFolderSelectionMode = newSelection.isNotEmpty()
                 )
             }
-            if (!state.canManageFolder(folderId)) {
+            if (state.findFolder(folderId)?.let { state.canManageFolder(it) } == false) {
                 logger.d { "Folder $folderId belongs to another user and is not writable: left out of the batch" }
                 return@update state
             }
@@ -971,30 +755,24 @@ class BookmarksViewModel(
     }
 
     /**
-     * Can this folder be **managed** (rename, move, delete, share)?
-     *
-     * Being the owner is not the only way. Nextcloud shares each folder with its own `canWrite`,
-     * and on the web a shared folder **with write access** can be edited just like your own. The
-     * app used to compare `folder.userId` with the session username and nothing else, so it left
-     * folders as *read only* that the server did allow you to edit. [writableSharedFolders] holds
-     * the server's answer; see [loadSharedFolderPermissions].
-     *
-     * `userId == null` is an own folder that the server doesn't annotate. And if the folder is not
-     * in the tree it is not blocked: not knowing whose it is does not mean it is someone else's.
+     * Can this folder be **managed** (rename, move, delete, share)? The own ones, and the ones shared with write
+     * access, as on the web.
      */
-    private fun BookmarksUiState.canManageFolder(folderId: Int): Boolean {
-        val folder = findFolder(folderId) ?: return true
-        if (folder.userId == null || folder.userId == currentUserId) return true
-        // The permission is granted on the ROOT of the shared subtree, so for a child we have to
-        // walk up. Only the root is stored, on purpose: that way the permission doesn't depend on
-        // the tree having been loaded when the server's answer arrived.
-        var current: Folder? = folder
-        val visited = mutableSetOf<Int>()
-        while (current != null && visited.add(current.id)) {
-            if (current.id in writableSharedFolders) return true
-            current = current.parentFolder.takeIf { it != -1 }?.let { findFolder(it) }
+    private fun BookmarksUiState.canManageFolder(folder: Folder): Boolean =
+        folder.userId == null || folder.userId == currentUserId || folder.id in writableSharedFolders
+
+    /** The permission is granted on the root of what is shared, and the folders inside inherit it. */
+    private fun BookmarksUiState.withWritableFolders(): BookmarksUiState {
+        val writable = writableRoots.toMutableSet()
+        fun visit(list: List<Folder>, inherited: Boolean) {
+            for (folder in list) {
+                val canWrite = inherited || folder.id in writableRoots
+                if (canWrite) writable += folder.id
+                visit(folder.children.orEmpty(), canWrite)
+            }
         }
-        return false
+        visit(folders, inherited = false)
+        return copy(writableSharedFolders = writable)
     }
 
     private fun BookmarksUiState.findFolder(folderId: Int): Folder? {
@@ -1012,9 +790,7 @@ class BookmarksViewModel(
      * Asks the server which of the folders shared WITH me I can write to.
      *
      * `GET /folder/shared` gives the ids; `GET /folder/{id}/shares` gives, for each one, the share
-     * in which I am the participant, with its `canWrite`. The permission is inherited downwards:
-     * the share is made on the root of the subtree, and children inherit it by walking up the tree
-     * in [canManageFolder].
+     * in which I am the participant, with its `canWrite`.
      *
      * If this fails the set is left as it is: getting no answer is not the same as getting a
      * "no", and blocking because we couldn't ask is the failure being fixed here.
@@ -1034,7 +810,7 @@ class BookmarksViewModel(
             // In PARALLEL, on purpose. One call per shared folder, in series, took ~1 s each: with
             // five folders the menu spent five seconds showing "read only" before correcting
             // itself. They are independent of each other, so there is no reason to chain them.
-            val writableRoots = sharedIds.map { id ->
+            writableRoots = sharedIds.map { id ->
                 async {
                     val canWrite = manageSharesUseCase.getFolderShares(account, id)
                         .getOrElse { emptyList() }
@@ -1047,7 +823,7 @@ class BookmarksViewModel(
                 "Shared folder permissions: me=$me, shared with me=" +
                     "$sharedIds, writable=$writableRoots"
             }
-            _uiState.update { it.copy(writableSharedFolders = writableRoots) }
+            _uiState.update { it.withWritableFolders() }
         }
     }
 
@@ -1056,58 +832,55 @@ class BookmarksViewModel(
         _uiState.update { it.copy(selectedFolders = emptySet(), isFolderSelectionMode = false) }
     }
 
-    // A batch reports what FAILED, not only what went well.
-    //
-    // With `onFailure = { }` and a message that only counted successes, selecting five and having
-    // the server reject two was announced as "3 deleted": true and misleading at once, since the
-    // other two were still there and the user had no way to know. It really happens with another
-    // user's content in shared folders. Same format as `moveSelectedFolders`.
-    fun deleteSelectedFolders() {
-        val account = currentAccount ?: return
-        val selected = _uiState.value.selectedFolders.toList()
-        viewModelScope.launch {
-            var successCount = 0
-            var lastError: String? = null
-            selected.forEach { folderId ->
-                manageFoldersUseCase.deleteFolder(account, folderId)
-                    .onSuccess { successCount++ }
-                    .onFailure { e ->
-                        lastError = e.message
-                        logger.w(e) { "Could not delete folder $folderId" }
-                    }
+    /**
+     * Runs [action] on each of [ids] and says how it went. It counts what FAILED, not only what went well: the server
+     * can reject part of a batch, for example what belongs to another user in a shared folder.
+     */
+    private suspend fun runBatch(
+        ids: Collection<Int>,
+        noun: String,
+        done: String,
+        action: suspend (Int) -> Result<*>
+    ): String {
+        var lastError: String? = null
+        val failed = ids.count { id ->
+            val error = action(id).exceptionOrNull()
+            if (error != null) {
+                lastError = error.message
+                logger.w(error) { "$noun $id could not be $done" }
             }
-            clearFolderSelection()
-            loadFolders()
-            loadFolderChildren(_uiState.value.selectedFolder?.id ?: -1)
-            val failed = selected.size - successCount
-            showSnackbar(
-                if (failed == 0) countOf(successCount, "folder") + " deleted"
-                else "$successCount deleted, $failed failed" + (lastError?.let { ": $it" } ?: "")
-            )
+            error != null
         }
+        return if (failed == 0) "${countOf(ids.size, noun)} $done"
+        else "${ids.size - failed} $done, $failed failed" + (lastError?.let { ": $it" } ?: "")
     }
 
-    fun moveSelectedFolders(targetFolderId: Int) {
+    fun deleteSelectedFolders() = changeSelectedFolders(done = "deleted", deletes = true) { account, folderId ->
+        manageFoldersUseCase.deleteFolder(account, folderId)
+    }
+
+    fun moveSelectedFolders(targetFolderId: Int) = changeSelectedFolders(done = "moved") { account, folderId ->
+        manageFoldersUseCase.moveFolder(account, folderId, targetFolderId)
+    }
+
+    private fun changeSelectedFolders(
+        done: String,
+        deletes: Boolean = false,
+        action: suspend (NextcloudAccount, Int) -> Result<*>
+    ) {
         val account = currentAccount ?: return
-        val selected = _uiState.value.selectedFolders.toList()
+        val selected = _uiState.value.selectedFolders
+        clearFolderSelection()
         viewModelScope.launch {
-            var successCount = 0
-            var lastError: String? = null
-            selected.forEach { folderId ->
-                manageFoldersUseCase.moveFolder(account, folderId, targetFolderId)
-                    .onSuccess { successCount++ }
-                    .onFailure { lastError = it.message }
+            val deleted = mutableSetOf<Int>()
+            val message = runBatch(selected, "folder", done) { id ->
+                // Before it goes: afterwards the open folder no longer has a path to it.
+                val inside = deletes && isInsideAny(setOf(id))
+                action(account, id).onSuccess { if (inside) deleted += id }
             }
-            clearFolderSelection()
-            loadFolders()
-            loadFolderChildren(_uiState.value.selectedFolder?.id ?: -1)
-            val failed = selected.size - successCount
-            // Surface failures — e.g. folders inside a folder SHARED WITH you belong to the
-            // owner's tree and the server refuses to move them out.
-            showSnackbar(
-                if (failed == 0) countOf(successCount, "folder") + " moved"
-                else "$successCount moved, $failed failed" + (lastError?.let { ": $it" } ?: "")
-            )
+            if (deleted.isNotEmpty()) navigateToRoot()
+            reloadFolders()
+            showSnackbar(message)
         }
     }
 
@@ -1284,33 +1057,18 @@ class BookmarksViewModel(
 
     // region Bookmark CRUD
 
-    /**
-     * @param folderIdOverride explicit destination folder chosen by the user.
-     *   `null` = keep the legacy behaviour (create in the currently-selected folder,
-     *   or root if none). `-1` = force root ("No folder"). `>= 0` = that folder id.
-     */
+    /** @param folderId `-1` is the root ("No folder"); any other negative is a folder created offline. */
     fun createBookmark(
         url: String,
         title: String,
         description: String = "",
         tags: List<String> = emptyList(),
-        folderIdOverride: Int? = null
+        folderId: Int = ROOT_FOLDER_ID
     ) {
         val account = currentAccount ?: return
-
-        val folders: List<Int> = when {
-            folderIdOverride == null ->
-                _uiState.value.selectedFolder?.let { listOf(it.id) } ?: emptyList()
-            // Only -1 is the root ("No folder"). Any other negative is a folder created offline
-            // (temporary id): `< 0` used to take it for the root and the bookmark ended up outside
-            // the folder.
-            folderIdOverride == ROOT_FOLDER_ID -> emptyList()
-            else -> listOf(folderIdOverride)
-        }
+        val folders = if (folderId == ROOT_FOLDER_ID) emptyList() else listOf(folderId)
 
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true) }
-
             manageBookmarksUseCase.createBookmark(
                 account = account,
                 url = url,
@@ -1322,17 +1080,13 @@ class BookmarksViewModel(
                 onSuccess = {
                     // The repository already inserted an optimistic PENDING_CREATE row in Room, so
                     // the Room observer surfaces the new bookmark at the top of the list without a
-                    // network round-trip. Just clear the loader, kick a background refresh, and
-                    // bump the scroll-to-top event.
-                    _uiState.update { it.copy(isLoading = false) }
+                    // network round-trip. Just kick a background refresh, and bump the scroll-to-top event.
                     loadBookmarks()
                     showSnackbar("Bookmark created")
                     _uiState.update { it.copy(scrollToTopEvent = it.scrollToTopEvent + 1) }
                 },
                 onFailure = { exception ->
-                    _uiState.update { it.copy(isLoading = false) }
-                    // Prefer a snackbar over the full-screen error banner here — the
-                    // list stays visible and the user can retry without losing context.
+                    // Not in `error`, which covers the list.
                     showSnackbar("Failed to create bookmark: ${exception.message ?: "unknown error"}")
                 }
             )
@@ -1350,13 +1104,8 @@ class BookmarksViewModel(
         val account = currentAccount ?: return
 
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true) }
-
-            // Only what the user changed relative to what the dialog opened with is sent. It used
-            // to send EVERYTHING, with the values from when the dialog opened, and whatever the web
-            // or another device had written meanwhile was lost silently (changing the title wiped
-            // the description written on the server). The Bookmarks PUT accepts individual fields:
-            // whatever is not sent, the server leaves as it is.
+            // Only what the user changed relative to what the dialog opened with, so that what the web or another
+            // device has written meanwhile stays. The server leaves as they are the fields that are not sent.
             manageBookmarksUseCase.updateBookmark(
                 account = account,
                 bookmarkId = bookmark.id,
@@ -1377,89 +1126,58 @@ class BookmarksViewModel(
                     loadBookmarks()
                     showSnackbar("Bookmark updated")
                 },
-                onFailure = { exception ->
-                    _uiState.update {
-                        it.copy(
-                            error = "Failed to update bookmark: ${exception.message}",
-                            isLoading = false
-                        )
-                    }
-                }
+                onFailure = { showSnackbar("Failed to update bookmark: ${it.message}") }
             )
         }
     }
 
     fun deleteBookmark(bookmarkId: Int) {
         val account = currentAccount ?: return
-
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true) }
-
-            manageBookmarksUseCase.deleteBookmark(
-                account = account,
-                bookmarkId = bookmarkId
-            ).fold(
-                onSuccess = {
-                    _uiState.update { state ->
-                        state.copy(
-                            selectedBookmark = if (state.selectedBookmark?.id == bookmarkId)
-                                null else state.selectedBookmark
-                        )
+            manageBookmarksUseCase.deleteBookmark(account = account, bookmarkId = bookmarkId)
+                .onSuccess {
+                    _uiState.update {
+                        if (it.selectedBookmark?.id == bookmarkId) it.copy(selectedBookmark = null) else it
                     }
                     loadBookmarks()
                     showSnackbar("Moved to trash")
-                },
-                onFailure = { exception ->
-                    _uiState.update {
-                        it.copy(
-                            error = "Failed to delete bookmark: ${exception.message}",
-                            isLoading = false
-                        )
-                    }
                 }
+                .onFailure { showSnackbar("Failed to delete bookmark: ${it.message}") }
+        }
+    }
+
+    fun moveBookmarkToFolder(bookmark: Bookmark, targetFolderId: Int) {
+        val account = currentAccount ?: return
+        viewModelScope.launch {
+            val result = moveBookmark(account, bookmark, targetFolderId)
+            loadBookmarks()
+            showSnackbar(
+                result.fold(
+                    onSuccess = { leftBehind ->
+                        if (leftBehind == 0) "Bookmark moved"
+                        else "Copied, but couldn't remove it from ${countOf(leftBehind, "folder")}"
+                    },
+                    onFailure = { "Failed to move bookmark: ${it.message}" }
+                )
             )
         }
     }
 
     /**
-     * MOVES a bookmark to [targetFolderId]: adds it to the target and removes it from its current
-     * folders.
+     * Moves a bookmark: it is added to the target and leaves the folders it was in (it can be in several).
      *
-     * It used to only do the "add". In Bookmarks a bookmark can belong to SEVERAL folders, so
-     * adding is not moving: the bookmark also stayed in the source and the user saw a duplicate,
-     * while the UI said "Bookmark moved".
+     * In one go, changing its `folders`: removing it from a folder would leave a copy in the server's trash. Where the
+     * server does not accept that (a shared folder, for example), it is added first and removed afterwards, so that it
+     * is never left without a folder.
      *
-     * Order matters: add first and remove only afterwards. If it were removed first and the add
-     * failed, the bookmark would be left without a folder. If the removal fails, it ends up in
-     * both, which is annoying but not destructive, and the user is told.
+     * @return from how many folders it could not be removed.
      */
-    fun moveBookmarkToFolder(bookmark: Bookmark, targetFolderId: Int) {
-        val account = currentAccount ?: return
-        viewModelScope.launch {
-            // Removing a bookmark from a folder puts it in the server's TRASH (it shows up in
-            // /bookmark/deleted even though it is still alive in the target), so every "move" filled
-            // the trash with copies. Changing its folders in one go with a PUT `folders` moves it
-            // without a trash entry. If that fails (e.g. a shared folder the PUT doesn't accept) we
-            // carry on with add + remove, as before.
-            val moved = manageBookmarksUseCase.updateBookmark(account, bookmark.id, folders = listOf(targetFolderId))
-            if (moved.isSuccess) {
-                loadBookmarks()
-                showSnackbar("Bookmark moved")
-                return@launch
-            }
-            val added = manageBookmarksUseCase.addBookmarkToFolder(account, bookmark.id, targetFolderId)
-            if (added.isFailure) {
-                showSnackbar("Failed to move bookmark: ${added.exceptionOrNull()?.message}")
-                return@launch
-            }
-            val leftBehind = removeFromOtherFolders(account, bookmark, targetFolderId)
-            loadBookmarks()
-            if (leftBehind == 0) {
-                showSnackbar("Bookmark moved")
-            } else {
-                showSnackbar("Copied, but couldn't remove it from $leftBehind folder(s)")
-            }
+    private suspend fun moveBookmark(account: NextcloudAccount, bookmark: Bookmark, targetFolderId: Int): Result<Int> {
+        if (manageBookmarksUseCase.updateBookmark(account, bookmark.id, folders = listOf(targetFolderId)).isSuccess) {
+            return Result.success(0)
         }
+        return manageBookmarksUseCase.addBookmarkToFolder(account, bookmark.id, targetFolderId)
+            .map { removeFromOtherFolders(account, bookmark, targetFolderId) }
     }
 
     /**
@@ -1503,7 +1221,7 @@ class BookmarksViewModel(
             delay(TRASH_REFRESH_DEBOUNCE_MS)
             // loadBookmarks() re-syncs the account (counts follow via the Room observer).
             loadBookmarks()
-            loadDeletedFolders()
+            loadFolderCards()
             if (refreshFolders) loadFolders()
         }
     }
@@ -1666,13 +1384,12 @@ class BookmarksViewModel(
             // Refresh in both cases: if the server failed halfway, the UI must reflect what really
             // remained in the trash, not what was there before trying.
             loadBookmarks()
-            loadDeletedFolders()
-            loadFolders()
+            reloadFolders()
 
             if (error != null) {
                 // Let the reload finish first: offline it fails too, and its "Couldn't sync —
                 // showing saved bookmarks" arrived AFTER and covered this message.
-                loadBookmarksJob?.join()
+                awaitList()
                 showSnackbar("Failed to empty trash: ${error.message}")
                 return@launch
             }
@@ -1710,35 +1427,8 @@ class BookmarksViewModel(
 
     fun updateSearchQuery(query: String) {
         _uiState.update { it.copy(searchQuery = query) }
-        // Room-SOT: search is now a LOCAL filter over the cached set — instant, no network,
-        // no debounce (the per-keystroke request storm this used to cause is gone).
-        if (_uiState.value.activeFilter in ROOM_SOT_FILTERS) {
-            applyBookmarksFilter()
-        } else {
-            // The filters that come from the network (Trash, Duplicated, Broken links, Shared with
-            // you, Archived, Untagged) **do** show the search box, and until now typing in it did
-            // absolutely nothing: `applyBookmarksFilter` discards itself for them. A visible
-            // control that doesn't respond is worse than not having one. It filters what has
-            // already been downloaded.
-            _uiState.update { it.copy(bookmarks = applyLocalSearch(networkBookmarks)) }
-        }
-    }
-
-    /**
-     * The list the server returned for a network filter, without the search term applied.
-     *
-     * It has to be kept apart because `uiState.bookmarks` IS the already filtered list: without
-     * the original, deleting a letter in the search box could not bring back the ones it removed.
-     */
-    private var networkBookmarks: List<Bookmark> = emptyList()
-
-    /** The same criterion as the local search in [applyBookmarksFilter]: title or URL. */
-    private fun applyLocalSearch(items: List<Bookmark>): List<Bookmark> {
-        val query = _uiState.value.searchQuery
-        if (query.isBlank()) return items
-        return items.filter {
-            it.title.contains(query, ignoreCase = true) || it.url.contains(query, ignoreCase = true)
-        }
+        // A local filter over what there is: instant and without network.
+        applyBookmarksFilter()
     }
 
     fun toggleTag(tag: String) {
@@ -1766,61 +1456,24 @@ class BookmarksViewModel(
      * means you are not inside any folder.
      */
     fun selectTag(tag: String) {
-        _uiState.update {
+        openView {
             it.copy(
                 selectedTags = setOf(tag),
                 selectedFolder = null,
                 folderStack = emptyList(),
-                // Multi-selection belongs to the view being left behind. Without clearing it,
-                // the bar kept counting bookmarks that are no longer visible, and a bulk move or
-                // delete would act on them (seen on tablet, where sidebar and list coexist).
-                selectedBookmarks = emptySet(),
-                isBulkMode = false,
-                // Back to ALL, like [navigateToFolder]. Without this, tapping a tag while in
-                // "Trash" or "Archived" left the filter on and the tag was applied ON TOP of it:
-                // the deleted items of that tag showed up, and on iOS you couldn't even see what
-                // was happening because the chips are only drawn with the filter on ALL. An
-                // invisible filter is worse than an annoying one.
-                activeFilter = BookmarkFilter.ALL,
                 folderEntryFilter = null,
-                searchQuery = ""
+                activeFilter = BookmarkFilter.ALL
             )
         }
-        applyBookmarksFilter()
     }
 
-    fun selectFilter(filter: BookmarkFilter) {
-        _uiState.update {
-            it.copy(
-                activeFilter = filter,
-                selectedFolder = if (filter != BookmarkFilter.ALL) null else it.selectedFolder,
-                folderStack = if (filter != BookmarkFilter.ALL) emptyList() else it.folderStack,
-                folderEntryFilter = null,
-                selectedTags = emptySet(),
-                searchQuery = "",
-                // Multi-selection belongs to the view being left behind. Without clearing it,
-                // the bar kept counting bookmarks that are no longer visible, and a bulk move or
-                // delete would act on them (seen on tablet, where sidebar and list coexist).
-                selectedBookmarks = emptySet(),
-                isBulkMode = false,
-                // Clear lists to avoid showing the previous filter's items mid-transition.
-                bookmarks = emptyList(),
-                currentFolderChildren = emptyList()
-            )
-        }
-        // Room-SOT filters repopulate instantly from the cache; then loadBookmarks() refreshes
-        // in the background. Direct-network filters wait on loadBookmarks() (applyBookmarksFilter
-        // is a no-op for them).
-        applyBookmarksFilter()
-        loadBookmarks()
-        // For filters other than ALL the sidebar/quick-access entries don't show folders,
-        // except SHARED_WITH_YOU (folders shared with me) and TRASH (deleted folders) which
-        // show folders as part of the primary content.
-        when (filter) {
-            BookmarkFilter.SHARED_WITH_YOU -> loadSharedFolders()
-            BookmarkFilter.TRASH -> loadDeletedFolders()
-            else -> Unit
-        }
+    fun selectFilter(filter: BookmarkFilter) = openView {
+        it.copy(
+            activeFilter = filter,
+            selectedFolder = null,
+            folderStack = emptyList(),
+            folderEntryFilter = null
+        )
     }
 
     fun changeSortBy(sortBy: BookmarkSortBy) {
@@ -1889,100 +1542,36 @@ class BookmarksViewModel(
         _uiState.update { it.copy(selectedBookmarks = emptySet(), isBulkMode = false) }
     }
 
-    fun deleteSelectedBookmarks() {
-        val account = currentAccount ?: return
-        val selected = _uiState.value.selectedBookmarks.toList()
-        viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true) }
-            // See the note in `deleteSelectedFolders`.
-            var successCount = 0
-            var lastError: String? = null
-            selected.forEach { bookmarkId ->
-                manageBookmarksUseCase.deleteBookmark(account, bookmarkId).fold(
-                    onSuccess = { successCount++ },
-                    onFailure = { e ->
-                        lastError = e.message
-                        logger.w(e) { "Could not delete bookmark $bookmarkId" }
-                    }
-                )
-            }
-            clearSelection()
-            loadBookmarks()
-            val failed = selected.size - successCount
-            showSnackbar(
-                if (failed == 0) countOf(successCount, "bookmark") + " deleted"
-                else "$successCount deleted, $failed failed" + (lastError?.let { ": $it" } ?: "")
-            )
-        }
+    fun deleteSelectedBookmarks() = changeSelectedBookmarks("deleted") { account, bookmarkId ->
+        manageBookmarksUseCase.deleteBookmark(account, bookmarkId)
     }
 
-    /** Bulk version of [moveBookmarkToFolder]. Same rules: add first, remove afterwards. */
     fun moveSelectedToFolder(targetFolderId: Int) {
-        val account = currentAccount ?: return
-        val selected = _uiState.value.selectedBookmarks.toList()
-        // The full bookmark is needed, not just the id: its `folders` are the source it has to be
-        // taken out of. Those not in the state are skipped instead of being half moved.
         val byId = _uiState.value.bookmarks.associateBy { it.id }
-        viewModelScope.launch {
-            var moved = 0
-            var failed = 0
-            var leftBehind = 0
-            selected.forEach { bookmarkId ->
-                val bookmark = byId[bookmarkId]
-                if (bookmark == null) {
-                    failed++
-                    return@forEach
-                }
-                manageBookmarksUseCase.addBookmarkToFolder(account, bookmarkId, targetFolderId).fold(
-                    onSuccess = {
-                        moved++
-                        leftBehind += removeFromOtherFolders(account, bookmark, targetFolderId)
-                    },
-                    // This used to be `onFailure = { }` and the message always said
-                    // "N bookmarks moved" counting only the successes, so a total failure was
-                    // announced as "0 bookmarks moved" and passed as normal.
-                    onFailure = { e ->
-                        failed++
-                        logger.w(e) { "Could not move bookmark $bookmarkId" }
-                    }
-                )
-            }
-            clearSelection()
-            loadBookmarks()
-            showSnackbar(
-                when {
-                    failed > 0 -> "$moved moved, $failed failed"
-                    leftBehind > 0 -> "$moved moved, but $leftBehind folder link(s) couldn't be removed"
-                    else -> "$moved bookmark(s) moved"
-                }
-            )
+        changeSelectedBookmarks("moved") { account, bookmarkId ->
+            // Its folders are needed, not only its id: they are the ones it has to leave.
+            byId[bookmarkId]?.let { moveBookmark(account, it, targetFolderId) }
+                ?: Result.failure<Int>(NoSuchElementException("Bookmark $bookmarkId is not on the list"))
         }
     }
 
-    fun addTagsToSelected(tags: List<String>) {
+    fun addTagsToSelected(tags: List<String>) = changeSelectedBookmarks("tagged", onDone = ::loadTags) { account, id ->
+        manageTagsUseCase.addTagsToBookmark(account, id, tags)
+    }
+
+    private fun changeSelectedBookmarks(
+        done: String,
+        onDone: () -> Unit = {},
+        action: suspend (NextcloudAccount, Int) -> Result<*>
+    ) {
         val account = currentAccount ?: return
-        val selected = _uiState.value.selectedBookmarks.toList()
+        val selected = _uiState.value.selectedBookmarks
+        clearSelection()
         viewModelScope.launch {
-            // See the note in `deleteSelectedFolders`.
-            var successCount = 0
-            var lastError: String? = null
-            selected.forEach { bookmarkId ->
-                manageTagsUseCase.addTagsToBookmark(account, bookmarkId, tags).fold(
-                    onSuccess = { successCount++ },
-                    onFailure = { e ->
-                        lastError = e.message
-                        logger.w(e) { "Could not add the tags to bookmark $bookmarkId" }
-                    }
-                )
-            }
-            clearSelection()
+            val message = runBatch(selected, "bookmark", done) { action(account, it) }
             loadBookmarks()
-            loadTags()
-            val failed = selected.size - successCount
-            showSnackbar(
-                if (failed == 0) "Tags added to " + countOf(successCount, "bookmark")
-                else "Tagged $successCount, $failed failed" + (lastError?.let { ": $it" } ?: "")
-            )
+            onDone()
+            showSnackbar(message)
         }
     }
 
@@ -2010,6 +1599,9 @@ class BookmarksViewModel(
 
         /** The Bookmarks root folder ("No folder"). Temporary ids are other negative numbers. */
         private const val ROOT_FOLDER_ID = -1
+
+        /** A guard against a cycle in the tree, not a limit anybody reaches. */
+        private const val MAX_FOLDER_DEPTH = 100
 
         /**
          * How long [scheduleTrashRefresh] waits before reloading after a trash

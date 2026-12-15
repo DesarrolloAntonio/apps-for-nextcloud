@@ -72,8 +72,7 @@ fun BookmarksDialogs(
             initialFolderId = uiState.selectedFolder?.id,
             onDismiss = onDismissCreate,
             onCreate = { url, title, description, tags, folderId ->
-                // folderId null = root ("No folder"); -1 tells the VM to force root explicitly.
-                viewModel.createBookmark(url, title, description, tags, folderIdOverride = folderId ?: -1)
+                viewModel.createBookmark(url, title, description, tags, folderId = folderId ?: -1)
                 onDismissCreate()
             }
         )

@@ -121,6 +121,9 @@ class FakeBookmarksRepository : BookmarksRepository {
     /** Result returned by [getDeletedBookmarks]. Defaults to empty list. */
     var deletedBookmarksResult: Result<List<Bookmark>> = Result.success(emptyList())
 
+    /** If set, the trash does not answer until it completes. */
+    var trashGate: kotlinx.coroutines.CompletableDeferred<Unit>? = null
+
     /** Result returned by [getDeletedFolders]. Defaults to empty list. */
     var deletedFoldersResult: Result<List<Folder>> = Result.success(emptyList())
 
@@ -229,7 +232,11 @@ class FakeBookmarksRepository : BookmarksRepository {
         return getFolderHierarchyResult
     }
 
-    override suspend fun createFolder(account: NextcloudAccount, title: String, parentFolder: Int) = Result.success(testFolder())
+    val createFolderParents = mutableListOf<Int>()
+    override suspend fun createFolder(account: NextcloudAccount, title: String, parentFolder: Int): Result<Folder> {
+        createFolderParents.add(parentFolder)
+        return Result.success(testFolder())
+    }
     override suspend fun updateFolder(account: NextcloudAccount, folderId: Int, request: UpdateFolderRequest) = Result.success(testFolder())
     /** Folder ids whose deletion the server rejects, to test half-done batches. */
     val deleteFolderFailsFor = mutableSetOf<Int>()
@@ -323,11 +330,13 @@ class FakeBookmarksRepository : BookmarksRepository {
 
     override suspend fun getDeletedBookmarks(account: NextcloudAccount): Result<List<Bookmark>> {
         getDeletedBookmarksCalls++
+        trashGate?.await()
         return deletedBookmarksResult
     }
 
     override suspend fun getDeletedFolders(account: NextcloudAccount): Result<List<Folder>> {
         getDeletedFoldersCalls++
+        trashGate?.await()
         return deletedFoldersResult
     }
 

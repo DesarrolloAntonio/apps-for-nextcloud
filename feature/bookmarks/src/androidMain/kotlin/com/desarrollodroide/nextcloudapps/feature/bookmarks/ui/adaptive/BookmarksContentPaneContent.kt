@@ -96,7 +96,10 @@ fun BookmarksContentPaneContent(
     onBulkDelete: () -> Unit,
     onBulkMove: () -> Unit,
     onBulkTag: () -> Unit,
+    /** The arrow when there is no folder to go up to. Null where there is nothing to go back to. */
     onBackClick: (() -> Unit)?,
+    /** The same for the system back, which always has somewhere to go. */
+    onSystemBack: () -> Unit,
     onActionClick: (BookmarkAction) -> Unit,
     /** Invoked when a folder card is tapped while on the TRASH filter. */
     onRestoreFolder: (Folder) -> Unit = {},
@@ -127,14 +130,10 @@ fun BookmarksContentPaneContent(
         onClearSelection()
     }
 
-    // SYSTEM back used to go straight to the scaffold, which returns the sidebar pane but **does not
-    // touch the ViewModel**: the folder stayed selected internally. With the root on screen,
-    // "New folder" created inside the last opened folder, and so did a new bookmark. Now it does
-    // exactly what the arrow does: go up a folder and, if there is no parent, go back.
-    BackHandler(enabled = !isBulkMode && onBackClick != null) {
-        if (!onNavigateUp()) {
-            onBackClick?.invoke()
-        }
+    // The system back does the same as the arrow: up one folder and, if there is no parent, it leaves. The scaffold on
+    // its own would change the pane without the ViewModel knowing, and on a tablet it would leave it empty.
+    BackHandler(enabled = !isBulkMode) {
+        if (!onNavigateUp()) onSystemBack()
     }
 
     // When inside a folder, show only tags from bookmarks in that folder

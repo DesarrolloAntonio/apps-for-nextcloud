@@ -152,6 +152,12 @@ fun BookmarksAdaptiveScreen(
     var showBulkFolderMoveDialog by rememberSaveable { mutableStateOf(false) }
     var showBulkFolderDeleteConfirm by rememberSaveable { mutableStateOf(false) }
 
+    val backToSidebar: () -> Unit = {
+        // So that the filter and the folder are cleared at the same time.
+        viewModel.navigateToRoot()
+        scope.launch { navigator.navigateBack() }
+    }
+
     NavigableListDetailPaneScaffold(
         navigator = navigator,
         defaultBackBehavior = BackNavigationBehavior.PopLatest,
@@ -295,14 +301,9 @@ fun BookmarksAdaptiveScreen(
                             onBulkDelete = { showBulkDeleteConfirm = true },
                             onBulkMove = { showBulkMoveDialog = true },
                             onBulkTag = { showBulkTagDialog = true },
-                            onBackClick = if (isExpanded) null else {
-                                {
-                                    // Reset ViewModel state so filter/folder is cleared
-                                    // in sync with the navigator going back to the sidebar
-                                    viewModel.navigateToRoot()
-                                    scope.launch { navigator.navigateBack() }
-                                }
-                            },
+                            onBackClick = backToSidebar.takeIf { !isExpanded },
+                            // With the two panes on screen there is no sidebar to go back to.
+                            onSystemBack = if (isExpanded) onBackClick else backToSidebar,
                             onActionClick = { action ->
                                 handleAction(
                                     action = action,

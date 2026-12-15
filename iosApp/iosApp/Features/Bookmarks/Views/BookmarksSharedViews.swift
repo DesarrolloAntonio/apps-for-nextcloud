@@ -190,7 +190,6 @@ struct BookmarksSidebarContent: View {
                 && viewModel.activeFilter == .all && viewModel.selectedFolder == nil
         ) {
             viewModel.navigateToRoot()
-            viewModel.selectFilter(.all)
             onNavigate()
         }
     }
@@ -566,7 +565,7 @@ struct BookmarksBookmarkListContent: View {
 
     /// Adds into the current folder when one is open, otherwise opens the general sheet.
     private func addBookmark() {
-        if let folder = viewModel.selectedFolder {
+        if let folder = viewModel.selectedFolder, viewModel.canManageFolder(folder) {
             onAddInFolder(folder)
         } else if viewModel.activeFilter == .noFolder {
             onAddInRoot()

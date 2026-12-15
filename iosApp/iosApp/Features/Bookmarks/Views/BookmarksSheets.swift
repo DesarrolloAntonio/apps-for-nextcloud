@@ -11,7 +11,7 @@ struct CreateBookmarkSheet: View {
     @State private var tagsText = ""
     @State private var selectedFolderId: Int32?
 
-    let folders: [Folder]
+    let folders: [FolderDestination]
     /// When non-nil the sheet is opened from a folder's "+" — the folder picker is hidden
     /// and the bookmark is always created in this folder.
     let lockedFolder: Folder?
@@ -22,7 +22,7 @@ struct CreateBookmarkSheet: View {
     let onCreate: (String, String, String, [String], Int32?) -> Void
 
     init(
-        folders: [Folder],
+        folders: [FolderDestination],
         initialFolderId: Int32?,
         lockedFolder: Folder? = nil,
         lockToRoot: Bool = false,
@@ -32,7 +32,7 @@ struct CreateBookmarkSheet: View {
         self.lockedFolder = lockedFolder
         self.lockToRoot = lockToRoot
         self.onCreate = onCreate
-        _selectedFolderId = State(initialValue: lockedFolder?.id ?? initialFolderId)
+        _selectedFolderId = State(initialValue: lockedFolder?.id ?? folders.first { $0.id == initialFolderId }?.id)
     }
 
     var body: some View {
@@ -86,8 +86,9 @@ struct CreateBookmarkSheet: View {
                     Section("Folder") {
                         Picker("Save to", selection: $selectedFolderId) {
                             Text("No folder (root)").tag(Int32?.none)
-                            ForEach(folders, id: \.id) { folder in
-                                Text(folder.title).tag(Int32?.some(folder.id))
+                            ForEach(folders) { folder in
+                                Text(String(repeating: "    ", count: folder.level) + folder.title)
+                                    .tag(Int32?.some(folder.id))
                             }
                         }
                     }
@@ -263,84 +264,6 @@ struct FolderDetailsSheet: View {
     }
 }
 
-// MARK: - Move folder
-
-/// Destination picker to move a folder (Android-parity "Move" action).
-/// Excludes the folder itself and its whole subtree (a folder can't move into itself).
-struct MoveFolderSheet: View {
-    @Environment(\.dismiss) private var dismiss
-    let folder: Folder
-    let allFolders: [Folder]
-    /// Logged-in username — foreign folders (owner != me) are not valid destinations.
-    var currentUserId: String? = nil
-    /// Called with the destination folder id (`-1` = root).
-    let onMove: (Int32) -> Void
-
-    private func isForeign(_ f: Folder) -> Bool {
-        guard let owner = f.userId, let me = currentUserId, !me.isEmpty else { return false }
-        return owner != me
-    }
-
-    private struct Destination: Identifiable {
-        let id: Int32
-        let title: String
-        let level: Int
-    }
-
-    private var destinations: [Destination] {
-        var forbidden: Set<Int32> = [folder.id]
-        func markSubtree(_ f: Folder) {
-            for child in f.children ?? [] {
-                forbidden.insert(child.id)
-                markSubtree(child)
-            }
-        }
-        markSubtree(folder)
-
-        var out: [Destination] = []
-        func visit(_ list: [Folder], _ level: Int) {
-            for f in list where !forbidden.contains(f.id) && !isForeign(f) {
-                out.append(Destination(id: f.id, title: f.title, level: level))
-                visit(f.children ?? [], level + 1)
-            }
-        }
-        visit(allFolders, 0)
-        return out
-    }
-
-    var body: some View {
-        NavigationStack {
-            List {
-                Button {
-                    onMove(-1)
-                    dismiss()
-                } label: {
-                    SwiftUI.Label("No folder (root)", systemImage: "folder.badge.minus")
-                }
-                ForEach(destinations) { dest in
-                    Button {
-                        onMove(dest.id)
-                        dismiss()
-                    } label: {
-                        HStack {
-                            Image(systemName: "folder")
-                            Text(dest.title)
-                        }
-                        .padding(.leading, CGFloat(dest.level) * 16)
-                    }
-                }
-            }
-            .navigationTitle("Move \"\(folder.title)\"")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
-                }
-            }
-        }
-    }
-}
-
 // MARK: - Share folder
 
 /// Folder sharing sheet (Android's ShareFolderDialog parity): public link toggle + copy,
@@ -441,55 +364,35 @@ struct ShareFolderSheet: View {
     }
 }
 
-// MARK: - Bulk move folders
+// MARK: - Folder picker
 
-/// Destination picker for moving the bulk-selected folders (excludes the selected
-/// folders and their subtrees). Same shape as MoveFolderSheet.
-struct BulkMoveFolderSheet: View {
+/// A folder where something can be put, with its depth in the tree.
+struct FolderDestination: Identifiable, Hashable {
+    let id: Int32
+    let title: String
+    let level: Int
+}
+
+/// Chooses where to move a folder, the selected ones or a bookmark.
+struct FolderPickerSheet: View {
     @Environment(\.dismiss) private var dismiss
-    let allFolders: [Folder]
-    let excludedIds: Set<Int32>
-    var currentUserId: String? = nil
-    /// Sheet title. Parameterised because the same sheet serves to move selected folders
-    /// and to move ONE bookmark ("Move to folder", parity with Android).
-    var title: String = "Move selected folders"
-    let onMove: (Int32) -> Void
-
-    private func isForeign(_ f: Folder) -> Bool {
-        guard let owner = f.userId, let me = currentUserId, !me.isEmpty else { return false }
-        return owner != me
-    }
-
-    private struct Destination: Identifiable {
-        let id: Int32
-        let title: String
-        let level: Int
-    }
-
-    private var destinations: [Destination] {
-        var out: [Destination] = []
-        func visit(_ list: [Folder], _ level: Int) {
-            for f in list where !excludedIds.contains(f.id) && !isForeign(f) {
-                out.append(Destination(id: f.id, title: f.title, level: level))
-                visit(f.children ?? [], level + 1)
-            }
-        }
-        visit(allFolders, 0)
-        return out
-    }
+    let title: String
+    let destinations: [FolderDestination]
+    /// Called with the destination folder id (`-1` = root).
+    let onPick: (Int32) -> Void
 
     var body: some View {
         NavigationStack {
             List {
                 Button {
-                    onMove(-1)
+                    onPick(-1)
                     dismiss()
                 } label: {
                     SwiftUI.Label("No folder (root)", systemImage: "folder.badge.minus")
                 }
                 ForEach(destinations) { dest in
                     Button {
-                        onMove(dest.id)
+                        onPick(dest.id)
                         dismiss()
                     } label: {
                         HStack {

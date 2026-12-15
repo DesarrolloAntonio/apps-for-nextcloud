@@ -1,5 +1,6 @@
 package com.desarrollodroide.nextcloudapps.feature.bookmarks.viewmodel
 
+import kotlinx.coroutines.CompletableDeferred
 import com.desarrollodroide.nextcloudapps.domain.usecase.bookmarks.GetBookmarksUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.bookmarks.ManageBookmarksUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.bookmarks.ManageFoldersUseCase
@@ -240,7 +241,7 @@ class BookmarksViewModelTest {
         // be read as "root": the bookmark ended up outside the folder.
         val viewModel = createViewModel()
 
-        viewModel.createBookmark("https://new.com", "New", folderIdOverride = -1_388_430_905)
+        viewModel.createBookmark("https://new.com", "New", folderId = -1_388_430_905)
 
         assertEquals(listOf(listOf(-1_388_430_905)), bookmarksRepo.createBookmarkFolders)
     }
@@ -249,7 +250,7 @@ class BookmarksViewModelTest {
     fun `creating a bookmark with -1 still goes to the root`() = runTest {
         val viewModel = createViewModel()
 
-        viewModel.createBookmark("https://new.com", "New", folderIdOverride = -1)
+        viewModel.createBookmark("https://new.com", "New", folderId = -1)
 
         assertEquals(listOf(emptyList()), bookmarksRepo.createBookmarkFolders)
     }
@@ -282,13 +283,14 @@ class BookmarksViewModelTest {
     }
 
     @Test
-    fun `deleteBookmark with failure sets error`() = runTest {
+    fun `a rejected delete is told without covering the list`() = runTest {
         bookmarksRepo.deleteBookmarkResult = Result.failure(RuntimeException("Delete failed"))
         val viewModel = createViewModel()
 
         viewModel.deleteBookmark(1)
 
-        assertTrue(viewModel.uiState.value.error?.contains("Delete failed") == true)
+        assertTrue(viewModel.uiState.value.snackbarMessage?.contains("Delete failed") == true)
+        assertNull(viewModel.uiState.value.error)
     }
 
     // MARK: - updateSearchQuery
@@ -747,7 +749,7 @@ class BookmarksViewModelTest {
         bookmarksRepo.emptyTrashResult = Result.failure(RuntimeException("offline"))
         bookmarksRepo.getBookmarksResult = Result.failure(RuntimeException("offline"))
         bookmarksRepo.folderHash = "other"            // so the reload really goes to the network
-        val network = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val network = CompletableDeferred<Unit>()
         bookmarksRepo.getBookmarksGate = network
 
         viewModel.emptyTrash()
@@ -926,6 +928,207 @@ class BookmarksViewModelTest {
         assertEquals(before + 1, bookmarksRepo.prunedServerIds.size)
     }
 
+    @Test
+    fun `what is created while the pages are downloading is not pruned`() = runTest {
+        bookmarksRepo.observeBookmarksResult = listOf(testBookmark(id = 1), testBookmark(id = 2))
+        bookmarksRepo.getBookmarksResult = Result.success(listOf(testBookmark(id = 1)))
+        val network = CompletableDeferred<Unit>()
+        bookmarksRepo.getBookmarksGate = network
+        createViewModel()
+
+        bookmarksRepo.observeBookmarksResult += testBookmark(id = 900)
+        network.complete(Unit)
+        advanceUntilIdle()
+
+        // 2 is gone from the server; 900 is not in the list because it did not exist yet.
+        assertEquals(listOf(1, 900), bookmarksRepo.prunedServerIds.single())
+    }
+
+    // ── Each view only writes in itself ──
+
+    @Test
+    fun `the trash that answers late does not end up in another view`() = runTest {
+        bookmarksRepo.observeBookmarksResult = listOf(testBookmark(id = 1))
+        bookmarksRepo.deletedBookmarksResult = Result.success(listOf(testBookmark(id = 66)))
+        bookmarksRepo.deletedFoldersResult = Result.success(listOf(testFolder(id = 77)))
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+        val network = CompletableDeferred<Unit>()
+        bookmarksRepo.trashGate = network
+
+        viewModel.selectFilter(BookmarkFilter.TRASH)
+        viewModel.navigateToFolder(testFolder(id = 3))
+        viewModel.navigateToRoot()
+        network.complete(Unit)
+        advanceUntilIdle()
+
+        assertEquals(listOf(1), viewModel.uiState.value.bookmarks.map { it.id })
+        assertTrue(viewModel.uiState.value.currentFolderChildren.isEmpty())
+        assertNull(viewModel.uiState.value.error)
+        assertFalse(viewModel.uiState.value.isLoading)
+    }
+
+    @Test
+    fun `leaving the trash right after restoring does not bring its folders along`() = runTest {
+        bookmarksRepo.deletedFoldersResult = Result.success(listOf(testFolder(id = 77)))
+        val viewModel = createViewModel()
+        viewModel.selectFilter(BookmarkFilter.TRASH)
+        advanceUntilIdle()
+
+        viewModel.restoreTrashedFolder(testFolder(id = 77))
+        viewModel.navigateToRoot()
+        advanceUntilIdle()
+
+        assertTrue(viewModel.uiState.value.currentFolderChildren.isEmpty())
+    }
+
+    @Test
+    fun `the whole account keeps syncing while a server view is open`() = runTest {
+        val network = CompletableDeferred<Unit>()
+        bookmarksRepo.getBookmarksGate = network
+        bookmarksRepo.getBookmarksResult = Result.success(listOf(testBookmark(id = 1)))
+        val viewModel = createViewModel()
+
+        viewModel.selectFilter(BookmarkFilter.TRASH)
+        network.complete(Unit)
+        advanceUntilIdle()
+
+        assertEquals(1, bookmarksRepo.setPersistedRootHashCalls.size)
+        assertTrue(viewModel.uiState.value.bookmarks.isEmpty())
+    }
+
+    @Test
+    fun `a view that fails after leaving it says nothing`() = runTest {
+        bookmarksRepo.deletedBookmarksResult = Result.failure(RuntimeException("offline"))
+        val network = CompletableDeferred<Unit>()
+        bookmarksRepo.trashGate = network
+        val viewModel = createViewModel()
+
+        viewModel.selectFilter(BookmarkFilter.TRASH)
+        viewModel.navigateToRoot()
+        network.complete(Unit)
+        advanceUntilIdle()
+
+        assertNull(viewModel.uiState.value.error)
+    }
+
+    @Test
+    fun `the end of the account sync does not turn off the loader of a server view`() = runTest {
+        val account = CompletableDeferred<Unit>()
+        bookmarksRepo.getBookmarksGate = account
+        bookmarksRepo.trashGate = CompletableDeferred()
+        val viewModel = createViewModel()
+        viewModel.selectFilter(BookmarkFilter.TRASH)
+
+        account.complete(Unit)
+        advanceUntilIdle()
+
+        assertTrue(viewModel.uiState.value.isLoading)
+    }
+
+    @Test
+    fun `going to the root leaves the search and the tags behind`() = runTest {
+        bookmarksRepo.observeBookmarksResult = listOf(testBookmark(id = 1, title = "One"), testBookmark(id = 2, title = "Two"))
+        val viewModel = createViewModel()
+        viewModel.toggleTag("kotlin")
+        viewModel.updateSearchQuery("one")
+
+        viewModel.navigateToRoot()
+
+        assertEquals("", viewModel.uiState.value.searchQuery)
+        assertTrue(viewModel.uiState.value.selectedTags.isEmpty())
+        assertEquals(2, viewModel.uiState.value.bookmarks.size)
+    }
+
+    @Test
+    fun `a folder shows its subfolders without network`() = runTest {
+        val child = testFolder(id = 4, parentFolder = 3)
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+        givenFolders(testFolder(id = 3, children = listOf(child)))
+        bookmarksRepo.getFolderHierarchyResult = Result.failure(RuntimeException("offline"))
+
+        viewModel.navigateToFolder(testFolder(id = 3))
+        advanceUntilIdle()
+
+        assertEquals(listOf(4), viewModel.uiState.value.currentFolderChildren.map { it.id })
+    }
+
+    @Test
+    fun `sorting also works in the views of the server that offer it`() = runTest {
+        bookmarksRepo.getBookmarksResult = Result.success(listOf(testBookmark(id = 1, title = "B"), testBookmark(id = 2, title = "A")))
+        val viewModel = createViewModel()
+        viewModel.selectFilter(BookmarkFilter.UNTAGGED)
+        advanceUntilIdle()
+
+        viewModel.changeSortBy(BookmarkSortBy.TITLE)
+
+        assertEquals(listOf(2, 1), viewModel.uiState.value.bookmarks.map { it.id })
+    }
+
+    // ── Deleting where you are ──
+
+    @Test
+    fun `deleting the open folder or one above it goes to the root`() = runTest {
+        val grandchild = testFolder(id = 5, parentFolder = 4)
+        val child = testFolder(id = 4, parentFolder = 3, children = listOf(grandchild))
+        val tree = testFolder(id = 3, children = listOf(child))
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+        givenFolders(tree)
+        bookmarksRepo.getFolderHierarchyResult = Result.success(listOf(tree))
+
+        for (deleted in listOf(grandchild, tree)) {
+            viewModel.jumpToFolder(grandchild)
+            viewModel.deleteFolder(deleted)
+            assertNull(viewModel.uiState.value.selectedFolder, "it stayed inside after deleting ${deleted.id}")
+        }
+        viewModel.jumpToFolder(grandchild)
+        viewModel.toggleFolderSelection(4)
+        viewModel.deleteSelectedFolders()
+        assertNull(viewModel.uiState.value.selectedFolder)
+    }
+
+    @Test
+    fun `deleting another folder leaves you where you are`() = runTest {
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+        givenFolders(testFolder(id = 3), testFolder(id = 8))
+        viewModel.jumpToFolder(testFolder(id = 3))
+
+        viewModel.deleteFolder(testFolder(id = 8))
+
+        assertEquals(3, viewModel.uiState.value.selectedFolder?.id)
+    }
+
+    @Test
+    fun `a new folder goes to the root when the open one is read-only`() = runTest {
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+        viewModel.jumpToFolder(testFolder(id = 7, userId = "another"))
+        viewModel.createFolder("New")
+        viewModel.jumpToFolder(testFolder(id = 3))
+        viewModel.createFolder("New")
+
+        assertEquals(listOf(-1, 3), bookmarksRepo.createFolderParents)
+    }
+
+    @Test
+    fun `moving several bookmarks does not leave copies in the trash either`() = runTest {
+        bookmarksRepo.observeBookmarksResult = listOf(testBookmark(id = 1, folders = listOf(2)), testBookmark(id = 5, folders = listOf(2)))
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+        viewModel.toggleBookmarkSelection(1)
+        viewModel.toggleBookmarkSelection(5)
+
+        viewModel.moveSelectedToFolder(9)
+        advanceUntilIdle()
+
+        assertEquals(listOf(1, 5), bookmarksRepo.updateBookmarkCalls.map { it.second })
+        assertTrue(bookmarksRepo.removeBookmarkFromFolderCalls.isEmpty())
+        assertEquals("2 bookmarks moved", viewModel.uiState.value.snackbarMessage)
+    }
+
     // ── Foreign folders must not enter a batch ──
 
     /** Seeds the folder tree the ViewModel sees and waits for it to arrive. */
@@ -1055,6 +1258,8 @@ class BookmarksViewModelTest {
         )
         advanceUntilIdle()
 
+        // Everybody who offers a destination reads it from here, so the ones inside have to be in it.
+        assertEquals(setOf(7, 9), viewModel.uiState.value.writableSharedFolders)
         viewModel.toggleFolderSelection(9)
         advanceUntilIdle()
 

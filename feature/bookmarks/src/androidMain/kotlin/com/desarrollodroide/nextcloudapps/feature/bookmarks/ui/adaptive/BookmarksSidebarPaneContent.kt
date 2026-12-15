@@ -27,7 +27,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenu
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenuDivider
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenuItem
@@ -657,15 +656,13 @@ private fun SidebarFolderTreeItem(
     isFolderSelectionMode: Boolean = false,
     currentUserId: String? = null,
     writableSharedFolders: Set<Int> = emptySet(),
-    /** The parent was already manageable: a shared folder's permission passes down to its children. */
-    inheritedWrite: Boolean = false,
     shape: androidx.compose.ui.graphics.Shape = MaterialTheme.shapes.medium
 ) {
     // Being the owner is not the only way to be able to change a folder: the server shares each
     // folder with its own `canWrite`, and the web lets you manage a shared folder WITH write access.
     // Comparing only the owner's name would leave those folders dead (*Details* only).
     val isOwnFolder = folder.userId == null || folder.userId == currentUserId
-    val canManage = isOwnFolder || inheritedWrite || folder.id in writableSharedFolders
+    val canManage = isOwnFolder || folder.id in writableSharedFolders
     // Saveable: plain `remember` is lost when the side pane is unmounted (e.g. when entering a
     // folder on a phone) and the folder would come back collapsed. It is keyed by position, and the
     // position already is the folder id: the `key` of `itemsIndexed` above and `key(child.id)` in
@@ -919,8 +916,7 @@ private fun SidebarFolderTreeItem(
                         selectedFolders = selectedFolders,
                         isFolderSelectionMode = isFolderSelectionMode,
                         currentUserId = currentUserId,
-                        writableSharedFolders = writableSharedFolders,
-                        inheritedWrite = canManage
+                        writableSharedFolders = writableSharedFolders
                     )
                 }
             }

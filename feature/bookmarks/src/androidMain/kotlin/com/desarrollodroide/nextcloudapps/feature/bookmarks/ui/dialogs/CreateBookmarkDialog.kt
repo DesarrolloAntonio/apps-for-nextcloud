@@ -10,7 +10,6 @@ import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.FolderOff
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
@@ -46,6 +45,8 @@ fun CreateBookmarkDialog(
     val foldersInList = remember(folders, currentUserId, writableSharedFolders) {
         flattenFolders(folders, currentUserId, writableSharedFolders)
     }
+    // Null also when it was opened from a read-only folder: the field says "No folder" and there it goes.
+    val destination = foldersInList.firstOrNull { it.folder.id == selectedFolderId }?.folder
     
     AlertDialog(
         // A `Dialog` opens its own composition root, so MainActivity's `testTagsAsResourceId`
@@ -143,14 +144,13 @@ fun CreateBookmarkDialog(
                     onExpandedChange = { folderMenuExpanded = it }
                 ) {
                     OutlinedTextField(
-                        value = foldersInList.firstOrNull { it.folder.id == selectedFolderId }
-                            ?.folder?.title ?: "No folder (root)",
+                        value = destination?.title ?: "No folder (root)",
                         onValueChange = {},
                         readOnly = true,
                         label = { Text("Save to") },
                         leadingIcon = {
                             Icon(
-                                imageVector = if (selectedFolderId == null) Icons.Default.FolderOff
+                                imageVector = if (destination == null) Icons.Default.FolderOff
                                 else Icons.Default.Folder,
                                 contentDescription = null
                             )
@@ -211,7 +211,7 @@ fun CreateBookmarkDialog(
                             title.ifEmpty { normalized },
                             description,
                             tags,
-                            selectedFolderId
+                            destination?.id
                         )
                     }
                 }

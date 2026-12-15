@@ -59,9 +59,7 @@ struct BookmarksSplitView: View {
         }
         .sheet(isPresented: $showCreateSheet) {
             CreateBookmarkSheet(
-                // Own folders and shared ones WITH write access are valid destinations; the other foreign
-                // folders are read-only.
-                folders: viewModel.folders.filter { viewModel.canManageFolder($0) },
+                folders: viewModel.folderDestinations(),
                 initialFolderId: viewModel.selectedFolder?.id,
                 lockedFolder: lockedCreateFolder,
                 lockToRoot: lockCreateToRoot
@@ -71,7 +69,7 @@ struct BookmarksSplitView: View {
                     title: title,
                     description: description,
                     tags: tags,
-                    folderIdOverride: folderId ?? -1
+                    folderId: folderId ?? -1
                 )
             }
         }
@@ -100,8 +98,10 @@ struct BookmarksSplitView: View {
             FolderDetailsSheet(folder: folder, count: viewModel.folderCounts[folder.id])
         }
         .sheet(item: $folderToMove) { folder in
-            MoveFolderSheet(folder: folder, allFolders: viewModel.folders,
-                            currentUserId: viewModel.currentUserId) { targetId in
+            FolderPickerSheet(
+                title: "Move \"\(folder.title)\"",
+                destinations: viewModel.folderDestinations(excluding: [folder.id])
+            ) { targetId in
                 viewModel.moveFolder(folder, targetFolderId: targetId)
             }
         }
@@ -111,10 +111,9 @@ struct BookmarksSplitView: View {
             }
         }
         .sheet(isPresented: $showBulkMoveSheet) {
-            BulkMoveFolderSheet(
-                allFolders: viewModel.folders,
-                excludedIds: viewModel.selectedFolderIds,
-                currentUserId: viewModel.currentUserId
+            FolderPickerSheet(
+                title: "Move selected folders",
+                destinations: viewModel.folderDestinations(excluding: viewModel.selectedFolderIds)
             ) { targetId in
                 viewModel.moveSelectedFolders(targetFolderId: targetId)
             }

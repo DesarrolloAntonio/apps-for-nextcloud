@@ -58,14 +58,7 @@ struct BookmarksListPane: View {
             await viewModel.refresh()
         }
         .sheet(item: $movingBookmark) { bookmark in
-            // The move-folder sheet is reused: it already flattens the tree, offers the root and discards folders
-            // that are not the user's. Only the title changes.
-            BulkMoveFolderSheet(
-                allFolders: viewModel.folders,
-                excludedIds: [],
-                currentUserId: viewModel.currentUserId,
-                title: "Move to folder"
-            ) { targetFolderId in
+            FolderPickerSheet(title: "Move to folder", destinations: viewModel.folderDestinations()) { targetFolderId in
                 viewModel.moveBookmarkToFolder(bookmark, targetFolderId: targetFolderId)
             }
         }
