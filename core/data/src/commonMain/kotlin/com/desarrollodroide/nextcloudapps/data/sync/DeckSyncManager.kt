@@ -51,7 +51,7 @@ class DeckSyncManager(
             synced += syncPendingCards()
             synced += syncPendingClones()
             synced += syncPendingLabels()
-            synced += syncPendingComments(account)
+            synced += syncPendingComments()
             synced += syncPendingAssignedUsers()
             synced += syncPendingCardLabels()
 
@@ -514,7 +514,7 @@ class DeckSyncManager(
         return synced
     }
 
-    private suspend fun syncPendingComments(account: NextcloudAccount): Int {
+    private suspend fun syncPendingComments(): Int {
         var synced = 0
 
         commentRepository.getPendingCreateComments().forEach { comment ->

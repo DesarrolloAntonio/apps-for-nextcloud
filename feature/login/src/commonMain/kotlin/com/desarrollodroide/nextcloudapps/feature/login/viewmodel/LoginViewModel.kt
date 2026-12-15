@@ -23,7 +23,6 @@ import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.OneTimeCodeAlreadyUsedException
 import com.desarrollodroide.nextcloudapps.model.PollResponse
 import com.desarrollodroide.nextcloudapps.model.SavedCredentials
-import com.desarrollodroide.nextcloudapps.model.User
 import com.desarrollodroide.nextcloudapps.model.ServerValidationResult
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
@@ -164,14 +163,7 @@ class LoginViewModel(
                     val isValid = sessionUseCase.validateSession()
                     
                     if (isValid) {
-                        val user = User(
-                            id = currentSession.id,
-                            username = currentSession.username,
-                            displayName = currentSession.displayName ?: currentSession.username,
-                            email = currentSession.email,
-                            avatarUrl = currentSession.avatarUrl
-                        )
-                        _uiState.update { LoginUiState.Success(user) }
+                        _uiState.update { LoginUiState.Success }
                         return@launch
                     } else {
                         logger.d { "Session invalid, clearing..." }
@@ -768,15 +760,7 @@ class LoginViewModel(
     private fun handleLoginSuccess(account: NextcloudAccount) {
         logger.d { "Login successful for user: ${account.username}" }
 
-        val user = User(
-            id = account.id,
-            username = account.username,
-            displayName = account.displayName ?: account.username,
-            email = account.email,
-            avatarUrl = account.avatarUrl
-        )
-
-        _uiState.update { LoginUiState.Success(user) }
+        _uiState.update { LoginUiState.Success }
 
         // This outlives the login screen on iOS, and the password is not needed any more.
         _manualLoginState.update {

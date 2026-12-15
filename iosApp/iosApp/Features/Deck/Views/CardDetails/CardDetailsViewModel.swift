@@ -12,6 +12,9 @@ class CardDetailsViewModelWrapper: ObservableObject {
     @Published private(set) var attachments: [Attachment] = []
     @Published private(set) var comments: [Comment] = []
     @Published private(set) var activities: [ComposeApp.Activity] = []
+    /// Whether the lists above are the real ones, and not empty because nobody has asked for them yet.
+    private(set) var attachmentsLoaded = false
+    private(set) var commentsLoaded = false
     @Published private(set) var isLoadingAttachments = false
     @Published private(set) var isLoadingComments = false
     @Published private(set) var isLoadingActivity = false
@@ -145,6 +148,7 @@ class CardDetailsViewModelWrapper: ObservableObject {
                 // Use the helper that returns List directly (unwraps Result in Kotlin)
                 let result = try await koinHelper.getCardAttachments(cardId: card.id, stackId: card.stackId)
                 self.attachments = Array(result)
+                self.attachmentsLoaded = true
                 self.attachmentsLoadFailed = false
             } catch {
                 self.attachmentsLoadFailed = true
@@ -187,6 +191,7 @@ class CardDetailsViewModelWrapper: ObservableObject {
             do {
                 let result = try await koinHelper.getCardComments(cardId: card.id)
                 self.comments = Array(result)
+                self.commentsLoaded = true
                 self.commentsLoadFailed = false
             } catch {
                 self.commentsLoadFailed = true

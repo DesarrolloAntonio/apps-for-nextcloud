@@ -38,8 +38,7 @@ class BoardListViewModelWrapper: ObservableObject {
     }
 
     func hasPendingSync(boardId: Int32) -> Bool {
-        // TODO: Track per-board sync status if needed
-        false
+        pendingSyncItems.contains { $0.entityId == boardId && $0.type.name.hasPrefix("BOARD_") }
     }
 
     init() {

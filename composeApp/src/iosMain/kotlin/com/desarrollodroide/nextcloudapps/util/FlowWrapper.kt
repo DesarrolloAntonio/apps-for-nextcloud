@@ -9,7 +9,7 @@ import kotlinx.coroutines.launch
 
 /**
  * Wrapper to observe Kotlin Flows from Swift.
- * Since SKIE doesn't support Kotlin 2.2.10 yet, we use this manual approach.
+ * On its own, a `Flow` reaches Swift as a protocol without type.
  *
  * Usage in Swift:
  * ```swift

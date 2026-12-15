@@ -7,7 +7,6 @@ import com.desarrollodroide.nextcloudapps.feature.login.model.LoginUiState
 import com.desarrollodroide.nextcloudapps.model.AuthResult
 import com.desarrollodroide.nextcloudapps.model.PollEndpoint
 import com.desarrollodroide.nextcloudapps.model.PollResponse
-import com.desarrollodroide.nextcloudapps.model.SavedCredentials
 import com.desarrollodroide.nextcloudapps.model.ServerValidationResult
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -69,10 +68,7 @@ class LoginViewModelTest {
 
         val viewModel = createViewModel()
 
-        val state = viewModel.uiState.value
-        assertIs<LoginUiState.Success>(state)
-        assertEquals("saveduser", state.userDetails.username)
-        assertEquals("Saved User", state.userDetails.displayName)
+        assertIs<LoginUiState.Success>(viewModel.uiState.value)
     }
 
     @Test
@@ -324,9 +320,8 @@ class LoginViewModelTest {
 
         viewModel.startLoginFlow()
 
-        val state = viewModel.uiState.value
-        assertIs<LoginUiState.Success>(state)
-        assertEquals("flowuser", state.userDetails.username)
+        assertIs<LoginUiState.Success>(viewModel.uiState.value)
+        assertEquals("flowuser", authRepo.saveSessionCalls.single().username)
     }
 
     @Test

@@ -185,13 +185,13 @@ struct CardDetailsView: View {
     private func badgeCount(for tab: CardDetailTab) -> Int {
         switch tab {
         case .attachments:
-            return viewModel.attachments.isEmpty
-                ? (viewModel.card.attachmentCount?.intValue ?? 0)
-                : viewModel.attachments.count
+            return viewModel.attachmentsLoaded
+                ? viewModel.attachments.count
+                : (viewModel.card.attachmentCount?.intValue ?? 0)
         case .comments:
-            return viewModel.comments.isEmpty
-                ? Int(viewModel.card.commentsCount)
-                : viewModel.comments.count
+            return viewModel.commentsLoaded
+                ? viewModel.comments.count
+                : Int(viewModel.card.commentsCount)
         default:
             return 0
         }

@@ -222,10 +222,6 @@ struct BookmarkListRow: View {
     /// Required when `trashMode == true`. Restores the bookmark from trash.
     var onRestore: (() -> Void)? = nil
 
-    /// The accent colour the user picks in Settings.
-    @EnvironmentObject private var themeManager: ThemeManager
-    private var tint: Color { themeManager.accentColor }
-
     /// Separates it from the row above. The hairline goes on TOP so that the first row of the group
     /// does not leave a line stuck to the card's rounded edge.
     var showsTopSeparator: Bool = true
