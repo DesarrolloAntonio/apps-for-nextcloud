@@ -34,13 +34,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 /**
- * A single style for the "three dots" (overflow) menus across the app.
- *
- * The design comes from Deck (`CardOptionsMenu` / `BoardDropdownMenu` /
- * `BoardDisplayOptionsMenu`), which was the only one with its own identity while
- * Notes, Bookmarks and News used the stock `DropdownMenu`. It lives here so it
- * does not diverge again: a 16.dp-radius container, 280.dp minimum width and
- * each action with its icon inside a chip tinted at 10 %.
+ * A single style for the "three dots" (overflow) menus across the app: a 16.dp-radius container, 280.dp minimum width
+ * and each action with its icon inside a chip tinted at 10 %.
  */
 object AppMenuAccent {
     val Blue = Color(0xFF2196F3)
@@ -81,12 +76,9 @@ fun AppDropdownMenu(
             offset = offset,
             modifier = modifier
                 .widthIn(min = minWidth)
-                // A `DropdownMenu` is drawn in its OWN `Popup`, and a Popup has its own composition
-                // root: the `testTagsAsResourceId` property that `MainActivity` sets on the app's
-                // Box **does not reach here**. Result: the entries' `testTag`s exist and are on
-                // screen, yet UiAutomator finds none of them — every `By.res` fails at once, as if
-                // the global property were missing. It is repeated here, which covers every menu in
-                // the app.
+                // A `DropdownMenu` is drawn in its OWN `Popup`, which has its own composition root: the
+                // `testTagsAsResourceId` that `MainActivity` sets on the app's Box **does not reach here**, and
+                // UiAutomator would find none of the entries.
                 .exposeTestTags()
                 .background(
                     color = MaterialTheme.colorScheme.surface,

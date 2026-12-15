@@ -22,10 +22,9 @@ class NextcloudNetworkSession {
     private val _rejected = MutableStateFlow(false)
 
     /**
-     * `true` when the server answered **401 to a request signed with this session**: the app
-     * password was revoked or expired and no "Retry" will fix it. Without this flag every module
-     * showed "401 Unauthorized" with a button that failed again, and nothing said the user had to
-     * sign in again. It goes back to `false` when a session starts or is dropped.
+     * `true` when the server answered **401 to a request signed with this session**: the app password was
+     * revoked or expired and no "Retry" will fix it, the user has to sign in again. It goes back to `false`
+     * when a session starts or is dropped.
      */
     val rejected: StateFlow<Boolean> = _rejected.asStateFlow()
 

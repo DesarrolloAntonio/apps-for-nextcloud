@@ -75,9 +75,8 @@ class NewsItemDaoInstrumentedTest {
 
     @Test
     fun accountWideListsCarryTruncatedBody() = runTest {
-        // With a large account that is ~9,500 articles: 11.5 MB of bodies to draw previews of 100
-        // characters. Measured on the emulator on the real database: 11,500,796 bytes whole against
-        // 1,042,132 truncated.
+        // The whole bodies of a large account (~9,500 articles) are more than 10 MB, just to draw previews of
+        // 100 characters; truncated they are about 1 MB.
         itemDao.upsertItems(listOf(item(id = 1, unread = true, starred = true)))
 
         val allItems = itemDao.observeAllItems(account).first()

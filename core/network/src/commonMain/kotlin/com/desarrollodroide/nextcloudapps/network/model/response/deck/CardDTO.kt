@@ -70,10 +70,10 @@ data class UpdateCardRequestDTO(
 /**
  * The JSON body of a card PUT, with `color` **always** present.
  *
- * Measured against Deck on Nextcloud 35: the PUT is a full replacement for `startdate`, `duedate`
- * and `done` (omitting them clears them), but **not for `color`**: if omitted, the server keeps
- * the previous one. Since the app's `Json` uses `explicitNulls = false`, a null color was never
- * sent and removing the color never reached the server.
+ * In Deck (Nextcloud 35) the PUT is a full replacement for `startdate`, `duedate` and `done` (omitting them
+ * clears them), but **not for `color`**: if omitted, the server keeps the one it has. The app's `Json` uses
+ * `explicitNulls = false`, which drops null fields, so without this removing the color would never reach the
+ * server.
  */
 fun UpdateCardRequestDTO.toRequestJson(json: kotlinx.serialization.json.Json): kotlinx.serialization.json.JsonObject {
     val base = json.encodeToJsonElement(UpdateCardRequestDTO.serializer(), this) as kotlinx.serialization.json.JsonObject

@@ -3,17 +3,13 @@ package com.desarrollodroide.nextcloudapps.model.deck
 /**
  * The avatar color of a person, from their `uid`.
  *
- * It lives here, in `core/model`, because **both platforms must use it and get the same result**:
- * the avatar color is how you recognize someone at a glance, so the same person has to be the same
- * color on Android and iOS. `core/model` is exported to the iOS framework, so from Swift it is
- * called `UserColorsKt.userColorHex(uid:)`.
+ * It lives here, in `core/model`, because **both platforms must use it and get the same result**: the avatar
+ * color is how you recognize someone at a glance, so the same person has to be the same color on Android and
+ * iOS, and on every launch. `core/model` is exported to the iOS framework, so from Swift it is called
+ * `UserColorsKt.userColorHex(uid:)`.
  *
- * Why a shared implementation:
- * - Android used a palette of 13 Material colors with `username.hashCode()`, only on the card;
- *   the avatar in the filter panel drew everybody in the theme's primary color.
- * - iOS used another palette of 8 colors and **`string.hashValue`**, which in Swift uses a
- *   **random per-process seed**: a person's color changed on every app launch. That was not a
- *   palette difference, it meant the color did not identify anyone.
+ * Do not replace it with Swift's `string.hashValue`: it uses a **random per-process seed**, so a person's color
+ * would change on every app launch.
  */
 private val USER_COLORS = listOf(
     "E91E63", // Pink

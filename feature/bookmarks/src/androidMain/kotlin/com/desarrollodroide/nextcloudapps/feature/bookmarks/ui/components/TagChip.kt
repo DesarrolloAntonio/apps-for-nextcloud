@@ -11,12 +11,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 /**
- * A tag that is only read.
- *
- * These tags were `AssistChip(onClick = { })` in the detail sheet and in the create and edit
- * dialogs: TalkBack announced them as **buttons**, they could be focused and tapped, and they did
- * nothing. Drawing them as what they are (text) keeps them readable without promising an action
- * that does not exist.
+ * A tag that is only read. It is not an `AssistChip`: TalkBack would announce it as a **button**,
+ * and tapping it would do nothing.
  */
 @Composable
 internal fun TagChip(text: String, modifier: Modifier = Modifier) {

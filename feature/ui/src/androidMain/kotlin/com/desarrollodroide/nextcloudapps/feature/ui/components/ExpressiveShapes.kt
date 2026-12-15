@@ -18,22 +18,12 @@ import kotlin.math.sin
 /**
  * Material 3 Expressive shapes, generated point by point.
  *
- * **`MaterialShapes` DOES exist** in the material3 version we use (`MaterialShapes.Clover4Leaf`,
- * `Cookie9Sided`, `Sunny`, `Burst`, `Pentagon`, `Flower`, `Square`…, with `@OptIn`
- * `ExperimentalMaterial3ExpressiveApi`). Note that the `material3-android` AAR is a 273-byte
- * stub — the real classes live in the KMP artifacts — so unpacking the AAR proves nothing; check
- * by compiling.
+ * They are not the library's `MaterialShapes` for fidelity: the design defines each shape with specific parameters (a
+ * 9-lobe cookie at 0.07 amplitude, a 12-lobe sun at 0.055…) that those do not reproduce. Since every shape emits the
+ * same number of vertices, morphing is a `lerp` between two lists of points — the same trick M3 uses.
  *
- * They are still generated here, for fidelity: the design defines each shape with specific
- * parameters (a 9-lobe cookie at 0.07 amplitude, a 12-lobe sun at 0.055…) that the library's
- * shapes do not reproduce. Since every shape emits the same number of vertices, morphing is a
- * `lerp` between two lists of points — the same trick M3 uses.
- *
- * If being on the official API ever matters more than nailing the design, the change is
- * `MaterialShapes` + `Morph` from `androidx.graphics.shapes`.
- *
- * The [STEPS] straight edges would be noticeable on a full-screen shape; at the 80dp of the Home
- * tiles they cannot be told from a curve.
+ * The [STEPS] straight edges would be noticeable on a full-screen shape; at the 80dp of the Home tiles
+ * they cannot be told from a curve.
  */
 private const val STEPS = 72
 

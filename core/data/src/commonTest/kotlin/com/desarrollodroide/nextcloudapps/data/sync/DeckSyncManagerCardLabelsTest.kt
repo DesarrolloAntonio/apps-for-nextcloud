@@ -80,9 +80,8 @@ class DeckSyncManagerCardLabelsTest {
 
     @Test
     fun `a 401 on upload leaves it queued - it is the session - not the board`() = runTest {
-        // With the app password revoked, the drain took the 401 for a board rejection and THREW AWAY
-        // the label added offline, against what the expired-session dialog promises ("Nothing on this
-        // device is deleted"). The pair is the 403 above.
+        // A 401 is the session, not the board: throwing away the label added offline would break what the
+        // expired-session dialog promises ("Nothing on this device is deleted"). The pair is the 403 above.
         cardRepository.queued += PendingCardLabel(cardId = 10, labelId = 7, cardTitle = "QA", labelTitle = "Urgent")
         api.assignError = HttpException(401, "Unauthorized")
 

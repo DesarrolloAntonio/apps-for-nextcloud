@@ -286,11 +286,10 @@ internal class KtorNewsApi(
             )
         }
 
-        // CRITICAL: /items/updated is UNBOUNDED — after days without syncing the
-        // delta can be tens of MB. bodyAsText() materialized it as one String
-        // (~2x in UTF-16) on the MAIN thread and OOM-crashed the app in a loop.
-        // ContentNegotiation decodes the same DI Json streaming from the network
-        // buffer, and Dispatchers.Default keeps it off the main thread.
+        // CRITICAL: /items/updated is UNBOUNDED — after days without syncing the delta can be tens of MB, and
+        // bodyAsText() would materialize it as one String (~2x in UTF-16): an out-of-memory crash, repeated on
+        // every launch. ContentNegotiation decodes the same DI Json streaming from the network buffer, and
+        // Dispatchers.Default keeps it off the main thread.
         response.body()
     }
 

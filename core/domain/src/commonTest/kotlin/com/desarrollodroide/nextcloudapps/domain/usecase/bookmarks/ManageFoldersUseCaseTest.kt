@@ -208,10 +208,9 @@ class ManageFoldersUseCaseTest {
 
     @Test
     fun `the fingerprint includes description and tags - not only title and url`() = runTest {
-        // The fingerprint decides whether a download is needed. With only `title,url`, editing the
-        // description or the tags from the web did NOT move it (checked against the server) and the
-        // app skipped the download: Room kept the old data until someone touched the title.
-        // `target` is not valid: the server answers 400.
+        // The fingerprint decides whether a download is needed. With only `title,url`, editing the description
+        // or the tags from the web does NOT move it, so the app would skip the download and Room would keep the
+        // old data until someone touches the title. `target` is not valid: the server answers 400.
         useCase.getFolderHash(account, folderId = -1)
 
         assertEquals(

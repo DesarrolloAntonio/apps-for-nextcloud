@@ -111,8 +111,8 @@ interface NoteDao {
      * Reconcile a note created offline: drop the temporary-id row and insert the real one.
      * A plain upsert can't do this — the PK differs, so the temp row would linger.
      *
-     * What happened to the row while [newNote] was being uploaded is kept: if it was edited after
-     * [sentLocalModified], the newer text stays queued, and if it was deleted, the delete is queued.
+     * What happens to the row while [newNote] is being uploaded is kept: if it is edited after
+     * [sentLocalModified], the newer text stays queued, and if it is deleted, the delete is queued.
      */
     @Transaction
     suspend fun replacePendingNote(
@@ -159,7 +159,10 @@ interface NoteDao {
         pushedLocalModified: Long
     )
 
-    /** The note was edited again while [pushedLocalModified] was going up: the new edit starts from what we uploaded. */
+    /**
+     * The note was edited again while [pushedLocalModified] was going up: the new edit starts from what we
+     * uploaded.
+     */
     @Query(
         "UPDATE notes SET etag = :etag, baseEtag = :etag WHERE id = :noteId AND accountId = :accountId " +
             "AND syncStatus = 'PENDING_UPDATE' AND localModified > :pushedLocalModified"

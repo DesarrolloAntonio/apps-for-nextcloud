@@ -212,7 +212,7 @@ class ShareBookmarkViewModelTest {
         assertNull(createViewModel().ready().alreadySavedIn)
     }
 
-    // MARK: - Guardar
+    // MARK: - Save
 
     @Test
     fun `saving creates the bookmark in the chosen folder and remembers it`() = runTest {
@@ -318,8 +318,8 @@ class ShareBookmarkViewModelTest {
 
     @Test
     fun `once saved the emission caused by the bookmark itself does not return it to Ready`() = runTest {
-        // Going back to Ready cancelled the sheet closing, leaving it open (see
-        // ShareNoteViewModel). The counterpart is the test above: before saving, it does update.
+        // Going back to Ready would cancel the sheet closing, leaving it open. The counterpart is the test above:
+        // before saving, it does update.
         val viewModel = createViewModel()
         viewModel.save()
         assertIs<ShareBookmarkState.Saved>(viewModel.state.value)

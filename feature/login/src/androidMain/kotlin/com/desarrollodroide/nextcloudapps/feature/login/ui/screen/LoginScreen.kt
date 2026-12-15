@@ -60,7 +60,6 @@ import com.desarrollodroide.nextcloudapps.feature.login.model.ManualLoginState
 import com.desarrollodroide.nextcloudapps.feature.login.model.ServerValidationUiState
 import com.desarrollodroide.nextcloudapps.feature.login.ui.components.LoadingDialog
 import com.desarrollodroide.nextcloudapps.feature.login.ui.components.QrLoginScanner
-import com.desarrollodroide.nextcloudapps.feature.login.ui.components.isQrLoginScannerAvailable
 import com.desarrollodroide.nextcloudapps.feature.login.ui.navigation.LoginNavigator
 import com.desarrollodroide.nextcloudapps.feature.login.viewmodel.LoginViewModel
 import kotlinx.coroutines.launch
@@ -286,10 +285,8 @@ internal fun LoginScreen(
         ModalBottomSheet(
             onDismissRequest = onDismissWebView,
             sheetState = webViewSheetState,
-            // With the sheet gestures enabled, the WebView did not receive vertical drags: the login
-            // page barely scrolled (in landscape "Log in" ended up off screen) and dragging down
-            // CLOSED the sheet and cancelled the login. It is closed with ✕ or Back, which still
-            // work.
+            // With the sheet gestures enabled the WebView gets no vertical drags: the login page barely scrolls, and
+            // dragging down CLOSES the sheet and cancels the login. It is closed with ✕ or Back.
             sheetGesturesEnabled = false,
             containerColor = MaterialTheme.colorScheme.surface,
             contentColor = MaterialTheme.colorScheme.onSurface,
@@ -523,8 +520,8 @@ private fun LoginCard(
                 colors = ButtonDefaults.buttonColors(
                     containerColor = MaterialTheme.colorScheme.primary,
                     contentColor = MaterialTheme.colorScheme.onPrimary,
-                    // A fixed 30 % grey on the dark background looked like an active button. Material's
-                    // "disabled" values read as disabled in both themes.
+                    // Material's "disabled" values: a fixed grey would look like an active
+                    // button on the dark background.
                     disabledContainerColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f),
                     disabledContentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
                 ),
@@ -593,27 +590,23 @@ private fun LoginCard(
                 Text(text = "Login with Credentials")
             }
 
-            // QR login. Only where there is a reader: on iOS this screen is not used (login is native
-            // SwiftUI) and the button would lead to an empty screen.
-            if (isQrLoginScannerAvailable()) {
-                OutlinedButton(
-                    onClick = onScanQr,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(50.dp),
-                    shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.outlinedButtonColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-                    )
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.QrCodeScanner,
-                        contentDescription = null,
-                        modifier = Modifier.size(20.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(text = "Scan QR Code")
-                }
+            OutlinedButton(
+                onClick = onScanQr,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(50.dp),
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.outlinedButtonColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                )
+            ) {
+                Icon(
+                    imageVector = Icons.Default.QrCodeScanner,
+                    contentDescription = null,
+                    modifier = Modifier.size(20.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(text = "Scan QR Code")
             }
         }
     }
@@ -804,8 +797,8 @@ private fun CredentialsBottomSheet(
                 colors = ButtonDefaults.buttonColors(
                     containerColor = MaterialTheme.colorScheme.primary,
                     contentColor = MaterialTheme.colorScheme.onPrimary,
-                    // A fixed 30 % grey on the dark background looked like an active button. Material's
-                    // "disabled" values read as disabled in both themes.
+                    // Material's "disabled" values: a fixed grey would look like an active
+                    // button on the dark background.
                     disabledContainerColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f),
                     disabledContentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
                 ),
@@ -851,10 +844,8 @@ private fun StyledTextField(
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     keyboardActions: KeyboardActions = KeyboardActions.Default,
     /**
-     * What this field is for the system password manager. Without it Android offers neither to
-     * save nor to fill — the app does not store the password **on purpose** but was also not
-     * letting the one that should handle it do so. iOS already does it with its
-     * `textContentType`.
+     * What this field is for the system password manager. Without it Android offers neither to save nor to fill, and
+     * the app itself does not store the password **on purpose**. The equivalent of `textContentType` on iOS.
      */
     contentType: ContentType? = null,
     modifier: Modifier = Modifier
@@ -944,8 +935,8 @@ private fun StyledTextField(
                 errorBorderColor = MaterialTheme.colorScheme.error,
                 focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f),
                 unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f),
-                // Material's default (full onSurfaceVariant) is barely distinguishable from typed
-                // text: the server example looked like an already filled-in value.
+                // Material's default (full onSurfaceVariant) is barely distinguishable from typed text: the server
+                // example would look like an already filled-in value.
                 focusedPlaceholderColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
                 unfocusedPlaceholderColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
             )

@@ -67,35 +67,23 @@ class BookmarksViewModelTest {
         )
     }
 
-    // MARK: - Search debounce
+    // MARK: - Search
 
     @Test
-    fun `rapid typing debounces into the same load count as a single query`() = runTest {
-        // Baseline: one finished query in isolation.
-        val vmSingle = createViewModel()
+    fun `typing in the search does not ask the server`() = runTest {
+        val viewModel = createViewModel()
         advanceUntilIdle()
-        val baseSingle = bookmarksRepo.getBookmarksCalls.size
-        vmSingle.updateSearchQuery("kotlin")
-        advanceUntilIdle()
-        val deltaSingle = bookmarksRepo.getBookmarksCalls.size - baseSingle
+        val before = bookmarksRepo.getBookmarksCalls.size
 
-        // Rapid typing: three keystrokes within the debounce window must
-        // collapse into exactly the same number of loads as one query.
-        val vmTyping = createViewModel()
+        listOf("ko", "kot", "kotl").forEach(viewModel::updateSearchQuery)
         advanceUntilIdle()
-        val baseTyping = bookmarksRepo.getBookmarksCalls.size
-        vmTyping.updateSearchQuery("ko")
-        vmTyping.updateSearchQuery("kot")
-        vmTyping.updateSearchQuery("kotl")
-        advanceUntilIdle()
-        val deltaTyping = bookmarksRepo.getBookmarksCalls.size - baseTyping
 
-        assertEquals(deltaSingle, deltaTyping)
+        assertEquals(before, bookmarksRepo.getBookmarksCalls.size)
     }
 
     @Test
     fun `clearing the search re-derives the full list locally without a network fetch`() = runTest {
-        // Room-SOT: search is a LOCAL projection over the cached set now — no debounce, no network.
+        // Search is a local filter over the cached set: no debounce, no network.
         bookmarksRepo.observeBookmarksResult = listOf(
             testBookmark(id = 1, title = "Kotlin guide"),
             testBookmark(id = 2, title = "Android docs")
@@ -147,7 +135,7 @@ class BookmarksViewModelTest {
 
     @Test
     fun `init with valid session loads bookmarks`() = runTest {
-        // Room is the SOT now: the list is derived from the Room observer, not the network fetch.
+        // The list is derived from the Room observer, not from the network fetch.
         bookmarksRepo.observeBookmarksResult = listOf(testBookmark(id = 1), testBookmark(id = 2))
 
         val viewModel = createViewModel()
@@ -178,10 +166,8 @@ class BookmarksViewModelTest {
     }
 
     @Test
-    fun `loadBookmarkCounts pages through all bookmarks for accurate sidebar counts`() = runTest {
+    fun `the sync pages through all bookmarks for accurate sidebar counts`() = runTest {
         // 200 in page 0 (full page → keep paging) + 30 in page 1 (short → stop) = 230.
-        // A single capped fetch (limit=500) would have undercounted once past the cap;
-        // here we just assert the boundary is crossed and everything is summed.
         bookmarksRepo.getBookmarksPages = listOf(
             (1..200).map { testBookmark(id = it, tags = listOf("work"), folders = listOf(7)) },
             (201..230).map { testBookmark(id = it, tags = listOf("work"), folders = listOf(7)) }
@@ -211,8 +197,7 @@ class BookmarksViewModelTest {
     @Test
     fun `refreshBookmarks reloads bookmarks`() = runTest {
         val viewModel = createViewModel()
-        // The refresh writes the network result into Room; here we model that by seeding the Room
-        // cache the observer reads from (the list is Room-driven now, not the fetch's return value).
+        // The refresh writes the network result into Room, so here it is seeded in the cache the observer reads from.
         bookmarksRepo.observeBookmarksResult = listOf(testBookmark(id = 5))
 
         viewModel.refreshBookmarks()
@@ -237,8 +222,7 @@ class BookmarksViewModelTest {
 
     @Test
     fun `creating a bookmark inside a folder created offline saves it in that folder`() = runTest {
-        // Folders created offline carry a NEGATIVE temporary id, and `folderIdOverride < 0` used to
-        // be read as "root": the bookmark ended up outside the folder.
+        // Folders created offline carry a NEGATIVE temporary id, which must not be taken for the root.
         val viewModel = createViewModel()
 
         viewModel.createBookmark("https://new.com", "New", folderId = -1_388_430_905)
@@ -257,10 +241,7 @@ class BookmarksViewModelTest {
 
     @Test
     fun `createBookmark with failure shows snackbar instead of banner error`() = runTest {
-        // The Trash refactor changed failure reporting for `createBookmark`
-        // from a full-screen error banner (`uiState.error`) to a snackbar
-        // (`uiState.snackbarMessage`) so the list stays visible and the user
-        // can retry without losing context.
+        // A full-screen error would cover the list; with a snackbar the user can retry without losing context.
         bookmarksRepo.createBookmarkResult = Result.failure(RuntimeException("Failed"))
         val viewModel = createViewModel()
 
@@ -339,9 +320,7 @@ class BookmarksViewModelTest {
 
     @Test
     fun `selectTag replaces the selection instead of accumulating it`() = runTest {
-        // The sidebar row used to call toggleTag and navigate, so entering several tags in a row left
-        // ALL of them on, filtering at the same time. Entering a tag is like entering a folder: one at
-        // a time.
+        // If it toggled, entering several tags in a row would leave ALL of them on, filtering at the same time.
         val viewModel = createViewModel()
         viewModel.selectTag("kotlin")
 
@@ -352,9 +331,7 @@ class BookmarksViewModelTest {
 
     @Test
     fun `toggleTag still accumulates since the chips are multi-select`() = runTest {
-        // Negative counterpart of the previous one: if `selectTag` had been implemented by changing
-        // `toggleTag`, the chips inside the list could no longer filter by two tags and this test
-        // catches it.
+        // Negative counterpart: the chips inside the list have to be able to filter by two tags.
         val viewModel = createViewModel()
 
         viewModel.toggleTag("kotlin")
@@ -368,6 +345,7 @@ class BookmarksViewModelTest {
         // Entering through a tag is not being inside any folder; if it were not cleared, the filter
         // would stay scoped to the previous folder and the tag would look empty.
         val viewModel = createViewModel()
+        viewModel.navigateToFolder(testFolder(id = 3))
 
         viewModel.selectTag("kotlin")
 
@@ -377,9 +355,8 @@ class BookmarksViewModelTest {
 
     @Test
     fun `selectTag goes back to the ALL filter as entering a folder does`() = runTest {
-        // `navigateToFolder` sets `activeFilter = ALL` and `selectTag` did not. Tapping a tag from
-        // "Trash" left the filter on with the tag on top — the deleted ones with that tag — and on iOS
-        // it was not even visible, because the chips are only drawn with ALL.
+        // Otherwise, coming from "Trash", the list would be the deleted bookmarks with that tag, and on iOS the tag
+        // would not even be visible: the chips are only drawn with ALL.
         val viewModel = createViewModel()
         viewModel.selectFilter(BookmarkFilter.TRASH)
 
@@ -391,10 +368,8 @@ class BookmarksViewModelTest {
 
     @Test
     fun `searching also filters in the filters that come from the network`() = runTest {
-        // The search box IS VISIBLE in Trash / Duplicated / Broken links / Shared with you, but typing
-        // in it did nothing: `applyBookmarksFilter` discards itself for those filters and nobody
-        // else touched the list. A visible control that does not respond (seen typing inside *Trash*
-        // with ~40 items in front).
+        // The search box is visible in Trash / Duplicated / Broken links / Shared with you too, so it has to work
+        // there.
         bookmarksRepo.deletedBookmarksResult = Result.success(
             listOf(
                 testBookmark(id = 1, title = "TRASH_E2E_4359978"),
@@ -417,8 +392,8 @@ class BookmarksViewModelTest {
 
     @Test
     fun `clearing the term returns the whole list of the network filter`() = runTest {
-        // The negative counterpart: without it, "it filters" would also pass with code that kept the
-        // trimmed list forever.
+        // The negative counterpart: without it, the test above would also pass with code that
+        // kept the trimmed list forever.
         bookmarksRepo.deletedBookmarksResult = Result.success(
             listOf(
                 testBookmark(id = 1, title = "TRASH_E2E_4359978"),
@@ -438,11 +413,6 @@ class BookmarksViewModelTest {
     }
 
     // MARK: - navigateToFolder / navigateToRoot
-    //
-    // The old `selectFolder(folder)` / `selectFolder(null)` API was replaced
-    // during the Trash refactor by the explicit navigation helpers
-    // `navigateToFolder(folder)` and `navigateToRoot()`. The semantics are the
-    // same: setting `uiState.selectedFolder`.
 
     @Test
     fun `navigateToFolder sets selected folder`() = runTest {
@@ -463,11 +433,6 @@ class BookmarksViewModelTest {
 
         assertNull(viewModel.uiState.value.selectedFolder)
     }
-
-    // `toggleShowArchived` / `toggleShowUnavailable` were removed during the
-    // Trash refactor — the "show archived" and "show unavailable" concepts
-    // are now exposed as BookmarkFilter values instead (see selectFilter
-    // coverage below).
 
     // MARK: - changeSortBy / changeViewMode
 
@@ -492,17 +457,13 @@ class BookmarksViewModelTest {
     // MARK: - clickBookmark
 
     @Test
-    fun `clickBookmark increments local click count`() = runTest {
+    fun `a visit is told to the server`() = runTest {
         val bookmark = testBookmark(id = 1, clickcount = 5)
-        bookmarksRepo.observeBookmarksResult = listOf(bookmark)
         val viewModel = createViewModel()
-        advanceUntilIdle()
 
         viewModel.clickBookmark(bookmark)
 
-        val updated = viewModel.uiState.value.bookmarks.find { it.id == 1 }
-        assertEquals(6, updated?.clickcount)
-        assertTrue(bookmarksRepo.clickBookmarkCalls.contains(bookmark.url))
+        assertEquals(listOf(bookmark.url), bookmarksRepo.clickBookmarkCalls)
     }
 
     // ========================================================================
@@ -510,12 +471,9 @@ class BookmarksViewModelTest {
     // ========================================================================
     //
     // These tests cover the Trash behaviour:
-    //   - restore and permanent-delete call the repository with the right args
-    //   - permanent-delete retries across parent folders when the first call
-    //     fails (multi-folder bookmarks)
-    //   - emptyTrash delegates to a single bulk server call
-    //   - post-action refresh is debounced (tested via scheduleTrashRefresh
-    //     coalescing)
+    // - restore and permanent-delete call the repository with the right args
+    // - permanent-delete retries across parent folders when the first call fails (multi-folder bookmarks)
+    // - emptyTrash delegates to a single bulk server call
 
     @Test
     fun `restoreBookmark uses first parent folder id`() = runTest {
@@ -539,15 +497,13 @@ class BookmarksViewModelTest {
     }
 
     @Test
-    fun `permanentlyDeleteBookmark iterates every parent folder then root`() = runTest {
+    fun `permanentlyDeleteBookmark stops at the first folder that accepts`() = runTest {
         val viewModel = createViewModel()
         val trashed = testBookmark(id = 11, folders = listOf(3, 5))
 
         viewModel.permanentlyDeleteBookmark(trashed)
 
-        // All three candidates (3, 5, -1) should be tried in order when none
-        // fail; with the default Fake (all succeed) only the first call is
-        // issued because the helper short-circuits on success.
+        // The first folder accepts, so the rest (5, -1) are not tried.
         assertEquals(1, bookmarksRepo.permanentDeleteBookmarkCalls.size)
         assertEquals(3 to 11, bookmarksRepo.permanentDeleteBookmarkCalls.first())
     }
@@ -605,10 +561,8 @@ class BookmarksViewModelTest {
 
     @Test
     fun `emptyTrash delegates to the server and never iterates over what the UI has loaded`() = runTest {
-        // This test used to assert the opposite — that emptyTrash deleted whatever was in
-        // uiState.bookmarks — which enshrined the bug: those fields could contain LIVE items. Now it
-        // is a single bulk call (`DELETE /folder/deleted`, like the web client), so the client does
-        // not even pick the target.
+        // What the UI has loaded can be LIVE items, so the client must not pick the target: it is a
+        // single call for the whole trash.
         bookmarksRepo.observeBookmarksResult = listOf(
             testBookmark(id = 500, folders = listOf(9)) // LIVE: visible in the list, NOT in the trash
         )
@@ -632,9 +586,8 @@ class BookmarksViewModelTest {
 
     @Test
     fun `a push the server rejected is told to the user - not just logged`() = runTest {
-        // The real case: a subfolder created inside a folder SHARED by another user. The API answers
-        // 400 "Could not find parent folder", the retry will never work, and it used to leave only a
-        // logger.e: the user had a folder that only existed on their phone.
+        // For example, a subfolder created inside a folder SHARED by another user: the retry never works, and without
+        // the notice the user would have a folder that only exists on their phone.
         syncManager.lastPushErrors = listOf("Couldn't create the folder \"X\" on the server: 400")
 
         val viewModel = createViewModel()
@@ -648,9 +601,8 @@ class BookmarksViewModelTest {
 
     @Test
     fun `the sidebar tree keeps refreshing after navigating into a folder`() = runTest {
-        // Inside a folder, `loadFolders()` only wrote `folders` when rootId was -1, so the tree stayed
-        // frozen and the "Move to folder" picker — which reads that field — only offered "Root
-        // folder".
+        // The "Move to folder" picker reads this tree. If it froze on entering a folder, the picker
+        // would only offer "Root folder".
         val root = testFolder(id = 1, title = "Root")
         bookmarksRepo.getFolderHierarchyResult = Result.success(listOf(root))
 
@@ -661,15 +613,14 @@ class BookmarksViewModelTest {
         viewModel.navigateToFolder(root)
         advanceUntilIdle()
 
-        // The tree stays available while INSIDE a folder: it is what the picker needs.
+        // The tree stays available while INSIDE a folder.
         assertEquals(listOf(1), viewModel.uiState.value.folders.map { it.id })
     }
 
     @Test
     fun `a folder created offline shows up in the tree without waiting for the network`() = runTest {
-        // The other half: the optimistic write the repository does in Room has to reach the screen.
-        // The tree used to be repopulated only by asking the network, so offline the success snackbar
-        // appeared and the sidebar did not change.
+        // The optimistic write the repository does in Room has to reach the screen. Otherwise, offline, the success
+        // snackbar would appear and the sidebar would not change.
         val viewModel = createViewModel()
         advanceUntilIdle()
         assertTrue(viewModel.uiState.value.folders.isEmpty())
@@ -683,12 +634,9 @@ class BookmarksViewModelTest {
 
     @Test
     fun `loadFolders does not overwrite the trashed-folder list while the TRASH filter is active`() = runTest {
-        // The exact mechanism of the data loss:
-        // `currentFolderChildren` is an overloaded field (under TRASH = deleted folders,
-        // under SHARED_WITH_YOU = shared ones, otherwise = live hierarchy). scheduleTrashRefresh
-        // called loadDeletedFolders() and THEN loadFolders(), which put the LIVE folders into that
-        // same field. From then on, any destructive action on the trash screen pointed at folders
-        // that were never deleted.
+        // `currentFolderChildren` holds the deleted folders under TRASH, and other folders in the other
+        // views. If the LIVE ones got into it here, any destructive action on the trash screen would point
+        // at folders that are not deleted.
         val trashedFolder = testFolder(id = 77)
         val liveFolder = testFolder(id = 3)
         bookmarksRepo.deletedFoldersResult = Result.success(listOf(trashedFolder))
@@ -726,8 +674,7 @@ class BookmarksViewModelTest {
         advanceUntilIdle()
 
         assertEquals(1, bookmarksRepo.emptyTrashCalls)
-        // The failure cannot go silent: it used to be counted in `failed` and "Trash emptied" was
-        // shown anyway, which is how a half-done deletion passed as a success.
+        // The failure cannot go silent: a half-done deletion must not pass as a success.
         assertTrue(
             viewModel.uiState.value.snackbarMessage?.contains("Failed to empty trash") == true,
             "the emptyTrash failure did not reach the user: ${viewModel.uiState.value.snackbarMessage}"
@@ -738,9 +685,8 @@ class BookmarksViewModelTest {
 
     @Test
     fun `offline the emptyTrash notice is not overwritten by the reload one`() = runTest {
-        // In airplane mode "Empty trash" failed and the user saw "Couldn't sync — showing saved
-        // bookmarks", because the reload launched after the failure finishes AFTER (the network is
-        // slow) and its snackbar replaced the emptying one.
+        // The reload launched after the failure fails too, and finishes AFTER it: its "Couldn't sync"
+        // snackbar would replace this one.
         bookmarksRepo.getBookmarksResult = Result.success(listOf(testBookmark()))
         bookmarksRepo.observeBookmarksResult = listOf(testBookmark())   // what is in Room
         val viewModel = createViewModel()
@@ -804,7 +750,7 @@ class BookmarksViewModelTest {
     }
 
     @Test
-    fun `loadBookmarkCounts falls back to Room cache when network fails`() = runTest {
+    fun `the sidebar counts come from Room when the network fails`() = runTest {
         // Network paging fails (offline); the sidebar counts must still reflect the local cache
         // (which includes optimistic offline edits) instead of going stale.
         bookmarksRepo.getBookmarksResult = Result.failure(RuntimeException("offline"))
@@ -825,7 +771,7 @@ class BookmarksViewModelTest {
 
     @Test
     fun `moving a bookmark changes its folders in one update and does not detach it`() = runTest {
-        // Removing it from the source left it in the server's trash.
+        // Removing it from the source would leave a copy in the server's trash.
         val viewModel = createViewModel()
         advanceUntilIdle()
 
@@ -839,8 +785,8 @@ class BookmarksViewModelTest {
 
     @Test
     fun `moveBookmarkToFolder removes the bookmark from its source folders`() = runTest {
-        // It used to only call addBookmarkToFolder: in Bookmarks a bookmark can be in several
-        // folders, so it stayed in the source too and the UI said "Bookmark moved".
+        // A bookmark can be in several folders: if it is only added to the target, it stays in the source too.
+        //
         // Fallback path: the folders PUT fails.
         bookmarksRepo.updateBookmarkResult = Result.failure(Exception("no"))
         val viewModel = createViewModel()
@@ -892,9 +838,8 @@ class BookmarksViewModelTest {
 
     @Test
     fun `an incomplete paged sync does not prune and does not seal the hash`() = runTest {
-        // 50 FULL pages = the cap ran out without reaching the end. Pruning with that list would
-        // delete from Room everything beyond it, and sealing the hash would make the next start skip
-        // the download: the loss would be frozen.
+        // 50 FULL pages = the cap runs out without reaching the end. Pruning with that list would delete from Room
+        // everything beyond it, and sealing the hash would make the next start skip the download.
         bookmarksRepo.getBookmarksPages = (0 until 50).map { page ->
             (1..200).map { testBookmark(id = page * 200 + it) }
         }
@@ -1155,8 +1100,7 @@ class BookmarksViewModelTest {
 
     @Test
     fun `a folder from another user does not enter the selection`() = runTest {
-        // Shared WITH YOU: the server rejects deleting or moving it, so it cannot go in the batch. It
-        // used to be selectable anyway and the deletion half-failed.
+        // Shared WITH YOU and read-only: the server rejects deleting or moving it, and the batch would half-fail.
         val viewModel = createViewModel()
         advanceUntilIdle()
         givenFolders(testFolder(id = 7, userId = "otrousuario"))
@@ -1189,10 +1133,8 @@ class BookmarksViewModelTest {
     // ── canWrite: being the owner is not the only way to be able to touch a folder ──
 
     /**
-     * A user reported it: a subfolder shared with them only offered *Details*. The app decided
-     * "you are not the owner => read-only" by comparing names, and never asked the server. But
-     * Nextcloud shares each folder with its own `canWrite`, and the web lets you rename, move and
-     * delete inside a folder shared with write access.
+     * Nextcloud shares each folder with its own `canWrite`, and the web lets you rename, move and delete inside a
+     * folder shared with write access. Comparing the owner's name is not enough.
      */
     @Test
     fun `a foreign folder WITH canWrite can be managed`() = runTest {
@@ -1214,8 +1156,8 @@ class BookmarksViewModelTest {
     }
 
     /**
-     * The negative counterpart. Without it, "can be managed" would pass even if the permission were
-     * granted to everything shared, which is the other extreme of the same failure.
+     * The negative counterpart. Without it, "can be managed" would pass even if the permission
+     * were granted to everything shared.
      */
     @Test
     fun `a foreign folder WITHOUT canWrite stays read-only`() = runTest {
@@ -1377,9 +1319,8 @@ class BookmarksViewModelTest {
 
     @Test
     fun `changing folder clears a bulk selection`() = runTest {
-        // On a tablet: with two bookmarks selected in one folder and then opening another, the bar
-        // kept saying "2 selected" over a list where they are not visible, and moving or deleting in
-        // bulk would have acted on those of the previous folder.
+        // On a tablet: with two bookmarks selected in one folder and then opening another, the bar would keep saying "2
+        // selected" over a list where they are not visible, and moving or deleting in bulk would act on them.
         val viewModel = createViewModel()
         advanceUntilIdle()
         viewModel.toggleBookmarkSelection(1)
@@ -1416,8 +1357,8 @@ class BookmarksViewModelTest {
 
     @Test
     fun `selecting two in the same view keeps both`() = runTest {
-        // Counterpart: without it, a fix that cleared the selection on every emission would pass too
-        // and nothing could be selected.
+        // Counterpart: without it, clearing the selection on every emission would pass too and nothing could be
+        // selected.
         val viewModel = createViewModel()
         advanceUntilIdle()
 

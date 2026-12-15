@@ -214,8 +214,7 @@ class NewsSyncManager(
                 logger.d { "Delta pull: no updated items" }
             }
 
-            // 4. Reconcile counts. This fixes stale counts when
-            // the delta pull doesn't cover all state changes.
+            // 4. Reconcile counts: the delta pull does not cover every state change.
             reconcileUnreadCounts(accountId, feedEntities)
             reconcileStarredCount(accountId, feedsResponse.starredCount)
 
@@ -230,13 +229,12 @@ class NewsSyncManager(
     // ==================== Reconciliation ====================
 
     /**
-     * Reconcile local unread counts with server-reported values.
-     * For each feed where local unread (SYNCED only) exceeds the server count,
-     * mark the oldest excess items as read. Items with pending sync are excluded
-     * so we don't overwrite the user's local actions.
+     * Reconcile local unread counts with the server's.
+     * For each feed where local unread (SYNCED only) exceeds the server count, mark the oldest excess items as
+     * read. Items with pending sync are excluded so we don't overwrite the user's local actions.
      *
-     * Uses a two-step approach (fetch IDs then batch update) to avoid
-     * LIMIT-in-subquery which can behave inconsistently across SQLite versions.
+     * Uses a two-step approach (fetch IDs then batch update) to avoid LIMIT-in-subquery which can behave
+     * inconsistently across SQLite versions.
      */
     private suspend fun reconcileUnreadCounts(
         accountId: String,
@@ -275,13 +273,13 @@ class NewsSyncManager(
      * Removing stars **by identity**, never by age.
      *
      * The server's counter says *how many*, not *which*, and there are innocent discrepancies: an article
-     * purged on the server, a partial pull, a deleted feed. Trimming by date would remove stars the user
-     * put by hand.
+     * purged on the server, a partial pull, a deleted feed. Trimming by date would remove stars the user put by
+     * hand.
      *
      * So the real list is requested (`type = 2` is "starred" in the News API) and only what the server
-     * effectively no longer has loses its star. With three brakes: if the request fails nothing is
-     * touched, if what arrives does not match the server's counter neither (it was a partial
-     * response), and rows with changes pending upload are never touched.
+     * effectively no longer has loses its star. With three brakes: nothing is touched if the request fails or
+     * if what arrives does not match the server's counter (a partial response), and rows with changes pending
+     * upload are never touched.
      */
     private suspend fun reconcileStarredCount(accountId: String, serverStarredCount: Int) {
         val localStarredIds = newsItemDao.getStarredSyncedItemIds(accountId)

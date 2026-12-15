@@ -322,7 +322,8 @@ class AuthRepositoryImpl(
             try {
                 val credentials = json.decodeFromString(SavedCredentials.serializer(), credentialsJson)
                 if (credentials.password.isNotEmpty()) {
-                    // An early version stored it. Not writing it is not enough: it has to be removed.
+                    // Data stored by the first versions may still carry it. Not writing it is not enough: it
+                    // has to be removed.
                     logger.w { "Found a saved password; deleting it" }
                     saveCredentials(credentials)
                 }

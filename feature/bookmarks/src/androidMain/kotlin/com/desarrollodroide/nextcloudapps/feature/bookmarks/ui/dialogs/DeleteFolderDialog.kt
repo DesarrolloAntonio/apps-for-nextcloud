@@ -27,10 +27,9 @@ fun DeleteFolderDialog(
                 tint = MaterialTheme.colorScheme.error
             )
         },
-        // Checked against the server, not assumed: deleting a folder sends it to the TRASH together
-        // with its subfolders (both can be restored), and the bookmarks inside are NOT deleted: they
-        // survive without a folder. The web calls it "Move folder to the recycle bin" and does not
-        // even ask for confirmation. The text must say that, not "everything inside is deleted".
+        // Deleting a folder sends it to the TRASH together with its subfolders (both can be restored), and the
+        // bookmarks inside are NOT deleted: they are left without a folder. The text must say that, not
+        // "everything inside is deleted".
         title = { Text("Move folder to trash") },
         text = {
             Text(

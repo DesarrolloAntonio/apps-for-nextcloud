@@ -112,7 +112,7 @@ class ManageSharesUseCaseTest {
 
     @Test
     fun `getPublicLink does not create a link on a transient network error`() = runTest {
-        // The case that really bites: it is not a 404, it is a timeout while looking at the permissions.
+        // Not only a 404: a timeout while looking at the permissions must not publish the folder either.
         repository.getFolderPublicTokenResult = Result.failure(RuntimeException("timeout"))
 
         useCase.getPublicLink(account, folderId = 1)

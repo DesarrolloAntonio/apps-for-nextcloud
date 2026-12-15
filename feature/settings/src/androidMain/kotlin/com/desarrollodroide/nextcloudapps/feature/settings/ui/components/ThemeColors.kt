@@ -24,23 +24,15 @@ data class ThemeColor(
 }
 
 /**
- * Predefined palettes: 9 seeds spread **every 40° of hue**, starting at Terracotta's 48°.
+ * Predefined palettes: 9 seeds spread **every 40° of hue**, starting at Terracotta's 48°, the app's own.
  *
- * The spacing is functional, not aesthetic. With `SchemeTonalSpot` — the variant
- * `getColorSchemeFromSeed` uses — the seed's chroma and lightness are almost entirely discarded:
- * every role is moved to fixed tones with reduced chroma. The only thing that survives intact from
- * the seed is **the hue**, so two seeds with similar hues give two themes the user cannot tell
- * apart, however different the hex values look on the color wheel.
+ * The spacing is functional, not aesthetic. With `SchemeTonalSpot` — the variant `getColorSchemeFromSeed` uses — the
+ * seed's chroma and lightness are almost entirely discarded: every role is moved to fixed tones with reduced chroma.
+ * The only thing that survives intact from the seed is **the hue**, so two seeds with similar hues give two themes the
+ * user cannot tell apart, however different the hex values look on the color wheel.
  *
- * The previous list was the nine "500" colors of the 2014 Material Design palette, and measured
- * by hue it was badly spread: four bunched between 12° and 68° (Rose/Crimson/Mocha/Orange, with
- * only 10° between Crimson and Mocha), **97° with nothing between green and blue** — no teal or
- * cyan — and Mocha and Slate with chroma 19 and 13, so grey that TonalSpot left them almost
- * identical.
- *
- * Terracotta comes first and is the app's own; the other eight were generated in CIELAB at fixed
- * lightness (55 for the main circle, 78 for the two companions), lowering the chroma until it fit
- * in sRGB, which is why the cyans come out less vivid: that hue cannot go further.
+ * The other eight have the same lightness in CIELAB (55 for the main circle, 78 for the two companions) and the highest
+ * chroma that fits in sRGB, which is why the cyans are less vivid: that hue cannot go further.
  */
 val ThemeColors = listOf(
     ThemeColor("Terracotta", Color(0xFF9B4521), Color(0xFF77574A), Color(0xFF6A5D2F), isAppDefault = true),

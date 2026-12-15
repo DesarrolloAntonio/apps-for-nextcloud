@@ -62,11 +62,10 @@ import androidx.compose.ui.unit.dp
 /**
  * The sheet: a header with icon and title, and the content of each destination below.
  *
- * It is not a `ModalBottomSheet`: that opens its own window, and in a transparent activity that
- * window painted the status bar as a black strip over the app the user came from. Drawn in the
- * activity's own window — which is transparent and edge to edge — the app below shows through the
- * scrim, like a normal sheet. Tapping the scrim closes it; "back" closes the activity, which is
- * the same.
+ * It is not a `ModalBottomSheet`: that opens its own window, which in a transparent activity paints the status bar as
+ * a black strip over the app the user came from. Drawn in the activity's own window — which is transparent and edge
+ * to edge — the app below shows through the scrim, like a normal sheet. Tapping the scrim closes it; "back" closes
+ * the activity, which is the same.
  */
 @Composable
 fun ShareSheet(

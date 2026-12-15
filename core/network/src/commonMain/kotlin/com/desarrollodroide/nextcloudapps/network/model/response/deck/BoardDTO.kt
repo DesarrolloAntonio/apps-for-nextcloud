@@ -10,13 +10,12 @@ import kotlinx.serialization.Serializable
 data class BoardDTO(
     val id: Int,
     val title: String,
-    // The server sends `owner` as an OBJECT… except when the uid does not resolve to a real user
-    // (the owner was deleted, or someone transferred the board to a uid that does not exist — the
-    // transfer endpoint does not check it): then it sends a bare **string**.
+    // The server sends `owner` as an OBJECT… except when the uid does not resolve to a real user (the owner was
+    // deleted, or someone transferred the board to a uid that does not exist — the transfer endpoint does not
+    // check it): then it sends a bare **string**.
     //
-    // Without this serializer, that single board broke the deserialization of the WHOLE list and
-    // the app kept the old cache forever, never seeing any new board. `OwnerDTOSerializer` is
-    // also used in `CardDTO`.
+    // Without this serializer, that single board would break the deserialization of the WHOLE list and the app
+    // would keep the old cache, never seeing any new board. `OwnerDTOSerializer` is also used in `CardDTO`.
     @Serializable(with = OwnerDTOSerializer::class)
     val owner: OwnerDTO,
     val color: String,

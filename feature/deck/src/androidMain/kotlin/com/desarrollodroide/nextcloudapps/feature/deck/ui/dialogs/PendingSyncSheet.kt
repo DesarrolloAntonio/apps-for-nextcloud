@@ -231,8 +231,6 @@ private fun PendingSyncItemCard(
                 )
             }
             
-            // Discard, VISIBLE. A "pending sync" cloud that did nothing used to be shown here and made
-            // the row look tappable.
             IconButton(onClick = { confirmingDiscard = true }) {
                 Icon(
                     imageVector = Icons.Outlined.Delete,

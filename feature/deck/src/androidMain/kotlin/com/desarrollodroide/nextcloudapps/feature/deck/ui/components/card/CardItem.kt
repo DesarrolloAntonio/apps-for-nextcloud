@@ -280,20 +280,17 @@ private fun CardContentSection(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.Top
         ) {
-            // The 🔗 goes INSIDE the text, and it is a button.
+            // The 🔗 goes INSIDE the text, and it is a button. A separate icon next to the ⋯ would reserve its width
+            // for the **whole title height**. Inline it reserves nothing: it flows with the text and grows with the
+            // font.
             //
-            // As a separate icon next to the ⋯, the two together reserved a column for the **whole
-            // title height**, so a four-line title lost three lines of width to two icons that only
-            // fill one. Inline it reserves nothing: it flows with the text and grows with the font.
-            //
-            // The price is the touch area: an inline gap cannot exceed the line height, so it is
-            // about 24dp instead of the recommended 48dp. Missing the tap opens the card details,
-            // which is harmless.
+            // The price is the touch area: an inline gap cannot exceed the line height, so it is about 24dp instead
+            // of the recommended 48dp. Missing the tap opens the card details, which is harmless.
             val titleText = buildAnnotatedString {
                 if (cardLink != null) {
                     appendInlineContent(LINK_ICON_ID, "\uD83D\uDD17")
-                    // Non-breaking space: with a normal one, a title of a single long word
-                    // ("number-flow-react-native/...") dropped whole and left the mark alone above.
+                    // Non-breaking space: with a normal one, a title of a single long word would drop whole to the
+                    // next line and leave the mark alone above.
                     append('\u00A0')
                 }
                 append(displayTitleOf(card))
@@ -341,9 +338,8 @@ private fun CardContentSection(
                     isArchived -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
                     else -> MaterialTheme.colorScheme.onSurface
                 },
-                // Truncated: once the link is resolved, the title of a link card becomes the page
-                // title, and those are very long (a GitHub one took 16 lines and ate the whole
-                // column). The full title is in the details.
+                // Truncated: the title of a link card becomes the page title, which can be very long and eat the
+                // whole column. The full title is in the details.
                 maxLines = if (isCompact) 1 else TITLE_MAX_LINES,
                 overflow = TextOverflow.Ellipsis,
                 lineHeight = 20.sp,
@@ -375,15 +371,8 @@ private fun CardContentSection(
                 )
             }
 
-            // Menu button — only if there is something to open.
-            //
-            // When `cardMenuActions` was `null`, a ⋮ with an empty `onClick` used to be drawn
-            // anyway: visible, tappable, and doing nothing, on every card of Upcoming Cards and in
-            // the board tabs (which pass `null` on purpose). A control that misleads is worse than
-            // none, so it is not drawn.
-            //
-            // Wiring the menu into Upcoming Cards is a separate matter, since it needs a decision
-            // on which actions make sense outside a board.
+            // No button when there is nothing to open (`null` on a read-only board): one that does nothing is worse
+            // than none.
             if (cardMenuActions != null) {
                 CardOptionsMenu(
                     isCardDone = isDone,

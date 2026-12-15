@@ -36,8 +36,8 @@ val deckFeatureModule = module {
         )
     }
 
-    // `viewModel`, not `factory`: with `factory` every rotation created another instance and walked
-    // ALL the boards again in `init`.
+    // `viewModel`, not `factory`: with `factory` every rotation would create another instance and walk ALL the boards
+    // again in `init`.
     viewModel {
         UpcomingCardsViewModel(
             getUpcomingCardsUseCase = get(),

@@ -101,27 +101,21 @@ fun DeckAdaptiveScreen(
     )
     val scope = rememberCoroutineScope()
 
-    // The open card, saved in the Bundle. The inner `NavHost` of the detail pane is recreated when
-    // the width changes (rotating the phone goes past 840 dp and the board switches to two panes),
-    // and the card was lost with it.
+    // The open card, saved in the Bundle. The inner `NavHost` of the detail pane is recreated when the width changes
+    // (rotating a phone can go past 840 dp and switch to two panes), and the card would be lost with it.
     var openedCardId by rememberSaveable { mutableStateOf<Int?>(null) }
 
-    // And it is closed when the board changes. With both panes visible the board is changed from
-    // the sidebar without going through Back, which does clear it. The id stayed set, so going back
-    // to the previous board opened that card by itself, and tapping it did nothing because the id
-    // was already that one (seen on a tablet). `null` at the start so the card restored after a
-    // recreation is not closed.
+    // To close the card when the board changes. With both panes visible the board is changed from the sidebar without
+    // going through Back, which is what clears the id. If it stayed set, going back to the previous board would open
+    // that card by itself. `null` at the start so the card restored after a recreation is not closed.
     var previousBoardId by rememberSaveable { mutableStateOf<Int?>(null) }
 
-    // Keyboard guard: panes pre-compose on phones, so a pane-level clear fires
-    // while still hidden and the search field grabs focus when the user
-    // navigates into the pane. Re-clear on every pane change instead.
-    // Check if we're in expanded mode (tablet) where both panes are visible
-    // Use WindowSizeClass directly instead of scaffoldValue to avoid state inconsistencies
-    // EXPANDED breakpoint is 840dp — only truly wide windows (tablet landscape,
-    // desktop) use dual pane. Tablet portrait (~800dp) stays single-pane so we
-    // don't auto-jump straight to the detail. Matches the two-pane threshold of
-    // the default calculatePaneScaffoldDirective.
+    // Whether both panes are visible. It uses WindowSizeClass directly instead of scaffoldValue to avoid state
+    // inconsistencies.
+    //
+    // The EXPANDED breakpoint is 840dp, the two-pane threshold of the default calculatePaneScaffoldDirective: only
+    // tablet landscape and desktop. Tablet portrait (~800dp) stays single-pane, so it does not jump straight to the
+    // detail.
     val isExpanded = windowAdaptiveInfo.windowSizeClass.isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_EXPANDED_LOWER_BOUND)
 
     // Get the first active (non-archived) board for auto-selection
@@ -226,9 +220,7 @@ fun DeckAdaptiveScreen(
                 when (val content = navigator.currentDestination?.contentKey) {
                     is DetailPaneContent.Board -> {
                         // The selected board may be gone: deleted from another device, or its owner removed you from
-                        // the share. The pane used to keep the title of the dead board with an empty icon below it and
-                        // no explanation. The "choose a board" state is better, and it invites the only thing the
-                        // user can do.
+                        // the share. The "choose a board" state invites the only thing the user can do.
                         //
                         // An empty `boards` means "still loading", not "no longer there": without that guard the pane
                         // would flicker to empty on every start.
@@ -240,7 +232,7 @@ fun DeckAdaptiveScreen(
                             return@AnimatedPane
                         }
 
-                        // Get or create the BoardContentViewModel for this board
+                        // The same instance for every board (a Koin `single`).
                         val boardContentViewModel: BoardContentViewModel = koinInject()
 
                         LaunchedEffect(content.boardId) {

@@ -52,9 +52,8 @@ import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.ErrorConten
 import com.desarrollodroide.nextcloudapps.model.deck.Board
 
 /**
- * Reusable content for displaying a list of boards.
+ * Displays a list of boards.
  * This composable contains the LazyColumn, pull-to-refresh, empty state, and loading state.
- * It can be used in both the full BoardListScreen and the adaptive layout's list pane.
  *
  * @param boards List of boards to display
  * @param searchQuery Current search query for filtering
@@ -162,12 +161,9 @@ fun BoardListContent(
             }
         }
 
-        // Searching for something that is not there is NOT "you have no boards".
-        //
-        // The search bar used to live inside the `LazyColumn` of the branch below, so as soon as the
-        // filter matched nothing it disappeared **with the list**: you were left with "No boards yet
-        // - Create your first board" on an account with 20 boards and **no way to clear the term**.
-        // Here the bar is drawn separately, so the search can always be undone.
+        // Searching for something that is not there is NOT "you have no boards". The search bar is drawn here too,
+        // because the other one is an item of the list of the branch below: without it there would be no way to clear
+        // the term.
         filteredBoards.isEmpty() && searchQuery.isNotBlank() -> {
             Column(
                 modifier = Modifier
@@ -320,17 +316,12 @@ fun BoardListContent(
                         }
                     }
 
-                    // Active boards — connected list group: outer corners
-                    // round at the top of the first card and the bottom of
-                    // the last; inner edges stay tight so the boards read
-                    // as one cohesive block instead of separate cards.
+                    // Active boards. Each one is its own pill and not part of a connected group: every row carries
+                    // ITS color, and chained they would make a seamless strip of colors.
                     itemsIndexed(
                         items = activeBoards,
                         key = { _, b -> b.id }
                     ) { index, board ->
-                        // The canvas design separates the rows instead of chaining them: each board is its own
-                        // pill, because each one now carries ITS color and chaining them made a seamless strip of
-                        // colors.
                         Column(
                             modifier = Modifier.padding(bottom = 6.dp)
                         ) {

@@ -100,8 +100,8 @@ object E2ETestConfig {
 
     /**
      * The runner argument if present; otherwise the generated asset (`e2e_username` → `E2E_USERNAME`).
-     * Credentials no longer travel as arguments: they would reach the device as `am instrument -e`,
-     * readable on the command line.
+     * Do not pass credentials as arguments: they reach the device as `am instrument -e`, readable on the
+     * command line.
      */
     private fun getArgument(key: String): String =
         InstrumentationRegistry.getArguments().getString(key)?.takeIf { it.isNotBlank() }
@@ -118,9 +118,6 @@ object E2ETestConfig {
         }
     }
 
-    /**
-     * Generates the JSON representation of a NextcloudAccount for injection.
-     * Defaults to account A, which is what the earlier suites assumed.
-     */
+    /** Generates the JSON representation of a NextcloudAccount for injection. Defaults to account A. */
     fun generateAccountJson(account: Account = accountA): String = account.toAccountJson(serverUrl)
 }

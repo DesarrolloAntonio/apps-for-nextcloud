@@ -326,7 +326,9 @@ open class BaseFakeStackRepository : StackRepository {
     override fun observeAllPendingUpdateStacks() = flowOf(pendingUpdateStacksByBoard.values.flatten())
     override fun observeAllPendingDeleteStacks() = flowOf(pendingDeleteStacksByBoard.values.flatten())
 
-    override suspend fun clearStacksCache(boardId: Int) {}
+    /** Boards whose lists will be asked for again in full. */
+    val clearedStackCaches = mutableListOf<Int>()
+    override suspend fun clearStacksCache(boardId: Int) { clearedStackCaches += boardId }
     override suspend fun hasLocalCards(boardId: Int): Boolean = false
     override suspend fun getStackIdForCard(cardId: Int): Int = 1
     /** The stacks the phone already has stored; a test seeds them to exercise adoption. */
@@ -398,7 +400,7 @@ open class BaseFakeCardRepository : CardRepository {
     override suspend fun removeLabelFromCard(account: NextcloudAccount, boardId: Int, stackId: Int, cardId: Int, labelId: Int) = Result.failure<Unit>(NotImplementedError())
 
     override fun observeAllCards() = flowOf(emptyList<Card>())
-    /** The cards the phone already has; used to avoid adopting one that is already a local row. */
+    /** The cards the phone already has, to avoid adopting one that is already a local row. */
     val allLocalCards = mutableListOf<Card>()
     override suspend fun getAllCards(): List<Card> = allLocalCards
 

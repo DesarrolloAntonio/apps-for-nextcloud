@@ -26,11 +26,9 @@ import androidx.compose.material.icons.outlined.Event
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Warning
 import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -52,8 +50,7 @@ import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.UpcomingCardsUi
 import com.desarrollodroide.nextcloudapps.model.deck.Card
 
 /**
- * Reusable content for displaying upcoming cards organized by due date categories.
- * This composable can be used in both the full UpcomingCardsScreen and the adaptive layout's detail pane.
+ * Displays the upcoming cards organized by due date categories.
  *
  * @param uiState The UI state containing categorized cards
  * @param authHeader Authentication header for loading card images
@@ -72,15 +69,13 @@ fun UpcomingCardsContent(
     /**
      * Overflow menu of each card. `null` = no menu, and then the button is not drawn.
      *
-     * The web has the same actions here as on a board (checked at
-     * `/index.php/apps/deck/upcoming`), so this should always be filled in; it is nullable so as not
+     * The web has the same actions here as on a board, so this should always be filled in; it is nullable so as not
      * to break the previews.
      */
     cardMenuActions: CardMenuActions? = null,
     /**
-     * Without this the overflow menu of *Upcoming* always offered "Assign to me", also on cards
-     * already assigned to you (assigning again returns 400), and never "Unassign myself", so there
-     * was no way to take a card off yourself from here.
+     * Without this the overflow menu always offers "Assign to me", also on cards already assigned to you (assigning
+     * again returns 400), and never "Unassign myself".
      */
     currentUserId: String? = null
 ) {
@@ -114,8 +109,7 @@ fun UpcomingCardsContent(
                 ),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                // Summary, from the canvas design: how many there are and how many are late. It is the first
-                // thing one asks on opening the screen, and the sections used to have to be counted.
+                // Summary: how many there are and how many are late, the first thing one asks on opening the screen.
                 item {
                     Row(
                         modifier = Modifier.padding(start = 6.dp, bottom = 4.dp),
@@ -287,9 +281,7 @@ private fun CollapsibleSection(
         label = "rotation"
     )
 
-    // No `Card` wrapping the section: the canvas design uses a light header with a rule that
-    // reaches the edge, so the cards inside are not boxed in a box within another box. Collapsing
-    // stays: it is functionality, and the state is remembered.
+    // No `Card` wrapping the section, so that the cards inside are not boxed in a box within another box.
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier

@@ -56,11 +56,9 @@ fun SwipeableNewsItemCard(
     var offsetX by remember { mutableFloatStateOf(0f) }
     var actionTriggered by remember { mutableStateOf(false) }
 
-    // The gesture block only restarts when the two configured actions change, so it kept the
-    // `item` and callbacks of the FIRST composition: after one swipe, a second swipe on the same
-    // card repeated the action with stale state (you could not unstar or mark as unread by
-    // swiping). With `rememberUpdatedState` the gesture always reads the latest values without
-    // recreating the `pointerInput` on every recomposition.
+    // The gesture block only restarts when the two configured actions change. Without `rememberUpdatedState` it would
+    // keep the callbacks of the FIRST composition, and a second swipe on the same card would repeat the action with
+    // stale state: it could not unstar or mark as unread.
     val latestOnToggleRead by rememberUpdatedState(onToggleRead)
     val latestOnStarClick by rememberUpdatedState(onStarClick)
     val latestOnShare by rememberUpdatedState(onShare)

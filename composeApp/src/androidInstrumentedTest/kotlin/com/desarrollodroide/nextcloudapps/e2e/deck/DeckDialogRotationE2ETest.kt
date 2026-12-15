@@ -15,9 +15,9 @@ import org.junit.runner.RunWith
 /**
  * Rotating the screen with a Deck dialog open.
  *
- * Rotating recreates the Activity (the manifest does not declare `configChanges`). On a tablet
- * the «Add card» dialog used to close and the typed title was lost. It is the same hole as in
- * Bookmarks: the switches and text fields lived in a plain `remember`.
+ * Rotating recreates the Activity (the manifest does not declare `configChanges`), so the switches and the text
+ * fields need `rememberSaveable`: with a plain `remember`, the «Add card» dialog closes and the typed title is
+ * lost.
  *
  * It saves nothing: the test cancels the dialog. It only reads the suites' `stack_tests` board.
  */
@@ -64,9 +64,8 @@ class DeckDialogRotationE2ETest : BaseE2ETest() {
         waitFor(500)
         assertEquals("The field did not take what was typed", TYPED, field.text)
 
-        // Check that the screen REALLY rotated. Without this, a `setOrientation*` that does not
-        // take effect leaves the test green with and without the fix (the first version of this
-        // test passed just the same with a plain `remember`).
+        // Check that the screen REALLY rotated: a `setOrientation*` that does not take effect would leave the
+        // test green without proving anything.
         val before = device.displayRotation
         device.setOrientationLeft()
         waitFor(ROTATION_SETTLE)

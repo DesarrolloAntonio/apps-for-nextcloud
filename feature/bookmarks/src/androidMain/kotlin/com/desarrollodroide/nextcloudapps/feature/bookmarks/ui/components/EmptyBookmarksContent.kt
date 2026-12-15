@@ -18,7 +18,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.models.BookmarkFilter
 
 @Composable
@@ -36,8 +35,6 @@ fun EmptyBookmarksContent(
         activeFilter == BookmarkFilter.ARCHIVED -> Icons.Default.Archive
         activeFilter == BookmarkFilter.DUPLICATED -> Icons.Default.ContentCopy
         activeFilter == BookmarkFilter.UNTAGGED -> Icons.AutoMirrored.Filled.Label
-        // The empty trash used to say "No bookmarks yet" and offer "Add your first bookmark", a
-        // button that creates in the ROOT and would not be visible from here.
         activeFilter == BookmarkFilter.TRASH -> Icons.Default.DeleteOutline
         else -> Icons.Default.BookmarkBorder
     }
@@ -66,8 +63,8 @@ fun EmptyBookmarksContent(
             activeFilter != BookmarkFilter.SHARED_WITH_YOU &&
             activeFilter != BookmarkFilter.ARCHIVED &&
             activeFilter != BookmarkFilter.DUPLICATED &&
-            // Adding a bookmark from here would create it WITHOUT tags, so it would appear in this very list.
-            // That confuses more than it helps.
+            // A bookmark added from here would have no tags and would appear in this very list,
+            // which confuses more than it helps.
             activeFilter != BookmarkFilter.UNTAGGED &&
             activeFilter != BookmarkFilter.TRASH
 

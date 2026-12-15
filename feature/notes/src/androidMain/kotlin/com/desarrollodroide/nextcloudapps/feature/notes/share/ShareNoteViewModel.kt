@@ -50,18 +50,18 @@ sealed interface ShareNoteState {
 }
 
 /**
- * Saves as a note what is shared from another app (a Chrome link, a selected text), choosing
- * the category first. Android only; see `ShareBookmarkViewModel`.
+ * Saves as a note what is shared from another app (a Chrome link, a selected text), choosing the category first.
+ * Android only; see `ShareBookmarkViewModel`.
  *
- * The categories come from the notes already on the device: no network is needed to show the
- * sheet, and the note is created locally and, offline, stays pending like any other.
+ * The categories come from the notes already on the device: no network is needed to show the sheet, and the note is
+ * created locally and, offline, stays pending like any other.
  *
- * With "Add to note" nothing is created: what is shared is appended to the end of a note that
- * already exists (like "Append to note" in the official Notes app).
+ * With "Add to note" nothing is created: what is shared is appended to the end of a note that already exists (like
+ * "Append to note" in the official Notes app).
  *
  * @param lastCategory the category from last time, or the one from the Direct Share shortcut.
- * @param fetchTitle ver `ShareCardViewModel`.
- * @param isOnline ver `ShareCardViewModel`.
+ * @param fetchTitle see `ShareCardViewModel`.
+ * @param isOnline see `ShareCardViewModel`.
  */
 class ShareNoteViewModel(
     private val shared: SharedText?,
@@ -109,12 +109,11 @@ class ShareNoteViewModel(
             val categories = notes.map { it.category }.filter { it.isNotBlank() }.distinct().sortedBy { it.lowercase() }
             _state.update { current ->
                 when (current) {
-                    // Saved: the new note makes Room emit again, and going back to Ready here
-                    // cancelled the sheet closing, which stayed open with everything left to do.
+                    // Saved: the new note makes Room emit again, and going back to Ready would cancel the closing of
+                    // the sheet.
                     is ShareNoteState.Saved -> current
-                    // Until the user chooses, the last-time category is tried again: if Room starts empty,
-                    // the notes (and their category) arrive later and it used to stay on
-                    // "no category".
+                    // Until the user chooses, the last-time category is tried again: Room can start empty, and the
+                    // notes (with their category) arrive later.
                     is ShareNoteState.Ready -> current.copy(
                         categories = categories,
                         selectedCategory = if (categoryPicked) current.selectedCategory

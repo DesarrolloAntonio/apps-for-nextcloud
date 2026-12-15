@@ -65,8 +65,6 @@ import kotlin.coroutines.resumeWithException
 
 private val logger = Logger.withTag("QrLoginScanner")
 
-fun isQrLoginScannerAvailable(): Boolean = true
-
 /**
  * QR reader with CameraX for the preview and ZXing for decoding.
  *
@@ -261,8 +259,8 @@ private fun ImageProxy.decodeQrOrNull(reader: QRCodeReader): String? {
 private fun ScannerOverlay() {
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            // Over a bright scene, a viewfinder at 6 % white and plain white text are invisible.
-            // The frame has a border and the text has its own dark pill.
+            // The frame has a border and the text its own dark pill: over a bright scene, a faint viewfinder and
+            // plain white text are invisible.
             Box(
                 modifier = Modifier
                     .size(240.dp)

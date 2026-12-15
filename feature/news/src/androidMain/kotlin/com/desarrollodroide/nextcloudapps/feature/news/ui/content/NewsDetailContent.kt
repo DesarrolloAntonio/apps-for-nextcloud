@@ -45,19 +45,12 @@ fun NewsDetailContent(
         // Top spacer to push content below a transparent top bar (when applicable).
         Spacer(modifier = Modifier.height(contentPadding.calculateTopPadding()))
 
-        // Header image.
-        //
-        // It was always computed, but ONLY to pass it to [HtmlText], which removes the first image
-        // from the body if it matches, "because the header already shows it". On Android there was no
-        // header (iOS has one, `NewsArticleDetailView.swift:62`), so the article ended up without its
-        // main image: not on top, not in the body, and not as an attachment (the «Attachment» block
-        // below also skips images "because they already show as the header"). With the server's
-        // full-text scraping the body ALWAYS starts with that image, so it hit every article.
+        // Header image. [HtmlText] removes it from the body and the «Attachment» block below skips images, so without
+        // this header the article would lose it.
         val featuredImageUrl = item.mediaThumbnail?.takeIf { it.isNotBlank() }
             ?: item.enclosureLink?.takeIf { item.enclosureMime?.startsWith("image") == true }
-        // If the header fails to load (e.g. a 200 MB PNG that the size cap does not let download), the
-        // image attachment goes back to the «Attachment» block below: without that the article had no
-        // way to reach its image.
+        // If the header fails to load (e.g. an image over the size cap), it goes back to the «Attachment» block below:
+        // otherwise there would be no way to reach it.
         var featuredImageFailed by remember(featuredImageUrl) { mutableStateOf(false) }
         featuredImageUrl?.let { url ->
             SubcomposeAsyncImage(
@@ -80,8 +73,7 @@ fun NewsDetailContent(
                         CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
                     }
                 },
-                // If the image fails to load, no grey gap is left: the body already comes without it and an
-                // empty rectangle at the very top is worse than nothing.
+                // If the image fails to load, nothing is drawn: better than an empty rectangle at the very top.
                 error = {},
                 success = { SubcomposeAsyncImageContent() },
                 onError = { featuredImageFailed = true }

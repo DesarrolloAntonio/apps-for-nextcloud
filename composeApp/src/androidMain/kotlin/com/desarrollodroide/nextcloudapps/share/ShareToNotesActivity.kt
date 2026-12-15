@@ -29,7 +29,7 @@ class ShareToNotesActivity : ShareSheetActivity() {
 
     private val prefs by lazy { getSharedPreferences(SHARE_PREFS, Context.MODE_PRIVATE) }
 
-    /** Category of the Direct Share shortcut, if it was entered through one ("" = no category). */
+    /** Category of the Direct Share shortcut, if the sheet is opened from one ("" = no category). */
     private val fromShortcut by lazy { intent.shareShortcutDestination(ShareTarget.NOTES) }
 
     private val viewModel: ShareNoteViewModel by viewModels {

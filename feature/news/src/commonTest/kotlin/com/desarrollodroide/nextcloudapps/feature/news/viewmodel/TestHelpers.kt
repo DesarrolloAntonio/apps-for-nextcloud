@@ -300,7 +300,9 @@ class FakeNewsRepository : NewsRepository {
         markItemUnreadCalls.add(itemId)
         return markItemUnreadResult
     }
+    val markedReadInBatch = mutableListOf<Long>()
     override suspend fun markMultipleItemsRead(account: NextcloudAccount, itemIds: List<Long>): Result<Unit> {
+        markedReadInBatch += itemIds
         return markMultipleItemsReadResult
     }
     override suspend fun markMultipleItemsUnread(account: NextcloudAccount, itemIds: List<Long>): Result<Unit> {
@@ -372,7 +374,7 @@ class FakeNewsPreferencesRepository : NewsPreferencesRepository {
     override fun getDimReadArticles(): StateFlow<Boolean> = _dimReadArticles
     override suspend fun setDimReadArticles(enabled: Boolean) { _dimReadArticles.value = enabled }
 
-    /** "Hide empty folders", which used to not be saved. */
+    /** "Hide empty folders". */
     private val _hideEmptyFolders = MutableStateFlow(false)
     val setHideEmptyFoldersCalls = mutableListOf<Boolean>()
     override fun getHideEmptyFolders(): StateFlow<Boolean> = _hideEmptyFolders

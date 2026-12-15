@@ -12,9 +12,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- * Offline, the Comments tab said "No Comments — Be the first to comment" on a card that does have
- * them. `getComments` turned the server failure into a success with the cache, and with an empty
- * cache that means "there are none": the UI had no way of knowing they could not be fetched.
+ * With an empty cache, `getComments` has to report the server failure: as a success with an empty list, the
+ * Comments tab would say "No Comments — Be the first to comment" on a card that may have them.
  */
 class CommentRepositoryImplTest {
 

@@ -166,8 +166,8 @@ class UpcomingCardsViewModelTest {
 
     @Test
     fun `a collapsed section stays collapsed when returning to Upcoming`() = runTest {
-        // The collapsed state used to live only in the ViewModel: leaving and coming back, or the
-        // process dying (the VM is created again), expanded OVERDUE once more.
+        // Kept only in the ViewModel, the collapsed state would be lost when leaving and coming back, or when the
+        // process dies.
         val settings = object : com.desarrollodroide.nextcloudapps.domain.repository.nextcloud.SettingsRepository by
             NoSettings() {
             var saved: Set<String> = emptySet()
@@ -249,8 +249,8 @@ class UpcomingCardsViewModelTest {
 
     @Test
     fun `refresh fetches all the boards again`() = runTest {
-        // On iOS the ViewModel lives as long as the app and only fetched the boards at startup; a
-        // card deleted on another device stayed in Upcoming.
+        // On iOS the ViewModel lives as long as the app: fetching the boards only at startup would leave in Upcoming
+        // a card deleted on another device.
         val authRepo = FakeAuthRepository().apply { currentSession = testAccount(); setSessionState(testAccount()) }
         val boardRepo = FakeBoardRepository().apply { boardsFlow.value = listOf(testBoard(id = 1), testBoard(id = 2)) }
         val stackRepo = FakeStackRepository()

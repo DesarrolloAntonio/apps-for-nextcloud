@@ -109,12 +109,10 @@ internal class KtorDeckAttachmentsApi(
     /**
      * The multipart body of the attachment.
      *
-     * It is built by hand instead of with `submitFormWithBinaryData` for two minor reasons: the
-     * Ktor boundary is made of 32 concatenated `Random.nextInt().toString(16)` — and `nextInt()`
-     * is signed, so the separator ends up full of dashes and close to the 70-character maximum of
-     * RFC 2046 — and the file part had no `Content-Type`, so the server had to guess the mimetype.
-     * **Neither was the cause of the 400** (see [uploadAttachment]); this just leaves nothing to
-     * chance.
+     * It is built by hand instead of with `submitFormWithBinaryData` for two reasons: the default Ktor boundary
+     * is made of 32 concatenated `Random.nextInt().toString(16)` — and `nextInt()` is signed, so the separator
+     * ends up full of dashes and close to the 70-character maximum of RFC 2046 — and the file part needs its
+     * `Content-Type`, or the server has to guess the mimetype.
      */
     private fun multipartBody(type: String, fileName: String, fileData: ByteArray) =
         MultiPartFormDataContent(

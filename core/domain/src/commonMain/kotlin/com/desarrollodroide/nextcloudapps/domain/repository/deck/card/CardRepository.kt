@@ -93,9 +93,9 @@ interface CardRepository {
     /**
      * Which fields the user changed while offline, for that card.
      *
-     * Deck's PUT replaces the whole card, so when draining we must resend the rest as it is NOW on
-     * the server; otherwise a queued edit overwrites whatever was changed from somewhere else.
-     * Empty = unknown (rows from an earlier version): the local one is uploaded.
+     * Deck's PUT replaces the whole card, so when draining we must resend the rest as it is NOW on the server;
+     * otherwise a queued edit overwrites whatever was changed from somewhere else.
+     * Empty = the row does not record them: the local card is uploaded in full.
      */
     suspend fun getPendingUpdateFields(cardId: Int): Set<String>
     suspend fun getPendingDeleteCards(): List<Card>
@@ -106,7 +106,7 @@ interface CardRepository {
     fun observePendingUpdateCards(): kotlinx.coroutines.flow.Flow<List<Card>>
     fun observePendingDeleteCards(): kotlinx.coroutines.flow.Flow<List<Card>>
     
-    /** [sent] is the card as it was uploaded: what was edited since then stays queued. */
+    /** [sent] is the card as uploaded: what has been edited since then stays queued. */
     suspend fun replacePendingCard(oldId: Int, newCard: Card, sent: Card? = null)
 
     /** The id the server gave to a card created offline, if it has been uploaded in this run. */

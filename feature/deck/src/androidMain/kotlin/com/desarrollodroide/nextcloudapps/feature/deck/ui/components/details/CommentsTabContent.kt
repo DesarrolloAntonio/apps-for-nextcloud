@@ -1,7 +1,8 @@
 package com.desarrollodroide.nextcloudapps.feature.deck.ui.components.details
 
 import com.desarrollodroide.nextcloudapps.feature.deck.utils.DateUtils as DeckDateUtils
-import com.desarrollodroide.nextcloudapps.model.deck.userColorHex
+import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.parseUserColor
+import com.desarrollodroide.nextcloudapps.model.deck.userInitial
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.text.BasicTextField
@@ -88,9 +89,8 @@ fun CommentsTabContent(
         )
     }
 
-    // A single list: the header is the first item, and the input box and the states (loading,
-    // no comments) go inside it. The header used to be drawn only in the branch with comments,
-    // so a card without any had no header or tabs.
+    // A single list: the header is the first item, and the input box and the states (loading, no comments) go inside
+    // it. Otherwise a card without comments would have no header or tabs.
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         state = listState,
@@ -141,11 +141,9 @@ fun CommentsTabContent(
             }
         }
 
-        // The input box goes at the END, below the conversation, as in any chat: on top it separated
-        // the header from the comments and forced reading backwards.
+        // The input box goes at the END, below the conversation, as in any chat.
         item {
-            // No avatar of the user themselves: in a one-line composer it took space to remind you who
-            // you are, which is the one thing you already know.
+            // No avatar of the user themselves: in a one-line composer it would take space to remind you who you are.
             Column(modifier = Modifier.padding(16.dp)) {
                     Column(modifier = Modifier.fillMaxWidth()) {
                         // Reply indicator
@@ -200,10 +198,8 @@ fun CommentsTabContent(
                             }
                         }
 
-                        // The box is a pill: 56dp high, fully rounded, with the send button FILLED at the end.
-                        // It used to be an `OutlinedTextField` inside a `Surface` with an 8dp corner and the avatar
-                        // beside it: three boxes for a one-line field, and send as a loose icon that did not look
-                        // like a button.
+                        // A pill with the send button FILLED at the end: as a loose icon it would not look like a
+                        // button.
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -228,14 +224,14 @@ fun CommentsTabContent(
                                 BasicTextField(
                                     value = draft,
                                     onValueChange = onDraftChange,
-                                    // With its own tag: this screen has TWO text fields (the card title in the
-                                    // header is the other) and a test looking for "the first EditText" ends up
-                                    // typing the comment into the title.
+                                    // With its own tag: this screen has TWO text fields (the card title in the header
+                                    // is the other), and a test looking for "the first EditText" would type the
+                                    // comment into the title.
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .testTag("card_comment_input")
-                                        // The field had no accessibility name (UiAutomator flags it NAF and TalkBack
-                                        // says only "edit box"): the hint text next to it did not reach the tree.
+                                        // The hint text next to the field does not reach the accessibility tree:
+                                        // without this, TalkBack says only "edit box".
                                         .semantics {
                                             contentDescription = if (replyingTo != null) {
                                                 "Write a reply"
@@ -419,18 +415,18 @@ private fun CommentItem(
     }
 }
 
-/** The initial of the speaker, in the cookie shape. */
+/** The speaker, in the cookie shape, with the same color and initial as in the rest of Deck. */
 @Composable
 private fun CommentAvatar(comment: Comment) {
     Box(
         modifier = Modifier
             .size(38.dp)
             .clip(ExpressiveShape.Cookie.asShape())
-            .background(getAvatarColor(comment.actorId)),
+            .background(parseUserColor(comment.actorId)),
         contentAlignment = Alignment.Center
     ) {
         Text(
-            text = getInitials(comment.actorDisplayName),
+            text = userInitial(comment.actorDisplayName, comment.actorId),
             color = Color.White,
             style = MaterialTheme.typography.labelLarge,
             fontWeight = FontWeight.Bold,
@@ -438,33 +434,9 @@ private fun CommentAvatar(comment: Comment) {
     }
 }
 
-private fun getInitials(name: String): String {
-    val parts = name.trim().split(" ").filter { it.isNotEmpty() }
-    return when {
-        parts.isEmpty() -> "?"
-        parts.size == 1 -> parts[0].take(1).uppercase()
-        else -> "${parts[0].take(1)}${parts.last().take(1)}".uppercase()
-    }
-}
-
 /**
- * The colour comes from `userColorHex` (`core/model`), the one used by the rest of the screens
- * and by iOS, so the same person has the same colour in comments, cards and the filter.
- */
-private fun getAvatarColor(actorId: String): Color =
-    Color(("FF" + userColorHex(actorId)).toLong(16))
-
-/**
- * The comment time, in the device's time zone.
- *
- * The server sends UTC, so the offset must not be dropped: a comment written at 07:48 in Madrid
- * would show as 05:48, two hours in the past.
- */
-/**
- * "2 h ago", not "2026-09-09 09:04".
- *
- * In a conversation the exact time says nothing; what you want to know is whether it is from a
- * moment ago or from last week.
+ * "2 h ago" and not the exact time, which says nothing in a conversation: what you want to know is whether it is from
+ * a moment ago or from last week.
  */
 private fun formatRelativeTime(isoDateTime: String): String =
     DeckDateUtils.formatRelativeTime(isoDateTime)

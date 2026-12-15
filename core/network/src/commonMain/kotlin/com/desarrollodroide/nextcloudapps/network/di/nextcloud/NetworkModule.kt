@@ -62,15 +62,13 @@ fun HttpClientConfig<*>.configureCommonPlugins(json: Json) {
     install(HttpRequestRetry) {
         // Retry policy, in two parts:
         //
-        // (a) `retryOnServerErrors` retries ANY method, POST included. A POST that reaches the
-        //     server but whose response is lost ends up running two or three times: DUPLICATED
-        //     bookmarks, cards, notes and comments. Only idempotent methods are retried; a failed
-        //     POST is for the caller to decide, not the HTTP client.
+        // (a) `retryOnServerErrors` retries ANY method, POST included. A POST that reaches the server but whose
+        // response is lost ends up running two or three times: DUPLICATED bookmarks, cards, notes and comments.
+        // Only idempotent methods are retried; a failed POST is for the caller to decide, not the HTTP client.
         //
-        // (b) 429 must be retried. A real server rate-limits (it answered 429 after 12 queued
-        //     operations and all of them were lost), and that is exactly the case where waiting
-        //     and trying again works. `exponentialDelay` honors the `Retry-After` header by
-        //     default, so whatever the server asks for is respected.
+        // (b) 429 must be retried. A server can rate-limit after a dozen queued operations, and that is exactly
+        // the case where waiting and trying again works. `exponentialDelay` honors the `Retry-After` header by
+        // default, so whatever the server asks for is respected.
         val idempotentMethods: Set<HttpMethod> = setOf(
             HttpMethod.Get, HttpMethod.Head, HttpMethod.Options, HttpMethod.Put, HttpMethod.Delete
         )

@@ -47,7 +47,7 @@ fun UserAvatar(
     }
 }
 
-private fun parseUserColor(uid: String): Color {
+internal fun parseUserColor(uid: String): Color {
     val value = userColorHex(uid).toLong(16)
     return Color(
         red = ((value shr 16) and 0xFF) / 255f,

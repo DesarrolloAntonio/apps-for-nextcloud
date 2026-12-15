@@ -24,9 +24,8 @@ fun BulkEditingBar(
     onAddTags: () -> Unit,
     modifier: Modifier = Modifier,
     /**
-     * Inside the **trash** all three actions are impossible: delete, move and tag need the row
-     * in the local cache, and deleted items are not there: the repository answers
-     * "it isn't in the local cache". Only *Select all* and *Cancel* are left, which do work.
+     * False inside the **trash**: delete, move and tag need the row in the local cache, and deleted items are not
+     * there. Only *Select all* and *Cancel* are left.
      */
     allowsEditing: Boolean = true
 ) {

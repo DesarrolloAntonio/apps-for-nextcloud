@@ -76,14 +76,14 @@ class SessionUseCase(
     /**
      * Signs out and deletes from the device every trace of the previous account.
      *
-     * The ORDER matters: the caches are cleaned BEFORE dropping the session. The other way round, a
-     * cleanup step that needs the account (or that triggers a read) finds itself without a session.
+     * The ORDER matters: the caches are cleaned BEFORE dropping the session. The other way round, a cleanup
+     * step that needs the account (or that triggers a read) finds itself without a session.
      *
      * Each step is isolated, so that one failure does not leave the rest of the account on disk.
      *
-     * Emptying Room is not enough: the sync state lives in Settings. With the per-board ETags or the
-     * Bookmarks root hash of before, after logging in again the server would answer 304 on an empty
-     * database, and the boards and bookmarks would look empty.
+     * Emptying Room is not enough: the sync state lives in Settings. If the per-board ETags or the Bookmarks
+     * root hash survived, after logging in again the server would answer 304 on an empty database, and the
+     * boards and bookmarks would look empty.
      *
      * It also deletes the changes that have not been uploaded: the UI warns first with
      * [ObservePendingOfflineChangesUseCase].

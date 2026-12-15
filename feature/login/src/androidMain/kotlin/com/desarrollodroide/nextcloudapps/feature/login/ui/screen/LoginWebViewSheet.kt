@@ -58,8 +58,8 @@ fun LoginWebViewSheet(
             )
         )
 
-        // The progress bar must go away and `onError` must do something, otherwise without a
-        // network the page stays as it was and tapping "Log in" does NOTHING, without saying why.
+        // Without a network the page stays as it is and tapping "Log in" does NOTHING, so `onError` has to
+        // hide the progress bar and say why.
         var isLoading by remember { mutableStateOf(true) }
         var loadError by remember { mutableStateOf<String?>(null) }
         var retryCount by remember { mutableIntStateOf(0) }

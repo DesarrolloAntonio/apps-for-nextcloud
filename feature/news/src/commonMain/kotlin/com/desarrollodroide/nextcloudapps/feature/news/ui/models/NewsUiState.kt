@@ -87,19 +87,14 @@ sealed class NewsUiAction {
     data class MarkFeedRead(val feedId: Long, val newestItemId: Long) : NewsUiAction()
 
     /**
-     * "Mark all as read" with a FOLDER selected.
-     *
-     * Without this action both platforms fell back to [MarkAllRead], which cuts by id over the
-     * **whole account**. Marking a folder of 20 articles would have marked everything as read, and
-     * the unread state cannot be recovered.
+     * "Mark all as read" with a FOLDER selected. [MarkAllRead] cuts by id over the **whole account**, and the
+     * unread state cannot be recovered.
      */
     data class MarkFolderRead(val folderId: Long, val newestItemId: Long) : NewsUiAction()
 
     /**
-     * "Mark all as read" in a view with **no feed or folder** but filtered: *Starred* or a search.
-     *
-     * It used to fall back to [MarkAllRead], which cuts by id over the whole account, while the dialog
-     * promised "every article in "Starred"". The scope is now the list that is on screen.
+     * "Mark all as read" in a view with **no feed or folder** but filtered: *Starred* or a search. The scope is the
+     * list on screen, as the dialog says, and not the whole account of [MarkAllRead].
      */
     data class MarkItemsRead(val itemIds: List<Long>) : NewsUiAction()
 

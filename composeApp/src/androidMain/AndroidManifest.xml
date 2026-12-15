@@ -23,12 +23,11 @@
         warning to the user when the server is on the internet and uses http:// lives in the login
         form.
 
-        allowBackup=false: prevents auto-backup to Google Drive from including the
-        plaintext SavedCredentials JSON in Settings.
+        allowBackup=false: keeps the databases and the preferences out of the auto-backup to Google Drive.
 
         dataExtractionRules: allowBackup only covers the cloud. Since Android 12, TRANSFER BETWEEN
         PHONES has its own channel, and without these rules the four Room databases and the
-        preferences were copied to the new phone. See res/xml.
+        preferences would be copied to the new phone. See res/xml.
     -->
     <application
         android:name=".NextcloudApplication"

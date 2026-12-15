@@ -8,8 +8,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
-import androidx.compose.material.icons.automirrored.filled.DriveFileMove
-import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -133,8 +131,8 @@ fun BookmarkGridCard(
                 }
             }
 
-            // Middle section with title and domain. No `weight`: a child with weight never goes past
-            // its share, which is exactly what squashed the domain. The outer `SpaceBetween` centres it.
+            // Middle section with title and domain. No `weight`: a child with weight never goes past its share, and a
+            // long title would squash the domain. The outer `SpaceBetween` centres it.
             Column {
                 Text(
                     text = bookmark.title.ifEmpty { getDomainFromUrl(bookmark.url) },
@@ -237,15 +235,11 @@ fun BookmarkGridCard(
 }
 
 /**
- * At least square, taller if the content does not fit.
+ * At least square, taller if the content does not fit. With a plain `aspectRatio(1f)` and a large system font, a
+ * two-line title takes all the room and the domain disappears.
  *
- * The card used to be a plain `aspectRatio(1f)`: with a large system font (130% on a Pixel 6a)
- * the two-line title took all the room and the domain was left as a ".".
- * With the normal font everything fits in the square and nothing changes; with a large one the
- * card grows.
- *
- * A `layout` and not `heightIn(min = …)` because the minimum is the width, which is only known when
- * measuring. And not intrinsics: the favicon is a `SubcomposeAsyncImage`, which does not support them.
+ * A `layout` and not `heightIn(min = …)` because the minimum is the width, which is only known when measuring. And not
+ * intrinsics: the favicon is a `SubcomposeAsyncImage`, which does not support them.
  */
 private fun Modifier.squareOrTaller(): Modifier = layout { measurable, constraints ->
     if (!constraints.hasBoundedWidth) {

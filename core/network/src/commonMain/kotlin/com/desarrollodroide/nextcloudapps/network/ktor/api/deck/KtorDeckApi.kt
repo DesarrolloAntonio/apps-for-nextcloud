@@ -676,11 +676,10 @@ internal class KtorDeckApi(
             )
         }
         
-        // Decode straight into CardDTO. The reorder endpoint returns `owner` as a plain string
-        // instead of an object, which `OwnerDTOSerializer` already handles transparently — so a
-        // separate response DTO is unnecessary, and keeping one only invited field drift: the
-        // duplicate silently dropped `color` (and would have dropped `startDate` next), nulling
-        // it for every card in the response when the repository wrote them back to Room.
+        // Decode straight into CardDTO. The reorder endpoint returns `owner` as a plain string instead of an
+        // object, which `OwnerDTOSerializer` already handles transparently. A separate response DTO would only
+        // invite field drift: any field missing from it (`color`, for example) would be nulled for every card
+        // in the response when the repository writes them back to Room.
         return json.decodeFromString<List<CardDTO>>(responseText)
     }
     

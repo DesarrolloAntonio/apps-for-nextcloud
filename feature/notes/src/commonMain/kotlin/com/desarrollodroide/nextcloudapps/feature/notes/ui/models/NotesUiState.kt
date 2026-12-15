@@ -24,17 +24,15 @@ data class NotesUiState(
     /**
      * Id of the note the editor is editing, or null if it is a new note.
      *
-     * This used to be deduced from [selectedNote], which also serves as "which row is highlighted
-     * in the list". Anything that cleared the selection (tapping a category in the sidebar, the
-     * favorites filter) left `isEditing` and the editor buffer intact but `selectedNote` null, and
-     * saving created a NEW note while the original kept the old content. In the tablet 3-pane
-     * layout the sidebar is visible AT THE SAME TIME as the editor, so it was a normal click, not
-     * a rare case.
-     *
-     * Separating the two things makes saving correct wherever the selection clearing comes from.
+     * It is kept apart from [selectedNote], which is the row highlighted in the list: tapping a category in the
+     * sidebar or the favorites filter clears that one while the editor is still open. Deduced from it, saving would
+     * create a NEW note and leave the original with the old content.
      */
     val editingNoteId: Int? = null,
-    /** Another one for each note that is opened. The id does not tell them apart: it changes when the note is uploaded. */
+    /**
+     * Another one for each note that is opened. The id does not tell them apart: it changes when the note is
+     * uploaded.
+     */
     val editorSession: Int = 0,
     /** Goes up when the text of the editor is set from outside, and not by typing: then the field has to take it. */
     val editorTextVersion: Int = 0,
@@ -53,17 +51,14 @@ data class NotesUiState(
     /**
      * Which note is being resolved right now in the conflicts tray, or `null`.
      *
-     * The ViewModel holds it and not the sheet because the sheet **cannot know when it ends**: it
-     * only sees the list of conflicts, and a resolution that fails does not change it. With the
-     * state in the sheet, "Resolving…" kept spinning **forever** as soon as the resolution failed,
-     * as seen with a note shared read-only, where none of the three options can work.
+     * The ViewModel holds it and not the sheet because the sheet **cannot know when it ends**: it only sees the list
+     * of conflicts, and a resolution that fails does not change it. "Resolving…" would keep spinning forever.
      */
     val resolvingConflictId: Int? = null,
     /**
      * Why the last resolution failed, to draw it **inside the tray**.
      *
-     * `snackbarMessage` does not work here: the tray is a `ModalBottomSheet` and the snackbar
-     * appears below it, so the user saw the three buttons fail without a single explanation.
+     * `snackbarMessage` does not work here: the tray is a `ModalBottomSheet` and the snackbar appears below it.
      */
     val resolveConflictError: String? = null,
     // Phone list style (Compact chips vs Sidebar categories); ignored on tablet.

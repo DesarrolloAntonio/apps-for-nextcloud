@@ -13,7 +13,6 @@ import com.desarrollodroide.nextcloudapps.model.ServerValidationResult
 import com.desarrollodroide.nextcloudapps.network.api.nextcloud.UserInfo
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
-import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.get
 import io.ktor.client.request.head
 import io.ktor.client.request.headers
@@ -50,7 +49,7 @@ internal class KtorNextcloudAuthApi(
     }
     
     override suspend fun startLoginFlow(serverUrl: String): LoginFlowResponse {
-        // Build the login flow URL similar to Cookbook
+        // The user may have typed the address with or without `/index.php`.
         val url = buildString {
             append(serverUrl.removeSuffix("/"))
             if (!serverUrl.contains("index.php")) {
@@ -207,9 +206,7 @@ internal class KtorNextcloudAuthApi(
     }
     
     override suspend fun verifyServer(serverUrl: String): Boolean {
-        // Preserved for backwards compatibility with call-sites that only
-        // need a boolean verdict. New code should use [validateServer] to
-        // get the structured [ServerValidationResult].
+        // For callers that only need a yes or no; [validateServer] also gives the reason.
         return validateServer(serverUrl) is ServerValidationResult.Valid
     }
 
@@ -357,21 +354,14 @@ internal class KtorNextcloudAuthApi(
                 null
             }
         } catch (e: Exception) {
-            // Do not return `null` here, as in the case above: "the server rejects me" and "I could
-            // not reach the server" must not reach the caller **indistinguishable**.
+            // Do not return `null` here, as in the case above: "the server rejects me" and "I could not reach
+            // the server" must not reach the caller **indistinguishable**.
             //
-            // With Nextcloud switched off, `validateSession()` would give `false` on app start and
-            // `LoginViewModel.checkForSavedCredentialsAndSession()` would call
-            // `clearPersistedSession()`: **it threw you back to the login screen and deleted the
-            // credentials for having no server**, with everything pending upload inside. In an
-            // offline-first app that is the opposite of what is needed.
-            //
-            // `AuthRepositoryImpl.validateSession` has a `catch` that keeps the session, but it was
-            // unreachable because this function swallowed the exception. By propagating it, that
-            // `catch` works and the distinction exists again.
-            //
-            // The other two callers (`loginDirect` and `createAccountFromPollResponse`) already wrap
-            // the call in their own try/catch, so nothing changes for them.
+            // As a `null`, with Nextcloud switched off `validateSession()` would give `false` on app start and
+            // `LoginViewModel.checkForSavedCredentialsAndSession()` would call `clearPersistedSession()`: the
+            // user would lose the session, and land on the login screen, just for having no server.
+            // `AuthRepositoryImpl.validateSession` has a `catch` that keeps the session, and it needs this
+            // exception.
             logger.e(e) { "Error getting user info (could not reach the server)" }
             throw e
         }

@@ -28,10 +28,7 @@ import com.desarrollodroide.nextcloudapps.model.bookmarks.Folder
 import com.desarrollodroide.nextcloudapps.common.utils.countOf
 import kotlinx.coroutines.launch
 
-/**
- * All dialogs shared between the adaptive screen panes.
- * Extracted to reduce duplication between adaptive and standard screens.
- */
+/** All the dialogs shared between the panes of the adaptive screen. */
 @Composable
 fun BookmarksDialogs(
     uiState: BookmarksUiState,
@@ -146,11 +143,9 @@ fun BookmarksDialogs(
                 currentUserId = uiState.currentUserId,
                 writableSharedFolders = uiState.writableSharedFolders,
                 excludeFolderId = folder.id,
-                // Exclude its DESCENDANTS too. Excluding only the folder being moved would still offer
-                // its children as a destination, which puts a folder inside itself. The server
-                // rejects it (`PUT /folder/{id}` with a descendant `parent_folder` returns
-                // `Unsupported operation`), so nothing gets corrupted, but the app would let you pick
-                // something that always fails.
+                // Exclude its DESCENDANTS too: the server does not allow a folder inside itself (`PUT /folder/{id}`
+                // with a descendant as `parent_folder` returns `Unsupported operation`), so they would be
+                // destinations that always fail.
                 excludeFolderIds = descendantsOf(folder.id, uiState.folders),
                 onDismiss = { viewModel.dismissMoveFolderPicker() },
                 onFolderSelected = { targetId ->
@@ -227,11 +222,10 @@ fun BookmarksDialogs(
             },
             onDeleteShare = { viewModel.deleteShare(it) },
             onTogglePublicLink = { viewModel.togglePublicLink() },
-            // The public link cannot be selected or seen in full in the dialog, so copying it is
-            // the only way to use it.
-            onCopyPublicLink = { enlace ->
-                // Same label the old `ClipboardManager` used.
-                val clip = ClipData.newPlainText("plain text", enlace)
+            // The dialog cannot show the public link in full or let it be selected, so copying is the only way to use
+            // it.
+            onCopyPublicLink = { link ->
+                val clip = ClipData.newPlainText("plain text", link)
                 scope.launch { clipboard.setClipEntry(clip.toClipEntry()) }
             }
         )
@@ -252,8 +246,7 @@ SelectionContainer {
                     viewModel.clickBookmark(bookmark)
                     onBookmarkClick(bookmark)
                 },
-                // Deleting from here goes through the same confirmation dialog as the ⋮ menu and
-                // the bulk action, instead of deleting on the first tap.
+                // Deleting from here asks for confirmation too, like the ⋮ menu and the bulk action.
                 onDelete = {
                     viewModel.selectBookmark(null)
                     onRequestDelete(bookmark)
@@ -395,7 +388,7 @@ private fun BulkTagDialog(
     var tagsText by rememberSaveable { mutableStateOf("") }
 
     AlertDialog(
-        // `imePadding`: without it the buttons end up UNDER the keyboard.
+        // Without `imePadding` the buttons are hidden UNDER the keyboard.
         modifier = Modifier.imePadding(),
         onDismissRequest = onDismiss,
         title = { Text("Add Tags") },

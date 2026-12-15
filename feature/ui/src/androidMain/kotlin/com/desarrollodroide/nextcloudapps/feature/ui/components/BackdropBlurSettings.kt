@@ -5,8 +5,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 /**
  * Whether the user wants the background blur on the bars.
  *
- * It goes through a `CompositionLocal` and not a parameter so as not to touch the dozen places
- * that call `rememberBackdropBlurState()`; the app root provides it, reading the setting. On by
- * default, as it was before the switch existed.
+ * It goes through a `CompositionLocal` and not a parameter so that the screens that call `rememberBackdropBlurState()`
+ * do not have to pass it; the app root provides it, reading the setting.
  */
 val LocalBackdropBlurEnabled = staticCompositionLocalOf { true }

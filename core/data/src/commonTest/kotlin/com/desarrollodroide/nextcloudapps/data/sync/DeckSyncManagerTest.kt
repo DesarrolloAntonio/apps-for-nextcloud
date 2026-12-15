@@ -122,10 +122,9 @@ class DeckSyncManagerTest {
     
     @Test
     fun `a newer server does NOT discard the rename made by the user`() = runTest {
-        // Before, it was enough for the server to have a later date to silently throw away what the user
-        // had written offline. And the board's `lastModified` moves with any activity —someone adds a
-        // card—, so renames were lost for reasons that had nothing to do with them. Deck has no conflict
-        // tray: until it does, in a real clash what the user just typed wins.
+        // A later date on the server is not a reason to throw away what the user wrote offline: the board's
+        // `lastModified` moves with any activity —someone adds a card—. Deck has no conflict tray, so in a real
+        // clash what the user just typed wins.
         val board = createTestBoard(id = 1, title = "Client Board", lastModified = 1000L)
         val serverBoard = createTestBoardDTO(id = 1, title = "Server Board", lastModified = 2000)
 
@@ -235,8 +234,8 @@ class DeckSyncManagerTest {
     
     @Test
     fun `a queued assignment that the server already has is dropped without sending it`() = runTest {
-        // The SYNCED row from the server and a PENDING_CREATE copy of the same user. Sending it gave a
-        // 400 "already assigned" on every Sync, forever. (Seen on a device.)
+        // The SYNCED row from the server and a PENDING_CREATE copy of the same user. Sending it would earn a
+        // 400 "already assigned" on every sync, forever.
         fakeCardRepository.pendingAssignUsers.add(pendingAssign(cardId = 818, uid = "testuser"))
         fakeCardRepository.assignedOnServer.add(818 to "testuser")
 

@@ -15,34 +15,18 @@ import org.junit.runner.RunWith
 /**
  * Rotating the screen in *Upcoming cards* must not undo what the user collapsed.
  *
- * ## Background
- *
- * While reproducing the same problem on the login screen it turned out the bug was not in the
- * login: `UpcomingCardsViewModel` was the other `factory { }` requested with `koinInject()`, so it
- * was not tied to the `ViewModelStore` either and died with the Activity. It hurts twice as much
- * here, because its `init` walks **all** boards to fill the screen from a cold start: every
- * rotation repeated the whole round against the server.
+ * `UpcomingCardsViewModel` has to be tied to the `ViewModelStore` (`viewModel { }` + `koinViewModel()`). As a
+ * `factory { }` requested with `koinInject()` it would die with the Activity, and its `init` walks **all**
+ * boards to fill the screen: every rotation would repeat the whole round against the server.
  *
  * ## The oracle
  *
- * The collapsed sections (`_expandedSections`). It is the only state of this screen that the user
- * changes by hand and that cannot be rebuilt from the server: if after rotating they are all open
- * again, there is a new ViewModel. Checking that «cards still show up» would not work: they would
- * come back anyway, just reloaded.
+ * The collapsed sections (`_expandedSections`). It is the only state of this screen that the user changes by
+ * hand and that cannot be rebuilt from the server: if after rotating they are all open again, there is a new
+ * ViewModel. Checking that «cards still show up» would not work: they would come back anyway, just reloaded.
  *
- * The chevron of each header is described as `Collapse` when the section is open and `Expand`
- * when it is collapsed, so the assertion reads directly.
- *
- * ## What was measured
- *
- * On the emulator, with the fix in place: the section stays collapsed after rotating and the
- * rotation fires **0** API requests. With the fix reverted: the section opens again and **6**
- * requests go out.
- *
- * With the fix reverted this test also fails, but **earlier**, in the collapse `assert` rather
- * than the rotation one: without `viewModel { }` the toggle does not even collapse reliably. That
- * fits each recomposition possibly talking to a different instance, but that is not proven; what
- * is proven is the paragraph above.
+ * The chevron of each header is described as `Collapse` when the section is open and `Expand` when it is
+ * collapsed, so the assertion reads directly.
  */
 @RunWith(AndroidJUnit4::class)
 @LargeTest
@@ -79,9 +63,8 @@ class UpcomingRotationE2ETest : BaseE2ETest() {
     }
 
     /**
-     * Waits for the list to **stop growing**. `loadCardsOfEveryBoard` fills it board by board, so
-     * leaving as soon as the first card shows up leaves the test interacting with a screen that is
-     * still recomposing, which is where the differing results between runs came from.
+     * Waits for the list to **stop growing**. `loadCardsOfEveryBoard` fills it board by board, so leaving as
+     * soon as the first card shows up leaves the test interacting with a screen that is still recomposing.
      */
     private fun waitForCardsToSettle(): Int {
         var previous = -1
@@ -112,10 +95,8 @@ class UpcomingRotationE2ETest : BaseE2ETest() {
             cardsOnEntry > 0
         )
 
-        // The oracle is **how many headers stay collapsed**. Visible cards are no use: the
-        // neighbouring section has 47 and fills the screen anyway. The chevron does publish
-        // `Expand` when collapsed; what was needed was waiting for the list to stop growing,
-        // because until then the headers recompose under the test's feet.
+        // The oracle is **how many headers stay collapsed** (their chevron says `Expand`). Visible cards are no
+        // use: the neighbouring section fills the screen anyway.
         assertEquals(
             "Some sections were already collapsed on entry; the test starts with all of them open",
             0,
@@ -147,8 +128,7 @@ class UpcomingRotationE2ETest : BaseE2ETest() {
         assertEquals(
             "Rotating re-opened the section that was collapsed. " +
                 "UpcomingCardsViewModel does not survive the Activity being recreated " +
-                "(is it `factory` + `koinInject()` again?). Measured on the emulator: without the " +
-                "fix the rotation also fires 6 API requests; with it, 0.",
+                "(is it `factory` + `koinInject()` again?).",
             1,
             device.findObjects(By.desc(COLLAPSED)).size
         )

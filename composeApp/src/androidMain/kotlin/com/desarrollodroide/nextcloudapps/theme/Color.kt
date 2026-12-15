@@ -2,10 +2,9 @@ package com.desarrollodroide.nextcloudapps.theme
 
 import androidx.compose.ui.graphics.Color
 
-// Base light/dark roles: terracotta scheme taken verbatim from the Claude Design
-// canvas "Nextcloud apps Android" (m3.jsx, LIGHT/DARK). The five roles that canvas
-// does not name — background/onBackground, inversePrimary, surfaceDim, surfaceBright —
-// follow the usual M3 relationships for this palette.
+// Base light/dark roles of the terracotta scheme, taken verbatim from the design. The ones it does not name
+// (background/onBackground, inversePrimary, surfaceDim, surfaceBright) follow the usual M3 relationships for
+// this palette.
 
 val primaryLight = Color(0xFF9B4521)
 val onPrimaryLight = Color(0xFFFFFFFF)

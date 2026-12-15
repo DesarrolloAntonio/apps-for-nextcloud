@@ -14,20 +14,17 @@ import kotlinx.serialization.json.JsonPrimitive
  *
  * Nextcloud Deck returns this field in three different shapes depending on the card:
  *  - `null` when the card has no reference
- *  - a plain string (legacy / fixture format)
- *  - a JSON object like `{"richObjectType":"open-graph","richObject":{...}}` for cards
- *    that wrap an open-graph link, file reference, etc.
+ *  - a plain string
+ *  - a JSON object like `{"richObjectType":"open-graph","richObject":{...}}` for cards that wrap an open-graph
+ *    link, file reference, etc.
  *
- * Declaring `referenceData: String?` with the default `StringSerializer` blows up with
- * `Expected beginning of the string, but got {` whenever the server sends the object
- * form — which in turn fails `getStacks` / `createCard` for any card containing a link.
+ * With the default `StringSerializer`, the object form blows up with `Expected beginning of the string, but got
+ * {`, which in turn fails `getStacks` / `createCard` for any card containing a link.
  *
- * This serializer preserves the existing `String?` typing (so callers and copy-mappers
- * keep working) and stores the rich-object form as its raw JSON string. If we later
- * want to extract `richObjectType` etc., re-parse the string with `Json.parseToJsonElement`.
+ * The object form is stored as its raw JSON string, so the field stays a `String?`. To extract `richObjectType`
+ * etc., parse it again with `Json.parseToJsonElement`.
  *
- * `null` is handled by kotlinx-serialization before this serializer is called, since
- * the field is declared nullable.
+ * `null` never gets here: the field is nullable and kotlinx-serialization handles it first.
  */
 object ReferenceDataSerializer : KSerializer<String> {
 

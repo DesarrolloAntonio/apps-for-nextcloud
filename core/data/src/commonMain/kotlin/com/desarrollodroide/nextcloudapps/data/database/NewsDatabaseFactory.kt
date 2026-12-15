@@ -6,20 +6,19 @@ import androidx.sqlite.execSQL
 import kotlinx.coroutines.IO
 
 /**
- * v1 → v2: the single `syncStatus` of `news_items` is split into `readSyncStatus` +
- * `starSyncStatus`. The reason for the change is also why the migration cannot be a plain
- * `ADD COLUMN`: **an article can have a pending read change and a pending starred change at the
- * same time**, and a single field can only hold one of them.
+ * v1 → v2: splits the single `syncStatus` of `news_items` into `readSyncStatus` + `starSyncStatus`, because
+ * **an article can have a pending read change and a pending starred change at the same time** and a single
+ * field can only hold one of them.
  *
  * The table is recreated instead of `ADD COLUMN` + `DROP COLUMN` for two reasons:
- * 1. The two new columns are `NOT NULL`. `ADD COLUMN NOT NULL` requires a `DEFAULT`, which gets
- *    recorded in the schema, and then the `TableInfo` no longer matches what Room expects (which
- *    has no default): the migration would "work" and the next launch would fail validation.
- * 2. The `CREATE TABLE` below is copied verbatim from `schemas/…NewsDatabase/2.json`, so the
- *    result is identical to a clean install, column by column.
+ * 1. The two new columns are `NOT NULL`. `ADD COLUMN NOT NULL` requires a `DEFAULT`, which gets recorded in the
+ *    schema, and then the `TableInfo` does not match what Room expects (which has no default): the migration
+ *    would "work" and the next launch would fail validation.
+ * 2. The `CREATE TABLE` below is copied verbatim from `schemas/…NewsDatabase/2.json`, so the result is
+ *    identical to a clean install, column by column.
  *
- * `news_items` is the CHILD table of the FK (it references `news_feeds`), so dropping and
- * recreating it does not take anything else with it through CASCADE.
+ * `news_items` is the CHILD table of the FK (it references `news_feeds`), so dropping and recreating it does
+ * not take anything else with it through CASCADE.
  */
 val NEWS_MIGRATION_1_2: Migration = object : Migration(1, 2) {
     override fun migrate(connection: SQLiteConnection) {
@@ -37,8 +36,8 @@ val NEWS_MIGRATION_1_2: Migration = object : Migration(1, 2) {
                 "ON UPDATE NO ACTION ON DELETE CASCADE )"
         )
 
-        // The old enum (`NewsSyncStatus`) had all five values on a single axis. Each pending value goes to
-        // its own column; anything that did not belong to that axis becomes SYNCED, which is what it was.
+        // In v1 the five values share a single axis. Each pending one goes to its own column; anything that
+        // does not belong to that axis becomes SYNCED.
         connection.execSQL(
             "INSERT INTO `news_items_new` (" +
                 "`id`, `guid`, `guidHash`, `url`, `title`, `author`, `pubDate`, `body`, " +

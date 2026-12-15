@@ -96,7 +96,7 @@ enum class BookmarkFilter {
     RECENT,
     FREQUENTLY_CLICKED,
     SHARED_WITH_YOU,
-    /** Bookmarks whose web page has an archived snapshot ("Archivos" in the web UI). */
+    /** Bookmarks whose web page has an archived snapshot. */
     ARCHIVED,
     DUPLICATED,
     BROKEN_LINKS,

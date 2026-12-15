@@ -69,16 +69,11 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.foundation.BorderStroke
 
 /**
- * *App Theme*, from the design canvas.
+ * *App Theme*: the mode, the wallpaper color and the nine palettes.
  *
- * It replaces `ThemeDialog`, which put the mode, the nine palettes and the wallpaper color in an
- * `AlertDialog`: the grid of nine small squares came out at ~44dp per cell, with no room for each
- * palette's name, and the result could not be seen because the dialog itself covered the app.
- *
- * Here **the screen IS the preview**: choosing applies immediately and, since the theme is
- * global, the sample block, the buttons, the shapes and this very page are recolored entirely.
- * It is not a mock-up of "how it would look": it is the app painted with what you just touched,
- * which is the only thing that cannot lie.
+ * **The screen IS the preview**: choosing applies immediately and, since the theme is global, the sample block,
+ * the buttons, the shapes and this very page are recolored entirely. That is why it is a screen and not a
+ * dialog, which would cover the app.
  */
 @Composable
 fun AppThemeScreen(
@@ -526,10 +521,8 @@ private fun WallpaperTile(checked: Boolean, onCheckedChange: (Boolean) -> Unit) 
 /**
  * The nine seeds, in a row with their name below.
  *
- * Each one has **a different shape** — clover, cookie, flower… — and it is not decoration: in the
- * old grid the nine cells were the same square and differed only by color, which is exactly what a
- * color-blind user cannot see. With shape + name + color there are three ways to tell which is
- * which.
+ * Each one has **a different shape** — clover, cookie, flower… — and it is not decoration: a color-blind user cannot
+ * tell them apart by color alone. With shape + name + color there are three ways to tell which is which.
  */
 @Composable
 private fun PaletteRow(seedColor: Int?, dimmed: Boolean, onSelect: (Int?) -> Unit) {

@@ -80,9 +80,9 @@ class CardRepositoryImplTest {
 
     @Test
     fun `Upcoming notices an assignment even if the cards table does not change`() = runTest {
-        // After "Assign to me" the ⋯ menu in Upcoming still said "Assign to me". `observeVisibleCards`
-        // only observed `cards` and read the assignees once; Room does not re-emit on a change in
-        // `assigned_users`.
+        // The ⋯ menu in Upcoming chooses between "Assign to me" and "Unassign myself" by the assignees. Room
+        // does not re-emit the `cards` query on a change in `assigned_users`, so `observeVisibleCards` has to
+        // observe both.
         val cardEntity = createTestCardEntity(id = 1, stackId = 1, title = "With date")
         fakeCardDao.cards[1] = cardEntity
         // Like Room: the cards flow does not emit again while `cards` does not change.
@@ -140,7 +140,7 @@ class CardRepositoryImplTest {
         assertEquals(expected = 42, actual = card.id)
         assertEquals(expected = "Server Card", actual = card.title)
 
-        // Verify the synced card is stored in CardDao (optimistic was deleted, server card inserted)
+        // Verify the synced card is stored in CardDao (the optimistic one is gone, the server card is in)
         val storedCard = fakeCardDao.cards[42]
         assertNotNull(storedCard)
         assertEquals(expected = SyncStatus.SYNCED, actual = storedCard.syncStatus)
@@ -148,9 +148,8 @@ class CardRepositoryImplTest {
 
     @Test
     fun `a 403 when creating the card does not leave it pending forever`() = runTest {
-        // The `catch` swallowed any exception as "offline" and returned success with the optimistic
-        // card: on a read-only shared board the card stayed on screen as PENDING_CREATE and the queue
-        // retried it on every sync against a server that would always say no.
+        // On a read-only shared board the server will always say no: taken for "offline", the optimistic card
+        // would stay on screen as PENDING_CREATE, retried on every sync.
         fakeDeckApi.createCardError = HttpException(403, "Forbidden")
 
         val result = repository.createCard(
@@ -169,9 +168,8 @@ class CardRepositoryImplTest {
 
     @Test
     fun `a 403 when deleting the card neither hides it nor leaves it pending`() = runTest {
-        // On a read-only shared board, "Delete card" hid the card on the phone, left it PENDING_DELETE
-        // forever and said nothing; on the server it was still there. The `catch` took any failure as
-        // "offline". (Seen on a device.)
+        // On a read-only shared board the server refuses the delete: taken for "offline", the card would be
+        // hidden on the phone as PENDING_DELETE forever while still on the server.
         fakeCardDao.cards[5] = createTestCardEntity(id = 5, stackId = 1, title = "Someone else")
         fakeDeckApi.deleteCardError = HttpException(403, "Forbidden")
 
@@ -187,10 +185,9 @@ class CardRepositoryImplTest {
 
     @Test
     fun `deleting a card created offline that has not uploaded yet just deletes it here`() = runTest {
-        // Created offline, deleted online before draining. (Seen on a device.) The DELETE with the
-        // temporary id returned 403, the rejection rule took it for a rejection and the card stayed —and
-        // the next drain uploaded it—. The pair is the test above: a 403 on a card that DOES exist on
-        // the server still does not delete it.
+        // Created offline, deleted online before draining. A DELETE with the temporary id returns 403: taken
+        // for a rejection, the card would stay and the next drain would upload it. The pair is the test above:
+        // a 403 on a card that DOES exist on the server still does not delete it.
         fakeCardDao.cards[-77] = createTestCardEntity(id = -77, stackId = 1, title = "Not uploaded")
             .copy(syncStatus = SyncStatus.PENDING_CREATE)
         fakeDeckApi.deleteCardError = HttpException(403, "Forbidden")
@@ -203,9 +200,8 @@ class CardRepositoryImplTest {
 
     @Test
     fun `with network - renaming a card that has not uploaded yet saves it for the CREATE`() = runTest {
-        // Created offline and renamed online before draining. (Seen on a device.) The call with the
-        // temporary id came back with 403, it was taken for a rejection and the change was thrown away
-        // with "Failed to update card: 403 Forbidden".
+        // Created offline and renamed online before draining. The call with the temporary id returns 403: taken
+        // for a rejection, the change would be thrown away.
         fakeCardDao.cards[-5] = createTestCardEntity(id = -5, stackId = 1, title = "Vieja")
             .copy(syncStatus = SyncStatus.PENDING_CREATE)
         fakeDeckApi.rejectsTemporaryIds = true
@@ -312,8 +308,8 @@ class CardRepositoryImplTest {
 
     @Test
     fun `removing offline a label the server does not have either leaves nothing queued`() = runTest {
-        // The other negative pair: if it was added offline and the user changes their mind before
-        // syncing, the server never saw it and there is no DELETE to send.
+        // The other negative pair: added offline and removed before syncing, the server never saw it and there
+        // is no DELETE to send.
         seedCardWithLabel()
         fakeDeckApi.assignLabelError = RuntimeException("Unable to resolve host")
         repository.assignLabelToCard(testAccount, 1, 1, cardId = 1, labelId = 7)
@@ -360,9 +356,8 @@ class CardRepositoryImplTest {
 
     @Test
     fun `refreshing the card from the server does not undo the label removed offline`() = runTest {
-        // The failure that ate everything else: `replaceCardLabelRelations` deleted ALL the rows of the
-        // card and reinserted the server's, so the first board refresh resurrected the label the user
-        // had just removed.
+        // Replacing ALL the rows of the card with the server's would make the first board refresh bring back
+        // the label the user has just removed.
         seedCardWithLabel(withLabelSet = true)
         fakeDeckApi.removeLabelError = RuntimeException("Unable to resolve host")
         repository.removeLabelFromCard(testAccount, 1, 1, cardId = 1, labelId = 7)
@@ -514,9 +509,8 @@ class CardRepositoryImplTest {
 
     @Test
     fun `an assignment made offline on a card created offline follows it on upload`() = runTest {
-        // Created offline, "Assign to me" offline; on drain, the card reached the server unassigned.
-        // The assignment row hung from the temporary id with CASCADE, like the labels before the fix.
-        // (Seen on a device.)
+        // The assignment row hangs from the temporary id with CASCADE: if it is not re-pointed before the
+        // temporary card is deleted, the card reaches the server unassigned.
         fakeCardDao.cards[-7] = createTestCardEntity(id = -7, stackId = 1, title = "QA_CardOff")
         fakeAssignedUserDao.insertAssignedUser(
             AssignedUserEntity(
@@ -568,10 +562,9 @@ class CardRepositoryImplTest {
 
     @Test
     fun replacePendingCard_repointsOfflineLabelsToRealId() = runTest {
-        // Card created offline and labelled offline. When the card uploads, its temporary row is deleted
-        // and the `onDelete = CASCADE` took the relations with the labels along: the label disappeared
-        // from the phone and never reached the server. (Seen on a device.) Comments were already
-        // re-pointed; labels were not.
+        // When a card created offline is uploaded, its temporary row is deleted and `onDelete = CASCADE` takes
+        // the label relations along: if they are not re-pointed first, the label disappears from the phone and
+        // never reaches the server.
         fakeCardDao.cards[-7] = createTestCardEntity(id = -7, stackId = 1, title = "QA_CardOff")
         fakeLabelDao.insertCardLabelCrossRef(
             CardLabelCrossRef(cardId = -7, labelId = 1154, syncStatus = SyncStatus.PENDING_CREATE)
@@ -631,8 +624,8 @@ class CardRepositoryImplTest {
         )
 
         assertTrue(result.isSuccess)
-        // Regression guard: the label saved from the clone response must survive the due-date
-        // restore (the bare updateCard response must NOT wipe the copied card's labels).
+        // The label saved from the clone response must survive the due-date restore: the bare updateCard
+        // response must NOT wipe the copied card's labels.
         assertTrue(
             fakeLabelDao.crossRefState[100]?.contains(77) == true,
             "Copied card lost its label after the due-date restore"
@@ -641,9 +634,8 @@ class CardRepositoryImplTest {
 
     @Test
     fun `copying a card keeps its color and start date`() = runTest {
-        // The Deck clone does not copy `color` or `startdate`, and the restore only put back the due
-        // date (with the color and start of the CLONE, that is, empty). The copy arrived with no color or
-        // start date.
+        // The Deck clone copies neither `color` nor `startdate`: without restoring them from the source card,
+        // the copy would have no color or start date.
         fakeStackDao.stacks[2] = StackEntity(id = 2, title = "Lista2", boardId = 9, lastModified = 1000L, order = 0)
         fakeCardDao.cards[5] = createTestCardEntity(id = 5, stackId = 1, title = "Original")
             .copy(color = "ff7f50", startdate = "2026-10-08T09:00:00+00:00")
@@ -676,7 +668,7 @@ class CardRepositoryImplTest {
     fun updateCard_success_callsApiAndUpdatesLocal() = runTest {
         val updatedDTO = createTestCardDTO(id = 10, title = "Updated Title", stackId = 1)
         fakeDeckApi.updateCardResult = updatedDTO
-        // updateCard now merges the patch onto the cached card, so it must exist.
+        // updateCard merges the patch onto the cached card, so it must exist.
         fakeCardDao.cards[10] = createTestCardEntity(id = 10, stackId = 1, title = "Original")
 
         val request = UpdateCardRequest(title = Patch.Set("Updated Title"))
@@ -701,8 +693,8 @@ class CardRepositoryImplTest {
     // ── 3b. A partial update must not wipe untouched fields ──
     //
     // Deck's card PUT is a FULL REPLACE: title/stackId/type/order/duedate/startdate/color/
-    // description are applied unconditionally, and `done` is nulled when absent. Only `deletedAt`
-    // and `archived` are guarded. So the repository has to send the cached card's full state.
+    // description are applied unconditionally, and `done` is nulled when absent. So the repository has to
+    // send the cached card's full state.
 
     /** A cached card with every wipeable field populated. */
     private fun seedRichCard(id: Int = 10) {
@@ -746,9 +738,9 @@ class CardRepositoryImplTest {
 
     @Test
     fun `a title changed offline is uploaded when marking the card done online`() = runTest {
-        // Offline the title was changed; when the network came back, before draining, it was marked
-        // done. The base of the merge was the server copy and only the current change (`done`) was put on
-        // top: the server title was sent and ours was lost. (Seen on a device.)
+        // The title is changed offline and, with the network back but the queue not drained yet, the card is
+        // marked done. The base of the merge is the server copy: if only the current change (`done`) went on
+        // top, the server's title would be sent and ours would be lost.
         fakeCardDao.cards[10] = createTestCardEntity(id = 10, stackId = 1, title = "Title offline")
             .copy(syncStatus = SyncStatus.PENDING_UPDATE, pendingFields = "title")
         fakeDeckApi.getCardResult = createTestCardDTO(id = 10, title = "Original", stackId = 1)
@@ -795,7 +787,7 @@ class CardRepositoryImplTest {
         assertEquals("New", sent.title)
         assertEquals("2026-01-01T00:00:00+00:00", sent.duedate)  // else the server clears the due date
         assertEquals("2026-02-02T00:00:00+00:00", sent.done)     // else the server un-marks it done
-        assertEquals("CC317C", sent.color)                       // else the server clears the colour
+        assertEquals("CC317C", sent.color)                       // a null would remove it
         assertEquals("2025-12-25T00:00:00+00:00", sent.startdate)
         assertEquals(7, sent.order)                              // else the server resets order to 0
         assertEquals(null, sent.archived)                        // guarded: never auto-filled
@@ -975,9 +967,9 @@ class CardRepositoryImplTest {
 
     @Test
     fun `moving a card with a title changed offline does not run over it`() = runTest {
-        // Offline the title was changed; when the network came back the card was moved to another list.
-        // The reorder uploads only the position and the row was overwritten with the server copy, SYNCED:
-        // the title written offline vanished and was never uploaded. (Seen on a device.)
+        // The title is changed offline and, with the network back, the card is moved to another list. The
+        // reorder uploads only the position: overwriting the row with the server copy, SYNCED, would lose the
+        // title.
         fakeCardDao.cards[20] = createTestCardEntity(id = 20, stackId = 1, title = "Title offline", order = 0)
             .copy(syncStatus = SyncStatus.PENDING_UPDATE, pendingFields = "title")
         fakeDeckApi.reorderCardResult = listOf(createTestCardDTO(id = 20, title = "Original", stackId = 2, order = 0))

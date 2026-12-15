@@ -162,14 +162,12 @@ class BoardRepositoryImpl(
             
             logger.d { "Boards to delete: $toDelete (merged: $mergedIds, local: $localIds)" }
             
-            // Never sweep a board that still has user work not uploaded.
+            // Never sweep a board with work that has not been uploaded.
             //
-            // "It is not in the server response" does not mean "it was deleted" when the board has not
-            // reached there yet: one created offline has a negative id and obviously does not appear, and
-            // one with `PENDING_UPDATE` can be missing because of a partial fetch or a permission. Deleting
-            // it took its offline stacks and cards with it by cascade — the work of a whole session without
-            // network. The sweep must only touch SYNCED rows with a server id; what is pending is resolved
-            // by the drain.
+            // "It is not in the server response" does not mean "it has been deleted": one created offline has a
+            // negative id and cannot appear, and one with `PENDING_UPDATE` can be missing because of a partial
+            // fetch or a permission. Deleting it would take its offline stacks and cards with it by cascade.
+            // Only SYNCED rows with a server id are swept; what is pending is resolved by the drain.
             val localById = localBoards.associateBy { it.id }
             toDelete.forEach { boardId ->
                 val local = localById[boardId]

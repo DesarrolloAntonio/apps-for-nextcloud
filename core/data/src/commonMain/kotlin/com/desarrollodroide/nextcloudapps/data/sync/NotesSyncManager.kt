@@ -26,14 +26,13 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 
 /**
- * Sync of Notes offline changes with the server. Mirrors [NewsSyncManager]'s contract.
+ * Sync of Notes offline changes with the server. Same contract as [NewsSyncManager].
  *
- * - **Push**: drain queued create/update/delete mutations. A deferred 412 (the note changed
- *   elsewhere) is NOT propagated — the note is parked in CONFLICT with the server's version
- *   stashed for the user to resolve.
+ * - **Push**: drain queued create/update/delete mutations. A deferred 412 (the note changed elsewhere) is NOT
+ *   propagated — the note is parked in CONFLICT with the server's version stashed for the user to resolve.
  *
- * Owns no coroutine scope; the caller (ViewModel/UseCase) decides when to sync. `tryLock`
- * deduplicates concurrent runs — critical for CREATE, where a double push = a duplicate note.
+ * Owns no coroutine scope; the caller (ViewModel/UseCase) decides when to sync. `tryLock` deduplicates
+ * concurrent runs — critical for CREATE, where a double push = a duplicate note.
  */
 class NotesSyncManager(
     private val notesApi: NotesApi,
@@ -98,19 +97,19 @@ class NotesSyncManager(
     }
 
     /**
-     * A note that never got its real id. If its POST went out and the response was lost, the server may already have
-     * it: there is no idempotency key, so it is looked for among [unknownNotes] (the ones the device does not have)
-     * before creating another one.
+     * A note that never got its real id. If its POST went out and the response got lost, the server may already
+     * have it: there is no idempotency key, so it is looked for among [unknownNotes] (the ones the device does
+     * not have) before creating another one.
      */
     private suspend fun pushCreate(id: String, note: NoteEntity, unknownNotes: List<Note>): Boolean = try {
-        // The pair does not require the content to match: autosave may have changed the draft between
-        // the POST whose response was lost and the retry.
+        // The twin does not have to match in content: autosave may have changed the draft between the POST
+        // whose response got lost and the retry.
         //
-        // In Notes the title IS the file name inside its category, and the server renames clashes, so
-        // **two notes with the same title and category cannot exist**: one that the server has and we
-        // do not know, with our same title, is ours.
-        // But only if the POST did go out. A note written offline cannot already be on the server: the
-        // one with that title belongs to someone else.
+        // In Notes the title IS the file name inside its category, and the server renames clashes, so **two
+        // notes with the same title and category cannot exist**: one that the server has and we do not know,
+        // with our same title, is ours.
+        // But only if the POST did go out. A note written offline cannot already be on the server: the one with
+        // that title belongs to someone else.
         val twin = if (!note.postAttempted) null else unknownNotes.firstOrNull {
             it.title == note.title && it.category == note.category
         }
@@ -154,7 +153,7 @@ class NotesSyncManager(
 
     /** Sends `If-Match: baseEtag`, so a change made elsewhere is a 412 and not a clobber. */
     private suspend fun pushUpdate(id: String, note: NoteEntity): Boolean {
-        // Only what the user touched (everything, if the row is from an earlier version).
+        // Only what the user touched (everything, if the row does not record it).
         val touched = NoteFields.parse(note.pendingFields)
         return try {
             val server = notesApi.updateTouchedFields(

@@ -1,5 +1,12 @@
 package com.desarrollodroide.nextcloudapps.feature.deck.ui.components.details
 
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.text.input.TextFieldValue
+import com.desarrollodroide.nextcloudapps.feature.ui.components.applyMarkdown
+import com.desarrollodroide.nextcloudapps.feature.ui.components.MarkdownToolbar
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -18,14 +25,12 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Label
 import androidx.compose.material.icons.outlined.*
-import androidx.compose.material.icons.automirrored.outlined.FormatListBulleted
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -66,10 +71,8 @@ private fun AssigneesValue(assignedUsers: List<AssignedUser>) {
     val names = assignedUsers.map { it.participant.displayname ?: it.participant.uid }
 
     Row(verticalAlignment = Alignment.CenterVertically) {
-        // The overlap is in the spacing and not in a per-avatar `offset`: the text used to compensate
-        // the shift with a padding of `10 - 8·(n-1)` dp, which with THREE assignees is -6 and Compose
-        // throws "Padding must be non-negative" (the app crashed on opening the card, and since the
-        // destination is restored, on relaunch too).
+        // The overlap is in the spacing and not in a per-avatar `offset`, which does not move the text: compensating
+        // it with a padding goes negative from three assignees on, and Compose throws "Padding must be non-negative".
         Row(horizontalArrangement = Arrangement.spacedBy((-8).dp)) {
             assignedUsers.take(3).forEachIndexed { index, assigned ->
                 val name = names[index]
@@ -157,21 +160,14 @@ fun DetailsTabContent(
         // The tab content has margins; the header does NOT, it goes edge to edge (its colour reaches
         // the screen borders).
         Column(modifier = Modifier.padding(16.dp)) {
-            // ALL the attributes in ONE panel. They used to be four cards (labels, assignees, dates,
-            // colour), each with a bold header, 16dp of padding and another 16 of spacing to the next:
-            // half a screen to say the card has no date or colour. And the colour ALWAYS showed its
-            // eleven circles.
-            //
-            // Also, **what is empty does not take a row**: it goes down to the pile of chips at the end.
-            // A new card used to have four rows saying "Nobody", "No due date", "No start date" and
-            // "None" (four icons, four titles and no data); now it is a line of chips to set them.
+            // ALL the attributes in ONE panel. **What is empty does not take a row**: it goes down to the pile of
+            // chips at the end.
             val due = card.duedate?.takeIf { it.isNotBlank() }
             val start = card.startdate?.takeIf { it.isNotBlank() }
             val colorHex = card.color?.takeIf { it.isNotBlank() }
             val editable = !isArchived && !readOnly
 
-            // The labels are shown in the header, so they get NO row here: only the chip that opens
-            // their dialog. Repeating them in the panel showed the same thing twice.
+            // The labels are shown in the header, so they get NO row here: only the chip that opens their dialog.
             val chips = buildList<Pair<String, CardAttribute>> {
                 if (editable) add("Add labels" to CardAttribute.Labels)
                 if (editable && assignedUsers.isEmpty()) add("Add assignee" to CardAttribute.Assignees)
@@ -249,8 +245,7 @@ fun DetailsTabContent(
                     }
 
                     if (chips.isNotEmpty()) {
-                        // With its title: the buttons hanging under the rows did not say what they were for.
-                        // "ADD TO CARD" presents them as what the card does NOT have yet.
+                        // "ADD TO CARD" presents the buttons under the rows as what the card does NOT have yet.
                         CardAttributeActionsLabel(
                             modifier = Modifier.padding(
                                 start = 14.dp,
@@ -391,8 +386,7 @@ private fun DescriptionSection(
     onToggleTask: (String) -> Unit,
     readOnly: Boolean
 ) {
-    // The header goes INSIDE the panel. Outside, it separated the title from the block it titles,
-    // and added another gap to a page that already had plenty.
+    // The header goes INSIDE the panel. Outside, it would separate the title from the block it titles.
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(28.dp),
@@ -451,29 +445,32 @@ private fun DescriptionSection(
             }
 
             if (draft != null && !readOnly) {
-                // Markdown toolbar
-                MarkdownToolbar(
-                    onInsertMarkdown = { markdown ->
-                        onDraftChange(draft + markdown)
-                    }
-                )
+                // Not a `String`: the toolbar writes where the cursor is.
+                var field by rememberSaveable(stateSaver = TextFieldValue.Saver) {
+                    mutableStateOf(TextFieldValue(draft))
+                }
+                val setField: (TextFieldValue) -> Unit = {
+                    field = it
+                    onDraftChange(it.text)
+                }
+                MarkdownToolbar(onAction = { setField(applyMarkdown(field, it)) })
 
                 Spacer(modifier = Modifier.height(8.dp))
 
-                // Tapping "Edit" opened the field without focus or keyboard: you had to tap it again, and
-                // what was typed before that tap went nowhere.
+                // Without this, "Edit" opens the field without focus or keyboard, and you have to tap it again.
                 val descriptionFocus = remember { FocusRequester() }
                 LaunchedEffect(Unit) { descriptionFocus.requestFocus() }
 
                 // Edit mode - simple TextField without border
                 BasicTextField(
-                    value = draft,
-                    onValueChange = onDraftChange,
+                    value = field,
+                    onValueChange = setField,
                     modifier = Modifier
                         .fillMaxWidth()
                         .focusRequester(descriptionFocus)
                         // Own tag and name: the hint text of the `decorationBox` does not reach the accessibility
-                        // tree, and a test that fell on "the first EditText" typed the description into the TITLE.
+                        // tree, and a test looking for "the first EditText" would type the description into the
+                        // TITLE.
                         .testTag("card_description_input")
                         .semantics { contentDescription = "Description" }
                         .heightIn(min = 150.dp)
@@ -518,97 +515,6 @@ private fun DescriptionSection(
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun MarkdownToolbar(
-    onInsertMarkdown: (String) -> Unit
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(
-                MaterialTheme.colorScheme.surfaceContainerHigh,
-                shape = androidx.compose.foundation.shape.RoundedCornerShape(8.dp)
-            )
-            .padding(horizontal = 4.dp, vertical = 2.dp),
-        horizontalArrangement = Arrangement.SpaceEvenly
-    ) {
-        // Bold
-        MarkdownToolbarButton(
-            icon = Icons.Outlined.FormatBold,
-            contentDescription = "Bold",
-            onClick = { onInsertMarkdown("**text**") }
-        )
-
-        // Italic
-        MarkdownToolbarButton(
-            icon = Icons.Outlined.FormatItalic,
-            contentDescription = "Italic",
-            onClick = { onInsertMarkdown("*text*") }
-        )
-
-        // Strikethrough
-        MarkdownToolbarButton(
-            icon = Icons.Outlined.FormatStrikethrough,
-            contentDescription = "Strikethrough",
-            onClick = { onInsertMarkdown("~~text~~") }
-        )
-
-        // Heading
-        MarkdownToolbarButton(
-            icon = Icons.Outlined.Title,
-            contentDescription = "Heading",
-            onClick = { onInsertMarkdown("\n# Heading\n") }
-        )
-
-        // Bullet list
-        MarkdownToolbarButton(
-            icon = Icons.AutoMirrored.Outlined.FormatListBulleted,
-            contentDescription = "Bullet list",
-            onClick = { onInsertMarkdown("\n- Item\n") }
-        )
-
-        // Numbered list
-        MarkdownToolbarButton(
-            icon = Icons.Outlined.FormatListNumbered,
-            contentDescription = "Numbered list",
-            onClick = { onInsertMarkdown("\n1. Item\n") }
-        )
-
-        // Code
-        MarkdownToolbarButton(
-            icon = Icons.Outlined.Code,
-            contentDescription = "Code",
-            onClick = { onInsertMarkdown("`code`") }
-        )
-
-        // Link
-        MarkdownToolbarButton(
-            icon = Icons.Outlined.Link,
-            contentDescription = "Link",
-            onClick = { onInsertMarkdown("[text](url)") }
-        )
-    }
-}
-
-@Composable
-private fun MarkdownToolbarButton(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    contentDescription: String,
-    onClick: () -> Unit
-) {
-    IconButton(
-        onClick = onClick,
-        modifier = Modifier.size(36.dp)
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = contentDescription,
-            modifier = Modifier.size(20.dp),
-            tint = MaterialTheme.colorScheme.onSurfaceVariant
-        )
     }
 }
 

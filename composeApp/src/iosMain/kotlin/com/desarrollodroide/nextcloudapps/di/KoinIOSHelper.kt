@@ -57,12 +57,10 @@ class KoinIOSHelper : KoinComponent {
 
     // The feature ones can NOT be `by lazy`.
     //
-    // This helper is a process-wide singleton and each VM captures the account in its `init`
-    // without reading it again. With `by lazy` there was no way to drop them: logging out and
-    // signing in with another account on the same server —without killing the app— left Bookmarks
-    // deciding which folders are "mine" and computing writes against the PREVIOUS user. Now they
-    // can be released; see [resetFeatureViewModels], which is called when the logout has really
-    // finished.
+    // This helper is a process-wide singleton and each VM captures the account in its `init` without reading it
+    // again. `by lazy` gives no way to drop them: after logging out and signing in with another account on the
+    // same server —without killing the app— Bookmarks would still decide which folders are "mine" with the
+    // PREVIOUS user. See [resetFeatureViewModels], which is called when the logout has really finished.
     private var boardsListViewModelRef: BoardsListViewModel? = null
     private var boardContentViewModelRef: BoardContentViewModel? = null
     private var upcomingCardsViewModelRef: UpcomingCardsViewModel? = null
@@ -225,7 +223,7 @@ class KoinIOSHelper : KoinComponent {
 
     /**
      * Get a wrapper for observing SettingsViewModel's state.
-     * Used to detect logout completion via shouldNavigateToLogin flag.
+     * Its `shouldNavigateToLogin` flag tells when the logout has finished.
      */
     fun observeSettingsState(): FlowWrapper<SettingsState> {
         return getSettingsViewModel().state.asWrapper()
@@ -442,13 +440,7 @@ class KoinIOSHelper : KoinComponent {
         return getBoardContentViewModel().getAttachments(cardId, stackId).getOrThrow()
     }
 
-    /**
-     * Deletes an attachment of a card.
-     *
-     * It always existed in the shared ViewModel and on Android, but **iOS did not expose it**: the
-     * attachments tab was read-only and a file uploaded by mistake could not be removed from the
-     * iPhone.
-     */
+    /** Deletes an attachment of a card. */
     @Throws(Exception::class)
     suspend fun deleteCardAttachment(cardId: Int, stackId: Int, attachmentId: Int) {
         getBoardContentViewModel()

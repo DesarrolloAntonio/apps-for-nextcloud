@@ -20,14 +20,13 @@ fun AddCardDialog(
     var description by rememberSaveable { mutableStateOf("") }
     
     AlertDialog(
-        // `imePadding`: with the keyboard open the buttons ended up BEHIND it. Same case as in
-        // `CreateBookmarkDialog` and `ShareFolderDialog`.
+        // `imePadding`: without it the buttons end up BEHIND the keyboard.
         modifier = Modifier.imePadding(),
         onDismissRequest = onDismiss,
         title = { Text("Add Card to $stackTitle") },
         text = {
-            // With the keyboard open the content does not fit and the description field **disappeared**,
-            // just while you are typing in it. `AlertDialog` does not scroll by itself.
+            // With the keyboard open the content does not fit, and `AlertDialog` does not scroll by itself: the
+            // description field would **disappear** just while you are typing in it.
             Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                 OutlinedTextField(
                     value = title,
@@ -35,9 +34,8 @@ fun AddCardDialog(
                     label = { Text("Card Title") },
                     modifier = Modifier.fillMaxWidth(),
                     supportingText = { Text("${title.length}/255") },
-                    // Without this, Enter ADDS A NEWLINE to the title and the card is created with it (the
-                    // server stores the trailing `\n`). The rename dialogs already handled it; the create ones
-                    // did not.
+                    // Without this, Enter ADDS A NEWLINE to the title and the card is created with it (the server
+                    // stores the trailing `\n`).
                     singleLine = true
                 )
                 Spacer(modifier = Modifier.height(8.dp))

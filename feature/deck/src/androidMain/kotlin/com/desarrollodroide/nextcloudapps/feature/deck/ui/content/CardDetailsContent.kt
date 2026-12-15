@@ -60,9 +60,8 @@ import com.desarrollodroide.nextcloudapps.model.deck.Label
 import com.desarrollodroide.nextcloudapps.model.deck.Owner
 
 /**
- * Reusable content for displaying card details with tabs.
+ * Displays the card details with tabs.
  * This composable contains the tabs (Details, Attachments, Comments, Activity) and their content.
- * It can be used in both the full CardDetailsScreen and the adaptive layout's detail pane.
  *
  * @param card The card to display
  * @param availableLabels Available labels for the board
@@ -131,14 +130,14 @@ fun CardDetailsContent(
     onLoadActivity: () -> Unit,
     onLoadComments: () -> Unit,
     onLoadAttachments: () -> Unit,
-    /** Paste an image from the clipboard. Null on platforms that do not support it. */
+    /** Paste an image from the clipboard. Null = not offered. */
     onPasteImage: (() -> Unit)? = null,
     canPasteImage: Boolean = false,
     isUploadingAttachment: Boolean = false,
     /**
-     * The card header. It comes in as a slot and is NOT drawn up here directly: it is passed to the
-     * active tab so that it draws it inside ITS scroll. Placed outside it stayed fixed and only the
-     * tab content scrolled; on a phone, a small window at the bottom.
+     * The card header. It comes in as a slot and is NOT drawn up here directly: it is passed to the active tab so
+     * that it draws it inside ITS scroll. Placed outside it would stay fixed, and on a phone the tab content would
+     * only have a small window at the bottom.
      */
     hero: @Composable () -> Unit = {}
 ) {
@@ -179,9 +178,8 @@ fun CardDetailsContent(
         )
     }
 
-    // One scroll per tab, alive while the card is open: when switching tabs and coming back, each
-    // one stays where it was (Comments used to jump back to the top). Tied to the card: on a
-    // tablet the card changes without leaving this screen.
+    // One scroll per tab, alive while the card is open: when switching tabs and coming back, each one stays where it
+    // was. Another card starts from the top.
     val detailsScroll = remember(card.id) { androidx.compose.foundation.ScrollState(0) }
     val filesList = remember(card.id) { androidx.compose.foundation.lazy.LazyListState() }
     val commentsList = remember(card.id) { androidx.compose.foundation.lazy.LazyListState() }
@@ -205,9 +203,8 @@ fun CardDetailsContent(
         // which is where the web puts it.
         CardLinkPreview(card = card, authHeader = authHeader)
 
-        // The main action goes ABOVE the tabs, not inside one of them: marking a card as done is not
-        // one more detail of the Details tab, it is what people come to do. It used to be buried at
-        // the end of that tab.
+        // The main action goes ABOVE the tabs, not inside one of them: marking a card as done is not one more detail
+        // of the Details tab, it is what people come to do.
         if (!card.archived && !readOnly) {
             MarkAsDoneButton(
                 isDone = !card.done.isNullOrEmpty(),
@@ -216,10 +213,8 @@ fun CardDetailsContent(
             )
         }
 
-        // Tabs from the canvas design: a pill on the icon, the label below and a counter on those
-        // that have one. It used to be a `TabRow` of bare icons with no text: four symbols and
-        // guessing which was which, and no way to tell how many attachments or comments there were
-        // without opening them.
+        // Each tab has a label and, if applicable, a counter: with bare icons you would have to guess which is which,
+        // and open them to know how many attachments or comments there are.
         CardDetailTabs(
             selected = selectedTabIndex,
             attachmentCount = card.attachmentCount ?: attachments.size,
@@ -342,8 +337,7 @@ private fun CardDetailTabs(
                 modifier = Modifier
                     .weight(1f)
                     .clip(RoundedCornerShape(16.dp))
-                    // By name and not by index: the E2E tests that looked them up by `contentDescription` broke
-                    // as soon as a tab changed its label ("Attachments" became "Files" in the redesign).
+                    // For the E2E tests. The name comes from the label, so renaming a tab changes it too.
                     .testTag("card_tab_${tab.label.lowercase()}")
                     .clickable { onSelect(index) }
                     .padding(vertical = 4.dp),
@@ -407,9 +401,9 @@ private fun CardDetailTabs(
 }
 
 /**
- * Split button of the main action, from the canvas design: the action on the left and its menu on
- * the right. The menu carries "Archive card", which is what is usually done right after marking it
- * done and would otherwise have to be looked for in the overflow menu.
+ * Split button of the main action: the action on the left and its menu on the right. The menu carries "Archive card",
+ * which is what is usually done right after marking it done and would otherwise have to be looked for in the overflow
+ * menu.
  */
 @Composable
 private fun MarkAsDoneButton(

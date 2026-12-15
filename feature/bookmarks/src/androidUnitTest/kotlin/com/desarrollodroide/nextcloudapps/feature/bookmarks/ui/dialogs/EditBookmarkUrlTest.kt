@@ -7,9 +7,8 @@ import kotlin.test.assertNull
 /**
  * The URL that comes out of the edit dialog.
  *
- * The use case requires a scheme (`^(https?|ftp|file)://`). The dialog used to send whatever the
- * user had typed: "example.com" went out and was rejected, the dialog had already closed — the
- * typed text lost — and the list was replaced by a full-screen error.
+ * The use case requires a scheme (`^(https?|ftp|file)://`). If "example.com" were sent as is, it would be rejected with
+ * the dialog already closed and what was typed lost.
  */
 class EditBookmarkUrlTest {
 
@@ -28,8 +27,7 @@ class EditBookmarkUrlTest {
 
     @Test
     fun `invalid input is rejected in the dialog and not in the use case`() {
-        // The negative counterpart: without it, "it is completed" would pass with code that accepted
-        // anything, and we would be back to the full-screen error.
+        // The negative counterpart: without it, the test above would pass with code that accepted anything.
         assertNull(normalizeUrl(""))
         assertNull(normalizeUrl("   "))
         assertNull(normalizeUrl("https://"))
@@ -38,9 +36,8 @@ class EditBookmarkUrlTest {
 
     @Test
     fun `an address with spaces inside is not valid`() {
-        // "qa example" used to pass as "https://qa example", the server rejected it with 400 and the
-        // change stayed pending forever ("1 change couldn't sync yet — will retry") with the app
-        // showing a URL the server never had.
+        // The server rejects "https://qa example" with 400: the change would stay pending forever, with the app showing
+        // a URL the server does not have.
         assertNull(normalizeUrl("qa example"))
         assertNull(normalizeUrl("https://qa example.com"))
         assertNull(normalizeUrl("example.com/a b"))

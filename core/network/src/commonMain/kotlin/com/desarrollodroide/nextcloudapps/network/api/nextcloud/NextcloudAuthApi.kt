@@ -35,16 +35,14 @@ interface NextcloudAuthApi {
     ): AppPasswordResult
     
     /**
-     * Exchanges the **one-time** password from an `nc://onetime-login/` QR for a real app
-     * password.
+     * Exchanges the **one-time** password from an `nc://onetime-login/` QR for a real app password.
      *
      * `GET /ocs/v2.php/core/getapppassword-onetime`, with Basic Auth and the QR password.
      * Available since **Nextcloud 33**.
      *
-     * This is NOT the same as [getAppPassword]. The QR token is good for **this call only**: the
-     * server requires the session to come from a `one_time_token` and returns a new PERMANENT
-     * token. With the QR token, any other API request is rejected — which is exactly what happened
-     * when it was used directly as an app password.
+     * This is NOT the same as [getAppPassword]. The QR token is good for **this call only**: the server
+     * requires the session to come from a `one_time_token` and returns a new PERMANENT token. With the QR token
+     * any other API request is rejected, so it cannot be used directly as an app password.
      *
      * A 403 here means "that code was already used or is not a one-time code", not 2FA.
      */
@@ -57,8 +55,7 @@ interface NextcloudAuthApi {
     /**
      * Test server connection and verify it's Nextcloud.
      *
-     * Prefer [validateServer] in new code — this Boolean entry point loses
-     * information about *why* a server isn't reachable.
+     * It does not say *why* a server isn't reachable: for that, use [validateServer].
      */
     suspend fun verifyServer(serverUrl: String): Boolean
 
@@ -101,10 +98,8 @@ interface NextcloudAuthApi {
 /**
  * Outcome of `GET /ocs/v2.php/core/getapppassword` with Basic Auth.
  *
- * Nextcloud's response codes carry different meanings — losing them by
- * collapsing to `null` produced "this account requires 2FA" messages for
- * plain wrong-password attempts. Each branch here lets the repository
- * surface the correct message.
+ * Nextcloud's response codes carry different meanings: collapsed to `null`, a plain wrong password would be
+ * shown as "this account requires 2FA". Each branch here lets the repository surface the correct message.
  */
 sealed class AppPasswordResult {
     /** 200 OK with an `apppassword` payload. */

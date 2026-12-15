@@ -55,7 +55,7 @@ interface AuthRepository {
     ): NextcloudAccount
 
     /**
-     * Structured pre-OAuth server validation. Prefer this over [verifyServer]
+     * Structured pre-OAuth server validation. It is more than a yes or no
      * for the login UI so it can render tailored error messages per
      * [ServerValidationResult] case.
      */

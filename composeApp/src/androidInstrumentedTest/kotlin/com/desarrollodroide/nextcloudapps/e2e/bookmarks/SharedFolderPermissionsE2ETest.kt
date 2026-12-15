@@ -20,24 +20,19 @@ import java.net.URL
 import java.util.Base64
 
 /**
- * What can be done with a folder **shared with you** is decided by the server, not by the owner's
- * name.
+ * What can be done with a folder **shared with you** is decided by the server, not by the owner's name.
  *
- * ## Where it comes from
- *
- * On iOS, a folder inside another one only offered *Details*. It was not a broken button: the app
- * wrapped Select/Share/Rename/Move/Delete in an `if (isMine)`, comparing `folder.userId` with the
- * session's user name. But Nextcloud shares each folder with its own `canWrite`, and on the web a
- * folder shared **with write access** is handled like any other.
+ * Nextcloud shares each folder with its own `canWrite`, and on the web a folder shared **with write access** is
+ * handled like any other. Comparing `folder.userId` with the session's user name is not enough: it would leave
+ * only *Details* on every folder that belongs to someone else.
  *
  * ## Why both accounts are needed
  *
- * This cannot be tested with a single account: **A** has to share and **B** has to be the one
- * looking. With account A every folder is its own and the new path is never exercised. See
- * `E2ETestConfig`.
+ * This cannot be tested with a single account: **A** has to share and **B** has to be the one looking. With
+ * account A every folder is its own. See `E2ETestConfig`.
  *
- * The setup goes through the API on purpose: doing it through the UI would bring the sharing flow
- * (another path, other failures) into a test that is about permissions.
+ * The setup goes through the API on purpose: doing it through the UI would bring the sharing flow (another
+ * path, other failures) into a test that is about permissions.
  */
 @RunWith(AndroidJUnit4::class)
 @LargeTest
@@ -107,14 +102,12 @@ class SharedFolderPermissionsE2ETest : BaseE2ETest() {
     /**
      * Opens the ⋮ and returns the menu texts, **retrying** until [waitingFor] shows up.
      *
-     * The permissions are not there when the screen opens: the app asks the server for each shared
-     * folder and that takes a while (about 15 s in the test account, which carries eleven). Until
-     * they arrive, someone else's folder is drawn as read-only. Without this retry the test read the
-     * menu too early and failed even with the fix in place: the same folder shows Rename/Move/Delete
-     * as soon as the permissions land.
+     * The permissions are not there when the screen opens: the app asks the server for each shared folder and
+     * that takes a while. Until they arrive, someone else's folder is drawn as read-only, and
+     * Rename/Move/Delete only show up as soon as the permissions land.
      *
-     * For the read-only case there is nothing to wait for (it is the final state), so
-     * `waitingFor = null` is passed and it reads once.
+     * For the read-only case there is nothing to wait for (it is the final state), so `waitingFor = null` is
+     * passed and it reads once.
      */
     private fun openFolderMenu(waitingFor: String? = null): List<String> {
         val menu = "bm_folder_menu_${folderId}"
@@ -134,10 +127,9 @@ class SharedFolderPermissionsE2ETest : BaseE2ETest() {
         val deadline = System.currentTimeMillis() + 40_000
         var seen: List<String>
         while (true) {
-            // `Details` is in the menu no matter what (it is the only entry that survives on a
-            // read-only folder), so it works as the signal "the menu is already open". Without
-            // waiting for it the screen underneath was read and the failure showed up as a menu
-            // containing only the clock time.
+            // `Details` is in the menu no matter what (it is the only entry that survives on a read-only
+            // folder), so it works as the signal "the menu is already open". Without waiting for it, the screen
+            // underneath is read instead of the menu.
             device.findObject(By.res(menu))?.click()
             if (device.wait(Until.findObject(By.text("Details")), 5_000) == null) {
                 device.findObject(By.res(menu))?.click()
@@ -183,8 +175,8 @@ class SharedFolderPermissionsE2ETest : BaseE2ETest() {
             "Without canWrite the server rejects these actions, but the menu offers them: $extra",
             extra.isEmpty()
         )
-        // The other half of the fix: that it is UNDERSTOOD. Removing five entries without saying
-        // anything leaves the user thinking there is no way to do it.
+        // The other half: that it is UNDERSTOOD. Leaving five entries out without saying anything leaves the
+        // user thinking there is no way to do it.
         assertTrue(
             "The menu does not explain why it is read-only. Menu seen: $items",
             items.any { it.contains("read-only", ignoreCase = true) }

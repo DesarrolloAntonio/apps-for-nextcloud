@@ -5,9 +5,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/**
- * The "3/5" counter that the Deck web UI shows on the card and the app did not have.
- */
+/** The "3/5" counter shown on the card, as in the Deck web UI. */
 class CardChecklistTest {
 
     @Test

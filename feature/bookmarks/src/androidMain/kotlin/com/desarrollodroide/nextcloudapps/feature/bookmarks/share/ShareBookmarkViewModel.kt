@@ -28,7 +28,7 @@ sealed interface ShareBookmarkState {
     /** No session: nothing can be saved until the user signs in to the app. */
     data object NotSignedIn : ShareBookmarkState
 
-    /** Lo compartido no trae ninguna URL. */
+    /** What was shared has no URL. */
     data object NoLink : ShareBookmarkState
 
     data class Ready(
@@ -37,9 +37,9 @@ sealed interface ShareBookmarkState {
         val folders: List<ShareFolderOption>,
         val selectedFolderId: Int,
         /**
-          * If the link is already saved: the folders it is in ("No folder" for the root). `null` if it is
-          * not. Saving is still allowed (e.g. to also put it in another folder), but with a warning,
-          * because offline the sync deduplication can fail and create a duplicate.
+         * The folders that already hold this link ("No folder" for the root), or `null` if it is not saved. Saving is
+         * still allowed, e.g. to put it in another folder too, but with a warning: offline, the sync deduplication
+         * can fail and create a duplicate.
          */
         val alreadySavedIn: List<String>? = null,
         val isSaving: Boolean = false,
@@ -51,12 +51,11 @@ sealed interface ShareBookmarkState {
 }
 
 /**
- * Saves a link shared from another app (Chrome, for example) as a bookmark, letting the user pick
- * the folder first, the way Telegram lets you pick the chat. Android only: iOS will do it with its
- * own share extension, so this does not go in commonMain.
+ * Saves a link shared from another app (Chrome, for example) as a bookmark, letting the user pick the folder first.
+ * Android only: iOS shares through its own extension, so this does not go in commonMain.
  *
- * It uses the same path as the app: the bookmark is created locally right away and, offline, it
- * stays pending and is uploaded on the next sync.
+ * It uses the same path as the app: the bookmark is created locally right away and, offline, it stays pending
+ * and is uploaded on the next sync.
  *
  * @param lastFolderId folder chosen last time (or the Direct Share shortcut's), to leave it preselected
  * @param rememberFolder stores the chosen folder for next time.
@@ -76,7 +75,7 @@ class ShareBookmarkViewModel(
 
     private var account: NextcloudAccount? = null
 
-    /** Whether the user has already picked a folder: from then on the last-used one no longer overrides it. */
+    /** The user has picked a folder: from then on the last-used one does not override it. */
     private var folderPicked = false
 
     init {
@@ -107,14 +106,12 @@ class ShareBookmarkViewModel(
                 .map { ShareFolderOption(it.folder.id, it.folder.title, it.depth) }
             _state.update { current ->
                 when (current) {
-                    // Saved: do not go back to Ready with the emission the bookmark itself causes
-                    // (ver ShareNoteViewModel).
+                    // Already saved: the emission that the new bookmark itself causes must not go back to Ready.
                     is ShareBookmarkState.Saved -> current
                     is ShareBookmarkState.Ready -> current.copy(
                         folders = folders,
-                        // Until the user picks one, the last-used folder keeps being retried: with an empty cache on
-                        // open, that folder does not arrive until the server answers, and the root used
-                        // to stay selected.
+                        // Until the user picks one, the last-used folder is tried again on each emission: with an empty
+                        // cache, it only arrives with the server's answer.
                         selectedFolderId = (
                             if (folderPicked) current.selectedFolderId
                             else lastFolderId ?: current.selectedFolderId

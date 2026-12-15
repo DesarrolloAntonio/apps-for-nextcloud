@@ -2,14 +2,12 @@ package com.desarrollodroide.nextcloudapps.feature.notes.ui.adaptive
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.LabelOff
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.filled.*
-import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material.icons.automirrored.filled.Label
 import androidx.compose.material.icons.automirrored.filled.Notes
@@ -63,11 +61,9 @@ fun NotesSidebarPaneContent(
     val totalCount = notes.size
     val favoritesCount = notes.count { it.favorite }
 
-    // On tablet the two panes are side by side and each one blurs ITS OWN content: the bar
-    // on the left came out a different tone than the one on the right and the seam between the two was
-    // a straight vertical line in the middle of the header. Here the blur adds nothing anyway (the sidebar
-    // has hardly any content to pass underneath), so in expanded it is turned off and both
-    // headers end up the same color.
+    // On a tablet each pane blurs ITS OWN content, so the two bars would have different tones, with a visible seam in
+    // the middle of the header. The sidebar has hardly any content to pass underneath, so its blur is the one turned
+    // off.
     val backdropBlur = rememberBackdropBlurState(enabled = !isExpanded)
 
     Surface(
@@ -104,8 +100,8 @@ fun NotesSidebarPaneContent(
                         }
                     },
                     actions = {
-                        // List-style toggle (Sidebar → Compact). Phone only — the parent
-                        // passes null on tablet, where the 3-pane layout always wins.
+                        // List-style toggle (Sidebar → Compact). Phone only: the parent passes null on a tablet,
+                        // which always has the sidebar.
                         onToggleListStyle?.let { toggle ->
                             FilledIconButton(
                                 onClick = toggle,
@@ -155,12 +151,10 @@ fun NotesSidebarPaneContent(
                                 }
                             }
                         }
-                        // The sidebar has no create action, on purpose.
-                        // A Notes category is not an object you create: it is born when a name is assigned to
-                        // a note (see `CategoryDialog`), and the list here is derived from
-                        // the notes, so an empty category is not even representable. So there
-                        // is nothing to create from this pane. (In Bookmarks there is: its folders are
-                        // real objects and can be empty, which is why its sidebar does carry a '+'.)
+                        // There is no "new category" here, on purpose: a Notes category is not an object, it is born
+                        // when its name is assigned to a note (see `CategoryDialog`), so an empty one is not even
+                        // representable. In Bookmarks the folders are real objects and can be empty, which is why its
+                        // sidebar does carry a "+".
                     },
                     colors = TopAppBarDefaults.topAppBarColors(
                         containerColor = Color.Transparent,
@@ -250,15 +244,7 @@ fun NotesSidebarPaneContent(
                     // through "All Notes").
                     val uncategorizedCount = notes.count { it.category.isBlank() }
                     val showUncategorized = uncategorizedCount > 0
-                    // The guard used to be `categories.isNotEmpty()`, which ate exactly the case this
-                    // section exists to cover: if NO note has a category, `categories` is
-                    // empty, and the "Uncategorized" row went with it, so the notes without a
-                    // category were reachable only through "All Notes", which is literally what
-                    // the comment above says must not happen.
-                    //
-                    // The code further below gives it away: `if (categories.isEmpty()) Single`
-                    // inside a block that only runs when it is NOT empty. That branch was
-                    // unreachable, and it is the shape the row has to have when it is alone.
+                    // Also when NO note has a category: "Uncategorized" is then the only row.
                     if (categories.isNotEmpty() || showUncategorized) {
                         item {
                             Spacer(modifier = Modifier.height(16.dp))

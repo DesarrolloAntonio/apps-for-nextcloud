@@ -29,8 +29,7 @@ fun NoteGridCard(
             .fillMaxWidth()
             .aspectRatio(1f)
             .clickable(onClick = onClick),
-        // 28dp like the list card: it used to be 12 and switching from grid to list changed the
-        // shape of the same note.
+        // 28dp like the list card: switching from grid to list does not change the shape of a note.
         shape = RoundedCornerShape(28.dp),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainer
@@ -67,8 +66,7 @@ fun NoteGridCard(
                         Icon(
                             imageVector = if (note.favorite) Icons.Default.Star
                             else Icons.Outlined.StarBorder,
-                            // Without a name, TalkBack reads just "button". Same text as the
-                            // list card, which did have it.
+                            // Without a name, TalkBack reads just "button". Same text as the list card.
                             contentDescription = if (note.favorite) "Remove from favorites"
                             else "Add to favorites",
                             tint = if (note.favorite) MaterialTheme.colorScheme.primary
@@ -112,8 +110,7 @@ fun NoteGridCard(
                     Spacer(modifier = Modifier.width(1.dp))
                 }
 
-                // In the list the read-only note carries its badge; in the grid
-                // it looked the same as an editable one.
+                // Without it, a read-only note looks the same as an editable one.
                 if (note.readonly) {
                     Icon(
                         imageVector = Icons.Default.Lock,

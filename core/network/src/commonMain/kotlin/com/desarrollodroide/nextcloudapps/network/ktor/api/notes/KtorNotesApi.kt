@@ -166,11 +166,11 @@ internal class KtorNotesApi(
         when {
             response.status.isSuccess() -> { /* deleted successfully */ }
             response.status.value == 404 -> {
-                // Note already deleted on server — treat as success (same as reference app)
+                // Note already deleted on server — treat as success
                 logger.d { "Note $id not found on server (already deleted), removing locally" }
             }
-            // N2: a 500 is a real server error, NOT an idempotent "already gone". Propagate it
-            // instead of faking a successful delete (which left client and server inconsistent).
+            // A 500 is a real server error, NOT an idempotent "already gone". Taken for a successful delete, it
+            // would leave client and server inconsistent.
             else -> throw HttpException(response.status.value, "Failed to delete note $id: ${response.status}")
         }
     }

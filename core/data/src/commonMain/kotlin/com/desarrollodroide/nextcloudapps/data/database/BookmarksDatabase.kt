@@ -19,8 +19,8 @@ import com.desarrollodroide.nextcloudapps.data.database.entities.BookmarkTagEnti
         BookmarkFolderEntity::class,
         BookmarkTagEntity::class
     ],
-    // 2: `BookmarkEntity.pendingFields` — which fields were edited offline, so the drain does not
-    // overwrite what was changed elsewhere. Migration: `BOOKMARKS_MIGRATION_1_2`.
+    // 2: `BookmarkEntity.pendingFields` — which fields were edited offline, so the drain does not overwrite
+    // what was changed elsewhere. Migration: `BOOKMARKS_MIGRATION_1_2`.
     version = 2,
     exportSchema = true
 )

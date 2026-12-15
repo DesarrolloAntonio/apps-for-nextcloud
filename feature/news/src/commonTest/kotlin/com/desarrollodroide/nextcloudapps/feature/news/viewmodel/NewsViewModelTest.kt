@@ -9,7 +9,6 @@ import com.desarrollodroide.nextcloudapps.domain.usecase.news.NewsPreferencesUse
 import com.desarrollodroide.nextcloudapps.domain.usecase.news.SyncNewsUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.SessionUseCase
 import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsFilter
-import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsSettings
 import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsUiAction
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -172,9 +171,8 @@ class NewsViewModelTest {
 
     @Test
     fun `the open article keeps its full body when a global list re-emits its cut row`() = runTest {
-        // From Starred, Unread, All or a search the lists carry the body cut to 500 characters. The open
-        // article was completed with the full body, but the next emission of the list overwrote it with
-        // the cut row: 20,676 characters in Room and three lines on screen.
+        // From Starred, Unread, All or a search the lists carry a truncated body. The open article is completed with
+        // the full one, which the next emission of the list must not overwrite.
         setupSession()
         val full = testNewsItem(id = 10, unread = false, starred = true, body = "x".repeat(2_000))
         val truncated = full.copy(body = "x".repeat(500))
@@ -216,7 +214,7 @@ class NewsViewModelTest {
         val item = testNewsItem(id = 10, unread = true)
         viewModel.onAction(NewsUiAction.SelectItem(item))
 
-        // Selection still happens, but the read state must not change (A6)
+        // Selection still happens, but the read state must not change
         assertEquals(item, viewModel.uiState.value.selectedItem)
         assertFalse(newsRepo.markItemReadCalls.contains(10L))
     }
@@ -324,8 +322,7 @@ class NewsViewModelTest {
 
     @Test
     fun `a star or read change is pushed to the server shortly after - in one batch`() = runTest {
-        // Read and starred used to stay only in Room until the next sync; the other device did not see
-        // the star (30 s or more).
+        // Otherwise the web and the other devices would not see the star until the next sync.
         setupSession()
         val viewModel = createViewModel()
         advanceUntilIdle()
@@ -407,7 +404,7 @@ class NewsViewModelTest {
 
     @Test
     fun `markFolderRead marks only that folder and never the whole account`() = runTest {
-        // The folder branch fell back to markAllRead, which cuts by id over the WHOLE account.
+        // markAllRead cuts by id over the WHOLE account.
         setupSession()
         val viewModel = createViewModel()
 
@@ -421,9 +418,8 @@ class NewsViewModelTest {
 
     @Test
     fun `mark read in Starred touches ONLY those articles - never the whole account`() = runTest {
-        // In *Starred* (and with a search set) there is no feed or folder, so the screen fell back to
-        // `MarkAllRead`, which is `unread = 1 AND id <= :newest` over the WHOLE account, while the dialog
-        // promised "every article in "Starred"". It cannot be undone.
+        // In *Starred* (and with a search set) there is no feed or folder. `MarkAllRead` would mark the WHOLE account,
+        // with no undo, while the dialog promises "every article in "Starred"".
         setupSession()
         val viewModel = createViewModel()
 
@@ -449,8 +445,7 @@ class NewsViewModelTest {
 
     @Test
     fun `with the list open - the All filter shows articles`() = runTest {
-        // With no feed or folder, "All" fell into the "nothing to observe" branch and the list stayed
-        // EMPTY: the screen said "No articles yet" with "2001 unread" in the header.
+        // "All" without a feed or folder is the global view, not "nothing to observe": the list cannot be empty.
         setupSession()
         newsRepo.itemsFlow.value = listOf(testNewsItem(id = 10, title = "Article", unread = true))
         val viewModel = createViewModel()
@@ -463,9 +458,8 @@ class NewsViewModelTest {
 
     @Test
     fun `on the feeds screen - All does not load the whole account`() = runTest {
-        // The negative pair: the entry screen only shows feeds, and loading every article (with its body)
-        // just to not draw them wastes memory (thousands of articles and tens of MB of bodies on a big
-        // account).
+        // The negative pair: the entry screen only shows feeds, and loading every article just
+        // to not draw them wastes memory.
         setupSession()
         newsRepo.itemsFlow.value = listOf(testNewsItem(id = 10, title = "Article", unread = true))
         val viewModel = createViewModel()
@@ -480,8 +474,7 @@ class NewsViewModelTest {
 
     @Test
     fun `the warning does not repeat the prefix the exception already carries`() = runTest {
-        // Adding a feed with a URL that does not exist used to show
-        // "Failed to create feed: Failed to create feed: 404 Not Found".
+        // The network layer's message already starts with "Failed to create feed".
         setupSession()
         newsRepo.createFeedResult = Result.failure(IllegalStateException("Failed to create feed: 404 Not Found"))
         val viewModel = createViewModel()
@@ -776,8 +769,7 @@ class NewsViewModelTest {
 
     @Test
     fun `refresh with articles already stored completes a first sync that was cut`() = runTest {
-        // With stored feeds the first sync was never repeated, and if it had been cut the account kept
-        // whatever arrived (400 of 4,653 articles).
+        // With stored feeds the first sync does not run again: if it was cut, the older articles would never arrive.
         setupSession()
         newsRepo.feedsFlow.value = listOf(testNewsFeed(id = 1))
         newsRepo.itemsFlow.value = listOf(testNewsItem(id = 10))
@@ -911,8 +903,8 @@ class NewsViewModelTest {
 
     @Test
     fun `on start the saved value is read back`() = runTest {
-        // The other half: without this, saving would be useless because on opening the app the setting
-        // was rebuilt with the default value.
+        // The other half: without this, saving would be useless because on opening the app the setting would be
+        // rebuilt with the default value.
         setupSession()
         prefsRepo.setHideEmptyFolders(true)
 
@@ -925,15 +917,13 @@ class NewsViewModelTest {
         )
     }
 
-    // MARK: - the sync button stayed visible
+    // MARK: - Sync indicator
 
     @Test
     fun `the indicator keeps spinning while a push is in flight`() = runTest {
-        // The report: "you mark a big feed as read and switch to another while it syncs, the sync button
-        // stays visible". Switching feed launches a silent push; switching AGAIN launches a second one
-        // that finds the lock taken and returns at once without uploading anything. With a boolean
-        // `isSyncing`, that second path switched the indicator off for both: spinner stopped, queue full
-        // and the button stuck on screen.
+        // Switching feed launches a silent push; switching AGAIN launches a second one that finds the lock
+        // taken and returns at once without uploading anything. It must not switch the indicator off while
+        // the first one is still uploading.
         setupSession()
         val viewModel = createViewModel()
         advanceUntilIdle()
@@ -964,8 +954,8 @@ class NewsViewModelTest {
 
     @Test
     fun `the user tap waits for the background push instead of giving up`() = runTest {
-        // The counterpart of the previous one: without `waitForInFlight`, the SyncManager `tryLock` returned
-        // `success(0)` at once and the tap uploaded nothing. With the flag, the tap queues up.
+        // The counterpart of the previous one: without `waitForInFlight`, the tap would get an immediate `success(0)`
+        // that uploads nothing. With the flag, it queues up.
         setupSession()
         val viewModel = createViewModel()
         advanceUntilIdle()
@@ -987,12 +977,9 @@ class NewsViewModelTest {
     // MARK: - "Unread only" filter
 
     /**
-     * With the "unread only" filter, coming back from an article's detail used to send the list to the
-     * top.
-     *
-     * The cause is here, not in the scroll: the article is marked read when opened and the Room query
-     * (which only returns unread items) re-emitted without it, so **the list shrank under the finger**.
-     * Now it is restored in memory, marked as read.
+     * Opening an article marks it as read, and the Room query (which only returns unread items) re-emits without it. If
+     * **the list shrank under the finger**, coming back from the detail would send it to the top, so the article is
+     * restored in memory, marked as read.
      */
     @Test
     fun `with the unread filter - an article that gets read stays in the list`() = runTest {
@@ -1136,5 +1123,16 @@ class NewsViewModelTest {
         advanceUntilIdle()
 
         assertEquals(listOf(2L), viewModel.uiState.value.feeds.map { it.id })
+    }
+
+    @Test
+    fun `refreshing right after scrolling does not lose what was read`() = runTest {
+        setupSession()
+        val viewModel = createViewModel()
+        viewModel.onAction(NewsUiAction.MarkItemsAsReadOnScroll(listOf(1L, 2L)))
+
+        viewModel.onAction(NewsUiAction.Refresh)
+
+        assertEquals(listOf(1L, 2L), newsRepo.markedReadInBatch)
     }
 }

@@ -23,10 +23,9 @@ import kotlin.test.assertTrue
 import kotlin.test.assertNull
 
 /**
-  * Moving a card from one stack to another **on the server** made the app delete it and create it
-  * again, and by CASCADE it took its comments with it. The card reappeared, so the only thing the
-  * user noticed was that their comments had vanished — and only sometimes, because it depended on
-  * the order in which the stacks were traversed.
+ * Moving a card from one stack to another **on the server** must not delete and recreate it here: by CASCADE it
+ * would lose its comments. All the cards are saved before any stack is cleaned up, so the order of the stacks
+ * does not matter.
  */
 class StackRepositoryImplTest {
 
@@ -77,9 +76,8 @@ class StackRepositoryImplTest {
 
     @Test
     fun `offline a board never downloaded gives an error even if its lists come from the board list`() = runTest {
-        // The lists arrive with `GET /boards?details=true` (without cards). Opening offline a board that
-        // had never been opened showed its lists EMPTY ("No cards yet") instead of an error with "Retry":
-        // the server had a card.
+        // The lists arrive with `GET /boards?details=true`, without cards. Opening offline a board that has
+        // never been opened has to give an error with "Retry", not EMPTY lists: the server may have cards.
         db.store.boards[1] = com.desarrollodroide.nextcloudapps.data.repository.deck.deckBoard(1)
         db.store.stacks[10] = com.desarrollodroide.nextcloudapps.data.repository.deck.deckStack(10, 1)
         api.getStacksError = RuntimeException("Unable to resolve host")
@@ -91,7 +89,7 @@ class StackRepositoryImplTest {
 
     @Test
     fun `offline a board already downloaded is still served from the cache`() = runTest {
-        // The pair: with its cards in Room (it was opened at some point with network), it is shown offline.
+        // The pair: with its cards in Room (the board has been opened with network), it is shown offline.
         db.store.boards[1] = com.desarrollodroide.nextcloudapps.data.repository.deck.deckBoard(1)
         db.store.stacks[10] = com.desarrollodroide.nextcloudapps.data.repository.deck.deckStack(10, 1)
         db.store.cards[100] = com.desarrollodroide.nextcloudapps.data.repository.deck.deckCard(100, stackId = 10)
@@ -220,9 +218,8 @@ class StackRepositoryImplTest {
 
     @Test
     fun `if the server rejects the column for permissions it is NOT queued`() = runTest {
-        // The real case: an account with `edit` but not `manage` on a shared board. Before, this
-        // fell into the generic `catch`, was saved as PENDING_CREATE and stayed "pending" forever,
-        // retrying against a server that would always say no.
+        // An account with `edit` but not `manage` on a shared board: the server will always say no, so as
+        // PENDING_CREATE the column would be retried forever.
         api.createStackError = HttpException(403, "Forbidden")
 
         val result = repository.createStack(stackTestAccount, boardId = 1, title = "Nueva", order = 0)
@@ -236,8 +233,8 @@ class StackRepositoryImplTest {
 
     @Test
     fun `with no network the column IS queued`() = runTest {
-        // The negative pair. Without this, `createStack` could always fail and the test above would
-        // keep passing — and we would have broken offline mode, which is what should queue.
+        // The negative pair. Without this, `createStack` could always fail and the test above would keep
+        // passing, with offline mode broken.
         api.createStackError = RuntimeException("Connection refused")
 
         val result = repository.createStack(stackTestAccount, boardId = 1, title = "Nueva", order = 0)
@@ -251,9 +248,8 @@ class StackRepositoryImplTest {
 
     @Test
     fun `offline two columns in a row stay in the order they were created`() = runTest {
-        // Both came out with `order = 999` (the use case default) and the tie put the SECOND one in front.
-        // The newly created column appeared before the previous one, and the E2E "Stack B should exist
-        // locally" looked for it where it was not.
+        // Both arrive with `order = 999` (the use case default): on a tie the SECOND one would be drawn in
+        // front of the first.
         api.createStackError = RuntimeException("Connection refused")
 
         val a = repository.createStack(stackTestAccount, boardId = 1, title = "A", order = 999).getOrThrow()

@@ -80,17 +80,14 @@ fun BoardWorkspacePaneContent(
     val sessionInfo = remember { sessionUseCase.currentSessionInfo() }
     val authHeader = sessionUseCase.currentSessionInfo()?.authHeader.orEmpty()
 
-    // Rotating used to close the dialog and lose what was typed. As in Bookmarks: the switches and
-    // the **ids** are saved with `rememberSaveable`; the card or the list are resolved from the
-    // state, which is not `Parcelable`.
+    // The switches and the **ids** are saved with `rememberSaveable`, so that rotating does not close the dialog and
+    // lose what was typed. The card or the list are resolved from the state, because they are not `Parcelable`.
     var showAddStackDialog by rememberSaveable { mutableStateOf(false) }
     var selectedStackId by rememberSaveable { mutableStateOf<Int?>(null) }
     var showAddCardDialog by rememberSaveable { mutableStateOf(false) }
     var showFilterPanel by rememberSaveable { mutableStateOf(false) }
-    // In-board search: native M3 bar at the bottom, ALWAYS visible, filtering live, the same
-    // treatment as on iOS, where a bare `.searchable` is placed at the bottom on the iPhone. The
-    // query goes back to the ViewModel (`updateBoardSearchQuery`), so Android and iOS share the
-    // filtering again and the board visibly narrows as you type.
+    // In-board search, filtering live. The query goes to the ViewModel (`updateBoardSearchQuery`), so Android and iOS
+    // share the filtering.
     val searchFieldState = key(boardId) { rememberTextFieldState() }
     LaunchedEffect(searchFieldState) {
         snapshotFlow { searchFieldState.text.toString() }
@@ -106,14 +103,11 @@ fun BoardWorkspacePaneContent(
     var moveCopyCardId by rememberSaveable { mutableStateOf<Int?>(null) }
     var renamingStackId by rememberSaveable { mutableStateOf<Int?>(null) }
     var deletingStackId by rememberSaveable { mutableStateOf<Int?>(null) }
-    // Deleting a card from the board used to call `deleteCard` straight away, without asking,
-    // while the SAME action in "Upcoming cards" did confirm (`UpcomingCardsPaneContent`). The list
-    // and the board also ask. It was missing here.
+    // Deleting a card asks for confirmation, the same as in "Upcoming cards".
     var deletingCardId by rememberSaveable { mutableStateOf<Int?>(null) }
     var showPendingSyncSheet by rememberSaveable { mutableStateOf(false) }
-    // The search no longer lives pinned at the bottom: the magnifier in the action bar opens it. If
-    // something is typed it stays visible no matter what, or there would be no way to clear the
-    // filter.
+    // On a phone the magnifier in the action bar opens the search. If something is typed it stays visible no matter
+    // what, or there would be no way to clear the filter.
     var showSearchField by rememberSaveable { mutableStateOf(false) }
     var showReorderStacksSheet by rememberSaveable { mutableStateOf(false) }
 
@@ -187,9 +181,8 @@ fun BoardWorkspacePaneContent(
                 message = errorMessage,
                 duration = SnackbarDuration.Long
             )
-            // Without clearing it, the same repeated failure (e.g. "Show archived" offline, twice) left
-            // `error` with the same value, the effect did not relaunch and the second failure said
-            // nothing.
+            // Without clearing it, the same failure twice (e.g. "Show archived" offline) leaves `error` with the same
+            // value: the effect does not relaunch and the second failure says nothing.
             viewModel.clearError()
         }
     }
@@ -272,7 +265,7 @@ fun BoardWorkspacePaneContent(
                         }
                     },
                     actions = {
-                        // From the canvas design: who is on the board, without opening the details.
+                        // Who is on the board, without opening the details.
                         BoardMemberAvatars(
                             names = board?.users.orEmpty().map { it.displayname?.takeIf(String::isNotBlank) ?: it.uid },
                             uids = board?.users.orEmpty().map { it.uid },
@@ -399,13 +392,10 @@ fun BoardWorkspacePaneContent(
                 }
                 }
 
-                // Material defines the search bar as "a persistent and prominent field AT THE TOP", and for
-                // large screens it calls for `DockedSearchBar` instead of `SearchBar`: the full-screen
-                // expansion makes no sense in a wide pane. This also makes the board pane read like the list
-                // pane, which already had its search at the top (there used to be two search fields on the
-                // same screen, one top left and another bottom right).
+                // In a wide pane the search is docked at the top, as Material asks for large screens: the full-screen
+                // expansion of `SearchBar` makes no sense here. The list pane also has its search at the top.
                 //
-                // On mobile it stays at the bottom on purpose: thumb reach rules there, and it is what iOS
+                // On a phone it stays at the bottom on purpose: that is where the thumb reaches, and it is what iOS
                 // does with `.searchable` on the iPhone.
                 if (widePane) {
                     BoardDockedSearch(
@@ -509,8 +499,7 @@ fun BoardWorkspacePaneContent(
                     showCardCoverImages = uiState.showCardCoverImages,
                     stacksReady = uiState.stacksReady,
                     searchQuery = uiState.boardSearchQuery,
-                    useHorizontalScroll = true, // Tablet: horizontal scroll with multiple columns
-                    columnWidth = 320, // Column width for tablet
+                    columnWidth = 320,
                     onCardClick = { card ->
                         onCardClick(card.id)
                     },
@@ -542,8 +531,8 @@ fun BoardWorkspacePaneContent(
                     }
                 )
 
-                // With an always-present text field, the pane gives it the initial focus and the keyboard
-                // pops up on entering the board. This 1 dp sink takes the focus first.
+                // In a wide pane the search field is always present: the pane would give it the initial focus and the
+                // keyboard would pop up on entering the board. This 1 dp sink takes the focus first.
                 FocusSink()
 
                 // Filter panel bottom sheet
@@ -719,18 +708,7 @@ fun BoardWorkspacePaneContent(
 }
 }
 
-/**
- * The board search bar: attached at the bottom and always visible, like the native iOS
- * `.searchable` on the iPhone.
- *
- * It uses the Material 3 search field (`SearchBarDefaults.InputField`) and not the whole
- * `SearchBar` on purpose: `SearchBar` expands into a suggestions surface that would cover exactly
- * what we want to see here, the board narrowing as you type. That is why `expanded = false` and
- * `onExpandedChange` is empty: it stays in its pill shape and only collects text.
- *
- * At the bottom and not at the top because that is where the thumb reaches, and because the board
- * scrolls horizontally: a bar tied to the vertical scroll would be of no use here.
- */
+/** The search bar of a wide pane, docked at the top and always visible. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun BoardDockedSearch(
@@ -773,26 +751,28 @@ private fun BoardDockedSearch(
     )
 }
 
+/**
+ * The search bar of a phone, at the bottom, where the thumb reaches.
+ *
+ * It uses the Material 3 search field (`SearchBarDefaults.InputField`) and not the whole `SearchBar` on purpose:
+ * `SearchBar` expands into a suggestions surface that would cover exactly what we want to see here, the board
+ * narrowing as you type. That is why `expanded = false` and `onExpandedChange` is empty.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun BoardSearchInputBar(
     state: TextFieldState,
     modifier: Modifier = Modifier,
-    /**
-     * What to do with the X besides clearing the field. On mobile it closes the search; in a wide
-     * pane it is `null`, because the search is always shown there and there is nothing to close.
-     */
-    onClose: (() -> Unit)? = null
+    onClose: () -> Unit
 ) {
     Box(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 8.dp)
     ) {
-        // The M3 `InputField` comes with a TRANSPARENT container because, inside a `SearchBar`, the
-        // surface is supplied by the parent. On its own it looked flat against the background, so it
-        // gets the same wrapper the `SearchBar` would give it: its shape and container color, neither
-        // invented nor eyeballed.
+        // The M3 `InputField` comes with a TRANSPARENT container because, inside a `SearchBar`, the surface is
+        // supplied by the parent. On its own it looks flat against the background, so it gets the wrapper the
+        // `SearchBar` would give it: its shape and its container color.
         Surface(
             shape = SearchBarDefaults.inputFieldShape,
             color = SearchBarDefaults.colors().containerColor,
@@ -814,19 +794,17 @@ private fun BoardSearchInputBar(
                 )
             },
             trailingIcon = {
-                if (state.text.isNotEmpty() || onClose != null) {
-                    IconButton(
-                        onClick = {
-                            state.clearText()
-                            onClose?.invoke()
-                        },
-                        modifier = Modifier.testTag("board_search_close")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.Close,
-                            contentDescription = if (onClose != null) "Close search" else "Clear search"
-                        )
-                    }
+                IconButton(
+                    onClick = {
+                        state.clearText()
+                        onClose()
+                    },
+                    modifier = Modifier.testTag("board_search_close")
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Close,
+                        contentDescription = "Close search"
+                    )
                 }
             }
         )

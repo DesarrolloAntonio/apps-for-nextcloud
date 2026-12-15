@@ -15,15 +15,17 @@ import org.junit.runner.RunWith
 /**
  * E2E tests for Board offline operations.
  *
- * Tests verify that Board CRUD operations work correctly offline
- * and sync properly when connectivity is restored.
+ * Tests verify that Board CRUD operations work correctly offline and sync properly when connectivity is
+ * restored.
  *
  * Operations with offline support:
  * - Board Create (PENDING_CREATE)
  * - Board Update (PENDING_UPDATE)
  * - Board Delete (PENDING_DELETE)
  *
- * Run with: ./gradlew :composeApp:connectedAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.desarrollodroide.nextcloudapps.e2e.deck.BoardOfflineE2ETest
+ * Run with:
+ * ./gradlew :composeApp:connectedAndroidTest \
+ * -Pandroid.testInstrumentationRunnerArguments.class=com.desarrollodroide.nextcloudapps.e2e.deck.BoardOfflineE2ETest
  */
 @RunWith(AndroidJUnit4::class)
 @LargeTest
@@ -271,9 +273,8 @@ class BoardOfflineE2ETest : BaseE2ETest() {
      * Scrolls down if the section is not immediately visible.
      */
     private fun expandArchivedSection(): Boolean {
-        // Two manual scrolls are not enough: the *Archived* section sits at the END of the board
-        // list and the test account accumulates quite a few boards. `findScrolling` scrolls until
-        // it finds the section (or the list runs out) instead of giving up after the second try.
+        // The *Archived* section sits at the END of the board list and the test account accumulates quite a few
+        // boards. `findScrolling` scrolls until it finds the section or the list runs out.
         val archivedSection = findScrolling(By.textContains("Archived")) ?: return false
         archivedSection.click()
         waitFor(1500)

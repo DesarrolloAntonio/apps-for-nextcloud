@@ -11,13 +11,11 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * Two quick taps on the ← of Settings used to leave the app **blank**.
+ * Two quick taps on the ← of Settings must not leave the app **blank**.
  *
- * The second tap arrived before the screen was gone, so two `popBackStack()` calls ran: the first
- * removed Settings and the second removed **Home**, and the `NavHost` was left with nothing to draw.
- * There was no way back: only Back, which closes the app.
- *
- * The test was written to **fail first**: with the old code, after the double tap there is no tile.
+ * The second tap can arrive before the screen is gone. If it also ran `popBackStack()`, the first one would
+ * remove Settings and the second one **Home**, and the `NavHost` would be left with nothing to draw: the only
+ * way out would be Back, which closes the app.
  */
 @RunWith(AndroidJUnit4::class)
 @LargeTest
@@ -35,7 +33,7 @@ class SettingsNavigationE2ETest : BaseE2ETest() {
 
         val back = device.wait(Until.findObject(By.desc("Back")), TIMEOUT)
         assertNotNull("The ← of Settings is not visible", back)
-        // Both taps, without waiting in between: that is exactly the race that broke navigation.
+        // Both taps, without waiting in between: that is exactly the race.
         val (x, y) = back.visibleCenter.let { it.x to it.y }
         device.click(x, y)
         device.click(x, y)

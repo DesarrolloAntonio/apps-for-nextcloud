@@ -277,8 +277,8 @@ class BookmarksRepositoryImpl(
     ): Result<Bookmark> {
         val id = accountId(account)
         val existing = bookmarkDao.getBookmarkById(bookmarkId, id)
-        // Not in the local cache (e.g. opened from an online-only detail fetch): fall back to a
-        // direct online update so we don't regress that flow. Offline + uncached → genuine failure.
+        // Not in the local cache (e.g. opened from an online-only detail fetch): fall back to a direct online
+        // update. Offline and uncached is a genuine failure.
         if (existing == null) {
             return try {
                 bookmarksApi.updateBookmark(bookmarkId, request.toDTO()).item?.toDomain()
@@ -299,10 +299,10 @@ class BookmarksRepositoryImpl(
         } else {
             BookmarksSyncStatus.PENDING_UPDATE
         }
-        // Record WHAT the user changed. The Bookmarks PUT is partial, so when draining only that is
-        // sent: the whole row would erase on the server whatever had been written from the web.
-        // A row that was already pending from an earlier version does not know what it touched: it keeps
-        // being sent in full (`null`) until it uploads.
+        // Record WHAT the user changed. The Bookmarks PUT is partial, so when draining only that is sent: the
+        // whole row would erase on the server whatever had been written from the web.
+        // A row already pending with no record of its fields (`null`) keeps being sent in full until it
+        // uploads.
         val touchedFields = if (
             existing.syncStatus == BookmarksSyncStatus.PENDING_UPDATE && existing.pendingFields == null
         ) {
@@ -411,6 +411,7 @@ class BookmarksRepositoryImpl(
     ): Result<Unit> {
         return try {
             bookmarksApi.clickBookmark(url)
+            bookmarkDao.countClick(url, accountId(account))
             Result.success(Unit)
         } catch (e: Exception) {
             Result.failure(e)
@@ -435,9 +436,10 @@ class BookmarksRepositoryImpl(
                     val flattened = folders.flattenToEntities(accId)
                     bookmarkFolderDao.upsertFolders(flattened.filter { it.id !in protected })
 
-                    // Prunes the folders deleted on the server. Only the FULL tree is pruned: with `layers` the response is truncated in depth, so deep
-                    // folders would not appear in `flattened` and pruning would delete them while alive. And only
-                    // SYNCED rows, so creations/renames/deletes made offline are not thrown away.
+                    // Prunes the folders deleted on the server. Only the FULL tree is pruned: with `layers` the
+                    // response is truncated in depth, so deep folders would not appear in `flattened` and
+                    // pruning would delete them while alive. And only SYNCED rows, so creations/renames/deletes
+                    // made offline are not thrown away.
                     if (layers == null) {
                         val serverIds = flattened.map { it.id }.toHashSet()
                         val stale = bookmarkFolderDao.getSyncedFolderIds(accId)
@@ -651,10 +653,8 @@ class BookmarksRepositoryImpl(
         }
     }
 
-    // Root-hash persistence (change detection). Keyed per account so the change-detection
-    // baseline survives ViewModel recreation — reopening an unchanged account can then skip the whole
-    // /bookmark download. Mirrors Deck's KEY_BOARDS_SYNC_NOT_MODIFIED pattern (multiplatform-settings),
-    // no Room migration involved.
+    // Root-hash persistence (change detection). Kept per account in Settings, so it outlives the ViewModel:
+    // reopening an unchanged account can skip the whole /bookmark download.
     override suspend fun getPersistedRootHash(account: NextcloudAccount): String? {
         val stored = settings.get(rootHashKey(account), "")
         return stored.ifBlank { null }
@@ -1051,7 +1051,7 @@ class BookmarksRepositoryImpl(
     ): Result<Unit> {
         return try {
             bookmarksApi.hardDeleteBookmarkInFolder(folderId, bookmarkId)
-            // Also remove from local cache in case it was still there.
+            // The local cache may still have it.
             try {
                 val accountId = "${account.username}@${account.serverUrl}"
                 bookmarkDao.deleteBookmark(bookmarkId, accountId)

@@ -172,9 +172,8 @@ class ManageCardsUseCaseTest {
 
         useCase.updateCard(account, boardId = 1, stackId = 10, cardId = 5, title = Patch.Set("Test"))
 
-        // The use case must NOT invent values for fields the caller never touched.
-        // The repository merges those from the cached card; inventing them here is exactly what
-        // wiped done / duedate / order on unrelated edits.
+        // The use case must NOT invent values for fields the caller never touched: the repository merges those
+        // from the cached card, and inventing them here would wipe done / duedate / order on unrelated edits.
         val request = cardRepository.updateCardCalls[0].second
         assertTrue(request.description is Patch.Unchanged)
         assertTrue(request.duedate is Patch.Unchanged)

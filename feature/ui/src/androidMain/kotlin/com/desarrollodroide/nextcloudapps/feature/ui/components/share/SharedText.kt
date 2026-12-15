@@ -57,9 +57,9 @@ fun parseSharedText(text: String?, subject: String?): SharedText? {
 private val trackingParams = setOf("fbclid", "gclid", "dclid", "msclkid", "mc_cid", "mc_eid", "igshid")
 
 /**
- * [url] without the tracking parameters (`utm_*`, `fbclid`…). Safari, for example, adds
- * `utm_campaign=safari_share_1` to everything it shares, and it ended up stored in the card or
- * the bookmark. The rest of the URL is untouched, and so is the order of the other parameters.
+ * [url] without the tracking parameters (`utm_*`, `fbclid`…): Safari, for example, adds `utm_campaign=safari_share_1`
+ * to everything it shares, and it would end up stored in the card or the bookmark. The rest of the URL is untouched,
+ * and so is the order of the other parameters.
  */
 fun withoutTracking(url: String): String {
     val hashAt = url.indexOf('#')

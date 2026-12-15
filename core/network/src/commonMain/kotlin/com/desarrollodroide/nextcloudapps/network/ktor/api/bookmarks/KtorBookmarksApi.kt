@@ -48,11 +48,9 @@ internal class KtorBookmarksApi(
             nextcloudHeaders(session)
 
             tags.forEach { parameter("tags[]", it) }
-            // VERIFY: sending `folder=-1` explicitly is expected to filter to root-only
-            // bookmarks ("No folder"). This is UNVERIFIED against the server — historically the
-            // client OMITTED the param for -1 (meaning "all"). If the server returns ALL bookmarks
-            // for folder=-1, the fallback is to filter locally by `bookmark.folders.contains(-1)`
-            // (see BookmarksViewModel.applyBookmarksFilter for the local ROOT variant).
+            // `folder=-1` asks for the root bookmarks only ("No folder"); leaving the parameter out asks for
+            // all of them. NOT verified against a server: if one returned ALL the bookmarks for -1, filter
+            // locally by `bookmark.folders.contains(-1)`, as BookmarksViewModel.applyBookmarksFilter does.
             if (rootOnly) {
                 parameter("folder", -1)
             } else if (folder != -1) {

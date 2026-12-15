@@ -105,7 +105,7 @@ fun BookmarksContentPaneContent(
     onRestoreFolder: (Folder) -> Unit = {},
     /** Invoked when the user confirms emptying the trash. */
     onEmptyTrash: () -> Unit = {},
-    /** Pending snackbar message, or null. Ver [onSnackbarShown]. */
+    /** Pending snackbar message, or null. See [onSnackbarShown]. */
     snackbarMessage: String? = null,
     /** Called once the snackbar has been shown, so the VM clears the message. */
     onSnackbarShown: () -> Unit = {},
@@ -122,10 +122,8 @@ fun BookmarksContentPaneContent(
     LaunchedEffect(isRefreshing) { if (!isRefreshing) refreshStartedHere = false }
     val backdropBlur = rememberBackdropBlurState()
 
-    // While in bulk-selection mode, system back should exit selection first instead of
-    // navigating away (previously back fell straight through to nav and could exit the
-    // app). Composed inside the scaffold so it takes priority over the scaffold's own
-    // back handling.
+    // In bulk-selection mode, system back exits the selection instead of navigating away. Composed inside the scaffold
+    // so it takes priority over the scaffold's own back handling.
     BackHandler(enabled = isBulkMode) {
         onClearSelection()
     }
@@ -185,9 +183,8 @@ fun BookmarksContentPaneContent(
             topBar = {
                 BackdropBlurTopBar(state = backdropBlur) {
                 Column {
-                    // Focus lightning rod. It goes FIRST on purpose: the pane's automatic focus
-                    // capture lands here instead of on the search field, so the keyboard does not
-                    // open by itself on entry.
+                    // FIRST on purpose: the automatic focus on entry lands here instead of on the search field, so the
+                    // keyboard does not open by itself.
                     FocusSink()
                     if (isBulkMode) {
                         BulkEditingBar(
@@ -220,16 +217,14 @@ fun BookmarksContentPaneContent(
                                 }
                             },
                             navigationIcon = {
-                                // The arrow goes up the folder hierarchy, and when there is no parent it
-                                // falls back to `onBackClick`, which is null on tablets because both
-                                // panes are already visible. A top-level folder leaves the stack
-                                // empty, so without this guard the arrow would sit there doing
-                                // nothing. It is shown only if it has somewhere to go.
+                                // The arrow goes up the folder hierarchy and, when there is no parent, falls
+                                // back to `onBackClick`, which is null on tablets because both panes are
+                                // already visible. A top-level folder leaves the stack empty, so the arrow is
+                                // shown only if it has somewhere to go.
                                 val canGoUp = selectedFolder != null &&
                                     (folderStack.isNotEmpty() || onBackClick != null)
                                 if (canGoUp) {
-                                    // The arrow is a `FilledIconButton`, as in Notes, Deck and News,
-                                    // so it has the background circle.
+                                    // With a background circle, as in Notes, Deck and News.
                                     FilledIconButton(
                                         onClick = {
                                             if (!onNavigateUp()) {
@@ -262,9 +257,8 @@ fun BookmarksContentPaneContent(
                                 }
                             },
                             actions = {
-                                // Pending offline changes: tap to drain them now (push + refresh).
-                                // Mirrors the Notes/News pending indicator. Bookmarks have no
-                                // conflicts, so there's no separate warning badge.
+                                // Pending offline changes: tap to push them now and refresh. Bookmarks have no
+                                // conflicts, so there is no separate warning badge, unlike in Notes.
                                 if (pendingSyncCount > 0) {
                                     BadgedBox(
                                         badge = { Badge { Text(pendingSyncCount.toString()) } },
@@ -299,10 +293,8 @@ fun BookmarksContentPaneContent(
                                             containerColor = MaterialTheme.colorScheme.errorContainer,
                                             contentColor = MaterialTheme.colorScheme.onErrorContainer
                                         ),
-                                        // Explicit contentDescription on the button so TalkBack
-                                        // announces "Empty trash, button" even when the inner
-                                        // Icon's description doesn't merge (e.g. if wrapped
-                                        // in a clearAndSetSemantics ancestor).
+                                        // The description goes on the button so that TalkBack announces "Empty trash,
+                                        // button" even if the inner Icon's description is not merged.
                                         modifier = Modifier.testTag("bm_empty_trash").semantics {
                                             contentDescription = "Empty trash permanently"
                                             role = Role.Button
@@ -449,10 +441,8 @@ fun BookmarksContentPaneContent(
                                 }
                             },
                             colors = TextFieldDefaults.colors(
-                                // `surface.copy(alpha = 0.9f)` is nearly indistinguishable from the
-                                // `background` of the Surface behind it in M3, so the bar would
-                                // disappear. Deck, News and Notes use `surfaceContainer`, the role
-                                // meant for this.
+                                // `surfaceContainer`: `surface` with some alpha is nearly indistinguishable from the
+                                // `background` behind it, and the bar would disappear.
                                 focusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
                                 unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
                                 focusedIndicatorColor = Color.Transparent,
@@ -473,9 +463,9 @@ fun BookmarksContentPaneContent(
                             ) {
                                 items(displayTags) { tag ->
                                     val on = selectedTags.contains(tag)
-                                    // Default colors (`secondaryContainer`) and a checkmark, like the
-                                    // category chips in Notes. Painting them with `primary`/`onPrimary`
-                                    // made a selected tag weigh more on screen than the bookmark itself.
+                                    // Default colors (`secondaryContainer`) and a checkmark, like the category
+                                    // chips in Notes. With `primary` a selected tag would weigh more on screen
+                                    // than the bookmarks themselves.
                                     FilterChip(
                                         selected = on,
                                         onClick = { onTagToggled(tag) },
@@ -499,18 +489,14 @@ fun BookmarksContentPaneContent(
             },
             floatingActionButton = {
                 AnimatedVisibility(
-                    // Nothing is created inside the TRASH: the bookmark would be created in the root
-                    // and vanish from the screen at once. It is also the rule the empty state of the
-                    // computed views already follows (`EmptyBookmarksContent` does not offer adding
-                    // in Broken links / Shared / Duplicated).
+                    // Not in the trash: the bookmark would be created in the root and would not be visible from here.
+                    // `EmptyBookmarksContent` follows the same rule in the computed views.
                     visible = showFab && !isLoading && error == null && !isBulkMode &&
                         activeFilter != BookmarkFilter.TRASH,
                     enter = fadeIn() + slideInVertically(initialOffsetY = { it * 2 }),
                     exit = fadeOut() + slideOutVertically(targetOffsetY = { it * 2 })
                 ) {
-                    // Use the shared `AppCreateFab` (`primaryContainer`) like the rest of the app, so
-                    // the button does not change color when entering a Bookmarks folder. The same
-                    // gesture must not look different from screen to screen.
+                    // The shared `AppCreateFab`, so that the button does not change color from screen to screen.
                     AppCreateFab(
                         modifier = Modifier.testTag("bm_fab_add"),
                         contentDescription = "Add Bookmark",
@@ -534,10 +520,8 @@ fun BookmarksContentPaneContent(
                 // error overlays need their own top-inset padding to stay visible
                 // instead of sitting hidden behind the TopAppBar + search bar.
                 val overlayTopPadding = if (backdropBlur.isSupported) topInset else 0.dp
-                // Searching has to narrow the folder cards TOO. In *Trash* and *Shared with you* they
-                // were not filtered: whatever you typed, the ~40 deleted folders kept showing and
-                // covered the bookmarks that did match. In the other views they were hidden
-                // entirely while searching; narrowing them is better, and it is what the web does.
+                // Searching narrows the folder cards too. Otherwise, in the trash and in *Shared with you*, the folders
+                // that do not match would cover the bookmarks that do.
                 val visibleFolders = if (searchQuery.isBlank()) currentFolderChildren
                     else currentFolderChildren.filter { it.title.contains(searchQuery, ignoreCase = true) }
                 when {
@@ -567,14 +551,10 @@ fun BookmarksContentPaneContent(
                         }
                     }
 
-                    // Show the empty state only when BOTH bookmarks and folder cards are empty.
-                    // `Shared with you` intentionally leaves `bookmarks` empty and fills
-                    // `currentFolderChildren` with the shared folders — in that case we want
-                    // the folder cards to render, not the empty state.
+                    // Empty only when BOTH lists are: `Shared with you` leaves `bookmarks` empty on
+                    // purpose and fills the folder cards.
                     //
-                    // Look at `visibleFolders`, not the whole list: when searching for something that
-                    // is not there, the folders no longer count, so "no results" shows with the
-                    // search term instead of a screen with 40 folders and no bookmark.
+                    // `visibleFolders` and not the whole list, so that a search with no matches says "no results".
                     bookmarks.isEmpty() && visibleFolders.isEmpty() && !isLoading -> {
                         Box(
                             modifier = Modifier
@@ -612,26 +592,17 @@ fun BookmarksContentPaneContent(
                                 )
                             }
                         ) {
-                            // Folder cards should only appear when we're genuinely browsing
-                            // the folder tree (no tag/search filter applied), or on filters
-                            // where folders ARE the primary content:
-                            //  - SHARED_WITH_YOU → folders other users shared with me
-                            //  - TRASH → deleted folders awaiting restore/permanent delete
-                            // On tablet the sidebar already shows folders, so the detail pane omits them.
+                            // Folder cards appear when browsing inside a folder with no tag or search applied, and in
+                            // the filters where folders ARE the content:
+                            // - SHARED_WITH_YOU → folders other users shared with me
+                            // - TRASH → deleted folders awaiting restore/permanent delete
                             val showFolders = visibleFolders.isNotEmpty() && when (activeFilter) {
-                                // Shared / Trash folders don't appear in the sidebar, so they must
-                                // render here on EVERY layout — including tablet/expanded, where the
-                                // detail pane otherwise omits folders. (This was the "Shared with you
-                                // is empty on tablet" bug.)
+                                // These folders are not in the sidebar, so they have to be drawn here on tablets too.
                                 BookmarkFilter.SHARED_WITH_YOU,
                                 BookmarkFilter.TRASH -> true
-                                // Browsing INSIDE a folder shows its subfolders as cards on EVERY
-                                // layout (phone AND tablet — iOS parity). The flat
-                                // "All bookmarks" root still omits them (redundant with the sidebar +
-                                // the flat list already includes their bookmarks).
-                                BookmarkFilter.ALL -> selectedFolder != null &&
-                                    selectedTags.isEmpty() &&
-                                    searchQuery.isEmpty()
+                                // Inside a folder, its subfolders are cards on phone and tablet. At the root they are
+                                // omitted: the sidebar already shows them, and the flat list includes their bookmarks.
+                                BookmarkFilter.ALL -> selectedFolder != null && selectedTags.isEmpty()
                                 else -> false
                             }
                             if (viewMode == BookmarkViewMode.GRID) {
@@ -763,8 +734,7 @@ fun BookmarksContentPaneContent(
                                             onLongClick = { onBookmarkLongClick(bookmark.id) },
                                             onActionClick = { onActionClick(it) },
                                             inTrash = activeFilter == BookmarkFilter.TRASH,
-                                            // Same action as the chips above: the tag
-                                            // enters and leaves the filter.
+                                            // Same action as the chips above: it toggles the tag in the filter.
                                             onTagClick = onTagToggled
                                         )
                                     }

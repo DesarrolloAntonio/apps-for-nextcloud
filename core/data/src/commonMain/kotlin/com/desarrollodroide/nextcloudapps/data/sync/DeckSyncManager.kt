@@ -130,7 +130,7 @@ class DeckSyncManager(
 
         boardRepository.getPendingCreateBoards().forEach { board ->
             try {
-                // If the creation reached the server but its response was lost, on retry the twin has to be
+                // If the creation reached the server but its response got lost, on retry the twin has to be
                 // adopted instead of creating a duplicate. But title and color identify a board very badly, so
                 // it is only adopted if the local one is **empty**: with lists inside, merging it with someone
                 // else's "Personal" could not be undone, while a duplicate can be seen and fixed.
@@ -246,8 +246,7 @@ class DeckSyncManager(
 
         boardRepository.getPendingDeleteBoards().forEach { board ->
             try {
-                // If board has negative ID, it was created offline and never synced to server
-                // Just delete it locally without calling the API
+                // A negative id means the server does not have it: it is only deleted locally.
                 if (board.id < 0) {
                     logger.d { "Board ${board.id} has negative ID (offline-created), deleting locally only" }
                     boardRepository.deletePendingBoard(board.id)
@@ -272,7 +271,7 @@ class DeckSyncManager(
         serverBoards.forEach { board ->
             val pendingCreates = stackRepository.getPendingCreateStacks(board.id)
             if (pendingCreates.isNotEmpty()) {
-                // If the POST reached the server but its response was lost, the row is still PENDING_CREATE and
+                // If the POST reached the server but its response got lost, the row is still PENDING_CREATE and
                 // posting it again would show the column twice. Deck has no idempotency key, so the twin is
                 // looked for in the server snapshot, which already carries the stacks (`details=true`).
                 val localStackIds = stackRepository.getLocalStackIds(board.id)
@@ -341,8 +340,9 @@ class DeckSyncManager(
         // The one the repository is uploading right now is not ours (see InFlightCreates).
         val pendingCreateCards = cardRepository.getPendingCreateCards()
             .filterNot { InFlightCreates.isInFlight(InFlightCreates.DECK, it.id) }
-        // Same as with stacks: a POST whose response was lost has a twin on the server. Here the server does have to be asked, because the board list does
-        // not carry the cards — but it is only asked if something is pending, and once per board.
+        // Same as with stacks: a POST whose response got lost has a twin on the server. Here the server does
+        // have to be asked, because the board list does not carry the cards — but only if something is pending,
+        // and once per board.
         val localCardIds = if (pendingCreateCards.isEmpty()) {
             emptySet()
         } else {
@@ -464,8 +464,8 @@ class DeckSyncManager(
         }
 
         cardRepository.getPendingDeleteCards().forEach { card ->
+            val boardId = cardRepository.getBoardIdForStack(card.stackId)
             try {
-                val boardId = cardRepository.getBoardIdForStack(card.stackId)
                 deckApi.deleteCard(
                     boardId = boardId,
                     stackId = card.stackId,
@@ -474,11 +474,12 @@ class DeckSyncManager(
                 cardRepository.deletePendingCard(card.id)
                 synced++
             } catch (e: HttpException) {
-                // 403 Forbidden or 404 Not Found means the card doesn't exist on server
-                // (likely already deleted or user lost access), so we can safely delete locally
+                // Deck answers 403 both to a card that no longer exists and to one that cannot be deleted. It is
+                // removed here and the list is asked for again: if it was the second, it comes back.
                 if (e.statusCode == 403 || e.statusCode == 404) {
-                    logger.d { "Card ${card.id} already deleted on server (${e.statusCode}), removing locally" }
+                    logger.d { "Card ${card.id} refused by the server (${e.statusCode}), removing locally" }
                     cardRepository.deletePendingCard(card.id)
+                    stackRepository.clearStacksCache(boardId)
                     synced++
                 } else {
                     logger.e("Failed to delete card ${card.id}", e)
@@ -644,8 +645,8 @@ class DeckSyncManager(
     }
 
     /**
-     * Labels added or removed offline. Same pattern as user assignments: what the server rejects is
-     * not retried forever, the row is left as it was.
+     * Labels added or removed offline. Same as user assignments: what the server rejects leaves the queue
+     * instead of being retried forever.
      */
     private suspend fun syncPendingCardLabels(): Int {
         var synced = 0

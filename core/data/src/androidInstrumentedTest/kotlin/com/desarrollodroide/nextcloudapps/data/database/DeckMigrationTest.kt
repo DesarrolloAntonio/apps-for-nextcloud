@@ -62,9 +62,9 @@ class DeckMigrationTest {
     }
 
     /**
-     * 3 → 4: `cards.pendingFields`. What is tested is that the new column comes out NULLABLE —Room
-     * validates it against the exported schema— and that a card that was already queued is left with
-     * `null`, which is what makes it upload in full, as before the change.
+     * 3 → 4: `cards.pendingFields`. What is tested is that the new column comes out NULLABLE —Room validates it
+     * against the exported schema— and that an already queued card is left with `null`, which is what makes it
+     * upload in full.
      */
     @Test
     fun alreadyQueuedCardKeepsNoRecordedFields() {

@@ -9,8 +9,8 @@ class HtmlUtilsTest {
 
     @Test
     fun `a quote with a padding zero is decoded too`() {
-        // The real case: the News list showed "Marvel&#039;s" as is. The literal list only had
-        // `&#39;`, without the zero.
+        // Feeds write the apostrophe both as `&#39;` and as `&#039;`: a literal list of entities would miss one
+        // of the two and show it as is.
         assertEquals(
             "Marvel's Wolverine",
             HtmlUtils.decodeHtmlEntities("Marvel&#039;s Wolverine")
@@ -90,7 +90,7 @@ class HtmlUtilsTest {
 
     @Test
     fun `in an HTML body the src is upgraded and the rest is untouched`() {
-        // The real case: the same `img` had `src` over http and `srcset` over https.
+        // Some feeds write `src` over http and `srcset` over https in the same `img`.
         val html = """<img decoding="async" src="http://example.com/a.jpg" alt="X" """ +
             """srcset="https://example.com/a.jpg 663w"><a href="http://example.com/post">ver</a>"""
         val out = HtmlUtils.upgradeHtmlImagesToHttps(html)!!
@@ -105,7 +105,7 @@ class HtmlUtilsTest {
 
     @Test
     fun `a tag cut at the end of the body does not show in the preview`() {
-        // The real case: the list carries the body cut to 500 characters.
+        // The list carries the body cut to 500 characters.
         val cut = "<p>Seagate combines a <a href=\"x\">disk</a> with <a target=\"_blank\" rel=\"noref"
         assertEquals("Seagate combines a disk with", HtmlUtils.stripHtmlTagsForPreview(cut))
     }

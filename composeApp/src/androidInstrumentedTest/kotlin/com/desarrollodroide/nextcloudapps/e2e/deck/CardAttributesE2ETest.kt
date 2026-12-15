@@ -14,20 +14,19 @@ import org.junit.runner.RunWith
 /**
  * E2E tests for the **attributes panel** of the card detail.
  *
- * The panel replaced four stacked cards: **an attribute with a value is a row** (assignees, due
- * date, start date, color) and **an empty one is a chip** that opens its editor. Labels are shown
- * in the header, so in the panel they only have a chip.
+ * **An attribute with a value is a row** (assignees, due date, start date, color) and **an empty one is a
+ * chip** that opens its editor. Labels are shown in the header, so in the panel they only have a chip.
  *
- * They need the server to seed their column. The `offline_*` test also checks the **offline**
- * branch of the write: `CardRepository` logs «Failed to update card on server, updating locally»
- * and saves locally.
+ * They need the server to seed their column. The `offline_*` test also checks the **offline** branch of the
+ * write: `CardRepository` logs «Failed to update card on server, updating locally» and saves locally.
  *
- * Board: `filter_tests`, but each test works in its OWN column `QA_E2E_CardAttributes_<n>`,
- * seeded through the API (see `openSeededColumn`) and deleted in `tearDown`. The cards in «main»,
- * shared by `FilterE2ETest` and `CardDetailE2ETest`, are never touched.
+ * Board: `filter_tests`, but each test works in its OWN column `QA_E2E_CardAttributes_<n>`, seeded through the
+ * API (see `openSeededColumn`) and deleted in `tearDown`. The cards in «main», shared by `FilterE2ETest` and
+ * `CardDetailE2ETest`, are never touched.
  *
  * Run with:
- * ./gradlew :composeApp:connectedAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.desarrollodroide.nextcloudapps.e2e.deck.CardAttributesE2ETest
+ * ./gradlew :composeApp:connectedAndroidTest \
+ * -Pandroid.testInstrumentationRunnerArguments.class=com.desarrollodroide.nextcloudapps.e2e.deck.CardAttributesE2ETest
  */
 @RunWith(AndroidJUnit4::class)
 @LargeTest
@@ -105,7 +104,7 @@ class CardAttributesE2ETest : CardDetailE2EBase() {
         waitFor(1200)
     }
 
-    /** Clears the color of the open card, to leave it as it was. */
+    /** Clears the color of the open card, so the test leaves nothing behind. */
     private fun clearColor() {
         openAttribute(ROW_COLOR)
         device.wait(Until.findObject(By.res(SWATCH_NONE)), TIMEOUT)?.click()
@@ -117,9 +116,8 @@ class CardAttributesE2ETest : CardDetailE2EBase() {
     /**
      * A card with nothing has **no rows at all**: it has five chips.
      *
-     * This is the shape test. Empty attributes used to be five rows (44dp icon, small-caps title and
-     * a grey «Nobody» / «No due date» / «None»): half a screen to say the card is empty. If someone
-     * brings the empty rows back, this fails.
+     * This is the shape test: a row per empty attribute («Nobody», «No due date», «None») would take half a
+     * screen to say that the card is empty.
      */
     @Test
     fun panel_emptyIsAChipNotARow() {
@@ -159,9 +157,8 @@ class CardAttributesE2ETest : CardDetailE2EBase() {
     }
 
     /**
-     * **The palette is NOT on the page.** Eleven always-visible circles for something tapped once in
-     * the life of a card wasted half the space. If someone puts them back on the tab, this test
-     * says so.
+     * **The palette is NOT on the page.** Eleven always-visible circles would take half the space for something
+     * tapped once in the life of a card.
      */
     @Test
     fun panel_colorPaletteDoesNotTakeUpThePage() {
@@ -181,8 +178,8 @@ class CardAttributesE2ETest : CardDetailE2EBase() {
     /**
      * The color is chosen in a dialog, **goes from chip to row** and can be removed.
      *
-     * It writes, so it **leaves the card as it was**. Without a server the write falls into the
-     * local branch of `CardRepository`, which is exactly what is checked here.
+     * It writes, so it **undoes it at the end**. Without a server the write falls into the local branch of
+     * `CardRepository`, which is exactly what is checked here.
      */
     @Test
     fun color_isChosenInDialogShowsInRowAndCanBeCleared() {
@@ -211,8 +208,8 @@ class CardAttributesE2ETest : CardDetailE2EBase() {
             clearColor()
         }
 
-        // Allow for a full round trip: with a network, clearing the color waits for the PUT response
-        // (about eight seconds against the server), so a 10 s timeout was too tight.
+        // Allow for a full round trip: with a network, clearing the color waits for the PUT response, which can
+        // take about eight seconds.
         assertNotNull(
             "Once cleared it is a chip again",
             device.wait(Until.findObject(By.res(CHIP_COLOR)), 30_000)
@@ -284,8 +281,8 @@ class CardAttributesE2ETest : CardDetailE2EBase() {
     }
 
     /**
-     * The due date row shows the date, and tapping it opens the calendar with **Clear**, which is
-     * where the old section's X to remove the date went.
+     * The due date row shows the date, and tapping it opens the calendar with **Clear**, which is what removes
+     * it.
      */
     @Test
     fun dueDate_showsTheDateAndOpensThePickerWithClear() {

@@ -260,11 +260,10 @@ class CardRepositoryImpl(
                 color = color,
                 startdate = startdate
             )
-            // Reflect the due date locally WITHOUT re-deriving the label relations. The clone
-            // response carried the resolved labels (replacePendingCard saved them above), but the
-            // updateCard response is a bare card with no labels — feeding it back through
-            // saveCardLabelRelations would wipe the copied card's labels from the local cache
-            // (the server keeps them, so they only reappeared after a full board re-pull).
+            // Reflect the due date locally WITHOUT re-deriving the label relations. The clone response carries
+            // the resolved labels (replacePendingCard saves them above), but the updateCard response is a bare
+            // card with no labels: feeding it to saveCardLabelRelations would wipe the copied card's labels
+            // from the local cache until the next full board pull.
             val duedate = op.restoreDuedate ?: serverClone.duedate
             finalCard = serverClone.copy(duedate = duedate, color = color, startdate = startdate)
             cardDao.getCardById(serverClone.id)?.let { entity ->
@@ -297,22 +296,17 @@ class CardRepositoryImpl(
         cardId: Int,
         request: UpdateCardRequest
     ): Result<Card> {
-        // Deck's card PUT is a FULL REPLACE, not a patch. `CardService::update`
-        // unconditionally sets title/stackId/type/order/duedate/startdate/color/description, and
-        // does `if ($done !== null) setDone(..) else setDone(null)`. Only `deletedAt` and
-        // `archived` are guarded. Because we serialise with explicitNulls=false, every field we
-        // omit is RESET server-side. So we send the cached card's complete current state, with
-        // only the caller's patches applied. This is the single merge point — no call site can
-        // forget a field.
+        // Deck's card PUT is a FULL REPLACE, not a patch (see [Patch]): what is not sent is lost. So we send
+        // the cached card's complete current state, with only the caller's patches applied. This is the single
+        // merge point — no call site can forget a field.
         val cachedEntity = cardDao.getCardById(cardId)
             ?: return Result.failure(
                 IllegalStateException("Cannot update card $cardId: it is not in the local cache")
             )
         val cached = cachedEntity.toDomain()
-        // What the queue has not uploaded yet for this card. It goes ON TOP of the server copy;
-        // otherwise, marking it done as soon as the network is back would lose a title changed offline.
-        // `null` = pending from an earlier version, which did not
-        // record the fields: the local copy is sent, as before.
+        // What the queue has not uploaded yet for this card. It goes ON TOP of the server copy; otherwise,
+        // marking it done as soon as the network is back would lose a title changed offline.
+        // `null` = pending with no record of its fields: the local copy is sent.
         val pendingSet: Set<String>? = if (cachedEntity.syncStatus == SyncStatus.PENDING_UPDATE) {
             cachedEntity.pendingFields?.let { cachedEntity.pendingFieldSet() }
         } else {
@@ -324,8 +318,9 @@ class CardRepositoryImpl(
         return try {
             requireOnServer(cardId)
             // The base of the merge is the card **as it is on the server now**, not the local copy: that one
-            // would resend an old description and erase what the web had written in the meantime. If the GET fails, it goes on with the local copy:
-            // with no network the PUT will fail too and it is queued.
+            // would resend an old description and erase what has been written on the web in the meantime. If
+            // the GET fails, it goes on with the local copy: with no network the PUT will fail too and the
+            // change is queued.
             val current = try {
                 deckApi.getCard(boardId = boardId, stackId = stackId, cardId = cardId).toDomain()
             } catch (e: CancellationException) {
@@ -467,7 +462,7 @@ class CardRepositoryImpl(
             logger.d { "✅ Card $cardId deleted on server and locally" }
             Result.success(Unit)
         } catch (e: Exception) {
-            // A server rejection is NOT "I am offline": the delete is undone and reported.
+            // A server rejection is NOT "I am offline": the delete is undone and the user is told.
             if (card != null && e.isServerRejection()) {
                 logger.w(e) { "The server rejected deleting card $cardId; not queued" }
                 cardDao.updateCard(card)
@@ -561,7 +556,7 @@ class CardRepositoryImpl(
 
             Result.success(domainCards)
         } catch (e: Exception) {
-            // Without permission to move the card, everything goes back to where it was.
+            // Without permission to move the card, the optimistic move is undone.
             if (e.isAuthorizationFailure()) {
                 logger.w(e) { "The server refuses to move card $cardId" }
                 shiftedCards.forEach { cardDao.updateCard(it) }
@@ -592,9 +587,8 @@ class CardRepositoryImpl(
         }
 
     /**
-     * This row (just arrived from the server) with the fields [local] has pending upload, and still
-     * queued. A null `pendingFields` = a row from an earlier version: everything local is kept except
-     * the position.
+     * This row (just arrived from the server) with the fields [local] has pending upload, and still queued. A
+     * null `pendingFields` = a row with no record of its fields: everything local is kept except the position.
      */
     private fun CardEntity.withPendingFieldsFrom(local: CardEntity): CardEntity {
         val pendingSet = local.pendingFields?.let { local.pendingFieldSet() }
@@ -643,7 +637,7 @@ class CardRepositoryImpl(
             }
             logger.w(e) { "Failed to assign user online, creating offline" }
 
-            // Check if user was previously marked for deletion (PENDING_DELETE)
+            // The user may be waiting to be unassigned (PENDING_DELETE).
             val existingUser = assignedUserDao.getAssignedUserByCardAndUser(cardId, userId)
             if (existingUser != null && existingUser.syncStatus == SyncStatus.PENDING_DELETE) {
                 // User was unassigned offline, now re-assigned - revert to SYNCED (cancel both operations)
@@ -730,7 +724,7 @@ class CardRepositoryImpl(
             labelDao.insertCardLabelCrossRef(CardLabelCrossRef(cardId, labelId, SyncStatus.SYNCED))
             Result.success(Unit)
         } catch (e: Exception) {
-            // 401/403 is not being offline: the server said no (read-only shared board). Queueing it would
+            // A 403 is not being offline: the server said no (read-only shared board). Queueing it would
             // be retrying it forever against the same refusal.
             if (e.isAuthorizationFailure()) {
                 logger.w(e) { "Server rejected the label for card $cardId; not queueing" }
@@ -739,8 +733,8 @@ class CardRepositoryImpl(
             logger.w(e) { "Queueing label $labelId for card $cardId (offline)" }
             val queuedRow = labelDao.getCardLabelCrossRef(cardId, labelId)
             if (queuedRow?.syncStatus == SyncStatus.PENDING_DELETE) {
-                // The server had it, it was removed offline and put back again: it stays as it was
-                // and there is nothing to send.
+                // Removed offline and put back before syncing: the server still has it, so there is nothing to
+                // send.
                 labelDao.updateCardLabelSyncStatus(cardId, labelId, SyncStatus.SYNCED)
             } else {
                 labelDao.insertCardLabelCrossRef(
@@ -777,7 +771,7 @@ class CardRepositoryImpl(
             logger.w(e) { "Queueing label $labelId removal for card $cardId (offline)" }
             val queuedRow = labelDao.getCardLabelCrossRef(cardId, labelId)
             when (queuedRow?.syncStatus) {
-                // It was added offline and removed before syncing: the server never saw it.
+                // Added offline and removed before syncing: the server never saw it.
                 SyncStatus.PENDING_CREATE -> labelDao.deleteCardLabel(cardId, labelId)
                 // It is not local, so there is nothing to remove on the server either.
                 null -> Unit

@@ -83,7 +83,7 @@ class DeckSyncManagerStacksTest {
 
     @Test
     fun `if the server already has the column another one is not created`() = runTest {
-        // The earlier POST arrived, but the response was lost: the row is still PENDING_CREATE.
+        // The earlier POST arrived, but the response got lost: the row is still PENDING_CREATE.
         val alreadyOnServer = createTestStack(id = 42, boardId = 1, title = "Done")
         val board = createTestBoard(id = 1).copy(stacks = listOf(alreadyOnServer))
         fakeStackDeckApi.serverBoards.add(createTestBoardDTO(id = 1))
@@ -108,10 +108,9 @@ class DeckSyncManagerStacksTest {
 
     @Test
     fun `without a snapshot from the caller the twin is also adopted`() = runTest {
-        // "Sync All" of the board, the button of the board list and the background upload drain WITHOUT
-        // a snapshot: the manager asks for the list itself. If it asks without `details=true` the
-        // boards come without stacks and the adoption does not see the twin (seen on the emulator: the
-        // "QA_Lost" column ended up twice on the server).
+        // "Sync All" of the board, the button of the board list and the background upload drain WITHOUT a
+        // snapshot: the manager asks for the list itself. Without `details=true` the boards come without
+        // stacks, the adoption does not see the twin and the column ends up twice on the server.
         val alreadyOnServer = StackDTO(
             id = 42, title = "Done", boardId = 1, lastModified = 1000, order = 0
         )

@@ -29,8 +29,8 @@ class NotesMigrationTest {
     )
 
     /**
-     * The helper shares a file between the tests of the class and the order is not guaranteed: without
-     * deleting it, `createDatabase(1)` opened the one the other test had left at version 3.
+     * The helper shares a file between the tests of the class and the order is not guaranteed: without deleting
+     * it, `createDatabase(1)` would open the one another test leaves at version 3.
      */
     @Before
     fun deleteFile() {
@@ -58,8 +58,8 @@ class NotesMigrationTest {
     }
 
     /**
-     * 2 → 3: `pendingFields` comes out NULLABLE and a note that was already queued is left with
-     * `null`, which is what makes it upload in full and resolve as before.
+     * 2 → 3: `pendingFields` comes out NULLABLE and an already queued note is left with `null`, which is what
+     * makes it upload in full.
      */
     @Test
     fun alreadyQueuedNoteKeepsNoRecordedFields() {

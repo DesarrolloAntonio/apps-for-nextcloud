@@ -21,9 +21,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.flowOf
 
-// Fakes are not shared between modules (test source sets cannot see each other), so Settings
-// carries its own. Copied from the login/notes ones and cut down to what `SettingsViewModel`
-// uses: appearance settings, the session, logout and the four pending counters.
+// Fakes are not shared between modules (test source sets cannot see each other), so Settings carries its own, cut down
+// to what `SettingsViewModel` uses: appearance settings, the session, logout and the four pending counters.
 
 // =============================================================================
 // Test data factories

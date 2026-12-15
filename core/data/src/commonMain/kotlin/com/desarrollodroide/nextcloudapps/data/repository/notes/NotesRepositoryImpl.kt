@@ -39,10 +39,8 @@ class NotesRepositoryImpl(
         "${account.username}@${account.serverUrl}"
 
     /**
-     * Cache the GET /notes ETag per account. The API exposes a single
-     * global `lastNotesEtag`, so reusing it across accounts sent account A's
-     * ETag as account B's If-None-Match → spurious 304 that returned the wrong
-     * account's cached notes. Keyed by accountId so each account stays isolated.
+     * The ETag of GET /notes, one per account. The API exposes a single global `lastNotesEtag`: reusing it
+     * would send account A's ETag as account B's If-None-Match, and the 304 would leave B with stale notes.
      */
     private val notesEtagByAccount = mutableMapOf<String, String?>()
 
@@ -58,12 +56,11 @@ class NotesRepositoryImpl(
     /**
      * Forgets the ETag of this account's LIST.
      *
-     * The ETag of `GET /notes` is a hash of the content, so it **goes back to an earlier value** when
-     * the server goes back to an earlier state (creating a note changes it and deleting the
-     * note returns it exactly to the previous one). If the app has changed the list by itself
-     * —creating, deleting, resolving a conflict with "Keep both"— and does not forget the old ETag,
-     * the next load gets a **304** and neither refreshes nor prunes: a note deleted from another
-     * device stayed visible until the app was restarted.
+     * The ETag of `GET /notes` is a hash of the content, so it **goes back to an earlier value** when the
+     * server goes back to an earlier state (creating a note changes it and deleting that note returns it
+     * exactly to the previous one). If the app changes the list by itself —creating, deleting, resolving a
+     * conflict with "Keep both"— and keeps the old ETag, the next load gets a **304** and neither refreshes nor
+     * prunes: a note deleted from another device would stay visible.
      */
     private fun forgetListEtag(accountId: String) {
         notesEtagByAccount.remove(accountId)
@@ -236,9 +233,9 @@ class NotesRepositoryImpl(
         }
 
         return try {
-            // Everything pending, not only what is happening now: if the row carried an offline edit that the
-            // queue had not uploaded yet, sending only the new field and counting the row as uploaded lost
-            // the other one.
+            // Everything pending, not only what is happening now: if the row carries an offline edit that the
+            // queue has not uploaded yet, sending only the new field and counting the row as uploaded would
+            // lose the other one.
             //
             // Once the PUT goes out, it finishes even if whoever requested it is cancelled: pressing "save"
             // cancels the autosave, and a PUT cut halfway would leave the row pending until another sync.
@@ -256,18 +253,18 @@ class NotesRepositoryImpl(
                 // version and mark CONFLICT for the user to resolve from the conflict tray.
                 logger.w { "Update conflict (412) for note $noteId — marked CONFLICT" }
                 if (stashConflict(id, updated, touched)) {
-                    // The server answers 412, not 403, to a PUT on a note shared read-only. `stashConflict` has
-                    // just reverted the row, so the user has to know that the edit was not saved.
+                    // The server answers 412, not 403, to a PUT on a note shared read-only. The row is already
+                    // back to the server's text, so the user has to know that the edit is not saved.
                     Result.failure(readOnlyNote())
                 } else {
                     Result.success(noteDao.getNoteById(noteId, id)?.toDomain() ?: updated.toDomain())
                 }
             } else if (e.isAuthorizationFailure()) {
-                // A 403 is NOT being offline: on a note shared read-only the server will always say no, so it is
-                // not queued. The `existing.readonly` guard above does not catch it because the LIST returns
-                // `readonly: false` even for notes the server will not let you write. This is where it is
-                // learned: the row goes back to how it was, marked read-only. A 401 does NOT come in here: it is the session, and the edit
-                // waits in the queue.
+                // A 403 is NOT being offline: on a note shared read-only the server will always say no, so it
+                // is not queued. The `existing.readonly` guard above does not catch it because the LIST returns
+                // `readonly: false` even for notes the server will not let you write. The row goes back to what
+                // it had, now marked read-only.
+                // A 401 does NOT come in here: it is the session, and the edit waits in the queue.
                 logger.w(e) { "Server refused note $noteId (${e.statusCode}); it is read-only" }
                 noteDao.upsertNote(existing.copy(readonly = true))
                 Result.failure(e)
@@ -375,15 +372,14 @@ class NotesRepositoryImpl(
     /**
      * Retries a write that the server rejects with **423 Locked**.
      *
-     * In Nextcloud a 423 is a **transient** lock on the note's file: someone —or the app itself, if
-     * two saves of the same note overlap— holds it for an instant. It is not a user error and it
-     * should not reach them as *"Failed to update note 3413: 423 Locked"*, which is what they saw
-     * when resolving a conflict.
+     * In Nextcloud a 423 is a **transient** lock on the note's file: someone —or the app itself, if two saves
+     * of the same note overlap— holds it for an instant. It is not a user error, so it should not reach them as
+     * one.
      *
-     * Four attempts with growing waits (~6 s): a safety net for an occasional clash. Overlapping writes of
-     * the same note are avoided by the shared lock in `NotesViewModel.resolveConflict`.
-     * If it is still locked, the error goes up and the caller decides (in `updateNote` that means
-     * staying in `PENDING_UPDATE` and retrying later).
+     * Four attempts with growing waits (~6 s): a safety net for an occasional clash. Overlapping writes of the
+     * same note are avoided by the shared lock in `NotesViewModel.resolveConflict`.
+     * If it is still locked, the error goes up and the caller decides (in `updateNote` that means staying in
+     * `PENDING_UPDATE` and retrying later).
      */
     private suspend fun <T> retryIfLocked(
         attempts: Int = 4,
@@ -444,12 +440,11 @@ class NotesRepositoryImpl(
             } catch (e: Exception) {
                 logger.w(e) { "Could not resend note $noteId; it stays pending" }
             }
-            // A note shared WITHOUT write permission answers 412 just like a real conflict, and the app left
-            // it in CONFLICT: a phantom conflict whose "Keep mine" can never work. The answer comes from the
-            // server itself in `readonly` (it takes a little while to reflect it after creating the share: a
-            // minute later it already came as `true`).
-            // Note: a `PUT` that changes nothing returns 200 even with no permission, so trying to write
-            // does NOT work to tell them apart.
+            // A note shared WITHOUT write permission answers 412 just like a real conflict, but its "Keep mine"
+            // could never work. The server tells them apart with `readonly`, which can take a little while to
+            // turn `true` after the share is created.
+            // Trying to write does NOT work to tell them apart: a `PUT` that changes nothing returns 200 even
+            // with no permission.
             is PreconditionOutcome.ReadOnly -> {
                 logger.w { "Note $noteId is read-only: the server does not let it be written" }
                 noteDao.markNoteReadonly(noteId, accId, outcome.remote.content, outcome.remote.etag)
@@ -556,8 +551,8 @@ class NotesRepositoryImpl(
         forgetListEtag(id)
         return try {
             // The conflicted note may have been DELETED on the server in the meantime, and the three branches
-            // below start by requesting it. With no remote version, "the
-            // server's" means it does not exist, and "mine" or "both" means creating it again with what I have.
+            // below start by requesting it. With no remote version, "the server's" means it does not exist, and
+            // "mine" or "both" means creating it again with what I have.
             if (isNoteDeletedOnServer(noteId)) {
                 when (resolution) {
                     NoteConflictResolution.KEEP_REMOTE -> noteDao.deleteNote(noteId, id)

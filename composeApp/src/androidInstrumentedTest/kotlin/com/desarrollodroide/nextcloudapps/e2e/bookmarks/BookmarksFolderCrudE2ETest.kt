@@ -23,16 +23,12 @@ import java.util.Base64
 /**
  * Create, rename and trash a folder.
  *
- * ## Why it exists
- *
- * Bookmarks folders (create, rename, move, delete) had no end-to-end coverage at all.
- *
  * ## The oracle
  *
- * Double: what the screen shows **and** what the server returns. The screen alone would let a
- * folder through that is drawn but never gets created; the server alone would not tell a UI fix
- * from a backend one. On delete it also checks that the folder shows up in the **trash**, which is
- * what the server really does and what the dialog promises.
+ * Double: what the screen shows **and** what the server returns. The screen alone would let a folder through
+ * that is drawn but never gets created; the server alone would not tell a UI fix from a backend one. On delete
+ * it also checks that the folder shows up in the **trash**, which is what the server really does and what the
+ * dialog promises.
  */
 @RunWith(AndroidJUnit4::class)
 @LargeTest
@@ -130,8 +126,6 @@ class BookmarksFolderCrudE2ETest : BaseE2ETest() {
     private fun createFolder(name: String) {
         created += name
         // The "+" does not open the dialog: it opens a menu with *New bookmark* / *New folder*.
-        // Looking for the dialog right after tapping it failed with "the dialog does not show up",
-        // which sounds like an app bug and was a test one.
         val button = findScrolling(By.res(NEW_FOLDER))
         assertNotNull("The new folder button is not visible ($NEW_FOLDER)", button)
         device.findObject(By.res(NEW_FOLDER))?.click()

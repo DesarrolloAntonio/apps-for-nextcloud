@@ -1,7 +1,6 @@
 package com.desarrollodroide.nextcloudapps.feature.deck.ui.components.details
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -16,7 +15,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.DriveFileMove
 import androidx.compose.material.icons.automirrored.outlined.Label
@@ -31,7 +29,6 @@ import androidx.compose.material.icons.outlined.Event
 import androidx.compose.material.icons.outlined.Group
 import androidx.compose.material.icons.automirrored.outlined.Notes
 import androidx.compose.material.icons.outlined.History
-import androidx.compose.material.icons.outlined.Person
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -45,7 +42,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -76,8 +72,8 @@ fun ActivityTabContent(
     /** Loading failed; an empty list does not mean "there is none". */
     loadFailed: Boolean = false
 ) {
-    // A single list with the header first. The states (loading, no activity) go inside it rather
-    // than in an early `return`: returning early left the screen without header, tabs and back arrow.
+    // A single list with the header first. The states (loading, no activity) go inside it rather than in an early
+    // `return`, which would leave the screen without header, tabs and back arrow.
     LazyColumn(modifier = Modifier.fillMaxSize(), state = listState) {
         item { header() }
 
@@ -165,14 +161,11 @@ private fun EmptyActivityState(loadFailed: Boolean = false) {
 }
 
 /**
- * One timeline entry: the clover shape with the icon of what happened, the line joining it to the
- * next one, and beside it what was done and when.
+ * One timeline entry: the clover shape with the icon of what happened, the line joining it to the next one, and
+ * beside it what was done and when.
  *
- * It is drawn as a timeline (one thing after another), not as a card per entry that repeated the
- * name of the card we are already in.
- *
- * The icon comes from the sentence text, not from a server field: the API sends `icon` as a URL
- * and `type` as plain "deck", so neither tells a comment from a move.
+ * The icon comes from the sentence text, not from a server field: the API sends `icon` as a URL and `type` as plain
+ * "deck", so neither tells a comment from a move.
  */
 @Composable
 private fun ActivityItem(
@@ -250,9 +243,8 @@ private fun ActivityItem(
 /**
  * Removes the trailing "… in list X on board Y" from the sentence.
  *
- * The server sends the activity written for a global feed, where the board has to be named.
- * Here we are already INSIDE the card, so every entry repeated the same suffix and the text
- * wrapped to three lines to say the same thing.
+ * The server sends the activity written for a global feed, where the board has to be named. Here we are already
+ * INSIDE the card, and every entry would repeat the same suffix and take up more lines.
  */
 private fun trimCardContext(subject: String): String =
     subject

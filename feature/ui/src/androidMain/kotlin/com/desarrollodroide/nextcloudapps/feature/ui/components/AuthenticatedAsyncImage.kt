@@ -31,11 +31,9 @@ import io.ktor.client.request.header
 import io.ktor.utils.io.core.String
 
 /**
- * One shared ImageLoader (and its HttpClient + Coil cache) per auth token.
- * Previously every AuthenticatedAsyncImage built its own loader keyed on
- * (token, url), so a screen full of attachments span up N HttpClients +
- * N caches that were never reused or closed. Keyed by token only —
- * there's normally one token per session, so this is effectively one loader.
+ * One shared ImageLoader (and its HttpClient + Coil cache) per auth token. With one per image, a screen full of
+ * attachments would spin up as many HttpClients and caches, never reused or closed. There's normally one token per
+ * session, so this is effectively one loader.
  */
 private val sharedImageLoaders = mutableMapOf<String, ImageLoader>()
 

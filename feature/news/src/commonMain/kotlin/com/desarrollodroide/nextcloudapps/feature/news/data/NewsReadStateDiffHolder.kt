@@ -9,9 +9,7 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.launch
 
-/**
- * Result of committing read state changes to the API.
- */
+/** Which of the committed read state changes went through and which failed. */
 data class CommitResult(
     val successfulReadIds: Set<Long> = emptySet(),
     val successfulUnreadIds: Set<Long> = emptySet(),
@@ -20,19 +18,10 @@ data class CommitResult(
 )
 
 /**
- * Manages read state changes with immediate UI updates and debounced API persistence.
- * Follows the same pattern as ReadYou's DiffMapHolder.
+ * Collects read state changes and commits them together after [DEBOUNCE_MS] without new ones: scrolling marks one
+ * article after another, and a write for each would be excessive. Same pattern as ReadYou's DiffMapHolder.
  *
- * Architecture:
- * 1. diffMap (mutableStateMapOf) - Updates immediately for responsive UI
- * 2. Debounced API calls - Batches changes and commits after 2 seconds of inactivity
- *
- * This prevents excessive API calls during rapid scrolling while maintaining
- * immediate visual feedback.
- *
- * Error handling:
- * - If API calls fail, the diffs are retained and UI is reverted via onRevertUi callback
- * - Failed changes will be retried on the next debounce cycle
+ * The changes that fail are kept, reverted in the UI through `onRevertUi`, and retried with the next commit.
  */
 class NewsReadStateDiffHolder(
     private val applicationScope: CoroutineScope,
@@ -42,20 +31,14 @@ class NewsReadStateDiffHolder(
 ) {
     private val logger = Logger.withTag("NewsReadStateDiffHolder")
 
-    /**
-     * Immediate state for UI - updates are instant.
-     * Key: itemId, Value: ReadStateDiff containing the pending state
-     * Using regular mutableMapOf instead of Compose's mutableStateMapOf for KMP compatibility.
-     */
+    /** The changes not committed yet, by article id. */
     private val _diffMap = mutableMapOf<Long, ReadStateDiff>()
     val diffMap: Map<Long, ReadStateDiff> get() = _diffMap.toMap()
 
     /**
-     * IDs that have already been committed to Room (PENDING_READ/PENDING_UNREAD).
-     * Used to prevent iOS re-sending the same items (via its 0...lastReadIndex range)
-     * from being re-added to _diffMap after they were already committed and cleared.
-     * Without this, re-sent items would create new diffs → another Room write →
-     * overwrite SYNCED back to PENDING_READ after the server push.
+     * IDs that have already been committed to Room (PENDING_READ/PENDING_UNREAD). iOS sends again the whole range it
+     * has scrolled past (0...lastReadIndex): without this, the re-sent items would be written to Room once more,
+     * overwriting SYNCED back to PENDING_READ after the server push.
      */
     private val _committedReadIds = mutableSetOf<Long>()
     private val _committedUnreadIds = mutableSetOf<Long>()
@@ -69,9 +52,7 @@ class NewsReadStateDiffHolder(
         startCommitObserver()
     }
 
-    /**
-     * Mark articles as read. Updates UI immediately, persists after debounce.
-     */
+    /** Mark articles as read. Committed after the debounce. */
     fun markAsRead(vararg itemIds: Long) {
         var changed = false
         itemIds.forEach { id ->
@@ -97,9 +78,7 @@ class NewsReadStateDiffHolder(
         }
     }
 
-    /**
-     * Mark articles as unread. Updates UI immediately, persists after debounce.
-     */
+    /** Mark articles as unread. Committed after the debounce. */
     fun markAsUnread(vararg itemIds: Long) {
         var changed = false
         itemIds.forEach { id ->
@@ -150,7 +129,7 @@ class NewsReadStateDiffHolder(
      */
     fun forceCommit() {
         applicationScope.launch(ioDispatcher) {
-            commitPendingChanges()
+            commitPending()
         }
     }
 
@@ -163,13 +142,14 @@ class NewsReadStateDiffHolder(
                 .debounce(DEBOUNCE_MS)
                 .collect {
                     if (_diffMap.isNotEmpty()) {
-                        commitPendingChanges()
+                        commitPending()
                     }
                 }
         }
     }
 
-    private suspend fun commitPendingChanges() {
+    /** Writes what is still waiting for the pause. */
+    suspend fun commitPending() {
         val snapshot = _diffMap.toMap()
         if (snapshot.isEmpty()) return
 

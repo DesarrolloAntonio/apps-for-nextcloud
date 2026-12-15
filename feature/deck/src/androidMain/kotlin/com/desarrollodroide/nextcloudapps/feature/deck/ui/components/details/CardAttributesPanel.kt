@@ -39,20 +39,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.desarrollodroide.nextcloudapps.feature.ui.components.ExpressiveShape
 import com.desarrollodroide.nextcloudapps.feature.ui.components.MorphingShape
-import com.desarrollodroide.nextcloudapps.feature.ui.components.asShape
 
 /**
- * The card attribute panel: **a single** container with one row per attribute.
+ * The card attribute panel: **a single** container with one row per attribute, which is edited in a dialog.
  *
- * Each attribute used to have its own `Card` with an icon + bold title header, a body and 16dp
- * of spacing to the next: four boxes (labels, assignees, dates, colour) for what is really one
- * block of properties. An unset date cost ~110dp of screen to say "+ Add due date", and the
- * colour took a grid of eleven circles always expanded. As rows, each attribute takes one line
- * and is edited in a dialog.
- *
- * And an attribute that **has no value does not get a row**: it goes to the pile of chips at
- * the end ([CardAttributeChip]). A whole row (44dp icon, small-caps title and a grey "No start
- * date") costs as much to say something is empty as to say something.
+ * An attribute that **has no value does not get a row**: it goes to the pile of chips at the end
+ * ([CardAttributeChip]). A whole row costs as much to say something is empty as to say something.
  */
 @Composable
 fun CardAttributesPanel(
@@ -70,25 +62,18 @@ fun CardAttributesPanel(
 }
 
 /**
- * A panel row: the icon, the attribute name in small caps, its value below and the pencil on
- * the right.
+ * A panel row: the icon, the attribute name in small caps, its value below and the pencil on the right.
  *
- * The pencil is only the signal that it can be tapped: **the whole row** is the target. With an
- * `IconButton` the touch area was 40dp at the screen edge; this way it is the full 300-odd dp
- * of the row, and the text does not need to be separated from the button.
+ * The pencil is only the signal that it can be tapped: **the whole row** is the target, much bigger than an
+ * `IconButton` at the screen edge.
  *
- * All icons use the **same tone** (`secondaryContainer`). Each attribute once had its own
- * (pink, sky, coral, sage, lilac), and with four or five rows in a row the panel looked like a
- * colour sampler: the colour promised a meaning it did not have. The icon identifies the
- * attribute; colour is reserved for what actually uses it (labels, card colour).
+ * All icons use the **same tone** (`secondaryContainer`). Colour means something elsewhere on this screen (labels,
+ * card colour), and a tinted icon would promise a link that does not exist. The **shape does change** per attribute:
+ * it encodes nothing else here and gives a second cue to recognise the row at a glance. It also morphs on press, like
+ * the Settings rows and the board cards.
  *
- * The **shape does change** per attribute. It is not the same question as colour: colour means
- * something elsewhere on this screen, so tinting the icon promised a link that did not exist;
- * shape encodes nothing else here and gives a second cue to recognise the row at a glance. It
- * also morphs on press, like the Settings rows and the board cards.
- *
- * [onEdit] set to `null` leaves the row as plain information, with no pencil and no press
- * handling, which is what an archived card gets.
+ * [onEdit] set to `null` leaves the row as plain information, with no pencil and no press handling, which is what an
+ * archived card gets.
  */
 @Composable
 fun CardAttributeRow(
@@ -172,10 +157,8 @@ fun CardAttributeRow(
 }
 
 /**
- * The title of the action pile: "ADD TO CARD".
- *
- * Without it the chips hung under the rows without saying what they are for; with it, it reads
- * as what the card **does not have yet**.
+ * The title of the action pile. Without it the chips hang under the rows without saying what they are for; with it,
+ * they read as what the card **does not have yet**.
  */
 @Composable
 fun CardAttributeActionsLabel(modifier: Modifier = Modifier) {
@@ -190,13 +173,11 @@ fun CardAttributeActionsLabel(modifier: Modifier = Modifier) {
 /**
  * An attribute **without a value**: an outlined button with a **+** and what it will add.
  *
- * It is half the height of a row and sits inline with the other empty ones, so a freshly
- * created card (no date, no start, no colour) costs one line of buttons instead of three rows
- * saying "No due date", "No start date", "None".
+ * It is half the height of a row and sits inline with the other empty ones, so a freshly created card costs one line
+ * of buttons instead of a row per empty attribute.
  *
- * It used to carry the attribute's own icon and grey text, which read like a label for
- * something already set. With the **+** first, primary text and a strong outline it reads as
- * what it is: **an action**.
+ * The **+** first, the primary text and a strong outline make it read as **an action**. With the icon of the
+ * attribute and grey text it would look like something already set.
  */
 @Composable
 fun CardAttributeChip(

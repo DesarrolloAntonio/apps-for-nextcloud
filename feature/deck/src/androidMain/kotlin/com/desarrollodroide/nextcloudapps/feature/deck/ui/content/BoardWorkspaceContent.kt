@@ -15,9 +15,8 @@ import com.desarrollodroide.nextcloudapps.model.deck.Card
 import com.desarrollodroide.nextcloudapps.model.deck.Stack
 
 /**
- * Reusable content for displaying a board's workspace with stacks and cards.
+ * Displays a board's workspace with stacks and cards.
  * This composable contains the BoardTabsContent, loading state, and error states.
- * It can be used in both the full BoardWorkspaceScreen and the adaptive layout's detail pane.
  *
  * @param board The board to display (null while loading)
  * @param stacks List of stacks in the board
@@ -51,8 +50,7 @@ fun BoardWorkspaceContent(
     isCompactMode: Boolean,
     showCardCoverImages: Boolean,
     stacksReady: Boolean,
-    useHorizontalScroll: Boolean = true, // true = horizontal scroll (tablet), false = pager (phone)
-    columnWidth: Int = 300, // Column width in dp for horizontal scroll mode
+    columnWidth: Int = 300, // in dp
     onCardClick: (Card) -> Unit,
     onAddCard: (Stack) -> Unit,
     onAddStack: () -> Unit,
@@ -67,10 +65,9 @@ fun BoardWorkspaceContent(
     /**
      * Room at the end of the columns for the floating bar at the bottom.
      *
-     * It goes as the list `contentPadding` and NOT as a container margin: the bar floats, so the
-     * cards have to **pass under** it. With a margin a dead rectangle of background color was left
-     * between the last card and the bar, and the bar stopped reading as floating and looked like a
-     * system bar docked at the bottom.
+     * It goes as the list `contentPadding` and NOT as a container margin: the bar floats, so the cards have to **pass
+     * under** it. With a margin there would be a dead rectangle of background between the last card and the bar,
+     * which would look docked at the bottom.
      */
     bottomPadding: androidx.compose.ui.unit.Dp = 0.dp,
     searchQuery: String = ""
@@ -81,12 +78,9 @@ fun BoardWorkspaceContent(
             .padding(top = topPadding)
     ) {
     when {
-        // The loading indicator used to show ONLY with `board == null`, and that condition lasts a
-        // blink: `loadBoard` sets the board to null and restores it from the local cache right away,
-        // so when switching boards no activity was visible. What takes time is not the board but its
-        // cards, which is exactly what `isLoading` says (= `!stacksReady`). Going back to an already
-        // loaded board is still instant: `stacksReady` is already true there and this branch is
-        // skipped.
+        // What takes time is not the board, which comes from the local cache right away, but its cards: that is what
+        // `isLoading` says (= `!stacksReady`). Going back to an already loaded board is instant: `stacksReady` is
+        // already true and this branch is skipped.
         isLoading -> {
             Box(
                 modifier = Modifier.fillMaxSize(),
@@ -147,7 +141,6 @@ fun BoardWorkspaceContent(
                 showCardCoverImages = showCardCoverImages,
                 isDragDropEnabled = true,
                 stacksReady = stacksReady,
-                useHorizontalScroll = useHorizontalScroll,
                 columnWidth = columnWidth,
                 onCardClick = onCardClick,
                 onAddCard = onAddCard,

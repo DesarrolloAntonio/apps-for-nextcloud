@@ -58,15 +58,11 @@ val cardColorPalette = listOf(
 )
 
 /**
- * The editors for a card's attributes, in a dialog.
+ * The editors for a card's attributes, in a dialog: the attribute list reads at a glance and the editor appears only
+ * when asked for.
  *
- * Each editor used to expand inside its own section (a "Tap to add:" and a row of chips that
- * pushed the page down), and the colour's eleven circles were ALWAYS visible, using screen
- * space for something touched once in a card's life. In a dialog the attribute list reads at
- * a glance and the editor appears only when asked for.
- *
- * Apart from the colour they are multi-select, so there is no "Cancel": each tap applies at
- * once and the button only closes.
+ * Apart from the colour they are multi-select, so there is no "Cancel": each tap applies at once and the button only
+ * closes.
  */
 @Composable
 fun CardLabelsDialog(

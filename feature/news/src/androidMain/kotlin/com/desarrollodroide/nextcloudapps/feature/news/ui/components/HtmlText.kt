@@ -54,12 +54,9 @@ fun HtmlText(
         lineHeight = MaterialTheme.typography.bodyLarge.lineHeight * 1.5f
     )
 
-    // Each link gets its own listener instead of the default one from Compose, which opens any
-    // scheme the feed brings (`javascript:`, `intent:`…) with `LocalUriHandler` and crashes if
-    // nothing can handle it. This way the tap goes to [onLinkClick], which is `openUrl` with its
-    // http/https allowlist. With the previous `ClickableText` the link swallowed the tap and
-    // [onLinkClick] was never called: the browser opened without the `FLAG_ACTIVITY_NEW_TASK`
-    // that `openUrl` sets. Without [onLinkClick], the link does not open.
+    // Each link gets its own listener because the default one from Compose opens any scheme the feed brings
+    // (`javascript:`, `intent:`…) and crashes if nothing can handle it. The tap goes to [onLinkClick], which is
+    // `openUrl` with its http/https allowlist; without [onLinkClick], the link does not open.
     val currentOnLinkClick by rememberUpdatedState(onLinkClick)
     val linkListener = remember {
         LinkInteractionListener { link ->
@@ -170,9 +167,9 @@ private fun parseHtmlSegments(html: String): List<HtmlSegment> {
 /**
  * Removes the first image from the body if it is one the header already draws.
  *
- * It takes a **list** and not a single URL: the server prefers injecting the `enclosure` and only
- * falls back to `media:thumbnail`, while the client prefers the `thumbnail` for the header. If an
- * article has both and they differ, comparing against just one did not match and both showed up stacked.
+ * It takes a **list** and not a single URL: the server prefers injecting the `enclosure` and only falls back to
+ * `media:thumbnail`, while the client prefers the `thumbnail` for the header. If an article has both and they differ,
+ * comparing against just one would leave the two images stacked.
  */
 private fun List<HtmlSegment>.filterDuplicateFeaturedImage(
     featuredImageUrls: List<String>

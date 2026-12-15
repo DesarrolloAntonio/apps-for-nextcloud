@@ -28,8 +28,7 @@ fun FolderCard(
             .fillMaxWidth()
             .testTag("bm_folder_card_${folder.id}")
             .clickable { onClick() },
-        // Match BookmarkCard (28dp + solid surface color) so folder and bookmark cards look
-        // identical regardless of what is behind them.
+        // Like BookmarkCard (28dp + solid surface color), so that folder and bookmark cards look alike.
         shape = RoundedCornerShape(28.dp),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainer

@@ -67,12 +67,11 @@ class SyncPendingOperationsUseCase(
     }
 
     /**
-     * Discard a pending operation without syncing it.
-     * This removes the pending status and restores the entity to synced state,
-     * or deletes it if it was a pending create/delete.
+     * Discard a pending operation without syncing it. What happens to the local row depends on the type: see
+     * each branch.
      *
-     * For card operations, also clears the stacks ETag cache to force a refresh
-     * that will properly clean up local data that no longer exists on the server.
+     * When the next refresh has to bring the server's version, the ETag is cleared too: with a 304 the
+     * discarded change would stay on the device.
      */
     suspend fun discardPendingOperation(operation: PendingSyncOperation): Result<Unit> {
         return runCatching {
@@ -88,9 +87,10 @@ class SyncPendingOperationsUseCase(
                     clearStacksEtagForCard(operation.entityId)
                 }
                 PendingSyncOperationType.CARD_DELETE -> {
-                    // Card was marked for deletion but couldn't sync (likely deleted on server)
-                    // Delete it locally since it doesn't exist on server
-                    cardRepository.deletePendingCard(operation.entityId)
+                    // The delete never went up, so the card comes back. If somebody else has deleted it meanwhile,
+                    // the next refresh takes it away.
+                    cardRepository.markCardAsSynced(operation.entityId)
+                    clearStacksEtagForCard(operation.entityId)
                 }
                 PendingSyncOperationType.CARD_CLONE -> {
                     // Queued offline copy the user no longer wants: drop the optimistic placeholder
@@ -140,9 +140,8 @@ class SyncPendingOperationsUseCase(
                 PendingSyncOperationType.COMMENT_DELETE -> {
                     commentRepository.deletePendingComment(operation.entityId)
                 }
-                // Assignments also fell into the `else`: the sheet's trash button did nothing.
-                // There is no `else` anymore: a new type without a discard does not compile
-                // instead of failing silently.
+                // No `else` on purpose: a new type without a discard must not compile, instead of failing
+                // silently.
                 PendingSyncOperationType.USER_ASSIGN,
                 PendingSyncOperationType.USER_UNASSIGN -> discardUserAssignment(operation)
                 PendingSyncOperationType.LABEL_ASSIGN,
@@ -165,7 +164,7 @@ class SyncPendingOperationsUseCase(
     private suspend fun discardCardLabel(operation: PendingSyncOperation) {
         val labelId = operation.pendingLabelId ?: return
         if (operation.type == PendingSyncOperationType.LABEL_ASSIGN) {
-            // It was set offline and never reached the server: remove the row and take it off the card.
+            // Set offline, so the server does not have it: remove the row and take it off the card.
             cardRepository.deletePendingCardLabel(operation.entityId, labelId)
         } else {
             // Goes back to SYNCED: the label is still set, as on the server.

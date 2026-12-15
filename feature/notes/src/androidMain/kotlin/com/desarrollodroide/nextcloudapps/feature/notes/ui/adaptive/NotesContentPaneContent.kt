@@ -76,10 +76,8 @@ fun NotesContentPaneContent(
     onNewNote: () -> Unit,
     onRefresh: () -> Unit,
     onBackClick: (() -> Unit)? = null,
-    // Compact style (phone default): render the category filter as horizontal chips
-    // between the search bar and the list — mirrors the iOS NotesListView layout so the
-    // user never has to open a separate categories screen. Off by default so the tablet
-    // 3-pane layout (which has a dedicated sidebar) is unaffected.
+    // Compact style (phone default): the categories as horizontal chips between the search bar and the list, like on
+    // iOS, so there is no need for a separate categories screen. Off where the sidebar already does it.
     showCategoryChips: Boolean = false,
     /** Notes without a category, for the "Uncategorized" chip of the Compact style. */
     uncategorizedCount: Int = 0,
@@ -105,19 +103,16 @@ fun NotesContentPaneContent(
         showFavoritesOnly -> "Favorites"
         selectedCategory == "" -> "Uncategorized"
         selectedCategory != null -> selectedCategory
-        // On tablet the two panes are visible at the same time and the sidebar is already titled "Notes":
-        // putting "Notes" here too repeated the same word twice in the same header. This pane
-        // is the CONTENT of the chosen filter, so it is named like the filter, same as iOS, which
-        // passes `rootTitle: "All notes"` to its right pane.
+        // On a tablet the sidebar is in view and already says "Notes". This pane is the content of the chosen filter,
+        // so it is named like the filter, the same as on iOS.
         isExpanded -> "All notes"
         else -> "Notes"
     }
 
     val backdropBlur = rememberBackdropBlurState()
 
-    // The SnackbarHost does NOT go here. It used to, and that is why save errors were not shown: on
-    // the phone the scaffold composes one pane at a time, so with the editor in front this pane
-    // does not exist. It lives in `NotesAdaptiveScreen`, above the panes.
+    // The SnackbarHost does NOT go here but in `NotesAdaptiveScreen`, above the panes: on a phone this pane does not
+    // exist while the editor is open.
 
     Surface(
         modifier = Modifier.fillMaxSize(),
@@ -231,9 +226,7 @@ fun NotesContentPaneContent(
                                 }
                             }
 
-                            // Compact style has no sidebar, so surface the offline-first
-                            // sync/conflict indicators + new-note action here (parity with
-                            // the iOS NotesListView toolbar).
+                            // Compact style has no sidebar, so the sync and conflict indicators go here, like on iOS.
                             if (showCategoryChips && pendingSyncCount > 0) {
                                 BadgedBox(badge = { Badge { Text(pendingSyncCount.toString()) } }) {
                                     FilledIconButton(
@@ -266,13 +259,10 @@ fun NotesContentPaneContent(
                                     }
                                 }
                             }
-                            // The "+" for a new note. On the phone it is the FAB at the bottom
-                            // right; on tablet it lives HERE, in the list pane's bar, and goes
-                            // last on purpose: it is the closest point to the editor, which is where
-                            // the effect is seen. It used to be in the sidebar and you tapped at the far left
-                            // while the change happened ~2000 px away, in the periphery: you
-                            // did not notice. Also, creation belongs to the collection (the list), not
-                            // to the filter (the categories), like Apple Notes or Mail.
+                            // The "+" of a tablet (a phone has the FAB). It goes last in this bar and not in the
+                            // sidebar because this is the closest point to the editor: from the far left, the change
+                            // happens where nobody is looking. Besides, creating belongs to the list, not to the
+                            // filter.
                             if (isExpanded) {
                                 FilledIconButton(
                                     onClick = onNewNote,
@@ -339,7 +329,7 @@ fun NotesContentPaneContent(
                         singleLine = true
                     )
 
-                    // Compact style: horizontal category filter chips (parity with iOS).
+                    // Compact style: horizontal category filter chips, like on iOS.
                     if (showCategoryChips) {
                         NoteCategoryChips(
                             categories = categories,
@@ -355,14 +345,9 @@ fun NotesContentPaneContent(
                 }
                 }
             },
-            // On the phone the "+" is the FAB at the bottom right, and it goes on
-            // EVERY screen that shows notes, not only the root. It used to be conditioned on
-            // `showCategoryChips` (i.e. only the Compact style) on the argument that in the
-            // Sidebar style this is a drill-in and the FAB would be "superfluous": that was false, because it left the
-            // list of a category with NO way to create a note. And it is exactly where it makes the most
-            // sense: `startNewNote()` inherits `selectedCategory`, so the note is born already
-            // inside the category you are looking at.
-            // On tablet (`isExpanded`) there is no FAB: the "+" lives at the top, in the bar actions.
+            // On a phone every screen that shows notes has the FAB, also the list of a category: `startNewNote()`
+            // takes `selectedCategory`, so the note is born inside the category you are looking at. On a tablet there
+            // is no FAB: the "+" is in the bar.
             floatingActionButton = {
                 if (!isExpanded) {
                     AppCreateFab(contentDescription = "New note", onClick = onNewNote)
@@ -607,9 +592,7 @@ private fun NoteCategoryChips(
                 }
             )
         }
-        // Notes without a category need their door too. The sidebar already had its
-        // "Uncategorized" row; in the Compact style (the phone default) there
-        // was none, so they were only reachable through "All".
+        // Without this chip, the notes without a category can only be reached through "All".
         if (uncategorizedCount > 0) {
             item(key = "chip_uncategorized") {
                 FilterChip(

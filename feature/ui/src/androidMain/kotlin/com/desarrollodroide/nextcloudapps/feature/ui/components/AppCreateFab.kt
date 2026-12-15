@@ -17,19 +17,15 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 
 /**
- * Floating "create" button, bottom right. The Android twin of iOS's `AppFAB`.
+ * Floating "create" button, bottom right, within reach of the thumb. **Android only**: on iOS the "+" stays at the
+ * top, which is idiomatic there.
  *
- * The create action used to be one more `FilledIconButton` inside the `TopAppBar`, where it was
- * confused with sync / filter / menu and was also in the hardest zone to reach with the thumb. On
- * Android the idiomatic choice is a FAB, so it is taken out of the bar. **Android only**: on iOS
- * the "+" stays at the top, which is idiomatic there.
+ * It goes in the `floatingActionButton` slot of the `Scaffold`, which already handles position and insets. Mind what
+ * is below: the content must reserve space or the FAB covers the last list item — pass `bottomPadding` to the
+ * content, not to the `Scaffold`.
  *
- * It goes in the `floatingActionButton` slot of the `Scaffold`, which already handles position and
- * insets. Mind what is below: the content must reserve space or the FAB covers the last list
- * item — pass `bottomPadding` to the content, not to the `Scaffold`.
- *
- * @param menu if given, the FAB opens this menu instead of invoking [onClick] — the case of News
- *   and Bookmarks, where "+" offers two things (feed/folder, bookmark/folder).
+ * @param menu if given, the FAB opens this menu instead of invoking [onClick] — the case of News and Bookmarks, where
+ *   "+" offers two things (feed/folder, bookmark/folder).
  */
 @Composable
 fun AppCreateFab(

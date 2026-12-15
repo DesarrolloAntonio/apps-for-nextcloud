@@ -14,7 +14,6 @@ interface NewsPreferencesRepository {
     fun getDimReadArticles(): StateFlow<Boolean>
     suspend fun setDimReadArticles(enabled: Boolean)
 
-    /** "Hide empty folders" existed in the model but was not stored anywhere. */
     fun getHideEmptyFolders(): StateFlow<Boolean>
     suspend fun setHideEmptyFolders(enabled: Boolean)
 

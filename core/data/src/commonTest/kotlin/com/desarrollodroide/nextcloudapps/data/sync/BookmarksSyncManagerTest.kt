@@ -62,11 +62,9 @@ class BookmarksSyncManagerTest {
 
     @Test
     fun `a bookmark created offline is uploaded even if the web already has that URL`() = runTest {
-        // Offline a bookmark was created with title, description and folder; meanwhile, someone added the
-        // same URL from the web. The drain "adopted" the server's instead of POSTing: what was written
-        // here never uploaded and the next refresh deleted it from the phone. The server does not
-        // duplicate by URL —a POST on a URL it already has updates it (measured)—, so it always POSTs.
-        // (Seen on a device.)
+        // A bookmark created offline whose URL someone else adds from the web in the meantime. The server does
+        // not duplicate by URL —a POST on a URL it already has updates it—, so it always POSTs: adopting the
+        // server's one instead would lose the title, description and folder written here.
         dao.stored.add(
             bookmarkEntity(
                 id = -100, accountId = accId, url = "https://x.com", title = "Mine",
@@ -92,9 +90,8 @@ class BookmarksSyncManagerTest {
 
     @Test
     fun `a repeated POST whose response was lost leaves a single row`() = runTest {
-        // The pair: what adoption wanted to avoid was the duplicate. The server returns the same id
-        // (updates by URL) and here the temporary row is reconciled onto the one the pull brought:
-        // there is ONE left.
+        // The pair: no duplicate either. The server returns the same id (updates by URL) and the temporary row
+        // is reconciled onto the one the pull brought: there is ONE left.
         dao.stored.add(
             bookmarkEntity(id = -100, accountId = accId, url = "https://x.com", syncStatus = BookmarksSyncStatus.PENDING_CREATE)
         )
@@ -144,9 +141,9 @@ class BookmarksSyncManagerTest {
 
     @Test
     fun `draining an offline edit sends only what the user changed`() = runTest {
-        // Offline the TITLE was changed and, meanwhile, the DESCRIPTION was written from the web. On
-        // drain the whole row was sent —including the local copy's empty description— and the partial
-        // PUT of Bookmarks erased what was on the web.
+        // The TITLE is changed offline and, meanwhile, the DESCRIPTION is written from the web. The Bookmarks
+        // PUT is partial: sending the whole row —including the local copy's empty description— would erase what
+        // is on the web.
         dao.stored.add(
             bookmarkEntity(
                 id = 5,
@@ -166,7 +163,7 @@ class BookmarksSyncManagerTest {
 
     @Test
     fun `without knowing which fields were touched - the whole row is sent`() = runTest {
-        // The pair: what was queued by an earlier version carries no such information and has to be uploaded.
+        // The pair: a queued row that does not record its fields has to be uploaded in full.
         dao.stored.add(
             bookmarkEntity(id = 6, accountId = accId, title = "Local", syncStatus = BookmarksSyncStatus.PENDING_UPDATE)
         )
@@ -217,9 +214,8 @@ class BookmarksSyncManagerTest {
 
     @Test
     fun `a folder whose POST is going out from the repository is not created again`() = runTest {
-        // Creating a folder online duplicated it on the server, 2 out of 2 times. The repository inserts
-        // the temporary row and does its POST; the drain that ran in that gap took it for pending and
-        // uploaded it again.
+        // The repository inserts the temporary row and does its POST: a drain that runs in that gap must not
+        // take it for pending, or the folder would be duplicated on the server.
         folderDao.stored.add(
             folderEntity(id = -100, accountId = accId, title = "QA_F1", syncStatus = BookmarksSyncStatus.PENDING_CREATE)
         )
@@ -275,8 +271,8 @@ class BookmarksSyncManagerTest {
         // Folder reconciled temp -> real.
         assertNull(folderDao.getFolderById(-100, accId))
         assertNotNull(folderDao.getFolderById(50, accId))
-        // The bookmark's logical FK was rewritten to the real folder id, so it was NOT deferred —
-        // it got created and reconciled (proves folders→bookmarks ordering + FK rewrite).
+        // The bookmark's logical FK is rewritten to the real folder id, so it is NOT deferred: it gets created
+        // and reconciled (folders → bookmarks order + FK rewrite).
         assertNull(dao.getBookmarkById(-200, accId))
         assertNotNull(dao.getBookmarkById(60, accId))
     }

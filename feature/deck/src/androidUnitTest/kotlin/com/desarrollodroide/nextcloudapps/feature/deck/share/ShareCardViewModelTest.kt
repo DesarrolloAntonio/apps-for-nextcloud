@@ -322,8 +322,8 @@ class ShareCardViewModelTest {
 
     @Test
     fun `once saved a late boards emission does not send it back to Ready`() = runTest {
-        // The pair of the previous one. Going back to Ready cancelled the closing of the sheet,
-        // which stayed open with nothing left to do (see ShareNoteViewModel).
+        // The pair of the previous one. Going back to Ready would cancel the closing of the sheet, which would stay
+        // open with nothing left to do (see ShareNoteViewModel).
         val viewModel = createViewModel()
         viewModel.save()
         assertIs<ShareCardState.Saved>(viewModel.state.value)

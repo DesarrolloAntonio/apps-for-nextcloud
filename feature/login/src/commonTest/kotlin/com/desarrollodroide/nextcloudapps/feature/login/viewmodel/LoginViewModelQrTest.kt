@@ -49,24 +49,23 @@ class LoginViewModelQrTest {
         val viewModel = createViewModel()
 
         viewModel.loginWithScannedLink(
-            "nc://login/user:antonio&password:abcde-12345&server:https://cloud.example.com"
+            "nc://login/user:alice&password:abcde-12345&server:https://cloud.example.com"
         )
 
         assertIs<LoginUiState.Success>(viewModel.uiState.value)
         val saved = authRepo.saveSessionCalls.single()
-        assertEquals("antonio", saved.username)
+        assertEquals("alice", saved.username)
         assertEquals("https://cloud.example.com", saved.serverUrl)
     }
 
     @Test
     fun `the password of an nc login is used as is and NOT exchanged`() = runTest {
-        // An `nc://login/` already carries an app password. Passing it through `getapppassword`
-        // — what the manual login does — returns 403 "you are already using an app password",
-        // and the app translated that to "this account needs 2FA".
+        // An `nc://login/` already carries an app password. Passing it through `getapppassword`, as the manual login
+        // does, would return 403 "you are already using an app password".
         val viewModel = createViewModel()
 
         viewModel.loginWithScannedLink(
-            "nc://login/user:antonio&password:ALREADY-AN-APP-PASSWORD&server:https://cloud.example.com"
+            "nc://login/user:alice&password:ALREADY-AN-APP-PASSWORD&server:https://cloud.example.com"
         )
 
         assertTrue(authRepo.loginDirectCalls.isEmpty(), "the QR must not go through getapppassword")
@@ -80,10 +79,8 @@ class LoginViewModelQrTest {
 
     @Test
     fun `a onetime-login is exchanged first and sign-in uses the new password`() = runTest {
-        // The real failure. The `password` of an `nc://onetime-login/` is NOT an app password: it
-        // is a one-time token that is only good for
-        // `GET /ocs/v2.php/core/getapppassword-onetime`. Used directly, EVERY request is rejected —
-        // the "Session validation: invalid" on a freshly generated code.
+        // The `password` of an `nc://onetime-login/` is NOT an app password: it is a one-time token that is only good
+        // for `GET /ocs/v2.php/core/getapppassword-onetime`. Used directly, EVERY request would be rejected.
         authRepo.exchangeOneTimeResult = Result.success("THE-PERMANENT-ONE")
         val viewModel = createViewModel()
 
@@ -128,7 +125,7 @@ class LoginViewModelQrTest {
         val viewModel = createViewModel()
 
         viewModel.loginWithScannedLink(
-            "nc://login/user:antonio&password:ALREADY-REVOKED&server:https://cloud.example.com"
+            "nc://login/user:alice&password:ALREADY-REVOKED&server:https://cloud.example.com"
         )
 
         val error = assertIs<LoginUiState.Error>(viewModel.uiState.value)
@@ -147,11 +144,11 @@ class LoginViewModelQrTest {
         val viewModel = createViewModel()
 
         viewModel.loginWithScannedLink(
-            "nc://login/user:antonio&password:revoked&server:https://cloud.example.com"
+            "nc://login/user:alice&password:revoked&server:https://cloud.example.com"
         )
 
         assertEquals("https://cloud.example.com", viewModel.loginFormState.value.serverUrl)
-        assertEquals("antonio", viewModel.manualLoginState.value.username)
+        assertEquals("alice", viewModel.manualLoginState.value.username)
         assertIs<LoginUiState.Error>(viewModel.uiState.value)
     }
 
@@ -162,7 +159,7 @@ class LoginViewModelQrTest {
         val viewModel = createViewModel()
 
         viewModel.loginWithScannedLink(
-            "nc://login/user:antonio&password:MUST-NOT-STAY&server:https://cloud.example.com"
+            "nc://login/user:alice&password:MUST-NOT-STAY&server:https://cloud.example.com"
         )
 
         assertEquals("", viewModel.manualLoginState.value.password)
@@ -187,7 +184,7 @@ class LoginViewModelQrTest {
     fun `a broken Nextcloud link is told apart from one that is not from Nextcloud`() = runTest {
         val viewModel = createViewModel()
 
-        viewModel.loginWithScannedLink("nc://login/user:antonio&server:https://cloud.example.com")
+        viewModel.loginWithScannedLink("nc://login/user:alice&server:https://cloud.example.com")
 
         assertTrue(authRepo.createAccountCalls.isEmpty())
         val error = assertIs<LoginUiState.Error>(viewModel.uiState.value)
@@ -214,7 +211,7 @@ class LoginViewModelQrTest {
         val viewModel = createViewModel()
 
         viewModel.loginWithScannedLink(
-            "nc://login/user:antonio&password:abcde&server:https://cloud.example.com"
+            "nc://login/user:alice&password:abcde&server:https://cloud.example.com"
         )
 
         assertIs<LoginUiState.Error>(viewModel.uiState.value)
@@ -226,11 +223,11 @@ class LoginViewModelQrTest {
         viewModel.updateRememberSession(true)
 
         viewModel.loginWithScannedLink(
-            "nc://login/user:antonio&password:SECRET&server:https://cloud.example.com"
+            "nc://login/user:alice&password:SECRET&server:https://cloud.example.com"
         )
 
         val saved = authRepo.saveCredentialsCalls.single()
-        assertEquals("antonio", saved.username)
+        assertEquals("alice", saved.username)
         assertEquals("https://cloud.example.com", saved.serverUrl)
         assertEquals("", saved.password, "the password is never stored")
     }
@@ -240,7 +237,7 @@ class LoginViewModelQrTest {
         val viewModel = createViewModel()
 
         viewModel.loginWithScannedLink(
-            "nc://login/user:antonio&password:abcde&server:https://cloud.example.com"
+            "nc://login/user:alice&password:abcde&server:https://cloud.example.com"
         )
 
         assertTrue(authRepo.saveCredentialsCalls.isEmpty())

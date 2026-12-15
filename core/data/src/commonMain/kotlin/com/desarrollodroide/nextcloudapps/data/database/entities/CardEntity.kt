@@ -40,8 +40,8 @@ data class CardEntity @OptIn(ExperimentalTime::class) constructor(
     /**
      * Which fields the user touched offline, separated by commas.
      *
-     * The Deck PUT replaces the whole card, so when draining the rest has to be resent as it is on the
-     * server. `null` = a row from before this version: the local one is uploaded, as always.
+     * The Deck PUT replaces the whole card, so when draining the rest has to be resent as it is on the server.
+     * `null` = a queued row that does not record its fields: the local card is uploaded in full.
      */
     val pendingFields: String? = null,
     val commentsUnread: Int,

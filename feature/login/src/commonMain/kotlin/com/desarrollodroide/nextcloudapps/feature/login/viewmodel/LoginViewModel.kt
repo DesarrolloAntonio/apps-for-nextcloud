@@ -50,22 +50,17 @@ class LoginViewModel(
         /**
          * Cap on the Login Flow v2 polling.
          *
-         * `pollLoginFlow` returns null both for "the user has not finished yet" (404) and for a
-         * 500, a DNS failure or a timeout. The loop could not tell them apart and had no cap or
-         * deadline: against a misconfigured server it would spin FOREVER, one request every 3 s,
-         * until the user killed the app — hammering the server meanwhile.
+         * `pollLoginFlow` returns null both for "the user has not finished yet" (404) and for a 500, a DNS failure or a
+         * timeout. Without a cap, against a misconfigured server the loop would spin FOREVER, one request every 3 s.
          *
-         * The Nextcloud login flow token expires after 20 minutes, so after that time asking again
-         * cannot succeed even if the server answers.
+         * The Nextcloud login flow token expires after 20 minutes, so after that time asking again cannot
+         * succeed even if the server answers.
          */
         private const val POLL_TIMEOUT_MS = 20 * 60 * 1000L
 
         /**
-         * How long to wait after the user stops typing before hitting the
-         * server with `GET /status.php`. 800 ms is the sweet spot measured
-         * in user-testing: short enough to feel live, long enough that the
-         * validator doesn't fire on every keystroke in a URL like
-         * "h-t-t-p-:-/-/-1-9-2-...".
+         * How long to wait after the user stops typing before hitting the server with `GET /status.php`: short enough
+         * to feel live, long enough that the validator doesn't fire on every keystroke.
          */
         private const val URL_VALIDATION_DEBOUNCE_MS = 800L
     }
@@ -412,8 +407,7 @@ class LoginViewModel(
 
         viewModelScope.launch {
             try {
-                // `loginDirect` only knows "is it a server, yes or no", so without a network it said
-                // "Not a valid Nextcloud server". The validation tells network, timeout,
+                // `loginDirect` only knows "is it a server, yes or no". The validation tells network, timeout,
                 // certificate… apart and gives the same message as the URL field.
                 val validation = loginUseCase.validateServer(serverUrl)
                 if (validation !is ServerValidationResult.Valid) {
@@ -428,11 +422,8 @@ class LoginViewModel(
                 
                 when (result) {
                     is AuthResult.Success -> {
-                        // If the session could not be saved, there is NO session. If the failure
-                        // were swallowed in the repository and we carried on as if nothing happened,
-                        // the app would say "welcome", open the main screen, and everything inside
-                        // would fail without explanation. Better to say it here and let the user
-                        // try again.
+                        // If the session could not be saved, there is NO session: going on would open the main screen
+                        // with everything inside failing without explanation.
                         val saved = loginUseCase.saveSession(result.account)
                         if (saved.isFailure) {
                             logger.e(saved.exceptionOrNull()) { "Could not save the session" }
@@ -447,10 +438,8 @@ class LoginViewModel(
                         }
 
                         if (rememberSession) {
-                            // Server and username are remembered, NEVER the password. The session
-                            // already lives on a revocable app password; storing the primary one
-                            // would only serve to prefill the form. The repository drops it anyway,
-                            // this is so it is also stated here.
+                            // Server and username are remembered, NEVER the password: the session already lives on a
+                            // revocable app password, and storing the primary one would only serve to prefill the form.
                             val credentials = SavedCredentials(
                                 serverUrl = serverUrl,
                                 username = username,
@@ -482,23 +471,17 @@ class LoginViewModel(
     }
 
     /**
-     * Signs in with whatever comes from a Nextcloud QR (*Settings → Security → Create app
-     * password*) or from an `nc://login/…` deep link.
+     * Signs in with whatever comes from a Nextcloud QR (*Settings → Security → Create app password*) or
+     * from an `nc://login/…` deep link.
      *
-     * The QR **already carries a ready-made app password**, so this is the end of *Login Flow v2*
-     * with the data coming in through the camera instead of through polling: same path as
-     * [completeLoginFlow][LoginUseCase.completeLoginFlow], without a browser and without ever
-     * touching the account's primary password.
+     * It is the end of *Login Flow v2* with the data coming in through the camera instead of through polling: same path
+     * as [completeLoginFlow][LoginUseCase.completeLoginFlow], without a browser and without ever touching the account's
+     * primary password. It is **not** the manual login, which calls `getapppassword` to *exchange* the password for an
+     * app password: that endpoint returns **403** when what it gets is already an app password.
      *
-     * It is **not** the manual login. The manual login calls `getapppassword` to *exchange* the
-     * password for an app password, and that endpoint returns **403** when what you send is already
-     * an app password — which is exactly the QR case. The user used to see "this account needs
-     * 2FA", which has nothing to do with it.
-     *
-     * The scanned text is treated as untrusted input: any garbage ends in a message, never in a
-     * request. And the password is **not** copied into the form: it is used to sign in and stays
-     * in this call, so it does not end up on screen or in a `LoginFormState` that gets logged in
-     * full when something goes wrong.
+     * The scanned text is treated as untrusted input: any garbage ends in a message, never in a request. And the
+     * password is **not** copied into the form, so it does not end up on screen or in a form state that gets
+     * logged when something goes wrong.
      */
     fun loginWithScannedLink(raw: String) {
         when (val link = parseNextcloudLoginLink(raw)) {
@@ -579,14 +562,13 @@ class LoginViewModel(
                     return@launch
                 }
 
-                // `completeLoginFlow` does NOT check the credentials: if the server rejects them it
-                // swallows the failure and returns an account anyway, with the username from the QR.
-                // Without this check, an expired or revoked code let you into the app and everything
-                // inside failed without saying why. The browser flow does not need it, because the
+                // `completeLoginFlow` does NOT check the credentials: if the server rejects them it returns an account
+                // anyway, with the username from the QR. Without this check, an expired or revoked code would let you
+                // into the app with everything inside failing. The browser flow does not need it, because its
                 // credentials have just been created.
                 //
-                // It is safe to call twice: by now the password is a permanent app password. The
-                // one-time token was spent earlier, in the exchange.
+                // It is safe to call: by now the password is a permanent app password, and the one-time
+                // token was spent in the exchange.
                 if (!sessionUseCase.validateSession()) {
                     logger.w { "The server rejected the QR credentials" }
                     sessionUseCase.clearPersistedSession()
@@ -622,13 +604,11 @@ class LoginViewModel(
     /**
      * Gets from the link the app password the session will be opened with.
      *
-     * Both Nextcloud QR codes carry the same thing in `password:` **but they are not worth the
-     * same**:
+     * Both Nextcloud QR codes carry the same thing in `password:` **but they are not worth the same**:
      *
      * - `nc://login/` → already an app password. Used as is.
      * - `nc://onetime-login/` → a **one-time** token that is only good for exchanging at
-     *   `GET /ocs/v2.php/core/getapppassword-onetime`. With it, any other call is rejected; that
-     *   was the "Session validation: invalid" on a freshly generated code.
+     *   `GET /ocs/v2.php/core/getapppassword-onetime`. With it, any other call is rejected.
      *
      * @return the password to continue with, or `null` if the error has already been published.
      */
@@ -703,11 +683,8 @@ class LoginViewModel(
 
                 when (result) {
                     is AuthResult.Success -> {
-                        // If the session could not be saved, there is NO session. If the failure
-                        // were swallowed in the repository and we carried on as if nothing happened,
-                        // the app would say "welcome", open the main screen, and everything inside
-                        // would fail without explanation. Better to say it here and let the user
-                        // try again.
+                        // If the session could not be saved, there is NO session: going on would open the main screen
+                        // with everything inside failing without explanation.
                         val saved = loginUseCase.saveSession(result.account)
                         if (saved.isFailure) {
                             logger.e(saved.exceptionOrNull()) { "Could not save the session" }

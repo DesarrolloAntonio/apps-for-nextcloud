@@ -39,8 +39,8 @@ data class BookmarkEntity @OptIn(ExperimentalTime::class) constructor(
     /**
      * Which fields the user touched offline, separated by commas.
      *
-     * The Bookmarks PUT is partial —what is not sent, the server keeps—, so the drain sends only
-     * this. `null` = a row from before this version: it is sent in full, as always.
+     * The Bookmarks PUT is partial —what is not sent, the server keeps—, so the drain sends only this. `null` =
+     * a queued row that does not record its fields: it is sent in full.
      */
     val pendingFields: String? = null
 )

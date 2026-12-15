@@ -5,8 +5,7 @@ package com.desarrollodroide.nextcloudapps.feature.login.model
  * *Settings → Security → Create app password*, and also what arrives through the `nc://login/…`
  * deep link.
  *
- * Format (checked in the server source, `AuthTokenSetupDialog.vue → qrUrl()`, and against a real
- * QR from Nextcloud 34.0.2):
+ * Format (see `AuthTokenSetupDialog.vue → qrUrl()` in the server source):
  *
  * ```
  * nc://login/user:<loginName>&password:<appPassword>&server:<https://host/subpath>
@@ -77,14 +76,10 @@ sealed interface NextcloudLoginLink {
  * The two prefixes Nextcloud emits, with the **same** content behind them:
  *
  * - `nc://login/` — the one from *Login Flow v1* and from *Create app password*.
- * - `nc://onetime-login/` — the *one-time login* QR, which is the one shown today under
- *   **Settings → Security** (seen on a 34.0.2 server).
+ * - `nc://onetime-login/` — the *one-time login* QR, the one shown under **Settings → Security**.
  *
- * Accepting only the first made the user's real QR bounce with "that code is not from
- * Nextcloud", which is the most confusing message possible: the code was perfectly fine.
- *
- * **But the content is NOT used the same way**: the `password` of a `onetime-login` is a one-time
- * token that is only good for exchanging at `getapppassword-onetime`. See `Valid.isOneTimeCode`.
+ * **But the content is NOT used the same way**: the `password` of a `onetime-login` is a one-time token that is only
+ * good for exchanging at `getapppassword-onetime`. See `Valid.isOneTimeCode`.
  */
 private const val PREFIX_APP_PASSWORD = "nc://login/"
 private const val PREFIX_ONE_TIME = "nc://onetime-login/"
@@ -153,10 +148,9 @@ private fun normalizeServer(value: String): String? {
 /**
  * Does the value start with a scheme other than http(s)?
  *
- * "It has a colon" is not enough: `192.168.1.50:8085` and `cloud.example.com:8080/nc` are
- * perfectly valid servers without a protocol, and there the colon marks the **port**. The
- * difference is what follows: a port is digits and then the string ends or the path starts;
- * `javascript:alert(1)` or `file:///etc/passwd` is not.
+ * "It has a colon" is not enough: `192.168.1.10:8085` and `cloud.example.com:8080/nc` are perfectly valid servers
+ * without a protocol, and there the colon marks the **port**. The difference is what follows: a port is digits and then
+ * the string ends or the path starts; `javascript:alert(1)` or `file:///etc/passwd` is not.
  */
 private fun hasForeignScheme(value: String): Boolean {
     val colon = value.indexOf(':')

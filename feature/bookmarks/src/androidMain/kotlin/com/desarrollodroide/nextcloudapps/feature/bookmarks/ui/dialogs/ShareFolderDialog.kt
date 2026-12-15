@@ -34,16 +34,11 @@ fun ShareFolderDialog(
     var newShareCanShare by rememberSaveable { mutableStateOf(false) }
 
     AlertDialog(
-        // A `Dialog` opens its own composition root, so MainActivity's `testTagsAsResourceId`
-        // does not reach it: without this, the test tags inside are invisible to UiAutomator even
-        // though they are on screen.
-        // `imePadding` + scrollable content. With the keyboard open the dialog was cut off below
-        // "Can edit / Can share": the "Shared with" list, its remove buttons and "Close" itself fell BEHIND
-        // the keyboard and could not be reached even by dragging, because the inner `Column` did not
-        // scroll. With the text box focused it was impossible to revoke a permission.
+        // A `Dialog` opens its own composition root, so MainActivity's `testTagsAsResourceId` does not reach it:
+        // without `exposeTestTags`, UiAutomator does not see the test tags inside.
         //
-        // Both are needed: with only `imePadding` the content is squashed and the controls overlap; with
-        // only scrolling the dialog is still covered.
+        // `imePadding` and a scrollable content, both needed: with the keyboard open, without the first the dialog is
+        // covered, and without the second the content is squashed and the list of shares cannot be reached.
         modifier = Modifier
             .exposeTestTags()
             .imePadding(),
@@ -161,7 +156,7 @@ fun ShareFolderDialog(
                     }
                 }
 
-                // Existing shares list — no longer a nested LazyColumn: they are items of this one.
+                // Items of this list and not a nested LazyColumn.
                 if (shares.isNotEmpty()) {
                     item { HorizontalDivider() }
                     item {

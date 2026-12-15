@@ -15,17 +15,13 @@ import org.junit.runner.RunWith
  *
  * ## Why this test exists and not only the feature ones
  *
- * Automating the Deck card menu showed this: a `DropdownMenu` is drawn in its **own `Popup`**, which
- * has its own composition root, so the `testTagsAsResourceId` property that `MainActivity` sets on the
- * app's Box **does not reach inside**. The `testTag`s were set, the menu looked perfect in the test
- * screenshot, and yet **all** the `By.res` lookups failed at once. That is the same symptom as a
- * missing global property, which makes it expensive to diagnose.
+ * A `DropdownMenu` is drawn in its **own `Popup`** and an `AlertDialog` in its own `Dialog`. Each has its own
+ * composition root, so the `testTagsAsResourceId` property that `MainActivity` sets on the app's Box **does not
+ * reach inside**: the `testTag`s are set, the screen looks perfect in the screenshot, and yet **all** the
+ * `By.res` lookups fail at once.
  *
- * An `AlertDialog` uses `Dialog`, which also opens its own root. So the ~7 Bookmarks dialogs that
- * were tagged **could be just as unreachable** without anyone knowing.
- *
- * This test is the canary: if a container with its own root shows up again without exposing the tags,
- * it fails here and not inside a feature test, where it is confused with a product bug.
+ * This test is the canary: if a container with its own root does not expose the tags, it fails here and not
+ * inside a feature test, where it is confused with a product bug.
  */
 @RunWith(AndroidJUnit4::class)
 @LargeTest

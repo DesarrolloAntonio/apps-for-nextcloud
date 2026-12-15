@@ -209,12 +209,11 @@ class ManageCardsUseCase(
         targetBoardId: Int,
         targetStackId: Int
     ): Result<Card> {
-        // A real MOVE: reorder the SAME card into the target stack. The Deck server lets you
-        // reorder a card into any stack you can edit — including one on another board (the
-        // reorder controller ignores the path boardId) — so the card keeps its id and ALL of
-        // its data: labels, assigned users, comments, attachments and due date. This is exactly
-        // what dragging a card does. The old clone+delete created a brand-new card that dropped
-        // the due date and any assignee lacking access to the target board.
+        // A real MOVE: reorder the SAME card into the target stack. The Deck server lets you reorder a card
+        // into any stack you can edit — including one on another board (the reorder controller ignores the path
+        // boardId) — so the card keeps its id and ALL of its data: labels, assigned users, comments,
+        // attachments and due date. This is exactly what dragging a card does. Clone + delete would create a
+        // new card without the due date and without any assignee lacking access to the target board.
         return cardRepository.reorderCard(
             account = account,
             boardId = targetBoardId,

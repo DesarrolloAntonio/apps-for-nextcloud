@@ -38,7 +38,7 @@ class ShareToBookmarksActivity : ShareSheetActivity() {
 
     private val prefs by lazy { getSharedPreferences(SHARE_PREFS, Context.MODE_PRIVATE) }
 
-    /** Folder of the Direct Share shortcut, if it was entered through one. Wins over "the last one". */
+    /** Folder of the Direct Share shortcut, if the sheet is opened from one. Wins over "the last one". */
     private val fromShortcut by lazy { intent.shareShortcutDestination(ShareTarget.BOOKMARKS)?.toIntOrNull() }
 
     private val viewModel: ShareBookmarkViewModel by viewModels {
@@ -61,7 +61,7 @@ class ShareToBookmarksActivity : ShareSheetActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        // Without this, the status bar showed up as a black strip over the app you come from.
+        // Without this, the status bar shows up as a black strip over the app you come from.
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         setContent {

@@ -164,9 +164,8 @@ fun BookmarkDetailSheet(
                 // Save button
                 Button(
                     onClick = {
-                        // Same criterion as the edit dialog. Without it, what was typed reached the use
-                        // case as is and was rejected: the sheet left edit mode losing it and the list
-                        // behind was replaced by an error.
+                        // Same criterion as the edit dialog: if the URL is not valid, the sheet stays in edit mode with
+                        // what was typed and the error on the field.
                         val normalized = normalizeUrl(url)
                         if (normalized == null) {
                             urlError = true

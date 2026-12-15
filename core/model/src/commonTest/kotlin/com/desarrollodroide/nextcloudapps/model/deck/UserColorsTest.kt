@@ -5,9 +5,9 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- * The avatar color is how you recognize someone at a glance, so the only thing that really matters
- * is that it **does not change**: neither between launches nor between platforms. On iOS it
- * changed on every launch, because Swift's `hashValue` has a random per-process seed.
+ * The avatar color is how you recognize someone at a glance, so the only thing that really matters is that it
+ * **does not change**: neither between launches nor between platforms. Swift's `hashValue`, for example, would
+ * change it on every launch: it has a random per-process seed.
  */
 class UserColorsTest {
 
@@ -21,8 +21,8 @@ class UserColorsTest {
 
     @Test
     fun `different uids do not all land on the same color`() {
-        // The negative pair: if it returned a constant, the test above would pass anyway and all the
-        // avatars would be the same color, which is exactly the bug `UserAvatar.kt` had.
+        // The negative pair: if it returned a constant, the test above would pass anyway and all the avatars
+        // would be the same color.
         val colors = listOf("ana", "bruno", "carla", "diego", "elena", "marta", "testuser")
             .map { userColorHex(it) }
             .toSet()

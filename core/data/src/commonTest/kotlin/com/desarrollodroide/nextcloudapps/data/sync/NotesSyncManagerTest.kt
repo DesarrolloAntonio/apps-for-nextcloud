@@ -36,9 +36,8 @@ class NotesSyncManagerTest {
 
     @Test
     fun `a note deleted on the server and edited here is RECREATED - it is not lost`() = runTest {
-        // Someone deletes the note from the web while you were editing it on the phone. The PUT gets a
-        // 404. Before, the row stayed in PENDING_UPDATE **forever** —a zombie pending that never
-        // drained, inflated the badge and that nobody was told about (seen on a device)—.
+        // Someone deletes the note from the web while it is being edited on the phone, so the PUT gets a 404.
+        // Left in PENDING_UPDATE, the row would never drain and nobody would be told.
         dao.upsertNote(pending(id = 7, text = "what I wrote"))
         api.throwOnUpdate = HttpException(404, "Not found")
 
@@ -123,8 +122,8 @@ class NotesSyncManagerTest {
 
     @Test
     fun `a star on a note deleted on the server does NOT resurrect it`() = runTest {
-        // A star set offline, the note is deleted from elsewhere and on drain the 404 recreated it
-        // (7069 → 7086). Deleting was deliberate; a mark does not undo it.
+        // A star set offline on a note that is deleted from elsewhere. Deleting was deliberate and a mark does
+        // not undo it: the 404 must not recreate the note.
         dao.upsertNote(pending(id = 7, text = "whatever").copy(favorite = true, pendingFields = "favorite"))
         api.throwOnUpdate = HttpException(404, "Not found")
 
@@ -158,9 +157,8 @@ class NotesSyncManagerTest {
 
     @Test
     fun `a 404 on DELETE simply finishes deleting here`() = runTest {
-        // It was already like this, but it is the contrast that explains why the 404 on update is
-        // different: when deleting, a 404 means "already done"; when updating, it means "your text is
-        // left with nowhere to go".
+        // The contrast with the 404 on update: when deleting, a 404 means "already done"; when updating, it
+        // means "your text is left with nowhere to go".
         dao.upsertNote(
             pending(id = 9, text = "whatever").copy(syncStatus = NotesSyncStatus.PENDING_DELETE)
         )
@@ -173,9 +171,9 @@ class NotesSyncManagerTest {
 
     @Test
     fun `a note shared without write permission is marked read-only - not as a conflict`() = runTest {
-        // A note shared with read permission answers the PUT with the SAME 412 as a real conflict, and
-        // it ended up parked in CONFLICT: a "Keep mine / Keep server" sheet whose "Keep mine" can never
-        // work —the server will always reject the PUT— and that reappears on every sync.
+        // A note shared with read permission answers the PUT with the SAME 412 as a real conflict. Parked in
+        // CONFLICT, its "Keep mine" could never work —the server will always reject the PUT— and the sheet
+        // would reappear on every sync.
         dao.upsertNote(pending(id = 7, text = "what I wrote"))
         api.notesToReturn = listOf(remoteDto(id = 7, text = "what is on the server", readOnly = true))
         api.throwOnUpdate = HttpException(412, "Precondition Failed")
@@ -191,8 +189,8 @@ class NotesSyncManagerTest {
 
     @Test
     fun `a real conflict still stops at CONFLICT`() = runTest {
-        // The negative pair of the previous one: without this, "marked read-only" would pass just the
-        // same with code that swallowed ALL the 412s and left the user unaware that they lost their text.
+        // The negative pair: without this, "marked read-only" would pass just the same with code that swallowed
+        // ALL the 412s and left the user unaware that they lost their text.
         dao.upsertNote(pending(id = 7, text = "what I wrote"))
         api.notesToReturn = listOf(remoteDto(id = 7, text = "what the other person wrote", readOnly = false))
         api.throwOnUpdate = HttpException(412, "Precondition Failed")
@@ -208,10 +206,9 @@ class NotesSyncManagerTest {
 
     @Test
     fun `a 412 with the server version unreadable is not presented as a conflict`() = runTest {
-        // "412 + network cut does not leave a stuck notice in conflicts": if the GET of the note fails
-        // right after the 412, it was parked in CONFLICT with the server side EMPTY — the tray showed a
-        // conflict against nothing, and "Keep theirs" would have left the note blank. Without the remote
-        // version there is nothing to decide: it stays pending and the next drain resolves it with data.
+        // The GET of the note fails right after the 412. Parked in CONFLICT, the tray would show a conflict
+        // against nothing and "Keep theirs" would leave the note blank. Without the remote version there is
+        // nothing to decide: it stays pending and the next drain resolves it with data.
         dao.upsertNote(pending(id = 7, text = "what I wrote"))
         api.notesToReturn = emptyList()                       // the note's GET fails
         api.throwOnUpdate = HttpException(412, "Precondition Failed")
@@ -226,10 +223,10 @@ class NotesSyncManagerTest {
 
     @Test
     fun `a category changed offline uploads even if someone else marked it favorite`() = runTest {
-        // Offline the category was changed; meanwhile, someone marked the note favorite from the web,
-        // which changes its etag. On drain, the PUT got a 412, the server content matched ours and that
-        // was enough to count it as uploaded: the category was never sent and the next refresh brought
-        // back the old one, with no warning (seen on a device).
+        // The category is changed offline and, meanwhile, someone marks the note favorite from the web, which
+        // changes its etag. On drain the PUT gets a 412 and the server content matches ours, but that does not
+        // mean it is uploaded: the category would never be sent and the next refresh would bring back the old
+        // one.
         dao.upsertNote(pending(id = 7, text = "same").copy(category = "QA_Off", pendingFields = "category"))
         api.notesToReturn = listOf(remoteDto(id = 7, text = "same", readOnly = false).copy(favorite = true))
         api.currentEtagOnServer = "server-7"
@@ -281,10 +278,10 @@ class NotesSyncManagerTest {
 
     @Test
     fun `a note created whose response was lost is ADOPTED even if the draft changed`() = runTest {
-        // The POST reached the server but the response did not come back, so the row kept its temporary
-        // id. Meanwhile autosave kept writing, so the local content is NO LONGER that of the server copy.
-        // Requiring the content to match meant it was not recognized and was created again: the server
-        // renamed the second one to "QA_MD (2)" and the user ended up with the note duplicated.
+        // The POST reached the server but the response did not come back, so the row keeps its temporary id.
+        // Meanwhile autosave keeps writing, so the local content is NO LONGER that of the server copy.
+        // Requiring the content to match would create the note again, and the server would rename it to "QA_MD
+        // (2)".
         dao.upsertNote(pending(id = -7, text = "v2, now with the body").copy(
             title = "QA_MD",
             syncStatus = NotesSyncStatus.PENDING_CREATE
@@ -320,10 +317,9 @@ class NotesSyncManagerTest {
 
     @Test
     fun `a note written offline does not adopt the note someone else created with the same title`() = runTest {
-        // "QA_Twin" was created offline and, meanwhile, someone created another "QA_Twin" from the web.
-        // When the network came back, the adoption by title took the server's one and uploaded the
-        // phone's text on top of it: the web one was lost and they ended up as a single note. If the POST
-        // never went out, the server's note cannot be ours.
+        // "QA_Twin" is created offline and, meanwhile, someone creates another "QA_Twin" from the web. If the
+        // POST never went out, the server's note cannot be ours: adopting it by title would overwrite its text
+        // with the phone's.
         dao.upsertNote(
             pending(id = -8, text = "text from the phone").copy(
                 title = "QA_Twin",
@@ -343,9 +339,9 @@ class NotesSyncManagerTest {
 
     @Test
     fun `a note whose POST is going out from the repository is not uploaded again`() = runTest {
-        // InFlightCreates. Sharing to Notes with network: the repository inserts the temporary row and
-        // does its POST; if the drain runs in that gap (WorkManager on a network change), it uploaded it
-        // again and the server ended up with "Title" and "Title (2)".
+        // InFlightCreates. The repository inserts the temporary row and does its POST: if the drain runs in
+        // that gap (WorkManager on a network change) and uploads it too, the server ends up with "Title" and
+        // "Title (2)".
         dao.upsertNote(pending(id = -50, text = "compartido").copy(syncStatus = NotesSyncStatus.PENDING_CREATE))
 
         InFlightCreates.track(InFlightCreates.NOTES, -50) { syncManager.pushPending(account) }

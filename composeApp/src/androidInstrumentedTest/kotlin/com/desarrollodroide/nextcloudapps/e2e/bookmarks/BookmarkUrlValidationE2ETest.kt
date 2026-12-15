@@ -15,17 +15,14 @@ import org.junit.runner.RunWith
 /**
  * The URL saved from the "Bookmark Details" sheet and from "Add Bookmark".
  *
- * The edit dialog validated the URL, but the sheet has its own "Save Changes" and used to send what
- * was typed as is. With "qa example" the sheet left edit mode (the typed text was lost) and the list
- * behind it was replaced by "Something went wrong / Failed to update bookmark: Invalid URL format".
- *
- * "Add Bookmark" had its own validator (a dot was enough): "qa example dos" came out as "https://qa
- * example dos", the app said "Bookmark created" and the server rejected it ("Invalid URL"), so it
- * stayed pending forever without ever arriving.
+ * Both have their own save button, so both have to validate the URL before saving. Otherwise an invalid one
+ * sent from the sheet would lose the typed text and replace the list behind it with an error, and from "Add
+ * Bookmark" the app would say "Bookmark created" about something the server rejects and that stays pending
+ * forever.
  *
  * The sheet is a `ModalBottomSheet` (own root, no reachable `testTag`s): it is found by text.
- * Neither test changes the server: the first never gets to save and the second saves the same URL
- * without the scheme, which once completed is the one it already had.
+ * Neither test changes the server: the first never gets to save and the second saves the same URL without the
+ * scheme, which once completed is the one it already had.
  */
 @RunWith(AndroidJUnit4::class)
 @LargeTest

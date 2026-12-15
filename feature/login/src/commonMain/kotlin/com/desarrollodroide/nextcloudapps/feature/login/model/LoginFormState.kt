@@ -5,9 +5,8 @@ data class LoginFormState(
     val urlError: Boolean = false,
     val isPolling: Boolean = false,
     /**
-     * Live inline-validation state for the server URL, driven by the
-     * debounced validator in `LoginViewModel`. Independent from [urlError],
-     * which is the purely-syntactic regex check we already had.
+     * Live inline-validation state for the server URL, driven by the debounced validator in `LoginViewModel`.
+     * Independent from [urlError], which is only the syntax check.
      */
     val serverValidation: ServerValidationUiState = ServerValidationUiState.Idle,
     /**

@@ -108,11 +108,10 @@ fun BoardListPaneContent(
                             }
                         },
                         actions = {
-                            // This used to be hidden on tablets because the board pane already has it, but it is not
-                            // the same: the board one counts ONLY the columns and cards of the open board
-                            // (`observePendingSyncCountForBoard`). With a board renamed or deleted offline, or a label,
-                            // that counter is 0, the button does not show, and on a tablet there was NO way to see that
-                            // queue or discard it. Here the counter covers the whole app.
+                            // Also on a tablet, where the board pane leaves this button to the list. This counter
+                            // covers the whole app; the one of the board only has the lists and cards of the open one
+                            // (`observePendingSyncCountForBoard`), so it would hide a board renamed or deleted
+                            // offline, or a label.
                             if (pendingSyncCount > 0) {
                                 BadgedBox(
                                     badge = {

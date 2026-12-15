@@ -42,7 +42,7 @@ class BookmarksRepositoryImplTest {
             bookmarksApi = fakeApi,
             bookmarkDao = bookmarkDao,
             bookmarkFolderDao = NoopBookmarkFolderDao(),
-            // Stateful tag DAO: getTags() now returns the reconciled Room view, so it must persist.
+            // Stateful tag DAO: getTags() returns the reconciled Room view, so it must persist.
             bookmarkTagDao = FakeBookmarkTagDao(),
             settings = MapSettings()
         )
@@ -388,10 +388,9 @@ class FakeBookmarksApi : BookmarksApi {
     }
 
     /**
-     * A server that REALLY renames reflects the change in `getTags()`. The repository now checks it
-     * (some servers answer `success` without applying anything when the tag's bookmarks belong to
-     * another user), so the fake has to apply it or it would be simulating exactly the broken case.
-     * To simulate that lying server, set `renameTagSilentlyIgnored = true`.
+     * A server that REALLY renames reflects the change in `getTags()`, and the repository checks it: Bookmarks
+     * answers `success` without applying anything when the tag's bookmarks belong to another user. To simulate
+     * that case, set `renameTagSilentlyIgnored = true`.
      */
     var renameTagSilentlyIgnored = false
 
@@ -466,9 +465,8 @@ class FakeBookmarksApi : BookmarksApi {
 
 private class NoopBookmarkDao : BookmarkDao {
     /**
-     * The delete needs the local row to know which folders the bookmark has to be detached from. With
-     * a fixed `null`, the test was exercising exactly the broken path —the one that fell back to the
-     * root and returned success without deleting anything—, so now it can be seeded.
+     * The delete needs the local row to know which folders the bookmark has to be detached from: with `null` it
+     * cannot delete anything.
      */
     var seeded: BookmarkEntity? = null
 
@@ -481,6 +479,7 @@ private class NoopBookmarkDao : BookmarkDao {
     override suspend fun upsertBookmark(bookmark: BookmarkEntity) = Unit
     override suspend fun deleteBookmark(bookmarkId: Int, accountId: String) = Unit
 
+    override suspend fun countClick(url: String, accountId: String) = Unit
     override suspend fun deleteAll() = Unit
     override suspend fun getPendingBookmarks(accountId: String): List<BookmarkEntity> = emptyList()
     override fun observePendingSyncCount(accountId: String): Flow<Int> = flowOf(0)

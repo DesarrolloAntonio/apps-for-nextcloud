@@ -13,14 +13,15 @@ import org.junit.runner.RunWith
 /**
  * E2E tests for Card offline operations and sync.
  *
- * Tests verify that cards can be created, renamed, deleted, archived,
- * and marked as done while offline, and that they sync correctly
- * when the device goes back online.
+ * Tests verify that cards can be created, renamed, deleted, archived, and marked as done while offline, and
+ * that they sync correctly when the device goes back online.
  *
- * Uses the "card_tests" board, but every test works in its OWN column `QA_E2E_CardOffline_<n>`,
- * created through the Deck API before launching and deleted in tearDown (see [DeckTestApi]).
+ * Uses the "card_tests" board, but every test works in its OWN column `QA_E2E_CardOffline_<n>`, created through
+ * the Deck API before launching and deleted in tearDown (see [DeckTestApi]).
  *
- * Run with: ./gradlew :composeApp:connectedAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.desarrollodroide.nextcloudapps.e2e.deck.CardOfflineE2ETest
+ * Run with:
+ * ./gradlew :composeApp:connectedAndroidTest \
+ * -Pandroid.testInstrumentationRunnerArguments.class=com.desarrollodroide.nextcloudapps.e2e.deck.CardOfflineE2ETest
  */
 @RunWith(AndroidJUnit4::class)
 @LargeTest
@@ -226,8 +227,8 @@ class CardOfflineE2ETest : BaseE2ETest() {
     /**
      * Wait for the "Sync pending changes" button to disappear (sync completed).
      *
-     * Clears the accessibility cache on every iteration: with `Until.gone` the test kept seeing
-     * the button 50 s after `PendingSyncWorker` had logged that the sync finished with no failures.
+     * Clears the accessibility cache on every iteration: with `Until.gone` the test can keep seeing the button
+     * long after the sync has finished.
      */
     private fun waitForPendingSyncButtonGone(timeout: Long = SYNC_TIMEOUT): Boolean {
         val gone = pollFresh(timeout) { !device.hasObject(By.desc("Sync pending changes")) }

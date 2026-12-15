@@ -27,7 +27,7 @@ import org.koin.compose.koinInject
  * Card details pane content for the detail pane in the adaptive layout.
  * Shows the card's details with all editing functionality.
  *
- * @param cardId The ID of the card to display
+ * @param openedCardId The ID of the card to display
  * @param viewModel ViewModel for board content
  * @param onBackClick Callback when back is pressed
  */
@@ -69,13 +69,12 @@ fun CardDetailsPaneContent(
     var isLoadingAttachments by remember { mutableStateOf(false) }
     var attachmentsLoadFailed by remember { mutableStateOf(false) }
 
-    // Attach from the clipboard (and, since the upload path is the same, wire up the "Add
-    // attachment" button, which had always been a TODO).
+    // Attach a file, from the clipboard or from the system picker.
     val context = LocalContext.current
     val clipboardHasImage = rememberClipboardHasImage()
     var isUploadingAttachment by remember { mutableStateOf(false) }
-    // Comments do not go through the ViewModel, so their in-flight count is kept here and added to
-    // the card's: for the user it is the same wait and deserves the same notice.
+    // Comments are not among the writes the ViewModel counts, so theirs are counted here and added to the card's: for
+    // the user it is the same wait and deserves the same notice.
     var commentWrites by remember { mutableIntStateOf(0) }
     // The failures of what does not go through the state of the ViewModel: comments and attachments.
     var failure by remember { mutableStateOf<String?>(null) }

@@ -51,7 +51,6 @@ import com.desarrollodroide.nextcloudapps.feature.deck.ui.reorder.reorderableCol
 
 /**
  * A stack column card component that displays a stack with its header, cards list, and add button.
- * This is the iOS-style column layout used in horizontal scroll and pager layouts.
  *
  * Drag & drop comes from `ui/reorder`:
  * - reorderableColumn modifier registers this column's full bounds
@@ -80,9 +79,8 @@ fun StackColumnCard(
     onCardClick: (Card) -> Unit,
     onAddCard: (() -> Unit)?,
     /**
-     * `manage` on the board. Without it the server rejects renaming and deleting columns with a
-     * 403, so they are not offered, like `LabelsTabContent` already does for labels.
-     * Cards do NOT depend on this: `edit` is enough for them.
+     * `manage` on the board. Without it the server rejects renaming and deleting columns with a 403, so they are not
+     * offered, like the labels in `LabelsTabContent`. Cards do NOT depend on this: `edit` is enough for them.
      */
     canManage: Boolean = true,
     /** The column can be dragged by its header to reorder. See `canDragColumns` in `BoardTabsContent`. */
@@ -124,12 +122,11 @@ fun StackColumnCard(
             .padding(vertical = 8.dp)
     }
 
-    // The column is no longer a box: on the canvas the pill header, the cards and "Add card" sit
-    // loose on the background. Wrapped in a `Surface`, each card ended up in a box inside another
-    // box, and with the card color on top that made three layers.
+    // The column is not a box: the header, the cards and "Add card" sit loose on the background. Wrapped in a
+    // `Surface`, each card would be in a box inside another box.
     //
-    // The exception is the ghost that is dragged (`isOverlay`): it DOES need a body, otherwise
-    // lifting a column leaves a pile of loose pieces floating with nothing grouping them.
+    // The exception is the ghost that is dragged (`isOverlay`): it DOES need a body, otherwise lifting a column
+    // leaves a pile of loose pieces floating with nothing grouping them.
     Surface(
         modifier = columnModifier,
         shape = RoundedCornerShape(28.dp),
@@ -202,10 +199,8 @@ fun StackColumnCard(
                 )
             }
 
-            // "Add card" does NOT go here: it used to sit behind a list with `weight(1f)`, so in a
-            // full-height column it stayed pinned to the bottom, half a screen below the last card. Now it
-            // is the last item of the list itself, right behind it and scrolling with it. It is not shown
-            // in the empty state, which brings its own.
+            // "Add card" does NOT go here but at the end of each list: below a list with `weight(1f)` it would be
+            // pinned to the bottom of the column, far from the last card.
         }
     }
 }
@@ -238,10 +233,10 @@ private fun StackHeader(
         Modifier.fillMaxWidth()
     }
 
-    // Header with a VEIL of the board color (same as iOS): the `surfaceContainerHigh` pill got
-    // confused with the cards, which have the same tone. The title stays in `onSurface`; the dot,
-    // the edge and the counter use `canvasInk`, which darkens (or lightens in dark mode) the colors
-    // the user picks, since they would not be readable on the background.
+    // Header with a VEIL of the board color (same as iOS): in plain `surfaceContainerHigh` it would get confused with
+    // the cards, which have the same tone. The title stays in `onSurface`; the dot, the edge and the counter use
+    // `canvasInk`, which darkens (or lightens in dark mode) the colors the user picks, since they would not be
+    // readable on the background.
     val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
     val ink = remember(boardColor, dark) { canvasInk(boardColor, dark) }
     Row(
@@ -297,7 +292,7 @@ private fun StackHeader(
             ) {
                 Icon(
                     imageVector = Icons.Outlined.MoreVert,
-                    // With the list name: TalkBack read "Stack options" for every column, and tests could not
+                    // With the list name: otherwise TalkBack reads "Stack options" for every column, and tests cannot
                     // tell the ⋯ of one column from its neighbor's.
                     contentDescription = "Stack options: ${stack.title}",
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -531,8 +526,8 @@ private fun StaticCardsList(
 }
 
 /**
- * Dashed "Add card": a gap to fill, not a main action. In `primaryContainer` it competed in weight
- * with the cards themselves, and now that a card can carry its own color it competed in color too.
+ * Dashed "Add card": a gap to fill, not a main action. In `primaryContainer` it would compete with the cards, in
+ * weight and in color.
  */
 @Composable
 private fun AddCardButton(onAddCard: () -> Unit) {
@@ -575,9 +570,9 @@ private fun AddCardButton(onAddCard: () -> Unit) {
 /**
  * The board color as **ink** over the background (twin of `mistCanvasInk` on iOS).
  *
- * In light mode it darkens the color step by step until luminance <= 0.21 (about 3.5:1 against
- * the background): a mid green such as `#4ECB7F` (0.46) only gave 1.8:1. In dark mode it lightens
- * it by 40 %, like `mistInk`. Colors that already pass are left untouched.
+ * In light mode it darkens the color step by step until luminance <= 0.21 (about 3.5:1 against the background): a mid
+ * green such as `#4ECB7F` (0.46) only gives 1.8:1. In dark mode it lightens it by 40 %, like `mistInk`. Colors that
+ * already pass are left untouched.
  */
 private fun canvasInk(color: Color, dark: Boolean): Color {
     if (dark) return lerp(color, Color.White, 0.40f)

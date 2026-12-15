@@ -11,9 +11,8 @@ class NoteCardPreviewTest {
 
     @Test
     fun `the Markdown blank line does not split the preview in two`() {
-        // The real case that exposed it: a note "1×30" from the server starts with a blank line,
-        // which is normal in Markdown. Without collapsing, the second line of the preview was empty
-        // and the "…" of `maxLines = 2` appeared ALONE, on its own line.
+        // Without collapsing, the blank line would be the second line of the preview, with only the "…" of
+        // `maxLines = 2` in it.
         val preview = stripMarkdown("1×30\n\n11×30,66   \n367,26")
 
         assertEquals("1×30 11×30,66 367,26", preview)

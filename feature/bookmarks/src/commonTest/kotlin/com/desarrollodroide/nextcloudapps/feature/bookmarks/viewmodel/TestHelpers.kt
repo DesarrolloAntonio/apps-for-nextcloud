@@ -110,7 +110,7 @@ class FakeBookmarksRepository : BookmarksRepository {
     var getFolderHierarchyResult: Result<List<Folder>> = Result.success(emptyList())
     var getTagsResult: Result<List<String>> = Result.success(emptyList())
 
-    // --- Trash / Shared-with-you (added in the Trash refactor) ---
+    // --- Trash / Shared-with-you ---
 
     /** Result returned by [getSharedWithMeFolders]. Defaults to empty list. */
     var sharedWithMeFoldersResult: Result<List<Folder>> = Result.success(emptyList())
@@ -127,12 +127,7 @@ class FakeBookmarksRepository : BookmarksRepository {
     /** Result returned by [getDeletedFolders]. Defaults to empty list. */
     var deletedFoldersResult: Result<List<Folder>> = Result.success(emptyList())
 
-    /**
-     * If non-null, [permanentlyDeleteBookmark] fails with this exception for
-     * the given folderId. Used to test the multi-folder fallback behavior:
-     * set `permanentDeleteBookmarkFailFor = setOf(5, 7)` so the VM needs to
-     * try folder id -1 (or another) before succeeding.
-     */
+    /** Folder ids for which [permanentlyDeleteBookmark] fails, to test that the others are tried. */
     var permanentDeleteBookmarkFailFor: Set<Int> = emptySet()
 
     /** Global failure override for [permanentlyDeleteBookmark]. */
@@ -247,10 +242,10 @@ class FakeBookmarksRepository : BookmarksRepository {
             Result.success(Unit)
         }
 
-    /** Pares (folderId, bookmarkId) pasados a [addBookmarkToFolder]. */
+    /** (folderId, bookmarkId) pairs passed to [addBookmarkToFolder]. */
     val addBookmarkToFolderCalls = mutableListOf<Pair<Int, Int>>()
 
-    /** Pares (folderId, bookmarkId) pasados a [removeBookmarkFromFolder]. */
+    /** (folderId, bookmarkId) pairs passed to [removeBookmarkFromFolder]. */
     val removeBookmarkFromFolderCalls = mutableListOf<Pair<Int, Int>>()
 
     override suspend fun addBookmarkToFolder(account: NextcloudAccount, folderId: Int, bookmarkId: Int): Result<Unit> {

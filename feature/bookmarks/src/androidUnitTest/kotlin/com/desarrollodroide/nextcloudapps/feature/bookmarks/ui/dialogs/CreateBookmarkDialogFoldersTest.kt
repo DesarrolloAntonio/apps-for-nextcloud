@@ -26,8 +26,7 @@ class CreateBookmarkDialogFoldersTest {
 
     @Test
     fun `subfolders can also be chosen as destination`() {
-        // `folders` is a tree and the dropdown used to list only the first level, so inside a
-        // subfolder the field said "No folder (root)" while the bookmark was created INSIDE it.
+        // `folders` is a tree: with only the first level, the subfolders would be missing from the dropdown.
         val list = flattenFolders(tree, currentUserId = "alice", writableSharedFolders = emptySet())
 
         assertEquals(
@@ -40,8 +39,8 @@ class CreateBookmarkDialogFoldersTest {
 
     @Test
     fun `a foreign folder without write permission is not valid nor is anything inside it`() {
-        // The negative counterpart: without it, "all of them appear" would pass with code that offered
-        // folders where the server is going to reject the creation.
+        // The negative counterpart: without it, the test above would pass with code that offered folders where
+        // the server rejects the creation.
         val foreign = listOf(
             Folder(
                 id = 10, title = "Bob's", parentFolder = -1, userId = "bob",

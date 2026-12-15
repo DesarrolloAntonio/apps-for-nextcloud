@@ -65,9 +65,8 @@ object NetworkHelper {
     }
 
     /**
-     * Waits for the system to really consider the network lost. With only half a second, the first
-     * test of a run was sometimes still online: the column «created offline» reached the server
-     * immediately (seen in Deck's activity log) and the test ended up testing something else.
+     * Waits for the system to really consider the network lost. If the test goes on too soon, what it creates
+     * «offline» reaches the server immediately and it ends up testing something else.
      */
     fun awaitNoConnectivity(timeoutMs: Long = 15_000) {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
@@ -96,14 +95,9 @@ object NetworkHelper {
     /**
      * Waits for the network to be **really** available, instead of sleeping a fixed time.
      *
-     * `enableWifi()` + 2 s was not enough: on the emulator reconnecting WiFi takes much longer, and
-     * the server is reached through a VPN tunnel **on top of** that WiFi. The offline test would
-     * finish, its `tearDown` «restored» the network and the next test started without a
-     * connection: it failed with an «X should exist» that looks like an app bug and is really the
-     * network not being back yet.
-     *
-     * It is the most likely explanation for several suites passing on their own and failing in the
-     * full run.
+     * On an emulator reconnecting WiFi can take long, and the server may be reached through a VPN tunnel **on
+     * top of** that WiFi. Without waiting, the test after an offline one would start without a connection and
+     * fail with an «X should exist» that looks like an app bug.
      */
     fun awaitConnectivity(timeoutMs: Long = 45_000) {
         val context = InstrumentationRegistry.getInstrumentation().targetContext

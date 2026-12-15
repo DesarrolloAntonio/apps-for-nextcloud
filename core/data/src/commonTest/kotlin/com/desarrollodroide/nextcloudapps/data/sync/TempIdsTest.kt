@@ -5,14 +5,14 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- * The bug was one of resolution: ids came from `epochSeconds`, so two entities created in the
- * same second shared an id and Room's `onConflict = REPLACE` made the second one delete the first.
+ * Ids cannot come straight from the clock: two entities created in the same second would share an id, and
+ * Room's `onConflict = REPLACE` would make the second one delete the first.
  */
 class TempIdsTest {
 
     @Test
     fun `a thousand consecutive ids are all distinct`() {
-        // They are generated in the same millisecond, which is exactly the case that failed.
+        // They are generated in the same millisecond: a clock-based id would repeat.
         val ids = (1..1000).map { TempIds.next() }
         assertEquals(1000, ids.toSet().size, "there are repeated ids: two entities would overwrite each other in Room")
     }

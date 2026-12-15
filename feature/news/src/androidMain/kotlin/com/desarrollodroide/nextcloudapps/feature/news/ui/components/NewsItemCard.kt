@@ -70,11 +70,9 @@ fun NewsItemCard(
         val thumbnailUrl = remember(item) {
             getThumbnailUrl(item)
         }
-        // An image the size cap does not let download leaves no gap: the row is drawn
-        // as an article without an image. If the URL was already rejected before, from the first frame;
-        // if not, as soon as the rejection arrives. Any other failure (no network, 404) keeps the broken
-        // image icon.
-        // rota.
+        // An image the size cap does not let download leaves no gap: the row is drawn as an article without an image.
+        // If the URL has already been rejected, from the first frame; if not, as soon as the rejection arrives. Any
+        // other failure (no network, 404) keeps the broken image icon.
         var skippedBySizeCap by remember(thumbnailUrl) {
             mutableStateOf(thumbnailUrl != null && thumbnailUrl in OversizedImages.shared)
         }
@@ -114,7 +112,7 @@ fun NewsItemCard(
                 Column(
                     modifier = Modifier.weight(1f)
                 ) {
-                    // Feed title row (no unread dot — moved next to article title)
+                    // Feed title row (the unread dot goes next to the article title)
                     feedTitle?.let { title ->
                         Text(
                             text = title,
@@ -286,7 +284,7 @@ private fun CompactLayoutCard(
             Column(
                 modifier = Modifier.weight(1f)
             ) {
-                // Feed title row (no unread dot — moved next to article title)
+                // Feed title row (the unread dot goes next to the article title)
                 feedTitle?.let { title ->
                     Text(
                         text = title,

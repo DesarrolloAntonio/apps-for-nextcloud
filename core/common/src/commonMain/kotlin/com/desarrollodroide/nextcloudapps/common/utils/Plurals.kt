@@ -5,9 +5,8 @@ package com.desarrollodroide.nextcloudapps.common.utils
  *
  * The one place for that condition, so no call site concatenates the count with a fixed plural.
  *
- * It only covers regular English plurals. When the app is localized this has to move to
- * `plurals.xml` / `stringsdict`, the only thing that knows languages with more than two forms;
- * until then it avoids the bug without pretending to solve i18n.
+ * It only covers regular English plurals. A localized app needs `plurals.xml` / `stringsdict`, the only thing
+ * that knows languages with more than two forms.
  *
  * @param plural for irregular words — `count(1, "entry", "entries")`.
  */

@@ -12,20 +12,20 @@ import org.junit.runner.RunWith
 /**
  * E2E tests for the Card Detail screen in Deck.
  *
- * Tests 1-7, 10, 12: read-only tests. Each seeds its OWN column `QA_E2E_CardDetail_<n>` on
- * "filter_tests" through the Deck API with six cards of known configuration (see
- * `openSeededColumn`). Test 11 reads the seeded "Card With Image" of the "view options" column.
+ * Tests 1-7, 10, 12: read-only tests. Each seeds its OWN column `QA_E2E_CardDetail_<n>` on "filter_tests"
+ * through the Deck API with six cards of known configuration (see `openSeededColumn`). Test 11 reads the seeded
+ * "Card With Image" of the "view options" column.
  * Tests 8-9, 13 and the system-back one: modification tests. Each creates its OWN column
- * `QA_E2E_CardDetail_<n>` on "card_tests" through the Deck API, works only inside it and deletes it
- * in tearDown (see [DeckTestApi]).
+ * `QA_E2E_CardDetail_<n>` on "card_tests" through the Deck API, works only inside it and deletes it in tearDown
+ * (see [DeckTestApi]).
  *
  * Board: "filter_tests" — "view options": "Card With Image" [has attachment].
- *
  *
  * Board setup: see E2E_SERVER_SETUP.md
  *
  * Run with:
- * ./gradlew :composeApp:connectedAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.desarrollodroide.nextcloudapps.e2e.deck.CardDetailE2ETest
+ * ./gradlew :composeApp:connectedAndroidTest \
+ * -Pandroid.testInstrumentationRunnerArguments.class=com.desarrollodroide.nextcloudapps.e2e.deck.CardDetailE2ETest
  */
 @RunWith(AndroidJUnit4::class)
 @LargeTest
@@ -45,13 +45,13 @@ class CardDetailE2ETest : CardDetailE2EBase() {
     }
 
     /**
-     * For tests that only READ the detail: an own column `QA_E2E_CardDetail_<n>` on
-     * `filter_tests` (where the Bug/Feature labels are), seeded through the API with six cards of
-     * known configuration and deleted in `tearDown`.
+     * For tests that only READ the detail: an own column `QA_E2E_CardDetail_<n>` on `filter_tests` (where the
+     * Bug/Feature labels are), seeded through the API with six cards of known configuration and deleted in
+     * `tearDown`.
      *
-     * The tests don't read the shared "main" column (11 cards, also used by `FilterE2ETest` and
-     * `CardAttributesE2ETest`): leftovers from another suite would change its content, and in such a
-     * long column the card's ⋮ was searched for by scrolling and went stale (StaleObject).
+     * The tests don't read the shared "main" column, also used by `FilterE2ETest` and `CardAttributesE2ETest`:
+     * leftovers from another suite would change its content, and in such a long column the card's ⋮ has to be
+     * searched for by scrolling and goes stale (StaleObject).
      */
     private fun openSeededColumn() {
         val col = createOwnColumns(FILTER_BOARD).first()
@@ -115,14 +115,12 @@ class CardDetailE2ETest : CardDetailE2EBase() {
     /**
      * Closes the card with the **system Back** and opens the same one again.
      *
-     * The internal NavHost used to handle Back without telling whoever stores the open card, so the
-     * second attempt set the same id and nothing opened. `openCardDetail` fails with its own
-     * message if the detail doesn't appear.
+     * Back has to tell whoever stores the open card: otherwise the second attempt sets the same id and nothing
+     * opens. `openCardDetail` fails with its own message if the detail doesn't appear.
      */
     @Test
     fun cardDetail_closedWithSystemBack_opensAgain() {
-        // Column with a single card (the one the test creates): in "filter_tests" the 11-card column
-        // did not scroll back to the top and the test never reached its first check.
+        // Column with a single card (the one the test creates): a long one may not scroll back to the top.
         openOwnColumn()
         val cardName = generateCardName()
         createCard(cardName)
@@ -324,17 +322,16 @@ class CardDetailE2ETest : CardDetailE2EBase() {
             ?: throw AssertionError("Could not find 'Mark as done' button")
         markDoneButton.click()
 
-        // With a timeout and WITHOUT scrolling. Marking as done is a server round-trip: it takes about
-        // eight seconds by hand, so a fixed 3 000 ms was too short. And `findTextWithScroll` would
-        // scroll the page and leave the button off screen just as its label changed.
+        // With a timeout and WITHOUT scrolling. Marking as done is a server round-trip that can take about
+        // eight seconds, and `findTextWithScroll` would scroll the page and leave the button off screen just as
+        // its label changes.
         assertTrue(
             "'Completed' should be visible after marking done",
             waitForText("Completed", timeoutMs = 20_000)
         )
 
-        // Unmarking means pressing the SAME button again, which now reads "Completed". There is no
-        // separate X ("Unmark as done"): the main action is a split button above the tabs and it
-        // toggles, instead of living inside the Details tab.
+        // Unmarking means pressing the SAME button again, which now reads "Completed": the main action is a
+        // split button above the tabs and it toggles. There is no separate X ("Unmark as done").
         val unmarkButton = device.wait(Until.findObject(By.text("Completed")), TIMEOUT)
             ?: throw AssertionError("Could not find 'Completed' button to unmark")
         unmarkButton.click()
@@ -384,8 +381,8 @@ class CardDetailE2ETest : CardDetailE2EBase() {
             waitFresh(By.desc("Save")) != null
         )
 
-        // By tag: the screen's "first EditText" is the card TITLE (header), and that is how the
-        // description ended up typed into the title.
+        // By tag: the screen's "first EditText" is the card TITLE (header), and the description would be typed
+        // into it.
         val descField = waitFresh(By.res("card_description_input")) ?: run {
             takeScreenshot("desc_field_missing")
             throw AssertionError("Could not find description text field (card_description_input)")
@@ -533,18 +530,16 @@ class CardDetailE2ETest : CardDetailE2EBase() {
         selectTab("Comments")
         waitFor(1000)
 
-        // The empty state doesn't show until the tab has finished asking the server for comments, which
-        // takes the same ~8 s as the other round-trips. With the 5 s `TIMEOUT` it was checked while
-        // still loading.
+        // The empty state doesn't show until the tab has finished asking the server for comments, which can
+        // take the same ~8 s as the other round-trips: the 5 s `TIMEOUT` is not enough.
         assertTrue(
             "'No comments yet' should be visible initially",
             waitForText("No comments yet", timeoutMs = 20_000)
         )
 
-        // Find comment input and type text
-        // By tag, NOT "the first EditText": the detail has TWO text fields (the card title in the
-        // header is a `BasicTextField`) and the first one is that. Otherwise the comment ends up typed
-        // into the title and cards named "E2E test comment <timestamp>" are left in `card_tests`.
+        // Find comment input and type text.
+        // By tag, NOT "the first EditText": the detail has TWO text fields (the card title in the header is a
+        // `BasicTextField`) and the first one is that, so the comment would be typed into the title.
         val commentField = device.wait(
             Until.findObject(By.res("card_comment_input")),
             TIMEOUT

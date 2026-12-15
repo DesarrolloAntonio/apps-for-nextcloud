@@ -10,15 +10,12 @@ import androidx.compose.ui.graphics.luminance
 /**
  * Accent families from the design canvas.
  *
- * They do not come from the `ColorScheme`: they are brand colors and fixed. The scheme only has
- * three tonal families (primary/secondary/tertiary) and the Home grid needs five tiles that can be
- * told apart — deriving them from the scheme made Notes and "More apps" both end up grey. In
- * light mode the pair is (light background, dark ink) and in dark mode it is inverted, which keeps
- * the contrast without recomputing anything.
+ * They do not come from the `ColorScheme`: they are brand colors and fixed. The scheme only has three tonal families
+ * (primary/secondary/tertiary) and the Home grid needs five tiles that can be told apart. In light mode the pair is
+ * (light background, dark ink) and in dark mode it is inverted, which keeps the contrast without recomputing anything.
  *
- * Note: being fixed, they do **not** follow dynamic color or the seed the user picks in Settings.
- * That is deliberate — the design fixes them — but it is why the tiles do not change color when
- * the rest of the app does.
+ * Note: being fixed, they do **not** follow dynamic color or the seed the user picks in Settings. That is deliberate,
+ * but it is why the tiles do not change color when the rest of the app does.
  */
 enum class ExpressiveAccent {
     Coral,

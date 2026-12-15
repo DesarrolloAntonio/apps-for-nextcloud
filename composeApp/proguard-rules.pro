@@ -25,10 +25,10 @@
 
 # Kotlin @Metadata: deliberately NOT kept.
 #
-# A `-keep @kotlin.Metadata class *` rule used to live here. The Kotlin compiler
-# puts @Metadata on EVERY Kotlin class, so that rule stopped R8 from removing
-# dead code and renaming classes across all of the app's own code and all Kotlin
-# dependencies: R8 was switched on but neutralised.
+# The Kotlin compiler puts @Metadata on EVERY Kotlin class, so a
+# `-keep @kotlin.Metadata class *` rule would stop R8 from removing dead code and
+# renaming classes across all of the app's own code and all Kotlin dependencies:
+# R8 would be switched on but neutralised.
 #
 # Who reads @kotlin.Metadata at runtime: ONLY kotlin-reflect. kotlin-reflect is
 # not in this project (no reference in libs.versions.toml or in any
@@ -165,12 +165,10 @@
 #  They are instantiated by reflection inside `Room.databaseBuilder(...)`
 #  via the `@ConstructedBy` expect/actual pattern used by the KMP version.
 
-# Without these, the signed release crashed with
-# `UnsatisfiedLinkError: JNI_ERR returned from JNI_OnLoad ... libsqliteJni.so` as soon as it
-# touched the database. The native androidx.sqlite driver registers its methods against the names
-# of ITS Java classes, and R8 was renaming them (`androidx.sqlite.driver.* -> r3.*` in the
-# mapping), so `JNI_OnLoad` found nothing to register. The debug build (no R8) worked fine on the
-# same phone, which is what pointed at R8.
+# The native androidx.sqlite driver registers its methods against the names of ITS Java classes. If
+# R8 renames them, `JNI_OnLoad` finds nothing to register and the release build (the debug one has no
+# R8) crashes as soon as it touches the database, with
+# `UnsatisfiedLinkError: JNI_ERR returned from JNI_OnLoad ... libsqliteJni.so`.
 -keep class androidx.sqlite.driver.bundled.** { *; }
 -keepclasseswithmembernames class androidx.sqlite.** {
     native <methods>;
@@ -195,7 +193,7 @@
 -keep class androidx.security.crypto.** { *; }
 -dontwarn com.google.errorprone.annotations.**
 # Tink also annotates with javax.annotation (JSR-305), which only exists at compile time. In the
-# `play` flavor it came along with Play Core; in `fdroid` it doesn't, and R8 stopped.
+# `play` flavor it comes along with Play Core; in `fdroid` it doesn't, and without this R8 stops.
 -dontwarn javax.annotation.Nullable
 -dontwarn javax.annotation.concurrent.GuardedBy
 -dontwarn javax.annotation.concurrent.ThreadSafe
@@ -220,9 +218,8 @@
 
 # No `-keep` for `androidx.compose.material.icons.**`: the icons are normal classes that the
 # code references by name, without reflection, and R8 already keeps the ones in use. Such a rule
-# pinned ALL of material-icons-extended (it is on releaseRuntimeClasspath, transitively): the
-# release APK went from 38.9 MB to 29.5 MB when it was removed, and the login icons were checked
-# on an emulator with the release build.
+# would pin ALL of material-icons-extended (it is on releaseRuntimeClasspath, transitively): about
+# 9 MB more in the release APK.
 
 # --------------------------------------------------------------------------
 #  Protobuf / datastore (used transitively by androidx.datastore)
@@ -261,38 +258,3 @@
 
 -keep class com.desarrollodroide.nextcloudapps.MainActivity { *; }
 -keep class com.desarrollodroide.nextcloudapps.NextcloudApplication { *; }
-
-# --------------------------------------------------------------------------
-#  TODO: second cleanup pass
-# --------------------------------------------------------------------------
-#
-#  Do NOT apply until the current release build is verified on a device. One
-#  change at a time: if something breaks, we need to know which one it was.
-#
-#  DEAD rules (they match nothing on this classpath; delete):
-#    - `-keep class * implements io.ktor.utils.io.core.Closeable { *; }`
-#      In ktor-io 3.2.3 `Closeable` is a typealias, not a class; and the
-#      comment next to it talks about META-INF/services, which is not what the
-#      rule does. If R8 resolved it to AutoCloseable it would keep half the SDK.
-#    - The `-dontwarn` rules for okhttp3 / conscrypt / bouncycastle / openjsse:
-#      none of them is on the release classpath.
-#    - `-keep`/`-dontwarn com.google.protobuf.**`: DataStore repackages
-#      protobuf under androidx.datastore.preferences.protobuf and Tink under
-#      com.google.crypto.tink.shaded.protobuf. `com.google.protobuf` does not exist.
-#
-#  REDUNDANT rules (the library ships its own, better written):
-#    kotlinx.serialization (-dontnote, RuntimeVisibleAnnotations, Companion,
-#    serializer(...)), the `volatile <fields>` of Ktor and coroutines, the
-#    `<init>()` of RoomDatabase, and the keeps of MainActivity/Application (AGP
-#    generates them from the manifest). Note: the Companion rule in this file
-#    is WORSE than the library's, which uses `-if @Serializable` and also covers
-#    named companions.
-#
-#  OVERSIZED rules (correct, but they cancel the shrinking of their library):
-#    kotlinx.serialization.**, org.koin.**, androidx.room.**, Tink +
-#    security-crypto (whose proguard.txt is empty ON PURPOSE: "safe to
-#    shrink"), androidx.compose.runtime.** and co.touchlab.kermit.** (whose own
-#    comment admits it uses no reflection).
-#    The `*ViewModel { public <init>(...); }` rule has a FALSE justification: the
-#    4 Koin declarations use an explicit `viewModel { ... }` lambda, not
-#    constructor reflection (no use of viewModelOf/singleOf/factoryOf).

@@ -60,10 +60,9 @@ object PendingSyncScheduler {
         val request = OneTimeWorkRequestBuilder<PendingSyncWorker>()
             .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
             .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
-            // Expedited: without this, when the network came back WorkManager started it inside the
-            // freshly woken process, the system task was considered finished and Android FROZE the
-            // process (cached, adj 905 ≥ 900) in the middle of the Deck request (measured on a
-            // real device). An expedited job keeps the process active while it runs. If the
+            // Expedited: when the network comes back WorkManager starts it inside the freshly woken process,
+            // and as a normal job Android can consider the system task finished and FREEZE the process (cached)
+            // in the middle of a request. An expedited job keeps the process active while it runs. If the
             // expedited quota runs out, it runs as a normal job.
             .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
             .build()

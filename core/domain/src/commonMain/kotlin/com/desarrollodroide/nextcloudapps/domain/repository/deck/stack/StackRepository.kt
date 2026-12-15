@@ -52,8 +52,8 @@ interface StackRepository {
 
     /**
      * Writes locally, in one go, the order the user has just left (position = index).
-     * It is called before uploading the reorder: otherwise each server response arrived separately
-     * and the screen went through intermediate orders (the column "went back" and then jumped).
+     * Call it before uploading the reorder: otherwise each server response arrives separately and the screen
+     * goes through intermediate orders (the column "goes back" and then jumps).
      */
     suspend fun applyLocalOrder(boardId: Int, orderedStackIds: List<Int>) {}
 

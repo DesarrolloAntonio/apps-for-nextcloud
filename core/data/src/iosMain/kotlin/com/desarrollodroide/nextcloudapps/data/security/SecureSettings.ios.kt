@@ -50,7 +50,7 @@ class IOSSecureSettings : SecureSettings {
     }
 
     override fun putString(key: String, value: String) {
-        // A failure here goes up: whoever saves a session has to know that it was not saved.
+        // A failure here goes up: whoever saves a session has to know that it is not saved.
         keychainSettings.putString(key, value)
     }
 

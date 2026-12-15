@@ -20,15 +20,15 @@ internal object NoteFields {
     const val CATEGORY = "category"
     const val FAVORITE = "favorite"
 
-    /** `null` = a row queued by an earlier version, which did not record them. */
+    /** `null` = a queued row that does not record them. */
     fun parse(stored: String?): Set<String>? =
         stored?.split(",")?.filter { it.isNotBlank() }?.toSet()
 
     /**
-     * What this edit really changes with respect to the row, added to what was already pending.
+     * What this edit really changes with respect to the row, added to what is already pending.
      *
-     * `null` if the row was already pending from an earlier version: it is not known what was
-     * touched, so it keeps being uploaded in full until it is uploaded.
+     * `null` if the row is already pending with no record of its fields: it is not known what was touched, so
+     * it is uploaded in full.
      */
     fun touched(
         existing: NoteEntity,
@@ -52,7 +52,7 @@ internal object NoteFields {
 
 /** What to do with an edit the server answered with 412. */
 internal sealed interface PreconditionOutcome {
-    /** The server already has what we sent: it was our own write. */
+    /** The server already has what we sent: the 412 comes from our own write. */
     data class AlreadyApplied(val remote: Note) : PreconditionOutcome
 
     /** Someone else changed fields that are not ours: ours are resent on top of their `etag`. */
@@ -64,18 +64,17 @@ internal sealed interface PreconditionOutcome {
     data class Conflict(val remote: Note) : PreconditionOutcome
 
     /**
-     * The server version could not be read (the network dropped right after the 412). There is
-     * nothing to compare: parking it as a conflict showed a conflict against an EMPTY side. It stays
-     * pending and the next attempt decides with data.
+     * The server version could not be read (the network dropped right after the 412). Parking it as a conflict
+     * would show a conflict against an EMPTY side, so it stays pending and the next attempt decides with data.
      */
     data object RemoteUnavailable : PreconditionOutcome
 }
 
 /**
- * Only the **content** can be a conflict: it is the only thing two people write at the same time
- * that cannot be merged. If another field collides, ours is resent and the other person's stays.
+ * Only the **content** can be a conflict: it is the only thing two people write at the same time that cannot be
+ * merged. If another field collides, ours is resent and the other person's stays.
  *
- * A row with no recorded fields ([touched] `null`) is judged as before: by its content.
+ * A row with no recorded fields ([touched] `null`) is judged by its content.
  */
 internal fun resolve412(local: NoteEntity, remote: Note?, touched: Set<String>?): PreconditionOutcome {
     if (remote == null) return PreconditionOutcome.RemoteUnavailable

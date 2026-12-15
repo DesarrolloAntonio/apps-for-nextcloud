@@ -90,8 +90,8 @@ class SessionUseCaseTest {
 
     @Test
     fun `signInAgain clears the session but keeps the local data`() = runTest {
-        // The pair of `logout clears session and all caches`: after a rejected session the normal
-        // thing is to sign in again with the same account, and the changes not yet uploaded have to still be there.
+        // The pair of `logout clears session and all caches`: after a rejected session the normal thing is to
+        // sign in again with the same account, and the changes not yet uploaded have to still be there.
         useCase.signInAgain()
 
         assertEquals(1, authRepository.clearSessionCalls.size)
@@ -154,9 +154,9 @@ class SessionUseCaseTest {
 
     @Test
     fun `logout clears the per-board stacks ETags`() = runTest {
-        // Those ETags live in Settings, not in Room, so clearLocalCache() left them intact. After
-        // logging in again the server answered 304 on an empty database and the boards looked
-        // EMPTY.
+        // Those ETags live in Settings, not in Room, so clearLocalCache() does not touch them. If they
+        // survived, after logging in again the server would answer 304 on an empty database and the boards
+        // would look EMPTY.
         val stackRepository = com.desarrollodroide.nextcloudapps.domain.usecase.deck.FakeStackRepository()
         val useCase = SessionUseCase(
             authRepository, boardRepository, newsRepository,
@@ -181,8 +181,8 @@ class SessionUseCaseTest {
 
     @Test
     fun `logout keeps clearing the rest when one step throws`() = runTest {
-        // Before, a failure in the first step aborted all the others and left half of the
-        // previous account on disk.
+        // Otherwise a failure in the first step would abort all the others and leave half of the previous
+        // account on disk.
         boardRepository.clearLocalCacheThrows = true
 
         useCase.logout()

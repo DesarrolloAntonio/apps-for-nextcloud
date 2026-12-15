@@ -136,9 +136,9 @@ class BoardContentViewModelTest {
 
     @Test
     fun `reordering columns with the search active does NOT send a half-computed order`() = runTest {
-        // With a search active the board shows a subset, and reordering that subset by numbering
-        // it 0..n-1 left the hidden columns with their old numbers: the order that reached the
-        // server was neither the previous one nor the one the user had set.
+        // With a search active the board shows a subset. Numbering that subset 0..n-1 would leave the hidden columns
+        // with their old numbers: the order on the server would be neither the previous one nor the one the user had
+        // set.
         val viewModel = givenBoardWithStacks()
 
         runWithSubscription(viewModel) {
@@ -353,9 +353,9 @@ class BoardContentViewModelTest {
 
         runWithSubscription(viewModel) {
             viewModel.loadBoard(1)
-            val alReves = viewModel.uiState.value.allStacks.reversed()
+            val reversed = viewModel.uiState.value.allStacks.reversed()
 
-            viewModel.reorderStacks(alReves)
+            viewModel.reorderStacks(reversed)
 
             assertEquals(
                 listOf<Pair<Int, Int?>>(11 to 0, 10 to 1),
@@ -367,27 +367,25 @@ class BoardContentViewModelTest {
 
     @Test
     fun `reordering columns writes the whole order locally before uploading`() = runTest {
-        // On tablet, dropping a column made it briefly return to its old place and then jump to
-        // the right one. Each PUT saved its response separately and the screen went through
-        // intermediate orders. The new order must be in local storage, whole, before the first PUT.
+        // Each PUT saves its response separately. Without the whole order in local storage before the first one, the
+        // dropped column would return to its old place for a moment.
         val viewModel = givenBoardWithStacks()
 
         runWithSubscription(viewModel) {
             viewModel.loadBoard(1)
-            val alReves = viewModel.uiState.value.allStacks.reversed()
+            val reversed = viewModel.uiState.value.allStacks.reversed()
 
-            viewModel.reorderStacks(alReves)
+            viewModel.reorderStacks(reversed)
 
-            assertEquals(listOf(1 to alReves.map { it.id }), stackRepo.applyLocalOrderCalls.toList())
+            assertEquals(listOf(1 to reversed.map { it.id }), stackRepo.applyLocalOrderCalls.toList())
             assertEquals(0, stackRepo.updateCallsWhenLocalOrderApplied, "the local order goes BEFORE the PUTs")
         }
     }
 
     @Test
     fun `reordering numbers all columns 0 to n-1 even if the server had ties`() = runTest {
-        // Real boards have repeated or gapped `order` values (0, 0, 999): only the columns that
-        // changed position used to be uploaded and the others kept their old number, which could
-        // tie with the one that had just arrived. Every column that does not match is uploaded.
+        // Real boards have repeated or gapped `order` values (0, 0, 999). Uploading only the columns that changed
+        // position would leave the others with their old number, which can tie with the new ones.
         val account = testAccount()
         authRepo.currentSession = account
         authRepo.setSessionState(account)
@@ -416,9 +414,7 @@ class BoardContentViewModelTest {
 
     @Test
     fun `reordering columns without manage permission warns`() = runTest {
-        // On the server, an account without `manage` gets 403 "Permission denied" when moving a
-        // column. The drag in the "Reorder lists" sheet cannot be synthesized in an emulator, so
-        // the warning is tested here with the 403 the real server returns.
+        // The server answers 403 "Permission denied" to an account without `manage` that moves a column.
         val viewModel = givenBoardWithStacks()
         stackRepo.updateStackResult = Result.failure(
             com.desarrollodroide.nextcloudapps.model.HttpException(403, "Permission denied")
@@ -644,11 +640,9 @@ class BoardContentViewModelTest {
 
     @Test
     fun `switching boards never goes through Board not found`() = runTest {
-        // On tablet, tapping another board made the right-hand panel show "Board not found" for
-        // one frame, then the spinner, then the board. `loadBoard` sets `initialLoadComplete =
-        // false` and `board = null`, but the former reached `uiState` one hop later (through
-        // `loadingState`): during that hop the board was already null with the previous board's
-        // `initialLoadComplete = true`.
+        // `board = null` and `initialLoadComplete = false` have to reach `uiState` together. If the second one
+        // arrived one hop later, during that hop the board would be null with the previous board's
+        // `initialLoadComplete = true`, which is "Board not found".
         val (viewModel, seen) = givenBoardLoadedAndRecording()
         boardRepo.boardById = testBoard(id = 2, title = "Another board")
 
@@ -666,7 +660,7 @@ class BoardContentViewModelTest {
 
     @Test
     fun `a board that does not exist still ends on Board not found`() = runTest {
-        // The negative pair: the fix must not hide the real case.
+        // The negative pair: a board that is really missing still has to say so.
         val (viewModel, _) = givenBoardLoadedAndRecording()
         boardRepo.boardById = null
         stackRepo.getStacksResult = Result.failure(Exception("404"))
@@ -917,14 +911,13 @@ class BoardContentViewModelTest {
 }
 
 /**
- * Does the same as `Dispatchers.Main.immediate` on the main thread: whatever resumes from that
- * thread runs in place, and whatever is dispatched goes to the queue, like a `Handler.post`.
+ * Does the same as `Dispatchers.Main.immediate` on the main thread: whatever resumes from that thread runs in place,
+ * and whatever is dispatched goes to the queue, like a `Handler.post`.
  *
- * It is needed to see the one-frame "Board not found". `combine` calls `yield()` after every
- * value, and with `Main.immediate` that `yield()` goes to the Handler: the nested `combine`
- * (`loadingState`) lags behind while `_board` arrives directly. With `UnconfinedTestDispatcher`
- * the `yield()` does not suspend, everything propagates whole before the next write and the
- * half-way state is never seen, so the test would pass with the bug inside.
+ * It is needed to see a one-frame "Board not found". `combine` calls `yield()` after every value, and with
+ * `Main.immediate` that `yield()` goes to the Handler: a nested `combine` (`loadingState`) lags behind a flow that
+ * arrives directly (`_boardLoad`). With `UnconfinedTestDispatcher` the `yield()` does not suspend, everything
+ * propagates whole before the next write and the half-way state is never seen, so the test would always pass.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 private class TestMainImmediate(scheduler: TestCoroutineScheduler) : MainCoroutineDispatcher() {

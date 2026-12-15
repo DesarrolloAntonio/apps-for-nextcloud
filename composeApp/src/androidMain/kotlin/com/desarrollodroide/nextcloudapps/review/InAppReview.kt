@@ -25,11 +25,10 @@ internal data class ReviewState(
 /**
  * **When** to ask for the Play review. Pure, so it can be tested without a device.
  *
- * The rule: someone who has had the app for at least [MIN_DAYS_SINCE_FIRST_USE] days and opened it
- * on [MIN_USAGE_DAYS] different days already knows whether it is useful to them; someone who has
- * just installed it is not asked. And never twice in the same version. Google also limits on its
- * own how many times the dialog is shown, and does not say whether it was shown: that is why the
- * version is recorded when launching it, not when seeing it.
+ * The rule: someone who has had the app for at least [MIN_DAYS_SINCE_FIRST_USE] days and opened it on
+ * [MIN_USAGE_DAYS] different days already knows whether it is useful to them; someone who has just installed it
+ * is not asked. And never twice in the same version. Google also limits on its own how many times the dialog is
+ * shown, and does not say whether the user saw it: that is why the version is recorded when launching it.
  */
 internal object ReviewPolicy {
     const val MIN_DAYS_SINCE_FIRST_USE = 7

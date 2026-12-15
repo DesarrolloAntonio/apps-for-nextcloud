@@ -30,10 +30,9 @@ import com.desarrollodroide.nextcloudapps.feature.deck.ui.reorder.BoardReorderCo
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.reorder.rememberBoardReorderState
 
 /**
- * Displays board content with horizontal scrolling stack columns.
- * Uses LazyRow for both phone and tablet with different column widths.
- * - Phone: Column width = screen width - padding (one column visible at a time)
- * - Tablet: Column width = 300dp (multiple columns visible)
+ * Displays board content with horizontal scrolling stack columns, in a LazyRow.
+ *
+ * Each column is [columnWidth] wide.
  *
  * Drag & drop comes from `ui/reorder`:
  * - ONE gesture handler on the entire board container
@@ -53,7 +52,6 @@ fun BoardTabsContent(
     showCardCoverImages: Boolean = true,
     isDragDropEnabled: Boolean = true,
     stacksReady: Boolean = true,
-    useHorizontalScroll: Boolean = true,
     columnWidth: Int = 300,
     onCardClick: (Card) -> Unit,
     onAddCard: (Stack) -> Unit,
@@ -120,27 +118,14 @@ fun BoardTabsContent(
         }
     }
 
-    // Track container width to calculate phone column width
     var containerWidthPx by remember { mutableIntStateOf(0) }
     val density = LocalDensity.current
 
-    // Calculate actual column width
-    val actualColumnWidth = remember(useHorizontalScroll, containerWidthPx, columnWidth) {
-        if (useHorizontalScroll) {
-            columnWidth.dp
-        } else {
-            with(density) {
-                (containerWidthPx.toDp() - 48.dp).coerceAtLeast(280.dp)
-            }
-        }
-    }
-
-    // Dragging columns by the header only with `manage` (without it the server returns 403) and
-    // only if at least two fit at once. On a phone each column fills the screen: dragging it to the
-    // right triggered autoscroll and ended at the end of the board. There columns are reordered
-    // with ⋮ → "Reorder lists", like on the iPhone.
+    // Dragging columns by the header only with `manage` (without it the server returns 403) and only if at least two
+    // fit at once. On a phone each column fills the screen: dragging it to the right triggers autoscroll and ends at
+    // the end of the board. There columns are reordered with ⋮ → "Reorder lists", like on the iPhone.
     val canDragColumns = canManage && with(density) {
-        containerWidthPx.toDp() >= actualColumnWidth * 2
+        containerWidthPx.toDp() >= columnWidth.dp * 2
     }
 
     // LazyRow state
@@ -243,7 +228,7 @@ fun BoardTabsContent(
                     showCardCoverImages = showCardCoverImages,
                     isDragDropEnabled = false,
                     stacksReady = stacksReady,
-                    columnWidth = actualColumnWidth,
+                    columnWidth = columnWidth.dp,
                     onCardClick = { },
                     onAddCard = { },
                     onRenameStack = { },
@@ -263,8 +248,8 @@ fun BoardTabsContent(
         ) {
             items(
                 count = localStacks.size,
-                // Stable identity per stack so reordering/animation state and the
-                // per-item LaunchedEffect follow the stack, not the list index (A11).
+                // Stable identity per stack so reordering/animation state and the per-item LaunchedEffect follow the
+                // stack, not the list index.
                 key = { index -> localStacks[index].id }
             ) { stackIndex ->
                 val stack = localStacks[stackIndex]
@@ -299,7 +284,7 @@ fun BoardTabsContent(
                     showCardCoverImages = showCardCoverImages,
                     isDragDropEnabled = isDragDropEnabled,
                     stacksReady = stacksReady,
-                    columnWidth = actualColumnWidth,
+                    columnWidth = columnWidth.dp,
                     ghostAlpha = ghostAlpha,
                     onCardClick = onCardClick,
                     onAddCard = if (canEdit) ({ onAddCard(stack) }) else null,
@@ -336,7 +321,6 @@ private fun BoardTabsContentPreview() {
                 authHeader = "",
                 serverUrl = "",
                 isCompactMode = false,
-                useHorizontalScroll = true,
                 onCardClick = { },
                 onAddCard = { },
                 onAddStack = { },

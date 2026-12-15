@@ -37,8 +37,8 @@ fun FolderPickerDialog(
     var currentParent by remember { mutableStateOf<Folder?>(null) }
     var navigationStack by remember { mutableStateOf(listOf<Folder>()) }
 
-    // Owned by others **and without write permission**. A folder shared with `canWrite` is a valid
-    // destination: the server accepts the move and the web offers it.
+    // Owned by others **and without write permission**: with `canWrite` the server accepts the move, and the
+    // web offers it as a destination.
     fun Folder.isForeign(): Boolean =
         userId != null && currentUserId != null && userId != currentUserId &&
             id !in writableSharedFolders

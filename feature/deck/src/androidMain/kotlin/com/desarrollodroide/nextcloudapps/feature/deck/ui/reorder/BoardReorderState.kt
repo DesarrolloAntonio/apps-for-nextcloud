@@ -139,8 +139,7 @@ class BoardReorderState<T> internal constructor(
     var draggedColumnSize: IntSize by mutableStateOf(IntSize.Zero)
         internal set
 
-    /** Height of the dragged column's header (for future vertical layout support). */
-    private var draggedColumnHeaderHeight: Float = 0f
+    /** Height of the dragged column's header. */
 
     // ---- Shared Overlay State ----
 
@@ -249,8 +248,6 @@ class BoardReorderState<T> internal constructor(
             hitColumn.boundsInRoot.width.toInt(),
             hitColumn.boundsInRoot.height.toInt()
         )
-        // store header height for getNewHeaderCenter/getCenter calculations
-        draggedColumnHeaderHeight = hitColumn.headerBoundsInRoot.height
 
         val columnTopLeftInContainer = Offset(
             hitColumn.boundsInRoot.left - containerPositionInRoot.x,
@@ -457,17 +454,9 @@ class BoardReorderState<T> internal constructor(
 
     // ---- Column Swap Logic ----
     //
-    // KEY DIFFERENCE from card swap: uses LazyRow's layoutInfo.visibleItemsInfo
-    // for column positions instead of the async registry (onGloballyPositioned).
-    //
-    // A synchronous approach (coordinates kept in the UI state) is the alternative.
-    // Our registry is async — after a swap, positions are stale for several frames.
-    // BUT: LazyRow's layoutInfo IS consistent with the current composition.
-    // visibleItemsInfo[i].offset gives the ACTUAL pixel offset of item at visual
-    // index i, updated synchronously with recomposition.
-    //
-    // So: we use visibleItemsInfo for hit-detection and center comparison,
-    // and only use the registry for column key ↔ index mapping and sub-bounds.
+    // The positions come from the registry (`onGloballyPositioned`), like those of the cards, and LazyRow's
+    // `visibleItemsInfo` only says which columns are on screen. After a swap the registry is stale for several
+    // frames: `pendingColumnSwapSettled` covers them.
 
     /**
      * Directional check comparing header centers.
@@ -687,7 +676,6 @@ class BoardReorderState<T> internal constructor(
         draggedColumnKey = null
         draggedColumnIndex = -1
         draggedColumnSize = IntSize.Zero
-        draggedColumnHeaderHeight = 0f
         // Shared
         itemBeingDraggedOffset = Offset.Zero
         pointerToItemOffset = Offset.Zero

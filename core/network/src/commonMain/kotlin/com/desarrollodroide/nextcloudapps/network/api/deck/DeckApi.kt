@@ -229,8 +229,8 @@ interface DeckApi {
      * @param archived Whether the card is archived
      * @param done Done status (ISO-8601 timestamp when marked as done, null for not done)
      * @param color Card color (hex without '#'), server 1.18.0+. Always pass the card's current
-     *              color on non-color edits — the server wipes it when this is omitted/null.
-     * @param startdate Start date in ISO-8601, server 1.18.0+. Same wipe-on-omit rule as `color`.
+     *              color on non-color edits: null removes it.
+     * @param startdate Start date in ISO-8601, server 1.18.0+. Like `duedate` and `done`, null removes it.
      *
      * NOTE: this PUT is a FULL REPLACE. `CardRepositoryImpl.updateCard` is the only
      * caller and always sends the cached card's complete state. Do not call it with partial data.
@@ -394,16 +394,16 @@ interface DeckApi {
     /**
      * Transfers ownership of the board to another user.
      *
-     * **Web** route (`/index.php/apps/deck/...`), not OCS, like the clone. Only the current owner
-     * is accepted: anyone else gets a **401**.
+     * **Web** route (`/index.php/apps/deck/...`), not OCS, like the clone. Only the current owner is accepted:
+     * anyone else gets a **401**.
      *
-     * Warning: the server **does not check that the target user exists** and the operation is
-     * one-way: with a made-up uid the board ends up with an owner that does not exist and nobody
-     * can transfer it again (seen with Deck 1.18.3). Always pass a uid taken from the board's ACL.
+     * Warning: the server (Deck 1.18.3) **does not check that the target user exists** and the operation is
+     * one-way: with a made-up uid the board ends up with an owner that does not exist and nobody can transfer
+     * it again. Always pass a uid taken from the board's ACL.
      *
-     * It returns nothing on purpose: the response body **is not a [BoardDTO]** — it carries `owner`
-     * as a bare string and `permissions` as an empty list — so trying to deserialize it fails.
-     * Callers read the board again.
+     * It returns nothing on purpose: the response body **is not a [BoardDTO]** — it carries `owner` as a bare
+     * string and `permissions` as an empty list — so trying to deserialize it fails. Callers read the board
+     * again.
      */
     suspend fun transferBoardOwner(boardId: Int, newOwner: String)
 

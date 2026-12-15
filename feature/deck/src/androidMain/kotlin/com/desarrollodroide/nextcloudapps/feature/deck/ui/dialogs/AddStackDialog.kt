@@ -26,8 +26,7 @@ fun AddStackDialog(
                 onValueChange = { title = it },
                 label = { Text("List Title") },
                 modifier = Modifier.fillMaxWidth(),
-                // Without this, Enter ADDS A NEWLINE to the title and the column is created with it. The
-                // rename dialogs already handled it; the create ones did not.
+                // Without this, Enter ADDS A NEWLINE to the title and the column is created with it.
                 singleLine = true
             )
         },

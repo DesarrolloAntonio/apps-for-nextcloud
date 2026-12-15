@@ -103,8 +103,8 @@ class LoginViewModelTest {
 
     @Test
     fun `manual login without network blames the network - not the server`() = runTest {
-        // Without a network, `loginDirect` only knows "it is not a server" and the app said "Not a
-        // valid Nextcloud server" (seen on the emulator in airplane mode).
+        // `loginDirect` only knows "it is not a server", so without a network its message would be
+        // "Not a valid Nextcloud server".
         authRepo.currentSession = null
         authRepo.validateServerResult = ServerValidationResult.UnknownHost
         authRepo.loginDirectResult = AuthResult.Error("Not a valid Nextcloud server")
@@ -124,9 +124,8 @@ class LoginViewModelTest {
 
     @Test
     fun `if the session cannot be saved the login is not accepted`() = runTest {
-        // The secure store can fail. The repository used to swallow it and the flow carried on as
-        // if nothing happened: "welcome", the main screen, and everything inside failing for no
-        // visible reason.
+        // The secure store can fail. Going on as if nothing happened would open the main screen with everything inside
+        // failing for no visible reason.
         authRepo.currentSession = null
         authRepo.saveSessionResult = Result.failure(IllegalStateException("Keychain unavailable"))
         val viewModel = createViewModel()
@@ -173,9 +172,8 @@ class LoginViewModelTest {
 
         assertEquals("https://saved.server.com", viewModel.loginFormState.value.serverUrl)
         assertEquals("saveduser", viewModel.manualLoginState.value.username)
-        // "Remember me" remembers server and username, NEVER the password. Asserting the opposite
-        // would enshrine the bug: the user's PRIMARY password living on the device just to save
-        // them typing it.
+        // "Remember me" remembers server and username, NEVER the password: it is the user's PRIMARY one, and keeping it
+        // on the device would only save them typing it.
         assertEquals("", viewModel.manualLoginState.value.password)
         assertTrue(viewModel.manualLoginState.value.rememberSession)
     }
@@ -287,9 +285,7 @@ class LoginViewModelTest {
     @Test
     fun `startLoginFlow with invalid server shows error`() = runTest {
         authRepo.currentSession = null
-        // `startLoginFlow` pre-validates via `validateServer`; the old boolean
-        // `verifyServerResult` no longer gates the flow. Use a concrete failure case from the structured
-        // validator so the Error branch runs.
+        // `startLoginFlow` first validates with `validateServer`: a concrete failure from it runs the Error branch.
         authRepo.validateServerResult =
             com.desarrollodroide.nextcloudapps.model.ServerValidationResult.UnknownHost
         val viewModel = createViewModel()

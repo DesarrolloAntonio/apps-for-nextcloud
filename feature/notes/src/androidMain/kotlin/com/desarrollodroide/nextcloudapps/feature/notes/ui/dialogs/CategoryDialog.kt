@@ -35,8 +35,8 @@ fun CategoryDialog(
             Text("Set category")
         },
         text = {
-            // With the keyboard open and several categories, the field at the bottom spilled out of the dialog.
-            // The chips' `LazyRow` is horizontal, so it does not clash with this vertical scroll.
+            // With the keyboard open and several categories, the field at the bottom does not fit in the dialog. The
+            // chips' `LazyRow` is horizontal, so it does not clash with this vertical scroll.
             Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                 // Existing categories as chips
                 if (existingCategories.isNotEmpty()) {

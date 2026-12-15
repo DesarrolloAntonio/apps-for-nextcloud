@@ -11,19 +11,17 @@ import java.util.Base64
  *
  * ## Why it exists
  *
- * The card suites used to share the columns of a seeded board (`card_tests` → `stack1`,
- * `filter_tests` → `main`). A test that failed halfway left its cards there, and the next suite
- * tripped over them: «Add card» scrolled below the bar, `By.textContains` matched the wrong card,
- * the color of «Active Simple» stayed set... `CardE2ETest` gave 7, 0 and 6 passes out of 8 on the
- * SAME build.
+ * If the card suites shared the columns of a seeded board, a test that fails halfway would leave its cards
+ * there and the next suite would trip over them: «Add card» below the bar, `By.textContains` matching the wrong
+ * card, a color still set...
  *
- * Now each test creates **its own column** `QA_E2E_<Suite>_<n>` in the seeded board, fills it
- * through the API if it needs starting cards, works only inside it and deletes it when done (see
- * [BaseE2ETest.createOwnColumns]). Deleting the column takes its cards with it, whatever happens
- * in the test. And at the start any `QA_E2E_*` columns left by an aborted run are swept.
+ * So each test creates **its own column** `QA_E2E_<Suite>_<n>` in the seeded board, fills it through the API if
+ * it needs starting cards, works only inside it and deletes it when done (see [BaseE2ETest.createOwnColumns]).
+ * Deleting the column takes its cards with it, whatever happens in the test. And at the start any `QA_E2E_*`
+ * columns left by an aborted run are swept.
  *
- * It only touches what carries the [PREFIX] prefix. Credentials come from [E2ETestConfig] and are
- * never printed.
+ * It only touches what carries the [PREFIX] prefix. Credentials come from [E2ETestConfig] and are never
+ * printed.
  */
 object DeckTestApi {
 
@@ -37,10 +35,10 @@ object DeckTestApi {
     }
 
     /**
-     * A request with a **hard** 30 s deadline (on top of the connection timeouts): if the tunnel to
-     * the server leaves a TLS read hanging, the test fails with an error instead of waiting forever
-     * and taking the whole run with it. If it does not return in time the connection is cut and the
-     * request is retried.
+     * A request with a **hard** 30 s deadline (on top of the connection timeouts): if a TLS read hangs (it can,
+     * when the server is behind a VPN tunnel), the test fails with an error instead of waiting forever and
+     * taking the whole run with it. If it does not return in time the connection is cut and the request is
+     * retried.
      */
     private fun request(method: String, path: String, body: JSONObject? = null): String {
         var lastError: Exception? = null
@@ -54,8 +52,7 @@ object DeckTestApi {
                 c.setRequestProperty("Authorization", "Basic " + Base64.getEncoder().encodeToString(raw.toByteArray()))
                 c.setRequestProperty("OCS-APIRequest", "true")
                 c.setRequestProperty("Accept", "application/json")
-                // Do not reuse sockets: a pooled one that the tunnel left half dead is the suspect
-                // for the hanging read.
+                // Do not reuse sockets: on a pooled one left half dead by a network change, the read can hang.
                 c.setRequestProperty("Connection", "close")
                 c.connectTimeout = 15_000
                 c.readTimeout = 15_000
@@ -78,7 +75,7 @@ object DeckTestApi {
                 future.cancel(true)
                 runCatching { conn?.disconnect() }
                 lastError = (e as? java.util.concurrent.ExecutionException)?.cause as? Exception ?: e
-                // A short pause: right after `goOnline()` the tunnel to the server takes a while to come back.
+                // A short pause: right after `goOnline()` the server may take a while to be reachable.
                 if (attempt < 2) Thread.sleep(2_000)
             }
         }

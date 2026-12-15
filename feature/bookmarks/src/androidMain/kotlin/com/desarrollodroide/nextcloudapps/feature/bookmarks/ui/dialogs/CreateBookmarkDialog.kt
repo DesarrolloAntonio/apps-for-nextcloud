@@ -38,24 +38,20 @@ fun CreateBookmarkDialog(
     var selectedFolderId by rememberSaveable { mutableStateOf(initialFolderId) }
     var folderMenuExpanded by rememberSaveable { mutableStateOf(false) }
 
-    // `folders` is a TREE (each folder has its `children`), so listing only the first level left
-    // subfolders out of the dropdown. Worse: when creating from inside a subfolder, `initialFolderId`
-    // was not found in that list and the field said "No folder (root)" while the bookmark was
-    // created **inside** the subfolder.
+    // `folders` is a TREE (each folder has its `children`). Listing only the first level would leave the subfolders out
+    // and, when creating from inside one, the field would say "No folder (root)".
     val foldersInList = remember(folders, currentUserId, writableSharedFolders) {
         flattenFolders(folders, currentUserId, writableSharedFolders)
     }
-    // Null also when it was opened from a read-only folder: the field says "No folder" and there it goes.
+    // Also null when opened from a read-only folder: the bookmark goes to the root, and the field says so.
     val destination = foldersInList.firstOrNull { it.folder.id == selectedFolderId }?.folder
     
     AlertDialog(
-        // A `Dialog` opens its own composition root, so MainActivity's `testTagsAsResourceId`
-        // does not reach it: without this, the test tags inside are invisible to UiAutomator even
-        // though they are on screen.
-        // `imePadding`: with the keyboard open the Add/Cancel buttons ended up BEHIND the keyboard and the
-        // dialog only scrolled as far as "Save to". On a 411 dp phone there was no way to finish creating
-        // the bookmark: Enter does not close the keyboard and Back closes the whole dialog, losing what
-        // was typed.
+        // A `Dialog` opens its own composition root, so MainActivity's `testTagsAsResourceId` does not reach it:
+        // without `exposeTestTags`, UiAutomator does not see the test tags inside.
+        //
+        // `imePadding`: without it the buttons are hidden BEHIND the keyboard, and Back closes the whole
+        // dialog, losing what was typed.
         modifier = Modifier
             .exposeTestTags()
             .imePadding(),
@@ -72,8 +68,8 @@ fun CreateBookmarkDialog(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    // Height cap: without it the column grows and pushes the buttons off screen as soon as the
-                    // keyboard appears.
+                    // Height cap: without it the column grows and pushes the buttons off screen when the keyboard
+                    // appears.
                     .heightIn(max = 320.dp)
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
@@ -197,10 +193,8 @@ fun CreateBookmarkDialog(
         confirmButton = {
             TextButton(
                 onClick = {
-                    // Same criterion as when editing. The local validator here accepted anything with a
-                    // dot: "qa example two" came out as "https://qa example two", the app said "Bookmark
-                    // created" and the server rejected it ("Invalid URL"), so it stayed pending forever.
-                    // It also broke other schemes ("ftp://h.x" became "https://ftp://h.x").
+                    // Same criterion as when editing. The server rejects an invalid URL, and the
+                    // bookmark would stay pending forever.
                     val normalized = normalizeUrl(url)
                     if (normalized == null) {
                         urlError = true

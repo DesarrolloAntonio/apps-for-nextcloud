@@ -116,18 +116,14 @@ fun NewsSettingsPaneContent(
                     )
                     .backdropBlurSource(backdropBlur)
                     .verticalScroll(scrollState)
-                    // Same side margin as the app's Settings: without it the groups stuck to the edges and
-                    // stopped reading as blocks.
+                    // Same side margin as the app's Settings: without it the groups stick to the
+                    // edges and stop reading as blocks.
                     .padding(horizontal = 16.dp)
             ) {
                 if (backdropBlur.isSupported) {
                     Spacer(modifier = Modifier.height(topInset))
                 }
-                // The same pieces as the app's Settings: `SettingsSectionHeader`, `SettingsGroup` and
-                // `SettingsRow`, which live in `feature/ui`. This screen used to have its own copies (six
-                // private composables: section, switch, order, gesture, info and link), so it did the same
-                // job with a different look: no icons, no divider lines and twice the spacing. Copying a
-                // component guarantees the two copies drift apart.
+                // The same pieces as the app's Settings, from `feature/ui`, so that both look the same.
                 SettingsSectionHeader(icon = Icons.Outlined.Visibility, label = "Display")
                 SettingsGroup {
                     SettingsRow(
@@ -202,8 +198,8 @@ fun NewsSettingsPaneContent(
 
                 SettingsSectionHeader(icon = Icons.Outlined.TouchApp, label = "Navigation")
                 SettingsGroup {
-                    // The explanation goes as the row's SUBTITLE, not as a loose paragraph below the group:
-                    // hanging there it was unclear which setting it referred to.
+                    // The explanation goes as the row's SUBTITLE: in a loose paragraph below the group it would be
+                    // unclear which setting it refers to.
                     NewsChoiceRow(
                         icon = Icons.Outlined.UnfoldMore,
                         title = "Expand folder by tapping",
@@ -250,10 +246,6 @@ fun NewsSettingsPaneContent(
                         },
                         showDivider = false,
                     )
-                    // There used to be an «Open links in browser» switch here that **nobody read**: links
-                    // always open in the system browser (`openUrl`), and the subtitle even said «Links open in
-                    // in-app browser», a browser that does not exist. The control is gone until there is
-                    // something to choose.
                 }
 
                 SettingsSectionHeader(icon = Icons.Outlined.Sync, label = "Sync")
@@ -277,9 +269,8 @@ fun NewsSettingsPaneContent(
 
                 SettingsSectionHeader(icon = Icons.AutoMirrored.Outlined.Article, label = "Articles")
                 SettingsGroup {
-                    // This used to write `sortNewestFirst`, but the list sorts by `sortOption` (two different
-                    // preferences), so the setting did nothing. Both are written so the old one does not lie
-                    // if someone reads it.
+                    // The list sorts by `sortOption`; `sortNewestFirst` is a separate preference,
+                    // written too so that both agree.
                     NewsChoiceRow(
                         icon = Icons.AutoMirrored.Outlined.Sort,
                         title = "Sort order",
@@ -364,11 +355,7 @@ fun NewsSettingsPaneContent(
 }
 
 /**
- * A settings row with several options: the pill on the right cycles through them in a menu.
- *
- * It exists to avoid repeating the same `ExposedDropdownMenuBox` six times (image position,
- * size, order, the two gestures and folder expansion were six private composables identical
- * except for the type).
+ * A settings row with several options: the pill on the right shows the current one and opens a menu with all of them.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -380,8 +367,8 @@ private fun <T> NewsChoiceRow(
     label: (T) -> String,
     onSelect: (T) -> Unit,
     subtitle: String? = null,
-    // With 2/3 lines the help text was cut off on narrow screens or with large fonts, and it
-    // was precisely the explanation of what the setting does. Now it shows in full.
+    // No limit: on narrow screens or with large fonts the help text would be cut off, and it is the
+    // explanation of what the setting does.
     subtitleMaxLines: Int = Int.MAX_VALUE,
     restShape: ExpressiveShape = ExpressiveShape.Cookie,
     pressShape: ExpressiveShape = ExpressiveShape.Clover,

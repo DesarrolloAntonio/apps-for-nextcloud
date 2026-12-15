@@ -8,13 +8,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * E2E tests for Deck functionality, including offline scenarios.
- *
- * These tests verify:
- * - App launches and loads boards when authenticated
- * - Creating/editing cards works online
- * - Creating cards while offline queues them for sync
- * - Sync works correctly when coming back online
+ * The entry to Deck: it opens with the boards and survives the network coming and going. What is done offline is in
+ * `BoardOfflineE2ETest`, `CardOfflineE2ETest` and the stack ones.
  *
  * Prerequisites:
  * - e2e.properties configured with valid Nextcloud credentials
@@ -79,95 +74,6 @@ class DeckE2ETest : BaseE2ETest() {
                 device.findObject(By.textContains("Create")) != null
 
         assert(hasBoard) { "Should show board list or empty state" }
-    }
-
-    // ==================== OFFLINE TESTS ====================
-
-    @Test
-    fun offlineMode_showsOfflineIndicator() {
-        // Given: App is launched and authenticated
-        launchAppAuthenticated()
-        waitFor(2000)
-
-        // Navigate to Deck
-        device.findObject(By.textContains("Deck"))?.click()
-        waitFor(2000)
-
-        // When: Go offline
-        NetworkHelper.goOffline()
-        waitFor(1000)
-
-        // Trigger a refresh (pull to refresh or tap refresh button)
-        // This depends on your UI implementation
-
-        // Then: Should show offline indicator or error
-        takeScreenshot("offline_mode")
-
-        // Restore network for cleanup
-        NetworkHelper.goOnline()
-    }
-
-    @Test
-    fun createCard_whileOffline_showsPendingSyncIndicator() {
-        // Given: App is launched, authenticated, and we're on a board
-        launchAppAuthenticated()
-        waitFor(2000)
-
-        // Navigate to Deck
-        device.findObject(By.textContains("Deck"))?.click()
-        waitFor(3000)
-
-        // Click on first board (if exists)
-        takeScreenshot("before_board_click")
-
-        // Try to find and click a board
-        val boards = device.findObjects(By.clickable(true))
-        if (boards.isNotEmpty()) {
-            // Click on something that looks like a board
-            // This is a simplified approach - in real tests you'd use testTags
-        }
-
-        // When: Go offline and create a card
-        NetworkHelper.goOffline()
-        waitFor(1000)
-
-        takeScreenshot("offline_before_create")
-
-        // Try to create a card (UI interaction depends on your implementation)
-        // device.findObject(By.desc("Add card"))?.click()
-
-        // Then: Card should show pending sync indicator
-        takeScreenshot("offline_after_create")
-
-        // Cleanup
-        NetworkHelper.goOnline()
-    }
-
-    @Test
-    fun syncPendingChanges_afterComingOnline_syncsSuccessfully() {
-        // Given: App has pending changes from offline mode
-        launchAppAuthenticated()
-        waitFor(2000)
-
-        device.findObject(By.textContains("Deck"))?.click()
-        waitFor(2000)
-
-        // Go offline
-        NetworkHelper.goOffline()
-        waitFor(1000)
-
-        // Perform some action that creates a pending change
-        // (This depends on your UI - adding testTags would make this easier)
-
-        takeScreenshot("sync_test_offline")
-
-        // When: Come back online
-        NetworkHelper.goOnline()
-        waitFor(3000)
-
-        // Then: Pending changes should sync
-        // Look for sync indicator to disappear or success message
-        takeScreenshot("sync_test_online")
     }
 
     // ==================== STRESS TESTS ====================

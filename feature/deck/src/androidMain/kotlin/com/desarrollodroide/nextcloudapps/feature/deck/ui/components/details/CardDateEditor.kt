@@ -54,8 +54,8 @@ fun CardDateValue(
     val (backgroundColor, textColor) = DateColors.getDateColors(value)
     val relative = DateUtils.formatRelativeTime(value)
 
-    // FlowRow and the pill without cuts: at 150 % font scale both did not fit on one line and the
-    // pill split the word ("tomor / row"). Now it drops whole to the next line.
+    // FlowRow and the pill without cuts: with a large font scale both do not fit on one line and the pill would split
+    // the word ("tomor / row"). This way it drops whole to the next line.
     FlowRow(
         modifier = modifier,
         horizontalArrangement = Arrangement.spacedBy(8.dp),

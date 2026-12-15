@@ -6,9 +6,9 @@ package com.desarrollodroide.nextcloudapps.model.deck
  * **Why this exists.** Deck's card `PUT` is a **full replace, not a patch**:
  * `CardService::update` applies `title / stackId / type / order / duedate / startdate / color /
  * description` unconditionally, and does `if ($done !== null) setDone(..) else setDone(null)`.
- * Only `deletedAt` and `archived` are guarded. Because the client serialises with
- * `explicitNulls = false`, **any field we omit is reset server-side** — silently losing the
- * card's due date, order, done state and colour on unrelated edits (e.g. renaming it).
+ * Only `deletedAt`, `archived` and an omitted `color` are kept. Because the client serialises with
+ * `explicitNulls = false`, **any other field we omit is reset server-side** — silently losing the
+ * card's due date, order and done state on unrelated edits (e.g. renaming it).
  *
  * The repository therefore has to send the card's *complete current state* with only the intended
  * deltas applied. A plain nullable field cannot express that, because `null` is ambiguous:

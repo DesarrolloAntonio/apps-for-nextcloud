@@ -196,8 +196,8 @@ class FakeNotesRepository : NotesRepository {
 
     override suspend fun deleteNote(account: NextcloudAccount, noteId: Int): Result<Unit> {
         deleteNoteCalls.add(noteId)
-        // Mirror the optimistic soft-delete: observeVisibleNotes hides the row, so the observed
-        // flow emits without it (the ViewModel no longer filters the list by hand).
+        // Mirror the optimistic soft-delete: observeVisibleNotes hides the row, so the observed flow emits without
+        // it.
         if (deleteNoteResult.isSuccess) {
             notesFlow.value = notesFlow.value.filter { it.id != noteId }
         }

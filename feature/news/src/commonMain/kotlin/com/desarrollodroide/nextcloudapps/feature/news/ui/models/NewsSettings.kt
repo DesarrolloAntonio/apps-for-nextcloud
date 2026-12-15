@@ -1,8 +1,6 @@
 package com.desarrollodroide.nextcloudapps.feature.news.ui.models
 
-/**
- * News app settings model matching iOS implementation
- */
+/** News app settings. */
 data class NewsSettings(
     // Display Settings
     val showThumbnails: Boolean = true,

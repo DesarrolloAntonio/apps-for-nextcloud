@@ -77,8 +77,8 @@ class NewsSyncManagerTest {
 
     @Test
     fun `does not un-star by age`() = runTest {
-        // Same count mismatch (3 local vs 2 server) but the extra one is the NEWEST. The old version trimmed
-        // by date and took 1 out, which is one of the good ones.
+        // Same count mismatch (3 local vs 2 server) but the extra one is the NEWEST. Trimming by date would
+        // take 1 out, which is one of the good ones.
         fakeItemDao.localStarredIds = listOf(1L, 2L, 99L) // getStarredSyncedItemIds goes from oldest to newest
         givenServerStarred(listOf(1L, 2L))
 
@@ -125,9 +125,9 @@ class NewsSyncManagerTest {
 
     @Test
     fun `the push does not overwrite a change made while uploading`() = runTest {
-        // Between reading the pending rows, calling the server and marking SYNCED there is a window. If
-        // the user touches the article again inside it, the blind mark took their new change with it:
-        // it never uploaded and on the next pull the server reverted it.
+        // Between reading the pending rows, calling the server and marking SYNCED there is a window. If the
+        // user touches the article again inside it, a blind mark would take their new change with it: it would
+        // never upload and the next pull would revert it.
         fakeItemDao.pendingSyncItems = listOf(
             createTestItemEntity(id = 1).copy(readSyncStatus = NewsReadSyncStatus.PENDING_READ)
         )
@@ -145,8 +145,8 @@ class NewsSyncManagerTest {
 
     @Test
     fun `an article with read AND star pending uploads both`() = runTest {
-        // The normal case for an RSS reader: you star it and read it. With a single `syncStatus` column,
-        // the second gesture overwrote the first and the star never uploaded.
+        // The normal case for an RSS reader: you star it and read it. With a single `syncStatus` column, the
+        // second gesture would overwrite the first and the star would never upload.
         fakeItemDao.pendingSyncItems = listOf(
             createTestItemEntity(
                 id = 1,
@@ -164,8 +164,8 @@ class NewsSyncManagerTest {
 
     @Test
     fun `uploading the read state does not mark the pending star as synced`() = runTest {
-        // The negative pair: each axis is marked SYNCED on its own. If the push of the star failed, it
-        // cannot be counted as good because the read one worked.
+        // The negative pair: each axis is marked SYNCED on its own. If the push of the star fails, it cannot be
+        // counted as good because the read one worked.
         fakeItemDao.pendingSyncItems = listOf(
             createTestItemEntity(
                 id = 1,
@@ -188,10 +188,9 @@ class NewsSyncManagerTest {
 
     @Test
     fun `what enters the queue while uploading is also uploaded`() = runTest {
-        // The user's case: you mark a large feed as read (it takes a while) and switch feed. The articles
-        // marked while the request is in flight come in AFTER the snapshot of pending rows, and the
-        // attempt to upload them finds the lock taken and leaves without doing anything. Before, they
-        // stayed there forever and the sync button never turned off.
+        // Marking a large feed as read takes a while. The articles marked while the request is in flight come
+        // in AFTER the snapshot of pending rows, and the attempt to upload them finds the lock taken and leaves
+        // without doing anything: unless the first push looks again, they stay pending.
         fakeItemDao.pendingSyncItems = listOf(
             createTestItemEntity(id = 1, readSyncStatus = NewsReadSyncStatus.PENDING_READ)
         )
@@ -319,9 +318,9 @@ class NewsSyncManagerTest {
 
     @Test
     fun pushPendingChanges_waitForInFlight_waitsForTheInFlightPush() = runTest {
-        // With the background push inside the API, a second push without the flag gives up at once
-        // (`tryLock`) and returns success(0): the user tapped the button and nothing uploaded, so the
-        // queue stayed full and the button stayed visible. With `waitForInFlight` it waits in line.
+        // With the background push inside the API, a second push without the flag gives up at once (`tryLock`)
+        // and returns success(0): the user taps the button and nothing uploads. With `waitForInFlight` it waits
+        // in line.
         fakeItemDao.pendingSyncItems = listOf(
             createTestItemEntity(id = 1, readSyncStatus = NewsReadSyncStatus.PENDING_READ)
         )

@@ -71,19 +71,15 @@ class BoardContentViewModel(
     private val _boardId = MutableStateFlow<Int?>(null)
 
     /**
-     * The board and whether its load has finished, in ONE flow: what is read together is written
-     * together.
+     * The board and whether its load has finished, in ONE flow: what is read together is written together.
      *
-     * They used to be two `MutableStateFlow`s that reached [uiState] by different paths: the board
-     * directly and `initialLoadComplete` through `loadingState`, one more `combine`, and every
-     * `combine` yields with `yield()`, which on `Main.immediate` goes to the Handler queue. When
-     * switching boards `loadBoard` reset both, but the board's null arrived first: for one frame
-     * the tablet saw `board = null` with the PREVIOUS board's `initialLoadComplete = true` and
-     * drew "Board not found".
+     * As two flows they would reach [uiState] by different paths, and every `combine` in between yields, which on
+     * `Main.immediate` goes to the Handler queue. When switching boards the null of the board would arrive first: for
+     * one frame there would be `board = null` with the PREVIOUS board's `initialLoadComplete = true`, which is drawn
+     * as "Board not found".
      */
     private data class BoardLoad(val board: Board? = null, val initialLoadComplete: Boolean = false)
     private val _boardLoad = MutableStateFlow(BoardLoad())
-    private val _isLoading = MutableStateFlow(true) // Start as loading to avoid showing "Board not found" initially
     private val _error = MutableStateFlow<String?>(null)
     private val _apiLoadComplete = MutableStateFlow(false) // True when API call has finished
 
@@ -141,12 +137,11 @@ class BoardContentViewModel(
     private var autoLoadImagesJob: Job? = null
 
     /**
-     * The board load in progress.
+     * The board load in progress, to cancel it when switching boards.
      *
-     * This VM is a Koin `single` shared between boards, and `loadBoard` did not keep its Job: when
-     * switching boards quickly, the previous load stayed alive and its late writes (`_boardLoad`,
-     * `_apiLoadComplete`, `_error`) overwrote the new one's. The `currentLoadingBoardId` guard was
-     * not enough, because it only avoids relaunching the SAME board.
+     * This VM is a Koin `single` shared between boards: if the previous load stayed alive, its late writes
+     * (`_boardLoad`, `_apiLoadComplete`, `_error`) would overwrite the new one's. The `currentLoadingBoardId` guard
+     * is not enough, because it only avoids relaunching the SAME board.
      */
     private var loadBoardJob: Job? = null
 
@@ -212,21 +207,17 @@ class BoardContentViewModel(
     // 1. We have real cached CONTENT (at least one card) — it can be drawn right away.
     // 2. API load has completed (confirming that an empty state is real).
     //
-    // `stacks.isNotEmpty()` is not enough. The `stacks` rows arrive from the board sync BEFORE
-    // their cards, so when switching boards Room emitted empty columns, this treated them as
-    // "ready" and every column drew its "No cards yet": cards that do exist, announced as
-    // nonexistent. And since `stacksReady` was already true, no loading indicator was shown
-    // anywhere either.
-    // A column without cards cannot tell "empty" from "not loaded yet": only the API knows.
+    // `stacks.isNotEmpty()` is not enough. The `stacks` rows arrive from the board sync BEFORE their cards, and a
+    // column without cards cannot tell "empty" from "not loaded yet": every column would draw its "No cards yet" over
+    // cards that do exist, with no loading indicator anywhere.
     private val loadingState: Flow<LoadingState> = combine(
-        _isLoading,
         _error,
         _apiLoadComplete,
         _stacks
-    ) { loading, error, apiComplete, stacks ->
+    ) { error, apiComplete, stacks ->
         val hasLocalContent = stacks.any { it.cards.isNotEmpty() }
         val stacksReady = hasLocalContent || apiComplete
-        LoadingState(loading, error, stacksReady)
+        LoadingState(error, stacksReady)
     }
 
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -265,8 +256,8 @@ class BoardContentViewModel(
     ) { boardLoad, stacks, filters, prefs, loadState ->
         val searchQuery = filters.searchQuery
 
-        // FIX: Only stop loading when we are truly ready (have cards OR API finished)
-        // This prevents the "No cards yet" flash when local board exists but stacks haven't emitted yet.
+        // Only stop loading when the stacks are really ready. Otherwise "No cards yet" flashes when the board is
+        // local but its stacks have not been emitted yet.
         val effectiveIsLoading = !loadState.stacksReady
 
         val filteredStacks = stacks.map { stack ->
@@ -355,10 +346,8 @@ class BoardContentViewModel(
         if (isNewBoard) {
             _apiLoadComplete.value = false
             _boardLoad.value = BoardLoad() // board and "load finished" reset at the same time
-            // C8 fix: this VM is a Koin `single` shared across boards (both
-            // Android and iOS rely on the shared instance), so filter state
-            // would bleed from one board into the next. Reset it on every
-            // board switch.
+            // This VM is a Koin `single` shared across boards (both Android and iOS rely on the shared instance):
+            // without this the filters of one board would carry over to the next.
             clearAllFilters()
         }
 
@@ -380,7 +369,6 @@ class BoardContentViewModel(
                     val localBoard = observeBoardsUseCase.getBoard(boardId)
                     if (localBoard != null) {
                         _boardLoad.update { it.copy(board = localBoard) }
-                        _isLoading.value = false // We have local data, hide loading
                         logger.d { "📦 Loaded board from local cache: ${localBoard.title}" }
                     }
 
@@ -417,7 +405,6 @@ class BoardContentViewModel(
                 // requested meanwhile, this coroutine is no longer in charge.
                 if (_boardId.value == boardId) {
                     currentLoadingBoardId = null
-                    _isLoading.value = false
                     _boardLoad.update { it.copy(initialLoadComplete = true) }
                 }
             }
@@ -425,16 +412,11 @@ class BoardContentViewModel(
     }
 
     /**
-     * Asks the server again for the open board.
+     * Asks the server again for the open board. `loadBoard` only fires when the pane is mounted, so without this a
+     * change made on the web would not show until leaving the board and coming back.
      *
-     * There was NO way to refresh from inside a board: pull-to-refresh only exists in the board
-     * list. Moving cards from the web and not seeing it on the phone until leaving and re-entering
-     * was exactly that: `loadBoard` only fires when the pane is mounted, so leaving and entering
-     * was the only "refresh" available.
-     *
-     * A vertical pull-to-refresh does not work here: the board already scrolls horizontally and
-     * each column vertically, and the gesture would fight with card drag & drop. It is a menu
-     * action instead.
+     * A vertical pull-to-refresh does not work here: the board already scrolls horizontally and each column
+     * vertically, and the gesture would fight with card drag & drop. It is a menu action instead.
      */
     fun refresh() {
         val boardId = _boardId.value ?: return
@@ -667,7 +649,10 @@ class BoardContentViewModel(
         }
     }
 
-    /** The server sends the archived cards apart from the rest, so they are only asked for when they are going to be seen. */
+    /**
+     * The server sends the archived cards apart from the rest, so they are only asked for when they are going to be
+     * seen.
+     */
     private suspend fun fetchArchivedCards() {
         val boardId = _boardId.value ?: return
         loadBoardUseCase.fetchArchivedCards(boardId).onFailure { error ->
@@ -925,8 +910,8 @@ class BoardContentViewModel(
     }
 
     /**
-     * Lists of a board, for the move/copy picker. If they cannot be read, that should be reported:
-     * silently returning an empty list would make the picker look like a board without columns.
+     * Lists of a board, for the move/copy picker. A failure is shown: silently returning an empty list would make the
+     * picker look like a board without columns.
      */
     suspend fun getStacksForBoard(boardId: Int): List<Stack> {
         return observeBoardsUseCase.getStacksForBoard(boardId)
@@ -955,12 +940,7 @@ class BoardContentViewModel(
             )
         }
 
-    /**
-     * Throws away a pending change without uploading it.
-     *
-     * `BoardsListViewModel` has its twin. Used by the pending-changes sheet (`PendingSyncSheet`)
-     * to offer discarding on Android.
-     */
+    /** Throws away a pending change without uploading it. `BoardsListViewModel` has its twin. */
     fun discardPendingOperation(operation: PendingSyncOperation) {
         viewModelScope.launch {
             syncPendingOperationsUseCase.discardPendingOperation(operation)
@@ -976,7 +956,7 @@ class BoardContentViewModel(
 
     fun syncAll() {
         write("Couldn't sync") { account, boardId ->
-            _isLoading.value = true
+            _isRefreshing.value = true
             try {
                 syncPendingOperationsUseCase.syncPendingOperations(account).onSuccess {
                     loadBoardUseCase(boardId)
@@ -988,7 +968,7 @@ class BoardContentViewModel(
                     }
                 }
             } finally {
-                _isLoading.value = false
+                _isRefreshing.value = false
             }
         }
     }
@@ -1046,10 +1026,7 @@ class BoardContentViewModel(
         return manageAttachmentsUseCase.getAttachments(account, boardId, stackId, cardId)
     }
 
-    /**
-     * Uploads a file as a card attachment. Introduced for "paste image from the clipboard", but
-     * the path works for any file.
-     */
+    /** Uploads a file as a card attachment. */
     suspend fun uploadAttachment(
         cardId: Int,
         stackId: Int,
@@ -1150,8 +1127,10 @@ data class BoardUiState(
     val hasActiveFilters: Boolean = false,
     /** Board search text (empty = not searching). */
     val boardSearchQuery: String = "",
-    /** Reactive filter-badge count (M11): derived in the uiState combine so the
-     * badge recomposes when filters change, unlike the plain getter. */
+    /**
+     * Count for the filter badge. It is derived in the uiState combine so that the badge recomposes when filters
+     * change.
+     */
     val activeFiltersCount: Int = 0,
     val initialLoadComplete: Boolean = false,
     val stacksReady: Boolean = false // True when stacks for current board have loaded
@@ -1173,7 +1152,6 @@ data class BoardPreferences(
 )
 
 data class LoadingState(
-    val isLoading: Boolean,
     val error: String?,
     // No `initialLoadComplete` here: it travels with the board in `BoardLoad` (see `_boardLoad`).
     val stacksReady: Boolean

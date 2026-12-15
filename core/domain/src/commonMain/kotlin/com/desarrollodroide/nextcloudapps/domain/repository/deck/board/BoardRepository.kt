@@ -61,9 +61,9 @@ interface BoardRepository {
     /**
      * Discards a pending edit: it leaves the queue and the next refresh brings the server's version.
      *
-     * [markBoardAsSynced] is not enough: the offline edit left `lastModified` = now, and the merge of
-     * two SYNCED rows keeps the most recent one, i.e. the discarded local one; and the list
-     * returned 304 anyway. The real implementation sets `lastModified` to 0.
+     * [markBoardAsSynced] is not enough: the offline edit sets `lastModified` = now, and the merge of two
+     * SYNCED rows keeps the most recent one, i.e. the discarded local one. The real implementation sets
+     * `lastModified` to 0 and forgets the ETag of the list, so the next refresh is not a 304.
      */
     suspend fun discardPendingBoardUpdate(boardId: Int) {
         markBoardAsSynced(boardId)

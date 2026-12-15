@@ -131,9 +131,9 @@ fun AppTheme(
         else -> fallbackScheme
     }
 
-    // `enableEdgeToEdge()` draws the status bar icons according to the SYSTEM theme, not the app's.
-    // With the app in dark and the system in light, black icons appeared on a dark background:
-    // the time and the battery were unreadable. Here they are tied to the app theme.
+    // `enableEdgeToEdge()` draws the status bar icons according to the SYSTEM theme, not the app's. With the
+    // app in dark and the system in light, the time and the battery would be black on a dark background, so
+    // they are tied to the app theme here.
     val view = LocalView.current
     if (!view.isInEditMode) {
         SideEffect {

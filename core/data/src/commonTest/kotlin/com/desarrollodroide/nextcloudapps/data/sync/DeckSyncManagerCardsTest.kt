@@ -1,5 +1,6 @@
 package com.desarrollodroide.nextcloudapps.data.sync
 
+import com.desarrollodroide.nextcloudapps.model.HttpException
 import com.desarrollodroide.nextcloudapps.domain.repository.deck.comment.CommentRepository
 import com.desarrollodroide.nextcloudapps.network.api.deck.DeckApi
 import com.desarrollodroide.nextcloudapps.network.api.deck.DeckCommentsApi
@@ -62,9 +63,8 @@ class DeckSyncManagerCardsTest {
 
     @Test
     fun `a card created and marked done offline uploads as done`() = runTest {
-        // Created offline, marked done offline; on drain, the card reached the server WITHOUT done. The
-        // Deck POST only carries title, type, description, order and due date: the rest has to be sent
-        // with a PUT behind it. (Seen on a device.)
+        // The Deck POST only carries title, type, description, order and due date: anything else set offline
+        // (done, here) has to be sent with a PUT behind it.
         fakeCardRepository.boardIdByStackId[1] = 1
         fakeCardRepository.pendingCreateCards.add(
             createTestCard(id = -9, stackId = 1, title = "New", done = "2026-09-21T10:00:00+00:00")
@@ -94,9 +94,8 @@ class DeckSyncManagerCardsTest {
 
     @Test
     fun `draining an offline edit keeps what the server changed in the meantime`() = runTest {
-        // Offline the TITLE of a card was changed; meanwhile, its DESCRIPTION was changed from the web.
-        // When the network came back, the drain uploaded the whole local card and the web description
-        // was lost without warning. It is the same hole as the online path, but through the queue.
+        // The TITLE of a card is changed offline and, meanwhile, its DESCRIPTION is changed from the web.
+        // Uploading the whole local card would overwrite the web description without warning.
         fakeCardRepository.boardIdByStackId[1] = 1
         fakeCardRepository.pendingUpdateCards.add(
             createTestCard(id = 500, stackId = 1, title = "QA_Card1_off", description = "old description")
@@ -113,8 +112,8 @@ class DeckSyncManagerCardsTest {
 
     @Test
     fun `without knowing which fields were touched - the local card is uploaded`() = runTest {
-        // The pair: rows queued by an earlier version carry no such information, and uploading nothing
-        // would be worse than uploading what is there.
+        // The pair: a queued row may not record its fields, and uploading nothing would be worse than uploading
+        // what is there.
         fakeCardRepository.boardIdByStackId[1] = 1
         fakeCardRepository.pendingUpdateCards.add(
             createTestCard(id = 501, stackId = 1, title = "local", description = "local")
@@ -163,8 +162,8 @@ class DeckSyncManagerCardsTest {
 
     @Test
     fun `if the server already has the card another one is not created`() = runTest {
-        // The POST arrived and the response was lost: the row is still PENDING_CREATE and the next drain
-        // would duplicate it.
+        // The POST arrived and the response got lost: the row is still PENDING_CREATE and the next drain would
+        // duplicate it.
         fakeCardRepository.pendingCreateCards.add(
             createTestCard(id = -1, stackId = 1, title = "Buy bread", description = "with seeds")
         )
@@ -288,6 +287,19 @@ class DeckSyncManagerCardsTest {
         assertTrue(fakeCardDeckApi.deletedCardIds.contains(100))
     }
     
+    @Test
+    fun `a delete that the server refuses leaves the queue and asks for the list again`() = runTest {
+        // Deck says 403 both when the card is gone and when it cannot be deleted: in the second case it has to come back.
+        fakeCardRepository.pendingDeleteCards.add(createTestCard(id = 100, stackId = 1))
+        fakeCardRepository.boardIdByStackId[1] = 10
+        fakeCardDeckApi.deleteCardError = HttpException(403, "Forbidden")
+
+        syncManager.syncPendingOperations(account = testAccount, serverBoards = null)
+
+        assertEquals(listOf(100), fakeCardRepository.deletedCardIds)
+        assertEquals(listOf(10), fakeStackRepository.clearedStackCaches)
+    }
+
     @Test
     fun `sync multiple cards from same stack`() = runTest {
         val card1 = createTestCard(id = -1, stackId = 1, title = "Card 1")
@@ -581,7 +593,9 @@ class FakeCardDeckApi : DeckApi {
         return updatedCard
     }
     
+    var deleteCardError: Exception? = null
     override suspend fun deleteCard(boardId: Int, stackId: Int, cardId: Int) {
+        deleteCardError?.let { throw it }
         deletedCardIds.add(cardId)
     }
     

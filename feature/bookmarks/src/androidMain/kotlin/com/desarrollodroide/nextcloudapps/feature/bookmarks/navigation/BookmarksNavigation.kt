@@ -25,9 +25,9 @@ fun NavGraphBuilder.bookmarksNavGraph(
             BookmarksAdaptiveScreen(
                 viewModel = viewModel,
                 onBookmarkClick = { bookmark ->
-                    // Do NOT use uriHandler.openUri here. A bookmark URL is remote content: a bookmarklet
-                    // (`javascript:...`) or another app's scheme would reach startActivity as is and crash the app.
-                    // `openUrl` applies the http/https allowlist and catches ActivityNotFoundException.
+                    // Not uriHandler.openUri: a bookmark URL is remote content, and a bookmarklet (`javascript:...`) or
+                    // another app's scheme would reach startActivity as is and crash the app. `openUrl` applies the
+                    // http/https allowlist and catches ActivityNotFoundException.
                     bookmark.url?.let { url -> openUrl(url) }
                 },
                 onBackClick = navigator::navigateUp

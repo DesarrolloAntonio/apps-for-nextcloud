@@ -14,9 +14,9 @@ import org.junit.runner.RunWith
 /**
  * The ⋮ menu of a bookmark and the dialog it leads to.
  *
- * The dialog test tags used to be unreachable: a `Dialog` opens its own composition root and did not
- * inherit `testTagsAsResourceId`. With that fixed, the second test shows the fix works on a real
- * product path, not only in the canary test.
+ * A `Dialog` opens its own composition root and does not inherit `testTagsAsResourceId`: it needs
+ * `Modifier.exposeTestTags()`. The second test checks it on a real product path, not only in the canary test
+ * (`BookmarkDialogTagsE2ETest`).
  *
  * Everything is found by identifier: no English strings and no coordinates.
  */

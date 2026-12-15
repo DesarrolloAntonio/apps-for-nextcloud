@@ -457,12 +457,11 @@ class CardSerializationTest {
     }
 
     /**
-     * Regression for the production crash where Nextcloud Deck started returning
-     * `referenceData` as a JSON object (rich-object wrapper for open-graph links)
-     * instead of a string. The default StringSerializer crashed with:
+     * Deck returns `referenceData` as a JSON object (rich-object wrapper for open-graph links) on cards that
+     * contain a link. With the default StringSerializer that breaks `getStacks` and `createCard` for the whole
+     * board:
      *   "Expected beginning of the string, but got { at path: $.referenceData"
-     * which broke `getStacks` and `createCard` for any board containing a link card.
-     * See [ReferenceDataSerializer] for the fix.
+     * See [ReferenceDataSerializer].
      */
     @Test
     fun `deserialize card with rich-object referenceData does not crash`() {
@@ -515,15 +514,10 @@ class CardSerializationTest {
     }
 
     /**
-     * Regression for the deleted `ReorderCardResponseDTO`.
-     *
-     * That DTO was a hand-maintained duplicate of [CardDTO], created only because the reorder
-     * endpoint returns `owner` as a bare string. It never declared `color`, and with
-     * `ignoreUnknownKeys = true` kotlinx silently dropped the field — so `reorderCard` wrote
-     * `color = null` for every card in the response, wiping the whole stack's colours in Room.
-     *
-     * `OwnerDTOSerializer` already handles the string form, so the reorder response decodes
-     * straight into [CardDTO]. Any field added to [CardDTO] is now preserved by construction.
+     * The reorder endpoint returns `owner` as a bare string. `OwnerDTOSerializer` handles it, so the response
+     * decodes straight into [CardDTO] and needs no DTO of its own: with `ignoreUnknownKeys = true`, any field
+     * missing from a duplicate would be dropped silently, and `reorderCard` would write it as null for every
+     * card of the stack in Room.
      */
     @Test
     fun `reorder response decodes as CardDTO preserving color startdate and string owner`() {
@@ -536,7 +530,7 @@ class CardSerializationTest {
                 "type": "plain",
                 "lastModified": 1,
                 "createdAt": 1,
-                "owner": "antonio",
+                "owner": "alice",
                 "order": 2,
                 "archived": false,
                 "duedate": null,
@@ -554,19 +548,18 @@ class CardSerializationTest {
 
         assertEquals(1, cards.size)
         val card = cards[0]
-        assertEquals("CC317C", card.color)                          // the field the duplicate dropped
+        assertEquals("CC317C", card.color)                          // a duplicate DTO could drop it
         assertEquals("2025-12-25T00:00:00+00:00", card.startdate)
         assertEquals(2, card.order)
-        assertEquals("antonio", card.owner.uid)                     // bare-string owner
-        assertEquals("antonio", card.owner.primaryKey)
+        assertEquals("alice", card.owner.uid)                     // bare-string owner
+        assertEquals("alice", card.owner.primaryKey)
     }
 
     @Test
     fun `a card PUT without color sends an explicit null color`() {
-        // Measured against Deck on Nextcloud 35: in a card PUT, omitting `startdate`/`duedate`/`done`
-        // CLEARS them, but omitting `color` LEAVES IT AS IT WAS. With `explicitNulls = false` (the
-        // app's Json) a null color was not sent, so removing a card's color never reached the
-        // server. Only an explicit `"color": null` removes it.
+        // In a card PUT (Deck on Nextcloud 35), omitting `startdate`/`duedate`/`done` CLEARS them, but omitting
+        // `color` leaves it as it is: only an explicit `"color": null` removes it. `explicitNulls = false` (the
+        // app's Json) drops null fields, so the key has to be added by hand.
         val appJson = Json { explicitNulls = false; encodeDefaults = true }
         val body = com.desarrollodroide.nextcloudapps.network.model.response.deck.UpdateCardRequestDTO(
             title = "t", type = "plain", color = null

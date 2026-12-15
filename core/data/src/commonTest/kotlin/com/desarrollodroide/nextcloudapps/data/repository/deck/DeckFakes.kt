@@ -39,29 +39,21 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
 
 /**
- * Deck test harness.
+ * Deck test harness: an in-memory [DeckDatabase] for the routes that **delete** data (sweeping orphan boards,
+ * cleaning up cards when syncing a stack, replacing a temporary card with the real one).
  *
- * The routes that **delete** Deck data —sweeping orphan boards, cleaning up cards when syncing a
- * stack, replacing a temporary card with the real one— never had coverage, and not out of
- * laziness: `BoardRepositoryImpl` and `StackRepositoryImpl` receive the whole `DeckDatabase`, and
- * ~90 DAO methods spread over 9 interfaces had to be faked. Every fix for a data-loss bug had been
- * verified by hand on the emulator. This is what was missing to be able to write them.
+ * What matters is that it **behaves like Room**:
  *
- * What matters is not that it compiles, it is that it **behaves like Room**:
- *
- * 1. **CASCADE.** The schema chains `board → stacks → cards → (comments, assignees, attachments,
- *    card labels)`, and also `board → labels/acl` and `label → card labels`. A fake with
- *    independent maps lets through exactly the bugs we are after: deleting a stack and having its
- *    cards "survive" in the fake when on the phone they are gone.
- * 2. **`@Insert(REPLACE)` is DELETE + INSERT.** With foreign keys enabled —Room enables them—
- *    reinserting a row that already exists **fires the cascade** and takes its children with it.
- *    It is the trampling that `BoardDao.insertBoard` itself documents, and the reason the
- *    `insertXIfNotExists` and the `@Upsert` exist. It is reproduced here as it is.
+ * 1. **CASCADE.** The schema chains `board → stacks → cards → (comments, assignees, attachments, card labels)`,
+ *    and also `board → labels/acl` and `label → card labels`. Independent maps would hide lost data: deleting a
+ *    stack would leave its cards alive in the fake when on the phone they are gone.
+ * 2. **`@Insert(REPLACE)` is DELETE + INSERT.** With foreign keys enabled —Room enables them— reinserting a row
+ *    that already exists **fires the cascade** and takes its children with it. That is why `insertXIfNotExists`
+ *    and the `@Upsert` exist.
  * 3. **The `observeX()` react.** Any write wakes the flows, as Room's invalidation tracker does.
  *
- * What it does **not** cover: transactions (there is no rollback), SQLite types/collations, and
- * the order of the `ORDER BY` is only respected where the test looks at it. That needs an
- * instrumented test.
+ * What it does **not** cover: transactions (there is no rollback), SQLite types/collations, and the order of
+ * the `ORDER BY`, which is only respected where the test looks at it. That needs an instrumented test.
  */
 class FakeDeckStore {
 
@@ -212,7 +204,7 @@ class FakeStackDao(private val store: FakeDeckStore) : StackDao {
 
     val deletedStackIds = mutableListOf<Int>()
 
-    /** Direct access for the tests' convenience, as before the harness was shared. */
+    /** Direct access, for the tests' convenience. */
     val stacks: MutableMap<Int, StackEntity> get() = store.stacks
 
     private fun byBoard(boardId: Int) = store.stacks.values
@@ -439,9 +431,8 @@ class FakeLabelDao(private val store: FakeDeckStore) : LabelDao {
 
     override suspend fun insertCardLabelCrossRef(crossRef: CardLabelCrossRef) {
         insertedCrossRefs.add(crossRef)
-        // A real REPLACE: the primary key is (cardId, labelId), so inserting over an existing row
-        // REPLACES it. Just adding it duplicated it, and with `syncStatus` on top the old copy hid the
-        // new one.
+        // A real REPLACE: the primary key is (cardId, labelId), so inserting over an existing row REPLACES it.
+        // Just adding it would leave two copies, and the old one would hide the new `syncStatus`.
         store.cardLabels.removeAll { it.cardId == crossRef.cardId && it.labelId == crossRef.labelId }
         store.cardLabels.add(crossRef)
         store.touch()
@@ -932,7 +923,7 @@ class StubActivityApi : ActivityApi {
     override suspend fun getCardActivity(cardId: Int): List<ActivityDTO> = emptyList()
 }
 
-// ── Constructoras ───────────────────────────────────────────────────────────────────────────────
+// ── Builders ────────────────────────────────────────────────────────────────────────────────────
 // Entities with reasonable default values: the test only names what matters to it.
 
 fun deckBoard(

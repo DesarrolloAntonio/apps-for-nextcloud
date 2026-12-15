@@ -435,9 +435,8 @@ class BoardsListViewModelTest {
 
     @Test
     fun `syncAll reports the operations that stayed queued`() = runTest {
-        // The drain catches the exception of each sub-operation and carries on, so it returns
-        // Result.success even if it uploaded NOTHING (e.g. the server answered 429 to all 12
-        // operations and the dialog closed without a single warning).
+        // The drain catches the exception of each sub-operation and carries on, so it returns Result.success even if
+        // it uploaded NOTHING (e.g. the server answered 429 to every operation).
         val account = testAccount()
         authRepo.currentSession = account
         authRepo.setSessionState(account)

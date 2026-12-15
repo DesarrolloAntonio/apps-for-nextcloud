@@ -114,8 +114,8 @@ class StackE2ETest : BaseE2ETest() {
     }
 
     /**
-     * Opens the Add List dialog. Since the redesign the narrow pane (phone, tablet in portrait)
-     * uses the FAB «Add list» (`board_action_add_stack`); only the wide pane keeps «Add stack».
+     * Opens the Add List dialog. The narrow pane (phone, tablet in portrait) uses the FAB «Add list»
+     * (`board_action_add_stack`); only the wide pane has «Add stack».
      */
     private fun clickAddStackButton() {
         val addButton = device.wait(Until.findObject(By.res("board_action_add_stack")), TIMEOUT)

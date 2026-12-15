@@ -85,8 +85,7 @@ interface BookmarksApi {
 
     /**
      * POST /folder/{folderId}/bookmarks/{bookmarkId}/undelete — restore a bookmark from trash.
-     * `folderId` is the id of the (soft-deleted) folder the bookmark belonged to when
-     * it was deleted. For bookmarks deleted while in the user's root, use -1.
+     * `folderId` is the (soft-deleted) folder the bookmark was deleted from. For the user's root, use -1.
      */
     suspend fun undeleteBookmark(folderId: Int, bookmarkId: Int): BookmarkResponseDTO
 

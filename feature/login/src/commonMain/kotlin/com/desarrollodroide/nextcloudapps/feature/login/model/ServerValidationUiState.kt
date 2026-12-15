@@ -25,10 +25,9 @@ sealed class ServerValidationUiState {
     data class Valid(val version: String) : ServerValidationUiState()
 
     /**
-     * @param retryable the failure may be transient (no network, timeout, 5xx, maintenance):
-     *   Connect stays enabled, because tapping it validates again. If every `Invalid` disabled it,
-     *   validation would only repeat when the text changed: no network → network comes back →
-     *   Connect still grey with the old error and the user had to edit the URL.
+     * @param retryable the failure may be transient (no network, timeout, 5xx, maintenance): Connect stays enabled,
+     *   because tapping it validates again. If it were disabled, validation would only repeat when the text changes,
+     *   and after the network comes back the user would have to edit the URL.
      */
     data class Invalid(val message: String, val retryable: Boolean = false) : ServerValidationUiState()
 }

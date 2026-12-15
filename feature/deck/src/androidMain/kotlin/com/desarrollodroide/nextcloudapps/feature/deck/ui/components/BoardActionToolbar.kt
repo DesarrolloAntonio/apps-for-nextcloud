@@ -1,14 +1,7 @@
 package com.desarrollodroide.nextcloudapps.feature.deck.ui.components
 
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -21,27 +14,6 @@ import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.FilterList
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Search
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.SizeTransform
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.input.TextFieldLineLimits
-import androidx.compose.foundation.text.input.TextFieldState
-import androidx.compose.foundation.text.input.clearText
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.Crossfade
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
@@ -51,11 +23,9 @@ import androidx.compose.material3.HorizontalFloatingToolbar
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -64,27 +34,23 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
-import com.desarrollodroide.nextcloudapps.feature.ui.components.ExpressiveShape
-import com.desarrollodroide.nextcloudapps.feature.ui.components.MorphingShape
 
 /**
  * Floating action bar of the board.
  *
- * It uses the native [HorizontalFloatingToolbar] with its FAB slot instead of a custom shell, so
- * the colors, the FAB fit and its behavior come from the library and are not reinvented.
+ * It uses the native [HorizontalFloatingToolbar] with its FAB slot, so the colors, the FAB fit and its behavior come
+ * from the library.
  *
- * It is the **only** surface for board actions on mobile: it replaces the actions of the top bar,
- * which keeps only back, the title and the avatars. The search is NOT done here: it appears above,
- * animated (see `BoardSearchInputBar`). Morphing the bar itself into a search field was tried, but
- * that needs an animated width and this component cannot do it.
+ * It is the **only** surface for board actions on a phone; the top bar keeps only back, the title and the avatars.
+ * The search appears above it, animated (see `BoardSearchInputBar`): morphing the bar itself into a search field
+ * needs an animated width, and this component cannot do it.
  *
- * It lives in the `bottomBar` of the `Scaffold` instead of floating in a `Box`: that way the
- * Scaffold reserves its height and **each column** (its own scrolling list) gets the gap at the
- * bottom. If it floated, the last card of each column would end up underneath.
+ * It lives in the `bottomBar` of the `Scaffold` and not floating in a `Box`: that way the Scaffold reserves its
+ * height and **each column** (its own scrolling list) gets the gap at the bottom. Otherwise the last card of each
+ * column would end up underneath.
  *
- * Warning: no `fillMaxWidth` here. With a FAB the component measures the bar minus the FAB width,
- * and when forced to full width that subtraction goes negative and crashes with "maxWidth must be
- * >= than minWidth".
+ * Warning: no `fillMaxWidth` here. With a FAB the component measures the bar minus the FAB width, and when forced to
+ * full width that subtraction goes negative and crashes with "maxWidth must be >= than minWidth".
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -164,8 +130,7 @@ private fun ToolbarAction(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    // 46 dp was **below** the Material 3 minimum touch target (48 dp), and the accessibility
-    // scanner flagged two small-target warnings on the board.
+    // 48 dp is the Material 3 minimum touch target.
     IconButton(onClick = onClick, modifier = modifier.size(48.dp)) {
         Icon(
             imageVector = icon,
@@ -188,9 +153,8 @@ fun BoardMemberAvatars(
     modifier: Modifier = Modifier,
     max: Int = 3,
     /**
-     * The uid of each name, to draw each person in THEIR color (`userColorHex`), the same one used
-     * for their cards, comments and on iOS. Without it every avatar used `secondaryContainer` and
-     * the same person changed color from one screen to another.
+     * The uid of each name, to draw each person in THEIR color (`userColorHex`), the same one used for their cards,
+     * their comments and on iOS.
      */
     uids: List<String> = names,
 ) {

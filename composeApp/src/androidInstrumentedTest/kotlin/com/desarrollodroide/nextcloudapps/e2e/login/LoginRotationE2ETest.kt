@@ -16,26 +16,16 @@ import org.junit.runner.RunWith
 /**
  * Rotating the phone on the **login** screen must not wipe the form.
  *
- * ## Why it exists
- *
- * It was reproduced on the emulator: the server was typed, the phone was rotated, and the field
- * went back to its *placeholder*. The mechanism was three pieces at once:
- *
- * 1. the manifest declares no `configChanges`, so rotating **recreates the Activity**;
- * 2. `LoginViewModel` was registered as `factory`, i.e. a new instance on every request;
- * 3. the screen requested it with `koinInject()` and not `koinViewModel()`, so it **did not hang
- *    from the `ViewModelStore`** and died with the Activity.
- *
- * The whole form lives in the ViewModel (`loginFormState`, `manualLoginState`), so the URL, user,
- * password and "remember me" were lost, and with them the `pollingJob` of a half-done web login.
- * The fix is to register the ViewModel with `viewModel { }` and request it with `koinViewModel()`.
+ * The manifest declares no `configChanges`, so rotating **recreates the Activity**, and the whole form lives in
+ * `LoginViewModel` (`loginFormState`, `manualLoginState`). So it has to be tied to the `ViewModelStore`
+ * (`viewModel { }` + `koinViewModel()`): as a `factory` requested with `koinInject()` it would die with the
+ * Activity, with the URL, user, password, "remember me" and the `pollingJob` of a half-done web login.
  *
  * ## The oracle
  *
- * The field text is compared **before and after** rotating, not against a constant: what matters is
- * that what the user typed survives. And the rotation is really checked: a
- * `settings put system user_rotation` that does not actually rotate leaves the test green without
- * proving anything, which is exactly how this failure had been slipping through.
+ * The field text is compared **before and after** rotating, not against a constant: what matters is that what
+ * the user typed survives. And the rotation is really checked: a `settings put system user_rotation` that does
+ * not actually rotate leaves the test green without proving anything.
  */
 @RunWith(AndroidJUnit4::class)
 @LargeTest
@@ -105,9 +95,8 @@ class LoginRotationE2ETest : BaseE2ETest() {
         openSheet!!.click()
         waitFor(1_500)
 
-        // Inside the sheet the first EditText is the user name. The password is not checked: the
-        // field masks it and its `text` is dots, so it could not tell "it was kept" from "something
-        // else of the same length was filled in".
+        // Inside the sheet the first EditText is the user name. The password is not checked: the field masks it
+        // and its `text` is dots, so it cannot tell "kept" from "something else of the same length".
         val username = device.wait(Until.findObject(By.clazz(EDIT_TEXT)), TIMEOUT)
         assertNotNull("The credentials sheet fields do not show up", username)
         username!!.text = USER

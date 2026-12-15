@@ -66,7 +66,7 @@ class SettingsViewModelTest {
         )
     )
 
-    // MARK: - Apariencia
+    // MARK: - Appearance
 
     @Test
     fun `on start it publishes the stored appearance`() = runTest {

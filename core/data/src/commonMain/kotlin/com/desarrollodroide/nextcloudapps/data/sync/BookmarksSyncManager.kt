@@ -26,27 +26,27 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 
 /**
- * Sync of Bookmarks offline changes with the server. Mirrors [NotesSyncManager]'s contract.
+ * Sync of Bookmarks offline changes with the server. Same contract as [NotesSyncManager].
  *
- * - **Push** is *blind* last-write-wins — bookmarks/folders carry no If-Match etag, so
- *   there is no deferred 412/CONFLICT like Notes. Order is **folders → bookmarks** (a bookmark can
- *   live inside a folder created offline), mirroring Deck's board→stack→card dependency order.
- *   - CREATE is always POSTed: the server does not duplicate by URL, so repeating one whose response
- *     was lost is safe.
- *   - When a folder's temporary id is reconciled to the real one, the **logical FKs** that pointed
- *     at it are rewritten: the `folders` CSV of bookmarks and the `parentFolder` of subfolders.
- *   - A bookmark CREATE whose `folders` CSV still references an unsynced temp folder id is
- *     deferred to a later round.
- *   - DELETE of a bookmark detaches it from every parent folder (server-side trash), reading the
- *     folder ids from the LOCAL `folders` CSV (no online GET).
+ * - **Push** is *blind* last-write-wins — bookmarks/folders carry no If-Match etag, so there is no deferred
+ *   412/CONFLICT like Notes. Order is **folders → bookmarks**: a bookmark can live inside a folder created
+ *   offline.
+ *   - CREATE is always POSTed: the server does not duplicate by URL, so repeating one whose response got lost
+ *     is safe.
+ *   - When a folder's temporary id is reconciled to the real one, the **logical FKs** that pointed at it are
+ *     rewritten: the `folders` CSV of bookmarks and the `parentFolder` of subfolders.
+ *   - A bookmark CREATE whose `folders` CSV still references an unsynced temp folder id is deferred to a later
+ *     round.
+ *   - DELETE of a bookmark detaches it from every parent folder (server-side trash), reading the folder ids
+ *     from the LOCAL `folders` CSV (no online GET).
  *
- * Owns no coroutine scope; the caller (ViewModel/UseCase) decides when to sync. `tryLock`
- * deduplicates concurrent runs — critical for CREATE, where a double push = a duplicate.
+ * Owns no coroutine scope; the caller (ViewModel/UseCase) decides when to sync. `tryLock` deduplicates
+ * concurrent runs — critical for CREATE, where a double push = a duplicate.
  *
- * Scope note: bookmarks + folders + tags are drained here. Tags have no CREATE (they exist
- * by being assigned to a bookmark), so only RENAME (PENDING_UPDATE, carrying the original name in
- * `pendingOldName`) and DELETE (PENDING_DELETE) replay — after bookmarks, so an offline-created
- * bookmark carrying the tag reaches the server before the rename/delete fires.
+ * Bookmarks, folders and tags are drained here. Tags have no CREATE (they exist by being assigned to a
+ * bookmark), so only RENAME (PENDING_UPDATE, carrying the original name in `pendingOldName`) and DELETE
+ * (PENDING_DELETE) replay — after bookmarks, so an offline-created bookmark carrying the tag reaches the server
+ * before the rename/delete fires.
  */
 class BookmarksSyncManager(
     private val bookmarksApi: BookmarksApi,
@@ -188,9 +188,9 @@ class BookmarksSyncManager(
         if (pending.isEmpty()) return 0
         var synced = 0
 
-        // CREATE: temp-id rows. They are always POSTed: the Bookmarks server does not duplicate by URL —a
-        // POST with a URL it already has UPDATES that bookmark (title and description from the POST, folders
-        // added)—, so retrying a POST whose response was lost is safe.
+        // CREATE: temp-id rows. They are always POSTed: the Bookmarks server does not duplicate by URL —a POST
+        // with a URL it already has UPDATES that bookmark (title and description from the POST, folders
+        // added)—, so retrying a POST whose response got lost is safe.
         val creates = pending.filter {
             // The one the repository is uploading right now is not ours (see InFlightCreates).
             it.syncStatus == BookmarksSyncStatus.PENDING_CREATE &&
@@ -270,9 +270,9 @@ class BookmarksSyncManager(
     /**
      * Drain offline tag mutations. No CREATE (a tag exists by being on a bookmark). RENAME sends
      * `renameTag(pendingOldName, name)`; DELETE sends `deleteTag(pendingOldName ?: name)` — the
-     * `pendingOldName` matters when a tag was renamed offline and then deleted before the rename
-     * drained (the server still knows it by its original name). 404 = the tag was never on the
-     * server (it lived only on offline-created bookmarks) → treat as done.
+     * `pendingOldName` matters when a tag is renamed offline and then deleted before the rename drains (the
+     * server still knows it by its original name). 404 = the server does not have the tag (it lives only on
+     * offline-created bookmarks) → treat as done.
      */
     private suspend fun pushPendingTags(id: String): Int {
         val pending = bookmarkTagDao.getPendingTags(id)

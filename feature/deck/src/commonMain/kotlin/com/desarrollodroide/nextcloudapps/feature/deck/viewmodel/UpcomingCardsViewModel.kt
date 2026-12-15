@@ -36,14 +36,13 @@ data class UpcomingCardsUiState(
     /**
      * Message for the user, or null.
      *
-     * Everything done from the ⋮ of *Upcoming* (mark done, assign to me, archive) used to fail
-     * **silently**: the error only went to the log, so the card stayed the same with no
-     * explanation.
+     * What is done from the ⋮ of *Upcoming* (mark done, assign to me, archive) can fail, and without a message the
+     * card just stays the same with no explanation.
      */
     val actionError: String? = null,
     /**
-     * Upcoming fetches the boards one by one and the list used to grow (4 → 32 cards) with no
-     * sign that more were coming. While it lasts, a progress bar is shown.
+     * The boards are fetched one by one and the list grows meanwhile. While it lasts, a progress bar says that more
+     * are coming.
      */
     val isFetchingBoards: Boolean = false
 )
@@ -53,7 +52,7 @@ class UpcomingCardsViewModel(
     private val sessionUseCase: SessionUseCase,
     private val manageCardsUseCase: ManageCardsUseCase,
     private val observeBoardsUseCase: ObserveBoardsUseCase,
-    /** Where the collapsed sections are remembered. Null = in memory only (old tests). */
+    /** Where the collapsed sections are remembered. Null = in memory only, for tests. */
     private val settingsRepository: com.desarrollodroide.nextcloudapps.domain.repository.nextcloud.SettingsRepository? = null
 ) : ViewModel() {
 
@@ -117,20 +116,18 @@ class UpcomingCardsViewModel(
     /**
      * Fetches the cards of **all** boards when the screen opens.
      *
-     * Without this, *Upcoming cards* came up **empty on a fresh install**: the list only observes
-     * Room (`observeVisibleCards`), and cards only entered Room when each board was opened one by
-     * one. So the screen showed "what you have already downloaded" instead of "what is pending",
-     * and it did so with the empty state ("No upcoming cards"), which claims the opposite.
+     * The list only observes Room (`observeVisibleCards`), and outside of here cards only enter Room when each board
+     * is opened. Without this, a fresh install would say "No upcoming cards", which claims the opposite of what is
+     * true.
      *
-     * The Deck API has no "all my cards" endpoint, so the boards have to be walked. It uses
-     * `getStacksForBoard` and **not** `LoadBoardUseCase`: the former only downloads, while the
-     * latter also marks the board as available offline, and enrolling every board in offline sync
-     * because the user opened a list would be a side effect they did not ask for.
+     * The Deck API has no "all my cards" endpoint, so the boards have to be walked. It uses `getStacksForBoard` and
+     * **not** `LoadBoardUseCase`: the former only downloads, while the latter also marks the board as available
+     * offline, and enrolling every board in offline sync because the user opened a list would be a side effect they
+     * did not ask for.
      *
-     * It is network work and deliberately sequential: it is N requests, and there is no need to
-     * fire them all at once against a self-hosted Nextcloud, which is often short on resources.
-     * The list does not wait for it to finish: what is already in Room is shown right away and
-     * the rest appears as it arrives.
+     * It is deliberately sequential: it is N requests, and there is no need to fire them all at once against a
+     * self-hosted Nextcloud, which is often short on resources. The list does not wait for it to finish: what is
+     * already in Room is shown right away and the rest appears as it arrives.
      */
     private var loadEveryBoardJob: kotlinx.coroutines.Job? = null
 
@@ -185,11 +182,8 @@ class UpcomingCardsViewModel(
 
     // ===================== Card menu actions =====================
     //
-    // The web has a ⋮ menu in *Upcoming cards* with the SAME actions as in a board (change
-    // color, details, edit title, assign to me, mark done, move/copy, archive, delete).
-    //
-    // Wiring it up needs the **board**: every `ManageCardsUseCase` operation takes `boardId` +
-    // `stackId`, and a `Card` only carries `stackId`. It is resolved with `findBoardIdOfStack`.
+    // The same ones as in a board. Every `ManageCardsUseCase` operation takes `boardId` + `stackId`, and a `Card`
+    // only carries `stackId`: the board is resolved with `findBoardIdOfStack`.
 
     /**
      * Runs an action on a card, resolving its board first.
@@ -280,10 +274,8 @@ class UpcomingCardsViewModel(
     fun getAvailableBoards(): Flow<List<Board>> = observeBoardsUseCase.observeAvailableBoards()
 
     /**
-     * Lists of the board chosen in the move/copy dialog.
-     *
-     * As in `BoardContentViewModel`: if they fail, silently returning an empty list makes the
-     * board look like it has no columns. Here the failure is at least reported.
+     * Lists of the board chosen in the move/copy dialog. A failure is shown, as in `BoardContentViewModel`: silently
+     * returning an empty list would make the board look like it has no columns.
      */
     suspend fun getStacksForBoard(boardId: Int): List<Stack> =
         observeBoardsUseCase.getStacksForBoard(boardId)

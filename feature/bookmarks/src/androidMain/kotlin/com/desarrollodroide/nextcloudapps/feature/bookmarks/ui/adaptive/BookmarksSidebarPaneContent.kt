@@ -42,10 +42,7 @@ import com.desarrollodroide.nextcloudapps.feature.ui.components.rememberBackdrop
 import com.desarrollodroide.nextcloudapps.feature.ui.components.SectionLabel
 import com.desarrollodroide.nextcloudapps.model.bookmarks.Folder
 
-/**
- * Sidebar pane for the bookmarks adaptive layout.
- * Follows the same visual pattern as NewsFeedsPaneContent.
- */
+/** Sidebar pane for the bookmarks adaptive layout. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BookmarksSidebarPaneContent(
@@ -72,11 +69,9 @@ fun BookmarksSidebarPaneContent(
     /**
      * Pending message for the snackbar, or null.
      *
-     * On phones THIS is the entry screen of Bookmarks and it needs a `snackbarHost`: the
-     * ViewModel's notices ("Couldn't sync", a folder move rejected while offline, share errors)
-     * would otherwise only show after entering a list, when they no longer make sense.
-     * On tablets the content pane shows it, since it is visible at the same time: so null arrives
-     * from there.
+     * On phones this is the entry screen of Bookmarks: without its own `snackbarHost`, the ViewModel's notices
+     * ("Couldn't sync", share errors) would only show after entering a list, too late to make sense. On tablets the
+     * content pane shows them, so null arrives here.
      */
     snackbarMessage: String? = null,
     onSnackbarShown: () -> Unit = {},
@@ -140,8 +135,7 @@ fun BookmarksSidebarPaneContent(
                         }
                     },
                     actions = {
-                        // FAB on phones; on tablets the FAB would cover a folder's ⋮, and a sidebar
-                        // does not scroll, so it would stay covered for good.
+                        // A FAB on phones; on tablets it would cover the ⋮ of a folder.
                         if (isExpanded) {
                             var showAddMenu by remember { mutableStateOf(false) }
                             Box {
@@ -218,13 +212,10 @@ fun BookmarksSidebarPaneContent(
                     )
                 }
             ) {
-                // Focus sink: the tag search is a `TextField` inside the list. On first ENTRY it does
-                // not matter because the tags are off screen and not even composed; but when
-                // **coming back from a tag** the `LazyColumn` restores its position with the field
-                // already visible, the pane asks for the initial focus and the field takes it: the
-                // keyboard pops up and the list jumps (`mInputShown` is false when opening
-                // Bookmarks and true right after returning from a tag). The sink takes the focus
-                // first; tapping the field still focuses it normally.
+                // Focus sink: the tag search is a `TextField` inside the list. When coming back from a tag,
+                // the `LazyColumn` restores its position with the field already visible, and the pane's
+                // initial focus would go to it: the keyboard would pop up and the list would jump. Tapping the
+                // field still focuses it normally.
                 FocusSink()
 
                 LazyColumn(
@@ -500,8 +491,7 @@ fun BookmarksSidebarPaneContent(
                                         }
                                     },
                                     colors = TextFieldDefaults.colors(
-                                        // Same change as the content pane's search bar:
-                                        // `surfaceContainer` so it stands out from the background.
+                                        // `surfaceContainer` so that it stands out from the background.
                                         focusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
                                         unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
                                         focusedIndicatorColor = Color.Transparent,
@@ -546,10 +536,7 @@ fun BookmarksSidebarPaneContent(
     }
 }
 
-/**
- * Filter item following News QuickFilterItem pattern.
- * Uses Surface with shapes.medium and primaryContainer for selection.
- */
+/** A filter of the sidebar. The selected one is filled with `primaryContainer`. */
 @Composable
 private fun SidebarFilterItem(
     icon: ImageVector,
@@ -558,10 +545,8 @@ private fun SidebarFilterItem(
     onClick: () -> Unit,
     count: Int? = null,
     shape: androidx.compose.ui.graphics.Shape = MaterialTheme.shapes.medium,
-    // Stable identifier for tests. It is a parameter rather than set at each call site so it
-    // cannot be forgotten: if a filter is added later, the compiler forces you to name it.
-    // The name is NOT translated, unlike `title`, which is exactly the problem with selecting by
-    // visible text.
+    // Stable identifier for tests, not translated, unlike `title`. It is a parameter without a default so that
+    // a new filter cannot forget it.
     testTag: String
 ) {
     Surface(
@@ -628,9 +613,7 @@ private fun SidebarFilterItem(
     }
 }
 
-/**
- * Folder tree item following News folder pattern with expand/collapse.
- */
+/** A folder of the tree, with expand/collapse. */
 @Composable
 private fun SidebarFolderTreeItem(
     folder: Folder,
@@ -658,15 +641,13 @@ private fun SidebarFolderTreeItem(
     writableSharedFolders: Set<Int> = emptySet(),
     shape: androidx.compose.ui.graphics.Shape = MaterialTheme.shapes.medium
 ) {
-    // Being the owner is not the only way to be able to change a folder: the server shares each
-    // folder with its own `canWrite`, and the web lets you manage a shared folder WITH write access.
-    // Comparing only the owner's name would leave those folders dead (*Details* only).
+    // Ownership alone is not enough: the server shares each folder with its own `canWrite`, and the web lets you manage
+    // a shared folder WITH write access.
     val isOwnFolder = folder.userId == null || folder.userId == currentUserId
     val canManage = isOwnFolder || folder.id in writableSharedFolders
-    // Saveable: plain `remember` is lost when the side pane is unmounted (e.g. when entering a
-    // folder on a phone) and the folder would come back collapsed. It is keyed by position, and the
-    // position already is the folder id: the `key` of `itemsIndexed` above and `key(child.id)` in
-    // the children.
+    // Saveable: plain `remember` is lost when the side pane is unmounted (e.g. when entering a folder on a phone) and
+    // the folder would come back collapsed. It is keyed by position, which here is the folder id: the `key` of
+    // `itemsIndexed` and `key(child.id)` in the children.
     var expanded by rememberSaveable { mutableStateOf(false) }
     var showMenu by remember { mutableStateOf(false) }
     val hasChildren = !folder.children.isNullOrEmpty()
@@ -694,22 +675,20 @@ private fun SidebarFolderTreeItem(
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (isFolderSelectionMode) {
-                // A folder shared WITH you is not yours and the server rejects deleting or moving
-                // it, so it cannot go in a batch. The checkbox stays visible but disabled (removing
-                // it would misalign the list) and the row's menu already hides those same actions.
+                // The server rejects deleting or moving a read-only folder shared with you, so it cannot go in a batch.
+                // The checkbox stays visible but disabled: removing it would misalign the list.
                 Checkbox(
                     checked = isFolderSelected,
                     onCheckedChange = { onSelect() },
                     enabled = canManage,
-                    // 40dp touch target (24dp was almost impossible to hit with a finger
-                    // on a physical device); the icon stays at 18dp.
+                    // 40dp touch target: at 24dp it is hard to hit with a finger.
                     modifier = Modifier.size(40.dp)
                 )
                 Spacer(modifier = Modifier.width(4.dp))
             }
 
-            // No leading chevron: it shifted expandable rows right, making them LOOK nested
-            // (the expand control lives at the trailing edge instead — final decision).
+            // No leading chevron: it would shift the expandable rows to the right and make them LOOK nested. The expand
+            // control lives at the trailing edge.
             Icon(
                 imageVector = if (expanded && hasChildren) Icons.Default.FolderOpen
                 else Icons.Default.Folder,
@@ -738,8 +717,7 @@ private fun SidebarFolderTreeItem(
             if (hasChildren) {
                 IconButton(
                     onClick = { expanded = !expanded },
-                    // 40dp touch target (24dp was almost impossible to hit with a finger
-                    // on a physical device); the icon stays at 18dp.
+                    // 40dp touch target: at 24dp it is hard to hit with a finger. The icon stays at 18dp.
                     modifier = Modifier
                         .size(40.dp)
                         .testTag("bm_folder_chevron_${folder.id}")
@@ -785,8 +763,7 @@ private fun SidebarFolderTreeItem(
             Box {
                 IconButton(
                     onClick = { showMenu = true },
-                    // 40dp touch target (24dp was almost impossible to hit with a finger
-                    // on a physical device); the icon stays at 18dp.
+                    // 40dp touch target: at 24dp it is hard to hit with a finger. The icon stays at 18dp.
                     modifier = Modifier
                         .size(40.dp)
                         .testTag("bm_folder_menu_${folder.id}")
@@ -806,8 +783,7 @@ private fun SidebarFolderTreeItem(
                     expanded = showMenu,
                     onDismissRequest = { showMenu = false }
                 ) {
-                    // When actions are missing, say WHY. Five entries vanishing without an
-                    // explanation makes the app look broken.
+                    // When actions are missing, say WHY: otherwise the app looks broken.
                     if (!canManage) {
                         AppDropdownMenuItem(
                             text = folder.userDisplayName?.let { "Shared by $it · read-only" }
@@ -1004,8 +980,7 @@ private fun SidebarTagItem(
             Box {
                 IconButton(
                     onClick = { showMenu = true },
-                    // 40dp touch target (24dp was almost impossible to hit with a finger
-                    // on a physical device); the icon stays at 18dp.
+                    // 40dp touch target: at 24dp it is hard to hit with a finger. The icon stays at 18dp.
                     modifier = Modifier
                         .size(40.dp)
                         .testTag("bm_tag_menu_$tag")
@@ -1050,10 +1025,7 @@ private fun SidebarTagItem(
     }
 }
 
-/**
- * The two items of Bookmarks' "+" menu, shared by the bar button (tablet) and the FAB (phone).
- * See the twin note in `NewsFeedsPaneContent`.
- */
+/** The two items of Bookmarks' "+" menu, shared by the bar button (tablet) and the FAB (phone). */
 @Composable
 private fun ColumnScope.BookmarksAddMenuItems(
     onNewBookmark: () -> Unit,

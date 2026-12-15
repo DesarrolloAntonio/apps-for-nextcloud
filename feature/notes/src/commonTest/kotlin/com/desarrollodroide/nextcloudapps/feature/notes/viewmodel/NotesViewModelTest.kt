@@ -110,9 +110,8 @@ class NotesViewModelTest {
 
     @Test
     fun `an open note that is deleted on the server closes the editor`() = runTest {
-        // Open note, app killed, note deleted through the API, come back: the editor was restored
-        // with the note still in Room and, when the sync removed it, it stayed open over a note
-        // that no longer existed.
+        // The editor can be restored with the note still in Room (the app was killed and the note deleted meanwhile).
+        // When the sync removes it, the editor must not stay open over a note that does not exist.
         setupSession()
         val note = testNote(id = 6010, title = "Open note")
         notesRepo.notesFlow.value = listOf(note, testNote(id = 2))
@@ -304,8 +303,8 @@ class NotesViewModelTest {
 
     @Test
     fun `opening a note and leaving without touching it does not write it - even if a new version arrives`() = runTest {
-        // The pull brings v2 while the note is open. Before, "are there changes?" compared the buffer
-        // (v1) with the Room row (already v2) and on leaving uploaded v1 on top: no conflict, no warning.
+        // The pull brings v2 while the note is open. Comparing the editor (v1) with the Room row (already v2) would
+        // look like a change, and leaving would upload v1 on top: no conflict, no warning.
         setupSession()
         val v1 = testNote(id = 5, title = "Title", content = "v1", category = "Cat")
         notesRepo.notesFlow.value = listOf(v1)
@@ -358,7 +357,7 @@ class NotesViewModelTest {
 
     @Test
     fun `saving a note that ends in conflict says so instead of Note updated`() = runTest {
-        // The 412 leaves the note in CONFLICT and the user used to read "Note updated".
+        // The 412 leaves the note in CONFLICT, so "Note updated" would be false.
         setupSession()
         notesRepo.conflictsToReturn = listOf(NoteConflict(note = testNote(id = 5), remoteContent = "from the server"))
         val viewModel = createViewModel()
@@ -482,6 +481,27 @@ class NotesViewModelTest {
     }
 
     @Test
+    fun `a title left blank is not filled while editing - and a save does not undo the one of the server`() = runTest {
+        setupSession()
+        val viewModel = createViewModel()
+        viewModel.startNewNote()
+        viewModel.updateEditContent("only a body")
+        advanceTimeBy(2_500)
+        runCurrent()
+        val temporary = notesRepo.notesFlow.value.single()
+
+        notesRepo.uploadedIds[temporary.id] = 700
+        notesRepo.notesFlow.value = listOf(temporary.copy(id = 700, title = "New note (2)"))
+
+        assertEquals("", viewModel.uiState.value.editTitle)
+        viewModel.updateEditContent("only a body and more")
+        viewModel.closeEditorSaving()
+        // The same title on both sides: the repository only writes what differs.
+        assertEquals("", notesRepo.savedDrafts.last().opened?.title)
+        assertEquals("", notesRepo.savedDrafts.last().draft.title)
+    }
+
+    @Test
     fun `a newer text reaches the open editor if nothing was being typed`() = runTest {
         setupSession()
         val v1 = testNote(id = 5, content = "v1")
@@ -562,10 +582,9 @@ class NotesViewModelTest {
 
     @Test
     fun `going back to a previous value AFTER an autosave is also saved`() = runTest {
-        // "Are there changes?" is compared with what the editor opened with, but after an
-        // autosave that origin is no longer what is stored. Removing the category (it is saved) and
-        // putting it back left the buffer equal to the opening state, so it looked like "no changes"
-        // and was not written again: the editor showed "Cat" and the server was left without a category.
+        // After an autosave, what the editor opened with is no longer what is stored. Compared with that, putting the
+        // category back would look like "no changes": the editor would show "Cat" and the server would be left
+        // without a category.
         setupSession()
         val viewModel = createViewModel()
         viewModel.startEditing(testNote(id = 5, title = "T", content = "c", category = "Cat"))
@@ -585,9 +604,8 @@ class NotesViewModelTest {
 
     @Test
     fun `without touching anything the autosave does not write`() = runTest {
-        // The negative pair: without this, "it saves" would also pass with code that wrote on
-        // every pause, which is exactly what must not happen (overwriting the server without
-        // anyone touching the keyboard).
+        // The negative pair: without this, "it saves" would also pass with code that writes on every pause,
+        // overwriting the server without anyone touching the keyboard.
         setupSession()
         val viewModel = createViewModel()
         viewModel.startEditing(testNote(id = 5, title = "T", content = "c", category = "Cat"))
@@ -731,12 +749,9 @@ class NotesViewModelTest {
 
     @Test
     fun `leaving the editor SAVES what was typed - it does not discard it`() = runTest {
-        // The negative pair of the test above, and the one that really matters: without this, "the
-        // editor closes" would also pass with the old implementation that threw the draft away.
-        //
-        // Regression: Android's back arrow called `cancelEditing()`. With the 2 s autosave that
-        // erased the latest typing, and a NEW note typed in under two seconds vanished entirely
-        // (neither in Room nor on the server), with no warning.
+        // The negative pair of the test above, and the one that really matters: without this, "the editor closes"
+        // would also pass by throwing the draft away. Here the autosave has not run yet, so a new note would vanish
+        // entirely.
         setupSession()
         val viewModel = createViewModel()
         viewModel.startNewNote()
@@ -757,10 +772,8 @@ class NotesViewModelTest {
 
     @Test
     fun `saving after tapping a sidebar category still UPDATES the note being edited`() = runTest {
-        // In the tablet 3-pane layout the sidebar is visible at the same time as the editor, so tapping a
-        // category while editing is a normal click. That used to set selectedNote = null
-        // leaving isEditing and the buffer intact, and saveNote branched on selectedNote: a
-        // NEW note was created and the original kept the old content.
+        // Tapping a category sets `selectedNote = null` while the editor is still open. If saving branched on it, a
+        // NEW note would be created and the original would keep the old content.
         setupSession()
         val viewModel = createViewModel()
 
@@ -812,8 +825,8 @@ class NotesViewModelTest {
 
     @Test
     fun `switching to another note autosaves the pending draft`() = runTest {
-        // startEditing used to overwrite the buffer without checking for an edit in progress: tapping
-        // another note in the list discarded what was typed, with no warning and no way to recover it.
+        // Without saving first, tapping another note in the list would discard what was typed, with no way to recover
+        // it.
         setupSession()
         val original = testNote(id = 1, title = "One", content = "content one")
         notesRepo.notesFlow.value = listOf(original, testNote(id = 2, title = "Two"))

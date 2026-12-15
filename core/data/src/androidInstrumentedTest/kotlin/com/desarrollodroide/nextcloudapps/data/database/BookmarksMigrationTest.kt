@@ -11,9 +11,9 @@ import org.junit.Test
 /**
  * The 1 → 2 migration of Bookmarks against the exported schemas.
  *
- * What is tested is that the new `pendingFields` column comes out NULLABLE —if the `ALTER` and the
- * entity do not match, `runMigrationsAndValidate` flags it— and that a bookmark that was already
- * queued is left with `null`, which is what makes it be sent in full on drain, as before the change.
+ * What is tested is that the new `pendingFields` column comes out NULLABLE —if the `ALTER` and the entity do
+ * not match, `runMigrationsAndValidate` flags it— and that an already queued bookmark is left with `null`,
+ * which is what makes it be sent in full on drain.
  */
 class BookmarksMigrationTest {
 

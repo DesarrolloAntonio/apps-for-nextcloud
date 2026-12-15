@@ -16,14 +16,11 @@ import androidx.compose.ui.unit.dp
 enum class ListGroupPosition { Top, Middle, Bottom, Single }
 
 /**
- * Shape for a list item participating in a connected group. Mirrors what
- * `ButtonGroupDefaults` does for buttons (M3 doesn't have a native list-
- * group shape helper yet — May 2025 release adds segmented styling but
- * not exposed to public API for ListItem).
+ * Shape for a list item participating in a connected group. Mirrors what `ButtonGroupDefaults` does for buttons; M3 has
+ * no public equivalent for ListItem.
  *
- * @param fullCorner outer corner radius. 28dp for top-level cards (folder
- *                   rows, board cards), ~20dp for nested ones so they read
- *                   as subordinate.
+ * @param fullCorner outer corner radius. 28dp for top-level cards (folder rows, board cards), ~20dp for nested ones
+ *   so they read as subordinate.
  */
 fun connectedListItemShape(
     position: ListGroupPosition,

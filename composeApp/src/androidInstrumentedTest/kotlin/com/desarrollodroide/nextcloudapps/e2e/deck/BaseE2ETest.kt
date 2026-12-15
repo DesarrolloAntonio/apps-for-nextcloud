@@ -48,8 +48,8 @@ abstract class BaseE2ETest {
             scenario.close()
         }
 
-        // Own columns are ALWAYS deleted, whether the test passed or not: their cards go with them
-        // and the next suite finds the seeded board as it was.
+        // Own columns are ALWAYS deleted, whether the test passed or not: their cards go with them and the next
+        // suite finds the seeded board clean.
         ownColumns.forEach { col ->
             runCatching { DeckTestApi.deleteStack(col.boardId, col.id) }
         }
@@ -131,8 +131,8 @@ abstract class BaseE2ETest {
         val w = device.displayWidth
         /** -1 = off to the left, 0 = in place, 1 = to the right, null = not in the tree. */
         fun whereIsColumn(): Int? = runCatching {
-            // Fresh tree: after swiping, the UiAutomation cache kept showing the previous columns and
-            // this answered "not there" with the column already on screen.
+            // Fresh tree: after swiping, the UiAutomation cache may keep showing the previous columns, and this
+            // would answer "not there" with the column already on screen.
             clearA11yCache()
             val left = device.findObject(By.text(title))?.visibleBounds?.left ?: return null
             when {
@@ -214,10 +214,9 @@ abstract class BaseE2ETest {
     /**
      * Clears UiAutomation's accessibility node cache.
      *
-     * On the board and on the card detail the test process cache keeps the tree from before a tap or
-     * a swipe: the screenshot shows the new screen, `findObject` still sees the old one, and a
-     * `uiautomator dump` from the shell, without cache, sees the right one. This caused several
-     * "not found" failures that looked like app bugs.
+     * On the board and on the card detail the test process cache keeps the tree from before a tap or a swipe:
+     * the screenshot shows the new screen and `findObject` still sees the old one, so the test says "not found"
+     * about something that is on screen.
      */
     protected fun clearA11yCache() {
         runCatching { InstrumentationRegistry.getInstrumentation().uiAutomation.clearCache() }
@@ -271,9 +270,9 @@ abstract class BaseE2ETest {
     /**
      * Opens the "Add Card to <column>" dialog with the "Add card" button of THIS column.
      *
-     * Success is measured by the dialog, with the column's name: the action bar floats and the list
-     * passes underneath, so a button in the tree with correct bounds may not receive the tap. If it
-     * doesn't show, the column is scrolled up a bit and it is repeated.
+     * What counts as success is the dialog, with the column's name: the action bar floats and the list passes
+     * underneath, so a button in the tree with correct bounds may not receive the tap. If it doesn't show, the
+     * column is scrolled up a bit and it is repeated.
      */
     protected fun clickAddCardInColumn(column: String? = activeColumn) {
         val title = requireColumn(column)
@@ -300,8 +299,8 @@ abstract class BaseE2ETest {
     }
 
     /**
-     * Creates a card in the column through the UI and **fails if it doesn't show up in THAT column**:
-     * going on with the dialog open made the next thing get typed into its title field.
+     * Creates a card in the column through the UI and **fails if it doesn't show up in THAT column**: going on
+     * with the dialog open, the next thing would be typed into its title field.
      */
     protected fun createCardInColumn(cardName: String, column: String? = activeColumn) {
         val title = requireColumn(column)
@@ -470,19 +469,15 @@ abstract class BaseE2ETest {
     /**
      * Searches for a board by name **scrolling down the list**.
      *
-     * The test account accumulates boards (the suites themselves leave `OFF_*`, `REN_*`, `TWO_*`,
-     * `BADGE_*`…) and the fixture ones (`card_tests`, `filter_tests`) end up below the edge. A
-     * `LazyColumn` doesn't compose what isn't visible, so `By.textContains` doesn't find them and
-     * the test fails saying the board **doesn't exist** when it is perfectly fine on the server.
-     *
-     * This was by far the most expensive failure: most of the failures of a full run were this,
-     * spread over six classes.
+     * The test account accumulates boards and the fixture ones (`card_tests`, `filter_tests`) end up below the
+     * edge. A `LazyColumn` doesn't compose what isn't visible, so `By.textContains` doesn't find them and the
+     * test would say the board **doesn't exist** when it is perfectly fine on the server.
      */
     /**
-     * Does the seeded board already exist? With freshly deleted data the list arrives from the first
-     * sync a few seconds after entering Deck, and looking at 500 ms always said "no": every test
-     * created another `stack_tests` and the server piled up dozens. Waits for it to appear and only
-     * then searches for it scrolling down the list.
+     * Does the seeded board already exist? With freshly deleted data the list arrives from the first sync a few
+     * seconds after entering Deck: looking too early says "no", and every test would create another
+     * `stack_tests` on the server. Waits for it to appear and only then searches for it scrolling down the
+     * list.
      */
     protected fun seededBoardExists(boardName: String, timeoutMs: Long = 20_000L): Boolean {
         if (device.wait(Until.hasObject(By.textContains(boardName)), timeoutMs)) return true
@@ -492,9 +487,8 @@ abstract class BaseE2ETest {
     /**
      * From the home screen: enters Deck and opens the board [boardName], **retrying**.
      *
-     * In the first test after installing, the tap on "Deck" sometimes did nothing (the app was still
-     * drawing its startup) and the test failed with "Could not find board", which looks like a
-     * missing board. If after 20 s the board isn't visible even scrolling, "Deck" is tapped again.
+     * In the first test after installing, the tap on "Deck" can get lost while the app is still drawing its
+     * startup. If after 20 s the board isn't visible even scrolling, "Deck" is tapped again.
      */
     protected fun openDeckBoard(boardName: String, attempts: Int = 3) {
         repeat(attempts) {
@@ -502,8 +496,8 @@ abstract class BaseE2ETest {
                 runCatching { deck.click() }
             }
             device.wait(Until.hasObject(By.textContains(boardName)), 20_000)
-            // Let the list settle: when the sync arrives it is reordered, and a tap on the old
-            // position opened ANOTHER board (QA_REORDER instead of filter_tests).
+            // Let the list settle: when the sync arrives it is reordered, and a tap on the old position would
+            // open ANOTHER board.
             device.waitForIdle(1_500)
             findBoardScrolling(boardName)?.let { board ->
                 if (runCatching { board.click() }.isSuccess) {
@@ -567,11 +561,9 @@ abstract class BaseE2ETest {
     /**
      * Taps the button that confirms an `AlertDialog` and returns whether it found it.
      *
-     * Deletions that can't be undone ask first —"Delete card" on the board, "Delete permanently?"
-     * in the Bookmarks trash—. A test written before would tap the menu entry and go on: the dialog
-     * stayed open, the assertion failed and the garbage stayed on the server (and pushed the fixture
-     * boards below the screen edge). The search is by **exact** text: the dialog title also
-     * contains "Delete".
+     * Deletions that can't be undone ask first —"Delete card" on the board, "Delete permanently?" in the
+     * Bookmarks trash—. Without confirming, the dialog stays open and the garbage stays on the server. The
+     * search is by **exact** text: the dialog title also contains "Delete".
      */
     protected fun confirmDialog(button: String = "Delete", timeoutMs: Long = 5_000): Boolean {
         val button = device.wait(Until.findObject(By.text(button)), timeoutMs) ?: return false
@@ -589,15 +581,9 @@ abstract class BaseE2ETest {
     }
 
     /**
-     * Takes a screenshot for debugging purposes.
-     * Screenshots are saved to /sdcard/Pictures/e2e_tests/
-     */
-    /**
-     * Closes the keyboard ONLY if it is visible. The create-list and create-board dialogs open
-     * without a keyboard and the text is written with `setText`, which doesn't bring it up; a
-     * `pressBack()` "to hide the keyboard" then closed the dialog and the list was never created.
-     * That caused "Stack B should exist locally" and most failures of the old
-     * `StackOfflineE2ETest` (`mInputShown=false` with the dialog open).
+     * Closes the keyboard ONLY if it is visible. The create-list and create-board dialogs open without a
+     * keyboard and the text is written with `setText`, which doesn't bring it up: a `pressBack()` "to hide the
+     * keyboard" would close the dialog.
      */
     protected fun hideKeyboardIfShown() {
         val out = InstrumentationRegistry.getInstrumentation().uiAutomation
@@ -608,6 +594,7 @@ abstract class BaseE2ETest {
         }
     }
 
+    /** Takes a screenshot for debugging purposes, saved to /sdcard/Pictures/e2e_tests/ */
     protected fun takeScreenshot(name: String) {
         val file = File("/sdcard/Pictures/e2e_tests/${name}_${System.currentTimeMillis()}.png")
         file.parentFile?.mkdirs()

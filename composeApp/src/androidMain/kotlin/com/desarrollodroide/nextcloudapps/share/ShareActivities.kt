@@ -18,10 +18,9 @@ import com.desarrollodroide.nextcloudapps.feature.ui.components.share.parseShare
  */
 
 /**
- * Base of the three: the sheet does not survive going to the background. If it stayed alive (the
- * user left with "home" without saving or cancelling), the next "share" reused that instance with
- * the old `Intent` and the sheet said "There's nothing to add". Telegram's sheet does the same:
- * it closes as soon as you stop seeing it.
+ * Base of the three: the sheet does not survive going to the background. If it stayed alive (the user leaves
+ * with "home" without saving or cancelling), the next "share" would reuse that instance with the old `Intent`
+ * and say "There's nothing to add".
  */
 abstract class ShareSheetActivity : ComponentActivity() {
     override fun onStop() {

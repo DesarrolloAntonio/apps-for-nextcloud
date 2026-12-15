@@ -31,7 +31,7 @@ class ShareToDeckActivity : ShareSheetActivity() {
 
     private val prefs by lazy { getSharedPreferences(SHARE_PREFS, Context.MODE_PRIVATE) }
 
-    /** Board and stack of the Direct Share shortcut, if it was entered through one. Wins over "the last one". */
+    /** Board and stack of the Direct Share shortcut, if the sheet is opened from one. Wins over "the last one". */
     private val fromShortcut by lazy {
         intent.shareShortcutDestination(ShareTarget.DECK)?.let(::parseDeckShortcutDestination)
     }

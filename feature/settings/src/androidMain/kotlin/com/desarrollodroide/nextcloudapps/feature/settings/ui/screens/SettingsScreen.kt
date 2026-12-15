@@ -87,7 +87,7 @@ fun SettingsScreen(
     viewModel: SettingsViewModel,
     onBackClick: () -> Unit,
     onNavigateToLogin: () -> Unit,
-    /** *Appearance › Theme* no longer opens a dialog: it leads to the `AppThemeScreen` screen. */
+    /** *Appearance › Theme* leads to the `AppThemeScreen` screen. */
     onNavigateToAppTheme: () -> Unit
 ) {
     val state by viewModel.state.collectAsState()
@@ -164,9 +164,8 @@ fun SettingsScreen(
 }
 
 /**
- * Settings, laid out as **groups** instead of loose cards: a single rounded surface per section
- * with the rows inside separated by an indented line. With only a handful of settings, six cards
- * with shadows were six boxes competing; grouped, they read as three blocks.
+ * Settings, laid out as **groups**: a single rounded surface per section with the rows inside separated by an indented
+ * line. With only a handful of settings, a card for each one would be too many boxes competing.
  *
  * The top bar is not a `TopAppBar`: it is one more row of the scrolling content, as in Home.
  */
@@ -683,7 +682,7 @@ fun SettingsContentNoSessionPreview() {
 fun SettingsContentWithBlurOptionPreview() {
     MaterialTheme {
         SettingsContent(
-            state = SettingsState(username = "antonio", serverUrl = "https://nube.example"),
+            state = SettingsState(username = "alice", serverUrl = "https://nube.example"),
             appVersion = "1.0.0",
             onThemeClick = {},
             onLogoutClick = {},

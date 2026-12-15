@@ -56,8 +56,8 @@ interface BoardDao {
     suspend fun undoLocalDelete(boardId: Int)
 
     /**
-     * Discards a local edit: out of the queue and `lastModified` = 0, so the server version wins on the
-     * next merge (with the edit time, the local copy looked newer).
+     * Discards a local edit: out of the queue and `lastModified` = 0, so the server version wins on the next
+     * merge (with the edit time, the local copy would look newer).
      */
     @Query("UPDATE boards SET syncStatus = 'SYNCED', lastModified = 0 WHERE id = :boardId")
     suspend fun discardLocalUpdate(boardId: Int)

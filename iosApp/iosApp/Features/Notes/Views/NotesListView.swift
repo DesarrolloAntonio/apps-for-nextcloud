@@ -44,11 +44,21 @@ struct NotesListView: View {
         }
         .navigationDestination(isPresented: $pushEditor) {
             NoteEditorView(viewModel: viewModel)
+                // Once it has gone, and not as soon as the way back starts: if what it shows changes halfway, SwiftUI
+                // also takes away this list and the user ends up in Home.
+                .onDisappear {
+                    guard !pushEditor else { return }
+                    // Going back SAVES: the edge-drag gesture is the normal way back on iPhone, and it must not throw
+                    // away what was typed.
+                    if viewModel.isEditing { viewModel.closeEditorSaving() }
+                    // Or tapping the SAME note again would not change `selectedNote.id`, which is what pushes it.
+                    viewModel.selectNote(nil)
+                }
         }
         .onChange(of: viewModel.selectedNote?.id) { oldId, newId in
             // iPad: picking a category, "Favorites" or "All notes" in the sidebar while a note is open drops
             // `selectedNote` but keeps `isEditing`. Changing filter means going back to the list, so the editor is
-            // popped, also when only viewing, and the `onChange(of: pushEditor)` below saves and cleans up. For a
+            // popped, also when only viewing, and its `onDisappear` saves and cleans up. For a
             // new note `selectedNote` is already `nil`, so it doesn't enter.
             if oldId != nil && newId == nil && pushEditor
                 && (!viewModel.isEditing || viewModel.editingNoteId != nil) {
@@ -63,18 +73,6 @@ struct NotesListView: View {
         .onChange(of: viewModel.isEditing) { _, isEditing in
             if isEditing {
                 pushEditor = true
-            }
-        }
-        .onChange(of: pushEditor) { _, isPushed in
-            // When the editor is popped, clear the selection (and any in-progress edit) so that
-            // re-tapping the SAME note changes selectedNote.id again and re-triggers the push.
-            // The edit is closed first to avoid a re-push loop: selectNote(nil) would re-fire
-            // while isEditing is still true.
-            if !isPushed {
-                // Going back SAVES: the edge-drag gesture is the normal way back on iPhone, and it must not throw
-                // away what was typed.
-                if viewModel.isEditing { viewModel.closeEditorSaving() }
-                viewModel.selectNote(nil)
             }
         }
         .errorAlert(error: $viewModel.error)
@@ -92,8 +90,8 @@ struct NotesListView: View {
     }
 
     private func startNew() {
+        // The editor is pushed when the edit starts: before that it would show "No note selected" for a moment.
         viewModel.startNewNote()
-        pushEditor = true
     }
 
     // MARK: - Category chips

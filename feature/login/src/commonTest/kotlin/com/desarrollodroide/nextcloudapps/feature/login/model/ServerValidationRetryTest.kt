@@ -6,9 +6,8 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
- * Validating the URL without a network used to leave Connect disabled even after the network came
- * back. Failures that depend on the network or on a transient server state allow a retry; the
- * ones that will not change by insisting do not.
+ * Failures that depend on the network or on a transient server state allow a retry, so that Connect works again when
+ * the network comes back; the ones that will not change by insisting do not.
  */
 class ServerValidationRetryTest {
 

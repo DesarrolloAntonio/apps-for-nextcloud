@@ -5,13 +5,11 @@ import androidx.test.uiautomator.StaleObjectException
 import androidx.test.uiautomator.Until
 
 /**
- * What the suites that open the **card detail** share: getting to the card, moving between tabs
- * and scrolling down the screen.
+ * What the suites that open the **card detail** share: getting to the card, moving between tabs and scrolling
+ * down the screen.
  *
- * It lives here and is not copied into each class because these helpers are exactly what breaks
- * when the screen is redesigned, and then they must be fixed in ONE place. It happened when the
- * tabs were redesigned: the attachments tab stopped being called «Attachments» and every `By.desc`
- * that looked for it started failing with «the tab does not exist».
+ * It lives here and is not copied into each class because these helpers are exactly what breaks when the screen
+ * is redesigned, and then they must be fixed in ONE place.
  */
 abstract class CardDetailE2EBase : BaseE2ETest() {
 
@@ -31,10 +29,9 @@ abstract class CardDetailE2EBase : BaseE2ETest() {
     /**
      * Opens a board from the list.
      *
-     * Waits for the list to have SOMETHING before searching: right after launch the app tries to
-     * sync, and **without a network that call takes a while to give up**. The first test of a run
-     * used to find the list still empty and fail with «the board does not exist» when it was
-     * perfectly fine in the cache. The following tests passed.
+     * Waits for the list to have SOMETHING before searching: right after launch the app tries to sync, and
+     * **without a network that call takes a while to give up**. Until then the list is still empty and the test
+     * would say «the board does not exist» when it is perfectly fine in the cache.
      */
     protected fun openBoard(boardName: String) {
         device.wait(Until.hasObject(By.textContains("member")), LONG_TIMEOUT)
@@ -58,11 +55,9 @@ abstract class CardDetailE2EBase : BaseE2ETest() {
             clickMenuItem("Card details")
             // Check that the detail OPENED instead of carrying on as if it had.
             //
-            // `clickMenuItem` taps with `?.click()`: if the menu never showed up, nothing happens and
-            // the test stays **on the board**. There the assertions fail for the wrong reason: a
-            // test looking for «2026» fails because the board row draws the date as «11/02», with
-            // no year, so the failure says «the due date is not visible» when the card never
-            // even opened.
+            // `clickMenuItem` taps with `?.click()`: if the menu never shows up, nothing happens and the test
+            // stays **on the board**, where the assertions fail for the wrong reason: the board row draws the
+            // date as «11/02», so a test looking for «2026» would say «the due date is not visible».
             if (device.wait(Until.hasObject(By.res("card_tab_details")), TIMEOUT)) {
                 waitFor(1000)
                 return
@@ -125,10 +120,8 @@ abstract class CardDetailE2EBase : BaseE2ETest() {
 
                 // If the card falls in the bottom strip, **scroll it up before tapping**.
                 //
-                // Since the action bar floats, the list passes UNDER it: a card there still exists
-                // in the tree and its bounds are correct, but the tap goes to the bar, which is on
-                // top. It happened with «Active With Due» on a phone: the ⋮ was at y=2213 and the
-                // tap opened the FAB's «Add List» dialog.
+                // The action bar floats and the list passes UNDER it: a card there exists in the tree and its
+                // bounds are correct, but the tap goes to the bar, which is on top.
                 if (cardTitle.visibleBounds.centerY() > device.displayHeight * 0.78) {
                     device.swipe(
                         device.displayWidth / 3, device.displayHeight * 70 / 100,
@@ -157,19 +150,18 @@ abstract class CardDetailE2EBase : BaseE2ETest() {
     /**
      * Searches inside a **column** of the board, scrolling down by hand.
      *
-     * It does not use `findScrolling`: that one goes through `By.scrollable(true)`, which returns
-     * the FIRST scrollable container, and on the board that is the **horizontal carousel** of
-     * columns. Asking it for `Direction.DOWN` moves nothing, so a newly created card (which is
-     * born at the end of the column) never showed up no matter how many times it was retried.
+     * It does not use `findScrolling`: that one goes through `By.scrollable(true)`, which returns the FIRST
+     * scrollable container, and on the board that is the **horizontal carousel** of columns. Asking it for
+     * `Direction.DOWN` moves nothing, so a newly created card (which is born at the end of the column) would
+     * never show up.
      */
     protected fun findInColumn(
         selector: androidx.test.uiautomator.BySelector,
         maxScrolls: Int = 8,
     ): androidx.test.uiautomator.UiObject2? {
         device.findObject(selector)?.let { return it }
-        // First scroll all the way UP and then sweep down. Just scrolling down only finds what is
-        // below: if the column was left scrolled by a previous test, a card at the top
-        // («Active Assigned») never showed up.
+        // First scroll all the way UP and then sweep down. Just scrolling down only finds what is below: if a
+        // previous test left the column scrolled, a card at the top would never show up.
         repeat(maxScrolls) {
             device.swipe(
                 device.displayWidth / 3, device.displayHeight * 40 / 100,
@@ -206,10 +198,8 @@ abstract class CardDetailE2EBase : BaseE2ETest() {
     // ==================== INSIDE THE DETAIL ====================
 
     /**
-     * Selects a tab **by its `testTag`**, not by the `contentDescription`.
-     *
-     * The tag (`card_tab_files`) does not change when the label the user sees changes, which is
-     * what broke these tests last time.
+     * Selects a tab **by its `testTag`**, not by the `contentDescription`: the tag (`card_tab_files`) does not
+     * change when the label the user sees changes.
      */
     protected fun selectTab(tabName: String) {
         val tag = "card_tab_${tabName.lowercase()}"
@@ -240,14 +230,13 @@ abstract class CardDetailE2EBase : BaseE2ETest() {
     /**
      * Waits up to [timeoutMs] for an exact text to show up on screen.
      *
-     * A deadline is needed, not a fixed `sleep`, for writes **without a network**: the repository
-     * tries the PUT first and only writes locally when the call gives up, so the new value takes
-     * about six seconds to show up on screen (measured: 6.03 s).
+     * A deadline is needed, not a fixed `sleep`, for writes **without a network**: the repository tries the PUT
+     * first and only writes locally when the call gives up, so the new value takes about six seconds to show up
+     * on screen.
      *
-     * It deliberately looks WITHOUT scrolling: an earlier version scrolled down on every round and
-     * within twenty seconds reached the end of the description, leaving the very row it was
-     * waiting for off screen. [findTextWithScroll] exists for that; this one is for a value that
-     * changes where it is.
+     * It deliberately looks WITHOUT scrolling: scrolling down on every round would leave the very row it is
+     * waiting for off screen. [findTextWithScroll] exists for that; this one is for a value that changes where
+     * it is.
      */
     protected fun waitForText(text: String, timeoutMs: Long = 20_000): Boolean {
         val deadline = System.currentTimeMillis() + timeoutMs
@@ -260,11 +249,10 @@ abstract class CardDetailE2EBase : BaseE2ETest() {
     }
 
     /**
-     * Is this `testTag` visible, scrolling up first in case the tab was left scrolled?
+     * Is this `testTag` visible, scrolling up first in case the tab is scrolled?
      *
-     * Each tab keeps its own scroll, so when going back to *Details* from another tab the page may
-     * still be where it was left and the attributes panel stay above, off screen. Searching
-     * without moving gave a failure saying «it is not there» when it was simply not in view.
+     * Each tab keeps its own scroll, so when going back to *Details* from another tab the page may still be
+     * where the test left it, with the attributes panel above, off screen.
      */
     protected fun findResScrollingUp(tag: String, maxScrolls: Int = 3): Boolean {
         if (device.findObject(By.res(tag)) != null) return true

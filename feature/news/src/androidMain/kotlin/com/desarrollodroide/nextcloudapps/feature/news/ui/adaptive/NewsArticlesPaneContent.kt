@@ -124,9 +124,8 @@ fun NewsArticlesPaneContent(
     val previousFeed = if (currentFeedIndex > 0) sortedFeeds[currentFeedIndex - 1] else null
     val nextFeed = if (currentFeedIndex in 0 until sortedFeeds.lastIndex) sortedFeeds[currentFeedIndex + 1] else null
 
-    // Apply local in-memory filter when viewing a specific feed/folder
-    // With no feed or folder, what arrives is ALREADY filtered by the ViewModel, including the
-    // re-adding of just-read items; filtering again here dropped them.
+    // Apply the local filter when viewing a feed or a folder. Otherwise what arrives is ALREADY filtered by the
+    // ViewModel, which keeps the just-read articles, and filtering again here would drop them.
     val displayedItems = remember(items, activeFilter, hasFeedOrFolder) {
         if (!hasFeedOrFolder) {
             items
@@ -199,11 +198,10 @@ fun NewsArticlesPaneContent(
                         }
                     },
                     actions = {
-                        // The sync button is also here, as on iOS (`NewsArticlesView`): inside a feed is where
-                        // things get marked as read, and it felt odd to have nowhere to push them.
+                        // Inside a feed is where things get marked as read, so the sync button is here too, as on iOS.
                         //
-                        // The condition includes `|| isSyncing` on purpose, as on iOS: without it the button
-                        // disappears halfway through the animation as soon as the counter drops to 0.
+                        // `|| isSyncing`: otherwise it would disappear halfway through the
+                        // animation when the counter drops to 0.
                         if (pendingSyncCount > 0 || isSyncing) {
                             SyncIconButton(
                                 isSyncing = isSyncing,
@@ -272,13 +270,9 @@ fun NewsArticlesPaneContent(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.Center
                 ) {
-                        // M3 Expressive HorizontalFloatingToolbar with three
-                        // mutually-exclusive ToggleButtons (filters) followed
-                        // by two IconButton actions. The trick to fit them all:
-                        // only the SELECTED filter shows its label, the others
-                        // are icon-only. Pattern lifted from the CaffeineHealth
-                        // sample — `AnimatedVisibility(visible = selected)`
-                        // expands horizontally for the active label.
+                        // Three mutually-exclusive ToggleButtons (filters) followed by two IconButton actions. To fit
+                        // them all, only the SELECTED filter shows its label, which `AnimatedVisibility` expands
+                        // horizontally, as in the CaffeineHealth app.
                         HorizontalFloatingToolbar(expanded = true) {
                             data class FilterEntry(
                                 val filter: NewsFilter,
@@ -409,11 +403,8 @@ fun NewsArticlesPaneContent(
                     isLoading = isLoading,
                     isRefreshing = isRefreshing,
                     settings = settings,
-                    // Without this the list filtered by the term but **did not know there was one**, so a feed
-                    // with 34 articles and a search with no results showed «No articles yet», as if it were
-                    // empty. The right state («No results for "x"») was already written in `NewsListContent`;
-                    // it only lacked the data. On a phone it is worse: the search box lives in the neighbouring
-                    // pane, so from here the term is not even visible to clear it.
+                    // So that a search with no matches says «No results for "x"» and not «No articles yet». On a phone
+                    // the search box is in the other pane, so the term is not visible from here.
                     searchQuery = searchQuery,
                     onItemClick = onItemClick,
                     onToggleItemRead = onToggleItemRead,

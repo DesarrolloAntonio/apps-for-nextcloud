@@ -123,8 +123,8 @@ interface BookmarksRepository {
     ): Result<String>
 
     /**
-     * The root-folder hash saved after the last successful FULL sync (Option A change-detection),
-     * or null if none. Persisted per account so the baseline survives ViewModel recreation.
+     * The root-folder hash saved after the last successful FULL sync (change detection), or null if none.
+     * Persisted per account so the baseline survives ViewModel recreation.
      */
     suspend fun getPersistedRootHash(account: NextcloudAccount): String?
 
@@ -201,9 +201,9 @@ interface BookmarksRepository {
     /**
      * Only the **ids** of the folders shared with me.
      *
-     * [getSharedWithMeFolders] also fetches the detail of each one, and that is N requests in series
-     * (about 1.4 s each on the emulator). To decide permissions the detail is not needed: the id is
-     * enough to ask for its sharing. See `BookmarksViewModel.loadSharedFolderPermissions`.
+     * [getSharedWithMeFolders] also fetches the detail of each one, which is one more request per folder. To
+     * decide permissions the detail is not needed: the id is enough to ask for its sharing. See
+     * `BookmarksViewModel.loadSharedFolderPermissions`.
      */
     suspend fun getSharedWithMeFolderIds(account: NextcloudAccount): Result<List<Int>>
 

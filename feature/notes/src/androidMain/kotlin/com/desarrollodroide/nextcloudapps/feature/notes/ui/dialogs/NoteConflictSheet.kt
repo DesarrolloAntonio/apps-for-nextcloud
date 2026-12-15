@@ -1,5 +1,6 @@
 package com.desarrollodroide.nextcloudapps.feature.notes.ui.dialogs
 
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -46,17 +47,14 @@ import com.desarrollodroide.nextcloudapps.model.notes.NoteConflictResolution
 /**
  * Resolution tray for deferred 412s (offline-first).
  *
- * It is the **only screen in the app that can destroy the user's text**: two of the three options
- * write to the server. That is why it:
+ * It is the **only screen in the app that can destroy the user's text**: two of the three options throw a version
+ * away. That is why it:
  *
- * - **Shows both versions.** It used to show only the note title, so you chose blind
- *   which one to keep.
- * - **Scrolls** (`LazyColumn`). It was a bare `Column` inside the `ModalBottomSheet`: with three
- *   or four conflicts the last rows ended up off screen, with no way to reach them.
- * - **Says it is working.** Resolving is a 20-30 s network call;
- *   you pressed "Keep server" and the sheet stayed identical, so you pressed again. iOS already did this.
- * - **Wraps the buttons** (`FlowRow`). At 411 dp the three in a row do not fit and "Keep both"
- *   split into two lines inside its own pill.
+ * - **Shows both versions**, so that nobody has to choose blind.
+ * - **Scrolls** (`LazyColumn`): with three or four conflicts the last rows do not fit on the screen.
+ * - **Says it is working.** Resolving is a network call that can take many seconds, and without a sign of it the
+ *   button gets pressed again.
+ * - **Wraps the buttons** (`FlowRow`): on a phone the three do not fit in a row.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -66,10 +64,8 @@ fun NoteConflictSheet(
     /**
      * Which note is being resolved, according to the ViewModel.
      *
-     * The sheet used to hold it: it was set on tap and it was assumed that "when it finishes, that note
-     * leaves `conflicts`". That only happens **if it goes well**. If the resolution fails (a note you
-     * do not have permission to write, for example) the row stays in the list and "Resolving…"
-     * kept spinning forever.
+     * The sheet cannot know it: if the resolution fails (a note you do not have permission to write, for example),
+     * the row stays in `conflicts` and "Resolving…" would keep spinning forever.
      */
     resolvingId: Int? = null,
     /** Why the last attempt failed. It goes inside the sheet: the snackbar sits below it. */
@@ -77,6 +73,8 @@ fun NoteConflictSheet(
     onDismiss: () -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    // The error is of the last one that was tried, not of all.
+    var triedId by rememberSaveable { mutableStateOf<Int?>(null) }
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
         LazyColumn(
@@ -104,8 +102,11 @@ fun NoteConflictSheet(
                 ConflictRow(
                     conflict = conflict,
                     isResolving = resolvingId == conflict.id,
-                    error = resolveError.takeIf { resolvingId == null },
-                    onResolve = { resolution -> onResolve(conflict.id, resolution) }
+                    error = resolveError.takeIf { resolvingId == null && triedId == conflict.id },
+                    onResolve = { resolution ->
+                        triedId = conflict.id
+                        onResolve(conflict.id, resolution)
+                    }
                 )
                 HorizontalDivider(modifier = Modifier.padding(vertical = 16.dp))
             }
@@ -137,7 +138,7 @@ private fun ConflictRow(
     Spacer(Modifier.height(12.dp))
 
     if (isResolving) {
-        // Without this the sheet did not change when tapped and it looked like the button did not work.
+        // Without this the sheet does not change when tapped, and it looks like the button does not work.
         Row(verticalAlignment = Alignment.CenterVertically) {
             CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
             Spacer(Modifier.width(8.dp))
@@ -165,10 +166,9 @@ private fun ConflictRow(
             }
             Spacer(Modifier.height(12.dp))
         }
-        // "Keep mine" and "Keep server" **throw a version away for good** and used to do it on the
-        // first tap, deciding on a four-line preview. Now they ask for confirmation
-        // in the row itself (a dialog on top of the sheet covers exactly what has to be read) and say
-        // what is lost. "Keep both", which destroys nothing, stays at one tap.
+        // "Keep mine" and "Keep server" **throw a version away for good**, so they ask for confirmation and say what
+        // is lost. In the row itself: a dialog on top of the sheet would cover exactly what has to be read. "Keep
+        // both", which destroys nothing, stays at one tap.
         var pendingConfirmation by remember { mutableStateOf<NoteConflictResolution?>(null) }
         when (val pendingResolution = pendingConfirmation) {
             null -> FlowRow(

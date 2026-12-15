@@ -14,8 +14,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Row
 import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.*
-import androidx.compose.material.icons.automirrored.filled.DriveFileMove
-import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -46,14 +44,11 @@ fun BookmarkCard(
      *  Restore / Delete permanently. */
     inTrash: Boolean = false,
     /**
-     * Tapping a tag on the card opens that tag, like on the web.
-     *
-     * They used to be drawn as `AssistChip` with `onClick = { }`: with their ripple and all, inviting
-     * a tap that did nothing. Without a callback they are drawn as plain text, no ripple, so they
-     * promise nothing.
+     * Tapping a tag on the card opens that tag, like on the web. Without a callback the tags are plain text, with no
+     * ripple that promises an action.
      */
     onTagClick: ((String) -> Unit)? = null,
-    /** Not uploaded to the server yet. Notes already showed this; Bookmarks did not. */
+    /** Not uploaded to the server yet. */
     isPending: Boolean = false
 ) {
     var showMenu by remember { mutableStateOf(false) }
@@ -61,20 +56,16 @@ fun BookmarkCard(
     Card(
         modifier = modifier
             .fillMaxWidth()
-            // `bm_row_{id}` — the id, not the title: the title is typed by the user and can repeat
-            // y cambia al editarlo.
+            // The id and not the title, which is typed by the user: it can repeat, and it changes when edited.
             .testTag("bm_row_${bookmark.id}")
             .combinedClickable(
                 onClick = onClick,
                 onLongClick = onLongClick
             ),
-        // 28dp, like the note and Deck cards. `shapes.medium` is 12 and left the bookmark with a
-        // corner from another era compared to the rest of the app.
+        // 28dp, like the note and Deck cards.
         shape = RoundedCornerShape(28.dp),
         colors = CardDefaults.cardColors(
-            // surfaceContainer (one tint step above surface) so the card reads
-            // as a distinct block against the gradient background. Was surface,
-            // which blended in.
+            // surfaceContainer (one tint step above surface) so that the card stands out from the background.
             containerColor = when {
                 isSelected -> MaterialTheme.colorScheme.primaryContainer
                 bookmark.archivedFile != null ->
@@ -109,8 +100,7 @@ fun BookmarkCard(
                             .testTag("bm_row_checkbox_${bookmark.id}")
                     )
                 } else {
-                    // A theme surface instead of primary at 10%: on `surfaceContainer` that wash of
-                    // primary was barely distinguishable from the card background.
+                    // A theme surface and not a wash of primary, which is barely distinguishable on `surfaceContainer`.
                     Box(
                         modifier = Modifier
                             .size(44.dp)
@@ -273,10 +263,8 @@ fun BookmarkCard(
 
             // Tags
             if (bookmark.tags.isNotEmpty()) {
-                // In selection mode the WHOLE card is a selection target: a tag that took the tap
-                // would change the filter with bookmarks already selected and leave the selection
-                // out of sync. Without a callback the chip is text and the tap falls on the card,
-                // which is what the user wants there.
+                // In selection mode the WHOLE card is a selection target: a tag that took the tap would change the
+                // filter with bookmarks already selected.
                 val effectiveOnTagClick = if (isBulkMode) null else onTagClick
                 Spacer(modifier = Modifier.height(12.dp))
                 Row(

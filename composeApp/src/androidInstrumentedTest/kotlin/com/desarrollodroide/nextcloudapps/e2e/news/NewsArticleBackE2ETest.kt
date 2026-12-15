@@ -16,12 +16,12 @@ import org.junit.runner.RunWith
 /**
  * System Back from an article returns to the list, like the on-screen arrow.
  *
- * It used to go to the feeds sidebar on a phone (skipping the list, which had to be reopened) and to
- * leave News on a landscape tablet. The arrow uses `PopLatest`; system Back fell into the scaffold's
- * `PopUntilScaffoldValueChange`, and the list and the article are both "detail", so it took both away.
+ * Both have to use `PopLatest`: the list and the article are both "detail", so the scaffold's default for
+ * system Back (`PopUntilScaffoldValueChange`) takes both away. On a phone it would go to the feeds sidebar and
+ * on a landscape tablet it would leave News.
  *
- * It uses "Starred": in the test account all starred items are read, so opening one writes nothing
- * to the server. News has no `testTag`: elements are selected by text and description.
+ * It uses "Starred": in the test account all starred items are read, so opening one writes nothing to the
+ * server. News has no `testTag`: elements are selected by text and description.
  */
 @RunWith(AndroidJUnit4::class)
 @LargeTest
@@ -60,9 +60,9 @@ class NewsArticleBackE2ETest : BaseE2ETest() {
         assertNotNull("The News tile is not visible", device.wait(Until.findObject(By.text("News")), TIMEOUT))
         device.findObject(By.text("News"))?.click()
 
-        // The first sync of a fresh install recomposes the sidebar while it arrives, and a tap on
-        // "Starred" can land on another row (it opened a real feed and an unread article, which would
-        // have been marked read). Wait for it to finish and check where we are before opening anything.
+        // The first sync of a fresh install recomposes the sidebar while it arrives, and a tap on "Starred" can
+        // land on another row: opening an unread article of a real feed would mark it read. Wait for it to
+        // finish and check where we are before opening anything.
         assertNotNull("\"Starred\" is not visible", device.wait(Until.findObject(By.text("Starred")), SYNC_TIMEOUT))
         device.wait(Until.gone(By.textStartsWith("Syncing feeds")), SYNC_TIMEOUT)
         tap(By.text("Starred"))
@@ -85,10 +85,9 @@ class NewsArticleBackE2ETest : BaseE2ETest() {
         openStarredArticle()
 
         device.pressBack()
-        // The list alone is not enough: the pane that leaves stays in the tree while the animation
-        // lasts. On a phone, being back on the list means seeing it WITHOUT the sidebar. And it has
-        // to be polled: with a fixed 1.5 s wait the check fell inside the transition and said no,
-        // while the screenshot on the next line already showed the list.
+        // The list alone is not enough: the pane that leaves stays in the tree while the animation lasts. On a
+        // phone, being back on the list means seeing it WITHOUT the sidebar. And it has to be polled: a fixed
+        // wait can fall inside the transition.
         var returned = false
         val limit = System.currentTimeMillis() + 5_000
         while (System.currentTimeMillis() < limit && !returned) {
@@ -108,9 +107,9 @@ class NewsArticleBackE2ETest : BaseE2ETest() {
     /**
      * Rotating with an article open does not replace it.
      *
-     * In portrait the phone has one pane and in landscape two (914 dp), so rotating crosses into
-     * expanded mode and used to trigger the auto-selection of the first unread feed: it took away the
-     * open article and the "Starred" filter (on tablet and on phone).
+     * In portrait the phone has one pane and in landscape two (914 dp), so rotating crosses into expanded mode.
+     * The auto-selection of the first unread feed must not run then: it would take away the open article and
+     * the "Starred" filter.
      */
     @Test
     fun rotatingWithAnArticleOpen_isNotReplacedByAutoSelection() {
@@ -132,8 +131,8 @@ class NewsArticleBackE2ETest : BaseE2ETest() {
      */
     @Test
     fun inLandscape_enteringWithNothingChosen_autoSelectsAFeed() {
-        // Rotate with the app in front: with the launcher in the foreground this emulator reverts the
-        // rotation (the test stayed in portrait and proved nothing).
+        // Rotate with the app in front: with the launcher in the foreground the emulator can revert the
+        // rotation.
         launchAppAuthenticated()
         assertNotNull("The News tile is not visible", device.wait(Until.findObject(By.text("News")), TIMEOUT))
         device.setOrientationLeft()

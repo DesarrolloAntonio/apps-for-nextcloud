@@ -24,13 +24,9 @@ import com.mikepenz.markdown.m3.Markdown
 /**
  * Reading Markdown with REAL task checkboxes.
  *
- * mikepenz's `Markdown` draws `- [ ]` as a checkbox and that is where it ends: it is decorative
- * and does not respond to taps. On the Deck web they are ticked with a click, so the app looked
- * broken. Here only the task lines are intercepted and drawn with a real [Checkbox]; the rest goes
- * to the usual renderer, in contiguous blocks, so tables and code are not broken.
- *
- * It lives in `feature/ui` because both Deck and Notes need it: on the web the checkboxes of a
- * note are ticked with a tap.
+ * mikepenz's `Markdown` draws `- [ ]` as a checkbox that does not respond to taps, while on the web, both in Deck and
+ * in Notes, they are ticked with a click. Here only the task lines are intercepted and drawn with a real [Checkbox];
+ * the rest goes to the usual renderer, in contiguous blocks, so tables and code are not broken.
  *
  * @param onToggleTask null = read-only (archived card, read-only note).
  * @param renderMarkdown how non-task Markdown is drawn (Notes brings its own typography).

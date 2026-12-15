@@ -159,8 +159,8 @@ interface NewsItemDao {
     // === Reconciliation ===
 
     /**
-     * Get the count of locally unread items per feed (excluding items with pending sync).
-     * Used to reconcile local counts with server-reported unreadCount.
+     * Count of locally unread items per feed (excluding items with pending sync), to reconcile them with the
+     * `unreadCount` of the server.
      */
     @Query("""
         SELECT feedId, COUNT(*) AS cnt

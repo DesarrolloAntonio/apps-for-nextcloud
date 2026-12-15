@@ -170,7 +170,7 @@ fun ArticleDetailPane(
             },
             bottomBar = {
                 BackdropBlurBottomBar(state = backdropBlur) {
-                // Bottom toolbar like the reference app
+                // Bottom toolbar
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
                     color = if (backdropBlur.isSupported) {

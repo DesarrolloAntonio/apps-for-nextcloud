@@ -19,7 +19,7 @@ import dev.chrisbanes.haze.materials.HazeMaterials
 
 // Backdrop blur ("Liquid Glass"-style) for top/bottom bars, powered by Haze.
 //
-// Public API kept stable so call sites don't change:
+// Public API:
 //   - rememberBackdropBlurState()
 //   - Modifier.backdropBlurSource(state)
 //   - BackdropBlurTopBar(state) { ... }
@@ -31,21 +31,16 @@ import dev.chrisbanes.haze.materials.HazeMaterials
 // across the fade region — eliminating the "blur edge" line that bare alpha
 // masking can leave behind.
 //
-// The underlying RenderEffect blur needs Android 12+ (API 31), which is the app's minSdk — so the
-// only thing that turns it off now is the user's own setting. When
-// [BackdropBlurState.isSupported] is false the helpers degrade to no-ops and callers get a plain
-// opaque bar.
+// The underlying RenderEffect blur needs Android 12+ (API 31), which is the app's minSdk, so the only thing that turns
+// it off is the user's own setting. When [BackdropBlurState.isSupported] is false the helpers degrade to no-ops and
+// callers get a plain opaque bar.
 
 @Stable
 class BackdropBlurState internal constructor(
     internal val hazeState: HazeState,
     /**
-     * The blur is active.
-     *
-     * Since `minSdk` is 31 this only depends on the user: the platform can always do it. There is
-     * no fallback fade for devices that cannot blur, since with Android 12 guaranteed that case
-     * does not exist (and a fade would show up as "a shadow under the top bar" when the user turns
-     * the blur off on purpose).
+     * The blur is active. With minSdk 31 the platform can always do it, so this only depends on the user's setting and
+     * on the screen. When it is off the bars are opaque, with no fade: it would look like a shadow under the top bar.
      */
     val isSupported: Boolean
 )
@@ -55,9 +50,8 @@ fun rememberBackdropBlurState(
     /**
      * Turns the blur off on this screen even if the user has it enabled.
      *
-     * Used by the Notes sidebar on tablets: the two panes are side by side, each one blurs its own
-     * content and the two headers came out in different tones with a straight vertical cut in the
-     * middle of the screen.
+     * Used by the Notes sidebar on tablets: the two panes are side by side and each one blurs its own content, so the
+     * two headers would have different tones, with a straight vertical cut in the middle of the screen.
      */
     enabled: Boolean = true
 ): BackdropBlurState {
@@ -71,11 +65,10 @@ fun rememberBackdropBlurState(
 }
 
 /**
- * Apply to the scrolling content container so Haze can capture its drawing
- * and re-use it as the source for the blur in any [BackdropBlurTopBar] /
- * [BackdropBlurBottomBar] sharing the same [state].
+ * Apply to the scrolling content container so Haze can capture its drawing and re-use it as the source for the blur in
+ * any [BackdropBlurTopBar] / [BackdropBlurBottomBar] sharing the same [state].
  *
- * On unsupported platforms returns the receiver unchanged.
+ * With the blur off it returns the receiver unchanged.
  */
 fun Modifier.backdropBlurSource(state: BackdropBlurState): Modifier =
     if (!state.isSupported) this else this.hazeSource(state.hazeState)

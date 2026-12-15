@@ -60,8 +60,8 @@ class CardReferenceTest {
 
     @Test
     fun `a card that links to another Deck card shows its title and not the URL`() {
-        // On Nextcloud 35, for `deck-card` the server does NOT fill `openGraphObject.name` with the
-        // title: it puts the URL itself. The title is in `richObject.card.title`. The bare URL was shown.
+        // On Nextcloud 35, for `deck-card` the server does NOT fill `openGraphObject.name` with the title: it
+        // puts the URL itself. The title is in `richObject.card.title`.
         val ref = cardReferenceOf(
             """
             {"richObjectType":"deck-card",

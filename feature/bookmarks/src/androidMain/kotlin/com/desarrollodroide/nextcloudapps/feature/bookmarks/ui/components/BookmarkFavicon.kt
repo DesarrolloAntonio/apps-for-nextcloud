@@ -18,16 +18,14 @@ import org.koin.compose.koinInject
 
 /**
  * A bookmark's favicon, the one Nextcloud Bookmarks itself stores
- * (`GET …/bookmark/{id}/favicon`, the same one the web draws). Cards used to only draw the
- * domain's initial: the API and the repository already supported it, but nobody used it.
+ * (`GET …/bookmark/{id}/favicon`, the same one the web draws).
  *
- * While loading, if the server has no favicon, or offline with no cache, [fallback] stays (the
- * usual initial). It is only removed once the image has arrived, so a transparent favicon never
- * shows on top of the letter.
+ * [fallback] (the domain's initial) stays until the image has arrived, so it is also what is seen if the server has no
+ * favicon or there is no network.
  *
- * Bookmarks created offline carry a negative id until they are uploaded: the server does not know
- * them yet, so nothing is requested. No early `return`: the same tree for every case, also when a
- * bookmark goes from a negative id to a real one on sync.
+ * Bookmarks created offline carry a negative id until they are uploaded: the server does not know them
+ * yet, so nothing is requested. There is no early `return` for them, so that the tree is the same when the
+ * id becomes a real one on sync.
  */
 @Composable
 internal fun BookmarkFavicon(

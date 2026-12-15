@@ -26,8 +26,6 @@ class SyncPendingOperationsUseCaseTest {
         syncManager = FakeSyncManager()
         stackRepository = FakeStackRepository()
         cardRepository = FakeCardRepository()
-        // Discarding boards, labels and comments no longer falls into an empty `else`, so
-        // the use case needs those two repositories.
         boardRepository = FakeBoardRepository()
         useCase = SyncPendingOperationsUseCase(
             syncManager, stackRepository, cardRepository,
@@ -132,9 +130,8 @@ class SyncPendingOperationsUseCaseTest {
 
     @Test
     fun `discarding a list delete BRINGS BACK the list`() = runTest {
-        // Same shape as for boards. With a plain "synced" the list stayed hidden
-        // (the queries filter `deletedAt = 0`) until the next board sync brought it
-        // back from the server.
+        // With a plain "synced" the list would stay hidden (the queries filter `deletedAt = 0`) until the next
+        // board sync brings it back from the server.
         val operation = PendingSyncOperation(
             id = "op-stack-del",
             type = PendingSyncOperationType.STACK_DELETE,
@@ -168,13 +165,13 @@ class SyncPendingOperationsUseCaseTest {
         assertTrue(result.isSuccess)
         assertEquals(listOf(7), boardRepository.markedSynced)
         assertTrue(boardRepository.undoneBoardDeletes.isEmpty())
-        // Without invalidating the ETag, the next refresh gave 304 and the discarded title stayed on
-        // the phone forever (and traveled in the next PUT of the board).
+        // Without invalidating the ETag, the next refresh gives 304 and the discarded title stays on the phone
+        // (and travels in the next PUT of the board).
         assertTrue(boardRepository.clearBoardsCacheCalled, "the board has to be read again from the server")
     }
 
     @Test
-    fun `discardPendingOperation CARD_DELETE deletes pending card`() = runTest {
+    fun `discarding the delete of a card brings it back`() = runTest {
         val operation = PendingSyncOperation(
             id = "op3",
             type = PendingSyncOperationType.CARD_DELETE,
@@ -187,7 +184,8 @@ class SyncPendingOperationsUseCaseTest {
         val result = useCase.discardPendingOperation(operation)
 
         assertTrue(result.isSuccess)
-        assertEquals(listOf(42), cardRepository.deletedPendingCardIds)
+        assertTrue(cardRepository.deletedPendingCardIds.isEmpty(), "it would be lost here until the next full refresh")
+        assertEquals(listOf(42), cardRepository.syncedCardIds)
     }
 
     @Test
@@ -302,8 +300,8 @@ class SyncPendingOperationsUseCaseTest {
 
     @Test
     fun `the board counter counts an assignment and a label made offline`() = runTest {
-        // After "Assign to me" offline the board list said 1 and the board 0: it only counted
-        // lists and cards, not assignments, labels or comments.
+        // The count of a board also takes in assignments, labels and comments, not only its lists and cards:
+        // otherwise it would not match the one of the board list.
         cardRepository.allCards = listOf(testCard(id = 7, stackId = 10), testCard(id = 8, stackId = 99))
         cardRepository.pendingAssignUsers = listOf(
             com.desarrollodroide.nextcloudapps.model.deck.AssignedUser(

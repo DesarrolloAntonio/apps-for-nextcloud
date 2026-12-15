@@ -5,14 +5,12 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
- * On iOS the keychain **survives deleting the app**: the data container goes —Room databases
- * included— but the credentials do not, so the reinstalled app started on "Welcome back!" with
- * the 4 databases empty, and with the session of whoever had it before. On Android this does not
- * happen, because `EncryptedSharedPreferences` lives inside the app data.
+ * On iOS the keychain **survives deleting the app**: the data container goes —Room databases included— but the
+ * credentials do not, so a reinstalled app would start already logged in, with empty databases. On Android this
+ * does not happen, because `EncryptedSharedPreferences` lives inside the app data.
  *
- * The fix relies on **two** signals. These four tests are the four combinations: the first is the
- * failure being fixed, and the second is the one that stops the fix from overshooting and logging
- * out someone who was only updating.
+ * The policy relies on **two** signals and these four tests are the four combinations: the first is the
+ * reinstall, and the second is the one that keeps an update from logging the user out.
  */
 class KeychainResetPolicyTest {
 

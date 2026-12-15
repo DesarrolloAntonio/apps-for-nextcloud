@@ -15,10 +15,9 @@ import kotlin.test.assertTrue
 /**
  * The Deck attachments endpoint returns **deleted ones too**, with `deletedAt` set.
  *
- * Nobody filtered them: the card kept showing the file with its size and its delete button, but
- * on the server it was gone and opening it gave a 404. It shows most when uploading again a file
- * with the same name as one already deleted — Deck does not restore it, and the ghost row made it
- * look as if it did.
+ * Without filtering them, the card would show files that are gone from the server and give a 404 when opened.
+ * It shows most when uploading again a file with the same name as a deleted one: Deck does not restore it, so
+ * both rows arrive.
  */
 class AttachmentRepositoryImplTest {
 

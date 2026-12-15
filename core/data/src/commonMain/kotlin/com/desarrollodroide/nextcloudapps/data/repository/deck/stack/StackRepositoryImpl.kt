@@ -81,9 +81,9 @@ class StackRepositoryImpl(
 
             try {
                 val cachedStacks = stackDao.getStacksByBoardId(boardId).map { it.toDomain() }
-                // The LISTS arrive with the board list (`details=true`), without cards, so having lists in
-                // Room does not mean the board was downloaded. The cache is only valid if it was at some
-                // point, or if it already has cards; otherwise its lists would look empty.
+                // The LISTS arrive with the board list (`details=true`), without cards, so having lists in Room
+                // does not mean that the board has been downloaded. The cache is only valid if it has been, or
+                // if it already has cards; otherwise its lists would look empty.
                 val wasDownloaded = settings.hasKey(downloadedKey(boardId)) || hasLocalCards(boardId)
                 if (cachedStacks.isNotEmpty() && wasDownloaded) {
                     Result.success(cachedStacks)

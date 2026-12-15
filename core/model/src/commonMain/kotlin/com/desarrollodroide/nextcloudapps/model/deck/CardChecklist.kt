@@ -3,9 +3,9 @@ package com.desarrollodroide.nextcloudapps.model.deck
 /**
  * Progress of the task list inside a card's description.
  *
- * The Deck web UI shows "3/5" on the card when its description has markdown checkboxes, and the app
- * did not: you had to open the card to see how far along you were. This lives in `core/model`
- * because both platforms need it and it is the only module the iOS framework exports.
+ * Like the Deck web UI, which shows "3/5" on the card when its description has markdown checkboxes, so there is
+ * no need to open it to see how far along it is. It lives in `core/model` because both platforms need it and it
+ * is the only module the iOS framework exports.
  */
 data class ChecklistProgress(
     val done: Int,

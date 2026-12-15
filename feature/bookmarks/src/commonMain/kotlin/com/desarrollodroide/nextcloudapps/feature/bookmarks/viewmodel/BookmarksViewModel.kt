@@ -52,11 +52,8 @@ class BookmarksViewModel(
     private var observeFoldersJob: Job? = null
 
     /**
-     * Latest full snapshot of the VISIBLE bookmarks in Room (excludes offline-deleted rows).
-     * This is the single source of truth for the list on Room-SOT filters — the UI's
-     * [BookmarksUiState.bookmarks] is derived from it by [applyBookmarksFilter]. Not exposed in
-     * the UiState (that would change the shared data class shape and break Swift initializers);
-     * kept as internal VM plumbing, mirroring Notes' `allNotes` (which lives in its own UiState).
+     * The VISIBLE bookmarks in Room (excludes offline-deleted rows), from which [applyBookmarksFilter] derives the list
+     * in the views of [ROOM_SOT_FILTERS]. Not in the UiState because a new field there breaks the Swift initializers.
      */
     private var allBookmarks: List<Bookmark> = emptyList()
 
@@ -67,25 +64,15 @@ class BookmarksViewModel(
     private var writableRoots: Set<Int> = emptySet()
 
     /**
-     * Option A change-detection: the root folder hash (`/folder/-1/hash`) as of the last successful
-     * FULL-account sync. Every Room-SOT view (ALL / folder / ROOT / RECENT / FREQUENTLY_CLICKED)
-     * derives its list LOCALLY from the full Room set, so one full sync serves them all — and if the
-     * server's current root hash matches this, nothing changed anywhere, so the sync skips the entire
-     * `/bookmark` listing download (Room drives the UI). Only ever written after a full paged sync
-     * succeeds (never after a partial/failed fetch), so the gate can never mark Room "fully synced"
-     * when it isn't. Seeded from disk on account load (persisted per account via
-     * ManageFoldersUseCase.getPersistedRootHash) so the baseline survives ViewModel recreation — a
-     * reopen of an unchanged account skips the /bookmark download, not just an in-session refresh.
+     * The root folder hash (`/folder/-1/hash`) as of the last FULL-account sync. If the server's is the same, nothing
+     * has changed anywhere and the whole `/bookmark` download is skipped.
+     *
+     * Only written after a complete paged sync: after a partial one, it would mark Room as fully synced when it isn't.
+     * It is kept on disk per account, so that reopening an unchanged account skips the download too.
      */
     private var lastRootHash: String? = null
 
-    /**
-     * Debounces the post-trash refresh burst. Each trash action (restore,
-     * permanently-delete) used to fire 2–3 independent `loadX()` calls in a
-     * row; rapid-tapping Restore on several items turned into a network
-     * storm. Cancelling and rescheduling a single Job coalesces consecutive
-     * actions into one refresh ~[TRASH_REFRESH_DEBOUNCE_MS] after the last tap.
-     */
+    /** The pending refresh after a trash action, see [scheduleTrashRefresh]. */
     private var trashRefreshJob: Job? = null
 
     init {
@@ -102,25 +89,17 @@ class BookmarksViewModel(
                 // Which foreign folders I can actually edit. It goes here and not in `loadFolders` because
                 // it doesn't depend on the tree: only the shared root is stored and its children inherit.
                 loadSharedFolderPermissions()
-                // Seed the change-detection baseline from disk (persisted per account). This is what
-                // lets a reopen of an unchanged account skip the /bookmark download entirely — without
-                // it the in-memory hash would reset to null on every ViewModel recreation and the gate
-                // could never fire across entries.
+                // The hash of the last full sync. Without it, every reopen would download the whole account again.
                 lastRootHash = manageFoldersUseCase.getPersistedRootHash(account)
-                // 1. Observe Room (SOT) for the list — reactive; drives uiState.bookmarks via the
-                //    current view's filter (applyBookmarksFilter). Optimistic offline writes surface
-                //    here automatically, exactly like Notes/News.
+                // 1. Room is the source of the list, so what is changed offline shows up by itself.
                 observeBookmarksFromRoom(account)
-                // 1b. Room is also the permanent source of the folder TREE. It used to be seeded
-                //     once and frozen as soon as you navigated into a folder.
+                // 1b. And also of the folder TREE.
                 observeFoldersFromRoom(account)
                 // 2. Seed the tags from the cache immediately (they still load via network below).
                 loadCachedData(account)
                 // 3. Keep the offline-sync badge live (consistent with Notes/News).
                 observePendingSync(account)
                 // 4. Drain mutations queued while offline, then refresh from the network into Room.
-                //    loadBookmarks() runs the single hash-gated full-account sync (which also feeds
-                //    the sidebar counts via the Room observer); folders/tags hit their own endpoints.
                 syncPendingBookmarksUseCase.push(account)
                 surfacePushErrors()
                 loadBookmarks()
@@ -166,12 +145,8 @@ class BookmarksViewModel(
     }
 
     /**
-     * Observes Room (source of truth) and re-derives the visible list on every change.
-     * Mirrors NotesViewModel.observeNotesFromRoom: the collected snapshot is stored in
-     * [allBookmarks] and [applyBookmarksFilter] projects the CURRENT view's filter/folder/tags/
-     * search/sort onto it. Re-runs on every Room emission; the filter setters call
-     * [applyBookmarksFilter] directly so a filter/sort/search change re-derives without a network
-     * round-trip.
+     * Observes Room (source of truth) and re-derives the visible list on every change. The filter setters call
+     * [applyBookmarksFilter] directly, so changing the filter, the sort or the search needs no network.
      */
     private fun observeBookmarksFromRoom(account: NextcloudAccount) {
         observeBookmarksJob?.cancel()
@@ -180,8 +155,7 @@ class BookmarksViewModel(
                 logger.d { "Room emitted ${cached.size} bookmarks" }
                 allBookmarks = cached
                 applyBookmarksFilter()
-                // Sidebar counts are derived from the Room set (NOT a dedicated network paging), so
-                // they stay live on optimistic offline writes (create/delete surface here at once).
+                // The sidebar counts come from Room too, so they stay live with what is changed offline.
                 applyBookmarkCounts(cached)
             }
         }
@@ -238,13 +212,10 @@ class BookmarksViewModel(
     // region Bookmarks loading
 
     /**
-     * Triggers the appropriate list load for the active filter.
+     * Loads the list of the active filter.
      *
-     * Room-SOT filters ([ROOM_SOT_FILTERS]) → a BACKGROUND network refresh that writes into Room;
-     * the Room observer + [applyBookmarksFilter] drive `uiState.bookmarks` (the network result is
-     * NOT written into the UI state directly anymore). Direct-network filters (SHARED_WITH_YOU,
-     * DUPLICATED, BROKEN_LINKS, TRASH) are server-computed and not derivable from the local cache,
-     * so they still fetch straight into `uiState.bookmarks`.
+     * In the views of [ROOM_SOT_FILTERS] it is a background refresh that writes into Room, and the list follows from
+     * there. The others cannot be derived from the local cache, so what the server answers goes straight to the list.
      */
     fun loadBookmarks() {
         val account = currentAccount ?: return
@@ -256,23 +227,14 @@ class BookmarksViewModel(
     }
 
     /**
-     * The single, hash-gated FULL-account sync for every Room-SOT view (ALL / folder / ROOT /
-     * RECENT / FREQUENTLY_CLICKED). Each of those views derives its list LOCALLY from the full Room
-     * set ([applyBookmarksFilter]), so one full sync serves them all — there is no per-view subset
-     * fetch anymore, and this loop also replaces the old dedicated count-only paging.
+     * The FULL-account sync, one for all the views that come from Room. Each one derives its list LOCALLY from the
+     * whole set, so search, tags, folder and sort are NEVER sent to the server.
      *
-     * Flow:
-     *  1. Fingerprint the account with the root folder hash (`/folder/-1/hash`). If it matches the
-     *     last successful full sync AND we already have a populated cache → nothing changed anywhere
-     *     → skip the entire `/bookmark` download (Room drives the list, the observer keeps counts).
-     *  2. Otherwise page the WHOLE account (folder=-1 returns every bookmark; the repository upserts
-     *     each page into Room, so the Room observer surfaces the merged set and re-derives the list).
-     *  3. On success, recompute counts from the fetched set and remember the fingerprint. The hash is
-     *     saved ONLY here — after a complete paged sync — so it can never mark Room "fully synced"
-     *     off a partial/failed fetch.
-     *
-     * Search/tags/folder/sort are NEVER sent to the server; they are applied locally by
-     * [applyBookmarksFilter]. Never writes the fetched list into `uiState.bookmarks` directly.
+     * 1. If the root folder hash is the one of the last full sync and there is a cache, nothing has changed
+     *    and the download is skipped.
+     * 2. Otherwise the WHOLE account is paged (folder=-1 returns every bookmark). The repository stores each page in
+     *    Room, and the list follows from there.
+     * 3. Only after a COMPLETE paging are the bookmarks deleted on the server pruned and the hash saved.
      */
     private fun syncWholeAccount(account: NextcloudAccount) {
         val hadCache = allBookmarks.isNotEmpty()
@@ -298,9 +260,7 @@ class BookmarksViewModel(
 
     private suspend fun runFullSync(account: NextcloudAccount, hadCache: Boolean) {
         val idsBefore = allBookmarks.map { it.id }.toSet()
-        // Change-detection gate (applies to ALL Room-SOT views now that they all derive from the
-        // full Room set). If the fingerprint is unchanged and we have a populated cache, skip the
-        // network entirely — the sidebar counts already reflect Room via the observer.
+        // Nothing has changed since the last full sync, so there is nothing to download.
         val rootHash = manageFoldersUseCase.getFolderHash(account, folderId = -1).getOrNull()
         if (hadCache && rootHash != null && rootHash == lastRootHash) {
             logger.d { "Root hash unchanged ($rootHash) — skipping bookmark download" }
@@ -345,13 +305,9 @@ class BookmarksViewModel(
             return
         }
 
-        // If the loop ended because of the page cap and not because of a short page, the walk
-        // is INCOMPLETE. Pruning with that list would delete from Room everything beyond the
-        // cap (>10k bookmarks), and sealing the hash would make the next start skip the
-        // download because "nothing changed": the loss would be frozen in place.
-        //
-        // `pruneBookmarksNotIn` already documents this precondition ("callers MUST pass the id
-        // set from a full, successful paged fetch"); it just wasn't being checked.
+        // The page cap was reached, so the walk is INCOMPLETE. Pruning with that list would delete from
+        // Room everything beyond the cap, and sealing the hash would make the next start skip the
+        // download: the loss would be permanent.
         if (!reachedEnd) {
             logger.w {
                 "Incomplete pagination: the page cap of $maxPages pages was reached. " +
@@ -361,18 +317,17 @@ class BookmarksViewModel(
             return
         }
 
-        // Successful FULL sync: a SYNCED row that is not in it was removed on the server and must be dropped here, or it
-        // would linger as a "ghost". Rows pending to be uploaded are never pruned, and the ones created while the pages
-        // were downloading are not in them.
+        // Successful FULL sync: a SYNCED row that is not in it has been removed on the server and must be dropped here,
+        // or it would linger as a "ghost". Rows pending to be uploaded are never pruned, and neither are the ones
+        // created while the pages were downloading.
         val createdMeanwhile = allBookmarks.map { it.id } - idsBefore
         getBookmarksUseCase.pruneBookmarksNotIn(account, pagedBookmarks.map { it.id } + createdMeanwhile)
-        // Recompute counts from the fetched set (authoritative for accounts >100) and remember the
-        // fingerprint so unchanged re-syncs can skip the download.
+        // Recompute counts from the fetched set and remember the fingerprint so unchanged
+        // re-syncs can skip the download.
         applyBookmarkCounts(pagedBookmarks)
         lastRootHash = rootHash
-        // Persist the fingerprint so a later ViewModel (reopen) can skip the download when the
-        // account is unchanged. Only when the hash was actually fetched (null = hash call failed,
-        // sync still succeeded → keep whatever baseline was on disk).
+        // On disk, so that a later ViewModel (reopen) can skip the download too. Null = the hash request failed:
+        // the one that was on disk stays.
         rootHash?.let { manageFoldersUseCase.setPersistedRootHash(account, it) }
     }
 
@@ -432,10 +387,9 @@ class BookmarksViewModel(
                 loadTags()
                 // Keep the pull spinner up until the main list load actually finishes.
                 awaitList()
-                // If the user had queued changes and some are STILL pending after a manual drain,
-                // tell them — otherwise a failed push (e.g. a 429 rate-limit) looks like "nothing
-                // happened". push() logs per-item failures but returns the
-                // success count, so we read the residual count instead.
+                // If some changes are STILL pending after the push, say so: otherwise a failed one (e.g. a
+                // 429 rate-limit) looks like "nothing happened". push() only returns how many went up, so
+                // the rest is read from the queue.
                 if (pendingBefore > 0) {
                     val stillPending = syncPendingBookmarksUseCase
                         .observePendingSyncCount(account).firstOrNull() ?: 0
@@ -488,13 +442,10 @@ class BookmarksViewModel(
     // region Folders
 
     /**
-     * Counts what the server REJECTED when draining the queue.
+     * Tells the user what the server REJECTED when draining the queue; `push()` only returns how many items went up.
      *
-     * `push()` returns how many items were uploaded, and the ones that failed only left a
-     * `logger.e`. The case that exposed it: a subfolder created inside a folder shared by another
-     * user. The API answers 400 "Could not find parent folder", the retry on every start will
-     * never work, and the user ends up with a folder that only exists on their phone without
-     * knowing.
+     * Some rejections are final: for a subfolder created inside a folder shared by another user, the API answers 400
+     * "Could not find parent folder" on every retry, and the user would have a folder that only exists on their phone.
      */
     private fun surfacePushErrors() {
         val errors = syncPendingBookmarksUseCase.lastPushErrors
@@ -543,17 +494,14 @@ class BookmarksViewModel(
     }
 
     /**
-     * Jumps to a folder from the SIDEBAR, without stacking it on the way back.
+     * Jumps to a folder from the SIDEBAR, without stacking the current one.
      *
-     * [navigateToFolder] models a descent: it pushes the current folder onto `folderStack` so that
-     * back returns to the parent. From the sidebar that is wrong: the tree there shows absolute
-     * paths, so tapping a folder is a JUMP, not a descent. On a tablet, where the sidebar and the
-     * list coexist, going from folder A to B to C left `[A, B]` stacked and back walked the visit
-     * history instead of the real hierarchy. On a phone it went unnoticed: there the sidebar is
-     * the root, `selectedFolder` is null and the stack already came out empty.
+     * [navigateToFolder] models a descent: it pushes the current folder onto `folderStack` so that back returns to the
+     * parent. The sidebar shows the whole tree, so a tap there is a JUMP: stacked, back would walk the visit history
+     * instead of the real hierarchy.
      *
-     * It is a separate function and not a parameter with a default on purpose: Kotlin defaults
-     * don't cross to Obj-C, and Swift calls `navigateToFolder(folder:)` in three places.
+     * It is a separate function and not a parameter with a default because Kotlin defaults don't cross to Obj-C, and
+     * Swift calls `navigateToFolder(folder:)`.
      */
     fun jumpToFolder(folder: Folder) {
         _uiState.update { it.copy(selectedFolder = null, folderStack = emptyList()) }
@@ -586,7 +534,9 @@ class BookmarksViewModel(
 
     fun navigateToRoot() = selectFilter(BookmarkFilter.ALL)
 
-    /** The folders that the current view shows as cards: the ones inside a folder, the shared ones or the deleted ones. */
+    /**
+     * The folders that the current view shows as cards: the ones inside a folder, the shared ones or the deleted ones.
+     */
     private fun loadFolderCards() {
         folderCardsJob?.cancel()
         val account = currentAccount ?: return
@@ -723,15 +673,10 @@ class BookmarksViewModel(
     // Folder selection (bulk)
 
     /**
-     * In selection mode, folders owned by someone else cannot be ticked.
+     * Ticks or unticks a folder for a batch.
      *
-     * A folder shared WITH you is not yours: the server refuses to delete or move it. But
-     * selection mode used to let you tick it anyway, so you put five folders in the selection,
-     * tapped delete, and two failed, with half the batch done and no way to tell which was which.
-     * The row menu already hid those actions for foreign folders; the checkbox had been left out
-     * of that rule.
-     *
-     * Deselecting is ALWAYS allowed: if something is already selected, removing it cannot fail.
+     * A read-only folder shared with me cannot be ticked: the server refuses to delete or move it, and the batch would
+     * end half done. Unticking is ALWAYS allowed.
      */
     fun toggleFolderSelection(folderId: Int) {
         _uiState.update { state ->
@@ -789,32 +734,26 @@ class BookmarksViewModel(
     /**
      * Asks the server which of the folders shared WITH me I can write to.
      *
-     * `GET /folder/shared` gives the ids; `GET /folder/{id}/shares` gives, for each one, the share
-     * in which I am the participant, with its `canWrite`.
-     *
-     * If this fails the set is left as it is: getting no answer is not the same as getting a
-     * "no", and blocking because we couldn't ask is the failure being fixed here.
+     * `GET /folder/shared` gives the ids; `GET /folder/{id}/shares` gives, for each one, the share in which I am
+     * the participant, with its `canWrite`. What cannot be read is left as it was: getting no answer is not the
+     * same as getting a "no".
      */
     private fun loadSharedFolderPermissions() {
         val account = currentAccount ?: return
         viewModelScope.launch {
             val me = _uiState.value.currentUserId ?: return@launch
-            // Only the IDs. Asking for the detail of each folder was one serial request per folder
-            // (~1.4 s on the emulator): with five shared folders the menu spent almost ten seconds
-            // showing "read only" before correcting itself. Deciding permissions doesn't need the
-            // detail.
+            // Only the IDs: the detail of each folder is one more request per folder, and it is not needed here.
             val sharedIds = getBookmarksUseCase.getSharedWithMeFolderIds(account).getOrElse {
                 logger.w(it) { "Could not read the folders shared with me" }
                 return@launch
             }
-            // In PARALLEL, on purpose. One call per shared folder, in series, took ~1 s each: with
-            // five folders the menu spent five seconds showing "read only" before correcting
-            // itself. They are independent of each other, so there is no reason to chain them.
+            // In PARALLEL: it is one request per folder, and until they all finish the menus say "read only".
             writableRoots = sharedIds.map { id ->
                 async {
-                    val canWrite = manageSharesUseCase.getFolderShares(account, id)
-                        .getOrElse { emptyList() }
-                        .any { it.participant == me && it.canWrite }
+                    val canWrite = manageSharesUseCase.getFolderShares(account, id).fold(
+                        onSuccess = { shares -> shares.any { it.participant == me && it.canWrite } },
+                        onFailure = { id in writableRoots }
+                    )
                     id.takeIf { canWrite }
                 }
             }.awaitAll().filterNotNull().toSet()
@@ -1205,15 +1144,10 @@ class BookmarksViewModel(
     // Trash operations ---------------------------------------------------
 
     /**
-     * Coalesces the post-trash refresh.
+     * Reloads after a trash action. A new action within [TRASH_REFRESH_DEBOUNCE_MS] replaces the pending refresh, so
+     * tapping Restore on several items in a row does not multiply the requests.
      *
-     * Cancels any previously-scheduled refresh, waits [TRASH_REFRESH_DEBOUNCE_MS],
-     * then reloads the affected lists. If the user taps Restore / Delete-Permanently
-     * several times in rapid succession, only the last call's refresh actually runs,
-     * collapsing what used to be 2–3 network calls per tap into a single burst.
-     *
-     * @param refreshFolders true when the action mutates the folder tree (restore or
-     *        permanent-delete of a folder). Root bookmark ops can skip it.
+     * @param refreshFolders true when the action changes the folder tree (restoring or deleting a folder).
      */
     private fun scheduleTrashRefresh(refreshFolders: Boolean = false) {
         trashRefreshJob?.cancel()
@@ -1229,12 +1163,9 @@ class BookmarksViewModel(
     /** Restore a bookmark from trash back to the folder it was in. */
     fun restoreBookmark(bookmark: Bookmark) {
         val account = currentAccount ?: return
-        // Nextcloud's /folder/{folderId}/bookmarks/{bookmarkId}/undelete needs the parent
-        // folder id the bookmark belonged to. Bookmarks payloads expose `folders` with
-        // that info. T1.2: validate that parent against the live (non-trashed) folder tree
-        // so a bookmark whose original parent was also trashed restores to root (-1) instead
-        // of to a folder that no longer exists. Falls back to the raw first parent when the
-        // folder tree isn't loaded yet (preserves prior behavior in that case).
+        // `/folder/{folderId}/bookmarks/{bookmarkId}/undelete` needs a folder the bookmark was in. It is checked
+        // against the live tree, so that a bookmark whose folder is in the trash too goes to the root (-1) and not to a
+        // folder that does not exist. If the tree is not loaded yet, the first folder is used as is.
         val liveFolderIds = flattenFolderIds(_uiState.value.folders)
         val folderId = if (liveFolderIds.isEmpty()) {
             bookmark.folders.firstOrNull() ?: -1
@@ -1282,12 +1213,8 @@ class BookmarksViewModel(
     /**
      * Permanently delete a bookmark already in trash — cannot be undone.
      *
-     * Nextcloud's `DELETE /folder/{folderId}/bookmarks/{bookmarkId}?hardDelete=true`
-     * requires a parent-folder context. For bookmarks that belonged to multiple
-     * folders before soft-delete, picking the first one (`folders.firstOrNull()`)
-     * was non-deterministic: depending on which folder we guessed the server could
-     * return 404. Iterate every known parent plus root (-1) as a fallback and
-     * succeed as soon as any one call does.
+     * `DELETE /folder/{folderId}/bookmarks/{bookmarkId}?hardDelete=true` needs a folder the bookmark was in, and can
+     * answer 404 for the wrong one. So all the known ones are tried, plus the root (-1), until one works.
      */
     fun permanentlyDeleteBookmark(bookmark: Bookmark) {
         val account = currentAccount ?: return
@@ -1321,20 +1248,11 @@ class BookmarksViewModel(
                 .onSuccess { return null }
                 .onFailure { lastError = it }
         }
-        // KNOWN GAP: purging a bookmark that is ALREADY in the trash does not work today.
+        // A bookmark that is ALREADY in the trash usually ends here: `GET /bookmark/deleted` does not return its
+        // `folders`, so only the root (-1) is tried, and the server answers 400 because the bookmark is not there.
         //
-        // `GET /bookmark/deleted` does not return the `folders` of a deleted bookmark, so for
-        // anything in the trash the loop above only gets to try the root (-1), and the server
-        // rejects it because the bookmark is no longer in the root. Verified on a device:
-        // `DELETE /folder/-1/bookmarks/8?hardDelete=true` gives 400 Bad request. That is why
-        // "Empty trash" purges the folders and leaves ALL the bookmarks.
-        //
-        // `DELETE /bookmark/{id}` was tried as a last resort (KtorBookmarksApi.kt:159, currently
-        // without callers): it answers **200 OK but does NOT purge**; after refreshing against the
-        // server the bookmark is still in the trash. It was reverted on purpose: a lying 200 would
-        // turn this visible failure into a silent no-op and "Empty trash" would claim to have
-        // emptied it without doing so. What is missing is finding out which endpoint the API
-        // really expects (the docs don't cover the trash).
+        // `DELETE /bookmark/{id}` is not a way out: it answers 200 but does NOT purge, so the failure would go
+        // unnoticed.
         return lastError ?: IllegalStateException("No folder candidates to delete from")
     }
 
@@ -1355,23 +1273,11 @@ class BookmarksViewModel(
     /**
      * Empty the trash: permanently deletes every bookmark and folder in it. Irreversible.
      *
-     * A single call to the server (`DELETE /folder/deleted`), which is exactly what the Nextcloud
-     * Bookmarks web client does in its `EMPTY_TRASHBIN` action.
+     * It is a single call to the server (`DELETE /folder/deleted`), the same one the web client uses, and NOT a loop
+     * over what the UI has loaded: those lists are shared with the other views, so they could hold LIVE items, they may
+     * not have the whole trash, and a trashed bookmark cannot be purged one by one (see [tryHardDeleteBookmark]).
      *
-     * Why it does NOT iterate on the client:
-     *  1. It used to walk `_uiState.value.bookmarks` and `currentFolderChildren`, two overloaded
-     *     fields that, depending on what had been loaded last, could contain LIVE items: "empty
-     *     trash" could end up **destroying folders that were never deleted**. By delegating to the
-     *     server, the client no longer chooses the target and that whole class of failure is gone.
-     *  2. It fixes the old truncation: the COMPLETE trash is emptied, not just what the UI had
-     *     loaded.
-     *  3. Purging a trashed bookmark item by item **does not work**: `GET /bookmark/deleted`
-     *     does not return its `folders`, so `DELETE /folder/{id}/bookmarks/{id}?hardDelete=true`
-     *     has no valid parent to point at and the server answers 400 (verified on a device; see
-     *     the KNOWN GAP in [tryHardDeleteBookmark]).
-     *
-     * It does not go through [scheduleTrashRefresh]: the call has already finished, so the refresh
-     * is immediate instead of waiting for the debounce.
+     * It does not go through [scheduleTrashRefresh]: the call has already finished, so there is nothing to wait for.
      */
     fun emptyTrash() {
         val account = currentAccount ?: return
@@ -1387,24 +1293,18 @@ class BookmarksViewModel(
             reloadFolders()
 
             if (error != null) {
-                // Let the reload finish first: offline it fails too, and its "Couldn't sync —
-                // showing saved bookmarks" arrived AFTER and covered this message.
+                // Let the reload finish first: offline it fails too, and its "Couldn't sync — showing saved
+                // bookmarks" would cover this message.
                 awaitList()
                 showSnackbar("Failed to empty trash: ${error.message}")
                 return@launch
             }
 
-            // Do NOT trust the 200: verify that the trash is REALLY empty.
-            //
-            // Verified against a real server: `DELETE /folder/deleted` answers 200 OK and
-            // **purges nothing**; the items are still there when read again. The same happens with
-            // `DELETE /bookmark/{id}` and with the "Empty trash" button of the Nextcloud web UI
-            // itself, so it is a server limitation, not a client one (the web notice says the real
-            // deletion happens "after two months", via cron).
-            //
-            // Without this check the app would say "Trash emptied" and the user would see
-            // everything intact on refresh, which is exactly the confusion the web causes.
-            val leftovers = getBookmarksUseCase.getDeletedBookmarks(account).getOrNull()?.size ?: 0
+            // Do NOT trust the 200: the server can answer OK to `DELETE /folder/deleted` and purge
+            // nothing, leaving the real deletion to its cron. Without this check the app would say "Trash
+            // emptied" with everything still there.
+            val leftovers = getBookmarksUseCase.getDeletedBookmarks(account).getOrNull().orEmpty().size +
+                getBookmarksUseCase.getDeletedFolders(account).getOrNull().orEmpty().distinctBy { it.id }.size
             if (leftovers > 0) {
                 showSnackbar("The server kept $leftovers item(s) in the trash")
             } else {
@@ -1445,15 +1345,11 @@ class BookmarksViewModel(
     }
 
     /**
-     * Enters ONE tag from the sidebar: it **replaces** the selection, it does not accumulate it.
+     * Enters ONE tag from the sidebar: it **replaces** the selection, while the **chips** inside the list
+     * accumulate it with [toggleTag].
      *
-     * The sidebar row used to call [toggleTag] and navigate, and since `toggleTag` is a toggle
-     * over a `Set` that nobody clears, entering four tags in a row left all four on and
-     * filtering at once. The **chips** inside the list really are multi-select and still use
-     * [toggleTag].
-     *
-     * It clears the folder context for the same reason as [selectFilter]: entering through a tag
-     * means you are not inside any folder.
+     * It clears the folder context for the same reason as [selectFilter]: entering through a tag means
+     * you are not inside any folder.
      */
     fun selectTag(tag: String) {
         openView {
@@ -1490,28 +1386,10 @@ class BookmarksViewModel(
 
     // region Bookmark actions
 
+    /** Counts the visit. The new count arrives through Room, if the server has recorded it. */
     fun clickBookmark(bookmark: Bookmark) {
         val account = currentAccount ?: return
-
-        viewModelScope.launch {
-            // N9: only reflect the click locally if the server actually recorded it,
-            // otherwise the local clickcount drifts from the server on network failure.
-            val result = manageBookmarksUseCase.clickBookmark(
-                account = account,
-                url = bookmark.url
-            )
-            if (result.isSuccess) {
-                _uiState.update { state ->
-                    state.copy(
-                        bookmarks = state.bookmarks.map {
-                            if (it.id == bookmark.id) {
-                                it.copy(clickcount = it.clickcount + 1)
-                            } else it
-                        }
-                    )
-                }
-            }
-        }
+        viewModelScope.launch { manageBookmarksUseCase.clickBookmark(account = account, url = bookmark.url) }
     }
 
     // endregion
@@ -1591,9 +1469,8 @@ class BookmarksViewModel(
 
     companion object {
         /**
-         * How many are shown in the filters the server computes (Archived, Duplicated, Broken
-         * links). They can't be paginated like the main list, so there is a cap, but when it is
-         * reached, the user is told.
+         * How many are shown in the views the server computes. They can't be paginated like the main list, so there is
+         * a cap, and the user is told when it is reached.
          */
         private const val SERVER_FILTER_LIMIT = 100
 
@@ -1604,18 +1481,14 @@ class BookmarksViewModel(
         private const val MAX_FOLDER_DEPTH = 100
 
         /**
-         * How long [scheduleTrashRefresh] waits before reloading after a trash
-         * action. Short enough that the UI feels responsive (user sees the item
-         * disappear from the list almost immediately because the underlying API
-         * call already succeeded), long enough that rapid-tapping Restore /
-         * Delete-Permanently on multiple items collapses into a single refresh.
+         * How long [scheduleTrashRefresh] waits: short enough to feel immediate, long enough to group several taps in a
+         * row.
          */
         private const val TRASH_REFRESH_DEBOUNCE_MS = 300L
 
         /**
-         * Filters whose list is derived from Room (the SOT). The network is only a background
-         * refresh for these. Every other filter (SHARED_WITH_YOU, DUPLICATED, BROKEN_LINKS, TRASH)
-         * is server-computed and fetched directly into the UI state.
+         * Views whose list is derived from Room (the source of truth); the network only refreshes it in the background.
+         * All the others are computed by the server.
          */
         private val ROOM_SOT_FILTERS = setOf(
             BookmarkFilter.ALL,

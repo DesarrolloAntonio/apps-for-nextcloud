@@ -13,8 +13,7 @@ class StripMarkdownTest {
 
     @Test
     fun `an underscore inside a word is NOT emphasis`() {
-        // The row used to draw `OFFLINEEDITBACK`.
-        // The old rule was `_{1,3}(.*?)_{1,3}`, which read `_EDIT_` as italics.
+        // Reading `_EDIT_` as italics would draw `OFFLINEEDITBACK`.
         assertEquals(
             "no category OFFLINE_EDIT_BACK",
             stripMarkdown("no category OFFLINE_EDIT_BACK")
@@ -24,8 +23,7 @@ class StripMarkdownTest {
 
     @Test
     fun `a loose underscore IS emphasis`() {
-        // The negative pair: without this, "it does not eat underscores" would also pass if the cleaner
-        // had simply stopped touching the `_`.
+        // The negative pair: without this, the test above would also pass with a cleaner that never touches the `_`.
         assertEquals("hello world", stripMarkdown("_hello_ world"))
         assertEquals("hello world", stripMarkdown("__hello__ world"))
     }
@@ -59,7 +57,7 @@ class StripMarkdownTest {
 
     @Test
     fun `it collapses spaces and trims`() {
-        // A note that starts with a blank line used to leave the overflow "…" alone on its own line.
+        // Without it, the blank line would leave the overflow "…" alone on its own line.
         assertEquals("1x30 11x30,66", stripMarkdown("\n1x30\n\n11x30,66\n"))
     }
 }

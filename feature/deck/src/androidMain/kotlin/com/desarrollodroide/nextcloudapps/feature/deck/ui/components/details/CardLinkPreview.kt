@@ -26,10 +26,7 @@ import com.desarrollodroide.nextcloudapps.feature.ui.components.AuthenticatedAsy
 import com.desarrollodroide.nextcloudapps.model.deck.Card
 import com.desarrollodroide.nextcloudapps.model.deck.cardReferenceOf
 
-/**
- * Height of the strip. It has to fit two lines of title + two of description + the domain:
- * at 104dp iOS cut the title mid-word instead of wrapping to the second line.
- */
+/** Height of the strip. It has to fit two lines of title + two of description + the domain. */
 private val PreviewHeight = 124.dp
 
 /** Width of the thumbnail. The web gives it much more, but there is room to spare there and not on a phone. */
@@ -57,8 +54,8 @@ fun CardLinkPreview(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 8.dp)
-            // The fixed height is for the thumbnail. Without it the card fits the text: with a plain
-            // `height`, a link without og:image left an empty gap under the domain.
+            // The fixed height is for the thumbnail. Without one the card fits the text: with a plain `height`, a
+            // link without og:image would leave an empty gap under the domain.
             .then(if (reference.imageUrl != null) Modifier.height(PreviewHeight) else Modifier)
             // `openUrl` (core/common) and not `uriHandler.openUri`: the URL comes from a card that anyone
             // may have written, and that is where the http/https allowlist lives.
@@ -124,9 +121,7 @@ fun CardLinkPreview(
 /**
  * The domain, which is what the web shows under the description.
  *
- * It is deliberately not in `core/model`: in Swift this is `URL.host`, which does it better,
- * and adding a function to the framework would force a ~15 minute Kotlin/Native link for
- * nothing.
+ * It is deliberately not in `core/model`: iOS does not need it, because in Swift this is `URL.host`.
  */
 private fun hostOf(link: String): String =
     link.substringAfter("://")

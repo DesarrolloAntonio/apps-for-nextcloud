@@ -134,9 +134,8 @@ class ShareNoteViewModelTest {
 
     @Test
     fun `with no notes at opening the category from last time is chosen when they arrive`() = runTest {
-        // Room starts empty and the notes arrive later (first sync). The category from last time
-        // used to be checked only on the first emission and the sheet stayed on "no
-        // category".
+        // Room starts empty and the notes arrive later (first sync). The last-time category has to be looked for on
+        // every emission, not only on the first one.
         val viewModel = createViewModel(lastCategory = "Home")
 
         notesRepo.notesFlow.value = listOf(testNote(id = 1, category = "Home"))
@@ -259,8 +258,8 @@ class ShareNoteViewModelTest {
 
     @Test
     fun `once saved the Room re-emission for the new note does not send it back to Ready`() = runTest {
-        // The pair of the previous one: the new note makes Room emit again, going back to Ready
-        // cancelled the closing of the sheet and it stayed open.
+        // The pair of the previous one: the new note makes Room emit again, and going back to Ready would cancel the
+        // closing of the sheet.
         val viewModel = createViewModel()
         viewModel.save()
         assertIs<ShareNoteState.Saved>(viewModel.state.value)

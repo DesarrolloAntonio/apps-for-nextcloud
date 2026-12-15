@@ -54,16 +54,13 @@ import com.desarrollodroide.nextcloudapps.feature.ui.components.asShape
 import com.desarrollodroide.nextcloudapps.model.deck.Card
 
 /**
- * The header of a card's detail screen.
+ * The header of a card's detail screen. The title comes first: it takes several lines if needed, and below it go the
+ * labels.
  *
- * It replaces a `TopAppBar` that put the title on one line and cut it mid-word. Here the title
- * comes first: it takes several lines if needed, and below it go the labels, which used to be
- * found only inside the tab.
+ * The header is neutral; [Card.color], the colour the user gives the card (it also colours its row on the board), is
+ * shown as a small accent shape next to the title.
  *
- * The header is neutral; [Card.color], the colour the user gives the card (it also colours its
- * row on the board), is shown as a small accent shape next to the title.
- *
- * The title is still editable in place: it is a `BasicTextField`, not a `Text`.
+ * The title is editable in place: it is a `BasicTextField`, not a `Text`.
  */
 @Composable
 fun CardDetailHero(
@@ -71,19 +68,15 @@ fun CardDetailHero(
     onTitleChange: (String) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
-    /**
-     * "Board › List". Optional because the detail does not always have those titles at hand:
-     * `CardDetailsPaneContent` only receives the `boardId`. When missing, the breadcrumb is not drawn.
-     */
+    /** "Board › List". When missing, the breadcrumb is not drawn. */
     boardTitle: String? = null,
     stackTitle: String? = null,
     readOnly: Boolean = false,
     /**
      * A write to the server is in flight.
      *
-     * Every change (a label, a date, the colour) goes to the server and takes as long as the
-     * network takes. Without feedback, tapping did nothing visible for seconds, which is
-     * indistinguishable from a hang.
+     * Every change (a label, a date, the colour) takes as long as the network takes. Without feedback, a tap that
+     * does nothing visible for seconds is indistinguishable from a hang.
      */
     isSaving: Boolean = false,
     actions: @Composable RowScope.() -> Unit = {},
@@ -94,13 +87,9 @@ fun CardDetailHero(
     var title by rememberSaveable { mutableStateOf(card.title) }
     var isTyping by remember { mutableStateOf(false) }
     LaunchedEffect(card.title) { if (!isTyping) title = card.title }
-    // The header is NEUTRAL. The card colour is shown as an accent (a small shape next to the
-    // title), not by tinting the whole surface.
-    //
-    // Washing the surface with `Card.color` at 22% looks muddy over such a large area: the colour,
-    // chosen for a small card, reads neither as the card colour nor as a theme surface, and the
-    // text contrast changes with whichever hex was picked. It also matches the board: the colour
-    // FILLS a shape, it does not tint a background.
+    // The header is NEUTRAL. The card colour is shown as an accent (a small shape next to the title), not by tinting
+    // the whole surface: over such a large area it looks muddy, and the text contrast would change with whichever hex
+    // was picked.
     val background = MaterialTheme.colorScheme.surfaceContainer
     val accent = card.color
         ?.takeIf { it.isNotBlank() }
@@ -112,9 +101,9 @@ fun CardDetailHero(
             .fillMaxWidth()
             .clip(RoundedCornerShape(bottomStart = 40.dp, bottomEnd = 40.dp))
             .background(background)
-            // The inset goes INSIDE the background, not outside: this way the background reaches the very
-            // top and the status bar sits over it. Outside, a strip of the screen background showed above
-            // it. And without it, the back arrow ended up under the clock.
+            // The inset goes INSIDE the background, not outside: this way the background reaches the very top and the
+            // status bar sits over it. Outside, a strip of the screen background would show above it, and without it
+            // the back arrow would end up under the clock.
             .windowInsetsPadding(WindowInsets.statusBars)
             .padding(bottom = 22.dp),
     ) {
@@ -172,7 +161,7 @@ fun CardDetailHero(
 
             Row(verticalAlignment = Alignment.Top) {
                 if (accent != null) {
-                    // The accent, with the same clover shape the card has on the board.
+                    // The card colour, as an accent.
                     Box(
                         modifier = Modifier
                             .padding(top = 6.dp, end = 14.dp)
@@ -181,8 +170,6 @@ fun CardDetailHero(
                             .background(accent)
                     )
                 }
-            // Editable in place, as in the bar it replaces. At this size the title fits whole, which was
-            // lost when it was squeezed into one line of the `TopAppBar`.
             BasicTextField(
                 value = title,
                 // The field is multi-line so a long title shows whole, but Enter is not part of the title:
@@ -248,9 +235,8 @@ fun CardDetailHero(
         }
     }
 
-        // The bar is OVERLAID on the bottom edge of the header, not in the flow: placed between the
-        // title and the labels it pushed everything down when it appeared and back when it vanished,
-        // and a layout jump on every save is worse than no indicator.
+        // The bar is OVERLAID on the bottom edge of the header, not in the flow, where it would push everything down
+        // when it appears and back when it vanishes: a layout jump on every save is worse than no indicator.
         AnimatedVisibility(
             visible = isSaving,
             modifier = Modifier

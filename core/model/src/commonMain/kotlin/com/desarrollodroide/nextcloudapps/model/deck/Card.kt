@@ -33,13 +33,11 @@ data class Card(
      * What the server knows about the link the card carries, exactly as it sends it (raw JSON).
      *
      * Deck resolves on its own the cards whose title is a URL and returns here an
-     * `{"richObjectType":"open-graph","richObject":{…}}` with the page's real title, description and
-     * thumbnail. **This is what makes the web show "GitHub - …/OmniRoute" and not the bare URL**: the
-     * web does not store a transformed title, it resolves it when drawing.
+     * `{"richObjectType":"open-graph","richObject":{…}}` with the page's real title, description and thumbnail.
+     * **This is what makes the web show "GitHub - …/OmniRoute" and not the bare URL**: the web does not store a
+     * transformed title, it resolves it when drawing.
      *
-     * It always arrived over the network (`CardDTO.referenceData`, with a custom serializer because the
-     * object broke parsing) but the mapper dropped it, so no screen could use it. To read it, use
-     * [cardReferenceOf].
+     * To read it, use [cardReferenceOf].
      */
     val referenceData: String? = null
 )
@@ -65,8 +63,7 @@ data class CreateCardRequest(
  * fills the unchanged ones from the **cached card** before calling the API, because Deck's card
  * `PUT` is a full replace and resets anything we omit (see [Patch]).
  *
- * `type` and `owner` are deliberately not modelled: the repository always supplies the card's
- * current type and the session's username.
+ * `type` and `owner` are deliberately not modelled: the repository always supplies the ones of the card.
  */
 data class UpdateCardRequest(
     val title: Patch<String> = Patch.Unchanged,

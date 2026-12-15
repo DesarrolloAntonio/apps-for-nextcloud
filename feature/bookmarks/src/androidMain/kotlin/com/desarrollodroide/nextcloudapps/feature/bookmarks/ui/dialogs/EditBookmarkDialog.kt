@@ -26,19 +26,14 @@ fun EditBookmarkDialog(
     var url by rememberSaveable { mutableStateOf(bookmark.url) }
     var description by rememberSaveable { mutableStateOf(bookmark.description) }
     var tagsText by rememberSaveable { mutableStateOf(bookmark.tags.joinToString(", ")) }
-    // Nothing was validated here. The use case requires a scheme (`^(https?|ftp|file)://`), so typing
-    // "example.com" (which the create dialog accepts and completes by itself) closed the dialog,
-    // lost what was typed and replaced the LIST with a full-screen error.
     var urlError by rememberSaveable { mutableStateOf(false) }
     
     AlertDialog(
-        // A `Dialog` opens its own composition root, so MainActivity's `testTagsAsResourceId`
-        // does not reach it: without this, the test tags inside are invisible to UiAutomator even
-        // though they are on screen.
-        // `imePadding`: with the keyboard open the Add/Cancel buttons ended up BEHIND the keyboard and the
-        // dialog only scrolled as far as "Save to". On a 411 dp phone there was no way to finish creating
-        // the bookmark: Enter does not close the keyboard and Back closes the whole dialog, losing what
-        // was typed.
+        // A `Dialog` opens its own composition root, so MainActivity's `testTagsAsResourceId` does not reach it:
+        // without `exposeTestTags`, UiAutomator does not see the test tags inside.
+        //
+        // `imePadding`: without it the buttons are hidden BEHIND the keyboard, and Back closes the whole
+        // dialog, losing what was typed.
         modifier = Modifier
             .exposeTestTags()
             .imePadding(),
@@ -55,8 +50,8 @@ fun EditBookmarkDialog(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    // Height cap: without it the column grows and pushes the buttons off screen as soon as the
-                    // keyboard appears.
+                    // Height cap: without it the column grows and pushes the buttons off screen when the keyboard
+                    // appears.
                     .heightIn(max = 320.dp)
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
@@ -125,8 +120,8 @@ fun EditBookmarkDialog(
         confirmButton = {
             TextButton(
                 onClick = {
-                    // Same criterion as when creating: a missing scheme is completed and, if it is still
-                    // not valid, the dialog stays open with what was typed and the error on the field.
+                    // Validated here because the use case rejects a URL without a scheme, and by then the dialog has
+                    // closed and what was typed is lost.
                     val normalized = normalizeUrl(url)
                     if (normalized == null) {
                         urlError = true
@@ -151,14 +146,13 @@ fun EditBookmarkDialog(
 /**
  * The URL as it has to be sent, or `null` if it is not valid.
  *
- * `ManageBookmarksUseCase` requires a scheme, so "example.com" is completed to "https://example.com"
- * (as the create dialog does) instead of bouncing off the use case.
+ * `ManageBookmarksUseCase` requires a scheme, so "example.com" is completed to "https://example.com".
  */
 internal fun normalizeUrl(url: String): String? {
     val cleaned = url.trim()
     if (cleaned.isBlank()) return null
-    // A URL has no spaces. "qa example" came out as "https://qa example", the server answered 400
-    // and the change stayed pending forever.
+    // A URL has no spaces. The server would answer 400 to "https://qa example" and the change would stay pending
+    // forever.
     if (cleaned.any { it.isWhitespace() }) return null
     val withScheme = when {
         cleaned.startsWith("http://") || cleaned.startsWith("https://") -> cleaned

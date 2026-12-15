@@ -15,10 +15,9 @@ import org.junit.runner.RunWith
 /**
  * Rotating the phone with a bookmark dialog open.
  *
- * Rotating recreates the Activity (the manifest declares no `configChanges`). "Add Bookmark" used to
- * come back **empty** (typed URL and title lost) and "Edit Bookmark" used to **close** with whatever
- * had been typed in it. The switches were already `rememberSaveable`, but the text fields and the
- * dialogs that carry a `Bookmark` were still plain `remember`.
+ * Rotating recreates the Activity (the manifest declares no `configChanges`), so the text fields and the
+ * dialogs that carry a `Bookmark` need `rememberSaveable`: with a plain `remember`, "Add Bookmark" comes back
+ * **empty** and "Edit Bookmark" **closes** with whatever was typed in it.
  *
  * It saves nothing: both tests cancel the dialog. It only reads the test account.
  */

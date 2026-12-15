@@ -5,9 +5,8 @@ import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import kotlinx.coroutines.flow.Flow
 
 /**
- * Business-layer wrapper over [NotesSyncManagerContract] (mirrors SyncNewsUseCase): drains queued
- * offline note mutations and exposes the reactive pending / conflict
- * counts for the UI.
+ * Business-layer wrapper over [NotesSyncManagerContract]: drains queued offline note mutations and exposes the
+ * reactive pending / conflict counts for the UI.
  */
 class SyncNotesUseCase(
     private val syncManager: NotesSyncManagerContract

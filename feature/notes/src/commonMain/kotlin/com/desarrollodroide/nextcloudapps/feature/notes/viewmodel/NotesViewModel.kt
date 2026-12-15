@@ -53,15 +53,12 @@ class NotesViewModel(
     private var autosaveJob: Job? = null
 
     /**
-     * The list style is seeded **up front**, without waiting for the flow to emit.
+     * The list style is seeded **up front**, without waiting for the flow to emit: `getNotesListStyle()` is a
+     * `StateFlow` born with the value read from disk, so `.value` is correct from the first instant.
      *
-     * `getNotesListStyle()` is a `StateFlow` that is born with the value read from disk, so
-     * `.value` is correct from the first instant. Starting on the default `COMPACT` and letting
-     * the collector fix it one frame later had a very visible effect on the iPhone: whoever had
-     * *Sidebar* saved saw **the Compact screen first** and then the switch to Sidebar. Since each
-     * style has its own button bar, the navigation bar animated the width change: it stretched and
-     * shrank when entering the section. Notes was the only one doing it because it is the only one
-     * whose root view is chosen by a persisted setting.
+     * It chooses the root view. Starting on the default `COMPACT` would show the Compact screen for one frame to
+     * whoever has *Sidebar* saved, and since each style has its own buttons, the navigation bar of the iPhone would
+     * animate the change.
      */
     private val _uiState = MutableStateFlow(
         NotesUiState(listStyle = settingsRepository.getNotesListStyle().value)
@@ -115,18 +112,11 @@ class NotesViewModel(
     }
 
     /**
-     * The saved style, **without waiting for any flow**.
+     * The saved style, **without waiting for any flow**, for the `init` of the Swift wrapper: it builds its first
+     * `NotesUiState` by hand and has to start on the right screen (see [_uiState]).
      *
-     * The Swift wrapper's `init` needs it: until now it built a dummy `NotesUiState` by hand with
-     * `COMPACT`, and only adopted the Kotlin state when the observer fired, one frame later. Since
-     * `listStyle` **chooses the screen**, whoever had *Sidebar* saved saw Compact first (6 buttons
-     * in the bar) and then the switch to Sidebar (3): the navigation bar animated the width change
-     * and was seen stretching and shrinking on entry.
-     *
-     * It is exposed as a method and not by reading `uiState.value` from Swift on purpose: without
-     * SKIE, a Kotlin `StateFlow` reaches Swift as a protocol whose `value` is not typed, and that
-     * attempt **broke the Xcode build**. A method that returns an exported enum crosses without
-     * surprises.
+     * It is a method because without SKIE a Kotlin `StateFlow` reaches Swift as a protocol whose `value` is not
+     * typed. One that returns an exported enum crosses without surprises.
      */
     fun currentListStyle(): NotesListStyle = _uiState.value.listStyle
 
@@ -150,12 +140,10 @@ class NotesViewModel(
     }
 
     /**
-     * The active account, resolving it if we did not have it yet, and starting the Room observers
-     * the first time.
+     * The active account, resolving it if it is not known yet, and starting the Room observers the first time.
      *
-     * This used to live only in `init`, so any input that arrived before the session was resolved
-     * (pull-to-refresh right after opening) found `currentAccount` null and **returned without
-     * doing or saying anything**: the pull gesture did not even start the spinner.
+     * [init] is not the only one that needs it: a pull-to-refresh right after opening can arrive before the session
+     * is resolved, and with no account it would do nothing.
      */
     private suspend fun ensureAccount(): NextcloudAccount? = accountMutex.withLock {
         currentAccount?.let { return@withLock it }
@@ -211,7 +199,11 @@ class NotesViewModel(
             if (id > 0 && !state.hasUnsavedChanges()) closeEditorOfDeletedNote(id)
             return
         }
-        val newer = note.draft().takeIf { !state.hasUnsavedChanges() && it != savedDraft }
+        val saved = savedDraft
+        // A title left blank stays that way while editing: the one the server gives ("New note (2)") would have to be
+        // erased to write another.
+        val current = note.draft().let { if (saved?.title?.isBlank() == true) it.copy(title = saved.title) else it }
+        val newer = current.takeIf { !state.hasUnsavedChanges() && it != saved }
         if (newer == null) {
             _uiState.update { it.copy(editingNoteId = id) }
         } else {
@@ -254,10 +246,7 @@ class NotesViewModel(
         }
     }
 
-    /**
-     * Resolve a deferred 412 conflict on a note. The conflict-resolution UI is
-     * still pending, but the capability is wired so a tray can call this with the user's choice.
-     */
+    /** Resolves a deferred 412 conflict on a note with the option chosen in the tray. */
     fun resolveConflict(noteId: Int, resolution: NoteConflictResolution) {
         val account = currentAccount ?: return
         viewModelScope.launch {
@@ -334,10 +323,8 @@ class NotesViewModel(
                         isRefreshing = false,
                         error = if (hasCachedData) null
                             else (error.message ?: "Failed to load notes"),
-                        // Keeping the cache is fine; saying nothing about it is not. Without this,
-                        // pulling the list offline said absolutely nothing. Same criterion as
-                        // Bookmarks and Deck (snackbar) and as News (banner): warn without covering
-                        // the cached content, which is what the user still wants to read.
+                        // Keeping the cache is fine; saying nothing about it is not. It warns without covering the
+                        // cached content, which is what the user still wants to read, like the other sections.
                         snackbarMessage = if (hasCachedData) {
                             "Couldn't sync — showing saved notes"
                         } else {
@@ -631,21 +618,19 @@ class NotesViewModel(
     }
 
     /**
-     * A message that can be read, not the exception's.
+     * A message that can be read, not the exception's: `HttpException` carries the client's raw text ("Failed to
+     * update note 3413: 423 Locked").
      *
-     * `HttpException` carries the client's raw text ("Failed to update note 3413: 423 Locked")
-     * and that is what the user saw. A 423 is a transient lock of the
-     * file on the server and is already retried below; if it still gets here, it has to be said
-     * in plain words, making clear that their change has not been lost.
+     * A 423 is a transient lock of the file on the server, and the repository already retries it. If it still gets
+     * here, it has to be said in plain words, making clear that the change has not been lost.
      */
     private fun errorMessage(
         error: Throwable,
         fallback: String,
         isConflictResolution: Boolean = false
     ): String {
-        // Only the codes the user cannot understand by themselves are translated. For everything
-        // else the original message is kept: saying "could not delete" and swallowing the
-        // reason the server gave is worse than the problem being fixed.
+        // Only the codes the user cannot understand are translated. For everything else the original message is kept:
+        // saying "could not delete" and swallowing the reason the server gave would be worse.
         return when ((error as? HttpException)?.statusCode) {
             // Mind the nuance: on a normal save the note stays PENDING_UPDATE and the
             // SyncManager retries it by itself, so "it will sync" is true. When **resolving a
@@ -657,11 +642,8 @@ class NotesViewModel(
                 "The note is locked on the server right now. Your change is saved here and will sync."
             }
             412 -> "The note changed on the server. Check the sync conflicts."
-            // 403: it is not a transient problem nor a version clash: you do not have permission to
-            // write that file (a note shared with you as read-only, for example).
-            // Retrying will never help, so it has to be said as it is instead of dumping the
-            // server's "403 Forbidden". Seen with a note shared read-only:
-            // all three options in the tray failed and the user could not see why.
+            // No permission to write that file (a note shared with you as read-only, for example). Retrying will
+            // never help, so it is said as it is.
             403 -> READ_ONLY_MESSAGE
             else -> error.message ?: fallback
         }

@@ -12,29 +12,24 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * E2E coverage for the Bookmarks Trash + Shared-with-you refactor (P0-6).
+ * E2E coverage for the Bookmarks Trash.
  *
- * What this suite proves end-to-end against a real Nextcloud Bookmarks
- * backend:
+ * What this suite proves end-to-end against a real Nextcloud Bookmarks backend:
  *  - The Trash quick-access row exists in the sidebar.
- *  - Deleting a bookmark issues a soft-delete (confirmation says "Move to
- *    trash", not "Delete permanently"), the item disappears from All
- *    bookmarks and appears in Trash.
- *  - Inside Trash, the per-bookmark menu only exposes Restore and
- *    Delete permanently (the regular Edit / Open in browser / Move to
- *    folder / Delete entries are hidden because `inTrash = true`).
- *  - Restore actually brings the bookmark back into All bookmarks (runtime
- *    exercised in verified session).
- *  - Permanent delete removes the bookmark from Trash *and* the server
- *    (so a subsequent `GET /folder/{id}/bookmarks/{id}` returns 404).
+ *  - Deleting a bookmark issues a soft-delete (confirmation says "Move to trash", not "Delete permanently"),
+ *    the item disappears from All bookmarks and appears in Trash.
+ *  - Inside Trash, the per-bookmark menu only exposes Restore and Delete permanently (the regular Edit / Open
+ *    in browser / Move to folder / Delete entries are hidden because `inTrash = true`).
+ *  - Restore actually brings the bookmark back into All bookmarks.
+ *  - Permanent delete removes the bookmark from Trash *and* the server (asking for it again returns 404).
  *
- * Each test creates a fresh throwaway bookmark with a unique URL so tests
- * can run in any order without depending on server-side leftovers. The
- * test account is pinned via e2e.properties (same mechanism Deck tests use).
+ * Each test creates a fresh throwaway bookmark with a unique URL so tests can run in any order without
+ * depending on server-side leftovers. The test account is pinned via e2e.properties (same mechanism Deck tests
+ * use).
  *
  * Run individually:
- *   ./gradlew :composeApp:connectedAndroidTest \
- *     -Pandroid.testInstrumentationRunnerArguments.class=com.desarrollodroide.nextcloudapps.e2e.deck.BookmarksTrashE2ETest
+ * ./gradlew :composeApp:connectedAndroidTest \
+ * -Pandroid.testInstrumentationRunnerArguments.class=com.desarrollodroide.nextcloudapps.e2e.deck.BookmarksTrashE2ETest
  */
 @RunWith(AndroidJUnit4::class)
 @LargeTest
@@ -101,10 +96,8 @@ class BookmarksTrashE2ETest : BaseE2ETest() {
 
         takeScreenshot("before_fab_tap")
 
-        // By `testTag`, not by description or pixels. A content-desc containing "Create"/"Add" with
-        // `visibleBounds.bottom > 1800` used to be searched for, and failing that the corner at
-        // 1020×2100 was tapped blindly: that ties the test to one resolution and to text that changes.
-        // The sidebar uses `bm_new_folder` and the list `bm_fab_add`; either works, because both open
+        // By `testTag`, not by description or pixels, which tie the test to one resolution and to text that
+        // changes. The sidebar uses `bm_new_folder` and the list `bm_fab_add`; either works, because both open
         // the same menu.
         val fab = device.wait(Until.findObject(By.res("bm_fab_add")), 5_000)
             ?: device.wait(Until.findObject(By.res("bm_new_folder")), 5_000)
@@ -115,9 +108,7 @@ class BookmarksTrashE2ETest : BaseE2ETest() {
 
         takeScreenshot("after_fab_tap")
 
-        // The "+" no longer opens the dialog: it opens a menu with *New bookmark* / *New folder*. These
-        // five tests were failing since that menu was added, with "the dialog doesn't show" — which
-        // sounds like an app bug and was the test looking at the wrong screen.
+        // The "+" does not open the dialog: it opens a menu with *New bookmark* / *New folder*.
         device.wait(Until.findObject(By.text("New bookmark")), 3_000)?.click()
 
         // The dialog title "Add Bookmark" confirms we opened the right sheet.
@@ -136,9 +127,8 @@ class BookmarksTrashE2ETest : BaseE2ETest() {
         textFields[1].click(); waitFor(200); textFields[1].text = title
         waitFor(500)
 
-        // The dialog's confirm button is labelled "Add" (see
-        // CreateBookmarkDialog.kt:136). Dismiss the IME first in case it
-        // covers the button, then tap.
+        // The dialog's confirm button is labelled "Add". Dismiss the IME first in case it covers the button,
+        // then tap.
         device.pressBack()
         waitFor(500)
         val addButton = device.wait(Until.findObject(By.text("Add")), TIMEOUT)
@@ -197,8 +187,8 @@ class BookmarksTrashE2ETest : BaseE2ETest() {
     }
 
     /**
-     * Counts how many instances of a string the DEVICE sees right now.
-     * Used to assert presence/absence in the currently-scrolled viewport.
+     * Counts how many instances of a string the DEVICE sees right now, to assert presence/absence in the
+     * currently-scrolled viewport.
      */
     private fun countVisible(text: String): Int =
         device.findObjects(By.textContains(text)).size
@@ -206,8 +196,8 @@ class BookmarksTrashE2ETest : BaseE2ETest() {
     // ==================== Tests ====================
 
     /**
-     * Smoke: the Bookmarks sidebar exposes a Trash quick-access row (added
-     * during the refactor). If this breaks, the whole suite below cannot run.
+     * Smoke: the Bookmarks sidebar exposes a Trash quick-access row. If this breaks, the whole suite below
+     * cannot run.
      */
     @Test
     fun trash_entryVisibleInSidebar() {
@@ -401,10 +391,7 @@ class BookmarksTrashE2ETest : BaseE2ETest() {
         }
     }
 
-    /**
-     * Permanent delete removes the bookmark from Trash entirely. Asserts the
-     * `hardDelete=true` path we validated in the runtime session.
-     */
+    /** Permanent delete removes the bookmark from Trash entirely. Asserts the `hardDelete=true` path. */
     @Test
     fun permanentDelete_removesBookmarkFromTrashForever() {
         launchAppAuthenticated()
@@ -458,9 +445,8 @@ class BookmarksTrashE2ETest : BaseE2ETest() {
     }
 
     /**
-     * The Empty trash button in the top bar is visible only inside the TRASH
-     * filter — not in other filters. This sanity-checks the conditional in
-     * `BookmarksContentPaneContent.kt:194`.
+     * The Empty trash button in the top bar is visible only inside the TRASH filter — not in other filters.
+     * This sanity-checks the conditional in `BookmarksContentPaneContent.kt`.
      */
     @Test
     fun emptyTrashButton_onlyVisibleInsideTrashFilter() {

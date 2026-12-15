@@ -12,24 +12,11 @@ import org.junit.runner.RunWith
 /**
  * The ⋮ menu of the cards in *Upcoming cards*.
  *
- * ## Background
+ * The reference is **the web UI**: at `/index.php/apps/deck/upcoming` every card has a menu with 8 active
+ * actions. This checks that the ⋮ **opens** and offers those entries. The full list is required: checking only
+ * that «the menu appears» would let an entry with an empty handler through.
  *
- * The app used to draw a ⋮ there whose `onClick` was an empty TODO placeholder: it was visible,
- * it could be tapped and nothing happened. No test caught it because the catalogs are derived from
- * the ViewModel, and a button whose handler is a `TODO` has no method to enumerate.
- *
- * What it should do was decided by **the web UI**: at `/index.php/apps/deck/upcoming` every card
- * has a menu with 8 active actions. When in doubt about what the app should do, the Nextcloud web
- * UI wins.
- *
- * ## What it checks
- *
- * That the ⋮ **opens** and offers the entries the web offers. Mind the oracle: checking only that
- * «the menu appears» would let the original bug through if someone left an entry unwired again,
- * so the full list is required.
- *
- * *Change card color* is not required: it does not exist anywhere in the app, not even on boards.
- * That is a separate matter.
+ * *Change card color* is the only one not required: this menu does not offer it.
  */
 @RunWith(AndroidJUnit4::class)
 @LargeTest

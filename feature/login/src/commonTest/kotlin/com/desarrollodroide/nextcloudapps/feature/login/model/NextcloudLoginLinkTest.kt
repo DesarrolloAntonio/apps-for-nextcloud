@@ -16,11 +16,11 @@ class NextcloudLoginLinkTest {
     fun `reads the QR as the server generates it`() {
         // Exact format of `AuthTokenSetupDialog.vue → qrUrl()`: user, password, server.
         val link = parseNextcloudLoginLink(
-            "nc://login/user:antonio&password:abcde-12345-fghij&server:https://cloud.example.com"
+            "nc://login/user:alice&password:abcde-12345-fghij&server:https://cloud.example.com"
         )
 
         val valid = assertIs<NextcloudLoginLink.Valid>(link)
-        assertEquals("antonio", valid.loginName)
+        assertEquals("alice", valid.loginName)
         assertEquals("abcde-12345-fghij", valid.password)
         assertEquals("https://cloud.example.com", valid.serverUrl)
         // The counterpart of the test below: here the password is already an app password and is used as is.
@@ -29,9 +29,8 @@ class NextcloudLoginLinkTest {
 
     @Test
     fun `reads the one-time login QR`() {
-        // The real QR of a Nextcloud 34.0.2 comes with `onetime-login`, not `login`. Accepting only
-        // `nc://login/` sent it to NotALoginLink: "that code is not from Nextcloud" on a code that
-        // was perfectly fine.
+        // The QR of *Settings → Security* comes with `onetime-login`, not `login`. Accepting only `nc://login/` would
+        // say "that code is not from Nextcloud" about a code that is perfectly fine.
         val link = parseNextcloudLoginLink(
             "nc://onetime-login/user:Marta&password:AAAAA-BBBBB-CCCCC-DDDDD-EEEEE" +
                 "&server:https://cloud.example.ts.net:8086"
@@ -106,12 +105,12 @@ class NextcloudLoginLinkTest {
         // It is enough for someone to put this in a log to leak the whole account, and a
         // `data class` would reintroduce that on its own.
         val link = parseNextcloudLoginLink(
-            "nc://login/user:antonio&password:MUST-NOT-LEAK&server:https://a.b"
+            "nc://login/user:alice&password:MUST-NOT-LEAK&server:https://a.b"
         )
 
         val text = link.toString()
         assertFalse(text.contains("MUST-NOT-LEAK"), "the password leaked into toString: $text")
-        assertTrue(text.contains("antonio"), "the user may appear, it helps debugging")
+        assertTrue(text.contains("alice"), "the user may appear, it helps debugging")
     }
 
     @Test

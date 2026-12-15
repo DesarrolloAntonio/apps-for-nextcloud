@@ -6,7 +6,6 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -15,7 +14,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -54,10 +52,9 @@ import com.desarrollodroide.nextcloudapps.model.deck.Board
 /**
  * Expressive shapes shared among the boards, and the one each morphs into on press.
  *
- * The design assigns a shape by hand to each board; here it is chosen from the `id`, which is
- * stable, so a board keeps ITS shape across sessions and devices. `absoluteValue` fails with
- * `Int.MIN_VALUE`, and boards created offline have a negative id (`Board.createLocal`), so the
- * remainder is taken as a positive number.
+ * It is chosen from the `id`, which is stable, so a board keeps ITS shape across sessions and devices. Boards created
+ * offline have a negative id (`Board.createLocal`), so the remainder is taken as a positive number; `absoluteValue`
+ * would fail with `Int.MIN_VALUE`.
  */
 private val BOARD_SHAPES = listOf(
     ExpressiveShape.Clover to ExpressiveShape.Squircle,
@@ -83,11 +80,10 @@ private fun contentColorOn(background: Color): Color =
     if (background.luminance() > 0.45f) Color(0xFF231917) else Color.White
 
 /**
- * Board row, Material 3 Expressive design (*Deck Boards*).
+ * Board row.
  *
- * It is not a `Card` with a tinted icon: the board color **fills** an expressive shape, which makes
- * the list recognizable at a glance (the user sets the color in Nextcloud, and here it is finally
- * visible). On press the shape morphs into its pair and the row radius grows from 28 to 48dp.
+ * The board color **fills** an expressive shape, which makes the list recognizable at a glance. On press the shape
+ * morphs into its pair and the row radius grows from 28 to 48dp.
  */
 @Composable
 fun BoardCard(
@@ -117,9 +113,8 @@ fun BoardCard(
         targetValue = when {
             isSelected -> MaterialTheme.colorScheme.primaryContainer
             pressed -> MaterialTheme.colorScheme.surfaceContainerHighest
-            // `surfaceContainerLow` is the design's choice, but in the light terracotta palette that is
-            // #FFF1ED on a #FFF8F6 background: on the emulator the rows disappeared. One step higher
-            // separates them without darkening dark mode.
+            // One step above `surfaceContainerLow`, which in the light palette is almost the background color: the
+            // rows would disappear.
             else -> MaterialTheme.colorScheme.surfaceContainer
         },
         label = "boardRowBackground",
@@ -196,8 +191,8 @@ fun BoardCard(
 
                 if (hasPendingSync) {
                     Spacer(modifier = Modifier.width(8.dp))
-                    // The design shows a number here; the app only knows WHETHER there are pending changes, not
-                    // how many (`hasPendingSync` is a boolean), so it has no count.
+                    // No count: the app only knows WHETHER there are pending changes, not how many (`hasPendingSync`
+                    // is a boolean).
                     Row(
                         modifier = Modifier
                             .clip(RoundedCornerShape(50))

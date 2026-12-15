@@ -5,9 +5,8 @@ import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import kotlinx.coroutines.flow.Flow
 
 /**
- * Business-layer wrapper over [BookmarksSyncManagerContract] (mirrors SyncNotesUseCase): drains
- * queued offline bookmark mutations and exposes the reactive
- * pending-sync count for the UI badge.
+ * Business-layer wrapper over [BookmarksSyncManagerContract]: drains queued offline bookmark mutations and
+ * exposes the reactive pending-sync count for the UI badge.
  */
 class SyncPendingBookmarksUseCase(
     private val syncManager: BookmarksSyncManagerContract
@@ -17,7 +16,7 @@ class SyncPendingBookmarksUseCase(
     suspend fun push(account: NextcloudAccount): Result<Int> =
         syncManager.pushPending(account)
 
-    /** Reasons for what the server rejected in the last push (empty if it was clean). */
+    /** Reasons for what the server rejected in the last push. Empty = nothing was rejected. */
     val lastPushErrors: List<String> get() = syncManager.lastPushErrors
 
     fun observePendingSyncCount(account: NextcloudAccount): Flow<Int> =

@@ -130,10 +130,10 @@ private fun UpcomingCardsListContent(
 
     LaunchedEffect(Unit) { viewModel.refresh() }
 
-    // Card overflow menu, as on the web (`/index.php/apps/deck/upcoming`).
+    // Card overflow menu, as on the web.
     //
-    // ALL the entries `CardOptionsMenu` draws are implemented, not just some: that menu always
-    // shows them, so leaving one unwired would bring back dead entries.
+    // ALL the entries that `CardOptionsMenu` draws have to be implemented, because it always shows them: one left
+    // unwired would do nothing when tapped.
     var editingCard by remember { mutableStateOf<Card?>(null) }
     var moveCopyCard by remember { mutableStateOf<Card?>(null) }
     var deletingCard by remember { mutableStateOf<Card?>(null) }

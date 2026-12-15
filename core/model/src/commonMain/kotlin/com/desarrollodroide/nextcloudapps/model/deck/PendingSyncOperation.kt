@@ -35,12 +35,8 @@ enum class PendingSyncOperationType {
     LABEL_UNASSIGN;
 
     /**
-     * What really happens when this operation is **discarded**, so the user can be told.
-     *
-     * The dialog always said "It only exists on this device, so it will be lost", and that is only
-     * true for what was created offline. Discarding an **edit** keeps the local change (which stays
-     * different from the server until the next sync) and discarding a **delete** brings back what was
-     * deleted.
+     * What happens when this operation is **discarded**, so the user can be told. It depends on the type: only
+     * what was created offline is lost for good.
      */
     val discardConsequence: String
         get() = when (this) {
@@ -53,8 +49,7 @@ enum class PendingSyncOperationType {
             LABEL_ASSIGN, LABEL_UNASSIGN ->
                 "The label change is dropped and never reaches the server."
             BOARD_UPDATE, STACK_UPDATE, CARD_UPDATE, LABEL_UPDATE, COMMENT_UPDATE ->
-                "The change stays on this device but is no longer queued, so the server keeps its " +
-                    "own version until something else updates it."
+                "Your change is dropped and the version on the server comes back."
         }
 }
 

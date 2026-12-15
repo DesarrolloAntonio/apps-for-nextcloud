@@ -171,7 +171,7 @@ class CommentRepositoryImpl(
             commentDao.deleteCommentById(commentId)
         }.recoverCatching { e ->
             // The ⋮ menu offers the trash on ALL comments, other people's too. With the 403 treated as
-            // "offline", someone else's comment vanished locally and the drain failed forever.
+            // "offline", someone else's comment would vanish locally and the drain would fail forever.
             if (e.isAuthorizationFailure()) throw e
             logger.w(e) { "Failed to delete comment online, marking for deletion locally" }
 

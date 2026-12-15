@@ -210,13 +210,12 @@ class BoardSerializationTest {
     // ── Owner that no longer exists ────────────────────────────────────────────────────────────
 
     /**
-     * A board whose `owner` does not resolve to a real user — the owner was deleted, or someone
-     * transferred it to a made-up uid, which the transfer endpoint **does not check** — arrives
-     * with `owner` as a **string** instead of an object.
+     * A board whose `owner` does not resolve to a real user — the owner was deleted, or someone transferred it
+     * to a made-up uid, which the transfer endpoint **does not check** — arrives with `owner` as a **string**
+     * instead of an object.
      *
-     * Without the `OwnerDTOSerializer` in `BoardDTO`, that single board broke the **whole** list:
-     * `getBoards` threw `JsonDecodingException`, the app kept the old cache and never saw any new
-     * board.
+     * Without the `OwnerDTOSerializer` in `BoardDTO`, that single board would break the **whole** list:
+     * `getBoards` would throw `JsonDecodingException` and the app would keep the old cache.
      */
     @Test
     fun `a board with a deleted owner does not break the list`() {
@@ -252,8 +251,8 @@ class BoardSerializationTest {
 
     @Test
     fun `an owner in object form is still read in full`() {
-        // The counterpart of the previous one: accepting the string must not have broken the normal
-        // path, which is the one that carries the name to display.
+        // The counterpart of the previous one: accepting the string must not break the normal path, which is
+        // the one that carries the name to display.
         val jsonString = """
             {
               "id": 1,

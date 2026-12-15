@@ -123,15 +123,9 @@ fun NewsAdaptiveScreen(
     )
     val scope = rememberCoroutineScope()
 
-    // Keyboard guard: panes pre-compose on phones, so a pane-level clear fires
-    // while still hidden and the search field grabs focus when the user
-    // navigates into the pane. Re-clear on every pane change instead.
-    // Check if we're in expanded mode (tablet) where both panes are visible
-    // Use WindowSizeClass directly instead of scaffoldValue to avoid state inconsistencies
-    // EXPANDED breakpoint is 840dp — only truly wide windows (tablet landscape,
-    // desktop) use dual pane. Tablet portrait (~800dp) stays single-pane so we
-    // don't auto-jump straight to the detail. Matches the two-pane threshold of
-    // the default calculatePaneScaffoldDirective.
+    // Expanded mode (tablet), where both panes are visible. The 840dp breakpoint is the two-pane threshold of the
+    // default calculatePaneScaffoldDirective: tablet portrait (~800dp) stays single-pane, so it doesn't jump straight
+    // to the detail. WindowSizeClass and not scaffoldValue, to avoid state inconsistencies.
     val isExpanded = windowAdaptiveInfo.windowSizeClass.isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_EXPANDED_LOWER_BOUND)
 
     // State for expanded folders
@@ -184,7 +178,7 @@ fun NewsAdaptiveScreen(
         } else {
             // Item is off-screen — compute index from data structure
             // LazyColumn layout: search(1) + header(1) + unread(1) + starred(1) = 4 fixed items
-            var index = 4
+            var index = 4 + if (uiState.error != null) 1 else 0
             if (uiState.visibleFolders.isNotEmpty()) {
                 index++ // "Folders" header
                 if (folderId != null && folderId != 0L) {
@@ -219,10 +213,9 @@ fun NewsAdaptiveScreen(
     val activeArticlesFilter =
         if (uiState.selectedFeed != null || uiState.selectedFolder != null) feedLocalFilter
         else uiState.currentFilter
-    // In the GLOBAL view the ViewModel has already filtered (and it also re-adds what was just
-    // read so the list does not shrink under the finger), so filtering again here undid exactly
-    // that. The local filter only rules inside a feed or a folder, where the ViewModel brings
-    // everything.
+    // With no feed or folder the ViewModel has already filtered, and it keeps what has just been read so the list does
+    // not shrink under the finger: filtering again here would drop it. The local filter is only for a feed or a folder,
+    // where the ViewModel brings everything.
     val hasFeedOrFolder = uiState.selectedFeed != null || uiState.selectedFolder != null
     val displayedItems = remember(sortedItems, activeArticlesFilter, hasFeedOrFolder) {
         if (!hasFeedOrFolder) {
@@ -275,25 +268,19 @@ fun NewsAdaptiveScreen(
         )
     }
 
-    // Auto-select first feed with unread articles when data finishes loading (expanded mode)
+    // Auto-select first feed with unread articles when data finishes loading (expanded mode).
     //
-    // `rememberSaveable`, not `remember`. Rotating recreates the Activity (the manifest does not
-    // declare `configChanges`), so with `remember` this went back to false and the auto-selection
-    // repeated: it took away the open article (on returning to landscape the right pane was no
-    // longer the article but a list) and, with a global filter set, it picked a feed and reset
-    // the filter.
+    // `rememberSaveable`, because rotating recreates the Activity: with plain `remember` the auto-selection would
+    // repeat, taking away the open article and the active filter.
     var hasAutoSelected by rememberSaveable { mutableStateOf(false) }
-    // Nor when the user is already looking at something. In portrait the phone has one pane and
-    // in landscape two, so rotating crosses to expanded FOR THE FIRST TIME with `hasAutoSelected`
-    // still false: the auto-selection took away the open article and the active filter (seen on
-    // tablet and phone). The case of a chosen feed or folder was already stopped by the ViewModel.
+    // Not when the user is already looking at something either: on a phone that opens in portrait, the screen becomes
+    // expanded for the first time on rotating it, and the auto-selection would take away the open article.
     LaunchedEffect(isExpanded, uiState.isLoading, uiState.feeds) {
         if (isExpanded && !hasAutoSelected && !uiState.isLoading && uiState.feeds.isNotEmpty()) {
             hasAutoSelected = true
-            // Look at the pane's own destination, not the ViewModel state: the ViewModel is a Koin
-            // `single` and keeps the last selection even if you leave to Home, so with it
-            // auto-selection stopped happening on re-entry. The destination survives rotation and
-            // starts empty on a new entry, which is exactly the difference we need.
+            // The pane's own destination and not the ViewModel's selection: the ViewModel is a Koin `single` and keeps
+            // the last one after leaving News, so there would be no auto-selection on re-entry. The destination
+            // survives rotation and starts empty on a new entry.
             if (navigator.currentDestination?.contentKey != null) return@LaunchedEffect
             val feed = viewModel.autoSelectFirstUnreadFeed()
             if (feed != null) {
@@ -472,31 +459,26 @@ fun NewsAdaptiveScreen(
                             onToggleItemStarred = { itemId, isStarred ->
                                 viewModel.onAction(NewsUiAction.ToggleItemStarred(itemId, isStarred))
                             },
-                            // The gesture was set (and is offered in the swipe settings), the card drew its blue
-                            // background… and the callback was empty: nothing happened. Same share as Bookmarks.
                             onShareItem = { item ->
                                 val shareUrl = item.url
                                 if (!shareUrl.isNullOrBlank()) {
-                                    val envio = Intent(Intent.ACTION_SEND).apply {
+                                    val shareIntent = Intent(Intent.ACTION_SEND).apply {
                                         putExtra(Intent.EXTRA_TEXT, shareUrl)
                                         putExtra(Intent.EXTRA_SUBJECT, item.title)
                                         type = "text/plain"
                                     }
-                                    paneContext.startActivity(Intent.createChooser(envio, null))
+                                    paneContext.startActivity(Intent.createChooser(shareIntent, null))
                                 }
                             },
                             onMarkAllRead = {
                                 val newestId = sortedItems.maxOfOrNull { it.id }
                                 if (newestId != null) {
-                                    // Mark only the current feed as read, not all feeds
-                                    // The folder branch used to fall into MarkAllRead, which cuts by id over the WHOLE
-                                    // account: marking a folder of 20 articles marked the entire account as read,
-                                    // with no undo.
+                                    // MarkAllRead cuts by id over the WHOLE account, with no undo, so
+                                    // it is only for the global view.
                                     val selectedFeed = uiState.selectedFeed
                                     val selectedFolder = uiState.selectedFolder
-                                    // In *Starred* with a search active there is no feed or folder either, so this also
-                                    // fell into MarkAllRead (the whole account) while the dialog promised
-                                    // «every article in "Starred"». The scope there is the list being viewed.
+                                    // *Starred* and a search have no feed or folder either: their
+                                    // scope is the list being viewed.
                                     val filteredViewWithoutFeed =
                                         uiState.currentFilter == NewsFilter.STARRED ||
                                             uiState.searchQuery.isNotBlank()
@@ -548,10 +530,10 @@ fun NewsAdaptiveScreen(
                     }
 
                     is NewsDetailPaneContent.ArticleDetail -> {
-                        // System Back does the same as the arrow. Without this the scaffold's
-                        // `PopUntilScaffoldValueChange` handled it, and since the list and the article are both
-                        // «detail» it removed both: on phone it went back to the feeds bar and on a landscape
-                        // tablet it left News. Disabled when there is nothing behind, so it does not swallow Back.
+                        // System Back does the same as the arrow. The scaffold's own `PopUntilScaffoldValueChange`
+                        // would remove both the list and the article, since both are «detail»: on a phone it would go
+                        // back to the feeds, and on a landscape tablet it would leave News. Disabled when there is
+                        // nothing behind, so it does not swallow Back.
                         BackHandler(enabled = navigator.canNavigateBack(BackNavigationBehavior.PopLatest)) {
                             scope.launch { navigator.navigateBack(BackNavigationBehavior.PopLatest) }
                         }

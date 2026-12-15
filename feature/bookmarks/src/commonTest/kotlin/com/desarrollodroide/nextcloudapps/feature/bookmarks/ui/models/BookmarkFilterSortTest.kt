@@ -22,8 +22,8 @@ class BookmarkFilterSortTest {
 
     @Test
     fun `fixed-order views and the ones straight from the server do not`() {
-        // The negative counterpart: without it, "they offer it" would pass with a constant `true`,
-        // which is exactly how it used to be — the menu opened on Recent and the list did not change.
+        // The negative counterpart: without it, the test above would pass with a constant `true`, and in Recent the
+        // menu would open without changing the list.
         listOf(
             BookmarkFilter.RECENT,
             BookmarkFilter.FREQUENTLY_CLICKED,

@@ -69,6 +69,20 @@ class BookmarksOfflineFirstTest {
         )
     }
 
+    // ==================== visits ====================
+
+    @Test
+    fun `a visit is counted here too once the server has recorded it`() = runTest {
+        dao.upsertBookmark(bookmarkEntity(id = 1, accountId = accId, url = "https://x.com").copy(clickcount = 5))
+
+        repository.clickBookmark(account, "https://x.com")
+        assertEquals(6, dao.getBookmarkById(1, accId)?.clickcount)
+
+        fakeApi.shouldFail = true
+        repository.clickBookmark(account, "https://x.com")
+        assertEquals(6, dao.getBookmarkById(1, accId)?.clickcount)
+    }
+
     // ==================== create ====================
 
     @Test
@@ -105,8 +119,8 @@ class BookmarksOfflineFirstTest {
 
     @Test
     fun `a 401 on create leaves the bookmark queued - it is the session`() = runTest {
-        // With the session revoked, the server has not rejected the bookmark: it waits in the queue. The
-        // pair is the 400 below.
+        // With the session revoked, the server is not rejecting the bookmark: it waits in the queue. The pair
+        // is the 400 below.
         fakeApi.failWith = HttpException(401, "Unauthorized")
 
         val result = repository.createBookmark(account, url = "https://x.com", title = "X")
@@ -117,10 +131,9 @@ class BookmarksOfflineFirstTest {
 
     @Test
     fun `a server rejection on create does not leave the bookmark pending forever`() = runTest {
-        // Inside a folder that someone else shares READ-ONLY, the app offers the add button, accepts the
-        // bookmark and leaves it PENDING_CREATE in that folder. The server answers 400 "Could not add
-        // bookmark" and will never accept it, so it is retried forever and the user sees it in the list
-        // as if it existed. Same rule as for Deck. (Seen on a device.)
+        // Inside a folder that someone else shares READ-ONLY, the server answers 400 "Could not add bookmark"
+        // and will never accept it: left PENDING_CREATE, it would be retried forever and stay in the list as if
+        // it existed.
         fakeApi.failWith = HttpException(400, "Could not add bookmark")
 
         val result = repository.createBookmark(account, url = "https://x.com", title = "X")
@@ -157,10 +170,9 @@ class BookmarksOfflineFirstTest {
 
     @Test
     fun `a title changed offline is uploaded with the next online edit`() = runTest {
-        // Offline the title was changed; when the network came back, and before the queue drained, the
-        // description was edited. The PUT carried only the description, went through and the row was
-        // counted as uploaded: the title never arrived and the next refresh overwrote it with the
-        // server's. (Seen on a device.)
+        // The title is changed offline and, with the network back but the queue not drained yet, the
+        // description is edited. If the PUT carried only the description and the row were counted as uploaded,
+        // the next refresh would overwrite the title with the server's.
         dao.stored.add(
             bookmarkEntity(
                 id = 5, accountId = accId, title = "Title offline",
@@ -293,9 +305,9 @@ class BookmarksOfflineFirstTest {
 
     @Test
     fun `deleting a bookmark from a read-only folder owned by someone else is NOT counted as done`() = runTest {
-        // User A deletes a bookmark from a folder that B shares read-only; the server answers 400
-        // "Not found" when removing it from the folder. Read as "offline", it would stay PENDING_DELETE
-        // forever and the app would say "1 bookmark deleted".
+        // The bookmark is in a folder that another user shares read-only: the server answers 400 "Not found"
+        // when removing it. Read as "offline", it would stay PENDING_DELETE forever and the app would say "1
+        // bookmark deleted".
         dao.stored.add(bookmarkEntity(id = 790, accountId = accId, folders = "167"))
         fakeApi.failWith = HttpException(400, "Not found")
 
@@ -452,11 +464,10 @@ class BookmarksOfflineFirstTest {
 
     @Test
     fun renameTag_serverSaysSuccessButDidNotApply_revertsAndFails() = runTest {
-        // Real case: the bookmarks that carry the tag belong to ANOTHER user and are only seen
-        // through a shared folder. `PUT /tag/{old}` finds nothing to rename, does nothing… and answers
-        // 200 {"status":"success"}. Before, the optimistic write stayed in Room as SYNCED and the
-        // reconcile reverted it later without saying anything: you renamed, saw the change, and a while
-        // later the old name came back.
+        // When the bookmarks that carry the tag belong to ANOTHER user and are only seen through a shared
+        // folder, `PUT /tag/{old}` finds nothing to rename, does nothing… and answers 200 {"status":"success"}.
+        // Trusting it would leave the new name on screen until the next refresh silently brought the old one
+        // back.
         tagDao.stored.add(tagEntity(name = "work", accountId = accId))
         fakeApi.tagsResponse = listOf("work")
         fakeApi.renameTagSilentlyIgnored = true
@@ -464,7 +475,7 @@ class BookmarksOfflineFirstTest {
         val result = repository.renameTag(account, oldTag = "work", newTag = "job")
 
         assertTrue(result.isFailure, "a rename that was not applied cannot be reported as success")
-        // And the local state goes back to where it was instead of lying.
+        // And the local state goes back to the old name.
         assertNull(tagDao.getTagByName("job", accId))
         assertNotNull(tagDao.getTagByName("work", accId))
     }
@@ -695,7 +706,7 @@ fun folderDTO(
     userId = "alice"
 )
 
-/** Stateful in-memory [BookmarkDao] for offline-first tests (mirrors the Notes FakeNoteDao). */
+/** Stateful in-memory [BookmarkDao] for offline-first tests. */
 class FakeBookmarkDao : BookmarkDao {
     val stored = mutableListOf<BookmarkEntity>()
 
@@ -719,6 +730,11 @@ class FakeBookmarkDao : BookmarkDao {
 
     override suspend fun deleteBookmark(bookmarkId: Int, accountId: String) {
         stored.removeAll { it.id == bookmarkId && it.accountId == accountId }
+    }
+
+    override suspend fun countClick(url: String, accountId: String) {
+        stored.filter { it.url == url && it.accountId == accountId }
+            .forEach { upsertBookmark(it.copy(clickcount = it.clickcount + 1)) }
     }
 
     override suspend fun deleteAll() {

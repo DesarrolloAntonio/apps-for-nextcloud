@@ -62,8 +62,7 @@ fun NewsFeedItem(
     onClick: () -> Unit,
     searchResultCount: Int? = null,
     position: ListGroupPosition = ListGroupPosition.Single,
-    // Same pattern as [NewsFolderItem]: the ⋮ only shows if something is wired to it, so old
-    // callers (and the previews) stay the same.
+    // Like in [NewsFolderItem], the ⋮ only shows if something is wired to it.
     onRename: (() -> Unit)? = null,
     onMove: (() -> Unit)? = null,
     onDelete: (() -> Unit)? = null,
@@ -226,16 +225,11 @@ fun NewsFolderItem(
     isExpanded: Boolean,
     onFolderClick: () -> Unit,
     /**
-     * **Open** the folder, to see all its articles together. A tap only collapses and expands, so
-     * without this `SelectFolder` and `MarkFolderRead` were dead on Android: there was no way to reach
-     * a folder's articles. The settings already promised the gesture:
-     * «Long press to view all its articles».
+     * **Open** the folder, to see all its articles together. It is the long press; with
+     * [FolderTapBehavior.CHEVRON_ONLY], the tap.
      */
     onFolderLongClick: (() -> Unit)? = null,
-    /**
-     * The «Expand folder by tapping» setting was saved but **nobody read it**, so
-     * *Chevron only* did nothing. Here it decides what a tap on the row does.
-     */
+    /** The «Expand folder by tapping» setting: what a tap on the row does. */
     tapBehavior: FolderTapBehavior = FolderTapBehavior.ENTIRE_ROW,
     onFeedClick: (NewsFeed) -> Unit,
     selectedFeed: NewsFeed?,
@@ -247,8 +241,8 @@ fun NewsFolderItem(
     onFeedMove: ((NewsFeed) -> Unit)? = null,
     onFeedDelete: ((NewsFeed) -> Unit)? = null,
     /**
-     * On the first sync the folders arrive before their feeds, and each one briefly said «0 feeds».
-     * While that lasts, the count is not stated.
+     * On the first sync the folders arrive before their feeds. While that lasts the count is not shown,
+     * because it would say «0 feeds».
      */
     countStillLoading: Boolean = false,
     modifier: Modifier = Modifier
@@ -272,11 +266,8 @@ fun NewsFolderItem(
     )
 
     Column(modifier = modifier) {
-        // Main folder card — M3 Expressive ListItem pattern:
-        //  - Surface wrapper provides shape + container colour
-        //  - ListItem provides canonical heights/padding/typography colours
-        //  - Leading slot uses a MaterialShape "cookie" disk for the
-        //    organic, expressive feel from the M3 lists guidelines.
+        // Main folder card: the Surface gives the shape and the container colour, and ListItem the M3
+        // heights, padding and typography.
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
@@ -307,9 +298,6 @@ fun NewsFolderItem(
         ) {
             ListItem(
                 leadingContent = {
-                    // M3 Expressive mosaic: pick shape AND colour pair from
-                    // a deterministic palette based on folder id so the list
-                    // reads as a hand-crafted set, like the M3 list reference.
                     val tile = rememberFolderTile()
                     Surface(
                         modifier = Modifier.size(48.dp),
@@ -357,9 +345,7 @@ fun NewsFolderItem(
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         if (totalUnread > 0) {
-                            // Pill badge with primary fill — restored after
-                            // the migration to ListItem so the count keeps
-                            // its visual weight.
+                            // Pill badge with primary fill, so that the count has visual weight.
                             Surface(
                                 shape = RoundedCornerShape(50),
                                 color = if (isSearching)
@@ -380,8 +366,7 @@ fun NewsFolderItem(
                             }
                         }
 
-                        // Overflow menu (rename / delete) — only shown when at least
-                        // one callback is wired so existing callers stay unchanged.
+                        // Overflow menu (rename / delete) — only shown when at least one callback is wired.
                         if (onRename != null || onDelete != null) {
                             Box {
                                 IconButton(
@@ -543,11 +528,8 @@ private data class FolderTile(
 )
 
 /**
- * Single, consistent tile (shape + colour) for every folder. The mosaic
- * variant felt too playful — uniform avatars give the list a calmer,
- * library-feel hierarchy. We keep the M3 Expressive `Cookie4Sided` shape
- * (rounded-square with gentle 4-sided cookie curves) and `secondaryContainer`
- * for a soft, brand-tinted disk that works across themes.
+ * The same tile (shape + colour) for every folder: uniform avatars keep the list calm. `secondaryContainer` gives a
+ * soft, brand-tinted disk that works across themes.
  */
 @Composable
 private fun rememberFolderTile(): FolderTile {
@@ -559,14 +541,7 @@ private fun rememberFolderTile(): FolderTile {
     )
 }
 
-/**
- * Asymmetric rounded shape that approximates the M3 Expressive
- * `Cookie4Sided` cookie. Used in `commonMain` so the cookie look ships to
- * every target — including iOS, where the experimental `MaterialShapes`
- * APIs from material3 1.11-alpha aren't published with the new uikit
- * klibs. The visual is ~90% of the real cookie at the small avatar sizes
- * we use here.
- */
+/** Asymmetric rounded shape that approximates the M3 Expressive `Cookie4Sided` at small avatar sizes. */
 private val cookieLikeShape: Shape = RoundedCornerShape(
     topStart = CornerSize(18.dp),
     topEnd = CornerSize(14.dp),

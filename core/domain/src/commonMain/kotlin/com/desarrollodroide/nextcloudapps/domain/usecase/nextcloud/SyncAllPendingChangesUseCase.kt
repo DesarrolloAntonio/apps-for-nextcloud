@@ -18,16 +18,14 @@ data class PendingSyncOutcome(
 /**
  * Uploads whatever is left in the offline queue of **all four modules**, one after another.
  *
- * Each module already knows how to upload its own data, but it only did so from its own screen: a
- * bookmark saved offline from the share sheet stayed on the phone until Bookmarks was opened.
- * This does not duplicate that logic: it calls the same uploads the screens use (the
- * `SyncPending*UseCase` of each module are thin wrappers over these same managers). It is
- * triggered outside the screens by Android (WorkManager, when the network comes back, even if the
- * app is closed) and iOS (on returning to the foreground and in the background with
- * `BGTaskScheduler`).
+ * The screens only upload their own module, so without this a bookmark saved offline from the share sheet would
+ * stay on the phone until Bookmarks is opened. It calls the same uploads the screens use (the
+ * `SyncPending*UseCase` of each module are thin wrappers over these same managers). It is triggered outside the
+ * screens by Android (WorkManager, when the network comes back, even if the app is closed) and iOS (on
+ * returning to the foreground and in the background with `BGTaskScheduler`).
  *
- * A module that fails does not stop the others. It is the pair of
- * [ObservePendingOfflineChangesUseCase]: a new module with an offline queue has to be added to both.
+ * A module that fails does not stop the others. It is the pair of [ObservePendingOfflineChangesUseCase]: a new
+ * module with an offline queue has to be added to both.
  */
 class SyncAllPendingChangesUseCase(
     private val authRepository: AuthRepository,

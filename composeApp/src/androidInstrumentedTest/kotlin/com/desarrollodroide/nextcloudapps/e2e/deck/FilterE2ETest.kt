@@ -21,13 +21,14 @@ import org.junit.runner.RunWith
  * - Combined filters (AND logic between categories)
  *
  * Uses the "filter_tests" board (for its labels Bug/Feature), but every test seeds its OWN column
- * `QA_E2E_Filter_<n>` through the Deck API with the 11 cards below and deletes it in tearDown
- * (see [DeckTestApi]). The UI side is read-only.
+ * `QA_E2E_Filter_<n>` through the Deck API with the 11 cards below and deletes it in tearDown (see
+ * [DeckTestApi]). The UI side is read-only.
  *
  * Board setup: see E2E_SERVER_SETUP.md and filter_tests.json
  *
  * Run with:
- * ./gradlew :composeApp:connectedAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.desarrollodroide.nextcloudapps.e2e.deck.FilterE2ETest
+ * ./gradlew :composeApp:connectedAndroidTest \
+ * -Pandroid.testInstrumentationRunnerArguments.class=com.desarrollodroide.nextcloudapps.e2e.deck.FilterE2ETest
  */
 @RunWith(AndroidJUnit4::class)
 @LargeTest
@@ -98,13 +99,13 @@ class FilterE2ETest : BaseE2ETest() {
     }
 
     /**
-     * Creates the own column `QA_E2E_Filter_<n>` on `filter_tests` and seeds it through the API with
-     * the 11 cards of the catalogue (same labels, assignees, due dates and done state as those of
-     * "main", with a `QF ` prefix so they aren't confused with them). Deleted in `tearDown`.
+     * Creates the own column `QA_E2E_Filter_<n>` on `filter_tests` and seeds it through the API with the 11
+     * cards of the catalogue (same labels, assignees, due dates and done state as those of "main", with a `QF `
+     * prefix so they aren't confused with them). Deleted in `tearDown`.
      *
-     * This way the suite no longer depends on what other suites leave in "main" (a colour, an extra
-     * card…). The filter applies to the whole board, so it also filters "main"; that doesn't matter,
-     * only the `QF *` cards are searched for.
+     * This way the suite does not depend on what other suites leave in "main" (a colour, an extra card…). The
+     * filter applies to the whole board, so it also filters "main"; that doesn't matter, only the `QF *` cards
+     * are searched for.
      */
     private fun seedOwnColumn() {
         val col = createOwnColumns(TEST_BOARD_NAME).first()

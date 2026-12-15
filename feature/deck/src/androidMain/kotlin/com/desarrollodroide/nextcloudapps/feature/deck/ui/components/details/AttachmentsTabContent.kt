@@ -58,18 +58,14 @@ fun AttachmentsTabContent(
     onDeleteAttachment: (Int) -> Unit,
     /** The board is shared without permission to edit. */
     readOnly: Boolean = false,
-    /**
-     * Pastes an image from the clipboard. Null = the platform does not offer it
-     * (iOS for now), and then the button is not drawn.
-     */
+    /** Pastes an image from the clipboard. Null = it is not offered, and then the button is not drawn. */
     onPasteImage: (() -> Unit)? = null,
     /** An image is waiting in the clipboard; otherwise the button is dimmed. */
     canPasteImage: Boolean = false,
     isUploading: Boolean = false
 ) {
-    // A single list: the header is the first item and the states (loading, empty) go INSIDE it.
-    // The header used to be drawn only in the branch with attachments, so opening "Files" on a
-    // card with none left the screen without header, tabs and back arrow.
+    // A single list: the header is the first item and the states (loading, empty) go INSIDE it. Otherwise a card with
+    // no files would be left without header, tabs and back arrow.
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         state = listState,

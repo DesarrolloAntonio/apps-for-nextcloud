@@ -8,7 +8,6 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.unit.dp
 import com.desarrollodroide.nextcloudapps.feature.ui.components.exposeTestTags
 
 @Composable
@@ -21,10 +20,9 @@ fun RenameFolderDialog(
     var titleError by rememberSaveable { mutableStateOf(false) }
 
     AlertDialog(
-        // A `Dialog` opens its own composition root, so MainActivity's `testTagsAsResourceId`
-        // does not reach it: without this, the test tags inside are invisible to UiAutomator even
-        // though they are on screen.
-        // `imePadding`: without it the buttons go BEHIND the keyboard.
+        // A `Dialog` opens its own composition root, so MainActivity's `testTagsAsResourceId` does not reach it:
+        // without `exposeTestTags`, UiAutomator does not see the test tags inside. Without `imePadding` the buttons
+        // are hidden BEHIND the keyboard.
         modifier = Modifier.exposeTestTags().imePadding(),
         onDismissRequest = onDismiss,
         icon = {
@@ -53,8 +51,6 @@ fun RenameFolderDialog(
         },
         confirmButton = {
             TextButton(
-                // The confirm button had no `testTag` while the cancel one did, so tests could only tap it
-                // by its English text. An identifier costs nothing and survives a wording change.
                 modifier = Modifier.testTag("bm_dlg_rename_folder_confirm"),
                 onClick = {
                     if (title.isBlank()) {

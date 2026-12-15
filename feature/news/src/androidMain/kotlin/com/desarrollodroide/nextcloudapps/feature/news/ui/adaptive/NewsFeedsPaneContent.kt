@@ -40,11 +40,8 @@ import com.desarrollodroide.nextcloudapps.model.news.NewsFolder
 fun NewsFeedsPaneContent(
     folders: List<NewsFolder>,
     /**
-     * ALL the account's folders, for the destination pickers.
-     *
-     * The add-feed and move-feed dialogs used the **visible** list, and with «Hide empty folders» on,
-     * a newly created folder (empty by definition) did not show up as a destination: there was no
-     * way to put the first feed in it.
+     * ALL the account's folders, for the destination pickers. With «Hide empty folders» on, [folders] lacks a newly
+     * created one, and there would be no way to put the first feed in it.
      */
     allFolders: List<NewsFolder> = folders,
     feeds: List<NewsFeed>,
@@ -131,16 +128,11 @@ fun NewsFeedsPaneContent(
                         }
                     },
                     actions = {
-                        // Offline-first: pending read/star changes — tap to push now. On the home
-                        // (feeds) top bar, matching iOS' NewsFeedsView toolbar.
-                        // On tablet this button lives in the RIGHT pane (the article list) and is redundant
-                        // here: both panes are visible at once and the same button with the same badge would
-                        // show twice. On phone each screen is on its own, so it shows in both. The right pane
-                        // is always populated on tablet (auto-selection of the first unread feed, or the Unread
-                        // filter), so hiding it here never leaves the user without a button.
+                        // Offline-first: pending read/star changes — tap to push now. On tablet the right pane, which
+                        // is always populated, has this same button, so here it would show twice.
                         //
-                        // `|| isSyncing`: otherwise the button vanishes halfway through the spin when the
-                        // counter reaches 0 (same rule as iOS).
+                        // `|| isSyncing`: otherwise the button vanishes halfway through the
+                        // spin when the counter reaches 0.
                         if (!isExpanded && (pendingSyncCount > 0 || isSyncing)) {
                             SyncIconButton(
                                 isSyncing = isSyncing,
@@ -151,8 +143,7 @@ fun NewsFeedsPaneContent(
                             )
                         }
 
-                        // FAB on phone; on tablet the FAB would sit inside the feeds pane and cover rows
-                        // (it covered "Jake Wharton"), so there it goes back to the top bar.
+                        // A FAB on phone; on tablet it would sit inside the feeds pane and cover rows.
                         if (isExpanded) {
                             Box {
                                 FilledIconButton(
@@ -325,8 +316,8 @@ fun NewsFeedsPaneContent(
         )
     }
 
-    // Rename feed. The title belongs to the client: the server keeps whatever you set and
-    // no longer overwrites it with the RSS one.
+    // Rename feed. The title belongs to the client: the server keeps whatever is set and does not
+    // overwrite it with the RSS one.
     feedToRename?.let { feed ->
         RenameFeedDialog(
             initialTitle = feed.title,
@@ -651,11 +642,7 @@ private fun RenameFolderDialog(
     )
 }
 
-/**
- * The two entries of News' "+" menu. They live here on their own because two hosts use them
- * (the top bar button on tablet and the FAB on phone), and duplicating them would let them
- * drift apart over time.
- */
+/** The two entries of News' "+" menu, shared by the top bar button (tablet) and the FAB (phone). */
 @Composable
 private fun ColumnScope.NewsAddMenuItems(
     onNewFeed: () -> Unit,

@@ -51,11 +51,11 @@ import com.desarrollodroide.nextcloudapps.review.InAppReviewPrompter
 /**
  * Navigate **only once** per tap.
  *
- * Two quick taps on the back arrow of Settings ran two `popBackStack()` calls (the second one
- * arrives before the screen has left), so Home was popped too and the app was left **blank**, with
- * no way out but Back (which closes the app). So it only acts if the screen that asks for it is
- * still the top one (RESUMED); the second tap lands on an entry that is already leaving and does
- * nothing. The same goes for opening the same destination twice.
+ * Two quick taps on the back arrow of Settings would run two `popBackStack()` calls (the second one arrives
+ * before the screen has left): Home would be popped too and the app left **blank**, with no way out but Back
+ * (which closes the app). So it only acts if the screen that asks for it is still the top one (RESUMED); the
+ * second tap lands on an entry that is already leaving and does nothing. The same goes for opening the same
+ * destination twice.
  */
 private fun NavHostController.isOnScreen(): Boolean =
     currentBackStackEntry?.lifecycle?.currentState?.isAtLeast(Lifecycle.State.RESUMED) == true
@@ -74,11 +74,10 @@ fun NextcloudNavHost(
     navController: NavHostController = rememberNavController(),
     sessionUseCase: SessionUseCase = koinInject()
 ) {
-    // With `produceState(null)`, the first frame after recreating the activity did not draw the
-    // NavHost. If a second configuration change arrived in that gap (dark mode + font size at the
-    // same time, foldables, resizing windows), the NavController was saved without a graph, lost
-    // the restored back stack and the app went back to Home. Kept in `rememberSaveable`, after a
-    // recreation the destination is already known in the first frame.
+    // `rememberSaveable`, so that after recreating the activity the destination is already known in the first
+    // frame. Otherwise that frame does not draw the NavHost, and a second configuration change arriving in that
+    // gap (dark mode + font size at the same time, foldables, resizing windows) saves the NavController without
+    // a graph: the restored back stack is lost and the app goes back to Home.
     var startDestination by rememberSaveable { mutableStateOf<String?>(null) }
     LaunchedEffect(Unit) {
         if (startDestination == null) {
@@ -243,10 +242,9 @@ private fun InAppReviewHost(navController: NavHostController) {
 /**
  * The server no longer accepts the session (app password revoked or expired).
  *
- * Each module used to show "401 Unauthorized" with a "Retry" that failed again, and the only way
- * out (Settings › Logout) was mentioned nowhere. Now the dialog says what is happening and takes
- * the user to login without deleting local data ([SessionUseCase.signInAgain]). "Not now" parks it
- * until the next session: what is on the device can still be read.
+ * No "Retry" will fix it, so the dialog says what is happening and takes the user to login without deleting
+ * local data ([SessionUseCase.signInAgain]). "Not now" parks it until the next session: what is on the device
+ * can still be read.
  */
 @Composable
 private fun SessionEndedDialogHost(navController: NavHostController, sessionUseCase: SessionUseCase) {

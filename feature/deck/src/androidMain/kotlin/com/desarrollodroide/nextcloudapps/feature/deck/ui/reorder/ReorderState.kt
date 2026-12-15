@@ -52,18 +52,16 @@ data class AutoScrollConfig(
  * Central state for reorder operations within a single LazyList.
  *
  * Architecture:
- * - Gesture detection happens at the CONTAINER level ([ReorderContainer]),
- *   NOT on individual items.
+ * - Gesture detection happens at the CONTAINER level ([ReorderContainer]), NOT on individual items.
  * - Items only register their coordinates via [reorderableItem] modifier.
  * - Auto-scroll is built-in when dragging near container edges.
  * - Swap logic uses directional checking to prevent oscillation.
  *
- * Key difference from previous implementation:
- * - [itemBeingDraggedOffset] is the TOP-LEFT position of the floating overlay,
- *   adjusted so the item center aligns with the finger position.
+ * Positions:
+ * - [itemBeingDraggedOffset] is the TOP-LEFT position of the floating overlay, which keeps the point where the item
+ *   was grabbed under the finger.
  * - [onDrag] receives pointer position (relative to container), NOT delta.
- * - Passing null to [onDrag] re-evaluates swaps without moving the overlay
- *   (used after auto-scroll).
+ * - Passing null to [onDrag] re-evaluates swaps without moving the overlay (used after auto-scroll).
  */
 @Stable
 class ReorderState<T> internal constructor(
@@ -107,10 +105,8 @@ class ReorderState<T> internal constructor(
         internal set
 
     /**
-     * Offset from pointer to item top-left, captured at drag start.
-     * Kept constant during drag so the overlay doesn't jump —
-     * it "sticks" to where you touched, instead of jumping to centre the item on the finger
-     * which always centers the item on the finger.
+     * Offset from pointer to item top-left, captured at drag start. It is kept constant during the drag so the
+     * overlay "sticks" to where you touched, instead of jumping to centre the item on the finger.
      */
     private var pointerToItemOffset: Offset = Offset.Zero
 

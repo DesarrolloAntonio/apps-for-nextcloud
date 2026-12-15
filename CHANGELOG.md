@@ -38,6 +38,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Bookmarks: moving a folder that was renamed offline no longer loses the new name.
 - News: articles load from slow servers too, where the download was cut off after 20 seconds. If the
   first download is interrupted, coming back to News completes it.
+- Deck: a comment that could not be sent, or a description half written when the screen rotates or
+  closes, is no longer lost.
+- Deck: dragging a card while a filter is on leaves it where it was dropped, and boards shared as
+  read-only no longer offer changes that the server rejects.
+- Deck: on iOS, boards with changes waiting to be uploaded say so.
+- Notes: typing never waits for the connection. The note is saved on the device and uploaded afterwards,
+  so text is no longer lost, nor the note duplicated, when both things happened at once.
+- Notes: if the same note changes on the web while it is being edited, both versions are kept for you to
+  choose. "Keep both" no longer loses yours when the connection fails.
+- Notes: "Change category" from the list no longer opens the note, and rotating the phone no longer leaves
+  the editor.
+- Bookmarks: leaving the trash or another filter before it loads no longer mixes its contents with the
+  next screen.
+- Bookmarks: a folder shared as read-only is no longer offered as a destination, and what is inside a
+  folder shared with write access can be changed too.
+- Bookmarks: moving several bookmarks no longer leaves copies in the trash, and sorting works in Archived
+  and Untagged.
+- News: "mark as read when scrolling" only marks the articles that have been on screen.
+- News: searching in Unread only finds unread articles, the arrows between articles work in "All", and the
+  notice of an error can be closed.
+- News: images from addresses such as `static.example.com` are shown again.
+- Sign-in: closing the browser window right after authorising the app still signs you in.
+- The app no longer closes when opening a link on a device without a browser.
 
 ### Removed
 - Unused code: the unfinished Maps module, the old login screen, and dead Kotlin and Swift helpers.

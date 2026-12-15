@@ -64,7 +64,7 @@ private data class HomeTile(
     val badgeLabel: String? = null,
     val dimmed: Boolean = false,
 ) {
-    /** `home_tile_deck`, `home_tile_more`… — the ones the UI tests already use. */
+    /** `home_tile_deck`, `home_tile_more`…: the identifiers of the UI tests. */
     val testTag: String get() = app?.testTag ?: "home_tile_$key"
 }
 
@@ -73,8 +73,7 @@ private val HOME_TILES = listOf(
         key = "deck",
         label = "Deck",
         description = "Kanban project management",
-        // The design changes the icon: a kanban board says what Deck is much better than the
-        // generic Dashboard square.
+        // A kanban board says what Deck is much better than the generic Dashboard square.
         icon = Icons.Filled.ViewKanban,
         accent = ExpressiveAccent.Coral,
         restShape = ExpressiveShape.Clover,
@@ -142,16 +141,16 @@ fun HomeScreen(
         containerColor = MaterialTheme.colorScheme.surface,
     ) { innerPadding ->
         LazyVerticalGrid(
-            // Adaptive instead of the design's fixed 2 columns: on phones it gives 2 anyway, and
-            // on tablets the grid fills itself instead of leaving half the screen empty.
+            // Adaptive: on phones it gives the 2 columns of the design, and on tablets the grid fills itself instead of
+            // leaving half the screen empty.
             columns = GridCells.Adaptive(minSize = 150.dp),
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding),
             contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 32.dp),
             horizontalArrangement = Arrangement.spacedBy(16.dp),
-            // Aligned to the top, on tablets too: centring it moved the header —icon and
-            // settings— to mid-screen. The gap below on tablets is accepted.
+            // Aligned to the top, on tablets too: centring it would move the header —icon and settings— to mid-screen.
+            // The gap below on tablets is accepted.
             verticalArrangement = Arrangement.spacedBy(32.dp),
         ) {
             item(span = { GridItemSpan(maxLineSpan) }) {
@@ -246,8 +245,8 @@ private fun HomeHeader(onSettingsClick: () -> Unit) {
         )
         Text(
             text = "Choose an app to get started",
-            // No `bottom`: the grid already puts 32dp between rows and the header is one of them,
-            // so adding it here summed up to 64dp of dead space under the greeting.
+            // No `bottom`: the grid already puts 32dp between rows and the header is one of them, so adding it here
+            // would leave 64dp of dead space under the greeting.
             modifier = Modifier.padding(top = 8.dp),
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,

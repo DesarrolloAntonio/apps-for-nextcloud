@@ -20,9 +20,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import com.desarrollodroide.nextcloudapps.model.notes.NoteConflictResolution
 
-/**
- * Regression suite for the Notes ETag and conflict handling, plus the cache-clear coupling.
- */
+/** Notes ETag and conflict handling, plus the cache-clear coupling. */
 class NotesRepositoryImplTest {
 
     private lateinit var fakeApi: FakeNotesApi
@@ -75,8 +73,8 @@ class NotesRepositoryImplTest {
 
     @Test
     fun getNotes_categoryQuery_neverSendsConditionalEtag() = runTest {
-        // The cached ETag belongs to the FULL query; sending it on a
-        // category request produced a spurious 304 that returned ALL notes.
+        // The cached ETag belongs to the FULL query; sent on a category request it would produce a spurious 304
+        // that returns ALL notes.
         fakeApi.etagToReturn = "etag-1"
         fakeApi.notesToReturn = listOf(dto(id = 1, category = "work"))
 
@@ -204,7 +202,7 @@ class NotesRepositoryImplTest {
 
         val result = repository.updateNote(accountA, noteId = 5, content = "edited")
 
-        // Offline-first: the 412 is no longer surfaced — the local edit is kept and parked CONFLICT.
+        // Offline-first: the 412 does not surface — the local edit is kept and parked CONFLICT.
         assertTrue(result.isSuccess)
         val stored = fakeDao.stored.single { it.id == 5 }
         assertEquals(NotesSyncStatus.CONFLICT, stored.syncStatus)
@@ -260,9 +258,9 @@ class NotesRepositoryImplTest {
 
     @Test
     fun `a 412 because someone else marked it favorite does not swallow the category change`() = runTest {
-        // Online path. The row's etag went stale because someone marked the note favorite from the web.
-        // The category PUT gets a 412, the server content equals ours, and that was enough to count the
-        // row as uploaded: the category never arrived and the next refresh brought back the old one.
+        // Online path. The row's etag is stale because someone marked the note favorite from the web, so the
+        // category PUT gets a 412. That the server content equals ours does not mean the row is uploaded: the
+        // category would never arrive and the next refresh would bring back the old one.
         fakeDao.stored.add(entity(id = 5, accountId = accountAId, etag = "old"))
         fakeApi.notesToReturn = listOf(dto(id = 5, etag = "fresh").copy(favorite = true))
         fakeApi.currentEtagOnServer = "fresh"
@@ -296,9 +294,9 @@ class NotesRepositoryImplTest {
 
     @Test
     fun `an edit queued offline uploads with the next one even if it is another field`() = runTest {
-        // Text was written offline and the queue had not uploaded it yet. When the network came back the
-        // user marked the note favorite: the PUT carried only `favorite`, went through and the row was
-        // counted as uploaded, so the next refresh overwrote the text with the server's.
+        // There is text written offline that the queue has not uploaded yet and the user marks the note
+        // favorite. If the PUT carried only `favorite` and the row were counted as uploaded, the next refresh
+        // would overwrite the text with the server's.
         fakeDao.stored.add(
             entity(id = 5, accountId = accountAId, etag = "e5", syncStatus = NotesSyncStatus.PENDING_UPDATE)
                 .copy(content = "text written offline", pendingFields = "content")
@@ -316,8 +314,8 @@ class NotesRepositoryImplTest {
 
     @Test
     fun `with nothing pending - marking favorite sends only the favorite`() = runTest {
-        // The pair: the fix cannot turn every PUT into the whole row, which is exactly what overwrote
-        // what someone else had changed on the web.
+        // The pair: the PUT cannot carry the whole row either, or it would overwrite what someone else has
+        // changed on the web.
         fakeDao.stored.add(entity(id = 5, accountId = accountAId, etag = "e5"))
         fakeApi.notesToReturn = listOf(dto(id = 5, etag = "e5"))
         fakeApi.currentEtagOnServer = "e5"
@@ -333,9 +331,9 @@ class NotesRepositoryImplTest {
 
     @Test
     fun `a 401 on save does NOT mark the note read-only - it leaves it queued`() = runTest {
-        // With the session revoked, saving one's own note marked it READ-ONLY —forever: the list cannot
-        // unmark it— and threw away what was written. A 401 is the session, not the note. The pair is
-        // the 403 test below.
+        // A 401 is the session, not the note. Taken for a rejection, it would mark the user's own note
+        // READ-ONLY —forever: the list cannot unmark it— and throw away what was written. The pair is the 403
+        // test below.
         fakeDao.stored.add(entity(id = 5, accountId = accountAId, etag = "old"))
         fakeApi.throwOnUpdate = HttpException(401, "Unauthorized")
 
@@ -366,8 +364,8 @@ class NotesRepositoryImplTest {
 
     @Test
     fun `but a network failure STILL queues the edit`() = runTest {
-        // The negative pair: if any failure reverted, it would take the offline queue with it, which is
-        // half the app. Only the server's rejection (401/403) reverts.
+        // The negative pair: if any failure undid the edit, it would take the offline queue with it. Only a 403
+        // from the server does.
         fakeDao.stored.add(entity(id = 5, accountId = accountAId, etag = "old"))
         fakeApi.throwOnUpdate = RuntimeException("Unable to resolve host")
 
@@ -478,10 +476,9 @@ class NotesRepositoryImplTest {
 
     @Test
     fun `a 403 when deleting the note returns it to the list and reports it`() = runTest {
-        // A note that someone else shares read-only disappeared from the list and stayed PENDING_DELETE
-        // forever, saying nothing, while it was still on the server. (Seen on a device.) The guard for
-        // read-only notes does not fire because the API LIST says `readonly=false` (a server quirk): the
-        // 403 safety net is needed.
+        // The guard for read-only notes does not fire because the API LIST says `readonly=false` (a server
+        // quirk), so the 403 is the only notice. Without handling it, the note would disappear from the list
+        // and stay PENDING_DELETE forever while still on the server.
         fakeDao.stored.add(entity(id = 7, accountId = accountAId, etag = "e7"))
         fakeApi.throwOnDelete = HttpException(403, "Forbidden")
 
@@ -534,10 +531,9 @@ class NotesRepositoryImplTest {
 
     @Test
     fun `deleting a read-only note neither hides it nor leaves a zombie pending`() = runTest {
-        // The delete is optimistic: the row goes to PENDING_DELETE and the list hides it at once. On a
-        // note shared without write permission the server answers 403, so the note disappeared from the
-        // app with a "Note deleted" while still alive on the server, and the row stayed PENDING_DELETE
-        // forever, inflating the sync badge. (Seen on the emulator.)
+        // The delete is optimistic: the row goes to PENDING_DELETE and the list hides it at once. On a note
+        // shared without write permission the server answers 403: the note has to come back, or it would be
+        // hidden from the app and counted as pending forever while still alive on the server.
         fakeDao.stored.add(entity(id = 9, accountId = accountAId).copy(readonly = true))
 
         val result = repository.deleteNote(accountA, noteId = 9)
@@ -597,8 +593,8 @@ class NotesRepositoryImplTest {
 
     @Test
     fun getNotes_prunesSyncedNotesTheServerNoLongerReturns() = runTest {
-        // Before, Notes was NEVER pruned: a note deleted from the web or from another device stayed in
-        // the list, in search and in the category counters until logout.
+        // Without pruning, a note deleted from the web or from another device would stay in the list, in search
+        // and in the category counters until logout.
         fakeDao.stored += entity(id = 1, accountId = accountAId)
         fakeDao.stored += entity(id = 2, accountId = accountAId)
         fakeApi.notesToReturn = listOf(dto(id = 1))
@@ -780,8 +776,8 @@ class NotesRepositoryImplTest {
 
     @Test
     fun updateNote_cancelledWhileThePutIsInFlight_stillMarksTheNoteSynced() = runTest {
-        // Autosave is cancelled when "save" is pressed; with the PUT half done the note stayed
-        // PENDING_UPDATE and nobody uploaded it again.
+        // Autosave is cancelled when "save" is pressed: a PUT cut halfway would leave the note PENDING_UPDATE
+        // with nobody to upload it.
         fakeDao.upsertNote(entity(id = 9, accountId = accountAId, etag = "e9"))
         fakeApi.updateGate = kotlinx.coroutines.CompletableDeferred()
 
@@ -796,8 +792,8 @@ class NotesRepositoryImplTest {
     }
 
     // ==================== Conflict on a note deleted on the server ====================
-    // The conflicted note was deleted on the web; the three options of the tray requested the remote
-    // version, the 404 took them all down and the notice never went away (Android and iOS).
+    // The three options of the tray request the remote version: if the note has been deleted on the web, the
+    // 404 must not take them down, or the conflict could never be resolved.
 
     private suspend fun conflictOnDeletedNote() {
         fakeDao.upsertNote(entity(id = 7, accountId = accountAId, title = "QA_Borrada", syncStatus = NotesSyncStatus.CONFLICT))

@@ -10,13 +10,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 /**
- * The title of a sidebar section — "QUICK ACCESS", "FOLDERS", "CATEGORIES" — from the design.
- *
- * It exists because the three screens that needed it each wrote it their own way: Bookmarks with
- * `titleSmall` in primary, Notes the same but with another margin, and News with `titleMedium`
- * `SemiBold` in `onSurface` — three sizes, two colors and three spacings for the same thing. In
- * small caps it does not compete with the rows it heads, which is what News's did: it weighed as
- * much as the filters themselves.
+ * The title of a sidebar section — "QUICK ACCESS", "FOLDERS", "CATEGORIES" —, the same one for Bookmarks, Notes and
+ * News. In small caps it does not compete with the rows it heads.
  */
 @Composable
 fun SectionLabel(

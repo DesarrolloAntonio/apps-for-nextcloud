@@ -9,18 +9,15 @@ import java.util.concurrent.ConcurrentHashMap
 /**
  * Byte cap for a remote image: above it, it is not even downloaded.
  *
- * Feeds sometimes serve the uncompressed original as `enclosureLink` — "NASA Image of the Day"
- * ships PNGs of 97, 109 and 209 MB — and Coil downloads it WHOLE to disk before shrinking it to
- * 56 dp. Coil's disk cache is 2 % of the free space (≈146 MB on an emulator), so the 209 MB one
- * does not even fit: it is deleted after being read and every time the row is drawn again without
- * the memory cache it is downloaded again, also over mobile data.
+ * Feeds sometimes serve the uncompressed original as `enclosureLink` ("NASA Image of the Day" ships PNGs of up to
+ * 209 MB), and Coil downloads it WHOLE to disk before shrinking it to 56 dp. The biggest ones do not even fit in
+ * Coil's disk cache, 2 % of the free space, so they would be downloaded again every time the row is drawn without
+ * the memory cache, also over mobile data.
  *
- * Among 443 image attachments in a test feed set, 30 MiB lets through those of ≤28 MB and blocks 4
- * (three NASA PNGs and a 64 MB JPG). Without a cap, some of them end up showing after 20–40 s of
- * spinner; with it they do not: the list row has no thumbnail and the article offers "Open Image".
+ * For an image above the cap, the list row has no thumbnail and the article offers "Open Image".
  *
- * It lives in `feature/ui` and not in `composeApp` so the News rows can tell this failure apart
- * from the others ([isImageTooLarge]); `composeApp` depends on `feature/ui`, not the other way.
+ * It lives in `feature/ui` and not in `composeApp` so the News rows can tell this failure apart from the others
+ * ([isImageTooLarge]); `composeApp` depends on `feature/ui`, not the other way.
  */
 const val MAX_IMAGE_BYTES: Long = 30L * 1024 * 1024
 

@@ -29,10 +29,9 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- * `mergeAndSaveBoards` is the route that **deletes boards** when the server stops mentioning them,
- * and a board takes with it by cascade its stacks, its cards and the comments of those cards. Until
- * now it had not a single test: `BoardRepositoryImpl` receives the whole `DeckDatabase` and there
- * were no fakes for its DAOs. These tests are the net under the sweep protection.
+ * `mergeAndSaveBoards` is the route that **deletes boards** when the server stops mentioning them, and a board
+ * takes with it by cascade its stacks, its cards and the comments of those cards. These tests are the net under
+ * the sweep protection.
  *
  * No network is needed: `mergeAndSaveBoards` already receives the server's boards.
  */
@@ -196,8 +195,8 @@ class BoardRepositoryImplTest {
 
     @Test
     fun `if the server rejects it - the transfer does NOT report success`() = runTest {
-        // The negative pair: without this, "calls the endpoint" would pass just the same with the
-        // unconditional `Result.success` of before. The real 401 is "you are not the owner".
+        // The negative pair: without this, "calls the endpoint" would pass just the same with an unconditional
+        // `Result.success`. A 401 here is "you are not the owner".
         api.transferOwnerError = IllegalStateException("Only the board owner can transfer ownership")
 
         val result = repository.transferBoardOwnership(account, boardId = 7, newOwnerUid = "bea")
@@ -209,9 +208,8 @@ class BoardRepositoryImplTest {
 
     @Test
     fun `a 403 when editing the board does NOT leave it pending forever`() = runTest {
-        // The `catch` swallowed any exception as "we are offline" and queued the change: on a shared
-        // board without `manage` permission, renaming it left the board "Pending" forever, retried on
-        // every sync against a server that would always say no. Same fix the columns already had.
+        // Without `manage` permission on a shared board the server will always say no to a rename: queued as if
+        // it were "offline", the board would stay "Pending" forever, retried on every sync.
         db.store.boards[7] = deckBoard(7, title = "Original")
         api.updateBoardError = HttpException(403, "Forbidden")
 
@@ -327,9 +325,9 @@ class BoardRepositoryImplTest {
 
     @Test
     fun `discarding an offline rename lets the server win on the next refresh`() = runTest {
-        // Offline rename: the local row keeps the edit time, newer than the server's. Before, discarding
-        // only marked it SYNCED and the "SYNCED vs SYNCED" merge kept the most recent one: the discarded
-        // title never left the phone.
+        // After an offline rename the local row keeps the edit time, newer than the server's. Discarding it by
+        // only marking it SYNCED is not enough: the "SYNCED vs SYNCED" merge keeps the most recent one, so the
+        // discarded title would never leave the phone.
         db.store.boards[7] =
             deckBoard(7, title = "Discarded", lastModified = 5_000L, syncStatus = SyncStatus.PENDING_UPDATE)
 
@@ -358,9 +356,9 @@ class BoardRepositoryImplTest {
 
     @Test
     fun `if the download never gets saved the next refresh does not send the ETag`() = runTest {
-        // The list download gave 200 and saved its ETag, but the sync was cancelled (screen rotation)
-        // before `mergeAndSaveBoards`. All the following refreshes gave 304 "using cached data" and the
-        // board renamed on the web never arrived.
+        // The list download answers 200, but the sync can be cancelled (screen rotation) before
+        // `mergeAndSaveBoards`. With the ETag already saved, every refresh after that would be a 304 over stale
+        // boards.
         api.boardsResponse = com.desarrollodroide.nextcloudapps.network.api.deck.BoardsResponse(
             boards = emptyList(), etag = "E1"
         )

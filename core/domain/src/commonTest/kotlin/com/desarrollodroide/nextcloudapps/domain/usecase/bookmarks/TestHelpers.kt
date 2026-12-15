@@ -326,7 +326,7 @@ class FakeBookmarksRepository : BookmarksRepository {
     override fun observeFolders(account: NextcloudAccount): Flow<List<Folder>> = observeFoldersFlow
     override fun observeTags(account: NextcloudAccount): Flow<List<String>> = observeTagsFlow
 
-    // --- Trash + sharing endpoints (introduced by Bookmarks P0 refactor) ---
+    // --- Trash + sharing endpoints ---
 
     var performInitialSyncResult: Result<Unit> = Result.success(Unit)
     var getSharedWithMeFoldersResult: Result<List<Folder>> = Result.success(emptyList())

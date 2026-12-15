@@ -53,10 +53,7 @@ fun NewsFeedsContent(
     totalStarredCount: Int,
     isLoading: Boolean,
     isRefreshing: Boolean,
-    /**
-     * Needed so «could not load» is not confused with «you have no feeds».
-     * Without it the empty list was drawn the same in both cases.
-     */
+    /** What failed, or null. Without it, «could not load» and «you have no feeds» would be drawn the same. */
     error: String? = null,
     onDismissError: () -> Unit = {},
     expandedFolders: Set<Long>,
@@ -92,10 +89,8 @@ fun NewsFeedsContent(
         feeds.groupBy { it.folderId }
     }
 
-    // Pull gesture always works; on tablet the spinning indicator is suppressed
-    // (only the articles pane shows it) to avoid double indicators.
-    // The spinner only accompanies the gesture. A Retry (or the initial sync) also sets
-    // `isRefreshing`, but «Syncing feeds…» is already visible there and two indicators showed up.
+    // The spinner only accompanies the gesture. A Retry (or the initial sync) also sets `isRefreshing`, but «Syncing
+    // feeds…» is already visible there. On tablet it is suppressed, because the articles pane shows its own.
     var pulled by remember { mutableStateOf(false) }
     LaunchedEffect(isRefreshing) { if (!isRefreshing) pulled = false }
     val showSpinner = isRefreshing && pulled && showRefreshIndicator
@@ -227,9 +222,6 @@ private fun NewsFeedsInnerContent(
         return
     }
 
-    // Placed here (not at pane level): while loading, the early-return above means
-    // the search field doesn't exist yet, so a pane-level clear fires too early to
-    // stop the focus grab that happens when the field finally composes.
     LazyColumn(
         state = feedsListState,
         modifier = Modifier.fillMaxSize(),
@@ -379,11 +371,10 @@ private fun NewsFeedsInnerContent(
                         isSelected = selectedFolder?.id == folder.id,
                         isExpanded = isExpanded,
                         onFolderClick = {
-                            // El tap pliega y despliega…
+                            // A tap folds and unfolds…
                             onToggleFolderExpand(folder.id)
                         },
-                        // …and a long press opens the folder, which is what the settings promise and the only
-                        // thing that triggers `SelectFolder`.
+                        // …and a long press opens the folder.
                         onFolderLongClick = { onFolderClick(folder) },
                         tapBehavior = folderTapBehavior,
                         onFeedClick = onFeedClick,
@@ -420,9 +411,8 @@ private fun NewsFeedsInnerContent(
                 }
             }
 
-        // A sync failure is NOT «you have no feeds». The two situations used to draw the same, so
-        // if the first sync failed and the cache was empty the app invited you to create a feed
-        // that may already exist on the server.
+        // A sync failure is NOT «you have no feeds»: the app would invite you to create a feed that
+        // may already exist on the server.
         if (feeds.isEmpty() && !isLoading && error != null) {
             item {
                 Spacer(modifier = Modifier.height(32.dp))

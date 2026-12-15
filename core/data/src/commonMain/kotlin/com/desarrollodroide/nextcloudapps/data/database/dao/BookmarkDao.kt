@@ -89,7 +89,11 @@ interface BookmarkDao {
     @Query("SELECT id FROM bookmarks WHERE accountId = :accountId AND syncStatus = 'SYNCED'")
     suspend fun getSyncedBookmarkIds(accountId: String): List<Int>
 
-    /** Deletes the given bookmarks by id for one account (used to prune server-removed rows). */
+    /** Deletes the given bookmarks of an account (pruning what no longer exists on the server). */
     @Query("DELETE FROM bookmarks WHERE accountId = :accountId AND id IN (:ids)")
     suspend fun deleteBookmarksByIds(accountId: String, ids: List<Int>)
+
+    /** One more visit to [url]: the list of the server does not change its hash for this, so it would not bring it. */
+    @Query("UPDATE bookmarks SET clickcount = clickcount + 1 WHERE url = :url AND accountId = :accountId")
+    suspend fun countClick(url: String, accountId: String)
 }

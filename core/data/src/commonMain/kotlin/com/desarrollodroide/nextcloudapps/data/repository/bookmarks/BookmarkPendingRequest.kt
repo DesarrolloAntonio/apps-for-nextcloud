@@ -6,11 +6,11 @@ import com.desarrollodroide.nextcloudapps.data.database.mappers.tagList
 import com.desarrollodroide.nextcloudapps.model.bookmarks.UpdateBookmarkRequest
 
 /**
- * The PUT of a bookmark with **everything pending and nothing else**: the fields recorded in
- * `pendingFields`, or the whole row if it comes from an earlier version that did not record them.
+ * The PUT of a bookmark with **everything pending and nothing else**: the fields recorded in `pendingFields`,
+ * or the whole row if it does not record them.
  *
- * Both the queue and the online save use it. If the online save sent only the field just edited and
- * counted the row as uploaded, a title changed offline would be lost when editing the description.
+ * Both the queue and the online save use it. If the online save sent only the field just edited and counted the
+ * row as uploaded, a title changed offline would be lost when editing the description.
  */
 internal fun BookmarkEntity.pendingUpdateRequest(): UpdateBookmarkRequest {
     val touchedFields = pendingFields?.split(",")?.filter { it.isNotBlank() }?.toSet()

@@ -68,8 +68,8 @@ fun NewsListContent(
         feeds.associateBy { it.id }
     }
 
-    // Same as in `NewsFeedsContent`: the spinner only follows a gesture made here. A sync
-    // started from the feed list (Retry) kept spinning when entering a feed.
+    // As in `NewsFeedsContent`, the spinner only follows a gesture made here. Otherwise a sync started from the feed
+    // list (Retry) would spin here too.
     var pulled by remember { mutableStateOf(false) }
     LaunchedEffect(isRefreshing) { if (!isRefreshing) pulled = false }
     val showSpinner = isRefreshing && pulled

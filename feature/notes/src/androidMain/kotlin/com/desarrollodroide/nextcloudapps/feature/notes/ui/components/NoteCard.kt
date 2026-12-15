@@ -32,13 +32,7 @@ import kotlin.time.Instant
 fun NoteCard(
     note: Note,
     isSelected: Boolean = false,
-    /**
-     * The note has an unresolved 412.
-     *
-     * It used to be flagged ONLY with the badge in the top bar ("there are 2 conflicts"), so the stuck
-     * note looked the same as the healthy ones and you had to open the tray to know which one it was.
-     * The list is where you look for it.
-     */
+    /** The note has an unresolved 412. The badge of the top bar only says how many there are, not which ones. */
     hasConflict: Boolean = false,
     /** Not uploaded to the server yet. The same mark as the Deck boards. */
     hasPendingSync: Boolean = false,
@@ -54,13 +48,10 @@ fun NoteCard(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick),
-        // 28dp, like the rest of the redesign's cards. With 16 the note
-        // looked like it came from a different app than the Deck card or the bookmark one.
+        // 28dp, like the Deck and the bookmark cards.
         shape = RoundedCornerShape(28.dp),
         colors = CardDefaults.cardColors(
-            // surfaceContainer (one tint step above surface) so the card reads
-            // as a distinct block against the gradient background. Was surface,
-            // which blended into the page.
+            // One tint step above `surface`, which would blend into the gradient background.
             containerColor = if (isSelected)
                 MaterialTheme.colorScheme.primaryContainer
             else
@@ -78,13 +69,11 @@ fun NoteCard(
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
-                // At the top, not centered: with a two-line title the star went to the middle
-                // of the text block instead of staying level with the first line.
+                // At the top, not centered: with a two-line title the star would go to the middle of the text block.
                 verticalAlignment = Alignment.Top
             ) {
-                // Two lines, not one: in a note the title IS the content ("Trucks with
-                // little space" used to end up as "Trucks with little…") and cutting it mid-word
-                // forces you to open it to know which one it is.
+                // Two lines, not one: in a note the title IS the content, and cutting it forces you to open the note
+                // to know which one it is.
                 Text(
                     text = note.title.ifBlank { "Untitled" },
                     style = MaterialTheme.typography.titleMedium,
@@ -97,9 +86,7 @@ fun NoteCard(
                 )
 
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    // 38 dp is below the Material 3 minimum touch target
-                    // (48 dp). On the phone the IconButton's minimum padding
-                    // hid it; on the tablet the accessibility check caught it: targets of 38×48 dp.
+                    // 48 dp is the Material 3 minimum touch target.
                     IconButton(
                         onClick = onFavoriteClick,
                         modifier = Modifier.size(48.dp)
@@ -149,8 +136,8 @@ fun NoteCard(
                                     onEditClick()
                                 }
                             )
-                            // Without write permission the server rejects both, and
-                            // "Delete" also hid the note with a lying "Note deleted".
+                            // Without write permission the server rejects both, and deleting would hide the note and
+                            // say "Note deleted" anyway.
                             if (!note.readonly) {
                                 AppDropdownMenuItem(
                                     text = "Change category",
@@ -213,9 +200,6 @@ fun NoteCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // Outline and small corner, like the category in the design: a filled `SuggestionChip`
-                // competed with the note text itself, and at 24dp tall it did not reach
-                // the minimum touch target.
                 if (hasConflict) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -288,6 +272,7 @@ fun NoteCard(
                     }
                 }
 
+                // An outline and not a filled chip, which would compete with the text of the note.
                 if (note.category.isNotBlank()) {
                     Text(
                         text = note.category,
@@ -303,7 +288,7 @@ fun NoteCard(
                                 color = MaterialTheme.colorScheme.outlineVariant,
                                 shape = RoundedCornerShape(8.dp)
                             )
-                            .clickable(onClick = onCategoryClick)
+                            .clickable(enabled = !note.readonly, onClick = onCategoryClick)
                             .padding(horizontal = 13.dp, vertical = 5.dp)
                     )
                 } else {
@@ -372,11 +357,9 @@ fun NoteCardLongPreview() {
 /**
  * Strips common markdown characters for a plain-text preview.
  *
- * It has to **collapse the whitespace**, which is what iOS does
- * (`NoteContentUtils.preview`). A note that starts with a blank line (`"1×30\n\n11×30,66"`, which
- * is normal in Markdown) left the second line of the preview empty, and with `maxLines = 2` the
- * overflow "…" fell **alone**, on its own line. On screen you saw the title, one
- * line of text and loose ellipsis dots below.
+ * It has to **collapse the whitespace**, like iOS (`NoteContentUtils.preview`). A blank line, which is normal in
+ * Markdown (`"1×30\n\n11×30,66"`), would be the second and last line of the preview, with only the overflow "…" in
+ * it.
  */
 internal fun stripMarkdown(content: String): String {
     return content
@@ -388,9 +371,8 @@ internal fun stripMarkdown(content: String): String {
         .replace(Regex("^\\s*[-*+]\\s+", RegexOption.MULTILINE), "")
         .replace(Regex("^\\s*\\d+\\.\\s+", RegexOption.MULTILINE), "")
         .replace(Regex("^\\s*>\\s?", RegexOption.MULTILINE), "")
-        // Tables: the separator row (|---|---|) says nothing, so it goes entirely; in the others the
-        // pipes become spaces. Without this the summary came out as
-        // "… | a | b | |---|---| | 1 | 2 | …", which is pure noise.
+        // Tables: the separator row (|---|---|) says nothing, so it goes entirely; in the others the pipes become
+        // spaces.
         .replace(Regex("^\\s*\\|?[\\s:|-]*-[\\s:|-]*\\|?\\s*$", RegexOption.MULTILINE), "")
         .replace(Regex("^\\s*\\|(.*)\\|\\s*$", RegexOption.MULTILINE), "$1")
         .replace('|', ' ')
@@ -399,10 +381,8 @@ internal fun stripMarkdown(content: String): String {
         .replace(Regex("\\*(.+?)\\*"), "$1")
         .replace(Regex("~~(.+?)~~"), "$1")
         .replace(Regex("`+([^`]*)`+"), "$1")
-        // The underscore marks emphasis ONLY outside a word. The old rule was
-        // `_{1,3}(.*?)_{1,3}` and ate the ones inside: `OFFLINE_EDIT_BACK` was drawn as
-        // `OFFLINEEDITBACK`. CommonMark does not allow
-        // intraword emphasis with `_` either, so this is also the correct behavior.
+        // The underscore marks emphasis ONLY outside a word, as in CommonMark. Otherwise `OFFLINE_EDIT_BACK` would be
+        // drawn as `OFFLINEEDITBACK`.
         .replace(Regex("(?<![\\p{L}\\p{N}_])__(.+?)__(?![\\p{L}\\p{N}_])"), "$1")
         .replace(Regex("(?<![\\p{L}\\p{N}_])_(.+?)_(?![\\p{L}\\p{N}_])"), "$1")
         .replace(Regex("\\s+"), " ")

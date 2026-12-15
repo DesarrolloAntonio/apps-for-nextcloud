@@ -73,12 +73,10 @@ sealed class BookmarksDetailPaneContent : Parcelable {
 }
 
 /**
- * Adaptive screen for Bookmarks that provides a list-detail layout on tablets.
- * - Left pane: Sidebar with filters, folders, and tags
- * - Right pane: Bookmarks list/grid with search and tag chips
+ * Adaptive screen for Bookmarks: a list-detail layout on tablets, one pane at a time on phones.
  *
- * On phones/compact screens, Material 3 Adaptive automatically handles
- * full-screen navigation showing only the bookmarks list (same as current behavior).
+ * - Left pane: sidebar with filters, folders, and tags
+ * - Right pane: bookmarks list/grid with search and tag chips
  */
 @OptIn(ExperimentalMaterial3AdaptiveApi::class)
 @Composable
@@ -98,20 +96,14 @@ fun BookmarksAdaptiveScreen(
     )
     val scope = rememberCoroutineScope()
 
-    // Keyboard guard: panes pre-compose on phones, so a pane-level clear fires
-    // while still hidden and the search field grabs focus when the user
-    // navigates into the pane. Re-clear on every pane change instead.
-    // EXPANDED (840dp): only tablet landscape / desktop use dual pane; tablet
-    // portrait (~800dp) stays single-pane instead of auto-jumping to detail.
+    // EXPANDED (840dp): only tablet landscape / desktop use dual pane; tablet portrait (~800dp) stays single-pane
+    // instead of auto-jumping to detail.
     val isExpanded = windowAdaptiveInfo.windowSizeClass.isWidthAtLeastBreakpoint(
         WindowSizeClass.WIDTH_DP_EXPANDED_LOWER_BOUND
     )
 
-    // No entry refresh here: the ViewModel's init (loadCurrentAccount) already runs the
-    // full load — push pending → hash-gated bookmark sync → folders → tags — exactly once.
-    // Adding a LaunchedEffect(Unit) { refreshBookmarks() } here fired a SECOND identical wave
-    // (~0.5s later, cancelling the first mid-flight), doubling every request on open. Notes/News
-    // don't do it either; pull-to-refresh (onRefresh below) is the only manual trigger.
+    // No refresh on entry: the ViewModel's init already runs the full load once. A `LaunchedEffect(Unit)` here would
+    // start a second identical one and double every request.
 
     // Auto-navigate to detail pane on tablets when data is loaded
     LaunchedEffect(isExpanded, uiState.isLoading) {
@@ -123,28 +115,25 @@ fun BookmarksAdaptiveScreen(
         }
     }
 
-    // Dialog state (shared between panes)
+    // Dialog state, shared between panes.
     //
-    // Plain `remember` is lost on rotation, and rotating recreates the Activity (the manifest does not
-    // declare `configChanges`), so an open dialog would vanish. Dialogs that are just a switch use
-    // `rememberSaveable`; those that carry a `Bookmark` or a tag save its identifier, which is what
-    // fits in a Bundle.
+    // `rememberSaveable`, because rotating recreates the Activity and an open dialog would vanish. The dialogs that
+    // carry a `Bookmark` or a tag save its identifier, which is what fits in a Bundle.
     var showCreateDialog by rememberSaveable { mutableStateOf(false) }
-    // The four below (Edit, Move to trash, Delete permanently and Move) also survive rotation: they
-    // save the id and the `Bookmark` is looked up in the ViewModel's list, which survives it.
+    // The four below save the id, and the `Bookmark` is looked up in the ViewModel's list, which survives rotation.
     var editingBookmarkId by rememberSaveable { mutableStateOf<Int?>(null) }
     var bookmarkToDeleteId by rememberSaveable { mutableStateOf<Int?>(null) }
     var bookmarkToPermanentlyDeleteId by rememberSaveable { mutableStateOf<Int?>(null) }
     var bookmarkToMoveId by rememberSaveable { mutableStateOf<Int?>(null) }
-    val porId: (Int?) -> Bookmark? = { id ->
+    val findById: (Int?) -> Bookmark? = { id ->
         id?.let { searched ->
             uiState.bookmarks.find { it.id == searched } ?: uiState.selectedBookmark?.takeIf { it.id == searched }
         }
     }
-    val editingBookmark = porId(editingBookmarkId)
-    val bookmarkToDelete = porId(bookmarkToDeleteId)
-    val bookmarkToPermanentlyDelete = porId(bookmarkToPermanentlyDeleteId)
-    val bookmarkToMove = porId(bookmarkToMoveId)
+    val editingBookmark = findById(editingBookmarkId)
+    val bookmarkToDelete = findById(bookmarkToDeleteId)
+    val bookmarkToPermanentlyDelete = findById(bookmarkToPermanentlyDeleteId)
+    val bookmarkToMove = findById(bookmarkToMoveId)
     var showBulkTagDialog by rememberSaveable { mutableStateOf(false) }
     var showBulkMoveDialog by rememberSaveable { mutableStateOf(false) }
     var showBulkDeleteConfirm by rememberSaveable { mutableStateOf(false) }
@@ -204,10 +193,8 @@ fun BookmarksAdaptiveScreen(
                         }
                     },
                     onTagToggled = { tag ->
-                        // A SIDEBAR row enters a tag: it replaces the selection. With `toggleTag`
-                        // they piled up (entering four tags in a row left all four on and
-                        // filtering at once). The chips inside the list (further down) are
-                        // multi-select and keep using `toggleTag`.
+                        // A sidebar row enters ONE tag, so it replaces the selection. `toggleTag` would pile them up;
+                        // it is for the chips inside the list, which are multi-select.
                         viewModel.selectTag(tag)
                         if (navigator.currentDestination?.contentKey == null) {
                             scope.launch {
@@ -414,7 +401,6 @@ private fun handleAction(
         is BookmarkAction.Edit -> onEdit(action.bookmark)
         is BookmarkAction.Delete -> onDelete(action.bookmark)
         is BookmarkAction.CopyUrl -> {
-            // Same label the old `ClipboardManager` used.
             val clip = ClipData.newPlainText("plain text", action.bookmark.url)
             scope.launch { clipboard.setClipEntry(clip.toClipEntry()) }
         }

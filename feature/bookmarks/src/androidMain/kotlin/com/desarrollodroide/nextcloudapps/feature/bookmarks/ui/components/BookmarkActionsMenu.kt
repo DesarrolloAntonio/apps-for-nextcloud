@@ -21,11 +21,8 @@ import com.desarrollodroide.nextcloudapps.feature.ui.components.AppMenuAccent
 import com.desarrollodroide.nextcloudapps.model.bookmarks.Bookmark
 
 /**
- * The actions of a bookmark's menu, in one place.
- *
- * They used to be duplicated in [BookmarkCard] and [BookmarkGridCard] and had already diverged:
- * the grid lacked "Share" and called "Open"/"Move" what the list called "Open in browser"/
- * "Move to folder".
+ * The actions of a bookmark's menu, shared by [BookmarkCard] and [BookmarkGridCard] so that both offer the
+ * same ones with the same names.
  */
 @Composable
 fun ColumnScope.BookmarkActionsMenuItems(

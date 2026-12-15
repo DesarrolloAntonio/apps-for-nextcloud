@@ -8,13 +8,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
 /**
- * Type scale from the Claude Design canvas ("Nextcloud apps Android", `m3.jsx`).
+ * Type scale of the app. Three styles depart from the design: `titleLarge` in Bold (the design wants w400),
+ * `titleMedium` in Bold 18sp (w500 16sp) and `labelSmall` at 10sp (11sp).
  *
- * The family is [FontFamily.Default], which on Android **is Roboto** — the same family the canvas
- * uses (there in its Roboto Flex variant). It is variable since Android 12, so every weight is real.
- *
- * Three styles depart from the design: `titleLarge` in Bold (the design wants w400), `titleMedium` in Bold
- * 18sp (w500 16sp) and `labelSmall` at 10sp (11sp).
+ * The family is [FontFamily.Default], which on Android **is Roboto**. It is variable since Android 12, so every
+ * weight is real.
  */
 @Composable
 fun getAppTypography(): Typography {
