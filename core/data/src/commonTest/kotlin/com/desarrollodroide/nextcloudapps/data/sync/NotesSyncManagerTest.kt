@@ -1,5 +1,8 @@
 package com.desarrollodroide.nextcloudapps.data.sync
 
+import kotlinx.coroutines.joinAll
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.CompletableDeferred
 import com.desarrollodroide.nextcloudapps.data.database.entities.NoteEntity
 import com.desarrollodroide.nextcloudapps.model.notes.NotesSyncStatus
 import com.desarrollodroide.nextcloudapps.data.repository.notes.FakeNoteDao
@@ -90,6 +93,24 @@ class NotesSyncManagerTest {
         assertEquals(NotesSyncStatus.PENDING_UPDATE, row.syncStatus)
         assertEquals(row.etag, row.baseEtag)
         assertTrue(row.baseEtag != "e7", "the next upload has to start from the etag of this one")
+    }
+
+    @Test
+    fun `what is saved while another upload is running does not wait for the next time`() = runTest {
+        dao.upsertNote(pending(id = 7, text = "v1").copy(localModified = 10))
+        val network = CompletableDeferred<Unit>()
+        api.updateGate = network
+        val first = launch { syncManager.pushPending(account) }
+        testScheduler.advanceUntilIdle()
+
+        dao.upsertNote(dao.stored.single { it.id == 7 }.copy(content = "v2", localModified = 11))
+        val second = launch { syncManager.pushPending(account) }
+        testScheduler.advanceUntilIdle()
+        network.complete(Unit)
+        listOf(first, second).joinAll()
+
+        assertEquals(listOf("v1", "v2"), api.updateCalls.map { it.content })
+        assertEquals(NotesSyncStatus.SYNCED, dao.stored.single { it.id == 7 }.syncStatus)
     }
 
     @Test

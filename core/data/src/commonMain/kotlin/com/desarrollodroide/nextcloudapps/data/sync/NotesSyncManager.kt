@@ -24,6 +24,7 @@ import com.desarrollodroide.nextcloudapps.network.mapper.toDomain
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /**
  * Sync of Notes offline changes with the server. Same contract as [NewsSyncManager].
@@ -46,17 +47,12 @@ class NotesSyncManager(
 
     // ==================== Push ====================
 
-    override suspend fun pushPending(account: NextcloudAccount): Result<Int> {
-        if (!pushMutex.tryLock()) {
-            logger.d { "Push already in progress, skipping duplicate" }
-            return Result.success(0)
-        }
-        return try {
-            pushPendingInternal(account)
-        } finally {
-            pushMutex.unlock()
-        }
-    }
+    /**
+     * One at a time. Whoever finds another upload running waits for its turn and looks at the queue again: that one
+     * started from what there was before, so the text that has just been saved would be left waiting.
+     */
+    override suspend fun pushPending(account: NextcloudAccount): Result<Int> =
+        pushMutex.withLock { pushPendingInternal(account) }
 
     private suspend fun pushPendingInternal(account: NextcloudAccount): Result<Int> {
         val id = accountId(account)
