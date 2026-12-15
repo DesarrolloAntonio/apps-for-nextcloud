@@ -1,5 +1,8 @@
 package com.desarrollodroide.nextcloudapps.feature.login.ui.components
 
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.Lifecycle
+import android.content.Context
 import androidx.compose.material3.TextButton
 import androidx.compose.foundation.border
 import android.Manifest
@@ -78,10 +81,7 @@ fun QrLoginScanner(
 ) {
     val context = LocalContext.current
     var hasPermission by remember {
-        mutableStateOf(
-            ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
-                PackageManager.PERMISSION_GRANTED
-        )
+        mutableStateOf(context.hasCameraPermission())
     }
     var permissionDenied by remember { mutableStateOf(false) }
 
@@ -95,6 +95,9 @@ fun QrLoginScanner(
     LaunchedEffect(Unit) {
         if (!hasPermission) permissionLauncher.launch(Manifest.permission.CAMERA)
     }
+
+    // It can be granted from the system settings, where the button below leads.
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { hasPermission = context.hasCameraPermission() }
 
     Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
         when {
@@ -121,6 +124,9 @@ fun QrLoginScanner(
     }
 }
 
+private fun Context.hasCameraPermission(): Boolean =
+    ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+
 @Composable
 private fun CameraPreviewWithDecoder(onScanned: (String) -> Unit) {
     val context = LocalContext.current
@@ -141,8 +147,13 @@ private fun CameraPreviewWithDecoder(onScanned: (String) -> Unit) {
         }
     }
 
+    var boundCamera by remember { mutableStateOf<ProcessCameraProvider?>(null) }
     DisposableEffect(Unit) {
-        onDispose { executor.shutdown() }
+        onDispose {
+            // It is bound to the screen, which is still there after closing the scanner.
+            boundCamera?.unbindAll()
+            executor.shutdown()
+        }
     }
 
     LaunchedEffect(Unit) {
@@ -197,6 +208,7 @@ private fun CameraPreviewWithDecoder(onScanned: (String) -> Unit) {
         }
 
         try {
+            boundCamera = cameraProvider
             cameraProvider.unbindAll()
             cameraProvider.bindToLifecycle(
                 lifecycleOwner,

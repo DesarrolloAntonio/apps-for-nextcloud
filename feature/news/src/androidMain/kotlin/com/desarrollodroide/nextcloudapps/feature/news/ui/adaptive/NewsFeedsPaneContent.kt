@@ -56,6 +56,7 @@ fun NewsFeedsPaneContent(
     isLoading: Boolean,
     isRefreshing: Boolean,
     error: String? = null,
+    onDismissError: () -> Unit = {},
     expandedFolders: Set<Long>,
     isExpanded: Boolean = false,
     searchQuery: String = "",
@@ -221,6 +222,7 @@ fun NewsFeedsPaneContent(
                     // Room for the FAB, or it covers the last folder.
                     bottomPadding = PaddingValues(bottom = 88.dp),
                     error = error,
+                    onDismissError = onDismissError,
                     folders = folders,
                     feeds = feeds,
                     selectedFeed = selectedFeed,
@@ -303,7 +305,7 @@ fun NewsFeedsPaneContent(
             onDismissRequest = { folderToDelete = null },
             title = { Text("Delete folder?") },
             text = {
-                Text("\"${folder.name}\" and its feeds' subscriptions will be removed. The articles already downloaded stay until the next sync.")
+                Text("\"${folder.name}\" will be removed. Its feeds are kept, outside any folder.")
             },
             confirmButton = {
                 TextButton(

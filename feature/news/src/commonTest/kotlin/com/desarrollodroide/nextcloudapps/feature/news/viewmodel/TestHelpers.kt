@@ -331,7 +331,9 @@ class FakeNewsRepository : NewsRepository {
 
     // Flow operations
     override fun observeFolders(account: NextcloudAccount): Flow<List<NewsFolder>> = foldersFlow
-    override fun observeFeeds(account: NextcloudAccount): Flow<List<NewsFeed>> = feedsFlow
+    /** The feeds of each account, by its id. The ones that are not here have [feedsFlow]. */
+    val feedsByAccount = mutableMapOf<String, MutableStateFlow<List<NewsFeed>>>()
+    override fun observeFeeds(account: NextcloudAccount): Flow<List<NewsFeed>> = feedsByAccount[account.id] ?: feedsFlow
     override fun observeItems(account: NextcloudAccount, type: NewsItemType, id: Long): Flow<List<NewsItem>> = itemsFlow
     override fun observeUnreadItems(account: NextcloudAccount): Flow<List<NewsItem>> = unreadItemsFlow
 
@@ -409,6 +411,8 @@ class FakeNewsPreferencesRepository : NewsPreferencesRepository {
 class FakeNewsSyncManager : NewsSyncManagerContract {
     var pushPendingResult: Result<Int> = Result.success(0)
     var fullSyncResult: Result<Unit> = Result.success(Unit)
+    /** If set, the full sync does not end until it completes. */
+    var fullSyncGate: CompletableDeferred<Unit>? = null
     var pullUpdatesResult: Result<Unit> = Result.success(Unit)
     val pendingSyncCountFlow = MutableStateFlow(0)
 
@@ -448,6 +452,7 @@ class FakeNewsSyncManager : NewsSyncManagerContract {
 
     override suspend fun performFullSync(accountId: String): Result<Unit> {
         fullSyncCalls.add(accountId)
+        fullSyncGate?.await()
         return fullSyncResult
     }
 

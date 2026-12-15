@@ -135,13 +135,13 @@ fun NewsAdaptiveScreen(
     val isExpanded = windowAdaptiveInfo.windowSizeClass.isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_EXPANDED_LOWER_BOUND)
 
     // State for expanded folders
-    var expandedFolders by remember { mutableStateOf(setOf<Long>()) }
+    var expandedFolders by rememberSaveable { mutableStateOf(setOf<Long>()) }
 
     // Settings from ViewModel (persisted with DataStore/preferences)
     val settings = uiState.settings
 
     // Sort state - derive from settings
-    var currentSortOption by remember(settings.sortOption) { mutableStateOf(settings.sortOption) }
+    var currentSortOption by rememberSaveable(settings.sortOption) { mutableStateOf(settings.sortOption) }
 
     // Articles list scroll state — hoisted here so it survives detail pane content changes
     val articlesListState = rememberLazyListState()
@@ -213,7 +213,7 @@ fun NewsAdaptiveScreen(
     // Within-feed/folder filter, hoisted from NewsArticlesPaneContent (same reset
     // keys) so the ArticleDetail prev/next below can navigate over exactly the
     // list the articles pane displays.
-    var feedLocalFilter by remember(uiState.selectedFeed?.id, uiState.selectedFolder?.id) {
+    var feedLocalFilter by rememberSaveable(uiState.selectedFeed?.id, uiState.selectedFolder?.id) {
         mutableStateOf(NewsFilter.ALL)
     }
     val activeArticlesFilter =
@@ -234,6 +234,45 @@ fun NewsAdaptiveScreen(
                 NewsFilter.STARRED -> sortedItems.filter { it.starred }
             }
         }
+    }
+
+    // With "All", the ViewModel only loads the articles of the whole account while they are needed: the entry screen
+    // only shows the feeds. An open article needs them too, for its arrows and for the list behind it.
+    val showsArticles = navigator.currentDestination?.contentKey.let {
+        it is NewsDetailPaneContent.ArticlesList || it is NewsDetailPaneContent.ArticleDetail
+    }
+    DisposableEffect(showsArticles) {
+        viewModel.onAction(NewsUiAction.SetArticlesPaneVisible(showsArticles))
+        onDispose { viewModel.onAction(NewsUiAction.SetArticlesPaneVisible(false)) }
+    }
+
+    // The scaffold remembers its destination when the system kills the app, and the ViewModel starts from scratch: the
+    // pane would come back empty. What was selected is saved here and asked for again as soon as there are feeds.
+    var place by rememberSaveable { mutableStateOf<NewsDetailPaneContent.ArticlesList?>(null) }
+    var placeRestored by remember { mutableStateOf(false) }
+    LaunchedEffect(uiState.feeds, uiState.selectedFeed?.id, uiState.selectedFolder?.id, uiState.currentFilter) {
+        if (!placeRestored) {
+            if (uiState.feeds.isEmpty()) return@LaunchedEffect
+            placeRestored = true
+            val destination = navigator.currentDestination?.contentKey
+            val saved = place
+            if (destination != null && saved != null) {
+                viewModel.onAction(
+                    NewsUiAction.RestorePlace(
+                        feedId = saved.feedId,
+                        folderId = saved.folderId,
+                        filter = saved.filter,
+                        itemId = (destination as? NewsDetailPaneContent.ArticleDetail)?.itemId
+                    )
+                )
+                return@LaunchedEffect
+            }
+        }
+        place = NewsDetailPaneContent.ArticlesList(
+            feedId = uiState.selectedFeed?.id,
+            folderId = uiState.selectedFolder?.id,
+            filter = uiState.currentFilter
+        )
     }
 
     // Auto-select first feed with unread articles when data finishes loading (expanded mode)
@@ -283,6 +322,7 @@ fun NewsAdaptiveScreen(
             AnimatedPane {
                 NewsFeedsPaneContent(
                     error = uiState.error,
+                    onDismissError = { viewModel.onAction(NewsUiAction.ClearError) },
                     folders = uiState.visibleFolders,
                     // The destination pickers use all of them, not just the visible ones.
                     allFolders = uiState.folders,
@@ -393,16 +433,6 @@ fun NewsAdaptiveScreen(
             AnimatedPane {
                 when (val content = navigator.currentDestination?.contentKey) {
                     is NewsDetailPaneContent.ArticlesList -> {
-                        // The ViewModel needs to know the list is on screen so it can serve the «All» filter
-                        // without loading the whole account on the entry screen, where only feeds are visible.
-                        LaunchedEffect(Unit) {
-                            viewModel.onAction(NewsUiAction.SetArticlesPaneVisible(true))
-                        }
-                        DisposableEffect(Unit) {
-                            onDispose {
-                                viewModel.onAction(NewsUiAction.SetArticlesPaneVisible(false))
-                            }
-                        }
                         NewsArticlesPaneContent(
                             items = sortedItems,
                             feeds = uiState.feeds,
@@ -491,9 +521,8 @@ fun NewsAdaptiveScreen(
                                 }
                             },
                             onRefresh = { viewModel.onAction(NewsUiAction.Refresh) },
-                            // The error notice used to exist only in the feeds pane, which on a phone is not even
-                            // visible while you read the list.
                             error = uiState.error,
+                            onDismissError = { viewModel.onAction(NewsUiAction.ClearError) },
                             onFilterChange = { filter ->
                                 viewModel.onAction(NewsUiAction.UpdateFilter(filter))
                             },
@@ -541,7 +570,8 @@ fun NewsAdaptiveScreen(
                             val hasPrevious = currentIndex > 0
                             val hasNext = currentIndex >= 0 && currentIndex < navItems.size - 1
 
-                            ArticleDetailPane(
+                            // Another article starts from the top.
+                            key(item.id) { ArticleDetailPane(
                                 item = item,
                                 feedTitle = feed?.title,
                                 onToggleRead = {
@@ -568,7 +598,7 @@ fun NewsAdaptiveScreen(
                                         viewModel.onAction(NewsUiAction.SelectItem(nextItem))
                                     }
                                 }
-                            )
+                            ) }
                         } else {
                             EmptyDetailPane()
                         }

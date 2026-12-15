@@ -46,7 +46,7 @@ class ShareToBookmarksActivity : ShareSheetActivity() {
             initializer {
                 ShareBookmarkViewModel(
                     sharedLink = parseSharedLink(
-                        text = intent.getStringExtra(Intent.EXTRA_TEXT),
+                        text = intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString(),
                         subject = intent.getStringExtra(Intent.EXTRA_SUBJECT)
                     ),
                     sessionUseCase = get(),

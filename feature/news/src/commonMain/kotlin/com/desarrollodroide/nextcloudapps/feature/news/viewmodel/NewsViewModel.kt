@@ -1,5 +1,7 @@
 package com.desarrollodroide.nextcloudapps.feature.news.viewmodel
 
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.CoroutineScope
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import co.touchlab.kermit.Logger
@@ -66,9 +68,8 @@ class NewsViewModel(
      *  Prevents onScreenResumed from triggering a duplicate reload while init is running. */
     private var initialLoadComplete = false
 
-    /** Prevents repeated auto-selection after the first successful attempt.
-     *  Reset on account change / data wipe to allow re-selection. */
-    private var hasAutoSelected = false
+    /** Everything that belongs to [currentAccount]: its observers and its first load. Another account replaces it. */
+    private var accountJob: Job? = null
 
     /**
      * DiffHolder for managing read state changes with debounced Room persistence.
@@ -113,17 +114,21 @@ class NewsViewModel(
     }
 
     private fun loadCurrentAccount() {
-        viewModelScope.launch {
+        accountJob?.cancel()
+        accountJob = viewModelScope.launch {
             currentAccount = sessionUseCase.getCurrentSession()
             currentAccount?.let { account ->
                 // Clear any stale error from previous failed attempts
                 _uiState.update { it.copy(error = null) }
 
                 // Start observing Room Flows immediately (show cached data)
-                loadData()
+                observeAccount(account)
 
                 // Sync in background (isLoading is already true from default state)
-                newsSyncManager.performFullSync(account.id).fold(
+                val synced = newsSyncManager.performFullSync(account.id)
+                // It returns the cancellation as one more failure: another account is being loaded.
+                ensureActive()
+                synced.fold(
                     onSuccess = {
                         // If no data after full sync, perform initial sync (DB was empty)
                         if (_uiState.value.items.isEmpty() && _uiState.value.feeds.isEmpty()) {
@@ -150,7 +155,7 @@ class NewsViewModel(
                             _uiState.update { it.copy(isLoading = false) }
                             // if the first sync was interrupted, it is completed here
                             // (in the background: there is data on screen).
-                            viewModelScope.launch { syncNewsUseCase.fetchOlderItems(account) }
+                            launch { syncNewsUseCase.fetchOlderItems(account) }
                         }
                     },
                     onFailure = { exception ->
@@ -195,20 +200,34 @@ class NewsViewModel(
             is NewsUiAction.MarkItemsAsReadOnScroll -> markItemsAsReadOnScroll(action.itemIds)
             is NewsUiAction.SyncPendingChanges -> syncPendingChanges()
             is NewsUiAction.OnScreenResumed -> onScreenResumed()
+            is NewsUiAction.RestorePlace -> restorePlace(action)
         }
     }
 
-    private fun loadData() {
-        observeFolders()
-        observeFeeds()
-        observeStarredCount()
-        observePendingSyncCount()
+    /** What is drawn from Room for [account]. It lives as long as the coroutine that calls it. */
+    private fun CoroutineScope.observeAccount(account: NextcloudAccount) {
+        manageNewsFoldersUseCase.observeFolders(account)
+            .onEach { folders -> _uiState.update { it.copy(folders = folders) } }
+            .launchIn(this)
+        // Auto-selection waits for the sync: from the cache it would pick a feed with stale unread counts.
+        manageNewsFeedsUseCase.observeFeeds(account)
+            .onEach { feeds ->
+                _uiState.update { it.copy(feeds = feeds, totalUnreadCount = feeds.sumOf { feed -> feed.unreadCount }) }
+            }
+            .launchIn(this)
+        // A COUNT(*) in SQL: no items loaded into memory.
+        getNewsItemsUseCase.observeStarredCount(account)
+            .onEach { count -> _uiState.update { it.copy(totalStarredCount = count) } }
+            .launchIn(this)
+        newsSyncManager.observePendingSyncCount(account.id)
+            .onEach { count -> _uiState.update { it.copy(pendingSyncCount = count) } }
+            .launchIn(this)
     }
 
     /**
      * Finds and selects the first feed with unread articles.
      * Priority: feeds inside folders (by folder order, then feed order), then feeds without folder.
-     * Only acts if nothing is currently selected.
+     * Only acts while the user has not gone anywhere: there can be cached articles to read before the sync ends.
      */
     fun autoSelectFirstUnreadFeed(): NewsFeed? {
         val state = _uiState.value
@@ -217,15 +236,13 @@ class NewsViewModel(
             logger.d { "autoSelectFirstUnreadFeed: skipping — already selected feed=${state.selectedFeed?.title} folder=${state.selectedFolder?.name}" }
             return state.selectedFeed
         }
+        if (state.currentFilter != NewsFilter.ALL || state.selectedItem != null || state.searchQuery.isNotBlank()) {
+            return null
+        }
 
         val folders = state.folders
         val feeds = state.feeds
         logger.d { "autoSelectFirstUnreadFeed: ${folders.size} folders, ${feeds.size} feeds" }
-
-        // Mark as attempted once feeds are available (even if none have unread)
-        if (feeds.isNotEmpty()) {
-            hasAutoSelected = true
-        }
 
         // First: look in folders (ordered by folder list order)
         for (folder in folders) {
@@ -322,34 +339,6 @@ class NewsViewModel(
         }
     }
 
-    private fun observeFolders() {
-        val account = currentAccount ?: return
-
-        manageNewsFoldersUseCase.observeFolders(account)
-            .onEach { folders ->
-                _uiState.update { it.copy(folders = folders) }
-            }
-            .launchIn(viewModelScope)
-    }
-
-    private fun observeFeeds() {
-        val account = currentAccount ?: return
-
-        manageNewsFeedsUseCase.observeFeeds(account)
-            .onEach { feeds ->
-                val totalUnread = feeds.sumOf { it.unreadCount }
-                _uiState.update {
-                    it.copy(
-                        feeds = feeds,
-                        totalUnreadCount = totalUnread
-                    )
-                }
-                // Note: auto-selection is deferred until sync completes
-                // to avoid selecting a feed with stale unread counts from cache.
-            }
-            .launchIn(viewModelScope)
-    }
-
     /**
      * Observe items from Room reactively.
      * Re-launches the observation whenever feed/folder/filter/search context changes.
@@ -407,22 +396,17 @@ class NewsViewModel(
                 // Apply in-memory filter for sticky IDs (items stay visible until refresh)
                 val filteredByType = when (state.currentFilter) {
                     NewsFilter.ALL -> items
-                    // Whatever was on screen and no longer arrives has just been read: put it back, marked as read,
-                    // so the list does not shrink under the finger while you read.
-                    //
-                    // The `sticky` set of `updateFilter` did not cover this: it is seeded from the items ALREADY
-                    // loaded, and entering through the quick filter there are none (with no feed or folder the `else`
-                    // above leaves `items` empty), so it stayed empty. And even if it were not, filtering is useless
-                    // when the article does not even arrive from Room.
-                    //
-                    // They disappear for real when the filter or feed changes, or on refresh, when `items` is
-                    // emptied and this restoration has nothing to pull from.
+                    // Whatever was on screen and is no longer unread has just been read: it is kept, marked as read, so
+                    // the list does not shrink under the finger. It goes away when the filter or the feed changes, or
+                    // on refresh, when `items` is emptied. A search looks in every article, so here they are told
+                    // apart.
                     NewsFilter.UNREAD -> {
-                        val arriving = items.mapTo(HashSet()) { it.id }
+                        val unread = items.filter { it.unread }
+                        val unreadIds = unread.mapTo(HashSet()) { it.id }
                         val justRead = state.items
-                            .filter { it.id !in arriving }
+                            .filter { it.id !in unreadIds }
                             .map { it.copy(unread = false) }
-                        (items + justRead).sortedByDescending { it.pubDate ?: 0L }
+                        (unread + justRead).sortedByDescending { it.pubDate ?: 0L }
                     }
                     NewsFilter.STARRED -> items.filter {
                         it.starred || state.stickyStarredIds.contains(it.id)
@@ -532,6 +516,27 @@ class NewsViewModel(
         // refreshed when the settings sheet loads).
         if (item.unread && newsPreferencesUseCase.getMarkReadOnOpen().value) {
             toggleItemRead(item.id, false)
+        }
+    }
+
+    /** Goes back to where the user was. The screen survives the system killing the app and this ViewModel does not. */
+    private fun restorePlace(place: NewsUiAction.RestorePlace) {
+        val state = _uiState.value
+        val isSomewhere = state.selectedFeed != null || state.selectedFolder != null || state.selectedItem != null ||
+            state.currentFilter != NewsFilter.ALL
+        if (isSomewhere) return
+        val feed = state.feeds.find { it.id == place.feedId }
+        val folder = state.folders.find { it.id == place.folderId }
+        when {
+            feed != null -> selectFeed(feed)
+            folder != null -> selectFolder(folder)
+            place.filter != NewsFilter.ALL -> updateFilter(place.filter)
+        }
+        val account = currentAccount ?: return
+        val itemId = place.itemId ?: return
+        viewModelScope.launch {
+            val item = getNewsItemsUseCase.getFullItem(account, itemId) ?: return@launch
+            _uiState.update { if (it.selectedItem == null) it.copy(selectedItem = item) else it }
         }
     }
 
@@ -991,33 +996,7 @@ class NewsViewModel(
         }
     }
 
-    // ==================== Counts ====================
-
-    /**
-     * Observe total starred count via SQL COUNT(*) — no items loaded into memory.
-     */
-    private fun observeStarredCount() {
-        val account = currentAccount ?: return
-        getNewsItemsUseCase.observeStarredCount(account)
-            .onEach { count ->
-                _uiState.update { it.copy(totalStarredCount = count) }
-            }
-            .launchIn(viewModelScope)
-    }
-
     // ==================== Sync ====================
-
-    /**
-     * Observe pending sync count from Room to show badge in UI.
-     */
-    private fun observePendingSyncCount() {
-        val account = currentAccount ?: return
-        newsSyncManager.observePendingSyncCount(account.id)
-            .onEach { count ->
-                _uiState.update { it.copy(pendingSyncCount = count) }
-            }
-            .launchIn(viewModelScope)
-    }
 
     /**
      * How many pushes are in flight right now.
@@ -1091,11 +1070,6 @@ class NewsViewModel(
      * reloads everything, or just pushes pending changes silently.
      */
     private fun onScreenResumed() {
-        if (!initialLoadComplete) {
-            logger.d { "Skipping onScreenResumed — initial load still in progress" }
-            return
-        }
-
         viewModelScope.launch {
             val newAccount = sessionUseCase.getCurrentSession()
 
@@ -1104,6 +1078,13 @@ class NewsViewModel(
             // that would wipe the UI and set "No active session found" error.
             if (newAccount == null) {
                 logger.d { "onScreenResumed: no session available, skipping" }
+                return@launch
+            }
+
+            // Unless it is loading the account that is no longer there.
+            val loading = currentAccount
+            if (!initialLoadComplete && (loading == null || loading.id == newAccount.id)) {
+                logger.d { "Skipping onScreenResumed — initial load still in progress" }
                 return@launch
             }
 
@@ -1125,7 +1106,6 @@ class NewsViewModel(
                 // Account changed OR data was wiped (logout+re-login same user) — full reload
                 logger.d { "Reloading News: ${if (accountChanged) "account changed" else "data cleared (same user re-login)"}" }
                 initialLoadComplete = false
-                hasAutoSelected = false
                 observeItemsJob?.cancel()
                 _uiState.value = NewsUiState()
                 currentAccount = null

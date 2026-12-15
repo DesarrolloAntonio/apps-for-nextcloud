@@ -25,7 +25,7 @@ import com.desarrollodroide.nextcloudapps.feature.login.model.LoginFormState
 import com.desarrollodroide.nextcloudapps.feature.login.model.LoginUiState
 import com.desarrollodroide.nextcloudapps.feature.login.model.ManualLoginState
 import com.desarrollodroide.nextcloudapps.feature.login.viewmodel.LoginViewModel
-import com.desarrollodroide.nextcloudapps.feature.settings.ui.screens.SettingsState
+import com.desarrollodroide.nextcloudapps.feature.settings.ui.models.SettingsState
 import com.desarrollodroide.nextcloudapps.feature.settings.viewmodel.SettingsViewModel
 import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.BoardUiState
 import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.UpcomingCardsUiState

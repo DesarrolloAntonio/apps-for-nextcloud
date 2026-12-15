@@ -1,5 +1,6 @@
 package com.desarrollodroide.nextcloudapps.feature.login.viewmodel
 
+import kotlinx.coroutines.test.advanceTimeBy
 import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.LoginUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.SessionUseCase
 import com.desarrollodroide.nextcloudapps.feature.login.model.LoginUiState
@@ -509,5 +510,65 @@ class LoginViewModelTest {
         assertEquals("https://reloaded.server.com", viewModel.loginFormState.value.serverUrl)
         assertEquals("reloadeduser", viewModel.manualLoginState.value.username)
         assertIs<LoginUiState.Empty>(viewModel.uiState.value)
+    }
+
+    @Test
+    fun `a remembered server without https carries its warning`() = runTest {
+        authRepo.currentSession = null
+        authRepo.savedCredentials = testCredentials(serverUrl = "http://cloud.example.com", rememberCredentials = true)
+
+        val viewModel = createViewModel()
+
+        assertTrue(viewModel.loginFormState.value.insecureConnectionWarning)
+    }
+
+    // MARK: - Closing the browser window
+
+    private fun viewModelWaitingForTheBrowser(): LoginViewModel {
+        authRepo.currentSession = null
+        authRepo.startLoginFlowResult = AuthResult.Requires2FA(
+            loginFlowUrl = "https://cloud.example.com/login",
+            pollData = PollEndpoint(token = "t", endpoint = "https://cloud.example.com/poll")
+        )
+        val viewModel = createViewModel()
+        viewModel.updateServerUrl("https://cloud.example.com")
+        viewModel.startLoginFlow()
+        return viewModel
+    }
+
+    @Test
+    fun `closing the window right after authorising still signs in`() = runTest {
+        val viewModel = viewModelWaitingForTheBrowser()
+        authRepo.pollLoginFlowResult = PollResponse("https://cloud.example.com", "alice", "app-password")
+
+        viewModel.dismissWebView()
+
+        assertIs<LoginUiState.Success>(viewModel.uiState.value)
+    }
+
+    @Test
+    fun `closing the window without authorising stops asking`() = runTest {
+        val viewModel = viewModelWaitingForTheBrowser()
+        viewModel.dismissWebView()
+        val calls = authRepo.pollLoginFlowCalls.size
+
+        advanceTimeBy(60_000)
+
+        assertEquals(calls, authRepo.pollLoginFlowCalls.size)
+        assertIs<LoginUiState.Empty>(viewModel.uiState.value)
+    }
+
+    @Test
+    fun `the password does not stay in the form after signing in`() = runTest {
+        authRepo.currentSession = null
+        val viewModel = createViewModel()
+        viewModel.updateServerUrl("https://cloud.example.com")
+        viewModel.updateUsername("user")
+        viewModel.updatePassword("secret")
+
+        viewModel.performManualLogin()
+
+        assertIs<LoginUiState.Success>(viewModel.uiState.value)
+        assertEquals("", viewModel.manualLoginState.value.password)
     }
 }

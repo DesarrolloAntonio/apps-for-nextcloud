@@ -1,11 +1,7 @@
 package com.desarrollodroide.nextcloudapps.feature.login.ui.screen
 
+import com.desarrollodroide.nextcloudapps.common.utils.openUrl
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -26,7 +22,6 @@ import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PersonOutline
 import androidx.compose.material.icons.filled.QrCodeScanner
-import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
@@ -42,9 +37,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import com.desarrollodroide.nextcloudapps.model.AppLinks
 import androidx.compose.ui.text.font.FontWeight
@@ -66,7 +59,6 @@ import com.desarrollodroide.nextcloudapps.feature.login.model.LoginUiState
 import com.desarrollodroide.nextcloudapps.feature.login.model.ManualLoginState
 import com.desarrollodroide.nextcloudapps.feature.login.model.ServerValidationUiState
 import com.desarrollodroide.nextcloudapps.feature.login.ui.components.LoadingDialog
-import com.desarrollodroide.nextcloudapps.feature.login.ui.components.LoginWebView
 import com.desarrollodroide.nextcloudapps.feature.login.ui.components.QrLoginScanner
 import com.desarrollodroide.nextcloudapps.feature.login.ui.components.isQrLoginScannerAvailable
 import com.desarrollodroide.nextcloudapps.feature.login.ui.navigation.LoginNavigator
@@ -1034,7 +1026,6 @@ private fun FooterSection() {
         // Each button only exists if there is a URL to open (see `AppLinks`); without one it is not
         // drawn. The "·" separator only makes sense if both are there.
         if (AppLinks.hasPrivacyPolicy || AppLinks.hasHelp) {
-            val uriHandler = LocalUriHandler.current
             Row(
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
                 // Without vertical centering, the "·" (a bare Text) sits higher than the two
@@ -1043,7 +1034,7 @@ private fun FooterSection() {
             ) {
                 if (AppLinks.hasPrivacyPolicy) {
                     TextButton(
-                        onClick = { uriHandler.openUri(AppLinks.PRIVACY_POLICY) },
+                        onClick = { openUrl(AppLinks.PRIVACY_POLICY) },
                         modifier = Modifier.testTag("login_privacy")
                     ) {
                         Text(
@@ -1062,7 +1053,7 @@ private fun FooterSection() {
                 }
                 if (AppLinks.hasHelp) {
                     TextButton(
-                        onClick = { uriHandler.openUri(AppLinks.HELP) },
+                        onClick = { openUrl(AppLinks.HELP) },
                         modifier = Modifier.testTag("login_help")
                     ) {
                         Text(

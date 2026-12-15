@@ -1,5 +1,6 @@
 package com.desarrollodroide.nextcloudapps.feature.news.ui.components
 
+import com.desarrollodroide.nextcloudapps.model.news.isContentImage
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -97,7 +98,7 @@ fun HtmlText(
 
                 is HtmlSegment.ImageSegment -> {
                     // Filter out tracking pixels and tiny images
-                    if (isValidContentImage(segment.url)) {
+                    if (isContentImage(segment.url)) {
                         Spacer(modifier = Modifier.height(12.dp))
                         AsyncImage(
                             model = segment.url,
@@ -199,31 +200,4 @@ private fun extractImagePath(url: String): String {
         .substringBefore("#")
         .trimEnd('/')
         .lowercase()
-}
-
-/**
- * Filters out tracking pixels, ads, and other non-content images
- */
-private fun isValidContentImage(url: String): Boolean {
-    val lowercaseUrl = url.lowercase()
-
-    // Skip common tracking/pixel patterns
-    val invalidPatterns = listOf(
-        "tracking", "pixel", "beacon", "analytics",
-        "1x1", "spacer", "blank", "transparent",
-        "feedburner", "feedproxy", "stat", "counter",
-        "doubleclick", "googlesyndication", "adsense",
-        "facebook.com/tr", "twitter.com/i/", "linkedin.com/px"
-    )
-
-    if (invalidPatterns.any { lowercaseUrl.contains(it) }) {
-        return false
-    }
-
-    // Must be a valid image URL
-    if (!lowercaseUrl.startsWith("http")) {
-        return false
-    }
-
-    return true
 }

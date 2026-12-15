@@ -104,7 +104,9 @@ class FakeAuthRepository : AuthRepository {
     override val sessionRejected = MutableStateFlow(false)
     override fun currentSessionInfo(): SessionInfo? = null
 
-    var currentSession: NextcloudAccount? = null
+    var currentSession: NextcloudAccount?
+        get() = _sessionState.value
+        set(value) { _sessionState.value = value }
     var clearSessionCalls = 0
 
     override suspend fun getCurrentSession(): NextcloudAccount? = currentSession

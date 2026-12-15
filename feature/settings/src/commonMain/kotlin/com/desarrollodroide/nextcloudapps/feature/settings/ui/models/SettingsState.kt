@@ -1,4 +1,4 @@
-package com.desarrollodroide.nextcloudapps.feature.settings.ui.screens
+package com.desarrollodroide.nextcloudapps.feature.settings.ui.models
 
 import com.desarrollodroide.nextcloudapps.model.ThemeMode
 

@@ -1,4 +1,5 @@
 import SwiftUI
+import ComposeApp
 
 /// A view that renders HTML content using iOS native NSAttributedString for text
 /// and AsyncImage for images
@@ -24,7 +25,7 @@ struct HTMLContentView: View {
                     NativeHTMLText(html: htmlBlock)
 
                 case .image(let url, let alt):
-                    if isValidContentImage(url) {
+                    if ContentImageKt.isContentImage(url: url) {
                         AsyncImage(url: URL(string: url)) { phase in
                             switch phase {
                             case .empty:
@@ -57,20 +58,6 @@ struct HTMLContentView: View {
                 }
             }
         }
-    }
-
-    /// Filter out tracking pixels
-    private func isValidContentImage(_ url: String) -> Bool {
-        let lowercaseUrl = url.lowercased()
-        let invalidPatterns = [
-            "tracking", "pixel", "beacon", "analytics",
-            "1x1", "spacer", "blank", "transparent",
-            "feedburner", "feedproxy", "stat", "counter"
-        ]
-        for pattern in invalidPatterns {
-            if lowercaseUrl.contains(pattern) { return false }
-        }
-        return lowercaseUrl.hasPrefix("http")
     }
 }
 

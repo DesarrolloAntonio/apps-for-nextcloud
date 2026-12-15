@@ -1,5 +1,7 @@
 package com.desarrollodroide.nextcloudapps.feature.settings.ui.screens
 
+import com.desarrollodroide.nextcloudapps.feature.settings.ui.models.SettingsState
+import com.desarrollodroide.nextcloudapps.common.utils.openUrl
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.os.Build
@@ -43,7 +45,6 @@ import androidx.compose.material.icons.filled.Policy
 import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.automirrored.filled.HelpOutline
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.core.net.toUri
 import com.desarrollodroide.nextcloudapps.model.AppLinks
 import androidx.compose.material.icons.filled.Warning
@@ -186,7 +187,6 @@ fun SettingsContent(
     onLogoutClick: () -> Unit,
     onBackPress: () -> Unit
 ) {
-    val uriHandler = LocalUriHandler.current
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         containerColor = MaterialTheme.colorScheme.surface,
@@ -415,7 +415,7 @@ fun SettingsContent(
                             title = "Privacy Policy",
                             restShape = ExpressiveShape.Flower,
                             pressShape = ExpressiveShape.Squircle,
-                            onClick = { uriHandler.openUri(AppLinks.PRIVACY_POLICY) },
+                            onClick = { openUrl(AppLinks.PRIVACY_POLICY) },
                             showDivider = true
                         )
                     }
@@ -425,7 +425,7 @@ fun SettingsContent(
                             title = "Help",
                             restShape = ExpressiveShape.Flower,
                             pressShape = ExpressiveShape.Squircle,
-                            onClick = { uriHandler.openUri(AppLinks.HELP) },
+                            onClick = { openUrl(AppLinks.HELP) },
                             showDivider = true
                         )
                     }
@@ -534,7 +534,7 @@ private fun openReportProblemEmail(context: android.content.Context, appVersion:
         context.startActivity(Intent(Intent.ACTION_SENDTO, mailto.toUri()))
     } catch (e: ActivityNotFoundException) {
         if (AppLinks.hasHelp) {
-            context.startActivity(Intent(Intent.ACTION_VIEW, AppLinks.HELP.toUri()))
+            openUrl(AppLinks.HELP)
         } else {
             Toast.makeText(context, "No email app found", Toast.LENGTH_SHORT).show()
         }

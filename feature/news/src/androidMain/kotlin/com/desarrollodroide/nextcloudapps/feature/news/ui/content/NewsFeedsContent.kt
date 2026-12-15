@@ -1,5 +1,6 @@
 package com.desarrollodroide.nextcloudapps.feature.news.ui.content
 
+import com.desarrollodroide.nextcloudapps.feature.news.ui.components.NewsErrorBanner
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
@@ -57,6 +58,7 @@ fun NewsFeedsContent(
      * Without it the empty list was drawn the same in both cases.
      */
     error: String? = null,
+    onDismissError: () -> Unit = {},
     expandedFolders: Set<Long>,
     searchQuery: String = "",
     onSearchQueryChange: (String) -> Unit = {},
@@ -136,6 +138,7 @@ fun NewsFeedsContent(
             searchResultUnreadCount = searchResultUnreadCount,
             searchResultStarredCount = searchResultStarredCount,
             error = error,
+            onDismissError = onDismissError,
             onRefresh = onRefresh,
             expandedFolders = expandedFolders,
             onFeedClick = onFeedClick,
@@ -164,6 +167,7 @@ private fun NewsFeedsInnerContent(
     isLoading: Boolean,
     isSyncing: Boolean = false,
     error: String?,
+    onDismissError: () -> Unit,
     onRefresh: () -> Unit,
     feeds: List<NewsFeed>,
     folders: List<NewsFolder>,
@@ -240,59 +244,15 @@ private fun NewsFeedsInnerContent(
         // separation between sections.
         verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
-            // A refresh that FAILS while a cache exists used to say nothing at all.
-            //
-            // The notice below only draws with `feeds.isEmpty()`, i.e. the first sync. With feeds
-            // already cached (the normal case) `refresh()` set `error = "Failed to sync: …"` and
-            // **no screen read it**: you pulled the list, the pull failed with `ConnectException` and
-            // no message appeared. Checked on the emulator with wifi off: the log said «Pull failed»,
-            // the screen nothing.
-            //
-            // This is the other half: a discreet banner on top, not covering the cached content, which
-            // is what the user still wants to see. `refresh()` clears the error when the next attempt
-            // starts, so it goes away by itself.
+            // Without feeds there is a whole screen for it, below.
             if (error != null && feeds.isNotEmpty()) {
                 item {
-                    Surface(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(bottom = 8.dp),
-                        shape = RoundedCornerShape(12.dp),
-                        color = MaterialTheme.colorScheme.errorContainer
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.CloudOff,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp),
-                                tint = MaterialTheme.colorScheme.onErrorContainer
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                // Every error used to be drawn with this same phrase, so a
-                                // «Failed to create feed: …»
-                                // (which says exactly what happened) was announced as a network problem.
-                                // Only sync failures carry the friendly phrase; the rest say their own.
-                                text = if (error.startsWith("Failed to sync")) {
-                                    "Couldn't sync — showing saved articles"
-                                } else {
-                                    error
-                                },
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onErrorContainer,
-                                modifier = Modifier.weight(1f)
-                            )
-                            TextButton(onClick = onRefresh) {
-                                Text(
-                                    text = "Retry",
-                                    color = MaterialTheme.colorScheme.onErrorContainer
-                                )
-                            }
-                        }
-                    }
+                    NewsErrorBanner(
+                        error = error,
+                        onRetry = onRefresh,
+                        onDismiss = onDismissError,
+                        modifier = Modifier.padding(bottom = 8.dp)
+                    )
                 }
             }
 

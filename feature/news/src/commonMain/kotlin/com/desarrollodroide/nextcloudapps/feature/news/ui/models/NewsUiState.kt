@@ -17,7 +17,7 @@ data class NewsUiState(
     val searchQuery: String = "",
     val currentFilter: NewsFilter = NewsFilter.ALL,
     /**
-     * The article list is on screen.
+     * The article list, or an article opened from it, is on screen.
      *
      * It tells apart the **All** filter the user picks inside the list (which has to show the whole
      * account) from the default `ALL` of the entry screen, where only the feeds are visible and
@@ -34,10 +34,6 @@ data class NewsUiState(
      * Used to update feed badges during search.
      */
     val searchResultCountByFeed: Map<Long, Int> = emptyMap(),
-    /**
-     * Total search results count (all matching articles).
-     * Only populated when searchQuery is not blank.
-     */
     /**
      * Search results count for unread articles only.
      * Only populated when searchQuery is not blank.
@@ -107,7 +103,7 @@ sealed class NewsUiAction {
      */
     data class MarkItemsRead(val itemIds: List<Long>) : NewsUiAction()
 
-    /** The article list was opened or closed. */
+    /** The article list, or an article opened from it, is on screen. */
     data class SetArticlesPaneVisible(val visible: Boolean) : NewsUiAction()
     data class UpdateSearchQuery(val query: String) : NewsUiAction()
     data class UpdateFilter(val filter: NewsFilter) : NewsUiAction()
@@ -125,4 +121,11 @@ sealed class NewsUiAction {
     data object SyncPendingChanges : NewsUiAction()
     /** Called when the News screen becomes visible again (e.g., navigating back from Home). */
     data object OnScreenResumed : NewsUiAction()
+    /** Where the user was before the system killed the app. */
+    data class RestorePlace(
+        val feedId: Long?,
+        val folderId: Long?,
+        val filter: NewsFilter,
+        val itemId: Long?
+    ) : NewsUiAction()
 }

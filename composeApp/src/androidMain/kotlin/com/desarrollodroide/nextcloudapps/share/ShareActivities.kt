@@ -35,7 +35,8 @@ internal const val SHARE_PREFS = "share_targets"
 
 /** What was shared in the `Intent` (`EXTRA_TEXT` + `EXTRA_SUBJECT`). */
 internal fun Activity.sharedText(): SharedText? = parseSharedText(
-    text = intent.getStringExtra(Intent.EXTRA_TEXT),
+    // As a `CharSequence`: some apps share text with format, and `getStringExtra` returns null for it.
+    text = intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString(),
     subject = intent.getStringExtra(Intent.EXTRA_SUBJECT)
 )
 

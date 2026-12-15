@@ -149,25 +149,25 @@ fun NextcloudNavHost(
         }
 
         override fun navigateUp() {
-            navController.navigateUp()
+            navController.popOnce()
         }
     }
 
     val bookmarksNavigator = object : BookmarksNavigator {
         override fun navigateUp() {
-            navController.navigateUp()
+            navController.popOnce()
         }
     }
 
     val newsNavigator = object : NewsNavigator {
         override fun navigateUp() {
-            navController.navigateUp()
+            navController.popOnce()
         }
     }
 
     val notesNavigator = object : NotesNavigator {
         override fun navigateUp() {
-            navController.navigateUp()
+            navController.popOnce()
         }
     }
 

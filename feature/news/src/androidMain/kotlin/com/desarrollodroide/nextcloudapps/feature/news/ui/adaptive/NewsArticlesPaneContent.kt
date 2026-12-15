@@ -1,12 +1,8 @@
 package com.desarrollodroide.nextcloudapps.feature.news.ui.adaptive
 
-import androidx.compose.foundation.shape.RoundedCornerShape
+import com.desarrollodroide.nextcloudapps.feature.news.ui.components.NewsErrorBanner
 import androidx.compose.ui.zIndex
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -89,14 +85,9 @@ fun NewsArticlesPaneContent(
     isSyncing: Boolean = false,
     onSyncPendingChanges: () -> Unit = {},
     onFeedChange: ((NewsFeed) -> Unit)? = null,
-    /**
-     * Error message, or null.
-     *
-     * This pane had **no** error UI: a refresh or sync that failed from the article list said
-     * nothing, and neither did the actions done from here (mark read, mark all read). The message
-     * that did exist lived in the feeds pane, which is not even visible on a phone.
-     */
-    error: String? = null
+    /** What failed, or null. On a phone the feeds pane, which also says it, is not on screen. */
+    error: String? = null,
+    onDismissError: () -> Unit = {}
 ) {
     var showSortMenu by remember { mutableStateOf(false) }
     var showMarkAllReadDialog by remember { mutableStateOf(false) }
@@ -399,9 +390,10 @@ fun NewsArticlesPaneContent(
                     .backdropBlurSource(backdropBlur)
             ) {
                 if (error != null) {
-                    ErrorBand(
+                    NewsErrorBanner(
                         error = error,
-                        onRefresh = onRefresh,
+                        onRetry = onRefresh,
+                        onDismiss = onDismissError,
                         modifier = Modifier
                             .align(Alignment.TopCenter)
                             .padding(top = topInset + 8.dp, start = 12.dp, end = 12.dp)
@@ -480,52 +472,5 @@ fun NewsArticlesPaneContent(
                 }
             }
         )
-    }
-}
-
-
-/**
- * Discreet error banner over the article list.
- *
- * Same shape as the one in the feeds pane: it does not cover the cached content, says what
- * happened and offers a retry. Sync failures carry the friendly phrase; the rest say their own.
- */
-@Composable
-private fun ErrorBand(
-    error: String,
-    onRefresh: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(12.dp),
-        color = MaterialTheme.colorScheme.errorContainer,
-        tonalElevation = 3.dp
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(
-                imageVector = Icons.Default.CloudOff,
-                contentDescription = null,
-                modifier = Modifier.size(18.dp),
-                tint = MaterialTheme.colorScheme.onErrorContainer
-            )
-            Spacer(modifier = Modifier.width(8.dp))
-            Text(
-                text = if (error.startsWith("Failed to sync")) {
-                    "Couldn't sync — showing saved articles"
-                } else {
-                    error
-                },
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onErrorContainer,
-                modifier = Modifier.weight(1f)
-            )
-            TextButton(onClick = onRefresh) {
-                Text(text = "Retry", color = MaterialTheme.colorScheme.onErrorContainer)
-            }
-        }
     }
 }

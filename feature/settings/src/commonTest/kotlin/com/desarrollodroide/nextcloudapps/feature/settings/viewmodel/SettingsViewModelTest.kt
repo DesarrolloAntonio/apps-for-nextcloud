@@ -310,11 +310,29 @@ class SettingsViewModelTest {
         viewModel.onNavigatedToLogin()
         assertFalse(viewModel.state.value.shouldNavigateToLogin)
 
+        authRepo.currentSession = testAccount()
         deckSync.pendingCount.value = 5
 
         // The emission arrives (the counterpart: the state did change)…
         assertEquals(5, viewModel.state.value.pendingOfflineChanges)
         // …and does not carry the event again.
         assertFalse(viewModel.state.value.shouldNavigateToLogin)
+    }
+
+    @Test
+    fun `another account replaces the previous one in the screen`() = runTest {
+        // On iOS it is created before signing in, and it sees the accounts that come and go.
+        authRepo.currentSession = null
+        val viewModel = createViewModel()
+        assertEquals("", viewModel.state.value.username)
+
+        authRepo.currentSession = testAccount(id = "a", username = "alice", displayName = null)
+        deckSync.pendingCount.value = 2
+        assertEquals("alice", viewModel.state.value.username)
+        assertEquals(2, viewModel.state.value.pendingOfflineChanges)
+
+        authRepo.currentSession = null
+        authRepo.currentSession = testAccount(id = "b", username = "bob", displayName = null)
+        assertEquals("bob", viewModel.state.value.username)
     }
 }

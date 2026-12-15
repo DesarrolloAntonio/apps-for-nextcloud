@@ -1,5 +1,6 @@
 package com.desarrollodroide.nextcloudapps.feature.settings.viewmodel
 
+import kotlinx.coroutines.flow.collectLatest
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import co.touchlab.kermit.Logger
@@ -7,7 +8,7 @@ import com.desarrollodroide.nextcloudapps.model.ThemeMode
 import com.desarrollodroide.nextcloudapps.domain.repository.nextcloud.SettingsRepository
 import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.ObservePendingOfflineChangesUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.SessionUseCase
-import com.desarrollodroide.nextcloudapps.feature.settings.ui.screens.SettingsState
+import com.desarrollodroide.nextcloudapps.feature.settings.ui.models.SettingsState
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -27,33 +28,31 @@ class SettingsViewModel(
 
     init {
         loadSettings()
-        loadAccount()
-        observePendingOfflineChanges()
-    }
-
-    /** Publishes server and username so the screen can show them. */
-    private fun loadAccount() {
-        viewModelScope.launch {
-            val account = sessionUseCase.getCurrentSession() ?: return@launch
-            _state.update {
-                it.copy(
-                    serverUrl = account.serverUrl,
-                    username = account.username,
-                    displayName = account.displayName ?: account.username
-                )
-            }
-        }
+        observeAccount()
     }
 
     /**
-     * Logout deletes the local databases, and with them the changes made offline that have not been uploaded. They
-     * are counted so the dialog can warn.
+     * Server and username, and what would be lost on logout: it deletes the local databases, and with them the changes
+     * made offline that have not been uploaded.
+     *
+     * It follows the session, because on iOS this ViewModel lives for the whole process and sees several.
      */
-    private fun observePendingOfflineChanges() {
+    private fun observeAccount() {
         viewModelScope.launch {
-            val account = sessionUseCase.getCurrentSession() ?: return@launch
-            observePendingOfflineChangesUseCase(account)
-                .collect { total -> _state.update { it.copy(pendingOfflineChanges = total) } }
+            sessionUseCase.sessionState.collectLatest { account ->
+                if (account == null) return@collectLatest
+                _state.update {
+                    it.copy(
+                        serverUrl = account.serverUrl,
+                        username = account.username,
+                        displayName = account.displayName ?: account.username,
+                        pendingOfflineChanges = 0
+                    )
+                }
+                observePendingOfflineChangesUseCase(account).collect { total ->
+                    _state.update { it.copy(pendingOfflineChanges = total) }
+                }
+            }
         }
     }
 

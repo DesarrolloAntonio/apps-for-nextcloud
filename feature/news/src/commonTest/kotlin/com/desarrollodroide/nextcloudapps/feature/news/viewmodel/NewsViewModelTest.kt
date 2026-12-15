@@ -1,5 +1,6 @@
 package com.desarrollodroide.nextcloudapps.feature.news.viewmodel
 
+import kotlinx.coroutines.flow.MutableStateFlow
 import com.desarrollodroide.nextcloudapps.domain.usecase.news.GetNewsItemsUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.news.ManageNewsFeedsUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.news.ManageNewsFoldersUseCase
@@ -1045,5 +1046,95 @@ class NewsViewModelTest {
             viewModel.uiState.value.items.map { it.id },
             "after refreshing only what is really unread remains"
         )
+    }
+
+    @Test
+    fun `searching in Unread does not bring the read ones`() = runTest {
+        setupSession()
+        newsRepo.itemsFlow.value = listOf(
+            testNewsItem(id = 1, title = "Kotlin one", unread = true),
+            testNewsItem(id = 2, title = "Kotlin two", unread = false)
+        )
+        newsRepo.unreadItemsFlow.value = listOf(testNewsItem(id = 1, title = "Kotlin one", unread = true))
+        val viewModel = createViewModel()
+        viewModel.onAction(NewsUiAction.UpdateFilter(NewsFilter.UNREAD))
+
+        viewModel.onAction(NewsUiAction.UpdateSearchQuery("kotlin"))
+        advanceUntilIdle()
+
+        assertEquals(listOf(1L), viewModel.uiState.value.items.map { it.id })
+    }
+
+    // MARK: - The user is already somewhere
+
+    @Test
+    fun `the end of the sync does not take the user away from what they are reading`() = runTest {
+        setupSession()
+        newsRepo.feedsFlow.value = listOf(testNewsFeed(id = 1, unreadCount = 3))
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+        viewModel.onAction(NewsUiAction.ClearSelection)
+        viewModel.onAction(NewsUiAction.UpdateFilter(NewsFilter.STARRED))
+        viewModel.onAction(NewsUiAction.SelectItem(testNewsItem(id = 10)))
+
+        viewModel.autoSelectFirstUnreadFeed()
+
+        assertEquals(10L, viewModel.uiState.value.selectedItem?.id)
+        assertEquals(NewsFilter.STARRED, viewModel.uiState.value.currentFilter)
+        assertNull(viewModel.uiState.value.selectedFeed)
+    }
+
+    @Test
+    fun `the place is restored only when the user is nowhere`() = runTest {
+        setupSession()
+        newsRepo.feedsFlow.value = listOf(testNewsFeed(id = 1, unreadCount = 0), testNewsFeed(id = 2, unreadCount = 0))
+        newsRepo.fullItems[10] = testNewsItem(id = 10, feedId = 2)
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+
+        viewModel.onAction(NewsUiAction.RestorePlace(feedId = 2, folderId = null, filter = NewsFilter.ALL, itemId = 10))
+        advanceUntilIdle()
+        assertEquals(2L, viewModel.uiState.value.selectedFeed?.id)
+        assertEquals(10L, viewModel.uiState.value.selectedItem?.id)
+
+        viewModel.onAction(NewsUiAction.RestorePlace(feedId = 1, folderId = null, filter = NewsFilter.ALL, itemId = null))
+        assertEquals(2L, viewModel.uiState.value.selectedFeed?.id)
+    }
+
+    // MARK: - Another account
+
+    @Test
+    fun `the feeds of the previous account are not drawn in the new one`() = runTest {
+        setupSession()
+        val previous = MutableStateFlow(listOf(testNewsFeed(id = 1)))
+        newsRepo.feedsByAccount["a"] = previous
+        newsRepo.feedsByAccount["b"] = MutableStateFlow(listOf(testNewsFeed(id = 2)))
+        authRepo.currentSession = testAccount(id = "a")
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+
+        authRepo.currentSession = testAccount(id = "b")
+        viewModel.onAction(NewsUiAction.OnScreenResumed)
+        advanceUntilIdle()
+        previous.value = listOf(testNewsFeed(id = 1), testNewsFeed(id = 3))
+        advanceUntilIdle()
+
+        assertEquals(listOf(2L), viewModel.uiState.value.feeds.map { it.id })
+    }
+
+    @Test
+    fun `an account that was still loading does not block the new one`() = runTest {
+        setupSession()
+        newsRepo.feedsByAccount["b"] = MutableStateFlow(listOf(testNewsFeed(id = 2)))
+        authRepo.currentSession = testAccount(id = "a")
+        syncManager.fullSyncGate = CompletableDeferred()
+        val viewModel = createViewModel()
+
+        syncManager.fullSyncGate = null
+        authRepo.currentSession = testAccount(id = "b")
+        viewModel.onAction(NewsUiAction.OnScreenResumed)
+        advanceUntilIdle()
+
+        assertEquals(listOf(2L), viewModel.uiState.value.feeds.map { it.id })
     }
 }

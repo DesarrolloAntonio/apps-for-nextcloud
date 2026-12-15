@@ -1,5 +1,7 @@
 package com.desarrollodroide.nextcloudapps.feature.login.viewmodel
 
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Clock
 import kotlin.time.ExperimentalTime
 import androidx.lifecycle.ViewModel
@@ -25,7 +27,6 @@ import com.desarrollodroide.nextcloudapps.model.User
 import com.desarrollodroide.nextcloudapps.model.ServerValidationResult
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
@@ -672,6 +673,7 @@ class LoginViewModel(
     ) {
         _loginFormState.update { it.copy(isPolling = true) }
 
+        pollingJob?.cancel()
         pollingJob = viewModelScope.launch {
             pollLoginServer(pollEndpoint, token, serverUrl)
         }
@@ -684,7 +686,9 @@ class LoginViewModel(
     ) {
         val deadline = Clock.System.now().toEpochMilliseconds() + POLL_TIMEOUT_MS
 
-        while (_loginFormState.value.isPolling) {
+        while (true) {
+            // Closing the window right after authorising is the usual thing to do, so it is asked one last time.
+            val isLastTry = !_loginFormState.value.isPolling
             // Without this cut-off, a server that never completes the flow leaves the login
             // spinning indefinitely without a single message.
             if (Clock.System.now().toEpochMilliseconds() > deadline) {
@@ -746,18 +750,19 @@ class LoginViewModel(
                 }
             } else {
                 logger.d { "Poll returned null, user hasn't completed login yet" }
+                if (isLastTry) return
             }
 
-            delay(POLL_DELAY)
+            withTimeoutOrNull(POLL_DELAY) { _loginFormState.first { !it.isPolling } }
         }
     }
 
+    /** The window was closed. The job ends by itself after a last try, see [pollLoginServer]. */
     fun cancelPolling() {
         logger.d { "Cancelling polling..." }
-        _loginFormState.update { it.copy(isPolling = false) }
-        pollingJob?.cancel()
-        pollingJob = null
+        // Before waking up the job, which may end in a session.
         _uiState.update { LoginUiState.Empty }
+        _loginFormState.update { it.copy(isPolling = false) }
     }
 
     private fun handleLoginSuccess(account: NextcloudAccount) {
@@ -773,9 +778,9 @@ class LoginViewModel(
 
         _uiState.update { LoginUiState.Success(user) }
 
-        // Clear only password error, keep password for "remember me" scenarios
+        // This outlives the login screen on iOS, and the password is not needed any more.
         _manualLoginState.update {
-            it.copy(passwordError = null, usernameError = null)
+            it.copy(password = "", passwordError = null, usernameError = null)
         }
     }
 
@@ -786,9 +791,8 @@ class LoginViewModel(
         val savedCredentials = sessionUseCase.getSavedCredentials()
         if (savedCredentials != null && savedCredentials.rememberCredentials) {
             logger.d { "Found saved credentials for: ${savedCredentials.username}" }
-            _loginFormState.update {
-                it.copy(serverUrl = savedCredentials.serverUrl)
-            }
+            // As if it were typed, so that an `http://` server carries its warning.
+            updateServerUrl(savedCredentials.serverUrl)
             _manualLoginState.update {
                 it.copy(
                     username = savedCredentials.username,

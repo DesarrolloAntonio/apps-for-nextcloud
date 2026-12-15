@@ -1,26 +1,17 @@
 package com.desarrollodroide.nextcloudapps.feature.news.ui.components
 
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.runtime.*
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
 import com.desarrollodroide.nextcloudapps.model.news.NewsItem
 
 /**
- * Detects when scroll stops and marks articles above viewport as read.
- * Only processes articles that haven't been processed yet.
+ * Marks as read the articles that the user has scrolled past, when the scroll stops.
  *
- * This follows the same pattern as ReadYou's FlowPage scroll detection:
- * - Triggers when `isScrollInProgress` becomes false
- * - Collects all unread items above the first visible item
- * - Calls onMarkAsRead with the item IDs to mark
- *
- * The actual debouncing and API batching is handled by NewsReadStateDiffHolder,
- * so this handler can call onMarkAsRead immediately without worrying about
- * excessive API calls.
- *
- * @param listState The LazyListState to observe for scroll events
- * @param items The current list of items being displayed
- * @param enabled Whether scroll-to-mark-as-read is enabled
- * @param onMarkAsRead Callback to mark items as read (called with item IDs)
+ * The writes are grouped by `NewsReadStateDiffHolder`, so [onMarkAsRead] can be called right away.
  */
 @Composable
 fun ScrollMarkAsReadHandler(
@@ -30,40 +21,41 @@ fun ScrollMarkAsReadHandler(
     onMarkAsRead: (List<Long>) -> Unit
 ) {
     if (!enabled) return
+    val currentItems by rememberUpdatedState(items)
+    val currentOnMarkAsRead by rememberUpdatedState(onMarkAsRead)
 
-    // Track the last processed first-visible item ID to avoid re-processing
-    var lastProcessedFirstVisibleId by remember { mutableStateOf<Long?>(null) }
-
-    // Reset when items change significantly (e.g., filter change, feed change)
-    LaunchedEffect(items.firstOrNull()?.id) {
-        lastProcessedFirstVisibleId = null
-    }
-
-    // Detect scroll stop - same pattern as ReadYou
-    LaunchedEffect(listState.isScrollInProgress) {
-        if (!listState.isScrollInProgress) {
-            // Scroll has stopped - check what we need to mark as read
-            val visibleItems = listState.layoutInfo.visibleItemsInfo
-            val firstVisibleIndex = visibleItems.firstOrNull()?.index ?: return@LaunchedEffect
-
-            // Get the first visible item
-            val firstVisibleItem = items.getOrNull(firstVisibleIndex) ?: return@LaunchedEffect
-
-            // Skip if we already processed up to this point
-            if (firstVisibleItem.id == lastProcessedFirstVisibleId) return@LaunchedEffect
-
-            // Collect all unread items ABOVE the first visible item
-            val itemsToMark = items
-                .take(firstVisibleIndex)
-                .filter { it.unread }
-                .map { it.id }
-
-            if (itemsToMark.isNotEmpty()) {
-                onMarkAsRead(itemsToMark)
-            }
-
-            // Update last processed position
-            lastProcessedFirstVisibleId = firstVisibleItem.id
+    LaunchedEffect(listState) {
+        val scrolledPast = ScrolledPastArticles()
+        snapshotFlow {
+            listState.layoutInfo.visibleItemsInfo.mapNotNull { it.key as? Long } to listState.isScrollInProgress
+        }.collect { (visibleIds, isScrolling) ->
+            val read = scrolledPast.onViewport(currentItems, visibleIds, isScrolling)
+            if (read.isNotEmpty()) currentOnMarkAsRead(read)
         }
+    }
+}
+
+/**
+ * Which articles have been on screen and are now above it.
+ *
+ * Being above is not enough: the ones that a sync puts at the top, or the ones of a list that opens halfway, have never
+ * been seen.
+ */
+internal class ScrolledPastArticles {
+
+    private val seen = mutableSetOf<Long>()
+
+    /** @return the unread articles that have just been left behind. */
+    fun onViewport(items: List<NewsItem>, visibleIds: List<Long>, isScrolling: Boolean): List<Long> {
+        seen += visibleIds
+        val first = visibleIds.firstOrNull()
+        if (isScrolling || first == null) return emptyList()
+        val past = items.takeWhile { it.id != first }
+        // Not the first one: the list has changed and the viewport is still the one of the previous one.
+        if (past.size == items.size) return emptyList()
+        val read = past.filter { it.unread && it.id in seen }.map { it.id }
+        // Marked as unread by hand afterwards, it stays that way until it is seen again.
+        seen -= read.toSet()
+        return read
     }
 }

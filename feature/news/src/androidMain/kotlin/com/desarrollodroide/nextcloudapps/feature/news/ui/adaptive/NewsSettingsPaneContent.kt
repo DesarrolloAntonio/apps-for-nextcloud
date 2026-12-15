@@ -1,9 +1,9 @@
 package com.desarrollodroide.nextcloudapps.feature.news.ui.adaptive
 
+import com.desarrollodroide.nextcloudapps.common.utils.openUrl
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
@@ -13,7 +13,6 @@ import androidx.compose.material.icons.outlined.Drafts
 import androidx.compose.material.icons.outlined.FolderOff
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.Opacity
-import androidx.compose.material.icons.outlined.OpenInBrowser
 import androidx.compose.material.icons.outlined.PhotoSizeSelectLarge
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.RssFeed
@@ -23,7 +22,6 @@ import androidx.compose.material.icons.outlined.SwipeVertical
 import androidx.compose.material.icons.outlined.Tag
 import androidx.compose.material.icons.outlined.UnfoldMore
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.*
@@ -31,11 +29,9 @@ import androidx.compose.material.icons.automirrored.outlined.Article
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsSortOption
@@ -63,7 +59,6 @@ fun NewsSettingsPaneContent(
     onBackClick: (() -> Unit)?
 ) {
     val scrollState = rememberScrollState()
-    val uriHandler = LocalUriHandler.current
     val backdropBlur = rememberBackdropBlurState()
 
     Surface(
@@ -347,7 +342,7 @@ fun NewsSettingsPaneContent(
                         restShape = ExpressiveShape.Sunny,
                         pressShape = ExpressiveShape.Burst,
                         showDivider = false,
-                        onClick = { uriHandler.openUri("https://apps.nextcloud.com/apps/news") },
+                        onClick = { openUrl("https://apps.nextcloud.com/apps/news") },
                         trailing = {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Outlined.OpenInNew,
