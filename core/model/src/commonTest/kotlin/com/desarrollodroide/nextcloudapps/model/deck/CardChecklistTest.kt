@@ -83,6 +83,15 @@ class CardChecklistTest {
     }
 
     @Test
+    fun `a text with Windows line breaks has checkboxes too`() {
+        val text = "Before\r\n- [ ] one\r\n- [x] two"
+
+        assertEquals(listOf("one", "two"), checklistLinesOf(text).map { it.label })
+        assertEquals("Before\r\n- [x] one\r\n- [x] two", toggleTaskAt(text, 1))
+        assertEquals("Before\r\n- [ ] one\r\n- [ ] two", toggleTaskAt(text, 2))
+    }
+
+    @Test
     fun `checklistLinesOf gives the real line index`() {
         // The index is what iOS will later pass to `toggleTaskAt`, so it has to be the one of the
         // line inside the whole text, not the one of the checkbox inside the list.

@@ -6,6 +6,7 @@ import com.desarrollodroide.nextcloudapps.domain.repository.deck.comment.Comment
 import com.desarrollodroide.nextcloudapps.domain.repository.deck.stack.StackRepository
 import com.desarrollodroide.nextcloudapps.network.api.deck.DeckCommentsApi
 import com.desarrollodroide.nextcloudapps.model.deck.Comment
+import com.desarrollodroide.nextcloudapps.model.HttpException
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.deck.AssignedUser
 import com.desarrollodroide.nextcloudapps.model.deck.Board
@@ -181,6 +182,30 @@ class DeckSyncManagerTest {
         assertTrue(fakeBoardRepository.deletedBoardIds.contains(10))
     }
     
+    @Test
+    fun `a delete the server refuses leaves the queue instead of being retried forever`() = runTest {
+        // Deck answers 403 to a board that somebody has already deleted.
+        fakeBoardRepository.pendingDeleteBoards.add(createTestBoard(id = 10, title = "Already gone"))
+        fakeDeckApi.deleteBoardFailure = HttpException(403, "Permission denied")
+
+        val result = syncManager.syncPendingOperations(account = testAccount, serverBoards = null)
+
+        assertEquals(expected = 1, actual = result.getOrNull())
+        assertEquals(listOf(10), fakeBoardRepository.deletedBoardIds)
+        assertEquals(1, fakeBoardRepository.cacheClears, "with the old ETag a board that still exists would not come back")
+    }
+
+    @Test
+    fun `a delete that fails without network stays in the queue`() = runTest {
+        fakeBoardRepository.pendingDeleteBoards.add(createTestBoard(id = 10, title = "Offline"))
+        fakeDeckApi.deleteBoardFailure = IllegalStateException("no connection")
+
+        val result = syncManager.syncPendingOperations(account = testAccount, serverBoards = null)
+
+        assertEquals(expected = 0, actual = result.getOrNull())
+        assertTrue(fakeBoardRepository.deletedBoardIds.isEmpty())
+    }
+
     @Test
     fun `sync multiple boards with mixed operations`() = runTest {
         fakeBoardRepository.pendingCreateBoards.add(createTestBoard(id = -1, title = "New"))
@@ -396,7 +421,10 @@ class FakeMainDeckApi : DeckApi {
         return updated
     }
     
+    var deleteBoardFailure: Exception? = null
+
     override suspend fun deleteBoard(boardId: Int) {
+        deleteBoardFailure?.let { throw it }
         deletedBoardIds.add(boardId)
     }
     
@@ -500,7 +528,9 @@ class FakeMainBoardRepository : BoardRepository {
     override suspend fun updateBoard(account: NextcloudAccount, boardId: Int, request: UpdateBoardRequest) = Result.failure<Board>(NotImplementedError())
     override suspend fun deleteBoard(account: NextcloudAccount, boardId: Int) = Result.failure<Unit>(NotImplementedError())
     override suspend fun cloneBoard(account: NextcloudAccount, boardId: Int, withCards: Boolean, withAssignments: Boolean, withLabels: Boolean, withDueDate: Boolean, moveCardsToLeftStack: Boolean, restoreArchivedCards: Boolean) = Result.failure<Board>(NotImplementedError())
-    override suspend fun clearBoardsCache() {}
+    var cacheClears = 0
+
+    override suspend fun clearBoardsCache() { cacheClears++ }
     override suspend fun clearLocalCache() {}
     override suspend fun shareBoard(account: NextcloudAccount, boardId: Int, userName: String): Result<Unit> {
         shareRequests.add(Triple(account, boardId, userName))

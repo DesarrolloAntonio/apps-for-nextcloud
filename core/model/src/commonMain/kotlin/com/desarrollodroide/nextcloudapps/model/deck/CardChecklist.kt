@@ -63,9 +63,10 @@ data class ChecklistLine(
 /**
  * `- [ ] text` / `* [x] text`, with leading indentation and extra spaces allowed, the same as
  * [checklistProgressOf]. The groups are captured whole so the line can be rewritten **without
- * touching the user's formatting**.
+ * touching the user's formatting**, the `\r` that a text from Windows leaves at the end included: `.` does not
+ * match it, so without a group of its own those lines would not be checkboxes.
  */
-private val TASK_LINE = Regex("""^(\s*)([-*+])(\s+)\[([ xX])](\s?)(.*)$""")
+private val TASK_LINE = Regex("""^(\s*)([-*+])(\s+)\[([ xX])](\s?)(.*)(\r?)$""")
 
 /**
  * The checkboxes of [content], in order.
@@ -98,9 +99,8 @@ fun toggleTaskAt(content: String, lineIndex: Int): String {
     val line = lines.getOrNull(lineIndex) ?: return content
     val match = TASK_LINE.matchEntire(line) ?: return content
 
-    val (indent, bullet, gap, mark, space) = match.destructured
-    val label = match.groupValues[6]
+    val (indent, bullet, gap, mark, space, label, lineEnd) = match.destructured
     val newMark = if (mark == " ") "x" else " "
-    lines[lineIndex] = "$indent$bullet$gap[$newMark]$space$label"
+    lines[lineIndex] = "$indent$bullet$gap[$newMark]$space$label$lineEnd"
     return lines.joinToString("\n")
 }

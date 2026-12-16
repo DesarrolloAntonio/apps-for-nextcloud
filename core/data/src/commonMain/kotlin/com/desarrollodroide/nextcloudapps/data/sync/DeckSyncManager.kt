@@ -61,6 +61,16 @@ class DeckSyncManager(
         }
     }
 
+    /**
+     * The server will never accept this **delete**.
+     *
+     * Deck answers the same 403 to what no longer exists and to what this account cannot delete, and trying again
+     * changes neither. So it leaves the queue, it is removed here and the server is asked again without its ETag: if
+     * it still exists, it comes back.
+     */
+    private fun Throwable.isDeleteRefused(): Boolean =
+        this is HttpException && (statusCode == 403 || statusCode == 404)
+
     private suspend fun syncPendingLabels(): Int {
         var synced = 0
 
@@ -118,7 +128,14 @@ class DeckSyncManager(
                 boardRepository.deletePendingLabel(label.id)
                 synced++
             } catch (e: Exception) {
-                logger.e("Failed to delete label ${label.id}", e)
+                if (e.isDeleteRefused()) {
+                    logger.w(e) { "Deleting label ${label.id} refused by the server, removing it locally" }
+                    boardRepository.deletePendingLabel(label.id)
+                    boardRepository.clearBoardsCache()
+                    synced++
+                } else {
+                    logger.e("Failed to delete label ${label.id}", e)
+                }
             }
         }
 
@@ -258,7 +275,14 @@ class DeckSyncManager(
                     synced++
                 }
             } catch (e: Exception) {
-                logger.e("Failed to delete board ${board.id}", e)
+                if (e.isDeleteRefused()) {
+                    logger.w(e) { "Deleting board ${board.id} refused by the server, removing it locally" }
+                    boardRepository.deletePendingBoard(board.id)
+                    boardRepository.clearBoardsCache()
+                    synced++
+                } else {
+                    logger.e("Failed to delete board ${board.id}", e)
+                }
             }
         }
 
@@ -326,7 +350,14 @@ class DeckSyncManager(
                     stackRepository.deletePendingStack(stack.id)
                     synced++
                 } catch (e: Exception) {
-                    logger.e("Failed to delete stack ${stack.id}", e)
+                    if (e.isDeleteRefused()) {
+                        logger.w(e) { "Deleting list ${stack.id} refused by the server, removing it locally" }
+                        stackRepository.deletePendingStack(stack.id)
+                        stackRepository.clearStacksCache(board.id)
+                        synced++
+                    } else {
+                        logger.e("Failed to delete stack ${stack.id}", e)
+                    }
                 }
             }
         }
@@ -473,19 +504,15 @@ class DeckSyncManager(
                 )
                 cardRepository.deletePendingCard(card.id)
                 synced++
-            } catch (e: HttpException) {
-                // Deck answers 403 both to a card that no longer exists and to one that cannot be deleted. It is
-                // removed here and the list is asked for again: if it was the second, it comes back.
-                if (e.statusCode == 403 || e.statusCode == 404) {
-                    logger.d { "Card ${card.id} refused by the server (${e.statusCode}), removing locally" }
+            } catch (e: Exception) {
+                if (e.isDeleteRefused()) {
+                    logger.w(e) { "Deleting card ${card.id} refused by the server, removing it locally" }
                     cardRepository.deletePendingCard(card.id)
                     stackRepository.clearStacksCache(boardId)
                     synced++
                 } else {
                     logger.e("Failed to delete card ${card.id}", e)
                 }
-            } catch (e: Exception) {
-                logger.e("Failed to delete card ${card.id}", e)
             }
         }
 
