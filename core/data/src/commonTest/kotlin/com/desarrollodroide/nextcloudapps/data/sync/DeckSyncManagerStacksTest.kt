@@ -1,5 +1,6 @@
 package com.desarrollodroide.nextcloudapps.data.sync
 
+import com.desarrollodroide.nextcloudapps.model.HttpException
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.deck.Board
 import com.desarrollodroide.nextcloudapps.model.deck.Stack
@@ -79,6 +80,23 @@ class DeckSyncManagerStacksTest {
         assertEquals(expected = "New Stack", actual = fakeStackDeckApi.createdStacks[0].title)
     }
     
+    @Test
+    fun `a list the server refuses to delete leaves the queue and is asked for again`() = runTest {
+        // Deck answers 403 to a list that somebody has already deleted.
+        fakeStackRepository.pendingDeleteStacksByBoard[1] =
+            mutableListOf(createTestStack(id = 5, boardId = 1, title = "Already gone"))
+        fakeStackDeckApi.deleteStackFailure = HttpException(403, "Permission denied")
+
+        val result = syncManager.syncPendingOperations(
+            account = testAccount,
+            serverBoards = mutableListOf(createTestBoard(id = 1))
+        )
+
+        assertEquals(expected = 1, actual = result.getOrNull())
+        assertEquals(listOf(5), fakeStackRepository.deletedStackIds)
+        assertEquals(listOf(1), fakeStackRepository.clearedStackCaches.toList())
+    }
+
     // ── Twin adoption ──
 
     @Test
@@ -369,7 +387,10 @@ class FakeStackDeckApi : DeckApi {
         return updatedStack
     }
     
+    var deleteStackFailure: Exception? = null
+
     override suspend fun deleteStack(boardId: Int, stackId: Int) {
+        deleteStackFailure?.let { throw it }
         deletedStackIds.add(stackId)
     }
     
