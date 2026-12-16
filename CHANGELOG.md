@@ -43,18 +43,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Deck: dragging a card while a filter is on leaves it where it was dropped, and boards shared as
   read-only no longer offer changes that the server rejects.
 - Deck: on iOS, boards with changes waiting to be uploaded say so.
+- Deck: cancelling the pending delete of a card brings it back instead of removing it from the device.
+- Deck: the formatting buttons of a description write at the cursor instead of at the end.
 - Notes: typing never waits for the connection. The note is saved on the device and uploaded afterwards,
   so text is no longer lost, nor the note duplicated, when both things happened at once.
 - Notes: if the same note changes on the web while it is being edited, both versions are kept for you to
   choose. "Keep both" no longer loses yours when the connection fails.
 - Notes: "Change category" from the list no longer opens the note, and rotating the phone no longer leaves
   the editor.
+- Notes: on iPhone, going back after editing a note returns to the list instead of leaving Notes.
 - Bookmarks: leaving the trash or another filter before it loads no longer mixes its contents with the
   next screen.
 - Bookmarks: a folder shared as read-only is no longer offered as a destination, and what is inside a
   folder shared with write access can be changed too.
 - Bookmarks: moving several bookmarks no longer leaves copies in the trash, and sorting works in Archived
   and Untagged.
+- Bookmarks: on Android, a new bookmark shows at the top at once, also in the grid, instead of hidden behind the
+  header.
+- Bookmarks: searching inside a folder also finds its subfolders, and opening a bookmark updates its number
+  of visits at once.
 - News: "mark as read when scrolling" only marks the articles that have been on screen.
 - News: searching in Unread only finds unread articles, the arrows between articles work in "All", and the
   notice of an error can be closed.

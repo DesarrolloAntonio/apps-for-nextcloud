@@ -7,6 +7,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -36,6 +37,7 @@ import com.desarrollodroide.nextcloudapps.feature.notes.ui.components.SwipeableN
 import com.desarrollodroide.nextcloudapps.feature.notes.ui.models.NoteSortBy
 import com.desarrollodroide.nextcloudapps.feature.notes.ui.models.NoteViewMode
 import com.desarrollodroide.nextcloudapps.feature.ui.components.FocusSink
+import com.desarrollodroide.nextcloudapps.feature.ui.components.StayAtTop
 import com.desarrollodroide.nextcloudapps.feature.ui.components.ErrorContent
 import com.desarrollodroide.nextcloudapps.feature.ui.components.BackdropBlurTopBar
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppCreateFab
@@ -469,7 +471,11 @@ fun NotesContentPaneContent(
                             }
                         ) {
                             if (viewMode == NoteViewMode.GRID) {
+                                val gridState = rememberLazyGridState()
+                                StayAtTop(gridState, notes.firstOrNull()?.id)
+
                                 LazyVerticalGrid(
+                                    state = gridState,
                                     columns = GridCells.Adaptive(minSize = 160.dp),
                                     modifier = Modifier.fillMaxSize(),
                                     contentPadding = PaddingValues(
@@ -496,6 +502,7 @@ fun NotesContentPaneContent(
                                 }
                             } else {
                                 val listState = rememberLazyListState()
+                                StayAtTop(listState, notes.firstOrNull()?.id)
 
                                 LazyColumn(
                                     state = listState,

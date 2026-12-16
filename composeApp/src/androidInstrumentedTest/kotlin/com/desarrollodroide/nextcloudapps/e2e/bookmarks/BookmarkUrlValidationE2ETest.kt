@@ -84,7 +84,8 @@ class BookmarkUrlValidationE2ETest : BaseE2ETest() {
     private fun pressSave() {
         repeat(3) {
             device.findObject(By.text("Save Changes"))?.let { it.click(); return }
-            device.swipe(device.displayWidth / 2, device.displayHeight * 3 / 4, device.displayWidth / 2, device.displayHeight / 3, 20)
+            // Above the keyboard: a swipe that starts on it writes a word in the field.
+            device.swipe(device.displayWidth / 2, device.displayHeight / 2, device.displayWidth / 2, device.displayHeight / 5, 20)
             waitFor(500)
         }
         throw AssertionError("\"Save Changes\" not found in the sheet")

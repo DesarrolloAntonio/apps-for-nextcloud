@@ -550,13 +550,11 @@ abstract class BaseE2ETest {
             } else {
                 scrollable.scroll(Direction.DOWN, 0.8f)
             }
-            device.waitForIdle(1_000)
-            device.findObject(selector)?.let { return it }
+            // It waits a little: right after a scroll the accessibility tree is still the previous one.
+            device.wait(Until.findObject(selector), 700)?.let { return it }
         }
         return null
     }
-
-
 
     /**
      * Taps the button that confirms an `AlertDialog` and returns whether it found it.

@@ -38,6 +38,7 @@ class BookmarksTrashE2ETest : BaseE2ETest() {
     companion object {
         private const val TIMEOUT = 5_000L
         private const val LONG_TIMEOUT = 10_000L
+        private const val UPLOAD_TIMEOUT = 20_000L
         /** Debounce in BookmarksViewModel.scheduleTrashRefresh is 300 ms — wait a bit more. */
         private const val POST_ACTION_REFRESH_MS = 1_500L
     }
@@ -134,7 +135,10 @@ class BookmarksTrashE2ETest : BaseE2ETest() {
         val addButton = device.wait(Until.findObject(By.text("Add")), TIMEOUT)
             ?: throw AssertionError("'Add' button not visible in Add Bookmark dialog")
         addButton.click()
-        waitFor(2_500)
+        // While it uploads the row has a temporary id; when the server's arrives, the row is another one and a
+        // menu open on it closes.
+        assertTrue("The new bookmark is not on screen", device.wait(Until.hasObject(By.text(title)), TIMEOUT))
+        assertTrue("The bookmark is still waiting to upload", device.wait(Until.gone(By.text("Pending")), UPLOAD_TIMEOUT))
 
         return title to url
     }
@@ -154,7 +158,9 @@ class BookmarksTrashE2ETest : BaseE2ETest() {
         // And if it still isn't there, we are not on the list: creating a bookmark from the sidebar's
         // "+" leaves the screen on the sidebar itself, not on the bookmark list. It navigates once and
         // retries, instead of failing with "the bookmark doesn't exist".
-        val bookmark = findScrolling(By.textContains(bookmarkTitle))
+        //
+        // The trash lists its folders first, and the folder tests leave many there: it needs a long scroll.
+        val bookmark = findScrolling(By.textContains(bookmarkTitle), maxScrolls = 40)
             ?: run {
                 navigateToAllBookmarks()
                 findScrolling(By.textContains(bookmarkTitle))
@@ -250,6 +256,7 @@ class BookmarksTrashE2ETest : BaseE2ETest() {
         moveButtons.maxByOrNull { it.visibleBounds.centerY() }?.click()
         waitFor(POST_ACTION_REFRESH_MS)
 
+        device.wait(Until.gone(By.textContains(title)), TIMEOUT)
         val stillThere = device.findObject(By.textContains(title))
         assertNull(
             "Bookmark '$title' should be gone from All bookmarks after soft-delete",
@@ -357,6 +364,7 @@ class BookmarksTrashE2ETest : BaseE2ETest() {
         waitFor(POST_ACTION_REFRESH_MS)
 
         // Bookmark gone from Trash.
+        device.wait(Until.gone(By.textContains(title)), TIMEOUT)
         val stillInTrash = device.findObject(By.textContains(title))
         assertNull("Bookmark should leave Trash after Restore", stillInTrash)
         takeScreenshot("trash_after_restore")
@@ -425,6 +433,7 @@ class BookmarksTrashE2ETest : BaseE2ETest() {
         waitFor(POST_ACTION_REFRESH_MS)
 
         // Gone from Trash.
+        device.wait(Until.gone(By.textContains(title)), TIMEOUT)
         val stillInTrash = device.findObject(By.textContains(title))
         assertNull(
             "Bookmark '$title' should disappear from Trash after permanent delete",

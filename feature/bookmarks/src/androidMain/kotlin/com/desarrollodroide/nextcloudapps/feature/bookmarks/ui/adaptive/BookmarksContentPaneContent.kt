@@ -7,8 +7,10 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
@@ -24,6 +26,7 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -50,6 +53,7 @@ import com.desarrollodroide.nextcloudapps.feature.ui.components.AppCreateFab
 import com.desarrollodroide.nextcloudapps.feature.ui.components.BackdropBlurTopBar
 import com.desarrollodroide.nextcloudapps.feature.ui.components.ErrorContent
 import com.desarrollodroide.nextcloudapps.feature.ui.components.FocusSink
+import com.desarrollodroide.nextcloudapps.feature.ui.components.StayAtTop
 import com.desarrollodroide.nextcloudapps.feature.ui.components.backdropBlurSource
 import com.desarrollodroide.nextcloudapps.feature.ui.components.rememberBackdropBlurState
 import com.desarrollodroide.nextcloudapps.model.bookmarks.Bookmark
@@ -605,8 +609,30 @@ fun BookmarksContentPaneContent(
                                 BookmarkFilter.ALL -> selectedFolder != null && selectedTags.isEmpty()
                                 else -> false
                             }
+                            // The scroll goes back to the top whenever the view changes (filter, folder, tag or search):
+                            // the old offset would land on a random spot of the new list.
+                            val scrollKey = listOf(
+                                activeFilter,
+                                selectedFolder?.id ?: -1,
+                                selectedTags,
+                                searchQuery
+                            )
+                            val firstKey = visibleFolders.firstOrNull()?.id?.takeIf { showFolders }
+                                ?: bookmarks.firstOrNull()?.id
+                            // A new bookmark takes the list to its top, once: coming back to this pane must not.
+                            var handledScrollToTop by rememberSaveable { mutableIntStateOf(scrollToTopEvent) }
+
                             if (viewMode == BookmarkViewMode.GRID) {
+                                val gridState = rememberSaveable(scrollKey, saver = LazyGridState.Saver) { LazyGridState() }
+                                StayAtTop(gridState, firstKey)
+                                LaunchedEffect(scrollToTopEvent) {
+                                    val isNew = scrollToTopEvent > handledScrollToTop
+                                    handledScrollToTop = scrollToTopEvent
+                                    if (isNew) gridState.animateScrollToItem(0)
+                                }
+
                                 LazyVerticalGrid(
+                                    state = gridState,
                                     columns = GridCells.Adaptive(minSize = 160.dp),
                                     modifier = Modifier.fillMaxSize(),
                                     contentPadding = PaddingValues(
@@ -651,18 +677,8 @@ fun BookmarksContentPaneContent(
                                     }
                                 }
                             } else {
-                                // Reset scroll whenever the "context" changes (filter / folder / tag / search),
-                                // otherwise the previous offset lands on a random spot of the new list.
-                                val scrollKey = listOf(
-                                    activeFilter,
-                                    selectedFolder?.id ?: -1,
-                                    selectedTags,
-                                    searchQuery
-                                )
-                                val listState = androidx.compose.runtime.saveable.rememberSaveable(
-                                    scrollKey,
-                                    saver = androidx.compose.foundation.lazy.LazyListState.Saver
-                                ) { androidx.compose.foundation.lazy.LazyListState() }
+                                val listState = rememberSaveable(scrollKey, saver = LazyListState.Saver) { LazyListState() }
+                                StayAtTop(listState, firstKey)
 
                                 LaunchedEffect(listState.firstVisibleItemScrollOffset) {
                                     val currentOffset = listState.firstVisibleItemScrollOffset
@@ -673,24 +689,10 @@ fun BookmarksContentPaneContent(
                                     }
                                 }
 
-                                // React to the VM's one-shot scroll-to-top event so a
-                                // newly created bookmark (sorted first by default) is
-                                // visible instead of hidden below the fold.
                                 LaunchedEffect(scrollToTopEvent) {
-                                    if (scrollToTopEvent > 0) {
-                                        val countBefore = listState.layoutInfo.totalItemsCount
-                                        listState.animateScrollToItem(0)
-                                        // The event arrives before Room emits the new row, and when the row
-                                        // is inserted at the top the list keeps the first item it had: the
-                                        // new bookmark would end up above it, hidden by the header. Wait
-                                        // until the number of rows changes, then scroll to the top again.
-                                        kotlinx.coroutines.withTimeoutOrNull(5_000L) {
-                                            while (listState.layoutInfo.totalItemsCount == countBefore) {
-                                                kotlinx.coroutines.delay(50)
-                                            }
-                                        }
-                                        listState.animateScrollToItem(0)
-                                    }
+                                    val isNew = scrollToTopEvent > handledScrollToTop
+                                    handledScrollToTop = scrollToTopEvent
+                                    if (isNew) listState.animateScrollToItem(0)
                                 }
 
                                 LazyColumn(
