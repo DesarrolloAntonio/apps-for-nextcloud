@@ -80,6 +80,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Deck: on iOS, deleting a card or a list asks first, boards shared as read-only no longer offer changes, and
   compact mode works.
 - Deck: on iPad, refreshing the boards no longer closes the open card, and the board follows its new name.
+- Deck: on iPad, choosing another board closes the open card. It stayed on screen, and its changes went to the
+  wrong board.
 - Notes: on iOS, a note shared as read-only says so and cannot be edited, and what changed on the web shows
   when coming back to Notes.
 - Bookmarks: on iOS, an address without `https://` is completed instead of rejected, and going back from a

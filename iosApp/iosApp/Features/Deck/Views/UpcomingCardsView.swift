@@ -4,7 +4,7 @@ import ComposeApp
 /// View showing upcoming cards organized by due date categories
 struct UpcomingCardsView: View {
     @StateObject private var viewModel = UpcomingCardsViewModelWrapper()
-    @State private var selectedCard: Card?
+    @Binding var selectedCard: Card?
     // The two menu actions that need a confirmation or text.
     @State private var editingCard: Card?
     @State private var editedTitle: String = ""
@@ -40,9 +40,6 @@ struct UpcomingCardsView: View {
         }
         .navigationTitle("Upcoming Cards")
         .navigationBarTitleDisplayMode(.large)
-        .navigationDestination(item: $selectedCard) { card in
-            CardDetailsView(card: card)
-        }
         .alert("Edit title", isPresented: Binding(
             get: { editingCard != nil },
             set: { if !$0 { editingCard = nil } }

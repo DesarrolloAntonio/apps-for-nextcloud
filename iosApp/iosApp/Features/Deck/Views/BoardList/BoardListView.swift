@@ -27,11 +27,13 @@ struct BoardListView: View {
             boardForDetails: $boardForDetails
         )
         .navigationDestination(isPresented: $showUpcomingCards) {
-            UpcomingCardsView()
+            CardOpener(paneId: nil) { UpcomingCardsView(selectedCard: $0) }
         }
         .navigationDestination(item: $selectedBoard) { board in
             // The one from the list, which is up to date: `selectedBoard` is the board as it was when it was tapped.
-            BoardWorkspaceView(board: viewModel.boards.first { $0.id == board.id } ?? board)
+            CardOpener(paneId: board.id) { openCard in
+                BoardWorkspaceView(board: viewModel.boards.first { $0.id == board.id } ?? board, selectedCard: openCard)
+            }
         }
         .sheet(isPresented: $showCreateSheet) {
             createBoardSheetContent

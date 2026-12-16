@@ -91,8 +91,8 @@ class BoardListViewModelWrapper: ObservableObject {
         viewModel.refreshBoards()
         // Wait for it to really finish.
         await awaitLoadingFinished { [weak self] in self?.isLoading ?? false }
-        // Also the details of the selected board (labels, sharing)
-        if let boardId = selectedBoardId {
+        // Also the details of the selected board (labels, sharing), unless the refresh has just found out that it is gone
+        if let boardId = selectedBoardId, boards.contains(where: { $0.id == boardId }) {
             viewModel.selectBoard(boardId: boardId)
         }
     }

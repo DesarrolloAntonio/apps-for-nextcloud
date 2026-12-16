@@ -44,7 +44,9 @@ struct DeckSplitView: View {
                 boardForDetails: $boardForDetails,
                 onDismiss: onDismiss,
                 // In place: mounting the pane again would close the open card, with whatever is half written in it.
-                onRefreshSelectedBoard: { KoinHelper.shared.getBoardContentViewModel().refresh() }
+                onRefreshSelectedBoard: {
+                    if openBoard != nil { KoinHelper.shared.getBoardContentViewModel().refresh() }
+                }
             )
         } detail: {
             detailContent
@@ -81,17 +83,22 @@ struct DeckSplitView: View {
 
     // MARK: - Detail Content
 
-    @ViewBuilder
+    /// A single `NavigationStack` for everything the pane shows, with the open card on top: see `CardOpener`.
     private var detailContent: some View {
+        NavigationStack {
+            CardOpener(paneId: showUpcomingCards ? nil : openBoard?.id) { openCard in
+                pane(openCard: openCard)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func pane(openCard: Binding<Card?>) -> some View {
         if showUpcomingCards {
-            NavigationStack {
-                UpcomingCardsView()
-            }
+            UpcomingCardsView(selectedCard: openCard)
         } else if let board = openBoard {
-            NavigationStack {
-                BoardWorkspaceView(board: board)
-            }
-            .id(board.id) // Force recreation when board changes
+            BoardWorkspaceView(board: board, selectedCard: openCard)
+                .id(board.id) // Force recreation when board changes
         } else {
             // Same background as the rest: without it, the panel stays system white.
             Group {

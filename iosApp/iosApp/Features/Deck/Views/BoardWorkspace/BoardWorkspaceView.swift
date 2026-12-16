@@ -5,12 +5,12 @@ import ComposeApp
 /// iPhone and iPad, with wider columns on iPad.
 struct BoardWorkspaceView: View {
     let board: Board
+    @Binding var selectedCard: Card?
 
     @StateObject private var viewModel: BoardWorkspaceViewModelWrapper
     @State private var showAddStackSheet = false
     @State private var showFilterPanel = false
     @State private var showReorderStacksSheet = false
-    @State private var selectedCard: Card?
     @State private var addCardStackId: Int32?
     @State private var cardToEditTitle: Card?
     @State private var stackToRename: Stack?
@@ -25,8 +25,9 @@ struct BoardWorkspaceView: View {
     /// Search text. It lives here and not in the ViewModel: see `.searchable`.
     @State private var searchText = ""
 
-    init(board: Board) {
+    init(board: Board, selectedCard: Binding<Card?>) {
         self.board = board
+        _selectedCard = selectedCard
         _viewModel = StateObject(wrappedValue: BoardWorkspaceViewModelWrapper(boardId: board.id))
     }
 
@@ -166,9 +167,6 @@ struct BoardWorkspaceView: View {
                     cardToMoveCopy = nil
                 }
             }
-        }
-        .navigationDestination(item: $selectedCard) { card in
-            CardDetailsView(card: card)
         }
         .onChange(of: selectedCard) { oldValue, newValue in
             // Refresh board when returning from card details
