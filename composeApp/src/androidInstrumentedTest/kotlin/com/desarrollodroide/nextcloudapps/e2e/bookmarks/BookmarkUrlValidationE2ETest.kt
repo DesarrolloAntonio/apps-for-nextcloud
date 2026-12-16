@@ -126,7 +126,7 @@ class BookmarkUrlValidationE2ETest : BaseE2ETest() {
     @Test
     fun create_urlWithSpaces_dialogStaysOpenWithWhatWasTyped() {
         // No pair that really creates: it would create a bookmark in the test account. That a good URL
-        // is accepted is covered by `EditBookmarkUrlTest` on the same function, `normalizeUrl`.
+        // is accepted is covered by `BookmarkUrlTest` on the same function, `normalizeUrl`.
         launchAppAuthenticated()
         assertNotNull(device.wait(Until.findObject(By.res("home_tile_bookmarks")), TIMEOUT))
         device.findObject(By.res("home_tile_bookmarks"))?.click()
