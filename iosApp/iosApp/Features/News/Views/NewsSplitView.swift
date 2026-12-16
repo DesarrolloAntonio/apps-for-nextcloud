@@ -10,7 +10,6 @@ struct NewsSplitView: View {
 
     @EnvironmentObject private var themeManager: ThemeManager
     @StateObject private var viewModel = NewsViewModelWrapper()
-    @State private var localSearchText = ""
     @State private var selectedFeed: NewsFeed?
     @State private var selectedArticle: NewsItem?
     @State private var showAddFeedSheet = false
@@ -23,13 +22,12 @@ struct NewsSplitView: View {
     /// Feed ID to scroll to in sidebar — only set by arrow navigation
     @State private var scrollToFeedId: Int64?
     @State private var feedToRename: NewsFeed?
+    @State private var folderToRename: NewsFolder?
     @State private var feedToMove: NewsFeed?
     /// Unsubscribing removes the feed's articles, so it asks first, as on iPhone and Android.
     @State private var feedToUnsubscribe: NewsFeed?
-    /// Sync local search text with ViewModel for global article search
-    private func syncSearchQuery() {
-        viewModel.updateSearchQuery(localSearchText)
-    }
+    /// Deleting a folder cannot be undone, so it asks too.
+    @State private var folderToDelete: NewsFolder?
 
     /// Sync local SwiftUI state from Kotlin ViewModel's auto-selection
     private func syncSelectionFromViewModel() {
@@ -56,20 +54,50 @@ struct NewsSplitView: View {
             // Kotlin ViewModel auto-selects after sync — sync to local SwiftUI state
             syncSelectionFromViewModel()
         }
+        // What was open may be gone: unsubscribed or deleted here, or on another device.
+        .onChange(of: viewModel.feeds.map(\.id)) { _, ids in
+            if let feed = selectedFeed, !ids.contains(feed.id) {
+                selectedFeed = nil
+                selectedArticle = nil
+            }
+        }
+        .onChange(of: viewModel.folders.map(\.id)) { _, ids in
+            if let folder = selectedFolder, !ids.contains(folder.id) {
+                selectedFolder = nil
+                selectedArticle = nil
+            }
+        }
         .onChange(of: viewModel.isLoading) { _, isLoading in
-            // After sync completes, if Kotlin didn't select any feed, fall back to Unread filter
-            if !isLoading && viewModel.selectedFeed == nil && selectedFeed == nil && !showAllArticles && !viewModel.feeds.isEmpty {
+            // After sync completes, if Kotlin didn't select any feed, fall back to Unread filter. Not over an open
+            // folder: adding a feed also ends a load.
+            if !isLoading && viewModel.selectedFeed == nil && selectedFeed == nil && selectedFolder == nil
+                && !showAllArticles && !viewModel.feeds.isEmpty {
                 showAllArticles = true
                 viewModel.updateFilter(.unread)
             }
         }
+        .onChange(of: showAllArticles) { _, isVisible in
+            viewModel.setArticlesPaneVisible(isVisible)
+        }
         .sheet(item: $feedToRename) { feed in
-            FeedRenameSheet(
-                feed: feed,
+            NewsRenameSheet(
+                kind: "feed",
+                currentName: feed.title,
                 onCancel: { feedToRename = nil },
                 onConfirm: { newTitle in
                     viewModel.renameFeed(feedId: feed.id, newTitle: newTitle)
                     feedToRename = nil
+                }
+            )
+        }
+        .sheet(item: $folderToRename) { folder in
+            NewsRenameSheet(
+                kind: "folder",
+                currentName: folder.name,
+                onCancel: { folderToRename = nil },
+                onConfirm: { newName in
+                    viewModel.renameFolder(folderId: folder.id, newName: newName)
+                    folderToRename = nil
                 }
             )
         }
@@ -103,6 +131,22 @@ struct NewsSplitView: View {
                 "You can subscribe again with the same URL."
             )
         }
+        .alert(
+            "Delete folder?",
+            isPresented: Binding(
+                get: { folderToDelete != nil },
+                set: { if !$0 { folderToDelete = nil } }
+            ),
+            presenting: folderToDelete
+        ) { folder in
+            Button("Cancel", role: .cancel) { folderToDelete = nil }
+            Button("Delete", role: .destructive) {
+                viewModel.deleteFolder(folderId: folder.id)
+                folderToDelete = nil
+            }
+        } message: { folder in
+            Text("\"\(folder.name)\" will be deleted. Its feeds move to the top level. This can't be undone.")
+        }
         .sheet(isPresented: $showAddFeedSheet) {
             AddFeedSheet(folders: viewModel.folders) { url, folderId in
                 viewModel.createFeed(url: url, folderId: folderId)
@@ -130,6 +174,7 @@ struct NewsSplitView: View {
             // Sync selection on re-entry (ViewModel is singleton, may already have a selection)
             syncSelectionFromViewModel()
         }
+        .onDisappear { viewModel.setArticlesPaneVisible(false) }
     }
 
     // MARK: - Sidebar Content
@@ -144,7 +189,7 @@ struct NewsSplitView: View {
                             .frame(maxWidth: .infinity)
                             .padding(.top, 60)
                     } else if viewModel.feeds.isEmpty {
-                        NewsEmptyStateView(accentColor: themeManager.accentColor) {
+                        AppEmptyStateView.noFeeds(accentColor: themeManager.accentColor) {
                             showAddFeedSheet = true
                         }
                         .padding(.top, 40)
@@ -178,36 +223,30 @@ struct NewsSplitView: View {
         }
         .navigationTitle("News")
         .navigationBarTitleDisplayMode(.large)
-        .searchable(text: $localSearchText, prompt: "Search")
+        .searchable(text: $viewModel.searchQuery, prompt: "Search")
         .toolbar { toolbarContent }
-        .onChange(of: localSearchText) { _, newValue in
-            syncSearchQuery()
-        }
     }
 
     // MARK: - Quick Filters Section
 
     private var quickFiltersSection: some View {
         NewsQuickFiltersSection(
-            showChevron: false,
             accentColor: themeManager.accentColor,
             totalUnreadCount: viewModel.isSearching ? viewModel.searchResultUnreadCount : viewModel.totalUnreadCount,
             totalStarredCount: viewModel.isSearching ? viewModel.searchResultStarredCount : viewModel.totalStarredCount,
             currentFilter: viewModel.uiState.currentFilter,
             showAllArticles: showAllArticles,
-            onUnread: {
-                selectedFeed = nil
-                selectedArticle = nil
-                showAllArticles = true
-                viewModel.updateFilter(.unread)
-            },
-            onStarred: {
-                selectedFeed = nil
-                selectedArticle = nil
-                showAllArticles = true
-                viewModel.updateFilter(.starred)
-            }
+            onUnread: { showWholeAccount(.unread) },
+            onStarred: { showWholeAccount(.starred) }
         )
+    }
+
+    private func showWholeAccount(_ filter: NewsFilter) {
+        selectedFeed = nil
+        selectedFolder = nil
+        selectedArticle = nil
+        showAllArticles = true
+        viewModel.updateFilter(filter)
     }
 
     // MARK: - Feeds & Folders Section
@@ -254,9 +293,8 @@ struct NewsSplitView: View {
                             selectedArticle = nil
                             viewModel.selectFeed(feed)
                         },
-                        onDeleteFolder: {
-                            viewModel.deleteFolder(folderId: folder.id)
-                        },
+                        onRenameFolder: { folderToRename = folder },
+                        onDeleteFolder: { folderToDelete = folder },
                         onDeleteFeed: { feed in
                             feedToUnsubscribe = feed
                         },

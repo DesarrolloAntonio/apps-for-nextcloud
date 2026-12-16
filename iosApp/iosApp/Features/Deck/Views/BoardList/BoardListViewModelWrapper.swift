@@ -16,8 +16,7 @@ class BoardListViewModelWrapper: ObservableObject {
     /// Pending sync items for the sheet
     @Published private(set) var pendingSyncItems: [PendingSyncOperation] = []
 
-    /// Error exposed for alert binding
-    @Published var error: String?
+    @Published private(set) var error: String?
 
     private let viewModel: BoardsListViewModel
     private var uiStateCancellable: Cancellable?
@@ -28,14 +27,6 @@ class BoardListViewModelWrapper: ObservableObject {
 
     var boards: [Board] { Array(uiState.boards) }
     var isLoading: Bool { uiState.isLoading }
-    var showArchived: Bool { uiState.showArchived }
-    var searchQuery: String { uiState.searchQuery }
-
-    var filteredBoards: [Board] {
-        let query = uiState.searchQuery.lowercased()
-        guard !query.isEmpty else { return boards }
-        return boards.filter { $0.title.lowercased().contains(query) }
-    }
 
     func hasPendingSync(boardId: Int32) -> Bool {
         pendingSyncItems.contains { $0.entityId == boardId && $0.type.name.hasPrefix("BOARD_") }
@@ -65,13 +56,10 @@ class BoardListViewModelWrapper: ObservableObject {
         uiStateCancellable = uiStateWrapper.watch { [weak self] state in
             Task { @MainActor in
                 self?.uiState = state
-                if let errorMessage = state.error {
-                    // Don't show network/offline errors as alerts - these are expected when offline
-                    // and pending sync will handle them silently
-                    if !NetworkErrorUtils.isNetworkError(errorMessage) {
-                        self?.error = errorMessage
-                    }
-                }
+                // Don't show network/offline errors as alerts - these are expected when offline
+                // and pending sync will handle them silently
+                let shown = state.error.flatMap { NetworkErrorUtils.isNetworkError($0) ? nil : $0 }
+                if self?.error != shown { self?.error = shown }
             }
         }
 
@@ -94,18 +82,19 @@ class BoardListViewModelWrapper: ObservableObject {
 
     // MARK: - Actions (delegate to Kotlin ViewModel)
 
+    func dismissError() {
+        error = nil
+        viewModel.clearError()
+    }
+
     func refresh(selectedBoardId: Int32? = nil) async {
         viewModel.refreshBoards()
         // Wait for it to really finish.
         await awaitLoadingFinished { [weak self] in self?.isLoading ?? false }
-        // Also refresh the selected board's stacks if one is selected
+        // Also the details of the selected board (labels, sharing)
         if let boardId = selectedBoardId {
             viewModel.selectBoard(boardId: boardId)
         }
-    }
-
-    func updateSearchQuery(_ query: String) {
-        viewModel.updateSearchQuery(query: query)
     }
 
     func createBoard(title: String, color: String) {
@@ -122,10 +111,6 @@ class BoardListViewModelWrapper: ObservableObject {
 
     func unarchiveBoard(boardId: Int32) {
         viewModel.unarchiveBoard(boardId: boardId)
-    }
-
-    func toggleShowArchived() {
-        viewModel.toggleShowArchived()
     }
 
     func syncAll() {

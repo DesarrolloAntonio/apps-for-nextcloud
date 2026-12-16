@@ -15,20 +15,22 @@ struct BookmarkDetailView: View {
     @State private var showEditSheet = false
     @State private var showDeleteConfirm = false
 
-    /// Live bookmark state from the ViewModel — picks up edits without dismissing the view.
+    /// Live bookmark state from the ViewModel — picks up edits without dismissing the view. An edit can take it off the
+    /// list it was opened from (a tag added in "Untagged"): then it is the one the ViewModel keeps for the detail.
     private var currentBookmark: Bookmark {
-        viewModel.bookmarks.first { $0.id == bookmark.id } ?? bookmark
+        if let listed = viewModel.bookmarks.first(where: { $0.id == bookmark.id }) { return listed }
+        if let selected = viewModel.uiState.selectedBookmark, selected.id == bookmark.id { return selected }
+        return bookmark
     }
 
-    /// Names of folders this bookmark belongs to (resolves IDs against the current folder list).
+    /// Folders this bookmark belongs to, at any depth of the tree.
     /// `Bookmark.folders` is exposed to Swift as `[KotlinInt]`, hence the `.int32Value` bridge.
-    private var folderNames: [String] {
-        let allFolders = viewModel.folders
-        return currentBookmark.folders.compactMap { folderId -> String? in
-            let id = folderId.int32Value
-            return allFolders.first { $0.id == id }?.title
-        }
+    private var parentFolders: [Folder] {
+        currentBookmark.folders.compactMap { viewModel.folder(withId: $0.int32Value) }
     }
+
+    /// In the trash it can only be restored or deleted for good.
+    private var inTrash: Bool { viewModel.isTrashFilter }
 
     var body: some View {
         ScrollView {
@@ -53,15 +55,15 @@ struct BookmarkDetailView: View {
                     }
                 }
 
-                if !folderNames.isEmpty {
+                if !parentFolders.isEmpty {
                     sectionCard(title: "Folders", icon: "folder.fill") {
                         VStack(alignment: .leading, spacing: 6) {
-                            ForEach(folderNames, id: \.self) { name in
+                            ForEach(parentFolders, id: \.id) { folder in
                                 HStack(spacing: 6) {
                                     Image(systemName: "folder")
                                         .font(.caption)
                                         .foregroundStyle(.secondary)
-                                    Text(name)
+                                    Text(folder.title)
                                         .font(.callout)
                                 }
                             }
@@ -85,10 +87,12 @@ struct BookmarkDetailView: View {
                 }
 
                 Menu {
-                    Button {
-                        showEditSheet = true
-                    } label: {
-                        SwiftUI.Label("Edit", systemImage: "pencil")
+                    if !inTrash {
+                        Button {
+                            showEditSheet = true
+                        } label: {
+                            SwiftUI.Label("Edit", systemImage: "pencil")
+                        }
                     }
 
                     Button {
@@ -102,7 +106,8 @@ struct BookmarkDetailView: View {
                     Button(role: .destructive) {
                         showDeleteConfirm = true
                     } label: {
-                        SwiftUI.Label("Delete", systemImage: "trash")
+                        SwiftUI.Label(inTrash ? "Delete permanently" : "Delete",
+                                      systemImage: inTrash ? "trash.slash" : "trash")
                     }
                 } label: {
                     Image(systemName: "ellipsis.circle")
@@ -120,17 +125,25 @@ struct BookmarkDetailView: View {
                 )
             }
         }
-        // Not "permanently": the bookmark goes to the server's trash (it shows up in /bookmark/deleted and
-        // can be restored). Same text as Android.
-        .alert("Move to trash?", isPresented: $showDeleteConfirm) {
+        // Outside the trash, not "permanently": the bookmark goes to the server's trash (it shows up in
+        // /bookmark/deleted and can be restored). Same text as Android.
+        .alert(inTrash ? "Delete permanently?" : "Move to trash?", isPresented: $showDeleteConfirm) {
             Button("Cancel", role: .cancel) { }
-            Button("Move to trash", role: .destructive) {
-                viewModel.deleteBookmark(bookmarkId: currentBookmark.id)
+            Button(inTrash ? "Delete" : "Move to trash", role: .destructive) {
+                if inTrash {
+                    viewModel.permanentlyDeleteBookmark(currentBookmark)
+                } else {
+                    viewModel.deleteBookmark(bookmarkId: currentBookmark.id)
+                }
                 dismiss()
             }
         } message: {
-            Text("\"\(currentBookmark.title)\" goes to the trash. You can restore it from there.")
+            Text(inTrash
+                 ? "\"\(currentBookmark.title)\" will be permanently deleted. This action cannot be undone."
+                 : "\"\(currentBookmark.title)\" goes to the trash. You can restore it from there.")
         }
+        .onAppear { viewModel.selectBookmark(bookmark) }
+        .onDisappear { viewModel.selectBookmark(nil) }
     }
 
     // MARK: - Header
@@ -211,11 +224,16 @@ struct BookmarkDetailView: View {
             }
 
             Button {
-                showEditSheet = true
+                if inTrash {
+                    viewModel.restoreBookmark(currentBookmark)
+                    dismiss()
+                } else {
+                    showEditSheet = true
+                }
             } label: {
                 HStack {
-                    Image(systemName: "pencil")
-                    Text("Edit")
+                    Image(systemName: inTrash ? "arrow.uturn.backward" : "pencil")
+                    Text(inTrash ? "Restore" : "Edit")
                         .fontWeight(.semibold)
                 }
                 .frame(maxWidth: .infinity)
@@ -313,8 +331,7 @@ struct BookmarkDetailView: View {
 
 // MARK: - Flow Layout for Tags
 
-/// Simple flow layout that wraps tag chips onto multiple lines.
-/// Reuses the project-level `FlowLayout` (defined in Deck/Components) — same module, same struct.
+/// Tag chips that wrap onto multiple lines.
 private struct FlowLayoutTags: View {
     let tags: [String]
 

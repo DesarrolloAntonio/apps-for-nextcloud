@@ -66,6 +66,8 @@ class NotesViewModel(
     val uiState: StateFlow<NotesUiState> = _uiState.asStateFlow()
 
     private var currentAccount: NextcloudAccount? = null
+    /** It resolves the session and then starts the first load, which is [loadNotesJob] from there on. */
+    private var firstLoadJob: Job? = null
     private var loadNotesJob: Job? = null
     private var observeJob: Job? = null
     private var pendingCountJob: Job? = null
@@ -130,7 +132,7 @@ class NotesViewModel(
         // state while Room emits its first (possibly empty) snapshot and the
         // network sync hasn't started yet.
         _uiState.update { it.copy(isLoading = true) }
-        viewModelScope.launch {
+        firstLoadJob = viewModelScope.launch {
             if (ensureAccount() == null) {
                 _uiState.update { it.copy(isLoading = false, error = "No active session found") }
             } else {
@@ -274,6 +276,15 @@ class NotesViewModel(
         syncFromNetwork(isRefresh = false)
     }
 
+    /**
+     * The screen opens. Where this ViewModel outlives the screen (iOS), `init` only loads the first time, and what
+     * changed on the server since then would not show up until a pull-to-refresh.
+     */
+    fun onScreenOpened() {
+        if (firstLoadJob?.isActive == true || loadNotesJob?.isActive == true) return
+        loadNotes()
+    }
+
     /** Pull-to-refresh entry point: drives [NotesUiState.isRefreshing] instead of
      *  [NotesUiState.isLoading], so the pull spinner (not the full-screen loader) shows. */
     fun refresh() {
@@ -383,7 +394,11 @@ class NotesViewModel(
     fun selectNote(note: Note?) {
         val editing = _uiState.value.isEditing
         when {
-            !editing -> _uiState.update { it.copy(selectedNote = note) }
+            !editing -> {
+                _uiState.update { it.copy(selectedNote = note) }
+                // Reading offers to edit, so whether it can be written has to be known here too.
+                note?.let { refreshFromServer(it.id) }
+            }
             note != null -> startEditing(note)
             else -> closeEditor { it.copy(selectedNote = null) }
         }
@@ -479,7 +494,7 @@ class NotesViewModel(
 
     /**
      * The row may be old (the list is still syncing), and only the detail says whether the note can be written. What
-     * arrives gets to the editor through [followOpenNote].
+     * arrives goes through Room: to the editor with [followOpenNote], and to the note that is being read.
      */
     private fun refreshFromServer(noteId: Int) {
         val account = currentAccount ?: return
@@ -545,7 +560,9 @@ class NotesViewModel(
                     savedDraft = null
                     _uiState.update {
                         it.withoutEditor().copy(
-                            selectedNote = saved ?: it.selectedNote,
+                            // With nothing left to save, it may still be a new note that the autosave has written.
+                            selectedNote = saved ?: it.selectedNote
+                                ?: it.allNotes.find { note -> note.id == it.editingNoteId },
                             snackbarMessage = when {
                                 saved == null -> it.snackbarMessage
                                 noteId != null -> "Note updated"
@@ -680,6 +697,11 @@ class NotesViewModel(
 
     fun clearSnackbar() {
         _uiState.update { it.copy(snackbarMessage = null) }
+    }
+
+    /** The error has been read. Where it is an alert, every later change of state would bring it back. */
+    fun clearError() {
+        _uiState.update { it.copy(error = null) }
     }
 
     companion object {

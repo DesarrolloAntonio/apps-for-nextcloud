@@ -16,7 +16,7 @@ final class OfflineBlockingProtocol: URLProtocol {
         // Only intercept when offline mode is active
         guard OfflineSimulation.isOffline else { return false }
 
-        // Allow auth-related requests through (needed for session validation)
+        // Allow auth-related requests through, so a test can sign in with everything else blocked
         if OfflineSimulation.shouldAllowRequest(url: request.url) {
             return false
         }
@@ -121,8 +121,7 @@ enum OfflineSimulation {
     static var isSlow = false
     static let slowArgument = "--simulate-slow-network"
 
-    /// URL paths that should NOT be blocked even in offline mode.
-    /// These are needed for the app to recognize saved session on startup.
+    /// URL paths that should NOT be blocked even in offline mode: signing in and checking the session.
     private static let allowedPaths: [String] = [
         "/ocs/v2.php/cloud/user",           // User info check
         "/ocs/v1.php/cloud/capabilities",   // Server capabilities

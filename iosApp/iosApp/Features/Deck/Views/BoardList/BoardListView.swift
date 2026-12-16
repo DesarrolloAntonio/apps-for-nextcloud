@@ -30,7 +30,8 @@ struct BoardListView: View {
             UpcomingCardsView()
         }
         .navigationDestination(item: $selectedBoard) { board in
-            BoardWorkspaceView(board: board)
+            // The one from the list, which is up to date: `selectedBoard` is the board as it was when it was tapped.
+            BoardWorkspaceView(board: viewModel.boards.first { $0.id == board.id } ?? board)
         }
         .sheet(isPresented: $showCreateSheet) {
             createBoardSheetContent

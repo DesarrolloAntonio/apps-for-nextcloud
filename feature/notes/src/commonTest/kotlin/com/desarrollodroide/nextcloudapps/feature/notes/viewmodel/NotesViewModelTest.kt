@@ -165,6 +165,43 @@ class NotesViewModelTest {
         assertEquals(1, viewModel.uiState.value.allNotes.size)
     }
 
+    @Test
+    fun `an error that has been read does not come back with the next change`() = runTest {
+        setupSession()
+        notesRepo.getNotesResult = Result.failure(Exception("No network"))
+        val viewModel = createViewModel()
+        assertEquals("No network", viewModel.uiState.value.error)
+
+        viewModel.clearError()
+        viewModel.startNewNote()
+        viewModel.updateEditTitle("Written without network")
+
+        assertNull(viewModel.uiState.value.error)
+    }
+
+    @Test
+    fun `opening the screen again loads what has changed on the server`() = runTest {
+        setupSession()
+        val viewModel = createViewModel()
+        assertEquals(1, notesRepo.getNotesCalls.size)
+
+        viewModel.onScreenOpened()
+
+        assertEquals(2, notesRepo.getNotesCalls.size)
+    }
+
+    @Test
+    fun `opening the screen does not repeat a load that is still running`() = runTest {
+        // The first time, the ViewModel is created by the screen that opens.
+        setupSession()
+        notesRepo.getNotesGate = CompletableDeferred()
+        val viewModel = createViewModel()
+
+        viewModel.onScreenOpened()
+
+        assertEquals(1, notesRepo.getNotesCalls.size)
+    }
+
     // ==================== Filters / sort ====================
 
     @Test
@@ -383,6 +420,23 @@ class NotesViewModelTest {
         assertEquals("Note created", viewModel.uiState.value.snackbarMessage)
     }
 
+    @Test
+    fun `saving a new note that the autosave has already written leaves it selected`() = runTest {
+        // There is nothing left to save. Without the note, the reader would open on "No note selected".
+        setupSession()
+        val viewModel = createViewModel()
+        viewModel.startNewNote()
+        viewModel.updateEditTitle("Brand new")
+        advanceTimeBy(2_500)
+        runCurrent()
+
+        viewModel.saveNote()
+
+        val state = viewModel.uiState.value
+        assertFalse(state.isEditing)
+        assertEquals("Brand new", state.selectedNote?.title)
+        assertEquals(1, notesRepo.createNoteCalls.size)
+    }
 
     @Test
     fun `selecting another note while editing moves the editor to it and saves the old one`() = runTest {
@@ -413,6 +467,21 @@ class NotesViewModelTest {
         assertEquals(5, state.selectedNote?.id)
         assertFalse(state.isEditing)
         assertTrue(notesRepo.updateNoteCalls.isEmpty())
+    }
+
+    @Test
+    fun `reading a note also asks whether it can be written`() = runTest {
+        // The list says that every note can be written; only the detail tells the read-only ones apart.
+        setupSession()
+        val note = testNote(id = 5)
+        notesRepo.notesFlow.value = listOf(note)
+        val viewModel = createViewModel()
+
+        viewModel.selectNote(note)
+        assertEquals(listOf(5), notesRepo.getNoteCalls)
+        notesRepo.notesFlow.value = listOf(note.copy(readonly = true))
+
+        assertEquals(true, viewModel.uiState.value.selectedNote?.readonly)
     }
 
     // --- Autosave after inactivity ------------------------------------------------------------

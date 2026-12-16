@@ -110,23 +110,3 @@ struct AuthenticatedAsyncImage: View {
         }
     }
 }
-
-// MARK: - Convenience initializer with URL and auth token
-
-extension AuthenticatedAsyncImage {
-    init(
-        url: String,
-        authToken: String,
-        contentMode: ContentMode = .fill,
-        showLoadingIndicator: Bool = true,
-        showErrorIcon: Bool = true,
-        cornerRadius: CGFloat = 0
-    ) {
-        self.url = url
-        self.authHeader = authToken
-        self.contentMode = contentMode
-        self.showLoadingIndicator = showLoadingIndicator
-        self.showErrorIcon = showErrorIcon
-        self.cornerRadius = cornerRadius
-    }
-}

@@ -1,16 +1,16 @@
-package com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.dialogs
+package com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.models
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
 /**
- * The URL that comes out of the edit dialog.
+ * The URL that comes out of the forms to create and edit a bookmark.
  *
  * The use case requires a scheme (`^(https?|ftp|file)://`). If "example.com" were sent as is, it would be rejected with
- * the dialog already closed and what was typed lost.
+ * the form already closed and what was typed lost.
  */
-class EditBookmarkUrlTest {
+class BookmarkUrlTest {
 
     @Test
     fun `without a scheme it is completed with https as when creating`() {
@@ -26,7 +26,7 @@ class EditBookmarkUrlTest {
     }
 
     @Test
-    fun `invalid input is rejected in the dialog and not in the use case`() {
+    fun `invalid input is rejected in the form and not in the use case`() {
         // The negative counterpart: without it, the test above would pass with code that accepted anything.
         assertNull(normalizeUrl(""))
         assertNull(normalizeUrl("   "))

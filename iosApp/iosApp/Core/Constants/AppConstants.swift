@@ -44,7 +44,7 @@ enum AppStrings {
     static let noBoards = "No Boards"
     static let noBookmarks = "No Bookmarks"
     static let noFeeds = "No Feeds"
-    static let noStacks = "No Stacks"
+    static let noStacks = "No Lists"
     static let noUpcomingCards = "No Upcoming Cards"
     static let noNotes = "No Notes"
 
@@ -52,7 +52,8 @@ enum AppStrings {
     static let createFirstBoard = "Create your first board to get started organizing your tasks."
     static let createFirstBookmark = "Add your first bookmark to get started."
     static let addFirstFeed = "Add your first RSS feed to get started"
-    static let createFirstStack = "Create your first stack to start organizing cards."
+    static let createFirstStack = "Create your first list to start adding cards."
+    static let noPermissionToAddStack = "This board has no lists yet, and you don't have permission to add one."
     static let noCardsWithDueDates = "You don't have any cards with due dates.\nAdd due dates to your cards to see them here."
     static let createFirstNote = "Tap the pencil button to create your first note."
 
@@ -60,6 +61,6 @@ enum AppStrings {
     static let createBoard = "Create Board"
     static let addBookmark = "Add Bookmark"
     static let addFeed = "Add Feed"
-    static let addStack = "Add Stack"
+    static let addStack = "Add List"
     static let createNote = "Create Note"
 }

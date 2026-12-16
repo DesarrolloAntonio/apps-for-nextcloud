@@ -21,6 +21,14 @@ class NewsViewModelWrapper: ObservableObject {
     /// The UI state from Kotlin ViewModel - single source of truth
     @Published private(set) var uiState: NewsUiState
 
+    /// The text of the search field. It goes up at once, so it only differs from the ViewModel's when that one has
+    /// changed it or is still searching since the last time News was open: see `observeState`.
+    @Published var searchQuery: String = "" {
+        didSet {
+            if searchQuery != oldValue { helper.newsUpdateSearchQuery(query: searchQuery) }
+        }
+    }
+
     /// Error exposed for alert binding
     @Published var error: String?
 
@@ -36,7 +44,6 @@ class NewsViewModelWrapper: ObservableObject {
     var items: [NewsItem] { Array(uiState.items) }
     var isLoading: Bool { uiState.isLoading }
     var isRefreshing: Bool { uiState.isRefreshing }
-    var searchQuery: String { uiState.searchQuery }
     var totalUnreadCount: Int { Int(uiState.totalUnreadCount) }
     var totalStarredCount: Int { Int(uiState.totalStarredCount) }
     var selectedFeed: NewsFeed? { uiState.selectedFeed }
@@ -51,12 +58,6 @@ class NewsViewModelWrapper: ObservableObject {
     /// download, or during the initial load when the feeds are already drawn.
     var showsSyncBanner: Bool {
         initialSyncProgress != nil || (isLoading && !uiState.feeds.isEmpty)
-    }
-
-    var filteredFeeds: [NewsFeed] {
-        let query = uiState.searchQuery.lowercased()
-        guard !query.isEmpty else { return feeds }
-        return feeds.filter { $0.title.lowercased().contains(query) }
     }
 
     // MARK: - Search Result Counts (for global article search)
@@ -143,6 +144,8 @@ class NewsViewModelWrapper: ObservableObject {
             initialSyncProgress: nil
         )
         observeState()
+        // This object lives as long as the screen, and the ViewModel may have been left with the list open.
+        setArticlesPaneVisible(false)
     }
 
     private func observeState() {
@@ -152,6 +155,11 @@ class NewsViewModelWrapper: ObservableObject {
             Task { @MainActor in
                 self?.uiState = state
                 self?.error = state.error
+                // Compared with what the ViewModel has NOW and not with this state, which is already late: taking
+                // back the echo of what was typed would eat letters.
+                if let query = uiStateWrapper.currentValue()?.searchQuery, query != self?.searchQuery {
+                    self?.searchQuery = query
+                }
             }
         }
     }
@@ -164,10 +172,6 @@ class NewsViewModelWrapper: ObservableObject {
         await awaitLoadingFinished { [weak self] in
             (self?.isRefreshing ?? false) || (self?.isLoading ?? false)
         }
-    }
-
-    func updateSearchQuery(_ query: String) {
-        helper.newsUpdateSearchQuery(query: query)
     }
 
     func selectFeed(_ feed: NewsFeed) {
@@ -194,8 +198,9 @@ class NewsViewModelWrapper: ObservableObject {
         helper.newsUpdateFilter(filter: filter)
     }
 
-    func clearSelection() {
-        helper.newsClearSelection()
+    /// The list of the whole account opens or closes. The ViewModel only loads "All" while it is on screen.
+    func setArticlesPaneVisible(_ visible: Bool) {
+        helper.newsSetArticlesPaneVisible(visible: visible)
     }
 
     func clearError() {
@@ -259,9 +264,16 @@ class NewsViewModelWrapper: ObservableObject {
         helper.newsMarkFolderRead(folderId: folderId, newestItemId: newestId)
     }
 
-    func markItemsAsReadOnScroll(itemIds: [Int64]) {
-        guard !itemIds.isEmpty else { return }
-        helper.newsMarkItemsAsReadOnScroll(itemIds: itemIds.map { KotlinLong(value: $0) })
+    /// Marks as read what is on the list, and nothing else. For "Starred" and a search, which have no feed or folder
+    /// and do not show the whole account either.
+    func markListedRead() {
+        let unread = items.filter { $0.unread }.map { KotlinLong(value: $0.id) }
+        guard !unread.isEmpty else { return }
+        helper.newsMarkItemsRead(itemIds: unread)
+    }
+
+    func markItemsAsReadOnScroll(itemIds: [KotlinLong]) {
+        helper.newsMarkItemsAsReadOnScroll(itemIds: itemIds)
     }
 
     // MARK: - Settings Actions
@@ -346,8 +358,9 @@ class NewsViewModelWrapper: ObservableObject {
         updateSettings(copySettings(refreshOnOpen: value))
     }
 
-    func updateSortNewestFirst(_ value: Bool) {
-        updateSettings(copySettings(sortNewestFirst: value))
+    /// The list sorts by `sortOption`; `sortNewestFirst` is a separate preference, written too so that both agree.
+    func updateSortOption(_ value: KotlinSortOption) {
+        updateSettings(copySettings(sortNewestFirst: value == .newestFirst, sortOption: value))
     }
 
     func updateSwipeLeftAction(_ value: KotlinSwipeAction) {

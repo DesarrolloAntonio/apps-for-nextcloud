@@ -2,13 +2,12 @@ import SwiftUI
 import ComposeApp
 
 struct MoveCopyCardSheet: View {
-    @Environment(\.dismiss) private var dismiss
     @StateObject private var boardsListViewModel = BoardListViewModelWrapper()
 
     let card: Card
     let currentBoardId: Int32
     let currentStackId: Int32
-    let viewModel: BoardWorkspaceViewModelWrapper
+    @ObservedObject var viewModel: BoardWorkspaceViewModelWrapper
     let onDismiss: () -> Void
 
     @State private var selectedBoard: Board?
@@ -30,7 +29,8 @@ struct MoveCopyCardSheet: View {
                             Spacer()
                         }
                     } else {
-                        ForEach(boardsListViewModel.boards, id: \.id) { board in
+                        // An archived board is put away: it is not a place to send cards to. Same as Android.
+                        ForEach(boardsListViewModel.boards.filter { !$0.archived }, id: \.id) { board in
                             Button {
                                 selectBoard(board)
                             } label: {
@@ -127,6 +127,7 @@ struct MoveCopyCardSheet: View {
             }
         }
         .presentationDetents([.large])
+        .errorAlert(viewModel.error) { viewModel.dismissError() }
         .onAppear {
             // Pre-select current board once boards are loaded
             if let currentBoard = boardsListViewModel.boards.first(where: { $0.id == currentBoardId }) {

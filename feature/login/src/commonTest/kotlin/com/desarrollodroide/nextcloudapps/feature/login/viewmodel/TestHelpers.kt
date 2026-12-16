@@ -6,6 +6,7 @@ import com.desarrollodroide.nextcloudapps.domain.repository.news.NewsRepository
 import com.desarrollodroide.nextcloudapps.model.*
 import com.desarrollodroide.nextcloudapps.model.news.*
 import com.desarrollodroide.nextcloudapps.model.ServerValidationResult
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.flowOf
@@ -162,7 +163,15 @@ class FakeAuthRepository : AuthRepository {
         clearPersistedSessionCalls.add(Unit)
     }
 
-    override suspend fun validateSession(): Boolean = validateSessionResult
+    /** If set, `validateSession` does not answer until it is completed: a server that cannot be reached. */
+    var validateSessionGate: CompletableDeferred<Unit>? = null
+    var validateSessionCalls = 0
+
+    override suspend fun validateSession(): Boolean {
+        validateSessionCalls++
+        validateSessionGate?.await()
+        return validateSessionResult
+    }
 
     override suspend fun saveCredentials(credentials: SavedCredentials) {
         saveCredentialsCalls.add(credentials)

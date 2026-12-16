@@ -1,22 +1,24 @@
 import SwiftUI
 import ComposeApp
 
-/// Editor / viewer for a single note. Toggles between markdown preview and plain editor
-/// via the "eye / pencil" toolbar button (mirrors Android's NoteEditor.kt).
+/// Reader and editor for a single note. It opens for reading; the pencil in the toolbar switches to the editor and
+/// *Save* goes back. A note shared without write permission stays in the reader.
 ///
 /// Designed for both iPhone (push from list) and iPad (detail pane in NavigationSplitView).
 struct NoteEditorView: View {
-    @Environment(\.appAccent) private var accent
     @Environment(\.colorScheme) private var colorScheme
     @ObservedObject var viewModel: NotesViewModelWrapper
-    @Environment(\.dismiss) private var dismiss
 
-    /// Whether to render the body as markdown preview or as raw source.
-    /// Defaults to `true`: a *viewer* should show formatted text (bold, lists, links),
-    /// not raw markdown like `**bold**` / `- item`. The eye/pencil toggle still lets the
-    /// user peek at the raw source.
+    /// Whether the reader renders the body as formatted markdown or shows its raw source.
+    /// Defaults to `true`: reading should show formatted text (bold, lists, links), not raw
+    /// markdown like `**bold**` / `- item`. *View source* in the menu shows the raw one.
     @State private var showPreview: Bool = true
     @State private var showCategorySheet: Bool = false
+
+    /// What the title field shows. While typing the field wins and the one of the ViewModel is only its echo, which
+    /// arrives late: bound to it directly, typing fast would lose letters. It is taken from there only when somebody
+    /// else has changed the text (`editorTextVersion`), as the body does.
+    @State private var title: String = ""
 
     /// Drives the markdown toolbar's insert-at-caret behavior over the UITextView body.
     @StateObject private var mdController = MarkdownEditorController()
@@ -29,9 +31,13 @@ struct NoteEditorView: View {
         viewModel.editingNoteId == nil
     }
 
+    private var showsEditor: Bool {
+        viewModel.isEditing && !viewModel.isEditedNoteReadOnly
+    }
+
     var body: some View {
         Group {
-            if viewModel.isEditing {
+            if showsEditor {
                 editorContent
             } else if let note = viewModel.selectedNote {
                 viewerContent(for: note)
@@ -40,7 +46,7 @@ struct NoteEditorView: View {
             }
         }
         .background { MistBackground(spansSplitView: true) }
-        .navigationTitle(viewModel.isEditing ? (isNew ? "New note" : "Edit") : viewModel.selectedNote?.title ?? "Note")
+        .navigationTitle(showsEditor ? (isNew ? "New note" : "Edit") : viewModel.selectedNote?.title ?? "Note")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { toolbarContent }
         .sheet(isPresented: $showCategorySheet) {
@@ -68,15 +74,21 @@ struct NoteEditorView: View {
         }
     }
 
-    // MARK: - Editor (isEditing == true)
+    // MARK: - Editor
 
     private var editorContent: some View {
         VStack(spacing: 0) {
             // Title
             TextField("Title", text: Binding(
-                get: { viewModel.editTitle },
-                set: { viewModel.updateEditTitle($0) }
+                get: { title },
+                set: {
+                    title = $0
+                    viewModel.updateEditTitle($0)
+                }
             ))
+            .onChange(of: viewModel.editorTextVersion, initial: true) { _, _ in
+                title = viewModel.editTitle
+            }
             .font(.system(size: 26, weight: .bold))
             .padding(.horizontal, 16)
             .padding(.top, 12)
@@ -130,7 +142,7 @@ struct NoteEditorView: View {
         }
     }
 
-    // MARK: - Viewer (selected, not editing)
+    // MARK: - Viewer
 
     /// The note in reading mode: large headline, "Modified …" with the category as a chip, and the body,
     /// rendered from markdown, inside the glass card.
@@ -149,6 +161,9 @@ struct NoteEditorView: View {
                     Text("Modified \(NoteContentUtils.formatTimestamp(note.modified))")
                         .font(.system(size: 13))
                         .foregroundStyle(mist.secondary)
+                    if note.readonly {
+                        MistChip("Read-only", accent: .sky)
+                    }
                     if !note.category.isEmpty {
                         MistChip(note.category, accent: .lilac)
                     }
@@ -192,7 +207,7 @@ struct NoteEditorView: View {
 
     @ToolbarContentBuilder
     private var toolbarContent: some ToolbarContent {
-        if viewModel.isEditing {
+        if showsEditor {
             // There is no "Cancel" button on purpose: the editor autosaves with a 2 s debounce, so by the time it
             // is tapped the text is already in Room and on the server. It would look like it discards and it
             // would not. Leaving with `<` saves, as on Android.
@@ -216,13 +231,16 @@ struct NoteEditorView: View {
                         .foregroundStyle(note.favorite ? .yellow : .primary)
                 }
 
-                // Edit — enters edit mode (markdown toolbar + typing), matching Android.
-                Button {
-                    viewModel.startEditing(note)
-                } label: {
-                    Image(systemName: "square.and.pencil")
+                // Edit — enters edit mode (markdown toolbar + typing), matching Android. Not without write
+                // permission: the server would reject what is typed. Neither can such a note be deleted.
+                if !note.readonly {
+                    Button {
+                        viewModel.startEditing(note)
+                    } label: {
+                        Image(systemName: "square.and.pencil")
+                    }
+                    .accessibilityLabel("Edit note")
                 }
-                .accessibilityLabel("Edit note")
 
                 Menu {
                     // Peek at the raw markdown vs the formatted preview (both read-only).
@@ -234,10 +252,12 @@ struct NoteEditorView: View {
                             systemImage: showPreview ? "chevron.left.forwardslash.chevron.right" : "doc.richtext"
                         )
                     }
-                    Button(role: .destructive) {
-                        viewModel.showDeleteDialog(true)
-                    } label: {
-                        SwiftUI.Label("Delete", systemImage: "trash")
+                    if !note.readonly {
+                        Button(role: .destructive) {
+                            viewModel.showDeleteDialog(true)
+                        } label: {
+                            SwiftUI.Label("Delete", systemImage: "trash")
+                        }
                     }
                 } label: {
                     Image(systemName: "ellipsis.circle")
@@ -296,7 +316,7 @@ private extension String {
 
         // And now the tables go back in place.
         for (index, table) in tables.enumerated() {
-            html = html.replacingOccurrences(of: "\u{0}TABLA\(index)\u{0}", with: table)
+            html = html.replacingOccurrences(of: "\u{0}TABLE\(index)\u{0}", with: table)
         }
         return html
     }
@@ -344,7 +364,7 @@ private extension String {
                 for row in rows {
                     table += "<p>" + row.joined(separator: separator) + "</p>"
                 }
-                output.append("\u{0}TABLA\(tables.count)\u{0}")
+                output.append("\u{0}TABLE\(tables.count)\u{0}")
                 tables.append(table)
                 i = j
             } else {

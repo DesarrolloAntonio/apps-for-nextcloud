@@ -15,7 +15,6 @@ struct NotesSplitView: View {
     @Environment(\.appAccent) private var accent
     var onDismiss: (() -> Void)?
 
-    @EnvironmentObject private var themeManager: ThemeManager
     @StateObject private var viewModel = NotesViewModelWrapper()
     @State private var columnVisibility: NavigationSplitViewVisibility = .all
     @State private var showConflicts: Bool = false
@@ -59,6 +58,12 @@ struct NotesSplitView: View {
 
     // MARK: - Sidebar
 
+    /// Choosing a filter goes back to the list, so with the editor open it is closed first, saving.
+    private func show(_ filter: () -> Void) {
+        if viewModel.isEditing { viewModel.closeEditorSaving() }
+        filter()
+    }
+
     /// Same structure as the Bookmarks sidebar (hero, "Quick access", glass groups) instead of
     /// a `List(.sidebar)`, which adds double the margin and draws the header and the rows its own way.
     private var sidebarContent: some View {
@@ -72,7 +77,7 @@ struct NotesSplitView: View {
                     tint: accent,
                     isSelected: !viewModel.showFavoritesOnly && viewModel.selectedCategory == nil
                 ) {
-                    viewModel.selectCategory(nil)
+                    show { viewModel.selectCategory(nil) }
                 }
                 .padding(.horizontal, MistScheme.pad)
                 .padding(.top, 8)
@@ -86,7 +91,7 @@ struct NotesSplitView: View {
                     count: isInitialLoad ? nil : Int(viewModel.favoritesCount),
                     isSelected: viewModel.showFavoritesOnly
                 ) {
-                    viewModel.showFavorites()
+                    show { viewModel.showFavorites() }
                 }
                 .padding(.horizontal, MistScheme.pad)
                 .padding(.bottom, 26)
@@ -114,7 +119,7 @@ struct NotesSplitView: View {
                                 isSelected: viewModel.selectedCategory == category,
                                 count: viewModel.countForCategory(category),
                                 showsTopSeparator: index > 0,
-                                onSelect: { viewModel.selectCategory(category) }
+                                onSelect: { show { viewModel.selectCategory(category) } }
                             )
                         }
                         if viewModel.uncategorizedCount > 0 {
@@ -125,7 +130,7 @@ struct NotesSplitView: View {
                                 count: viewModel.uncategorizedCount,
                                 icon: "tag.slash.fill",
                                 showsTopSeparator: !viewModel.categories.isEmpty,
-                                onSelect: { viewModel.selectCategory("") }
+                                onSelect: { show { viewModel.selectCategory("") } }
                             )
                         }
                     }

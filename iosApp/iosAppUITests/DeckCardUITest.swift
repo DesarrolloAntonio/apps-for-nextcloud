@@ -197,6 +197,7 @@ final class DeckCardUITest: BaseUITest {
         openCardMenu(cardName)
         if app.buttons["Delete card"].waitForExistence(timeout: 3) {
             app.buttons["Delete card"].tap()
+            confirmDeletion()
             waitFor(longWait)
         }
         // A cleanup that fails silently leaves junk in `card_tests`, and that junk breaks the next run: an extra

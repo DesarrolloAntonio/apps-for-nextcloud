@@ -195,6 +195,19 @@ class BookmarksViewModelTest {
     }
 
     @Test
+    fun `an error that has been read does not come back with the next change`() = runTest {
+        bookmarksRepo.getBookmarksResult = Result.failure(Exception("No network"))
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+        assertEquals("No network", viewModel.uiState.value.error)
+
+        viewModel.clearError()
+        viewModel.updateSearchQuery("kotlin")
+
+        assertNull(viewModel.uiState.value.error)
+    }
+
+    @Test
     fun `refreshBookmarks reloads bookmarks`() = runTest {
         val viewModel = createViewModel()
         // The refresh writes the network result into Room, so here it is seeded in the cache the observer reads from.

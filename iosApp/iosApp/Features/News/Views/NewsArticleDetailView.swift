@@ -1,4 +1,5 @@
 import SwiftUI
+import SafariServices
 import ComposeApp
 
 /// Detail view for a news article
@@ -7,7 +8,6 @@ struct NewsArticleDetailView: View {
     let articles: [NewsItem]  // Full list for navigation
     let currentIndex: Int     // Current position in list
     @ObservedObject var viewModel: NewsViewModelWrapper
-    @Environment(\.openURL) private var openURL
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.appAccent) private var accent
 
@@ -153,6 +153,11 @@ struct NewsArticleDetailView: View {
             }
             .padding(.top, featuredImageURL == nil ? 16 : 0)
         }
+        // The links inside the article.
+        .environment(\.openURL, OpenURLAction { url in
+            openLink(url)
+            return .handled
+        })
         .background { MistBackground(spansSplitView: true) }
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -206,7 +211,7 @@ struct NewsArticleDetailView: View {
                 // Open in browser
                 Button {
                     if let urlString = article.url, let url = URL(string: urlString) {
-                        openURL(url)
+                        openLink(url)
                     }
                 } label: {
                     Image(systemName: "safari")
@@ -229,10 +234,15 @@ struct NewsArticleDetailView: View {
         return formatter.string(from: date)
     }
 
-    private func stripHTML(_ html: String) -> String {
-        html.replacingOccurrences(of: "<[^>]+>", with: "", options: .regularExpression)
-            .decodingHTMLEntities()
-            .trimmingCharacters(in: .whitespacesAndNewlines)
+    /// Opens a link in the app or in the browser, as the News settings say. Only web pages stay in the app:
+    /// `SFSafariViewController` raises an exception with any other scheme.
+    private func openLink(_ url: URL) {
+        let isWebPage = ["http", "https"].contains(url.scheme?.lowercased() ?? "")
+        if isWebPage && !viewModel.settings.openInExternalBrowser {
+            Task { await URLUtils.presentOnTop(SFSafariViewController(url: url)) }
+        } else {
+            URLUtils.open(url.absoluteString)
+        }
     }
 }
 

@@ -9,12 +9,6 @@ struct CreateBoardSheet: View {
 
     let onCreate: (String, String) -> Void
 
-    private let colors = [
-        "0082c9", "317CBA", "4169E1", "9C27B0",
-        "E91E63", "F44336", "FF9800", "FFEB3B",
-        "4CAF50", "009688", "795548", "607D8B"
-    ]
-
     var body: some View {
         NavigationStack {
             Form {
@@ -24,7 +18,7 @@ struct CreateBoardSheet: View {
 
                 Section("Color") {
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 6), spacing: 12) {
-                        ForEach(colors, id: \.self) { color in
+                        ForEach(AppColors.accentColorOptions, id: \.self) { color in
                             Circle()
                                 .fill(Color(hex: color))
                                 .frame(width: 40, height: 40)

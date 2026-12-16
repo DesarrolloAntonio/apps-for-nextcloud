@@ -11,33 +11,27 @@ import ComposeApp
 struct DescriptionSection: View {
     let cardId: Int32
     let description: String
-    let isArchived: Bool
+    /// Archived card or read-only board.
+    let isReadOnly: Bool
     let onDescriptionChange: (String) -> Void
-    /// Bubbles up to the detail screen if there is unsaved text, so "back" can warn.
-    @Binding var hasUnsavedChanges: Bool
 
-    /// The draft lives outside (in `DetailsTab`) because Cancel/Save sit in a bar pinned to the
-    /// bottom of the screen, outside the `ScrollView`: see `DescriptionEditBar`.
+    /// The draft lives outside, in `CardDetailsView`: it has to survive changing tabs, "back" has to warn about it,
+    /// and Cancel/Save sit in a bar outside the `ScrollView` (see `DescriptionEditBar`).
     @ObservedObject var draft: DescriptionDraft
     @StateObject private var editorController = MarkdownEditorController()
 
     private var isEditing: Bool { draft.isEditing }
-    private var isDirty: Bool { draft.isDirty(comparedTo: description) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             header
 
-            if isEditing && !isArchived {
+            if isEditing && !isReadOnly {
                 editor
             } else {
                 reader
             }
         }
-        .onChange(of: isDirty) { _, dirty in
-            hasUnsavedChanges = dirty
-        }
-        .onDisappear { hasUnsavedChanges = false }
         .confirmationDialog(
             "Discard changes?",
             isPresented: $draft.showDiscardDialog,
@@ -60,7 +54,7 @@ struct DescriptionSection: View {
 
             Spacer()
 
-            if !isArchived && !isEditing {
+            if !isReadOnly && !isEditing {
                 Button {
                     startEditing()
                 } label: {
@@ -77,11 +71,11 @@ struct DescriptionSection: View {
     private var reader: some View {
         CardSection {
             if !description.isEmpty {
-                // The checkboxes are drawn here, not in `MarkdownText`: that component is shared with
-                // Notes and has no business knowing about Deck tasks.
+                // The checkboxes are drawn here, not in `MarkdownText`: that component only draws
+                // markdown and has no business knowing about Deck tasks.
                 TaskListMarkdownText(
                     content: description,
-                    onToggle: isArchived ? nil : { newContent in
+                    onToggle: isReadOnly ? nil : { newContent in
                         onDescriptionChange(newContent)
                     }
                 )
@@ -90,11 +84,11 @@ struct DescriptionSection: View {
                 .textSelection(.enabled)
             } else {
                 HStack(spacing: 8) {
-                    if !isArchived {
+                    if !isReadOnly {
                         Image(systemName: "plus.circle")
                             .foregroundStyle(.tint)
                     }
-                    Text(isArchived ? "No description" : "Add a description…")
+                    Text(isReadOnly ? "No description" : "Add a description…")
                         .foregroundStyle(.secondary)
                     Spacer()
                 }
@@ -105,7 +99,7 @@ struct DescriptionSection: View {
         // because they are buttons and get the tap first.
         .contentShape(Rectangle())
         .onTapGesture {
-            guard !isArchived, !isEditing else { return }
+            guard !isReadOnly, !isEditing else { return }
             startEditing()
         }
     }
@@ -218,7 +212,7 @@ struct DescriptionEditBar: View {
 /// that are not tasks pile up and are sent in one go to `MarkdownText`. One `MarkdownText` per line
 /// would split paragraphs and code blocks.
 ///
-/// - Parameter onToggle: `nil` = read only (archived card), same as Android.
+/// - Parameter onToggle: `nil` = read only, same as Android.
 struct TaskListMarkdownText: View {
     let content: String
     var onToggle: ((String) -> Void)?

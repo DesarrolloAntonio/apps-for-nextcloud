@@ -68,35 +68,10 @@ struct NewsSyncBanner: View {
     }
 }
 
-// MARK: - Empty State View
-
-/// Empty state when no feeds exist
-struct NewsEmptyStateView: View {
-    let accentColor: Color
-    let onAddFeed: () -> Void
-
-    var body: some View {
-        ContentUnavailableView {
-            Label("No Feeds", systemImage: "newspaper")
-        } description: {
-            Text("Add your first RSS feed to get started")
-        } actions: {
-            Button {
-                onAddFeed()
-            } label: {
-                Text("Add Feed")
-            }
-            .buttonStyle(.borderedProminent)
-            .tint(accentColor)
-        }
-    }
-}
-
 // MARK: - Quick Filters Section
 
 /// Section containing Unread and Starred filters
-struct NewsQuickFiltersSection<Content: View>: View {
-    let showChevron: Bool
+struct NewsQuickFiltersSection: View {
     let accentColor: Color
     let totalUnreadCount: Int
     let totalStarredCount: Int
@@ -104,29 +79,6 @@ struct NewsQuickFiltersSection<Content: View>: View {
     let showAllArticles: Bool
     let onUnread: () -> Void
     let onStarred: () -> Void
-    @ViewBuilder let additionalContent: () -> Content
-
-    init(
-        showChevron: Bool,
-        accentColor: Color,
-        totalUnreadCount: Int,
-        totalStarredCount: Int,
-        currentFilter: NewsFilter,
-        showAllArticles: Bool,
-        onUnread: @escaping () -> Void,
-        onStarred: @escaping () -> Void,
-        @ViewBuilder additionalContent: @escaping () -> Content = { EmptyView() }
-    ) {
-        self.showChevron = showChevron
-        self.accentColor = accentColor
-        self.totalUnreadCount = totalUnreadCount
-        self.totalStarredCount = totalStarredCount
-        self.currentFilter = currentFilter
-        self.showAllArticles = showAllArticles
-        self.onUnread = onUnread
-        self.onStarred = onStarred
-        self.additionalContent = additionalContent
-    }
 
     /// "Quick access": two compact rows in a glass group. Two full-width hero cards would take half the
     /// sidebar to show two numbers.
@@ -143,7 +95,6 @@ struct NewsQuickFiltersSection<Content: View>: View {
                          isSelected: showAllArticles && currentFilter == .starred,
                          showsTopSeparator: true, action: onStarred)
             }
-            additionalContent()
         }
     }
 

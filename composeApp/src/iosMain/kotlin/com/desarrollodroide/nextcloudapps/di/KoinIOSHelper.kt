@@ -1,5 +1,6 @@
 package com.desarrollodroide.nextcloudapps.di
 
+import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.SessionUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.SyncAllPendingChangesUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.share.ExportShareDestinationsUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.share.ImportSharedItemsUseCase
@@ -36,6 +37,7 @@ import com.desarrollodroide.nextcloudapps.model.deck.Comment
 import com.desarrollodroide.nextcloudapps.model.deck.PendingSyncOperation
 import com.desarrollodroide.nextcloudapps.util.FlowWrapper
 import com.desarrollodroide.nextcloudapps.util.asWrapper
+import kotlinx.coroutines.flow.map
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.get
 
@@ -43,7 +45,7 @@ import org.koin.core.component.get
  * Helper class to provide Koin dependencies to iOS/Swift code.
  * This class exposes ViewModels and other dependencies needed by SwiftUI.
  *
- * IMPORTANT: ViewModels are cached as lazy properties to ensure the same instance
+ * IMPORTANT: ViewModels are cached here to ensure the same instance
  * is used across the app. This is critical for state observation to work correctly.
  */
 class KoinIOSHelper : KoinComponent {
@@ -55,51 +57,44 @@ class KoinIOSHelper : KoinComponent {
     private val loginViewModel: LoginViewModel by lazy { get() }
     private val settingsViewModel: SettingsViewModel by lazy { get() }
 
-    // The feature ones can NOT be `by lazy`.
+    // These are Koin `single`s: asking for them again gives the same instance, so they outlive the session too and
+    // each one handles the change of account by itself.
+    private val boardsListViewModel: BoardsListViewModel by lazy { get() }
+    private val boardContentViewModel: BoardContentViewModel by lazy { get() }
+    private val newsViewModel: NewsViewModel by lazy { get() }
+
+    // The rest can NOT be `by lazy`.
     //
-    // This helper is a process-wide singleton and each VM captures the account in its `init` without reading it
-    // again. `by lazy` gives no way to drop them: after logging out and signing in with another account on the
-    // same server —without killing the app— Bookmarks would still decide which folders are "mine" with the
-    // PREVIOUS user. See [resetFeatureViewModels], which is called when the logout has really finished.
-    private var boardsListViewModelRef: BoardsListViewModel? = null
-    private var boardContentViewModelRef: BoardContentViewModel? = null
+    // This helper is a process-wide singleton and each of these VMs captures the account in its `init` without
+    // reading it again. `by lazy` gives no way to drop them: after logging out and signing in with another account
+    // on the same server —without killing the app— Bookmarks would still decide which folders are "mine" with the
+    // PREVIOUS user. See [resetFeatureViewModels], which is called when the session has really ended.
     private var upcomingCardsViewModelRef: UpcomingCardsViewModel? = null
     private var bookmarksViewModelRef: BookmarksViewModel? = null
-    private var newsViewModelRef: NewsViewModel? = null
     private var notesViewModelRef: NotesViewModel? = null
 
-    private val boardsListViewModel: BoardsListViewModel
-        get() = boardsListViewModelRef ?: get<BoardsListViewModel>().also { boardsListViewModelRef = it }
-    private val boardContentViewModel: BoardContentViewModel
-        get() = boardContentViewModelRef ?: get<BoardContentViewModel>().also { boardContentViewModelRef = it }
     private val upcomingCardsViewModel: UpcomingCardsViewModel
         get() = upcomingCardsViewModelRef ?: get<UpcomingCardsViewModel>().also { upcomingCardsViewModelRef = it }
     private val bookmarksViewModel: BookmarksViewModel
         get() = bookmarksViewModelRef ?: get<BookmarksViewModel>().also { bookmarksViewModelRef = it }
-    private val newsViewModel: NewsViewModel
-        get() = newsViewModelRef ?: get<NewsViewModel>().also { newsViewModelRef = it }
     private val notesViewModel: NotesViewModel
         get() = notesViewModelRef ?: get<NotesViewModel>().also { notesViewModelRef = it }
 
     /**
-     * Releases the feature ViewModels so the next session creates them from scratch.
+     * Releases the ViewModels that do not follow the session, so the next one creates them from scratch.
      *
-     * It is called from Swift when the logout HAS finished (`shouldNavigateToLogin`), not when it
-     * is triggered: cancelling along the way would leave the logout half done.
+     * It is called from Swift when the session HAS ended, not when the logout is triggered: cancelling along the way
+     * would leave it half done.
      *
      * KNOWN LIMIT: only the references are released. `ViewModel.clear()` —the only thing that
      * cancels the `viewModelScope`— is `internal` in androidx.lifecycle, so from here there is no
      * way to stop their coroutines: the old VMs keep observing Room until the GC collects them.
-     * It is not serious because the logout has already emptied those tables and nobody looks at
-     * their state, but in the meantime it is wasted work. Closing it completely requires the VMs
-     * to expose their own `dispose()`, and that touches all 6 of them and both platforms.
+     * It is not serious because nobody looks at their state, but in the meantime it is wasted work. Closing it
+     * completely requires the VMs to expose their own `dispose()`, on both platforms.
      */
     fun resetFeatureViewModels() {
-        boardsListViewModelRef = null
-        boardContentViewModelRef = null
         upcomingCardsViewModelRef = null
         bookmarksViewModelRef = null
-        newsViewModelRef = null
         notesViewModelRef = null
     }
 
@@ -120,6 +115,17 @@ class KoinIOSHelper : KoinComponent {
     fun getNewsViewModel(): NewsViewModel = newsViewModel
 
     fun getNotesViewModel(): NotesViewModel = notesViewModel
+
+    // MARK: - Rejected session
+
+    /** `true` while the server rejects the stored session. See `SessionUseCase.sessionRejected`. */
+    fun observeSessionRejected(): FlowWrapper<Boolean> = get<SessionUseCase>().sessionRejected.asWrapper()
+
+    /** Drops the rejected session and keeps the local data. See `SessionUseCase.signInAgain`. */
+    @Throws(Exception::class)
+    suspend fun signInAgain() {
+        get<SessionUseCase>().signInAgain()
+    }
 
     // MARK: - Repositories & UseCases (for auth state checking)
 
@@ -327,8 +333,9 @@ class KoinIOSHelper : KoinComponent {
         getNewsViewModel().onAction(NewsUiAction.UpdateFilter(filter))
     }
 
-    fun newsClearSelection() {
-        getNewsViewModel().onAction(NewsUiAction.ClearSelection)
+    /** The list of the whole account is on screen: with the "All" filter, only then are its articles loaded. */
+    fun newsSetArticlesPaneVisible(visible: Boolean) {
+        getNewsViewModel().onAction(NewsUiAction.SetArticlesPaneVisible(visible))
     }
 
     fun newsCreateFeed(url: String, folderId: Long?) {
@@ -377,6 +384,11 @@ class KoinIOSHelper : KoinComponent {
         getNewsViewModel().onAction(NewsUiAction.MarkFolderRead(folderId, newestItemId))
     }
 
+    /** For the lists without a feed or a folder that do not show the whole account: *Starred* and a search. */
+    fun newsMarkItemsRead(itemIds: List<Long>) {
+        getNewsViewModel().onAction(NewsUiAction.MarkItemsRead(itemIds))
+    }
+
     fun newsUpdateSettings(settings: NewsSettings) {
         getNewsViewModel().onAction(NewsUiAction.UpdateSettings(settings))
     }
@@ -397,6 +409,14 @@ class KoinIOSHelper : KoinComponent {
      */
     fun observeBoardActivities(): FlowWrapper<List<Activity>> {
         return getBoardsListViewModel().boardActivities.asWrapper()
+    }
+
+    /**
+     * The failure of the last action of the board details (sharing, permissions, labels). Empty = none: a
+     * [FlowWrapper] cannot carry `null`.
+     */
+    fun observeBoardActionError(): FlowWrapper<String> {
+        return getBoardsListViewModel().actionError.map { it.orEmpty() }.asWrapper()
     }
 
     /**
@@ -440,11 +460,11 @@ class KoinIOSHelper : KoinComponent {
         return getBoardContentViewModel().getAttachments(cardId, stackId).getOrThrow()
     }
 
-    /** Deletes an attachment of a card. */
+    /** Deletes an attachment of a card. [type] is the attachment's own: the server keeps each type in its place. */
     @Throws(Exception::class)
-    suspend fun deleteCardAttachment(cardId: Int, stackId: Int, attachmentId: Int) {
+    suspend fun deleteCardAttachment(cardId: Int, stackId: Int, attachmentId: Int, type: String) {
         getBoardContentViewModel()
-            .deleteAttachment(cardId = cardId, stackId = stackId, attachmentId = attachmentId)
+            .deleteAttachment(cardId = cardId, stackId = stackId, attachmentId = attachmentId, type = type)
             .getOrThrow()
     }
 

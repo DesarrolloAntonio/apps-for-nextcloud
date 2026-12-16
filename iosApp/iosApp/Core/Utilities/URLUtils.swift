@@ -35,31 +35,48 @@ enum URLUtils {
 
     /// Shares content using the system share sheet
     @MainActor
-    static func share(_ items: [Any], from sourceView: UIView? = nil) {
+    private static func share(_ items: [Any]) {
+        guard let top = topViewController() else { return }
         let activityVC = UIActivityViewController(
             activityItems: items,
             applicationActivities: nil
         )
 
-        // For iPad, we need to set the source view
-        if let sourceView = sourceView {
-            activityVC.popoverPresentationController?.sourceView = sourceView
+        // On the iPad it is a popover, and one without an anchor raises an exception. The callers have no view to
+        // give, so it goes in the middle of the screen, with no arrow.
+        if let popover = activityVC.popoverPresentationController {
+            popover.sourceView = top.view
+            popover.sourceRect = CGRect(x: top.view.bounds.midX, y: top.view.bounds.midY, width: 0, height: 0)
+            popover.permittedArrowDirections = []
         }
 
-        // Get the current window scene
-        guard let scene = UIApplication.shared.connectedScenes.first as? UIWindowScene,
-              let window = scene.windows.first,
-              let rootVC = window.rootViewController else {
-            return
-        }
+        top.present(activityVC, animated: true)
+    }
 
-        // Find the topmost presented view controller
-        var topVC = rootVC
-        while let presented = topVC.presentedViewController {
-            topVC = presented
+    /// The controller the user is looking at: the last one presented in the foreground window.
+    @MainActor
+    private static func topViewController() -> UIViewController? {
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        let scene = scenes.first { $0.activationState == .foregroundActive } ?? scenes.first
+        var top = (scene?.keyWindow ?? scene?.windows.first)?.rootViewController
+        while let presented = top?.presentedViewController {
+            top = presented
         }
+        return top
+    }
 
-        topVC.present(activityVC, animated: true)
+    /// Presents `controller` over whatever is on screen, sheets and covers included.
+    ///
+    /// A controller in the middle of its own transition refuses to present another one, so this waits for it to end.
+    @MainActor
+    static func presentOnTop(_ controller: UIViewController) async {
+        for _ in 0..<50 {
+            if let top = topViewController(), !top.isBeingPresented, !top.isBeingDismissed {
+                top.present(controller, animated: true)
+                return
+            }
+            try? await Task.sleep(for: .milliseconds(100))
+        }
     }
 
     /// Shares a URL with optional title
@@ -85,42 +102,16 @@ enum URLUtils {
 
 /// Centralized date formatting utilities
 enum DateUtils {
-    /// ISO 8601 date formatter
-    private static let iso8601Formatter: ISO8601DateFormatter = {
-        let formatter = ISO8601DateFormatter()
-        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        return formatter
-    }()
+    private static let iso8601Formatter = ISO8601DateFormatter()
 
-    /// Fallback ISO 8601 formatter without fractional seconds
-    private static let iso8601FallbackFormatter: ISO8601DateFormatter = {
-        let formatter = ISO8601DateFormatter()
-        formatter.formatOptions = [.withInternetDateTime]
-        return formatter
-    }()
-
-    /// Relative date formatter for "2 hours ago" style
-    private static let relativeFormatter: RelativeDateTimeFormatter = {
-        let formatter = RelativeDateTimeFormatter()
-        formatter.unitsStyle = .abbreviated
-        return formatter
-    }()
-
-    /// Parses an ISO 8601 date string
+    /// Parses an ISO 8601 date string.
+    ///
+    /// The fraction of a second is dropped first: the server sends none, but what is marked without network carries the
+    /// microseconds of the Kotlin clock, and `ISO8601DateFormatter` only accepts the format it is told to expect.
     static func parseISO8601(_ dateString: String) -> Date? {
-        iso8601Formatter.date(from: dateString) ??
-        iso8601FallbackFormatter.date(from: dateString)
-    }
-
-    /// Formats a date relative to now ("2 hours ago")
-    static func formatRelative(_ date: Date) -> String {
-        relativeFormatter.localizedString(for: date, relativeTo: Date())
-    }
-
-    /// Formats a Unix timestamp as relative time
-    static func formatRelative(timestamp: Int64) -> String {
-        let date = Date(timeIntervalSince1970: Double(timestamp))
-        return formatRelative(date)
+        iso8601Formatter.date(
+            from: dateString.replacingOccurrences(of: "\\.\\d+", with: "", options: .regularExpression)
+        )
     }
 
     /// Date and time of an ISO-8601 server timestamp, **in the device's time zone**.

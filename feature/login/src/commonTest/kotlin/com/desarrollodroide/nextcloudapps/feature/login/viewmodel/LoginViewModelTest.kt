@@ -8,6 +8,7 @@ import com.desarrollodroide.nextcloudapps.model.AuthResult
 import com.desarrollodroide.nextcloudapps.model.PollEndpoint
 import com.desarrollodroide.nextcloudapps.model.PollResponse
 import com.desarrollodroide.nextcloudapps.model.ServerValidationResult
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -61,25 +62,26 @@ class LoginViewModelTest {
     }
 
     @Test
-    fun `init with valid session shows Success state`() = runTest {
-        val account = testAccount(username = "saveduser", displayName = "Saved User")
-        authRepo.currentSession = account
-        authRepo.validateSessionResult = true
+    fun `a stored session goes in without waiting for the server`() = runTest {
+        authRepo.currentSession = testAccount(username = "saveduser", displayName = "Saved User")
+        authRepo.validateSessionGate = CompletableDeferred()
 
         val viewModel = createViewModel()
 
         assertIs<LoginUiState.Success>(viewModel.uiState.value)
+        assertEquals(1, authRepo.validateSessionCalls, "it is checked anyway: a 401 asks to sign in again")
     }
 
     @Test
-    fun `init with invalid session clears and shows Empty`() = runTest {
+    fun `a stored session the server rejects is not deleted here`() = runTest {
+        // The dialog of the rejected session decides, and it keeps the local data.
         authRepo.currentSession = testAccount()
         authRepo.validateSessionResult = false
 
         val viewModel = createViewModel()
 
-        assertIs<LoginUiState.Empty>(viewModel.uiState.value)
-        assertEquals(1, authRepo.clearPersistedSessionCalls.size)
+        assertIs<LoginUiState.Success>(viewModel.uiState.value)
+        assertEquals(0, authRepo.clearPersistedSessionCalls.size)
     }
 
     @Test

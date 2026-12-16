@@ -33,9 +33,22 @@ struct MarkdownText: View {
 
     // MARK: - Block Parsing
 
+    /// The text of a numbered list item, or `nil` if the line is not one.
+    ///
+    /// It is the only judge of what a numbered item is: the check that starts a list and the one that takes its lines
+    /// have to agree, or a line that starts a list and is never taken leaves `parseBlocks` turning forever.
+    private func numberedItem(_ trimmedLine: String) -> String? {
+        trimmedLine.firstMatch(of: /^\d+\.\s+(.+)$/).map { String($0.1) }
+    }
+
+    /// Every pass of the outer loop has to take at least one line, or it spins forever on the main thread.
     private func parseBlocks() -> [Block] {
         var blocks: [Block] = []
-        let lines = content.components(separatedBy: "\n")
+        // By any line break, not only "\n": a description can come from Windows or be pasted with Unicode separators,
+        // and one left inside a line is something `.` does not match.
+        let lines = content
+            .replacingOccurrences(of: "\r\n", with: "\n")
+            .components(separatedBy: .newlines)
         var i = 0
 
         while i < lines.count {
@@ -82,15 +95,9 @@ struct MarkdownText: View {
                 var quoteLines: [String] = []
                 while i < lines.count {
                     let quoteLine = lines[i].trimmingCharacters(in: .whitespaces)
-                    if quoteLine.hasPrefix(">") {
-                        let text = String(quoteLine.dropFirst()).trimmingCharacters(in: .whitespaces)
-                        quoteLines.append(text)
-                        i += 1
-                    } else if quoteLine.isEmpty && !quoteLines.isEmpty {
-                        break
-                    } else {
-                        break
-                    }
+                    guard quoteLine.hasPrefix(">") else { break }
+                    quoteLines.append(String(quoteLine.dropFirst()).trimmingCharacters(in: .whitespaces))
+                    i += 1
                 }
                 blocks.append(.blockquote(text: quoteLines.joined(separator: "\n")))
                 continue
@@ -135,16 +142,11 @@ struct MarkdownText: View {
             }
 
             // Numbered list
-            if let _ = trimmed.firstMatch(of: /^\d+\.\s+/) {
+            if numberedItem(trimmed) != nil {
                 var items: [String] = []
-                while i < lines.count {
-                    let itemLine = lines[i].trimmingCharacters(in: .whitespaces)
-                    if let match = itemLine.firstMatch(of: /^\d+\.\s+(.+)$/) {
-                        items.append(String(match.1))
-                        i += 1
-                    } else {
-                        break
-                    }
+                while i < lines.count, let item = numberedItem(lines[i].trimmingCharacters(in: .whitespaces)) {
+                    items.append(item)
+                    i += 1
                 }
                 blocks.append(.numberedList(items: items))
                 continue
@@ -157,14 +159,13 @@ struct MarkdownText: View {
                 let pTrimmed = pLine.trimmingCharacters(in: .whitespaces)
                 if pTrimmed.isEmpty || pTrimmed.hasPrefix("#") || pTrimmed.hasPrefix("-") ||
                    pTrimmed.hasPrefix("*") || pTrimmed.hasPrefix(">") || pTrimmed.hasPrefix("```") ||
-                   pTrimmed.firstMatch(of: /^\d+\.\s+/) != nil {
+                   numberedItem(pTrimmed) != nil {
                     break
                 }
                 paragraphLines.append(pLine)
                 i += 1
             }
             if paragraphLines.isEmpty {
-                // Every pass must consume at least one line, or the outer loop spins forever on the main thread.
                 // The branches above need "- " / "* " WITH a space, but this collector stops at "-", "*" and "#"
                 // WITHOUT one: lines such as `**Bold**`, `#tag` or `-dash` get here with `paragraphLines` empty and
                 // `i` unchanged. They are emitted as is, as a paragraph.

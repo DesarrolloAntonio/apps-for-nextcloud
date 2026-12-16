@@ -54,7 +54,6 @@ enum SwiftNewsSwipeAction: String, CaseIterable, Identifiable {
 enum ArticleImagePosition: String, CaseIterable, Identifiable {
     case right = "RIGHT"
     case left = "LEFT"
-    case hidden = "HIDDEN"
 
     var id: String { rawValue }
 
@@ -62,7 +61,6 @@ enum ArticleImagePosition: String, CaseIterable, Identifiable {
         switch self {
         case .right: return "Right"
         case .left: return "Left"
-        case .hidden: return "Hidden"
         }
     }
 
@@ -70,7 +68,6 @@ enum ArticleImagePosition: String, CaseIterable, Identifiable {
         switch self {
         case .right: return "rectangle.righthalf.inset.filled"
         case .left: return "rectangle.lefthalf.inset.filled"
-        case .hidden: return "rectangle.slash"
         }
     }
 
@@ -79,7 +76,6 @@ enum ArticleImagePosition: String, CaseIterable, Identifiable {
         switch self {
         case .right: return .right
         case .left: return .left
-        case .hidden: return .right // No hidden in Kotlin, default to right
         }
     }
 
@@ -106,14 +102,6 @@ enum ArticleImageSize: String, CaseIterable, Identifiable {
         case .compact: return "Compact"
         case .large: return "Large Rectangular"
         case .square: return "Large Square"
-        }
-    }
-
-    var description: String {
-        switch self {
-        case .compact: return "Small thumbnail"
-        case .large: return "Full height image"
-        case .square: return "Square thumbnail"
         }
     }
 
@@ -253,7 +241,7 @@ struct NewsSettingsSheet: View {
                             get: { ArticleImagePosition.from(settings.imagePosition) },
                             set: { viewModel.updateImagePosition($0.kotlinValue) }
                         )) {
-                            ForEach(ArticleImagePosition.allCases.filter { $0 != .hidden }) { position in
+                            ForEach(ArticleImagePosition.allCases) { position in
                                 Label(position.displayName, systemImage: position.icon)
                                     .tag(position)
                             }
@@ -373,11 +361,12 @@ struct NewsSettingsSheet: View {
             MistGroup {
                 MistRow(title: "Sort order", systemImage: "arrow.up.arrow.down", accent: .coral) {
                     Picker("Sort order", selection: Binding(
-                        get: { settings.sortNewestFirst },
-                        set: { viewModel.updateSortNewestFirst($0) }
+                        get: { ArticleSortOption(settings.sortOption) },
+                        set: { viewModel.updateSortOption($0.kotlinValue) }
                     )) {
-                        Text("Newest first").tag(true)
-                        Text("Oldest first").tag(false)
+                        ForEach(ArticleSortOption.allCases, id: \.self) { option in
+                            Text(option.rawValue).tag(option)
+                        }
                     }
                     .pickerStyle(.menu)
                     .labelsHidden()
@@ -418,7 +407,7 @@ struct NewsSettingsSheet: View {
             MistGroupLabel("About")
             MistGroup {
                 MistRow(title: "Version", systemImage: "info.circle.fill", accent: .gold) {
-                    Text("1.0.0")
+                    Text(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")
                         .font(.system(size: 15))
                         .foregroundStyle(MistScheme.current(colorScheme).secondary)
                 }

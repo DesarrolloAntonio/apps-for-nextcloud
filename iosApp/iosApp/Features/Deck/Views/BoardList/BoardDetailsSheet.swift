@@ -11,6 +11,7 @@ struct BoardDetailsSheet: View {
     @StateObject private var detailsViewModel: BoardDetailsViewModelWrapper
     let board: Board
     @State private var selectedTab: BoardDetailsTab = .sharing
+    @State private var isAddingUser = false
 
     init(board: Board) {
         self.board = board
@@ -44,6 +45,8 @@ struct BoardDetailsSheet: View {
                     }
                 }
             }
+            // The sheet to add a user is on top while it is open, and shows the same error.
+            .errorAlert(isAddingUser ? nil : detailsViewModel.actionError) { detailsViewModel.dismissActionError() }
         }
     }
 
@@ -63,6 +66,9 @@ struct BoardDetailsSheet: View {
                 board: detailsViewModel.currentBoard,
                 searchedUsers: detailsViewModel.searchedUsers,
                 isSearchingUsers: detailsViewModel.isSearchingUsers,
+                showAddUserSheet: $isAddingUser,
+                actionError: detailsViewModel.actionError,
+                onErrorDismissed: { detailsViewModel.dismissActionError() },
                 onSearchUsers: { query in detailsViewModel.searchUsers(query: query) },
                 onClearSearch: { detailsViewModel.clearUserSearch() },
                 onShareWithUser: { userName in detailsViewModel.shareBoard(userName: userName) },
@@ -109,8 +115,11 @@ class BoardDetailsViewModelWrapper: ObservableObject {
     @Published private(set) var isLoadingActivities: Bool = true
     @Published private(set) var searchedUsers: [User] = []
     @Published private(set) var isSearchingUsers: Bool = false
+    /// The failure of the last action on the board (sharing, permissions, labels).
+    @Published private(set) var actionError: String?
 
     private let viewModel: BoardsListViewModel
+    private var actionErrorCancellable: Cancellable?
     private var activitiesCancellable: Cancellable?
     private var loadingCancellable: Cancellable?
     private var uiStateCancellable: Cancellable?
@@ -118,11 +127,21 @@ class BoardDetailsViewModelWrapper: ObservableObject {
     init(board: Board) {
         self.currentBoard = board
         self.viewModel = KoinHelper.shared.getBoardsListViewModel()
+        // One that arrived after closing this sheet would be shown here as if it were of this board.
+        viewModel.clearActionError()
         observeState()
         loadData()
     }
 
     private func observeState() {
+        let actionErrorWrapper = KoinIOSHelperKt.koinHelper.observeBoardActionError()
+        actionErrorCancellable = actionErrorWrapper.watch { [weak self] message in
+            let shown = message as String
+            Task { @MainActor in
+                self?.actionError = shown.isEmpty ? nil : shown
+            }
+        }
+
         // Observe activities
         let activitiesWrapper = KoinIOSHelperKt.koinHelper.observeBoardActivities()
         activitiesCancellable = activitiesWrapper.watch { [weak self] activities in
@@ -164,6 +183,11 @@ class BoardDetailsViewModelWrapper: ObservableObject {
         // labels; offline, it keeps the ones from Room.
         viewModel.selectBoard(boardId: currentBoard.id)
         viewModel.loadBoardActivity(boardId: currentBoard.id)
+    }
+
+    func dismissActionError() {
+        actionError = nil
+        viewModel.clearActionError()
     }
 
     // MARK: - Share Actions
@@ -209,6 +233,7 @@ class BoardDetailsViewModelWrapper: ObservableObject {
     }
 
     deinit {
+        actionErrorCancellable?.cancel()
         activitiesCancellable?.cancel()
         loadingCancellable?.cancel()
         uiStateCancellable?.cancel()
@@ -225,20 +250,26 @@ class BoardDetailsViewModelWrapper: ObservableObject {
 // MARK: - Share Tab
 
 struct ShareTabView: View {
-    @Environment(\.colorScheme) private var colorScheme
     let board: Board
     let searchedUsers: [User]
     let isSearchingUsers: Bool
+    @Binding var showAddUserSheet: Bool
+    let actionError: String?
+    let onErrorDismissed: () -> Void
     let onSearchUsers: (String) -> Void
     let onClearSearch: () -> Void
     let onShareWithUser: (String) -> Void
     let onRemoveUser: (AclRule) -> Void
     let onUpdatePermissions: (AclRule, Bool, Bool, Bool) -> Void
 
-    @State private var showAddUserSheet = false
     @State private var searchQuery = ""
     @State private var userToRemove: AclRule?
     @State private var userToEdit: AclRule?
+
+    /// The server only lets share and change permissions with these, so nothing that would fail is offered. Same
+    /// rules as Android (`ShareTabContent`).
+    private var canManage: Bool { board.permissions.manage }
+    private var canShare: Bool { canManage || board.permissions.share }
 
     var body: some View {
         ScrollView {
@@ -264,6 +295,7 @@ struct ShareTabView: View {
                     onClearSearch()
                 }
             )
+            .errorAlert(actionError, onDismiss: onErrorDismissed)
         }
         .alert("Remove user", isPresented: .init(
             get: { userToRemove != nil },
@@ -284,6 +316,7 @@ struct ShareTabView: View {
         .sheet(item: $userToEdit) { acl in
             EditPermissionsSheet(
                 acl: acl,
+                canManage: canManage,
                 onSave: { canEdit, canShare, canManage in
                     onUpdatePermissions(acl, canEdit, canShare, canManage)
                 }
@@ -297,12 +330,14 @@ struct ShareTabView: View {
         return VStack(spacing: 0) {
             MistGroupLabel("People")
             MistGroup {
-                MistRow(title: "Add user",
-                        subtitle: "Share with a user, group or team",
-                        systemImage: "person.badge.plus",
-                        accent: .sky,
-                        action: { showAddUserSheet = true }) {
-                    MistDisclosure()
+                if canShare {
+                    MistRow(title: "Add user",
+                            subtitle: "Share with a user, group or team",
+                            systemImage: "person.badge.plus",
+                            accent: .sky,
+                            action: { showAddUserSheet = true }) {
+                        MistDisclosure()
+                    }
                 }
 
                 MistRow(title: ownerName,
@@ -329,19 +364,23 @@ struct ShareTabView: View {
                        accent: .sky,
                        avatar: name,
                        isLast: isLast,
-                       labelAction: { userToEdit = acl }) {
+                       labelAction: canShare ? { userToEdit = acl } : nil) {
             MistChip(acl.permissionEdit ? "Can edit" : "View only",
                      accent: acl.permissionEdit ? .sage : .lilac)
-            MistMoreMenu {
-                Button {
-                    userToEdit = acl
-                } label: {
-                    SwiftUI.Label("Edit permissions", systemImage: "pencil")
-                }
-                Button(role: .destructive) {
-                    userToRemove = acl
-                } label: {
-                    SwiftUI.Label("Remove", systemImage: "trash")
+            if canShare {
+                MistMoreMenu {
+                    Button {
+                        userToEdit = acl
+                    } label: {
+                        SwiftUI.Label("Edit permissions", systemImage: "pencil")
+                    }
+                    if canManage {
+                        Button(role: .destructive) {
+                            userToRemove = acl
+                        } label: {
+                            SwiftUI.Label("Remove", systemImage: "trash")
+                        }
+                    }
                 }
             }
         }
@@ -453,18 +492,21 @@ struct AddUserSheet: View {
 struct EditPermissionsSheet: View {
     @Environment(\.dismiss) private var dismiss
     let acl: AclRule
+    /// `manage` on the board. With only `share`, what can be changed is who edits.
+    let canManage: Bool
     let onSave: (Bool, Bool, Bool) -> Void
 
-    @State private var canEdit: Bool
-    @State private var canShare: Bool
-    @State private var canManage: Bool
+    @State private var allowsEditing: Bool
+    @State private var allowsSharing: Bool
+    @State private var allowsManaging: Bool
 
-    init(acl: AclRule, onSave: @escaping (Bool, Bool, Bool) -> Void) {
+    init(acl: AclRule, canManage: Bool, onSave: @escaping (Bool, Bool, Bool) -> Void) {
         self.acl = acl
+        self.canManage = canManage
         self.onSave = onSave
-        self._canEdit = State(initialValue: acl.permissionEdit)
-        self._canShare = State(initialValue: acl.permissionShare)
-        self._canManage = State(initialValue: acl.permissionManage)
+        self._allowsEditing = State(initialValue: acl.permissionEdit)
+        self._allowsSharing = State(initialValue: acl.permissionShare)
+        self._allowsManaging = State(initialValue: acl.permissionManage)
     }
 
     var body: some View {
@@ -484,9 +526,11 @@ struct EditPermissionsSheet: View {
                 }
 
                 Section("Permissions") {
-                    Toggle("Can edit", isOn: $canEdit)
-                    Toggle("Can share", isOn: $canShare)
-                    Toggle("Can manage", isOn: $canManage)
+                    Toggle("Can edit", isOn: $allowsEditing)
+                    if canManage {
+                        Toggle("Can share", isOn: $allowsSharing)
+                        Toggle("Can manage", isOn: $allowsManaging)
+                    }
                 }
             }
             .navigationTitle("Edit permissions")
@@ -497,7 +541,7 @@ struct EditPermissionsSheet: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") {
-                        onSave(canEdit, canShare, canManage)
+                        onSave(allowsEditing, allowsSharing, allowsManaging)
                         dismiss()
                     }
                 }
@@ -628,19 +672,6 @@ struct LabelEditorSheet: View {
     @State private var title: String
     @State private var selectedColor: String
 
-    private let predefinedColors = [
-        "31CC7C", // Green
-        "317CCC", // Blue
-        "FF7A66", // Red/Coral
-        "F1DB50", // Yellow
-        "7C31CC", // Purple
-        "CC317C", // Pink
-        "31CCC7", // Cyan
-        "CC7C31", // Orange
-        "808080", // Gray
-        "000000"  // Black
-    ]
-
     init(label: ComposeApp.Label?, onSave: @escaping (String, String) -> Void) {
         self.label = label
         self.onSave = onSave
@@ -657,7 +688,7 @@ struct LabelEditorSheet: View {
 
                 Section("Color") {
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 5), spacing: 12) {
-                        ForEach(predefinedColors, id: \.self) { colorHex in
+                        ForEach(cardColorPalette, id: \.self) { colorHex in
                             colorOption(colorHex: colorHex)
                         }
                     }
@@ -708,7 +739,7 @@ struct LabelEditorSheet: View {
                         .strokeBorder(Color.primary, lineWidth: 3)
                         .frame(width: 44, height: 44)
                     Image(systemName: "checkmark")
-                        .foregroundStyle(colorHex == "000000" ? .white : .white)
+                        .foregroundStyle(.white)
                         .fontWeight(.bold)
                 }
             }
@@ -787,7 +818,7 @@ struct ActivityTabView: View {
                     Text(activity.user)
                         .font(.system(size: 13, weight: .medium))
                         .foregroundStyle(accent.mistInk(dark: s.isDark))
-                    Text(formatActivityDate(activity.datetime))
+                    Text(DateUtils.formatDateTime(activity.datetime))
                         .font(.system(size: 13))
                         .foregroundStyle(s.secondary)
                 }
@@ -812,22 +843,5 @@ struct ActivityTabView: View {
                     .padding(.leading, 62)
             }
         }
-    }
-
-    private func formatActivityDate(_ isoDateTime: String) -> String {
-        // Simple date formatting from ISO-8601
-        // Format: 2024-01-15T10:30:00+00:00
-        let dateTime = isoDateTime
-            .replacingOccurrences(of: "Z", with: "")
-            .components(separatedBy: "+").first ?? isoDateTime
-        let parts = dateTime.components(separatedBy: "T")
-        if parts.count == 2 {
-            let date = parts[0]
-            let timeParts = parts[1].components(separatedBy: ":")
-            if timeParts.count >= 2 {
-                return "\(date) \(timeParts[0]):\(timeParts[1])"
-            }
-        }
-        return isoDateTime
     }
 }

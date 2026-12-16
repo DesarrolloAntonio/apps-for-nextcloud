@@ -3,11 +3,16 @@ import ComposeApp
 
 @MainActor
 class CardDetailsViewModelWrapper: ObservableObject {
-    @Published var card: Card
-    @Published var error: String?
+    @Published private(set) var card: Card
+    /// The failure to show: the one of the last change of the card, or of a comment or an attachment.
+    @Published private(set) var error: String?
     @Published var newCommentText: String = ""
     /// The name of the column the card is in, so the header can say where it lives.
     @Published private(set) var stackTitle: String?
+    @Published private(set) var availableLabels: [ComposeApp.Label] = []
+    @Published private(set) var availableUsers: [Owner] = []
+    /// `false` = the board is shared without permission to edit. Comments are still allowed.
+    @Published private(set) var canEdit = true
 
     @Published private(set) var attachments: [Attachment] = []
     @Published private(set) var comments: [Comment] = []
@@ -24,19 +29,19 @@ class CardDetailsViewModelWrapper: ObservableObject {
     @Published private(set) var commentsLoadFailed = false
     @Published private(set) var activityLoadFailed = false
 
-    private let boardId: Int32
     private let cardId: Int32
-    private let stackId: Int32
     private let viewModel: BoardContentViewModel
     private let koinHelper = KoinIOSHelperKt.koinHelper
     private var uiStateCancellable: Cancellable?
+    private let savingWrapper: FlowWrapper<KotlinBoolean>
+    private var savingCancellable: Cancellable?
 
-    init(card: Card, boardId: Int32) {
+    init(card: Card) {
+        let viewModel = KoinHelper.shared.getBoardContentViewModel()
         self.card = card
-        self.boardId = boardId
         self.cardId = card.id
-        self.stackId = card.stackId
-        self.viewModel = KoinHelper.shared.getBoardContentViewModel()
+        self.viewModel = viewModel
+        self.savingWrapper = FlowWrapper<KotlinBoolean>(flow: viewModel.isSavingCard)
         observeState()
     }
 
@@ -44,18 +49,53 @@ class CardDetailsViewModelWrapper: ObservableObject {
         // Observe BoardUiState to get updated card data
         let uiStateWrapper = koinHelper.observeBoardContentUiState()
         uiStateCancellable = uiStateWrapper.watch { [weak self] state in
-            guard let self = self else { return }
             Task { @MainActor in
-                // Through the ViewModel: a card created offline changes its id when it is uploaded.
-                guard let updatedCard = self.viewModel.getCardById(cardId: self.cardId) else { return }
-                self.card = updatedCard
-                self.stackTitle = state.stacks.first(where: { $0.id == updatedCard.stackId })?.title
+                guard let self else { return }
+                if let board = state.board {
+                    self.availableLabels = Array(board.labels)
+                    self.availableUsers = Array(self.viewModel.getAvailableBoardUsers())
+                    self.canEdit = board.permissions.edit || board.permissions.manage
+                }
+                self.refreshCard()
+                self.stackTitle = state.allStacks.first(where: { $0.id == self.card.stackId })?.title
+
+                // Without network the change is queued, so it is not an error. Only what comes from the state is
+                // replaced here: the failure of a comment or an attachment is not in it.
+                if let message = state.error, !NetworkErrorUtils.isNetworkError(message), self.error != message {
+                    self.error = message
+                }
+            }
+        }
+
+        savingCancellable = savingWrapper.watch { [weak self] isSaving in
+            guard !isSaving.boolValue else { return }
+            Task { @MainActor in
+                // If the change went well, its own state brings it; this is for the one that failed, to go back to
+                // what is saved. The wait is for Room, which takes a moment to emit the last write: reading at once
+                // would draw the card from before it.
+                try? await Task.sleep(for: .milliseconds(300))
+                self?.refreshCard()
             }
         }
     }
 
+    /// Takes the card as it is saved, unless something is still being saved: until then what arrives is the echo of
+    /// an earlier change. Ticking three checkboxes in a row would untick the last ones, and the next tick would be
+    /// sent on top of that text.
+    private func refreshCard() {
+        guard savingWrapper.currentValue()?.boolValue != true else { return }
+        // Through the ViewModel: a card created offline changes its id when it is uploaded.
+        if let saved = viewModel.getCardById(cardId: cardId) { card = saved }
+    }
+
     deinit {
         uiStateCancellable?.cancel()
+        savingCancellable?.cancel()
+    }
+
+    func dismissError() {
+        error = nil
+        viewModel.clearError()
     }
 
     // MARK: - Card Actions
@@ -161,24 +201,21 @@ class CardDetailsViewModelWrapper: ObservableObject {
         }
     }
 
-    /// Deletes an attachment and refreshes the list.
-    /// The row goes away at once and the reload confirms it.
     func deleteAttachment(_ attachment: Attachment) {
         Task {
             do {
                 try await koinHelper.deleteCardAttachment(
                     cardId: card.id,
                     stackId: card.stackId,
-                    attachmentId: attachment.id
+                    attachmentId: attachment.id,
+                    type: attachment.type
                 )
-                // Out of the list right away; the reload confirms against the server.
                 self.attachments.removeAll { $0.id == attachment.id }
-                self.isLoadingAttachments = false
-                self.loadAttachments()
             } catch {
-                if !NetworkErrorUtils.isNetworkError(error) {
-                    self.error = error.localizedDescription
-                }
+                // It is not queued, so being offline has to be said too: it is still there and nothing will delete it.
+                self.error = NetworkErrorUtils.isNetworkError(error)
+                    ? "Couldn't delete the attachment: the server can't be reached. Try again later."
+                    : error.localizedDescription
             }
         }
     }
@@ -224,20 +261,22 @@ class CardDetailsViewModelWrapper: ObservableObject {
         }
     }
 
+    /// The field is emptied when sending and not when the answer arrives: meanwhile a second tap would send the
+    /// comment twice, and what is typed next would be deleted. Without network it is queued, which is not a failure.
     func addComment() {
-        let text = newCommentText.trimmingCharacters(in: .whitespaces)
+        let text = newCommentText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return }
+        newCommentText = ""
 
         Task {
             do {
-                _ = try await koinHelper.createCardComment(cardId: card.id, message: text, parentId: nil)
-                newCommentText = ""
-                loadComments()
-            } catch {
-                // Don't show network/offline errors as alerts
-                if !NetworkErrorUtils.isNetworkError(error) {
-                    self.error = error.localizedDescription
+                let comment = try await koinHelper.createCardComment(cardId: card.id, message: text, parentId: nil)
+                if !comments.contains(where: { $0.id == comment.id }) {
+                    comments.insert(comment, at: 0)
                 }
+            } catch {
+                if newCommentText.isEmpty { newCommentText = text }
+                self.error = error.localizedDescription
             }
         }
     }

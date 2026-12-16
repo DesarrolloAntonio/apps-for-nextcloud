@@ -16,11 +16,11 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
- * Having no server must not throw the user out to the login screen.
+ * Not reaching the server is not the same as being rejected by it.
  *
  * If `getUserInfo` turned the network failure into `null`, `validateSession()` would return `false` and
- * `LoginViewModel.checkForSavedCredentialsAndSession()` would call `clearPersistedSession()`: with their
- * Nextcloud switched off, the user would lose the session in an app that works offline.
+ * `LoginViewModel` would call `clearPersistedSession()` after a QR sign-in: a network that drops at that
+ * moment would throw away a good session, in an app that works offline.
  */
 class AuthRepositorySessionTest {
 
@@ -50,7 +50,7 @@ class AuthRepositorySessionTest {
     @Test
     fun `if the server really rejects the session it is invalidated`() = runTest {
         // The negative pair. Without it, `validateSession` could always return `true` and the test above would
-        // keep passing, but a revoked password would never take the user to the login.
+        // keep passing, but a used or revoked QR code would get into the app.
         val result = repo(FakeAuthApi { null }, StandardTestDispatcher(testScheduler))
             .validateSession()
 

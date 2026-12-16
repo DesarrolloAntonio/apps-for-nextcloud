@@ -119,7 +119,7 @@ final class DeckBoardUITest: BaseUITest {
         openBoardMenu(boardName)
         if app.buttons["Delete board"].waitForExistence(timeout: 3) {
             app.buttons["Delete board"].tap()
-            confirmBoardDeletion()
+            confirmDeletion()
             waitFor(longWait)
         }
     }

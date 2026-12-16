@@ -6,7 +6,6 @@ import ComposeApp
 struct NotesListView: View {
     @Environment(\.appAccent) private var accent
     @ObservedObject var viewModel: NotesViewModelWrapper
-    @EnvironmentObject private var themeManager: ThemeManager
     /// Compact entry shows the category chips; the Sidebar drill-in hides them.
     var showChips: Bool = true
     /// Set on the Compact entry screen only → renders a "switch to Sidebar" toolbar button.
@@ -20,6 +19,10 @@ struct NotesListView: View {
     /// Large title? Yes on iPhone; no in the iPad detail pane, same as Bookmarks.
     var usesLargeTitle: Bool = true
     @State private var pushEditor: Bool = false
+    /// From the moment the editor starts to go until it is gone. Nothing pushes it meanwhile: SwiftUI holds the
+    /// `onChange` of a covered list and delivers them when it comes back, so the note that was saved in the editor
+    /// would be taken for one just selected, and the editor would be pushed while it leaves.
+    @State private var isEditorLeaving = false
     @State private var showConflicts: Bool = false
 
     var body: some View {
@@ -29,7 +32,8 @@ struct NotesListView: View {
             viewModel: viewModel,
             onCreateNote: { startNew() }
         ) {
-            if showChips && !viewModel.categories.isEmpty {
+            // Also without categories: "All" is the way out of a category that has just lost its last note.
+            if showChips {
                 categoryChips
                     .padding(.top, 12)
             }
@@ -39,9 +43,6 @@ struct NotesListView: View {
         .navigationBarTitleDisplayMode(usesLargeTitle ? .large : .inline)
         .toolbar { toolbarContent }
         .searchable(text: $viewModel.searchQuery, prompt: "Search notes")
-        .onChange(of: viewModel.searchQuery) { _, newValue in
-            viewModel.updateSearchQuery(newValue)
-        }
         .navigationDestination(isPresented: $pushEditor) {
             NoteEditorView(viewModel: viewModel)
                 // Once it has gone, and not as soon as the way back starts: if what it shows changes halfway, SwiftUI
@@ -53,29 +54,37 @@ struct NotesListView: View {
                     if viewModel.isEditing { viewModel.closeEditorSaving() }
                     // Or tapping the SAME note again would not change `selectedNote.id`, which is what pushes it.
                     viewModel.selectNote(nil)
+                    isEditorLeaving = false
                 }
+        }
+        // Before the other two, which run in this order.
+        .onChange(of: pushEditor) { _, isPushed in
+            isEditorLeaving = !isPushed
         }
         .onChange(of: viewModel.selectedNote?.id) { oldId, newId in
             // iPad: picking a category, "Favorites" or "All notes" in the sidebar while a note is open drops
             // `selectedNote` but keeps `isEditing`. Changing filter means going back to the list, so the editor is
-            // popped, also when only viewing, and its `onDisappear` saves and cleans up. For a
-            // new note `selectedNote` is already `nil`, so it doesn't enter.
+            // popped, also when only viewing, and its `onDisappear` saves and cleans up. With a new note
+            // `selectedNote` is already `nil`: that one is closed by the sidebar, and it leaves through `isEditing`.
             if oldId != nil && newId == nil && pushEditor
                 && (!viewModel.isEditing || viewModel.editingNoteId != nil) {
                 pushEditor = false
                 return
             }
             // When a note gets selected (or editing starts) push the editor onto the stack
-            if newId != nil || viewModel.isEditing {
+            if (newId != nil || viewModel.isEditing) && !isEditorLeaving {
                 pushEditor = true
             }
         }
-        .onChange(of: viewModel.isEditing) { _, isEditing in
+        // `initial`: the "New note" of the categories screen pushes this list with the editor already open.
+        .onChange(of: viewModel.isEditing, initial: true) { _, isEditing in
             if isEditing {
-                pushEditor = true
+                if !isEditorLeaving { pushEditor = true }
+            } else if viewModel.selectedNote == nil {
+                // Closed without a note to read: a new one that was deleted elsewhere, or that a filter closed.
+                pushEditor = false
             }
         }
-        .errorAlert(error: $viewModel.error)
         .sheet(isPresented: $showConflicts) {
             NoteConflictSheetView(viewModel: viewModel, isPresented: $showConflicts)
         }
@@ -257,8 +266,6 @@ struct NotesListView: View {
 struct NoteConflictSheetView: View {
     @ObservedObject var viewModel: NotesViewModelWrapper
     @Binding var isPresented: Bool
-    /// Note being resolved right now, to show the indicator and prevent a double tap.
-    @State private var resolving: Int32? = nil
     /// "Keep mine" deletes the server's version and can't be undone; Android confirms first, so iOS
     /// does too.
     @State private var confirmKeepMine: Int32? = nil
@@ -289,8 +296,9 @@ struct NoteConflictSheetView: View {
                         ConflictVersion(label: "Server", body: conflict.remoteContent)
 
                         // Resolving a conflict is a network call and can take 20-30 s: without an indicator the user
-                        // can't tell whether the tap did anything.
-                        if resolving == conflict.id {
+                        // can't tell whether the tap did anything. The ViewModel says when it ends: seen from here, a
+                        // resolution that fails changes nothing.
+                        if viewModel.resolvingConflictId == conflict.id {
                             HStack(spacing: 8) {
                                 ProgressView()
                                 Text("Resolving…").foregroundStyle(.secondary)
@@ -303,7 +311,6 @@ struct NoteConflictSheetView: View {
                                 confirmKeepServer = conflict.id
                             }
                             Button("Keep both") {
-                                resolving = conflict.id
                                 viewModel.resolveConflict(noteId: conflict.id, resolution: .keepBoth)
                             }
                         }
@@ -319,7 +326,6 @@ struct NoteConflictSheetView: View {
             ) {
                 Button("Delete server version", role: .destructive) {
                     if let id = confirmKeepMine {
-                        resolving = id
                         viewModel.resolveConflict(noteId: id, resolution: .keepLocal)
                     }
                     confirmKeepMine = nil
@@ -333,7 +339,6 @@ struct NoteConflictSheetView: View {
             ) {
                 Button("Delete mine", role: .destructive) {
                     if let id = confirmKeepServer {
-                        resolving = id
                         viewModel.resolveConflict(noteId: id, resolution: .keepRemote)
                     }
                     confirmKeepServer = nil
@@ -347,11 +352,6 @@ struct NoteConflictSheetView: View {
             }
             .onChange(of: viewModel.conflictCount) { _, count in
                 if count == 0 { isPresented = false }
-            }
-            .onChange(of: viewModel.snackbarMessage) { _, message in
-                // If the resolution failed, the message arrives through the snackbar and the note stays in the
-                // list: the buttons must come back instead of leaving the spinner spinning.
-                if message != nil { resolving = nil }
             }
         }
     }
@@ -371,7 +371,7 @@ private struct ConflictVersion: View {
         VStack(alignment: .leading, spacing: 2) {
             Text(label)
                 .font(.caption)
-                .foregroundStyle(Color.accentColor)
+                .foregroundStyle(.tint)
             Text(body_.isEmpty ? "(empty)" : body_)
                 .font(.caption)
                 .foregroundStyle(.secondary)

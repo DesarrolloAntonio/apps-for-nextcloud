@@ -148,22 +148,22 @@ class LoginViewModel(
         _loginFormState.update { it.copy(serverValidation = uiState) }
     }
 
+    /**
+     * A stored session goes straight in: what is on the device can be used without the server, and asking it first
+     * would keep whoever is away from home waiting for the timeouts of a server that does not answer.
+     *
+     * It is checked afterwards, and the result is not looked at: a 401 raises [SessionUseCase.sessionRejected], which
+     * is what asks to sign in again.
+     */
     private fun checkForSavedCredentialsAndSession() {
         viewModelScope.launch {
             try {
                 val currentSession = sessionUseCase.getCurrentSession()
                 if (currentSession != null) {
                     logger.d { "Found existing session for: ${currentSession.username}" }
-                    
-                    val isValid = sessionUseCase.validateSession()
-                    
-                    if (isValid) {
-                        _uiState.update { LoginUiState.Success }
-                        return@launch
-                    } else {
-                        logger.d { "Session invalid, clearing..." }
-                        sessionUseCase.clearPersistedSession()
-                    }
+                    _uiState.update { LoginUiState.Success }
+                    sessionUseCase.validateSession()
+                    return@launch
                 }
                 
                 loadSavedCredentialsToState()

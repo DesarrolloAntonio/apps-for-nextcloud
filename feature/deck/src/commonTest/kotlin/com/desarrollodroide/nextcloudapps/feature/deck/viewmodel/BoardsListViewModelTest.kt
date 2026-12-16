@@ -6,6 +6,8 @@ import com.desarrollodroide.nextcloudapps.domain.usecase.deck.ManageBoardUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.deck.ManageCardsUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.deck.ManageStacksUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.deck.SyncPendingOperationsUseCase
+import com.desarrollodroide.nextcloudapps.feature.deck.ui.dialogs.CloneBoardOptions
+import com.desarrollodroide.nextcloudapps.model.HttpException
 import com.desarrollodroide.nextcloudapps.model.User
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -242,6 +244,36 @@ class BoardsListViewModelTest {
             viewModel.deleteBoard(5)
 
             assertNotNull(viewModel.uiState.value.error)
+        }
+    }
+
+    // MARK: - Clone
+
+    @Test
+    fun `cloning without reaching the server says so`() = runTest {
+        // It is not queued: the raw error of the HTTP client is one that iOS does not show.
+        authRepo.setSessionState(testAccount())
+        boardRepo.cloneBoardResult = Result.failure(Exception("Error Domain=NSURLErrorDomain Code=-1009"))
+        val viewModel = createViewModel()
+
+        runWithSubscription(viewModel) {
+            viewModel.cloneBoard(1, CloneBoardOptions())
+
+            assertEquals(BoardsListViewModel.CLONE_NEEDS_SERVER, viewModel.uiState.value.error)
+            assertFalse(viewModel.uiState.value.isLoading)
+        }
+    }
+
+    @Test
+    fun `if the server refuses to clone its reason is shown`() = runTest {
+        authRepo.setSessionState(testAccount())
+        boardRepo.cloneBoardResult = Result.failure(HttpException(403, "Permission denied"))
+        val viewModel = createViewModel()
+
+        runWithSubscription(viewModel) {
+            viewModel.cloneBoard(1, CloneBoardOptions())
+
+            assertEquals("Permission denied", viewModel.uiState.value.error)
         }
     }
 

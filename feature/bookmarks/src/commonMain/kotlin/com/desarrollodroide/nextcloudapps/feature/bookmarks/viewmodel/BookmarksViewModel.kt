@@ -1465,6 +1465,11 @@ class BookmarksViewModel(
         _uiState.update { it.copy(snackbarMessage = null) }
     }
 
+    /** The error has been read. Where it is an alert, every later change of state would bring it back. */
+    fun clearError() {
+        _uiState.update { it.copy(error = null) }
+    }
+
     // endregion
 
     companion object {

@@ -1,5 +1,6 @@
 import SwiftUI
 
+/// Places its views one after another and wraps to the next line when they do not fit: labels, pills.
 struct FlowLayout: Layout {
     var spacing: CGFloat = 8
 

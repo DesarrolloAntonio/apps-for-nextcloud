@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import ComposeApp
 
 /// Authentication state for the app
@@ -15,24 +16,33 @@ final class AuthManager: ObservableObject {
     /// Changes made offline that haven't been uploaded yet. Logging out deletes the local databases
     /// and these changes with them, so Settings warns about it first.
     @Published private(set) var pendingOfflineChanges: Int = 0
-    @Published private(set) var state: AuthState = .loading
+    @Published private(set) var state: AuthState = .loading {
+        didSet { askToSignInAgainIfNeeded() }
+    }
 
     private var loginStateCancellable: Cancellable?
     private var settingsStateCancellable: Cancellable?
+    private var sessionRejectedCancellable: Cancellable?
     private var checkTask: Task<Void, Never>?
     private var diagnosticsTask: Task<Void, Never>?
+
+    /// The server no longer accepts the stored session: its app password was revoked or has expired.
+    private var isSessionRejected = false
+    /// The dialog has already been shown for this session. "Not now" is an answer: what is on the device can still
+    /// be read.
+    private var hasAskedToSignInAgain = false
 
     /// Safety watchdog — if the LoginUiState StateFlow never resolves within
     /// this window, assume something went wrong in the Kotlin bridge and
     /// surface a logged-out state instead of leaving the user on a blank
-    /// loading screen forever. Chosen to be well above the expected
-    /// keychain-read + session-validate budget (<1 s on real devices, <3 s
-    /// on cold-start simulators).
+    /// loading screen forever. Resolving it only takes reading the keychain: the server is
+    /// asked afterwards, so one that does not answer never gets here.
     private let loadingSafetyNetSeconds: UInt64 = 10
 
     init() {
         checkAuthState()
         observeSettingsState()
+        observeSessionRejected()
     }
 
     // MARK: - Private
@@ -46,25 +56,10 @@ final class AuthManager: ObservableObject {
             // Observe LoginViewModel's UI state
             let uiStateWrapper = KoinIOSHelperKt.koinHelper.observeLoginUiState()
 
-            // Check current state immediately — if Kotlin already finished the
-            // session check (e.g. VM was warm from a previous session), we
-            // skip the loading phase entirely.
-            if let currentState = uiStateWrapper.currentValue() {
-                if currentState is LoginUiState.Success {
-                    self.state = .loggedIn
-                    return
-                }
-                if currentState is LoginUiState.Empty || currentState is LoginUiState.Error {
-                    self.state = .loggedOut
-                    return
-                }
-            }
-
             // Subscribe to login state changes. LoginViewModel always emits either
             // Success or Empty/Error once it has read the saved session from the
-            // Keychain and optionally validated it against the server, so this
-            // subscription is the source of truth. There is no short timeout on
-            // purpose: showing the LoadingView for a second on a slow device is
+            // Keychain, so this subscription is the source of truth. There is no short
+            // timeout on purpose: showing the LoadingView for a second on a slow device is
             // better than flashing the Login screen and then bouncing to Home.
             loginStateCancellable = uiStateWrapper.watch { [weak self] newState in
                 Task { @MainActor in
@@ -112,15 +107,67 @@ final class AuthManager: ObservableObject {
                     // The flag is an event: if it isn't reset, the next Settings emission (e.g. creating a card
                     // changes the pending count) would throw the user back to the login again.
                     KoinIOSHelperKt.koinHelper.consumeLogoutNavigation()
-                    // The feature ViewModels cache the account in their init and the helper is a process-wide
-                    // singleton. Without this, signing in with another account of the same server without killing
-                    // the app would leave Bookmarks evaluating folder ownership against the previous user. The
-                    // logout has already finished here.
-                    KoinIOSHelperKt.koinHelper.resetFeatureViewModels()
-                    // Reload saved credentials in LoginViewModel for "remember me" functionality
-                    KoinIOSHelperKt.koinHelper.reloadLoginCredentials()
-                    self.state = .loggedOut
+                    self.goToLogin()
                 }
+            }
+        }
+    }
+
+    /// To the login screen, once the session has ended.
+    private func goToLogin() {
+        // These ViewModels cache the account in their init and the helper is a process-wide
+        // singleton. Without this, signing in with another account of the same server without killing
+        // the app would leave Bookmarks evaluating folder ownership against the previous user.
+        KoinIOSHelperKt.koinHelper.resetFeatureViewModels()
+        // Reload saved credentials in LoginViewModel for "remember me" functionality
+        KoinIOSHelperKt.koinHelper.reloadLoginCredentials()
+        state = .loggedOut
+    }
+
+    // MARK: - Rejected session
+
+    private func observeSessionRejected() {
+        let wrapper = KoinIOSHelperKt.koinHelper.observeSessionRejected()
+        sessionRejectedCancellable = wrapper.watch { [weak self] rejected in
+            Task { @MainActor in
+                guard let self = self else { return }
+                self.isSessionRejected = rejected.boolValue
+                if !self.isSessionRejected { self.hasAskedToSignInAgain = false }
+                self.askToSignInAgainIfNeeded()
+            }
+        }
+    }
+
+    /// No "Retry" will fix a rejected session, so the dialog says what is happening. Only with the app open: on the
+    /// login screen the 401 is about the credentials being tried, and it already has its own message.
+    private func askToSignInAgainIfNeeded() {
+        guard isSessionRejected, state == .loggedIn, !hasAskedToSignInAgain else { return }
+        hasAskedToSignInAgain = true
+
+        let alert = UIAlertController(
+            title: "Your session has ended",
+            message: "The server no longer accepts this device's sign-in: its app password was revoked "
+                + "or has expired. Sign in again to keep syncing. Nothing on this device is deleted.",
+            preferredStyle: .alert
+        )
+        alert.addAction(UIAlertAction(title: "Not now", style: .cancel))
+        alert.addAction(UIAlertAction(title: "Sign in again", style: .default) { [weak self] _ in
+            self?.signInAgain()
+        })
+        // From UIKit and not with `.alert`, which is presented by the view that declares it: on the iPad that view
+        // is under the `fullScreenCover` of the open section, and anywhere it can be under a sheet.
+        Task { await URLUtils.presentOnTop(alert) }
+    }
+
+    /// Drops only the session. The local data stays, changes not uploaded included, for when the same account signs
+    /// in again.
+    private func signInAgain() {
+        Task {
+            do {
+                try await KoinIOSHelperKt.koinHelper.signInAgain()
+                goToLogin()
+            } catch {
+                debugLog("🍎 [AuthManager] Could not drop the rejected session: \(error)")
             }
         }
     }
@@ -137,5 +184,6 @@ final class AuthManager: ObservableObject {
         diagnosticsTask?.cancel()
         loginStateCancellable?.cancel()
         settingsStateCancellable?.cancel()
+        sessionRejectedCancellable?.cancel()
     }
 }

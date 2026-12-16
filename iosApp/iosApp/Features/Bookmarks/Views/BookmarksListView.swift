@@ -53,14 +53,6 @@ struct BookmarksListView: View {
             onBulkMoveFolders: { showBulkMoveSheet = true }
         )
         .toolbar { sidebarToolbarContent }
-        // The system Back pops the list view but does not tell the ViewModel: `selectedFolder`
-        // would stay set and silently scope the next search, refresh or move to a folder that is
-        // not on screen.
-        .onChange(of: showList) { _, isShowing in
-            if !isShowing && viewModel.selectedFolder != nil {
-                viewModel.navigateToRoot()
-            }
-        }
         .navigationDestination(isPresented: $showList) {
             BookmarksBookmarkListContent(
                 viewModel: viewModel,
@@ -73,6 +65,12 @@ struct BookmarksListView: View {
             )
             .navigationDestination(item: $detailBookmark) { bookmark in
                 BookmarkDetailView(bookmark: bookmark, viewModel: viewModel)
+            }
+            // The system Back pops the list view but does not tell the ViewModel: the folder, the filter or the
+            // tag would stay set and silently scope the next search or refresh to a view that is not on screen.
+            // Once it has gone, so its content does not change while it slides away; an open bookmark covers it too.
+            .onDisappear {
+                if !showList { viewModel.navigateToRoot() }
             }
         }
         .sheet(isPresented: $showCreateSheet) {

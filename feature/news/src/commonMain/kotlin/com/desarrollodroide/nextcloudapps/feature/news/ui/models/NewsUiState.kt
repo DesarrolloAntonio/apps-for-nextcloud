@@ -110,7 +110,6 @@ sealed class NewsUiAction {
     data class CreateFolder(val name: String) : NewsUiAction()
     data class DeleteFolder(val folderId: Long) : NewsUiAction()
     data class RenameFolder(val folderId: Long, val newName: String) : NewsUiAction()
-    data object ClearSelection : NewsUiAction()
     data class UpdateSettings(val settings: NewsSettings) : NewsUiAction()
     data class MarkItemsAsReadOnScroll(val itemIds: List<Long>) : NewsUiAction()
     data object SyncPendingChanges : NewsUiAction()

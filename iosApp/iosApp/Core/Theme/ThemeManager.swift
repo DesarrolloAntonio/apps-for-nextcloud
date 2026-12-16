@@ -38,9 +38,6 @@ enum ThemeMode: String, CaseIterable {
 /// Manages the app theme including accent color and appearance mode
 /// Use as @EnvironmentObject to access theme settings throughout the app
 class ThemeManager: ObservableObject {
-    /// Shared instance for use where @EnvironmentObject is not available
-    static let shared = ThemeManager()
-
     /// The selected accent color hex string stored in UserDefaults
     @AppStorage("selectedAccentColor") var accentColorHex: String = "0082c9" {
         didSet {

@@ -177,11 +177,11 @@ class BaseUITest: XCTestCase {
         }
     }
 
-    /// Taps "Delete" in the "Delete board?" alert the app shows. Without it the
-    /// board stays, and so does the test data on the server.
-    func confirmBoardDeletion() {
+    /// Taps "Delete" in the alert the app shows before deleting a board, a list or a card. Without it
+    /// nothing is deleted, and the test data stays on the server.
+    func confirmDeletion() {
         let confirm = app.alerts.buttons["Delete"]
-        XCTAssert(confirm.waitForExistence(timeout: 5), "The 'Delete board?' alert should appear")
+        XCTAssert(confirm.waitForExistence(timeout: 5), "The app should ask before deleting")
         confirm.tap()
     }
 

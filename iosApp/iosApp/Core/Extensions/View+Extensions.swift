@@ -1,33 +1,6 @@
 import SwiftUI
 import ComposeApp
 
-extension View {
-    /// Conditionally apply a modifier
-    @ViewBuilder
-    func `if`<Content: View>(_ condition: Bool, transform: (Self) -> Content) -> some View {
-        if condition {
-            transform(self)
-        } else {
-            self
-        }
-    }
-
-    /// Conditionally apply a modifier with an else clause
-    @ViewBuilder
-    func `if`<TrueContent: View, FalseContent: View>(
-        _ condition: Bool,
-        if ifTransform: (Self) -> TrueContent,
-        else elseTransform: (Self) -> FalseContent
-    ) -> some View {
-        if condition {
-            ifTransform(self)
-        } else {
-            elseTransform(self)
-        }
-    }
-
-}
-
 // MARK: - Error Alert
 
 extension View {
@@ -49,6 +22,43 @@ extension View {
             if let errorMessage = error.wrappedValue {
                 Text(errorMessage)
             }
+        }
+    }
+
+    /// For a failure that lives in a Kotlin ViewModel, where `onDismiss` has to clear it. It stays in the state until
+    /// someone does: with it there, the next change of the state would bring the alert back, and the same failure
+    /// would not be seen a second time.
+    func errorAlert(_ message: String?, onDismiss: @escaping () -> Void) -> some View {
+        errorAlert(error: Binding(
+            get: { message },
+            set: { newValue in
+                if newValue == nil { onDismiss() }
+            }
+        ))
+    }
+}
+
+// MARK: - Delete confirmation
+
+extension View {
+    /// Asks before deleting what is waiting in `item`. `nil` = nothing to ask.
+    func deleteConfirmation<Item>(
+        _ title: String,
+        item: Binding<Item?>,
+        message: @escaping (Item) -> String,
+        onDelete: @escaping (Item) -> Void
+    ) -> some View {
+        let isPresented = Binding<Bool>(
+            get: { item.wrappedValue != nil },
+            set: { presented in
+                if !presented { item.wrappedValue = nil }
+            }
+        )
+        return alert(title, isPresented: isPresented, presenting: item.wrappedValue) { waiting in
+            Button("Cancel", role: .cancel) { }
+            Button("Delete", role: .destructive) { onDelete(waiting) }
+        } message: { waiting in
+            Text(message(waiting))
         }
     }
 }

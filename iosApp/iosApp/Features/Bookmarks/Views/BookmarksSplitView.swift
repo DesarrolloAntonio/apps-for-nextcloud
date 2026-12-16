@@ -12,10 +12,6 @@ struct BookmarksSplitView: View {
     @StateObject private var viewModel = BookmarksViewModelWrapper()
 
     @State private var columnVisibility: NavigationSplitViewVisibility = .all
-    /// Column shown if the split collapses to a single one; ignored in regular width.
-    /// Sidebar rows are Buttons (not List selection), so flipping this to .detail is
-    /// what pushes the list; the system Back sets it back to .sidebar.
-    @State private var preferredCompactColumn: NavigationSplitViewColumn = .sidebar
     @State private var showCreateSheet = false
     /// When set, the create sheet hides its folder picker and saves into this folder.
     @State private var lockedCreateFolder: Folder?
@@ -41,7 +37,7 @@ struct BookmarksSplitView: View {
 
     @ViewBuilder
     private var snackbarContent: some View {
-        NavigationSplitView(columnVisibility: $columnVisibility, preferredCompactColumn: $preferredCompactColumn) {
+        NavigationSplitView(columnVisibility: $columnVisibility) {
             sidebarContent
         } detail: {
             detailContent
@@ -49,14 +45,6 @@ struct BookmarksSplitView: View {
         .navigationSplitViewStyle(.balanced)
         // A single background for all panes: with one per pane there is a cut at the divider.
         .mistSharedCanvas(tint: nil)
-        // Going back to the sidebar in compact width does not tell the ViewModel: `selectedFolder`
-        // would stay set and silently scope search/refresh/move to a folder that is not on screen.
-        // On regular width the detail stays visible, so the selection is legitimately kept.
-        .onChange(of: preferredCompactColumn) { _, column in
-            if column == .sidebar && viewModel.selectedFolder != nil {
-                viewModel.navigateToRoot()
-            }
-        }
         .sheet(isPresented: $showCreateSheet) {
             CreateBookmarkSheet(
                 folders: viewModel.folderDestinations(),
@@ -129,18 +117,14 @@ struct BookmarksSplitView: View {
         .errorAlert(error: $viewModel.error)
     }
 
-    /// Shows the bookmarks list when a sidebar option is tapped and the split is collapsed.
-    private func showListPane() {
-        preferredCompactColumn = .detail
-    }
-
     // MARK: - Sidebar
 
     private var sidebarContent: some View {
         BookmarksSidebarContent(
             viewModel: viewModel,
             tagSearchQuery: $tagSearchQuery,
-            onNavigate: { showListPane() },
+            // An open bookmark goes back to the list, or the tap would seem to do nothing.
+            onNavigate: { detailBookmark = nil },
             onRenameFolder: { folderToRename = $0 },
             onFolderDetails: { folderDetails = $0 },
             onMoveFolder: { folderToMove = $0 },

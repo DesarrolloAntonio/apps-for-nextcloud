@@ -68,6 +68,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - News: images from addresses such as `static.example.com` are shown again.
 - Sign-in: closing the browser window right after authorising the app still signs you in.
 - The app no longer closes when opening a link on a device without a browser.
+- Lists sometimes stopped updating until the app was restarted, after leaving a section while it was still
+  loading. Room is updated to 2.8.5, which fixes it.
+- Deck: deleting a board, a list, a label or a card that no longer exists on the server no longer stays
+  waiting to be uploaded forever.
+- Deck: the checkboxes of a description written on Windows can be ticked.
+- On iOS, the app opens with the saved session even if the server cannot be reached, instead of showing the
+  login. When the server rejects the session, it says so and offers to sign in again, keeping the data.
+- Deck: on iOS, changes to a card opened from Upcoming Cards are saved, a half-written description survives
+  switching tabs, and ticking several checkboxes quickly keeps them all.
+- Deck: on iOS, deleting a card or a list asks first, boards shared as read-only no longer offer changes, and
+  compact mode works.
+- Deck: on iPad, refreshing the boards no longer closes the open card, and the board follows its new name.
+- Notes: on iOS, a note shared as read-only says so and cannot be edited, and what changed on the web shows
+  when coming back to Notes.
+- Bookmarks: on iOS, an address without `https://` is completed instead of rejected, and going back from a
+  subfolder goes up one folder.
+- Bookmarks: on iOS, the trash restores or deletes folders instead of opening them, and asks before deleting
+  for good.
+- News: on iOS, "Sort order" and "Open links in Safari" work, and "Mark all as read" in Starred or in a search
+  only marks what is listed.
 
 ### Removed
 - Unused code: the unfinished Maps module, the old login screen, and dead Kotlin and Swift helpers.

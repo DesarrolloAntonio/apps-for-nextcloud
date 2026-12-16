@@ -8,9 +8,13 @@ import ComposeApp
 @MainActor
 class NotesViewModelWrapper: ObservableObject {
     @Published private(set) var uiState: NotesUiState
-    @Published var searchQuery: String = ""
-    /// The last value this field sent up, so it does not swallow its own echo.
-    private var lastSentSearchQuery: String = ""
+    /// The text of the search field. It goes up at once, so it only differs from the ViewModel's when that one has
+    /// changed it: see `observeState`.
+    @Published var searchQuery: String = "" {
+        didSet {
+            if searchQuery != oldValue { viewModel.updateSearchQuery(query: searchQuery) }
+        }
+    }
 
     private let viewModel: NotesViewModel
     private var uiStateCancellable: Cancellable?
@@ -35,9 +39,19 @@ class NotesViewModelWrapper: ObservableObject {
     /// Changes when the text of the editor is set from outside, and not by typing.
     var editorTextVersion: Int32 { uiState.editorTextVersion }
     var editCategory: String { uiState.editCategory }
-    // Settable + @Published so a view can bind `.errorAlert(error:)` and the framework can clear it on
-    // dismiss (mirrors News/Bookmarks); a computed get-only property cannot back a Binding.
-    @Published var error: String?
+    /// The note in the editor is shared with you without write permission. It is known a moment after opening it,
+    /// when its detail arrives.
+    var isEditedNoteReadOnly: Bool {
+        guard let id = editingNoteId else { return false }
+        return allNotes.first { $0.id == id }?.readonly ?? false
+    }
+    /// The alert sets it to `nil` when it is closed, and the ViewModel has to know: otherwise its next state, one
+    /// per key typed, would bring the alert back.
+    @Published var error: String? {
+        didSet {
+            if error == nil && oldValue != nil { viewModel.clearError() }
+        }
+    }
     var snackbarMessage: String? { uiState.snackbarMessage }
     var showDeleteDialog: Bool { uiState.showDeleteDialog }
     var isGridView: Bool { uiState.viewMode == .grid }
@@ -65,6 +79,8 @@ class NotesViewModelWrapper: ObservableObject {
     var conflictCount: Int { Int(uiState.conflictCount) }
     /// With both versions of each note: the tray shows them so the user does not choose blind.
     var conflicts: [NoteConflict] { Array(uiState.conflicts) }
+    /// Which note is being resolved right now.
+    var resolvingConflictId: Int32? { uiState.resolvingConflictId?.int32Value }
     /// Error of the last resolution, to draw it INSIDE the sheet.
     var resolveConflictError: String? { uiState.resolveConflictError }
 
@@ -109,8 +125,6 @@ class NotesViewModelWrapper: ObservableObject {
             pendingNoteIds: [],
             conflictCount: 0,
             conflicts: [],
-            // Which conflict is being resolved. iOS does not read it (the tray keeps its own `resolving`), but
-            // the Obj-C init requires every field.
             resolvingConflictId: nil,
             resolveConflictError: nil,
             // The saved style, not the default one. If `.compact` is set blindly here, the first frame draws the
@@ -121,6 +135,8 @@ class NotesViewModelWrapper: ObservableObject {
         self.listStyle = initialState.listStyle
         self.viewModel = notesViewModel
         observeState()
+        // This object lives as long as the screen; the Kotlin ViewModel, as long as the session.
+        notesViewModel.onScreenOpened()
     }
 
     private func observeState() {
@@ -128,14 +144,14 @@ class NotesViewModelWrapper: ObservableObject {
         uiStateCancellable = wrapper.watch { [weak self] state in
             Task { @MainActor in
                 self?.uiState = state
-                // Do NOT rewrite the search field with the echo of what was just sent: it comes back from the Kotlin
-                // ViewModel late, and when typing fast it would eat letters. Only adopt a value that really differs
-                // from the one this field sent.
-                if state.searchQuery != self?.lastSentSearchQuery {
-                    self?.searchQuery = state.searchQuery
-                    self?.lastSentSearchQuery = state.searchQuery
+                // Compared with what the ViewModel has NOW and not with this state, which is already late: taking
+                // back the echo of what was typed would eat letters.
+                if let query = wrapper.currentValue()?.searchQuery, query != self?.searchQuery {
+                    self?.searchQuery = query
                 }
-                self?.error = state.error
+                if state.error != self?.error {
+                    self?.error = state.error
+                }
                 // Normally it already matches, because `toggleListStyle()` changes it immediately. This only covers
                 // the style changing through another path (another screen, or startup).
                 if state.listStyle != self?.listStyle {
@@ -181,12 +197,6 @@ class NotesViewModelWrapper: ObservableObject {
 
     func showFavorites() {
         viewModel.showFavorites(only: true)
-    }
-
-    func updateSearchQuery(_ query: String) {
-        // Remember what is sent so the echo can be recognised when it comes back.
-        lastSentSearchQuery = query
-        viewModel.updateSearchQuery(query: query)
     }
 
     func toggleViewMode() {

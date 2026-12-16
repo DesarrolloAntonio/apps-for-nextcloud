@@ -4,8 +4,6 @@ import ComposeApp
 /// Reusable board list content for both iPhone (NavigationStack) and iPad (NavigationSplitView sidebar)
 struct BoardListSidebarContent: View {
     @Environment(\.appAccent) private var accent
-    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
-    @Environment(\.colorScheme) private var colorScheme
     @ObservedObject var viewModel: BoardListViewModelWrapper
     @Binding var searchText: String
     @Binding var showArchived: Bool
@@ -39,27 +37,16 @@ struct BoardListSidebarContent: View {
                     await onRefreshSelectedBoard?()
                 }
             }
-            .alert("Delete board?", isPresented: Binding(
-                get: { boardToDelete != nil },
-                set: { if !$0 { boardToDelete = nil } }
-            )) {
-                Button("Cancel", role: .cancel) { boardToDelete = nil }
-                Button("Delete", role: .destructive) {
-                    if let board = boardToDelete { viewModel.deleteBoard(boardId: board.id) }
-                    boardToDelete = nil
-                }
-            } message: {
-                Text("\"\(boardToDelete?.title ?? "")\" and all its lists and cards will be deleted. For a while you can still restore it from Deck in the browser (Deleted boards).")
+            .deleteConfirmation("Delete board?", item: $boardToDelete) { board in
+                "\"\(board.title)\" and all its lists and cards will be deleted. For a while you can still restore it from Deck in the browser (Deleted boards)."
+            } onDelete: { board in
+                viewModel.deleteBoard(boardId: board.id)
             }
             .navigationTitle("Boards")
-            // iPhone: large title with search below, iPad: inline with pill toolbar
-            .navigationBarTitleDisplayMode(isPadLayout(horizontalSizeClass) ? .inline : .large)
+            .navigationBarTitleDisplayMode(.large)
             .searchable(text: $searchText, prompt: "Search")
             .toolbar { toolbarContent }
-            .onChange(of: searchText) { _, newValue in
-                viewModel.updateSearchQuery(newValue)
-            }
-            .errorAlert(error: $viewModel.error)
+            .errorAlert(viewModel.error) { viewModel.dismissError() }
             .sheet(isPresented: $showPendingSyncSheet) {
                 PendingSyncSheet(
                     pendingItems: viewModel.pendingSyncItems,
@@ -124,8 +111,7 @@ struct BoardListSidebarContent: View {
         MistGroup {
             ForEach(Array(activeBoards.enumerated()), id: \.element.id) { index, board in
                 Button {
-                    showUpcomingCards = false
-                    selectedBoard = board
+                    openBoard(board)
                 } label: {
                     boardButton(for: board, isArchived: false, showsTopSeparator: index > 0)
                 }
@@ -155,8 +141,7 @@ struct BoardListSidebarContent: View {
                 MistGroup {
                     ForEach(Array(archivedBoards.enumerated()), id: \.element.id) { index, board in
                         Button {
-                            showUpcomingCards = false
-                            selectedBoard = board
+                            openBoard(board)
                         } label: {
                             boardButton(for: board, isArchived: true, showsTopSeparator: index > 0)
                         }
@@ -178,8 +163,8 @@ struct BoardListSidebarContent: View {
                 handleMenuAction(action, for: board)
             },
             showsTopSeparator: showsTopSeparator,
-            // `isPadLayout(horizontalSizeClass)` CANNOT be used: inside the sidebar of a
-            // `NavigationSplitView` the iPad reports `.compact`. The reliable signal is that on the
+            // The size class does not tell the iPad from the iPhone here: inside the sidebar of a
+            // `NavigationSplitView` it is `.compact`. The reliable signal is that on the
             // iPad the parent passes `onDismiss`.
             showsDisclosure: onDismiss == nil
         )
@@ -227,9 +212,7 @@ struct BoardListSidebarContent: View {
 
     @ToolbarContentBuilder
     private var toolbarContent: some ToolbarContent {
-        // Back-to-Home button whenever a dismiss handler is set (iPad). Kept
-        // OUTSIDE the size-class check: inside a NavigationSplitView sidebar the
-        // size class can report .compact even on iPad, which would hide it.
+        // Back-to-Home button whenever a dismiss handler is set (iPad).
         if let onDismiss = onDismiss {
             ToolbarItem(placement: .topBarLeading) {
                 Button {
@@ -241,65 +224,46 @@ struct BoardListSidebarContent: View {
             }
         }
 
-        if isPadLayout(horizontalSizeClass) {
-            // iPad: Grouped buttons in a pill-shaped container on the right
-            ToolbarItem(placement: .topBarTrailing) {
-                HStack(spacing: 0) {
-                    // Create board button
-                    Button {
-                        showCreateSheet = true
-                    } label: {
-                        Image(systemName: "plus")
-                            .font(.system(size: 15, weight: .medium))
-                            .foregroundStyle(.primary)
-                            .frame(width: 36, height: 32)
-                    }
-
-                    // Sync button hidden on iPad — shown in workspace pane instead
-                }
-                .background(
-                    Capsule()
-                        .fill(Color(.systemGray5))
-                )
-            }
-        } else {
-            // iPhone: Traditional toolbar items
-            ToolbarItemGroup(placement: .topBarTrailing) {
-                // Sync button (if pending)
-                if viewModel.pendingSyncCount > 0 {
-                    Button {
-                        showPendingSyncSheet = true
-                    } label: {
-                        ZStack(alignment: .topTrailing) {
-                            Image(systemName: "arrow.triangle.2.circlepath.icloud")
-
-                            Text("\(viewModel.pendingSyncCount)")
-                                .font(.caption2.bold())
-                                .foregroundStyle(.white)
-                                .padding(4)
-                                .background(Circle().fill(Color.red))
-                                .offset(x: 8, y: -8)
-                        }
-                    }
-                    .accessibilityIdentifier("pending_sync_button")
-                }
-
-                // Create board button
+        ToolbarItemGroup(placement: .topBarTrailing) {
+            // Sync button (if pending)
+            if viewModel.pendingSyncCount > 0 {
                 Button {
-                    showCreateSheet = true
+                    showPendingSyncSheet = true
                 } label: {
-                    Image(systemName: "plus")
+                    ZStack(alignment: .topTrailing) {
+                        Image(systemName: "arrow.triangle.2.circlepath.icloud")
+
+                        Text("\(viewModel.pendingSyncCount)")
+                            .font(.caption2.bold())
+                            .foregroundStyle(.white)
+                            .padding(4)
+                            .background(Circle().fill(Color.red))
+                            .offset(x: 8, y: -8)
+                    }
                 }
+                .accessibilityIdentifier("pending_sync_button")
+            }
+
+            // Create board button
+            Button {
+                showCreateSheet = true
+            } label: {
+                Image(systemName: "plus")
             }
         }
     }
 
     // MARK: - Actions
 
+    private func openBoard(_ board: Board) {
+        showUpcomingCards = false
+        selectedBoard = board
+    }
+
     private func handleMenuAction(_ action: BoardMenuAction, for board: Board) {
         switch action {
         case .open:
-            selectedBoard = board
+            openBoard(board)
         case .details:
             boardForDetails = board
         case .edit:

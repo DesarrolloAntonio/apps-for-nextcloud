@@ -18,12 +18,19 @@ struct DeckSplitView: View {
     @State private var boardToClone: Board?
     @State private var boardForDetails: Board?
     @State private var columnVisibility: NavigationSplitViewVisibility = .all
-    @State private var workspaceRefreshId = UUID()
+
+    /// The open board as it is now. `selectedBoard` is the board as it was when it was tapped, and since then it may
+    /// have been renamed or deleted, here or on another device.
+    private var openBoard: Board? {
+        guard let selectedBoard else { return nil }
+        // No boards while they load means "not known yet", not "it is gone".
+        if viewModel.boards.isEmpty && viewModel.isLoading { return selectedBoard }
+        return viewModel.boards.first { $0.id == selectedBoard.id }
+    }
 
     var body: some View {
         NavigationSplitView(columnVisibility: $columnVisibility) {
-            // Sidebar: shared board list. List(selection:) so it stays in sync
-            // with the detail pane; BoardRowView draws the custom (colored)
+            // Sidebar: shared board list; BoardRowView draws the custom (colored)
             // selection highlight.
             BoardListSidebarContent(
                 viewModel: viewModel,
@@ -36,11 +43,8 @@ struct DeckSplitView: View {
                 boardToClone: $boardToClone,
                 boardForDetails: $boardForDetails,
                 onDismiss: onDismiss,
-                onRefreshSelectedBoard: {
-                    if selectedBoard != nil {
-                        workspaceRefreshId = UUID()
-                    }
-                }
+                // In place: mounting the pane again would close the open card, with whatever is half written in it.
+                onRefreshSelectedBoard: { KoinHelper.shared.getBoardContentViewModel().refresh() }
             )
         } detail: {
             detailContent
@@ -48,7 +52,11 @@ struct DeckSplitView: View {
         .navigationSplitViewStyle(.balanced)
         // A single background for the sidebar and the board, tinted with the colour of the open
         // board: with one per pane there is a hard cut at the divider.
-        .mistSharedCanvas(tint: showUpcomingCards ? nil : selectedBoard.map { Color(hex: $0.color) })
+        .mistSharedCanvas(tint: showUpcomingCards ? nil : openBoard.map { Color(hex: $0.color) })
+        // The open board is gone: without this, each refresh would keep asking the server for it.
+        .onChange(of: viewModel.boards) { _, _ in
+            if openBoard == nil { selectedBoard = nil }
+        }
         // Auto-select the first board so the detail pane isn't empty on iPad.
         .onChange(of: viewModel.isLoading) { _, isLoading in
             if !isLoading && selectedBoard == nil && !showUpcomingCards {
@@ -79,11 +87,11 @@ struct DeckSplitView: View {
             NavigationStack {
                 UpcomingCardsView()
             }
-        } else if let board = selectedBoard {
+        } else if let board = openBoard {
             NavigationStack {
                 BoardWorkspaceView(board: board)
             }
-            .id("\(board.id)-\(workspaceRefreshId)") // Force recreation when board changes or refresh requested
+            .id(board.id) // Force recreation when board changes
         } else {
             // Same background as the rest: without it, the panel stays system white.
             Group {

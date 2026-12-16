@@ -39,5 +39,7 @@ private struct NotesPhoneRootView: View {
         }
         // See `AppSnackbar`.
         .appSnackbar(message: viewModel.snackbarMessage) { viewModel.clearSnackbar() }
+        // Once for the whole section: the list is pushed on top of the categories, and both would show it.
+        .errorAlert(error: $viewModel.error)
     }
 }

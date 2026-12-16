@@ -1,50 +1,52 @@
 import SwiftUI
 import ComposeApp
 
-// MARK: - Rename a feed
+// MARK: - Rename
 
-/// Rename sheet for a feed.
+/// Rename sheet for a feed or a folder.
 ///
-/// The title belongs to the client: the server stores whatever you set and does not overwrite it again with the
-/// RSS one. Mirrors Android's `RenameFeedDialog`.
-struct FeedRenameSheet: View {
-    let feed: NewsFeed
+/// The title of a feed belongs to the client: the server stores whatever you set and does not overwrite it again with
+/// the RSS one. Mirrors Android's `RenameFeedDialog`.
+struct NewsRenameSheet: View {
+    /// What is being renamed: "feed" or "folder".
+    let kind: String
+    let currentName: String
     let onCancel: () -> Void
     let onConfirm: (String) -> Void
 
-    @State private var title: String = ""
+    @State private var name: String = ""
     @FocusState private var focusedField: Bool
 
     var body: some View {
         NavigationStack {
             Form {
                 Section {
-                    TextField("Feed name", text: $title)
+                    TextField("\(kind.capitalized) name", text: $name)
                         .focused($focusedField)
                         .submitLabel(.done)
-                        .onSubmit { if canSave { onConfirm(title.trimmed) } }
+                        .onSubmit { if canSave { onConfirm(name.trimmed) } }
                 }
             }
-            .navigationTitle("Rename feed")
+            .navigationTitle("Rename \(kind)")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { onCancel() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") { onConfirm(title.trimmed) }
+                    Button("Save") { onConfirm(name.trimmed) }
                         .disabled(!canSave)
                 }
             }
         }
         .onAppear {
-            title = feed.title
+            name = currentName
             focusedField = true
         }
     }
 
     private var canSave: Bool {
-        !title.trimmed.isEmpty && title.trimmed != feed.title
+        !name.trimmed.isEmpty && name.trimmed != currentName
     }
 }
 

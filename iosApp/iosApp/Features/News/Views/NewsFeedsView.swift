@@ -6,7 +6,6 @@ struct NewsFeedsView: View {
     @Environment(\.colorScheme) private var colorScheme
     @EnvironmentObject private var themeManager: ThemeManager
     @StateObject private var viewModel = NewsViewModelWrapper()
-    @State private var localSearchText = ""
     @State private var selectedFeed: NewsFeed?
     @State private var selectedFolder: NewsFolder?
     @State private var showAddFeedSheet = false
@@ -49,12 +48,8 @@ struct NewsFeedsView: View {
 
     @State private var pendingDeletion: PendingDeletion?
     @State private var feedToRename: NewsFeed?
+    @State private var folderToRename: NewsFolder?
     @State private var feedToMove: NewsFeed?
-
-    /// Sync local search text with ViewModel for global article search
-    private func syncSearchQuery() {
-        viewModel.updateSearchQuery(localSearchText)
-    }
 
     var body: some View {
         feedsContent
@@ -78,12 +73,24 @@ struct NewsFeedsView: View {
                 Text(target.message)
             }
             .sheet(item: $feedToRename) { feed in
-                FeedRenameSheet(
-                    feed: feed,
+                NewsRenameSheet(
+                    kind: "feed",
+                    currentName: feed.title,
                     onCancel: { feedToRename = nil },
                     onConfirm: { newTitle in
                         viewModel.renameFeed(feedId: feed.id, newTitle: newTitle)
                         feedToRename = nil
+                    }
+                )
+            }
+            .sheet(item: $folderToRename) { folder in
+                NewsRenameSheet(
+                    kind: "folder",
+                    currentName: folder.name,
+                    onCancel: { folderToRename = nil },
+                    onConfirm: { newName in
+                        viewModel.renameFolder(folderId: folder.id, newName: newName)
+                        folderToRename = nil
                     }
                 )
             }
@@ -111,7 +118,7 @@ struct NewsFeedsView: View {
                         .frame(maxWidth: .infinity)
                         .padding(.top, 60)
                 } else if viewModel.feeds.isEmpty {
-                    NewsEmptyStateView(accentColor: themeManager.accentColor) {
+                    AppEmptyStateView.noFeeds(accentColor: themeManager.accentColor) {
                         showAddFeedSheet = true
                     }
                     .padding(.top, 40)
@@ -162,15 +169,18 @@ struct NewsFeedsView: View {
                 }
             }
         }
-        .searchable(text: $localSearchText, prompt: "Search all articles...")
-        .onChange(of: localSearchText) { _, newValue in
-            syncSearchQuery()
-        }
+        .searchable(text: $viewModel.searchQuery, prompt: "Search all articles...")
         .refreshable {
             await viewModel.refresh()
         }
         .navigationDestination(isPresented: $showAllArticles) {
             NewsArticlesViewLocal(feed: nil, viewModel: viewModel)
+                .onAppear { viewModel.setArticlesPaneVisible(true) }
+                // Once it has gone, or the list would be emptied while it slides away. An open article also covers it,
+                // and needs the list for its arrows.
+                .onDisappear {
+                    if !showAllArticles { viewModel.setArticlesPaneVisible(false) }
+                }
         }
         .navigationDestination(item: $selectedFeed) { feed in
             NewsArticlesViewLocal(feed: feed, viewModel: viewModel) { newFeed in
@@ -216,7 +226,6 @@ struct NewsFeedsView: View {
 
     private var quickFiltersSection: some View {
         NewsQuickFiltersSection(
-            showChevron: true,
             accentColor: themeManager.accentColor,
             totalUnreadCount: viewModel.isSearching ? viewModel.searchResultUnreadCount : viewModel.totalUnreadCount,
             totalStarredCount: viewModel.isSearching ? viewModel.searchResultStarredCount : viewModel.totalStarredCount,
@@ -270,6 +279,7 @@ struct NewsFeedsView: View {
                             viewModel.selectFeed(feed)
                             selectedFeed = feed
                         },
+                        onRenameFolder: { folderToRename = folder },
                         // Deleting a feed or a folder asks first.
                         onDeleteFolder: { pendingDeletion = .folder(folder) },
                         onDeleteFeed: { feed in pendingDeletion = .feed(feed) },

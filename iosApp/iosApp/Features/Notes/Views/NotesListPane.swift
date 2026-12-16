@@ -140,19 +140,9 @@ struct NotesListPane<Header: View>: View {
                 .padding(.vertical, 12)
             }
         }
-        // The gap for the floating button goes INSIDE the scroll: a bottom padding on the `ScrollView` itself
-        // does not reserve space at the end, it shrinks the scroll and cuts the last item against that edge.
-        .safeAreaPadding(.bottom, 92)
+        .safeAreaPadding(.bottom, 40)
         .refreshable {
             await viewModel.refresh()
-        }
-    }
-}
-
-extension NotesListPane where Header == EmptyView {
-    init(viewModel: NotesViewModelWrapper, onCreateNote: @escaping () -> Void) {
-        self.init(viewModel: viewModel, onCreateNote: onCreateNote) {
-            EmptyView()
         }
     }
 }

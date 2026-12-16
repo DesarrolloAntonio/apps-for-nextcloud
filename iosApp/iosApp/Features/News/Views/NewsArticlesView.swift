@@ -5,6 +5,17 @@ import ComposeApp
 enum ArticleSortOption: String, CaseIterable {
     case newest = "Newest First"
     case oldest = "Oldest First"
+
+    init(_ kotlin: KotlinSortOption) {
+        self = kotlin == .oldestFirst ? .oldest : .newest
+    }
+
+    var kotlinValue: KotlinSortOption {
+        switch self {
+        case .newest: return .newestFirst
+        case .oldest: return .oldestFirst
+        }
+    }
 }
 
 /// Filter options for articles with display properties
@@ -22,6 +33,22 @@ enum ArticleFilterOption: String, CaseIterable {
     }
 
     var index: Int { Self.allCases.firstIndex(of: self) ?? 0 }
+
+    init(_ kotlin: NewsFilter) {
+        switch kotlin {
+        case .unread: self = .unread
+        case .starred: self = .starred
+        default: self = .all
+        }
+    }
+
+    var kotlinValue: NewsFilter {
+        switch self {
+        case .all: return .all
+        case .unread: return .unread
+        case .starred: return .starred
+        }
+    }
 }
 
 // MARK: - Glass Segmented Filter Bar
@@ -63,6 +90,8 @@ struct GlassSegmentedFilterBar<TabItemView: View>: UIViewRepresentable {
     }
 
     func updateUIView(_ uiView: UISegmentedControl, context: Context) {
+        // The binding depends on the feed or folder of the list, and on iPad the list changes without being recreated.
+        context.coordinator.parent = self
         uiView.selectedSegmentIndex = activeFilter.index
     }
 
@@ -90,8 +119,11 @@ struct NewsArticlesView: View {
     let folder: NewsFolder?
     @ObservedObject var viewModel: NewsViewModelWrapper
     @Binding var selectedArticle: NewsItem?
-    @State private var selectedFilter: ArticleFilterOption = .all
-    @State private var sortOption: ArticleSortOption = .newest
+    /// The filter inside a feed or a folder, which is applied here. The list of the whole account uses the one of the
+    /// ViewModel: see `activeFilter`.
+    @State private var localFilter: ArticleFilterOption = .all
+    /// It starts as the News settings say, and the sort menu changes it only here.
+    @State private var sortOption: ArticleSortOption
     @State private var showMarkAllReadAlert = false
     @State private var displayedItems: [NewsItem] = []
 
@@ -99,18 +131,15 @@ struct NewsArticlesView: View {
     @State private var stickyUnreadIds: Set<Int64> = []
     @State private var stickyStarredIds: Set<Int64> = []
 
-    // Mark-as-read tracking via per-row geometry (iOS 18 .onGeometryChange).
-    // rowMinYs maps item id → minY in the List's named coord space.
-    // A row with minY < 0 is cut by the top edge, so every row BEFORE it has scrolled off the top.
-    // lastReadIndex is a monotonic high-water mark — only grows. Scroll UP never marks anything.
+    // Mark as read on scroll. Each row reports its minY in the List's named coordinate space; which articles have been
+    // left behind is decided by `ScrolledPastArticles`, shared with Android.
+    @State private var scrolledPast = ScrolledPastArticles()
+    @State private var rowMinYs: [Int64: CGFloat] = [:]
+    @State private var lastScrollAt: Date = .distantPast
     @State private var markAsReadTimer: Timer? = nil
     @State private var isViewingDetail: Bool = false  // Pause tracking while in article detail
-    @State private var rowMinYs: [Int64: CGFloat] = [:]
-    @State private var lastReadIndex: Int = -1  // -1 sentinel = nothing marked yet
-    // Ignore transient geometry reports right after a feed/folder change.
-    // Without this, the scrollTo-top animation + the deferred Kotlin→Swift item
-    // propagation can leave a stale high-water mark that the timer applies to
-    // the wrong feed's items 1s later — marking the new feed's unreads in bulk.
+    /// Ignore transient geometry reports right after the list changes: the scroll-to-top animation makes rows of the
+    /// new list cross the screen, and they would count as seen and left behind.
     @State private var ignoreGeometryUntil: Date = .distantPast
 
     /// The filter the `sticky` set was last seeded for.
@@ -119,9 +148,6 @@ struct NewsArticlesView: View {
     /// coming back from the detail view would re-seed the sticky set without the article that has just
     /// been read, and that article would vanish from the list.
     @State private var seededFilter: ArticleFilterOption?
-
-    /// The chip is seeded from the ViewModel once per view (see `onAppear`).
-    @State private var chipSeededFromViewModel = false
 
     // Scroll position management - ID for scrolling to top
     @Namespace private var topID
@@ -135,22 +161,64 @@ struct NewsArticlesView: View {
         self.viewModel = viewModel
         self._selectedArticle = selectedArticle
         self.onFeedChange = onFeedChange
+        self._sortOption = State(initialValue: ArticleSortOption(viewModel.settings.sortOption))
+    }
+
+    /// No feed and no folder: the list of the whole account.
+    private var isWholeAccount: Bool { feed == nil && folder == nil }
+
+    /// The filter of the chips. Over the whole account it is the ViewModel's, which loads what each one needs and keeps
+    /// on the list what has just been read. A feed or a folder are loaded in full, and filtered here.
+    private var activeFilter: ArticleFilterOption {
+        isWholeAccount ? ArticleFilterOption(viewModel.uiState.currentFilter) : localFilter
+    }
+
+    private var filterSelection: Binding<ArticleFilterOption> {
+        Binding(
+            get: { activeFilter },
+            set: { newFilter in
+                if isWholeAccount {
+                    viewModel.updateFilter(newFilter.kotlinValue)
+                } else {
+                    localFilter = newFilter
+                }
+            }
+        )
+    }
+
+    /// "Starred" and a search have no feed or folder, but they do not show the whole account either.
+    private var showsPartOfAccount: Bool {
+        isWholeAccount && (activeFilter == .starred || viewModel.isSearching)
     }
 
     var title: String {
         feed?.title ?? folder?.name ?? "Articles"
     }
 
-    /// Human-readable scope for the "Mark all as read" confirmation. It has to be truthful:
-    /// from a feed it marks that feed, from a folder it marks that folder, and only the global
-    /// view marks everything.
+    /// Human-readable scope for the "Mark all as read" confirmation. It has to be truthful: see `markAllRead`.
     private var markAllReadScope: String {
         if let feed = feed {
             return "\"\(feed.title)\""
         } else if let folder = folder {
             return "\"\(folder.name)\""
+        } else if showsPartOfAccount {
+            return "this list"
         } else {
             return "all feeds"
+        }
+    }
+
+    /// A feed, a folder or the list on screen. Only when that list is the whole account does it cut by id over
+    /// everything, which cannot be undone.
+    private func markAllRead() {
+        if let feed = feed {
+            viewModel.markFeedRead(feedId: feed.id)
+        } else if let folder = folder {
+            viewModel.markFolderRead(folderId: folder.id)
+        } else if showsPartOfAccount {
+            viewModel.markListedRead()
+        } else {
+            viewModel.markAllRead()
         }
     }
 
@@ -199,29 +267,13 @@ struct NewsArticlesView: View {
         viewModel.items.filter { $0.unread }.count
     }
 
-    /// The ViewModel's filter, translated to the chip.
-    private var filterFromViewModel: ArticleFilterOption {
-        switch viewModel.uiState.currentFilter {
-        case .unread: return .unread
-        case .starred: return .starred
-        default: return .all
-        }
-    }
-
-    private func syncFilterChipFromViewModel() {
-        let fromViewModel = filterFromViewModel
-        if selectedFilter != fromViewModel {
-            selectedFilter = fromViewModel
-        }
-    }
-
     /// Recomputes the list, first keeping whatever is being viewed and still unread.
     ///
-    /// Seeding the `sticky` set only when the filter changes is not enough: on entering with the filter
-    /// already set (sidebar "Unread") there are no articles loaded yet, so the set would stay empty and
-    /// opening an article would remove it from the list, which would shift under the finger.
+    /// Seeding the `sticky` set only when the filter changes is not enough: on moving to another feed with the filter
+    /// set there are no articles loaded yet, so the set would stay empty and opening an article would remove it from
+    /// the list, which would shift under the finger.
     private func refreshDisplayedItems() {
-        if selectedFilter == .unread {
+        if !isWholeAccount && localFilter == .unread {
             stickyUnreadIds.formUnion(viewModel.items.filter { $0.unread }.map { $0.id })
         }
         displayedItems = computeDisplayedItems()
@@ -232,15 +284,20 @@ struct NewsArticlesView: View {
 
         // Filter using sticky IDs (items stay visible until refresh)
         let filtered: [NewsItem]
-        switch selectedFilter {
-        case .all:
+        if isWholeAccount {
+            // Already filtered by the ViewModel.
             filtered = items
-        case .unread:
-            // Show items that are unread OR were unread when filter was applied
-            filtered = items.filter { $0.unread || stickyUnreadIds.contains($0.id) }
-        case .starred:
-            // Show items that are starred OR were starred when filter was applied
-            filtered = items.filter { $0.starred || stickyStarredIds.contains($0.id) }
+        } else {
+            switch localFilter {
+            case .all:
+                filtered = items
+            case .unread:
+                // Show items that are unread OR were unread when filter was applied
+                filtered = items.filter { $0.unread || stickyUnreadIds.contains($0.id) }
+            case .starred:
+                // Show items that are starred OR were starred when filter was applied
+                filtered = items.filter { $0.starred || stickyStarredIds.contains($0.id) }
+            }
         }
 
         // Sort
@@ -349,17 +406,7 @@ struct NewsArticlesView: View {
         }
         .alert("Mark All as Read", isPresented: $showMarkAllReadAlert) {
             Button("Cancel", role: .cancel) { }
-            Button("Mark All Read", role: .destructive) {
-                if let feed = feed {
-                    viewModel.markFeedRead(feedId: feed.id)
-                } else if let folder = folder {
-                    // Do not fall back to markAllRead() here: it would wipe the unread state of the
-                    // WHOLE account.
-                    viewModel.markFolderRead(folderId: folder.id)
-                } else {
-                    viewModel.markAllRead()
-                }
-            }
+            Button("Mark All Read", role: .destructive) { markAllRead() }
         } message: {
             Text("This marks every article in \(markAllReadScope) as read. This can't be undone.")
         }
@@ -370,7 +417,7 @@ struct NewsArticlesView: View {
             if newValue != nil {
                 // Entering article detail - pause scroll tracking
                 isViewingDetail = true
-                markAsReadTimer?.invalidate()
+                cancelMarkAsRead()
             } else if oldValue != nil {
                 // Returning from article detail - keep paused briefly, then resume
                 Task { @MainActor in
@@ -379,18 +426,13 @@ struct NewsArticlesView: View {
                 }
             }
         }
-        .task(id: selectedFilter) {
+        .task(id: localFilter) {
             // Only when the filter really changes; nothing is touched when the view reappears.
-            guard seededFilter != selectedFilter else { return }
-            seededFilter = selectedFilter
-
-            // Reset mark-as-read tracking on filter change
-            markAsReadTimer?.invalidate()
-            lastReadIndex = -1
-            rowMinYs.removeAll()
+            guard seededFilter != localFilter else { return }
+            seededFilter = localFilter
 
             // Capture sticky IDs when applying a filter
-            switch selectedFilter {
+            switch localFilter {
             case .all:
                 stickyUnreadIds.removeAll()
                 stickyStarredIds.removeAll()
@@ -407,30 +449,25 @@ struct NewsArticlesView: View {
             refreshDisplayedItems()
         }
         .task(id: sortOption) {
-            // Reset scroll tracking
-            markAsReadTimer?.invalidate()
-
             try? await Task.sleep(for: .milliseconds(50))
             refreshDisplayedItems()
         }
         .onChange(of: viewModel.items) { _, _ in
             // Don't clear sticky IDs here - they should persist until filter changes or refresh.
-            // They are cleared in .task(id: selectedFilter), .refreshable and resetScrollState().
+            // They are cleared in .task(id: localFilter), .refreshable and resetScrollState().
 
             // Don't reset scroll tracking on item changes - just update displayed items
             refreshDisplayedItems()
         }
+        .onChange(of: viewModel.settings.sortOption) { _, newOption in
+            sortOption = ArticleSortOption(newOption)
+        }
+        // On iPad this view stays when going from a feed to "Unread" and back. The filter left in the previous feed
+        // would hide articles in the next one.
+        .onChange(of: isWholeAccount) { _, isWholeAccount in
+            if isWholeAccount { localFilter = .all }
+        }
         .onAppear {
-            // The chip is seeded from the ViewModel, but only the FIRST time. `onAppear` also fires when
-            // returning from the detail view, and the chip filters locally (the ViewModel stays on "All"
-            // with a feed selected): re-seeding it there would put it back on "All" and change the list
-            // under the finger. Later ViewModel changes are followed by the list's
-            // `onChange(of: currentFilter)`.
-            if !chipSeededFromViewModel {
-                chipSeededFromViewModel = true
-                syncFilterChipFromViewModel()
-            }
-
             // Only select if not already selected — this fires on every appear,
             // including when returning from a pushed article detail. Calling selectFeed
             // unconditionally would clear items in the ViewModel and destroy the List,
@@ -461,7 +498,7 @@ struct NewsArticlesView: View {
             GlassSegmentedFilterBar(
                 size: CGSize(width: 220, height: 44),
                 barTint: .gray.opacity(0.3),
-                activeFilter: $selectedFilter
+                activeFilter: filterSelection
             ) { filter in
                 VStack(spacing: 2) {
                     Image(systemName: filter.symbol)
@@ -508,7 +545,7 @@ struct NewsArticlesView: View {
     private var legacyFilterToolbar: some View {
         HStack(spacing: 12) {
             // Segmented picker for filters
-            Picker("Filter", selection: $selectedFilter) {
+            Picker("Filter", selection: filterSelection) {
                 ForEach(ArticleFilterOption.allCases, id: \.self) { filter in
                     Text(filter.rawValue).tag(filter)
                 }
@@ -597,8 +634,7 @@ struct NewsArticlesView: View {
                     .onGeometryChange(for: CGFloat.self) { geo in
                         geo.frame(in: .named("articleListSpace")).minY
                     } action: { _, newMinY in
-                        rowMinYs[article.id] = newMinY
-                        updateMarkAsReadFromGeometry()
+                        rowMoved(article.id, to: newMinY)
                     }
                     // The `listRow*` modifiers must go LAST, after `.onGeometryChange`: placed before it, that
                     // modifier wraps them and the `List` does not see them (opaque white background on every
@@ -620,31 +656,13 @@ struct NewsArticlesView: View {
             .refreshable {
                 stickyUnreadIds.removeAll()
                 stickyStarredIds.removeAll()
-                markAsReadTimer?.invalidate()
-                lastReadIndex = -1
+                cancelMarkAsRead()
                 rowMinYs.removeAll()
                 await viewModel.refresh()
             }
-            // `updateFilter` goes to Kotlin and the state is published afterwards, so `onAppear` can
-            // seed the chip with a stale value. This follows the filter once it really changes.
-            .onChange(of: viewModel.uiState.currentFilter) { _, _ in
-                syncFilterChipFromViewModel()
-            }
-            // Do NOT call `viewModel.updateFilter` here: the chip only filters locally. With `ALL` and no
-            // feed or folder selected the ViewModel deliberately loads nothing (see the `else` of
-            // `observeItems`), so on entering through the "Unread" card, where there is no selection,
-            // switching to `ALL` would empty the screen.
-            .onChange(of: selectedFilter) { _, newFilter in
-                // When the chip catches up with the ViewModel (`syncFilterChipFromViewModel`) the list is
-                // the same and must not jump to the top. It is recognised because the chip ends up on
-                // what the ViewModel already says; a flag would get stuck if the `onChange` that consumes
-                // it never arrived.
-                // Any other change replaces ALL of `displayedItems`, so the scroll state has to be reset:
-                // with stale positions over a new list, the read marker would fire on articles the user
-                // has never seen. The same goes for the sort order below.
-                if newFilter == filterFromViewModel {
-                    return
-                }
+            // Any of these replaces ALL of `displayedItems`, so the scroll state has to be reset: with stale positions
+            // over a new list, the read marker would fire on articles the user has never seen.
+            .onChange(of: activeFilter) { _, _ in
                 resetScrollState()
                 withAnimation {
                     proxy.scrollTo(topID, anchor: .top)
@@ -658,10 +676,7 @@ struct NewsArticlesView: View {
             }
             // Without this, leaving the screen during the 1 s debounce would mark articles as read after
             // the user has left.
-            .onDisappear {
-                markAsReadTimer?.invalidate()
-                markAsReadTimer = nil
-            }
+            .onDisappear { cancelMarkAsRead() }
             // Scroll to top and reset state when feed or folder changes
             .onChange(of: feed?.id) { _, newFeedId in
                 resetScrollState()
@@ -686,74 +701,71 @@ struct NewsArticlesView: View {
         }
     }
 
-    /// Reset mark-as-read tracking when feed/folder changes
+    // MARK: - Mark as read on scroll
+
+    /// Start over when the list changes.
     private func resetScrollState() {
-        markAsReadTimer?.invalidate()
-        lastReadIndex = -1
+        cancelMarkAsRead()
+        scrolledPast = ScrolledPastArticles()
         rowMinYs.removeAll()
         stickyUnreadIds.removeAll()
         stickyStarredIds.removeAll()
-        // Settling window: ignore geometry reports while the new feed's items
-        // propagate from Kotlin (deferred via Task @MainActor) and the
-        // scrollTo-top animation completes.
+        // Until the items arrive from Kotlin (deferred via Task @MainActor) and the scroll-to-top animation ends.
         ignoreGeometryUntil = Date().addingTimeInterval(0.6)
     }
 
-    /// Recompute the high-water mark from per-row geometry.
-    /// The HIGHEST row with minY < 0 is the one cut by the top edge: it is still on screen, but
-    /// every row before it has scrolled OFF THE TOP. Monotonic guard rejects scroll-UP.
-    private func updateMarkAsReadFromGeometry() {
-        var cutByTopEdge = -1
-        for (idx, item) in displayedItems.enumerated() {
-            guard let minY = rowMinYs[item.id] else { continue }
-            if minY < 0 && idx > cutByTopEdge {
-                cutByTopEdge = idx
-            }
-        }
-        let highestPast = cutByTopEdge - 1
-
-        guard !isViewingDetail else { return }
-        guard viewModel.settings.markReadOnScroll else { return }
-        // Drop geometry reports during the post-feed-change settling window.
-        // The scrollTo-top animation + deferred item propagation can produce
-        // transient minY<0 readings that have nothing to do with user scroll.
-        guard Date() >= ignoreGeometryUntil else { return }
-
-        guard highestPast > lastReadIndex else { return }
-
-        lastReadIndex = highestPast
-        scheduleMarkAsRead()
+    private func rowMoved(_ id: Int64, to minY: CGFloat) {
+        guard viewModel.settings.markReadOnScroll, !isViewingDetail, Date() >= ignoreGeometryUntil else { return }
+        rowMinYs[id] = minY
+        lastScrollAt = Date()
+        _ = scrolledPast.onViewport(items: [], visibleIds: [KotlinLong(value: id)], isScrolling: true)
+        if markAsReadTimer == nil { scheduleMarkAsRead(after: Self.scrollPause) }
     }
 
-    /// Schedule mark as read with debounce - like FeedFlow's scheduleReadMark()
-    private func scheduleMarkAsRead() {
-        markAsReadTimer?.invalidate()
-        markAsReadTimer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: false) { [self] _ in
-            // lastReadIndex is @State — reads the current value, not a captured copy.
-            // If feed/folder changed during the debounce, resetScrollState() set it
-            // back to -1, and the guard below rejects this stale fire.
-            let indexToMark = lastReadIndex
+    /// How long the list has to be still to count as a stop.
+    private static let scrollPause: TimeInterval = 1
 
-            guard indexToMark >= 0 && indexToMark < displayedItems.count else { return }
-
-            let itemsToMark = displayedItems[0...indexToMark]
-                .filter { $0.unread }
-                .map { $0.id }
-
-            guard !itemsToMark.isEmpty else { return }
-
-            // Add to sticky IDs so they remain visible until refresh
-            if selectedFilter == .unread {
-                stickyUnreadIds.formUnion(itemsToMark)
-            }
-
+    /// One timer that looks at the time of the last movement when it fires, and not one per movement: every row on
+    /// screen reports on every frame.
+    private func scheduleMarkAsRead(after delay: TimeInterval) {
+        markAsReadTimer = Timer.scheduledTimer(withTimeInterval: delay, repeats: false) { [self] _ in
             // The `Timer` was scheduled from the view, so it fires on the main run loop.
             MainActor.assumeIsolated {
-                viewModel.markItemsAsReadOnScroll(itemIds: itemsToMark)
+                markAsReadTimer = nil
+                let remaining = Self.scrollPause - Date().timeIntervalSince(lastScrollAt)
+                if remaining > 0.01 {
+                    scheduleMarkAsRead(after: remaining)
+                } else {
+                    markScrolledPast()
+                }
             }
         }
     }
 
+    private func cancelMarkAsRead() {
+        markAsReadTimer?.invalidate()
+        markAsReadTimer = nil
+    }
+
+    private func markScrolledPast() {
+        let read = scrolledPast.onViewport(items: displayedItems, visibleIds: visibleIds(), isScrolling: false)
+        guard !read.isEmpty else { return }
+        // Add to sticky IDs so they remain visible until refresh
+        if !isWholeAccount && localFilter == .unread {
+            stickyUnreadIds.formUnion(read.map { $0.int64Value })
+        }
+        viewModel.markItemsAsReadOnScroll(itemIds: read)
+    }
+
+    /// What is on screen, from top to bottom.
+    ///
+    /// The `List` drops a row without a last report, so the ones left above keep a `minY` just under 0. The one the top
+    /// edge is cutting, still on screen, is the LAST of them.
+    private func visibleIds() -> [KotlinLong] {
+        let reported = displayedItems.filter { rowMinYs[$0.id] != nil }
+        let top = reported.lastIndex { (rowMinYs[$0.id] ?? 0) < 0 } ?? 0
+        return reported.dropFirst(top).map { KotlinLong(value: $0.id) }
+    }
 
     /// Translates the chosen setting into the real gesture button. `NONE` draws nothing, which is
     /// exactly what the user asked for when choosing it.
@@ -800,6 +812,8 @@ struct ArticleRowView: View {
     let settings: NewsSettings
     let feedTitle: String?
     let onTap: () -> Void
+
+    @Environment(\.appAccent) private var accent
 
     /// Get the thumbnail URL from mediaThumbnail, enclosureLink (if image), or first image in body
     private var thumbnailURL: URL? {
@@ -901,7 +915,7 @@ struct ArticleRowView: View {
                 if let feedTitle = feedTitle {
                     Text(feedTitle)
                         .font(.caption2)
-                        .foregroundStyle(Color.accentColor)
+                        .foregroundStyle(.tint)
                         .lineLimit(1)
                 }
 
@@ -909,7 +923,7 @@ struct ArticleRowView: View {
                 HStack(alignment: .center, spacing: 6) {
                     if article.unread {
                         Circle()
-                            .fill(Color.accentColor)
+                            .fill(accent)
                             .frame(width: 8, height: 8)
                     }
                     Text(article.title ?? "Untitled")
@@ -984,7 +998,7 @@ struct ArticleRowView: View {
                     if let feedTitle = feedTitle {
                         Text(feedTitle)
                             .font(.caption2)
-                            .foregroundStyle(Color.accentColor)
+                            .foregroundStyle(.tint)
                             .lineLimit(1)
                     }
 
@@ -992,7 +1006,7 @@ struct ArticleRowView: View {
                     HStack(alignment: .center, spacing: 6) {
                         if article.unread {
                             Circle()
-                                .fill(Color.accentColor)
+                                .fill(accent)
                                 .frame(width: 8, height: 8)
                         }
                         Text(article.title ?? "Untitled")
@@ -1071,7 +1085,7 @@ struct ArticleRowView: View {
         HStack(spacing: 5) {
             Image(systemName: "link")
                 .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(Color.accentColor)
+                .foregroundStyle(.tint)
             Text(URLUtils.formatForDisplay(url))
                 .font(.caption)
                 .foregroundStyle(.secondary)

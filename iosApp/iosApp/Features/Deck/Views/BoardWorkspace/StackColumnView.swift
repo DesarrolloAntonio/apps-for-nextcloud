@@ -11,12 +11,16 @@ struct StackColumnView: View {
     let authHeader: String
     let serverUrl: String
     let showImages: Bool
+    let isCompact: Bool
     let onCardTap: (Card) -> Void
-    let onAddCard: () -> Void
+    /// `nil` = the board is read-only, and the button is not drawn.
+    let onAddCard: (() -> Void)?
     let onCardAction: (CardMenuAction, Card) -> Void
     let onStackAction: (StackMenuAction) -> Void
-    /// `manage` permission of the board: renaming and deleting columns require it. See `fabButton`.
-    var canManage: Bool = true
+    /// Permission to rename and delete the list.
+    let canManage: Bool
+    /// Permission to change its cards. Without it they can only be opened.
+    let canEdit: Bool
     /// Pulling down on any column reloads the whole board. The board scrolls
     /// horizontally, so the gesture goes on the vertical scroll of each column.
     var onRefresh: (() async -> Void)? = nil
@@ -51,11 +55,6 @@ struct StackColumnView: View {
                             }
 
                             cardItemView(for: card)
-                                // Without this, the preview when lifting the card is a rectangle
-                                // with sharp corners.
-                                .contentShape(.dragPreview,
-                                              RoundedRectangle(cornerRadius: 22, style: .continuous))
-                                .draggable(TransferableCard(from: card))
                                 .padding(.vertical, 7)
                                 .background(
                                     GeometryReader { geo in
@@ -88,7 +87,9 @@ struct StackColumnView: View {
             .padding(.horizontal, -14)
 
             // Add card button
-            addCardButton
+            if let onAddCard {
+                addCardButton(action: onAddCard)
+            }
         }
         .frame(width: columnWidth)
         .padding(.horizontal, 4)
@@ -104,7 +105,6 @@ struct StackColumnView: View {
         }
         .onDrop(of: [.deckCard], delegate: CardDropDelegate(
             stack: stack,
-            boardColor: boardColor,
             cardFrames: cardFrames,
             isDropTargeted: $isDropTargeted,
             dropIndicatorIndex: $dropIndicatorIndex,
@@ -127,17 +127,28 @@ struct StackColumnView: View {
             .transition(.opacity.combined(with: .scale(scale: 0.8)))
     }
 
+    @ViewBuilder
     private func cardItemView(for card: Card) -> some View {
-        CardItemView(
+        let item = CardItemView(
             card: card,
-            boardColor: boardColor,
             boardId: boardId,
             authHeader: authHeader,
             serverUrl: serverUrl,
             showImages: showImages,
+            isCompact: isCompact,
             onTap: { onCardTap(card) },
-            onAction: { action in onCardAction(action, card) }
+            onAction: canEdit ? { action in onCardAction(action, card) } : nil
         )
+        if canEdit {
+            item
+                // Without this, the preview when lifting the card is a rectangle
+                // with sharp corners.
+                .contentShape(.dragPreview,
+                              RoundedRectangle(cornerRadius: 22, style: .continuous))
+                .draggable(TransferableCard(from: card))
+        } else {
+            item
+        }
     }
 
     private var stackHeader: some View {
@@ -164,60 +175,66 @@ struct StackColumnView: View {
 
             MistCount(value: stack.cards.count, tint: ink)
 
-            Menu {
-                if canManage {
-                    Button {
-                        onStackAction(.rename)
-                    } label: {
-                        Label("Rename", systemImage: "pencil")
-                    }
-                }
-
-                Button {
-                    onStackAction(.reorderCards)
-                } label: {
-                    Label("Reorder Cards", systemImage: "arrow.up.arrow.down")
-                }
-
-                Button {
-                    onStackAction(.archiveAll)
-                } label: {
-                    Label("Archive all cards", systemImage: "archivebox")
-                }
-
-                if canManage {
-                    Divider()
-
-                    Button(role: .destructive) {
-                        onStackAction(.delete)
-                    } label: {
-                        Label("Delete list", systemImage: "trash")
-                    }
-                }
-            } label: {
-                Image(systemName: "ellipsis")
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(s.secondary)
-                    .frame(width: 30, height: 30)
-                    .contentShape(Rectangle())
+            // `manage` includes `edit`: without either there is nothing to put in the menu.
+            if canEdit {
+                stackMenu
             }
-            .accessibilityIdentifier("stack_menu_\(stack.title)")
         }
+        .frame(minHeight: 30)
         .padding(.leading, 14)
-        .padding(.trailing, 4)
+        .padding(.trailing, canEdit ? 4 : 14)
         .padding(.vertical, 6)
         .background(Capsule().fill(tint.opacity(s.isDark ? 0.22 : 0.16)))
         .overlay { Capsule().strokeBorder(ink.opacity(s.isDark ? 0.45 : 0.30), lineWidth: 1) }
         .padding(.bottom, 4)
     }
 
-    private var addCardButton: some View {
+    private var stackMenu: some View {
+        Menu {
+            if canManage {
+                Button {
+                    onStackAction(.rename)
+                } label: {
+                    Label("Rename", systemImage: "pencil")
+                }
+            }
+
+            Button {
+                onStackAction(.reorderCards)
+            } label: {
+                Label("Reorder Cards", systemImage: "arrow.up.arrow.down")
+            }
+
+            Button {
+                onStackAction(.archiveAll)
+            } label: {
+                Label("Archive all cards", systemImage: "archivebox")
+            }
+
+            if canManage {
+                Divider()
+
+                Button(role: .destructive) {
+                    onStackAction(.delete)
+                } label: {
+                    Label("Delete list", systemImage: "trash")
+                }
+            }
+        } label: {
+            Image(systemName: "ellipsis")
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(MistScheme.current(colorScheme).secondary)
+                .frame(width: 30, height: 30)
+                .contentShape(Rectangle())
+        }
+        .accessibilityIdentifier("stack_menu_\(stack.title)")
+    }
+
+    private func addCardButton(action: @escaping () -> Void) -> some View {
         // The board colour as INK: a pale green or yellow (the user picks them)
         // does not read on the light canvas; `mistCanvasInk` darkens them and leaves the rest as is.
         let ink = Color(hex: boardColor).mistCanvasInk(dark: MistScheme.current(colorScheme).isDark)
-        return Button {
-            onAddCard()
-        } label: {
+        return Button(action: action) {
             HStack {
                 Image(systemName: "plus")
                 Text("Add Card")

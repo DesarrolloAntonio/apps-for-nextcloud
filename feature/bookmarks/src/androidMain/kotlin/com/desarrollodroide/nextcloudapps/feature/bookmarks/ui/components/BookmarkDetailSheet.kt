@@ -14,7 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.dialogs.normalizeUrl
+import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.models.normalizeUrl
 import com.desarrollodroide.nextcloudapps.model.bookmarks.Bookmark
 import com.desarrollodroide.nextcloudapps.model.bookmarks.Folder
 import kotlinx.datetime.TimeZone

@@ -29,7 +29,8 @@ struct CardItemView: View {
     /// Caveat: VoiceOver reads it by its Unicode name.
     private var cardTitleText: AttributedString {
         let title = AttributedString(CardReferenceKt.displayTitleOf(card: card))
-        guard let url = cardLinkURL else { return title }
+        // The compact card has a single line for the title, and the mark would take it.
+        guard !isCompact, let url = cardLinkURL else { return title }
 
         var mark = AttributedString("⚭")
         mark.link = url
@@ -40,13 +41,15 @@ struct CardItemView: View {
     }
 
     let card: Card
-    let boardColor: String
     let boardId: Int32
     let authHeader: String
     let serverUrl: String
     let showImages: Bool
+    /// One line of title, the due date as an icon and the labels as bars, like the compact mode of Android.
+    let isCompact: Bool
     let onTap: () -> Void
-    let onAction: (CardMenuAction) -> Void
+    /// `nil` = the card cannot be changed, and the menu is not drawn.
+    let onAction: ((CardMenuAction) -> Void)?
 
     // Get image attachments for preview
     private var imageAttachments: [Attachment] {
@@ -60,6 +63,12 @@ struct CardItemView: View {
     private var shouldShowImagePreview: Bool {
         showImages && hasImages && boardId != 0
     }
+
+    /// `done` is an ISO-8601 string, not a boolean: done = not empty.
+    private var isDone: Bool { card.done?.isEmpty == false }
+
+    /// The same green as Android.
+    private static let doneColor = Color(red: 0.30, green: 0.69, blue: 0.31)
 
     // Per-card colour (Deck 1.18.0+). Kept in sync with the Android `CardItem`.
 
@@ -90,18 +99,23 @@ struct CardItemView: View {
                         .fontWeight(.medium)
                         // Same cap as Android: the resolved title of a web page can be very long and would eat the
                         // column. The full title is in the detail.
-                        .lineLimit(4)
+                        .lineLimit(isCompact ? 1 : 4)
                         .foregroundStyle(card.archived ? .secondary : .primary)
                         .multilineTextAlignment(.leading)
 
                     Spacer()
 
-                    cardMenu
+                    if isCompact, let dueDate = card.duedate, !dueDate.isEmpty {
+                        compactDueDateIcon(dueDate: dueDate)
+                    }
+
+                    if let onAction {
+                        cardMenu(onAction: onAction)
+                    }
                 }
 
                 // Done card: green check plus when it was done. It goes BEFORE the labels, as on Android
-                // (`CardIndicators.kt`), and with the same green. `done` is an ISO-8601 string, not a boolean:
-                // done = not empty.
+                // (`CardIndicators.kt`), and with the same green.
                 if let done = card.done, !done.isEmpty {
                     HStack(spacing: 4) {
                         Image(systemName: "checkmark.circle")
@@ -109,84 +123,27 @@ struct CardItemView: View {
                     }
                     .font(.caption2)
                     .fontWeight(.medium)
-                    .foregroundStyle(Color(red: 0.30, green: 0.69, blue: 0.31))
+                    .foregroundStyle(Self.doneColor)
                 }
 
-                // Labels - FlowLayout like Android
+                // Labels - wrapping like Android
                 if let labels = card.labels, !labels.isEmpty {
-                    CardFlowLayout(spacing: 4) {
-                        ForEach(Array(labels), id: \.id) { label in
-                            LabelBadgeView(label: label)
+                    if isCompact {
+                        compactLabels(labels)
+                    } else {
+                        FlowLayout(spacing: 4) {
+                            ForEach(labels, id: \.id) { label in
+                                LabelBadgeView(label: label)
+                            }
                         }
                     }
                 }
 
-                // Footer row: due date, attachments, description, comments, spacer, avatars
-                HStack(spacing: 8) {
-                    // Due date. It goes FIRST, as on the web and on Android (`CardIndicators.kt`), and is hidden
-                    // if the card is done, same rule as there. `done` is an ISO-8601 string, not a boolean: done =
-                    // not empty.
-                    if card.done?.isEmpty != false, let dueDate = card.duedate, !dueDate.isEmpty {
-                        dueDateBadge(dueDate: dueDate)
-                    }
-
-                    // Attachments count
-                    if let attachmentCount = card.attachmentCount?.int32Value, attachmentCount > 0 {
-                        HStack(spacing: 2) {
-                            Image(systemName: "paperclip")
-                            Text("\(attachmentCount)")
-                        }
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                    }
-
-                    // Description indicator (icon only, no text)
-                    if let description = card.description_, !description.isEmpty {
-                        Image(systemName: "text.alignleft")
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
-                    }
-
-                    // "3/5" counter of the description's task list, like the web. The parser is the same one
-                    // Android uses (`core/model`), so both platforms count exactly the same.
-                    if let checklist = CardChecklistKt.checklistProgressOf(description: card.description_) {
-                        HStack(spacing: 2) {
-                            Image(systemName: checklist.isComplete ? "checkmark.square" : "checklist")
-                            Text("\(checklist.done)/\(checklist.total)")
-                        }
-                        .font(.caption2)
-                        .foregroundStyle(checklist.isComplete ? Color.green : Color.secondary)
-                    }
-
-                    // Comments count
-                    if card.commentsCount > 0 {
-                        HStack(spacing: 2) {
-                            Image(systemName: "bubble.left")
-                            Text("\(card.commentsCount)")
-                        }
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                    }
-
-                    Spacer()
-
-                    // Assigned users avatars
-                    if let assignedUsers = card.assignedUsers, !assignedUsers.isEmpty {
-                        let usersArray = Array(assignedUsers)
-                        HStack(spacing: -6) {
-                            ForEach(Array(usersArray.prefix(3)), id: \.participant.uid) { assignment in
-                                UserAvatarView(user: assignment.participant, size: 22)
-                            }
-                            if usersArray.count > 3 {
-                                Text("+\(usersArray.count - 3)")
-                                    .font(.caption2)
-                                    .foregroundStyle(.secondary)
-                            }
-                        }
-                    }
+                if !isCompact {
+                    indicatorsRow
                 }
             }
-            .padding(14)
+            .padding(isCompact ? 10 : 14)
         }
         // Mist glass. The card's own colour tints the whole surface and the border.
         .background {
@@ -211,6 +168,102 @@ struct CardItemView: View {
                 radius: 10, y: 6)
         .contentShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
         .onTapGesture { onTap() }
+    }
+
+    // MARK: - Indicators
+
+    /// Footer row: due date, attachments, description, comments, spacer, avatars
+    private var indicatorsRow: some View {
+        HStack(spacing: 8) {
+            // Due date. It goes FIRST, as on the web and on Android (`CardIndicators.kt`), and is hidden
+            // if the card is done, same rule as there.
+            if !isDone, let dueDate = card.duedate, !dueDate.isEmpty {
+                dueDateBadge(dueDate: dueDate)
+            }
+
+            // Attachments count
+            if let attachmentCount = card.attachmentCount?.int32Value, attachmentCount > 0 {
+                HStack(spacing: 2) {
+                    Image(systemName: "paperclip")
+                    Text("\(attachmentCount)")
+                }
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+            }
+
+            // Description indicator (icon only, no text)
+            if let description = card.description_, !description.isEmpty {
+                Image(systemName: "text.alignleft")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+            }
+
+            // "3/5" counter of the description's task list, like the web. The parser is the same one
+            // Android uses (`core/model`), so both platforms count exactly the same.
+            if let checklist = CardChecklistKt.checklistProgressOf(description: card.description_) {
+                HStack(spacing: 2) {
+                    Image(systemName: checklist.isComplete ? "checkmark.square" : "checklist")
+                    Text("\(checklist.done)/\(checklist.total)")
+                }
+                .font(.caption2)
+                .foregroundStyle(checklist.isComplete ? Color.green : Color.secondary)
+            }
+
+            // Comments count
+            if card.commentsCount > 0 {
+                HStack(spacing: 2) {
+                    Image(systemName: "bubble.left")
+                    Text("\(card.commentsCount)")
+                }
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+            }
+
+            Spacer()
+
+            // Assigned users avatars
+            if let assignedUsers = card.assignedUsers, !assignedUsers.isEmpty {
+                HStack(spacing: -6) {
+                    ForEach(Array(assignedUsers.prefix(3)), id: \.participant.uid) { assignment in
+                        UserAvatarView(user: assignment.participant, size: 22)
+                    }
+                    if assignedUsers.count > 3 {
+                        Text("+\(assignedUsers.count - 3)")
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            }
+        }
+    }
+
+    /// The labels of the compact card: only their colour.
+    private func compactLabels(_ labels: [ComposeApp.Label]) -> some View {
+        FlowLayout(spacing: 3) {
+            ForEach(labels, id: \.id) { label in
+                Capsule()
+                    .fill(Color(hex: label.color))
+                    .frame(width: 20, height: 8)
+                    .accessibilityLabel(label.title)
+            }
+        }
+    }
+
+    /// The due date of the compact card: the colour says how it is going, and the date is in the detail.
+    private func compactDueDateIcon(dueDate: String) -> some View {
+        let isToday = DateUtils.parseISO8601(dueDate).map { Calendar.current.isDateInToday($0) } ?? false
+        let color: Color = if isDone {
+            Self.doneColor
+        } else if DateUtils.isOverdue(dueDate) {
+            .red
+        } else {
+            .secondary
+        }
+        return Image(systemName: isToday ? "clock" : "calendar")
+            .font(.caption)
+            .foregroundStyle(color)
+            .frame(height: 24)
+            .accessibilityLabel("Due \(DateUtils.formatDueDate(dueDate))")
     }
 
     // MARK: - Image Preview Section
@@ -249,7 +302,7 @@ struct CardItemView: View {
         .clipShape(UnevenRoundedRectangle(topLeadingRadius: cornerRadius, topTrailingRadius: cornerRadius))
     }
 
-    private var cardMenu: some View {
+    private func cardMenu(onAction: @escaping (CardMenuAction) -> Void) -> some View {
         Menu {
             Button {
                 onAction(.viewDetails)
@@ -282,8 +335,8 @@ struct CardItemView: View {
                 onAction(.toggleDone)
             } label: {
                 Label(
-                    card.done?.isEmpty == false ? "Mark as not done" : "Mark as done",
-                    systemImage: card.done?.isEmpty == false ? "xmark.circle" : "checkmark.circle"
+                    isDone ? "Mark as not done" : "Mark as done",
+                    systemImage: isDone ? "xmark.circle" : "checkmark.circle"
                 )
             }
 
@@ -332,23 +385,13 @@ struct CardItemView: View {
 
     /// Overdue: only the text goes red, with no filled pill, as on Android and the web.
     private func dueDateBadge(dueDate: String) -> some View {
-        let isOverdue = isDueDateOverdue(dueDate)
+        let isOverdue = DateUtils.isOverdue(dueDate)
         return HStack(spacing: 2) {
             Image(systemName: "calendar")
-            Text(formatDueDate(dueDate))
+            Text(DateUtils.formatDueDate(dueDate))
         }
         .font(.caption2)
         .fontWeight(isOverdue ? .medium : .regular)
         .foregroundStyle(isOverdue ? Color.red : Color.secondary)
-    }
-
-    private func isDueDateOverdue(_ dueDate: String) -> Bool {
-        DateUtils.isOverdue(dueDate)
-    }
-
-    /// Same format as Android (`feature.deck.utils.DateUtils.formatDueDate`): if it is due today,
-    /// only the time (`14:30`); any other day, `dd/MM`.
-    private func formatDueDate(_ dueDate: String) -> String {
-        DateUtils.formatDueDate(dueDate)
     }
 }

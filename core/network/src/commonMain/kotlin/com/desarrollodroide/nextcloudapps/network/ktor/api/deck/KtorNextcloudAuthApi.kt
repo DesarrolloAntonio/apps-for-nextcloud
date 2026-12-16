@@ -357,9 +357,8 @@ internal class KtorNextcloudAuthApi(
             // Do not return `null` here, as in the case above: "the server rejects me" and "I could not reach
             // the server" must not reach the caller **indistinguishable**.
             //
-            // As a `null`, with Nextcloud switched off `validateSession()` would give `false` on app start and
-            // `LoginViewModel.checkForSavedCredentialsAndSession()` would call `clearPersistedSession()`: the
-            // user would lose the session, and land on the login screen, just for having no server.
+            // As a `null`, a network that drops during a QR sign-in would make `validateSession()` give `false`,
+            // and `LoginViewModel` would throw away a good session saying that the server rejected the code.
             // `AuthRepositoryImpl.validateSession` has a `catch` that keeps the session, and it needs this
             // exception.
             logger.e(e) { "Error getting user info (could not reach the server)" }

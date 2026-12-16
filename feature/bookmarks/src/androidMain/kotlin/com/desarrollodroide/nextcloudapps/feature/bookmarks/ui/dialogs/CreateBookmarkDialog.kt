@@ -15,6 +15,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.desarrollodroide.nextcloudapps.model.bookmarks.Folder as BookmarkFolder
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.components.TagChip
+import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.models.normalizeUrl
 import com.desarrollodroide.nextcloudapps.feature.ui.components.exposeTestTags
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)

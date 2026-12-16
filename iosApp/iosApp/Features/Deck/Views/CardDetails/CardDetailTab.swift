@@ -14,13 +14,4 @@ enum CardDetailTab: String, CaseIterable {
         case .activity: return "Activity"
         }
     }
-
-    var icon: String {
-        switch self {
-        case .details: return "doc.text"
-        case .attachments: return "paperclip"
-        case .comments: return "bubble.left"
-        case .activity: return "clock"
-        }
-    }
 }

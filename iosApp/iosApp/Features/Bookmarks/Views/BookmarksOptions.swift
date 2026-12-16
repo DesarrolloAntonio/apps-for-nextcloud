@@ -61,22 +61,6 @@ enum BookmarkFilterOption: String, CaseIterable {
         }
     }
 
-    /// SF Symbol for the sidebar / filter UI.
-    var icon: String {
-        switch self {
-        case .all: return "bookmark.fill"
-        case .noFolder: return "folder.badge.minus"
-        case .recent: return "clock.fill"
-        case .frequentlyClicked: return "chart.line.uptrend.xyaxis"
-        case .sharedWithYou: return "person.2.fill"
-        case .archived: return "archivebox.fill"
-        case .duplicated: return "doc.on.doc.fill"
-        case .brokenLinks: return "link.badge.plus"
-        case .untagged: return "tag.slash.fill"
-        case .trash: return "trash.fill"
-        }
-    }
-
     /// Stable identifier for UI tests.
     ///
     /// **It must match the Compose `testTag` character by character** (Android uses these same names in

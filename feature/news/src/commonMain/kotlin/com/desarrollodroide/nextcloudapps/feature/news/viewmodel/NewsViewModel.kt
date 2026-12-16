@@ -194,7 +194,6 @@ class NewsViewModel(
             is NewsUiAction.CreateFolder -> createFolder(action.name)
             is NewsUiAction.DeleteFolder -> deleteFolder(action.folderId)
             is NewsUiAction.RenameFolder -> renameFolder(action.folderId, action.newName)
-            is NewsUiAction.ClearSelection -> clearSelection()
             is NewsUiAction.UpdateSettings -> updateSettings(action.settings)
             is NewsUiAction.MarkItemsAsReadOnScroll -> markItemsAsReadOnScroll(action.itemIds)
             is NewsUiAction.SyncPendingChanges -> syncPendingChanges()
@@ -525,17 +524,6 @@ class NewsViewModel(
             val item = getNewsItemsUseCase.getFullItem(account, itemId) ?: return@launch
             _uiState.update { if (it.selectedItem == null) it.copy(selectedItem = item) else it }
         }
-    }
-
-    private fun clearSelection() {
-        _uiState.update {
-            it.copy(
-                selectedFeed = null,
-                selectedFolder = null,
-                selectedItem = null
-            )
-        }
-        observeItems()
     }
 
     private fun toggleItemRead(itemId: Long, isCurrentlyRead: Boolean) {

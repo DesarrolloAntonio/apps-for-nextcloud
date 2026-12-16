@@ -19,13 +19,13 @@ struct FolderRowView: View {
     var folderTapBehavior: FolderTapBehavior = .entireRow
     var onFolderTap: () -> Void
     var onFeedSelect: (NewsFeed) -> Void
+    var onRenameFolder: (() -> Void)?
     var onDeleteFolder: (() -> Void)?
     var onDeleteFeed: ((NewsFeed) -> Void)?
     var onRenameFeed: ((NewsFeed) -> Void)?
     var onMoveFeed: ((NewsFeed) -> Void)?
 
-    /// From the environment and not from `ThemeManager.shared`: a static read gives the right colour but
-    /// does not redraw when it changes.
+    /// From the environment: a static read would give the right colour but would not redraw when it changes.
     @Environment(\.appAccent) private var accentColor
 
     /// Separates it from the row above inside the glass group.
@@ -103,6 +103,11 @@ struct FolderRowView: View {
         .contextMenu {
             Button { onFolderTap() } label: {
                 SwiftUI.Label("Open articles", systemImage: "list.bullet.rectangle")
+            }
+            if let onRenameFolder {
+                Button { onRenameFolder() } label: {
+                    SwiftUI.Label("Rename", systemImage: "pencil")
+                }
             }
             if let onDeleteFolder {
                 Divider()

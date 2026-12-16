@@ -13,10 +13,11 @@ struct DetailsTab: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.appAccent) private var accent
     let card: Card
-    /// The column the card lives in. `nil` while unknown (e.g. Upcoming cards).
+    /// The column the card lives in. `nil` while the board is loading.
     let stackTitle: String?
-    /// Bubbles up from `DescriptionSection` to the screen, so that "back" can warn.
-    @Binding var descriptionHasUnsavedChanges: Bool
+    /// `false` = the board is shared without permission to edit.
+    let canEdit: Bool
+    @ObservedObject var descriptionDraft: DescriptionDraft
     let availableLabels: [ComposeApp.Label]
     let availableUsers: [Owner]
     let onTitleChange: (String) -> Void
@@ -29,10 +30,9 @@ struct DetailsTab: View {
     let onColorChange: (String?) -> Void
     let onDescriptionChange: (String) -> Void
 
-    @StateObject private var descriptionDraft = DescriptionDraft()
-
     private var isDone: Bool { !(card.done?.isEmpty ?? true) }
     private var isArchived: Bool { card.archived }
+    private var isReadOnly: Bool { isArchived || !canEdit }
     private var selectedLabels: [ComposeApp.Label] { Array(card.labels ?? []) }
     private var assignedUsers: [AssignedUser] { Array(card.assignedUsers ?? []) }
     private var cardLink: String? { CardReferenceKt.cardLinkOf(card: card) }
@@ -44,7 +44,7 @@ struct DetailsTab: View {
 
                 if isArchived {
                     archivedBanner
-                } else {
+                } else if canEdit {
                     markAsDoneButton
                 }
 
@@ -61,7 +61,7 @@ struct DetailsTab: View {
             .frame(maxWidth: .infinity)
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            if descriptionDraft.isEditing && !isArchived {
+            if descriptionDraft.isEditing && !isReadOnly {
                 DescriptionEditBar(
                     draft: descriptionDraft,
                     description: card.description_ ?? "",
@@ -91,13 +91,13 @@ struct DetailsTab: View {
                 resolvedTitle: CardReferenceKt.displayTitleOf(card: card),
                 // A link card carries the URL as its title and the server resolves the name when
                 // rendering it: allowing edits there would write over the URL.
-                isEditable: !isArchived && cardLink == nil,
+                isEditable: !isReadOnly && cardLink == nil,
                 onCommit: onTitleChange
             )
 
             // The labels go in the header, which has room for all of them, unlike a row of the list.
             if !selectedLabels.isEmpty {
-                CardFlowLayout(spacing: 6) {
+                FlowLayout(spacing: 6) {
                     ForEach(selectedLabels, id: \.id) { label in
                         labelChip(label)
                     }
@@ -131,7 +131,7 @@ struct DetailsTab: View {
                 Text(isDone ? "Completed" : "Mark as done")
                     .font(.system(size: 17, weight: .semibold))
                 if isDone, let doneDate = card.done, !doneDate.isEmpty {
-                    Text("· \(formatDateTime(doneDate))")
+                    Text("· \(DateUtils.formatDateTime(doneDate))")
                         .font(.system(size: 13))
                         .opacity(0.8)
                 }
@@ -148,7 +148,7 @@ struct DetailsTab: View {
     private var archivedBanner: some View {
         HStack(spacing: 8) {
             Image(systemName: "archivebox.fill")
-            Text("Archived — read only. Unarchive it from the ⋯ menu.")
+            Text(canEdit ? "Archived — read only. Unarchive it from the ⋯ menu." : "Archived — read only.")
                 .font(.caption)
             Spacer()
         }
@@ -193,20 +193,20 @@ struct DetailsTab: View {
                 }
             }
 
-            if !isArchived {
-                CardFlowLayout(spacing: 8) {
+            if !isReadOnly {
+                FlowLayout(spacing: 8) {
                     labelsPill
                     if assignedUsers.isEmpty { assigneesPill }
                     if !hasDue {
-                        CardDateRow(kind: .due, value: card.duedate, isArchived: isArchived,
+                        CardDateRow(kind: .due, value: card.duedate, isReadOnly: isReadOnly,
                                     onChange: onDueDateChange, asPill: true)
                     }
                     if !hasStart {
-                        CardDateRow(kind: .start, value: card.startdate, isArchived: isArchived,
+                        CardDateRow(kind: .start, value: card.startdate, isReadOnly: isReadOnly,
                                     onChange: onStartDateChange, asPill: true)
                     }
                     if !hasColor {
-                        CardColorRow(color: card.color, isArchived: isArchived,
+                        CardColorRow(color: card.color, isReadOnly: isReadOnly,
                                      onColorChange: onColorChange, asPill: true)
                     }
                 }
@@ -220,13 +220,13 @@ struct DetailsTab: View {
         case .assignees:
             assigneesRow
         case .due:
-            CardDateRow(kind: .due, value: card.duedate, isArchived: isArchived,
+            CardDateRow(kind: .due, value: card.duedate, isReadOnly: isReadOnly,
                         onChange: onDueDateChange)
         case .start:
-            CardDateRow(kind: .start, value: card.startdate, isArchived: isArchived,
+            CardDateRow(kind: .start, value: card.startdate, isReadOnly: isReadOnly,
                         onChange: onStartDateChange)
         case .color:
-            CardColorRow(color: card.color, isArchived: isArchived, onColorChange: onColorChange)
+            CardColorRow(color: card.color, isReadOnly: isReadOnly, onColorChange: onColorChange)
         }
     }
 
@@ -262,7 +262,7 @@ struct DetailsTab: View {
                 }
             }
         } label: {
-            CardPropertyRow(icon: "person", title: "Assigned to", showsChevron: !isArchived) {
+            CardPropertyRow(icon: "person", title: "Assigned to", showsChevron: !isReadOnly) {
                 if assignedUsers.isEmpty {
                     CardPropertyPlaceholder(availableUsers.isEmpty ? "No members" : "None")
                 } else {
@@ -280,7 +280,7 @@ struct DetailsTab: View {
                 }
             }
         }
-        .disabled(isArchived || availableUsers.isEmpty)
+        .disabled(isReadOnly || availableUsers.isEmpty)
     }
 
     private func labelBinding(_ label: ComposeApp.Label) -> Binding<Bool> {
@@ -320,9 +320,8 @@ struct DetailsTab: View {
         DescriptionSection(
             cardId: card.id,
             description: card.description_ ?? "",
-            isArchived: isArchived,
+            isReadOnly: isReadOnly,
             onDescriptionChange: onDescriptionChange,
-            hasUnsavedChanges: $descriptionHasUnsavedChanges,
             draft: descriptionDraft
         )
     }
@@ -338,17 +337,6 @@ struct DetailsTab: View {
     }
 
     // MARK: - Helpers
-
-    private func formatDateTime(_ dateString: String) -> String {
-        let formatter = ISO8601DateFormatter()
-        if let date = formatter.date(from: dateString) {
-            let displayFormatter = DateFormatter()
-            displayFormatter.dateStyle = .medium
-            displayFormatter.timeStyle = .short
-            return displayFormatter.string(from: date)
-        }
-        return dateString
-    }
 
     private func formatTimestamp(_ timestamp: Int64) -> String {
         let date = Date(timeIntervalSince1970: Double(timestamp))

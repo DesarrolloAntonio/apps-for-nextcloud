@@ -73,7 +73,7 @@ extension AppEmptyStateView {
     }
 
     /// Empty state for a board whose search finds nothing, the twin of `NoSearchResultsContent` on
-    /// Android. The board itself is not empty, so there is no "Add Stack" button here.
+    /// Android. The board itself is not empty, so there is no "Add List" button here.
     static func noSearchResults(query: String) -> AppEmptyStateView {
         AppEmptyStateView(
             icon: "magnifyingglass",
@@ -82,12 +82,14 @@ extension AppEmptyStateView {
         )
     }
 
-    static func noStacks(accentColor: Color, onCreate: @escaping () -> Void) -> AppEmptyStateView {
+    /// Empty state for a board without lists. `onCreate` is `nil` without permission to add one, and then the text
+    /// does not ask for it either.
+    static func noStacks(accentColor: Color, onCreate: (() -> Void)?) -> AppEmptyStateView {
         AppEmptyStateView(
             icon: "rectangle.split.3x3",
             title: AppStrings.noStacks,
-            description: AppStrings.createFirstStack,
-            actionTitle: AppStrings.addStack,
+            description: onCreate != nil ? AppStrings.createFirstStack : AppStrings.noPermissionToAddStack,
+            actionTitle: onCreate != nil ? AppStrings.addStack : nil,
             accentColor: accentColor,
             onAction: onCreate
         )

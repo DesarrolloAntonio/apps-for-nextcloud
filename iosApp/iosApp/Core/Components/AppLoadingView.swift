@@ -31,36 +31,6 @@ struct AppLoadingView: View {
     }
 }
 
-// MARK: - Full Screen Loading View
-
-/// Loading view that takes the full available space
-struct FullScreenLoadingView: View {
-    var message: String?
-
-    var body: some View {
-        VStack {
-            Spacer()
-            AppLoadingView(message: message)
-            Spacer()
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-    }
-}
-
-// MARK: - List Loading Row
-
-/// Loading view styled for use inside a List
-struct ListLoadingView: View {
-    var message: String?
-
-    var body: some View {
-        AppLoadingView(message: message)
-            .frame(maxWidth: .infinity)
-            .listRowBackground(Color.clear)
-            .listRowSeparator(.hidden)
-    }
-}
-
 // MARK: - Previews
 
 #Preview("Standard") {
@@ -69,14 +39,4 @@ struct ListLoadingView: View {
 
 #Preview("No Message") {
     AppLoadingView()
-}
-
-#Preview("Full Screen") {
-    FullScreenLoadingView(message: "Loading boards...")
-}
-
-#Preview("In List") {
-    List {
-        ListLoadingView(message: "Loading items...")
-    }
 }

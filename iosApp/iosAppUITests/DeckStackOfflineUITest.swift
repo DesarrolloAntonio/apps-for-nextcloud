@@ -207,13 +207,14 @@ final class DeckStackOfflineUITest: BaseUITest {
         return stackText.exists
     }
 
-    /// Deletes a stack by opening its menu and tapping "Delete Stack".
+    /// Deletes a stack by opening its menu and tapping "Delete list".
     private func deleteStack(_ stackName: String) {
         guard scrollToStack(stackName) else { return }
         waitFor(shortWait)
         openStackMenu(stackName)
-        if app.buttons["Delete Stack"].waitForExistence(timeout: 3) {
-            app.buttons["Delete Stack"].tap()
+        if app.buttons["Delete list"].waitForExistence(timeout: 3) {
+            app.buttons["Delete list"].tap()
+            confirmDeletion()
             waitFor(longWait)
         }
     }
@@ -550,7 +551,8 @@ final class DeckStackOfflineUITest: BaseUITest {
         // ===== DELETE STACK OFFLINE =====
         scrollToStack(stackName)
         openStackMenu(stackName)
-        tapMenuItem("Delete Stack")
+        tapMenuItem("Delete list")
+        confirmDeletion()
         waitFor(longWait)
         takeScreenshot("off_delete_04_deleted_offline")
 
@@ -721,7 +723,8 @@ final class DeckStackOfflineUITest: BaseUITest {
 
         scrollToStack(renamedName)
         openStackMenu(renamedName)
-        tapMenuItem("Delete Stack")
+        tapMenuItem("Delete list")
+        confirmDeletion()
         waitFor(longWait)
         takeScreenshot("off_crud_06_deleted_offline")
 

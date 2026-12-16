@@ -4,7 +4,6 @@ import ComposeApp
 
 /// Login screen for authenticating with Nextcloud server
 struct LoginView: View {
-    @EnvironmentObject private var authManager: AuthManager
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.appAccent) private var accent
@@ -51,13 +50,9 @@ struct LoginView: View {
                 focusedField = nil
             }
         }
-        .sheet(item: $viewModel.webViewURL) { urlItem in
-            NextcloudWebViewSheet(
-                url: urlItem.url,
-                onCancel: {
-                    viewModel.cancelLogin()
-                }
-            )
+        // On closing and not in the Cancel button: the sheet can also be closed by swiping it down.
+        .sheet(item: $viewModel.webViewURL, onDismiss: { viewModel.browserLoginClosed() }) { urlItem in
+            NextcloudWebViewSheet(url: urlItem.url)
         }
         .fullScreenCover(isPresented: $showQrScanner) {
             QRScannerView(
@@ -153,9 +148,8 @@ struct LoginView: View {
                 // Password field
                 passwordField
 
-                // "Remember" toggle. The change is pushed to Kotlin right away, not when Connect is tapped:
-                // the state observer copies `rememberSession` from Kotlin on every emission, typing the
-                // username included, so a value kept only in Swift would be put back.
+                // "Remember" toggle. The change is pushed to Kotlin right away, not when Sign In is tapped: this
+                // value is always the one Kotlin has, so one kept only in Swift would be put back.
                 Toggle(isOn: Binding(
                     get: { viewModel.rememberSession },
                     set: { newValue in
@@ -437,7 +431,7 @@ struct LoginView: View {
                     }
                 }
                 .font(.caption)
-                .foregroundStyle(.white.opacity(0.6))
+                .foregroundStyle(MistScheme.current(colorScheme).secondary)
             }
         }
     }
@@ -447,7 +441,6 @@ struct LoginView: View {
 
 struct NextcloudWebViewSheet: View {
     let url: String
-    let onCancel: () -> Void
 
     @Environment(\.dismiss) private var dismiss
 
@@ -459,10 +452,7 @@ struct NextcloudWebViewSheet: View {
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
-                        Button("Cancel") {
-                            onCancel()
-                            dismiss()
-                        }
+                        Button("Cancel") { dismiss() }
                     }
                 }
         }
@@ -539,7 +529,11 @@ class LoginViewModelWrapper: ObservableObject {
     @Published var error: String?
     @Published var showError: Bool = false
     @Published var webViewURL: WebViewURL?  // For sheet(item:) presentation
-    @Published var isLoggedIn: Bool = false
+
+    /// The login page is open and Kotlin is waiting for it.
+    private var isWaitingForBrowser = false
+    /// The last manual login state that came from Kotlin. See `handleManualLoginState`.
+    private var lastManualLoginState: ManualLoginState?
 
     private let viewModel: LoginViewModel
     private var uiStateCancellable: Cancellable?
@@ -594,6 +588,7 @@ class LoginViewModelWrapper: ObservableObject {
 
     private func handleUiState(_ state: LoginUiState) {
         debugLog("🍎 [LoginView] UI State changed: \(type(of: state))")
+        isWaitingForBrowser = state is LoginUiState.WaitingForBrowserLogin
 
         switch state {
         case is LoginUiState.Empty:
@@ -613,7 +608,6 @@ class LoginViewModelWrapper: ObservableObject {
         case is LoginUiState.Success:
             isLoading = false
             webViewURL = nil
-            isLoggedIn = true
             debugLog("🍎 [LoginView] Login SUCCESS!")
 
         case let errorState as LoginUiState.Error:
@@ -649,17 +643,16 @@ class LoginViewModelWrapper: ObservableObject {
         debugLog("🍎   - Current Swift username isEmpty: \(username.isEmpty)")
         debugLog("🍎   - Current Swift password isEmpty: \(password.isEmpty)")
 
-        // Sync saved credentials from Kotlin ViewModel
-        // Update username if Kotlin has a value and it's different from current
-        if !state.username.isEmpty && state.username != username {
+        // The username and the password only when Kotlin changes them (saved credentials, a scanned code). What is
+        // typed does not reach it until Sign In, so any other emission —the "Remember" toggle— still carries the
+        // previous ones, and copying them would undo what has been typed.
+        if state.username != (lastManualLoginState?.username ?? "") {
             username = state.username
-            debugLog("🍎   -> Updated Swift username (isEmpty: \(username.isEmpty))")
         }
-        // Update password if Kotlin has a value and it's different from current
-        if !state.password.isEmpty && state.password != password {
+        if state.password != (lastManualLoginState?.password ?? "") {
             password = state.password
-            debugLog("🍎   -> Updated Swift password (set)")
         }
+        lastManualLoginState = state
         // Always sync rememberSession from Kotlin
         if state.rememberSession != rememberSession {
             rememberSession = state.rememberSession
@@ -752,9 +745,10 @@ class LoginViewModelWrapper: ObservableObject {
         viewModel.loginWithScannedLink(raw: raw)
     }
 
-    func cancelLogin() {
+    /// The login page has been closed. If it closed because the login ended, well or badly, there is nothing to cancel.
+    func browserLoginClosed() {
+        guard isWaitingForBrowser else { return }
         viewModel.cancelPolling()
-        webViewURL = nil
     }
 
     func clearError() {

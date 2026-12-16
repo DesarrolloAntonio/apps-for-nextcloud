@@ -17,9 +17,6 @@ struct NoteListRow: View {
     /// The note has a sync conflict, and the row says so, as on Android.
     var hasConflict: Bool = false
 
-    /// The accent colour from Settings, as in Bookmarks.
-    @EnvironmentObject private var themeManager: ThemeManager
-
     /// Separates it from the row above inside the group. It goes on TOP, as in `BookmarkListRow`, so
     /// the first row doesn't leave a line stuck to the rounded edge.
     var showsTopSeparator: Bool = true
@@ -28,7 +25,7 @@ struct NoteListRow: View {
 
     var body: some View {
         let s = MistScheme.current(colorScheme)
-        let tint = note.favorite ? Color.yellow : themeManager.accentColor
+        let tint = note.favorite ? Color.yellow : accent
         return Button(action: onTap) {
             // Same anatomy as the Bookmarks row: a 40 pt plate on the left, a 15 pt semibold title, a
             // metadata line and the ⋯ with its 44 pt target. All notes live in ONE group with hairlines
@@ -66,6 +63,9 @@ struct NoteListRow: View {
                             MistChip("Conflict", accent: .coral)
                         } else if isPending {
                             MistChip("Pending", accent: .gold)
+                        }
+                        if note.readonly {
+                            MistChip("Read-only", accent: .sky)
                         }
                         MistMetaLine(parts: [note.category, NoteContentUtils.formatTimestamp(note.modified)])
                     }
@@ -105,34 +105,8 @@ struct NoteListRow: View {
 
     private var noteMenu: some View {
         Menu {
-            Button {
-                onEdit()
-            } label: {
-                SwiftUI.Label("Edit", systemImage: "pencil")
-            }
-
-            Button {
-                onChangeCategory()
-            } label: {
-                SwiftUI.Label("Change category", systemImage: "tag")
-            }
-
-            Button {
-                onToggleFavorite()
-            } label: {
-                SwiftUI.Label(
-                    note.favorite ? "Remove favorite" : "Add favorite",
-                    systemImage: note.favorite ? "star.slash" : "star"
-                )
-            }
-
-            Divider()
-
-            Button(role: .destructive) {
-                onDelete()
-            } label: {
-                SwiftUI.Label("Delete", systemImage: "trash")
-            }
+            NoteActions(note: note, onToggleFavorite: onToggleFavorite, onEdit: onEdit,
+                        onDelete: onDelete, onChangeCategory: onChangeCategory)
         } label: {
             Image(systemName: "ellipsis")
                 .foregroundStyle(MistScheme.current(colorScheme).tertiary)
@@ -193,6 +167,9 @@ struct NoteGridCard: View {
                     } else if isPending {
                         MistChip("Pending", accent: .gold)
                     }
+                    if note.readonly {
+                        MistChip("Read-only", accent: .sky)
+                    }
                     if !note.category.isEmpty {
                         // A single line: in the narrow iPhone column a long category would break in two with a hyphen
                         // inside the capsule.
@@ -224,14 +201,35 @@ struct NoteGridCard: View {
         }
         .buttonStyle(.plain)
         .contextMenu {
+            NoteActions(note: note, onToggleFavorite: onToggleFavorite, onEdit: onEdit,
+                        onDelete: onDelete, onChangeCategory: onChangeCategory)
+        }
+    }
+}
+
+// MARK: - Actions
+
+/// The menu of a note, the same for the row and the card.
+private struct NoteActions: View {
+    let note: Note
+    let onToggleFavorite: () -> Void
+    let onEdit: () -> Void
+    let onDelete: () -> Void
+    let onChangeCategory: () -> Void
+
+    var body: some View {
+        // Without write permission the server rejects these, and what was typed would be lost.
+        if !note.readonly {
             Button { onEdit() } label: { SwiftUI.Label("Edit", systemImage: "pencil") }
             Button { onChangeCategory() } label: { SwiftUI.Label("Change category", systemImage: "tag") }
-            Button { onToggleFavorite() } label: {
-                SwiftUI.Label(
-                    note.favorite ? "Remove favorite" : "Add favorite",
-                    systemImage: note.favorite ? "star.slash" : "star"
-                )
-            }
+        }
+        Button { onToggleFavorite() } label: {
+            SwiftUI.Label(
+                note.favorite ? "Remove favorite" : "Add favorite",
+                systemImage: note.favorite ? "star.slash" : "star"
+            )
+        }
+        if !note.readonly {
             Divider()
             Button(role: .destructive) { onDelete() } label: {
                 SwiftUI.Label("Delete", systemImage: "trash")

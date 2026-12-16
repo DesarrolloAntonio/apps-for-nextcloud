@@ -14,8 +14,7 @@ struct FeedRowView: View {
     var onRename: (() -> Void)?
     var onMove: (() -> Void)?
 
-    /// From the environment and not from `ThemeManager.shared`: a static read gives the right colour but
-    /// does not redraw when it changes.
+    /// From the environment: a static read would give the right colour but would not redraw when it changes.
     @Environment(\.appAccent) private var accentColor
 
     /// The count to show in the badge

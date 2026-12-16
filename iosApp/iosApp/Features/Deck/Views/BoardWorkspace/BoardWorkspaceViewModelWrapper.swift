@@ -6,10 +6,9 @@ class BoardWorkspaceViewModelWrapper: ObservableObject {
     @Published private(set) var uiState: BoardUiState
     @Published private(set) var pendingSyncCount: Int = 0
     @Published private(set) var pendingSyncItems: [PendingSyncOperation] = []
-    @Published var error: String?
+    @Published private(set) var error: String?
 
     private let viewModel: BoardContentViewModel
-    private let boardId: Int32
     private var uiStateCancellable: Cancellable?
     private var syncCountCancellable: Cancellable?
     private var syncItemsCancellable: Cancellable?
@@ -26,7 +25,8 @@ class BoardWorkspaceViewModelWrapper: ObservableObject {
 
     // Computed properties from uiState
     var stacks: [Stack] { Array(uiState.stacks) }
-    var board: Board? { uiState.board }
+    /// The whole board, without what the search and the filters leave out.
+    var allStacks: [Stack] { Array(uiState.allStacks) }
     var isLoading: Bool { uiState.isLoading }
     var showArchivedCards: Bool { uiState.showArchivedCards }
     var showCardCoverImages: Bool { uiState.showCardCoverImages }
@@ -46,15 +46,10 @@ class BoardWorkspaceViewModelWrapper: ObservableObject {
     }
 
     var availableLabels: [ComposeApp.Label] {
-        board?.labels.compactMap { $0 } ?? []
-    }
-
-    var availableUsers: [Owner] {
-        board?.users.compactMap { $0 } ?? []
+        uiState.board.map { Array($0.labels) } ?? []
     }
 
     init(boardId: Int32) {
-        self.boardId = boardId
         self.uiState = BoardUiState(
             board: nil,
             stacks: [],
@@ -88,12 +83,9 @@ class BoardWorkspaceViewModelWrapper: ObservableObject {
         uiStateCancellable = uiStateWrapper.watch { [weak self] state in
             Task { @MainActor in
                 self?.uiState = state
-                if let errorMessage = state.error {
-                    // Don't show network/offline errors as alerts - handled via pending sync
-                    if !NetworkErrorUtils.isNetworkError(errorMessage) {
-                        self?.error = errorMessage
-                    }
-                }
+                // Don't show network/offline errors as alerts - handled via pending sync
+                let shown = state.error.flatMap { NetworkErrorUtils.isNetworkError($0) ? nil : $0 }
+                if self?.error != shown { self?.error = shown }
             }
         }
 
@@ -116,6 +108,11 @@ class BoardWorkspaceViewModelWrapper: ObservableObject {
                 self?.pendingSyncItems = (items as? [PendingSyncOperation]) ?? []
             }
         }
+    }
+
+    func dismissError() {
+        error = nil
+        viewModel.clearError()
     }
 
     // MARK: - Stack Actions
@@ -218,16 +215,7 @@ class BoardWorkspaceViewModelWrapper: ObservableObject {
     }
 
     func getStacksForBoard(boardId: Int32) async -> [Stack] {
-        return await withCheckedContinuation { continuation in
-            Task {
-                do {
-                    let stacks = try await viewModel.getStacksForBoard(boardId: boardId)
-                    continuation.resume(returning: Array(stacks))
-                } catch {
-                    continuation.resume(returning: [])
-                }
-            }
-        }
+        (try? await viewModel.getStacksForBoard(boardId: boardId)) ?? []
     }
 
     // MARK: - Display Options
@@ -299,8 +287,8 @@ class BoardWorkspaceViewModelWrapper: ObservableObject {
         viewModel.syncCurrentBoard()
     }
 
-    /// Pull-to-refresh of the columns: the ViewModel's `refresh()` (forces the network, also fetches
-    /// archived cards if they are shown, and the board title) and waits for its real `isRefreshing`, so
+    /// Pull-to-refresh of the columns: the ViewModel's `refresh()` (forces the network and also fetches
+    /// archived cards if they are shown) and waits for its real `isRefreshing`, so
     /// the indicator does not go away until the data arrives (see `AwaitLoading.swift`).
     func refresh() async {
         viewModel.refresh()

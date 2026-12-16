@@ -1,6 +1,7 @@
 import BackgroundTasks
 import ComposeApp
 import Foundation
+import os
 
 /// Uploads what was left without network, without having to open each section.
 ///
@@ -69,16 +70,29 @@ enum PendingSyncCoordinator {
     }
 
     private static func handle(_ task: BGProcessingTask) {
-        let work = Task {
+        // The upload and the warning from iOS can end at the same time, and the task is only answered once.
+        let isAnswered = OSAllocatedUnfairLock(initialState: false)
+        let complete = { (success: Bool) in
+            let isFirst = isAnswered.withLock { answered -> Bool in
+                defer { answered = true }
+                return !answered
+            }
+            if isFirst { task.setTaskCompleted(success: success) }
+        }
+
+        // iOS warns before cutting the task and closes an app that does not answer. The upload cannot be stopped from
+        // here, because cancelling a Swift `Task` does not reach the Kotlin coroutine: it stays suspended with the
+        // app, and what has not gone up is still in the queue for the next time.
+        task.expirationHandler = { complete(false) }
+
+        Task {
             do {
                 await ShareExtensionBridge.importQueue()
                 _ = try await KoinIOSHelperKt.koinHelper.syncAllPendingChanges()
-                task.setTaskCompleted(success: true)
+                complete(true)
             } catch {
-                task.setTaskCompleted(success: false)
+                complete(false)
             }
         }
-        // iOS warns before cutting the task: it is cancelled and left for next time.
-        task.expirationHandler = { work.cancel() }
     }
 }

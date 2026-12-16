@@ -6,8 +6,6 @@ import ComposeApp
 struct BoardWorkspaceView: View {
     let board: Board
 
-    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
-    @Environment(\.colorScheme) private var colorScheme
     @StateObject private var viewModel: BoardWorkspaceViewModelWrapper
     @State private var showAddStackSheet = false
     @State private var showFilterPanel = false
@@ -18,6 +16,9 @@ struct BoardWorkspaceView: View {
     @State private var stackToRename: Stack?
     @State private var stackToReorder: Stack?
     @State private var cardToMoveCopy: (card: Card, stackId: Int32)?
+    /// The card and the list waiting for their deletion to be confirmed.
+    @State private var cardToDelete: Card?
+    @State private var stackToDelete: Stack?
     @State private var showPendingSyncSheet = false
     /// Only to ignore the search field's echo when leaving the screen. See the `onChange` of `searchText`.
     @State private var isOnScreen = true
@@ -29,7 +30,17 @@ struct BoardWorkspaceView: View {
         _viewModel = StateObject(wrappedValue: BoardWorkspaceViewModelWrapper(boardId: board.id))
     }
 
-    var body: some View {
+    /// Creating, renaming, moving and deleting lists needs `manage`; the cards also work with `edit`. Without them
+    /// the server returns 403, so what would fail is not offered. Same rules as Android (`BoardTabsContent`).
+    private var canManage: Bool { board.permissions.manage }
+    private var canEdit: Bool { canManage || board.permissions.edit }
+
+    /// The card detail and the move/copy sheet show the same error, and they are the ones on top.
+    private var errorToShow: String? {
+        selectedCard == nil && cardToMoveCopy == nil ? viewModel.error : nil
+    }
+
+    private var boardArea: some View {
         ZStack {
             // Background
             backgroundGradient
@@ -56,6 +67,10 @@ struct BoardWorkspaceView: View {
                 }
             }
         }
+    }
+
+    var body: some View {
+        boardArea
         .navigationTitle(board.title)
         .navigationBarTitleDisplayMode(.inline)
         // The plain `.searchable`, because none of its variants fits this board:
@@ -117,7 +132,8 @@ struct BoardWorkspaceView: View {
             FilterPanelView(viewModel: viewModel)
         }
         .sheet(isPresented: $showReorderStacksSheet) {
-            ReorderStacksSheet(stacks: viewModel.stacks) { reorderedStacks in
+            // The whole board: the search leaves lists out, and the ones left out could not be placed.
+            ReorderStacksSheet(stacks: viewModel.allStacks) { reorderedStacks in
                 viewModel.reorderStacks(reorderedStacks)
             }
         }
@@ -152,12 +168,7 @@ struct BoardWorkspaceView: View {
             }
         }
         .navigationDestination(item: $selectedCard) { card in
-            CardDetailsView(
-                card: card,
-                boardId: board.id,
-                availableLabels: viewModel.availableLabels,
-                availableUsers: viewModel.availableUsers
-            )
+            CardDetailsView(card: card)
         }
         .onChange(of: selectedCard) { oldValue, newValue in
             // Refresh board when returning from card details
@@ -165,7 +176,17 @@ struct BoardWorkspaceView: View {
                 viewModel.refreshBoard()
             }
         }
-        .errorAlert(error: $viewModel.error)
+        .errorAlert(errorToShow) { viewModel.dismissError() }
+        .deleteConfirmation("Delete card", item: $cardToDelete) { card in
+            "Delete \"\(card.title)\"? This can't be undone."
+        } onDelete: { card in
+            viewModel.deleteCard(cardId: card.id, stackId: card.stackId)
+        }
+        .deleteConfirmation("Delete list", item: $stackToDelete) { stack in
+            "Delete \"\(stack.title)\" and all the cards in it? This can't be undone."
+        } onDelete: { stack in
+            viewModel.deleteStack(stackId: stack.id)
+        }
         .sheet(isPresented: $showPendingSyncSheet) {
             PendingSyncSheet(
                 pendingItems: viewModel.pendingSyncItems,
@@ -188,15 +209,8 @@ struct BoardWorkspaceView: View {
 
     // MARK: - Stacks Content
 
-    @ViewBuilder
-    private var stacksContent: some View {
-        // Both iPhone and iPad: Horizontal scroll with stack columns
-        // iPad gets wider columns
-        horizontalStacksScroll
-    }
-
     /// Horizontal scrolling stack columns (used on both iPhone and iPad)
-    private var horizontalStacksScroll: some View {
+    private var stacksContent: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(alignment: .top, spacing: 16) {
                 ForEach(viewModel.stacks, id: \.id) { stack in
@@ -218,19 +232,19 @@ struct BoardWorkspaceView: View {
             authHeader: viewModel.authHeader,
             serverUrl: viewModel.serverUrl,
             showImages: viewModel.showCardCoverImages,
+            isCompact: viewModel.isCompactMode,
             onCardTap: { card in
                 selectedCard = card
             },
-            onAddCard: {
-                addCardStackId = stack.id
-            },
+            onAddCard: canEdit ? { addCardStackId = stack.id } : nil,
             onCardAction: { action, card in
                 handleCardAction(action, card: card, stackId: stack.id)
             },
             onStackAction: { action in
                 handleStackAction(action, stack: stack)
             },
-            canManage: board.permissions.manage,
+            canManage: canManage,
+            canEdit: canEdit,
             onRefresh: { await viewModel.refresh() },
             onLoadImages: {
                 viewModel.loadImagesForStack(stackId: stack.id)
@@ -248,12 +262,9 @@ struct BoardWorkspaceView: View {
 
     // MARK: - FAB
 
-    /// Creating a column needs `manage`, `edit` is not enough. On a shared board without that permission the
-    /// server returns 403, so the button is not shown instead of offering something that will fail. Cards use
-    /// `edit` and are untouched.
     @ViewBuilder
     private var fabButton: some View {
-        if board.permissions.manage {
+        if canManage {
             // "stack" is the API's internal name; the web and Android say "list".
             AppFAB(icon: "plus.rectangle.portrait", accessibilityLabel: "Add list", tint: Color(hex: board.color)) {
                 showAddStackSheet = true
@@ -271,9 +282,10 @@ struct BoardWorkspaceView: View {
     private var emptyStateView: some View {
         let query = viewModel.boardSearchQuery.trimmingCharacters(in: .whitespaces)
         if query.isEmpty {
-            AppEmptyStateView.noStacks(accentColor: Color(hex: board.color)) {
-                showAddStackSheet = true
-            }
+            AppEmptyStateView.noStacks(
+                accentColor: Color(hex: board.color),
+                onCreate: canManage ? { showAddStackSheet = true } : nil
+            )
         } else {
             AppEmptyStateView.noSearchResults(query: query)
         }
@@ -356,8 +368,7 @@ struct BoardWorkspaceView: View {
                     }
                     .accessibilityIdentifier("toggle_compact_mode")
 
-                    // Moving columns needs `manage`: without it the server returns 403 (same as on Android).
-                    if board.permissions.manage {
+                    if canManage {
                         Divider()
 
                         Button {
@@ -389,7 +400,7 @@ struct BoardWorkspaceView: View {
         case .unarchive:
             viewModel.unarchiveCard(cardId: card.id, stackId: stackId)
         case .delete:
-            viewModel.deleteCard(cardId: card.id, stackId: stackId)
+            cardToDelete = card
         case .assignSelf:
             viewModel.assignCurrentUserToCard(cardId: card.id, stackId: stackId)
         case .unassignSelf:
@@ -408,7 +419,7 @@ struct BoardWorkspaceView: View {
         case .archiveAll:
             viewModel.archiveAllCardsInStack(stackId: stack.id)
         case .delete:
-            viewModel.deleteStack(stackId: stack.id)
+            stackToDelete = stack
         }
     }
 }

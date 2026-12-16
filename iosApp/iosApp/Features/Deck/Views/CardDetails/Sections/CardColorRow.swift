@@ -21,7 +21,8 @@ let cardColorPalette: [String] = [
 /// repository tells apart from "don't touch the colour".
 struct CardColorRow: View {
     let color: String?
-    let isArchived: Bool
+    /// Archived card or read-only board.
+    let isReadOnly: Bool
     let onColorChange: (String?) -> Void
     /// Without a colour, an "Add color" pill (as on Android and the "Color" row). Same palette.
     var asPill: Bool = false
@@ -37,7 +38,7 @@ struct CardColorRow: View {
             if asPill {
                 MistAddPill("Add color")
             } else {
-                CardPropertyRow(icon: "paintpalette", title: "Color", showsChevron: !isArchived) {
+                CardPropertyRow(icon: "paintpalette", title: "Color", showsChevron: !isReadOnly) {
                     if hasNoColor {
                         CardPropertyPlaceholder("None")
                     } else {
@@ -50,7 +51,7 @@ struct CardColorRow: View {
             }
         }
         .buttonStyle(.plain)
-        .disabled(isArchived)
+        .disabled(isReadOnly)
         .popover(isPresented: $showPalette) {
             palette
                 .presentationCompactAdaptation(.popover)

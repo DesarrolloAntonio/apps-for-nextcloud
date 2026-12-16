@@ -11,13 +11,12 @@ import ComposeApp
 /// The Bookmarks sidebar List (Quick Access + Folders + Tags).
 ///
 /// Sidebar rows are Buttons, so selecting one only mutates the ViewModel; the parent
-/// decides what "navigate" means via `onNavigate` — flip the split's detail column on
-/// iPad, push the list on iPhone. Sheets/toolbars stay with the parent so each layout
+/// decides what "navigate" means via `onNavigate` — close the open bookmark on iPad,
+/// push the list on iPhone. Sheets/toolbars stay with the parent so each layout
 /// can present them in its own hierarchy.
 struct BookmarksSidebarContent: View {
     @Environment(\.appAccent) private var accent
     @Environment(\.colorScheme) private var colorScheme
-    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @ObservedObject var viewModel: BookmarksViewModelWrapper
     @Binding var tagSearchQuery: String
     /// Called after a filter/folder/tag/search selection so the parent can reveal the list.
@@ -35,7 +34,6 @@ struct BookmarksSidebarContent: View {
     /// (see `body`), marks "All bookmarks" when it is active and uses a single column in "Quick access".
     /// On iPhone it fills the whole screen, so it is `false`.
     var usesTintedSidebarBackground: Bool = false
-    @EnvironmentObject private var themeManager: ThemeManager
     /// Folders whose subtree is expanded in the sidebar. Lives here (not per-row @State)
     /// so it survives navigation pushes — Android parity (`rememberSaveable`).
     @State private var expandedFolderIds: Set<Int32> = []
@@ -47,6 +45,7 @@ struct BookmarksSidebarContent: View {
     @State private var tagToDelete: String?
     /// Deleting a folder asks for confirmation, as on Android, because its subfolders go with it.
     @State private var folderToDelete: Folder?
+    @State private var showBulkDeleteConfirm = false
 
     var body: some View {
         ScrollView {
@@ -101,9 +100,6 @@ struct BookmarksSidebarContent: View {
             // Results render in the list; reveal it on submit.
             onNavigate()
         }
-        .onChange(of: viewModel.searchQuery) { _, newValue in
-            viewModel.updateSearchQuery(newValue)
-        }
         .refreshable {
             await viewModel.refresh()
         }
@@ -146,6 +142,12 @@ struct BookmarksSidebarContent: View {
             }
         } message: { folder in
             Text("\"\(folder.title)\" and its subfolders go to the trash, where you can restore them. The bookmarks inside stay, but without a folder.")
+        }
+        .alert("Move selected folders to trash?", isPresented: $showBulkDeleteConfirm) {
+            Button("Cancel", role: .cancel) { }
+            Button("Move to trash", role: .destructive) { viewModel.deleteSelectedFolders() }
+        } message: {
+            Text("They go with their subfolders, and you can restore them. The bookmarks inside stay, but without a folder.")
         }
         .alert(
             "Delete tag",
@@ -340,7 +342,7 @@ struct BookmarksSidebarContent: View {
                 }
                 .accessibilityLabel("Move")
                 .accessibilityIdentifier("bm_bulk_move")
-                Button(role: .destructive) { viewModel.deleteSelectedFolders() } label: {
+                Button(role: .destructive) { showBulkDeleteConfirm = true } label: {
                     Image(systemName: "trash")
                         .foregroundStyle(.red)
                         .frame(width: 44, height: 44)
@@ -388,7 +390,6 @@ struct BookmarksSidebarContent: View {
 /// navigation container and attaches the `detailBookmark` destination.
 struct BookmarksBookmarkListContent: View {
     @ObservedObject var viewModel: BookmarksViewModelWrapper
-    @EnvironmentObject private var themeManager: ThemeManager
     @Binding var editingBookmark: Bookmark?
     @Binding var detailBookmark: Bookmark?
     /// Asks the parent to confirm emptying the trash (parent owns the alert).
@@ -408,6 +409,14 @@ struct BookmarksBookmarkListContent: View {
     var showsAddButton: Bool = true
     /// Large title? Yes on iPhone; no in the iPad detail pane.
     var usesLargeTitle: Bool = true
+
+    /// Going back goes up one folder, and not out of the list. All the folders share this screen, so the system Back
+    /// would leave them all at once.
+    ///
+    /// On iPad the views with folder cards are one tap away in the sidebar, so only a parent folder counts.
+    private var canGoUp: Bool {
+        viewModel.hasParentFolder || (usesLargeTitle && viewModel.enteredFolderFromFilter)
+    }
 
     var body: some View {
         ZStack {
@@ -453,15 +462,33 @@ struct BookmarksBookmarkListContent: View {
         // Large title on iPhone. On iPad this same view is the detail pane of a split, where a large title
         // does not belong: there the parent passes `false`.
         .navigationBarTitleDisplayMode(usesLargeTitle ? .large : .inline)
+        .navigationBarBackButtonHidden(canGoUp)
         .toolbar { toolbarContent }
+        .overlay(alignment: .leading) {
+            if canGoUp { backSwipeArea }
+        }
+    }
+
+    /// Hiding the system Back also turns off its swipe, which is the usual way back on iPhone. A strip on the edge and
+    /// not a gesture on the whole list, which would compete with its scroll.
+    private var backSwipeArea: some View {
+        Color.clear
+            .frame(width: 16)
+            .contentShape(Rectangle())
+            .gesture(
+                DragGesture(minimumDistance: 20).onEnded { drag in
+                    if drag.translation.width > 60 { viewModel.navigateUp() }
+                }
+            )
+            .accessibilityHidden(true)
     }
 
     /// The summary under the large title. Inside a folder it counts what is IN it
     /// ("3 folders · 1 link"): "1 of 46" would mix the folder's contents with the total for the whole
-    /// account.
+    /// account. The same in the trash and in what is shared, which are not part of that total.
     private var summaryParts: [String] {
         let links = viewModel.bookmarks.count
-        if viewModel.selectedFolder != nil {
+        if viewModel.selectedFolder != nil || [.trash, .sharedWithYou].contains(viewModel.activeFilter) {
             let folders = folderCardsForActiveFilter.count
             return [
                 "\(folders) folder\(folders == 1 ? "" : "s")",
@@ -474,9 +501,8 @@ struct BookmarksBookmarkListContent: View {
     /// Folders to render as cards in the content pane:
     /// - "Shared with You" (folders shared with me) and Trash (deleted folders), whose folders
     ///   only exist in `currentFolderChildren`.
-    /// - Browsing INSIDE a folder (`selectedFolder != nil`, filter is ALL): its subfolders —
-    ///   the sidebar only lists top-level folders, so without these cards nested folders are
-    ///   unreachable on iOS (parity with Android's in-folder folder cards).
+    /// - Browsing INSIDE a folder (`selectedFolder != nil`, filter is ALL): its subfolders, to go
+    ///   down without going back to the sidebar's tree (same as Android's in-folder folder cards).
     /// Root "All bookmarks" stays card-free (the sidebar already lists the root folders).
     private var folderCardsForActiveFilter: [Folder] {
         switch viewModel.activeFilter {
@@ -576,6 +602,17 @@ struct BookmarksBookmarkListContent: View {
 
     @ToolbarContentBuilder
     private var toolbarContent: some ToolbarContent {
+        if canGoUp {
+            ToolbarItem(placement: .topBarLeading) {
+                Button {
+                    viewModel.navigateUp()
+                } label: {
+                    Image(systemName: "chevron.left")
+                        .font(.system(size: 17, weight: .semibold))
+                }
+                .accessibilityLabel("Back")
+            }
+        }
         ToolbarItemGroup(placement: .primaryAction) {
             // ONE "+", present in every list except the trash: `addBookmark()` decides the destination (the open
             // folder, the root for the "No folder" list, or the general sheet). Do not condition it on
@@ -593,7 +630,8 @@ struct BookmarksBookmarkListContent: View {
                 .accessibilityLabel("New bookmark")
             }
 
-            if viewModel.isTrashFilter && !viewModel.bookmarks.isEmpty {
+            if viewModel.isTrashFilter
+                && !(viewModel.bookmarks.isEmpty && viewModel.currentFolderChildren.isEmpty) {
                 Button(role: .destructive) {
                     onEmptyTrash()
                 } label: {

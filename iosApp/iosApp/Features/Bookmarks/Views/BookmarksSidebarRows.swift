@@ -184,7 +184,7 @@ struct BookmarksSidebarFolderTree: View {
                 }
             },
             onSelect: {
-                viewModel.navigateToFolder(folder)
+                viewModel.jumpToFolder(folder)
                 onNavigate()
             },
             onRename: { onRenameFolder(folder) },

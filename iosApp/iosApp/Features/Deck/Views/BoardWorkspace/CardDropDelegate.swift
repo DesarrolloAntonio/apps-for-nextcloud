@@ -4,7 +4,6 @@ import ComposeApp
 /// Custom drop delegate for card drag & drop with position tracking
 struct CardDropDelegate: DropDelegate {
     let stack: Stack
-    let boardColor: String
     let cardFrames: [Int32: CGRect]
     @Binding var isDropTargeted: Bool
     @Binding var dropIndicatorIndex: Int?

@@ -3,9 +3,8 @@ import ComposeApp
 
 /// View showing upcoming cards organized by due date categories
 struct UpcomingCardsView: View {
-    @Environment(\.colorScheme) private var colorScheme
     @StateObject private var viewModel = UpcomingCardsViewModelWrapper()
-    @State private var selectedCard: (card: Card, boardId: Int32)?
+    @State private var selectedCard: Card?
     // The two menu actions that need a confirmation or text.
     @State private var editingCard: Card?
     @State private var editedTitle: String = ""
@@ -41,8 +40,8 @@ struct UpcomingCardsView: View {
         }
         .navigationTitle("Upcoming Cards")
         .navigationBarTitleDisplayMode(.large)
-        .navigationDestination(item: $selectedCard) { item in
-            CardDetailsView(card: item.card, boardId: item.boardId)
+        .navigationDestination(item: $selectedCard) { card in
+            CardDetailsView(card: card)
         }
         .alert("Edit title", isPresented: Binding(
             get: { editingCard != nil },
@@ -58,17 +57,10 @@ struct UpcomingCardsView: View {
                 editingCard = nil
             }
         }
-        .alert("Delete card", isPresented: Binding(
-            get: { deletingCard != nil },
-            set: { if !$0 { deletingCard = nil } }
-        )) {
-            Button("Cancel", role: .cancel) { deletingCard = nil }
-            Button("Delete", role: .destructive) {
-                if let card = deletingCard { viewModel.deleteCard(card) }
-                deletingCard = nil
-            }
-        } message: {
-            Text("Delete \"\(deletingCard?.title ?? "")\"? This can't be undone.")
+        .deleteConfirmation("Delete card", item: $deletingCard) { card in
+            "Delete \"\(card.title)\"? This can't be undone."
+        } onDelete: { card in
+            viewModel.deleteCard(card)
         }
     }
 
@@ -244,9 +236,7 @@ struct UpcomingCardsView: View {
 
     private func navigateToCard(_ card: Card) {
         Task {
-            if let boardId = await viewModel.getBoardIdForStack(stackId: card.stackId) {
-                selectedCard = (card: card, boardId: boardId)
-            }
+            if await viewModel.openBoard(of: card) { selectedCard = card }
         }
     }
 }
@@ -268,11 +258,7 @@ struct CollapsibleSection<Content: View>: View {
         let s = MistScheme.current(colorScheme)
         return VStack(spacing: 0) {
             // A small label with the section color only on the glyph. Tapping it collapses the section.
-            Button {
-                withAnimation(.easeInOut(duration: 0.3)) {
-                    onToggle()
-                }
-            } label: {
+            Button(action: onToggle) {
                 HStack(spacing: 7) {
                     Image(systemName: icon)
                         .font(.system(size: 12, weight: .semibold))
@@ -303,6 +289,8 @@ struct CollapsibleSection<Content: View>: View {
                     .transition(.opacity.combined(with: .move(edge: .top)))
             }
         }
+        // On the value and not with `withAnimation` around the tap: the state comes back from Kotlin a moment later.
+        .animation(.easeInOut(duration: 0.3), value: isExpanded)
     }
 }
 
@@ -326,15 +314,11 @@ struct UpcomingCardMenu {
 struct UpcomingCardRow: View {
     let card: Card
 
-    /// Actions of the ⋯ menu. `nil` = no menu, and then the button is not drawn.
-    ///
-    /// It goes **before** `onTap` on purpose: Swift's trailing closure binds to the LAST parameter, so putting it
-    /// after would break the six `UpcomingCardRow(card:) { … }` calls.
-    var menu: UpcomingCardMenu? = nil
+    /// Actions of the ⋯ menu.
+    let menu: UpcomingCardMenu
 
-    /// Separates it from the row above inside the glass group. It goes **before** `onTap` for the same reason
-    /// as `menu`: the trailing closure binds to the last parameter.
-    var showsTopSeparator: Bool = true
+    /// Separates it from the row above inside the glass group.
+    let showsTopSeparator: Bool
 
     let onTap: () -> Void
 
@@ -349,13 +333,14 @@ struct UpcomingCardRow: View {
         } label: {
             HStack(spacing: 13) {
                 // Done indicator
-                Image(systemName: card.done?.isEmpty == false ? "checkmark.circle.fill" : "circle")
+                Image(systemName: isDone ? "checkmark.circle.fill" : "circle")
                     .font(.system(size: 19))
-                    .foregroundStyle(card.done?.isEmpty == false ? s.ok : s.tertiary)
+                    .foregroundStyle(isDone ? s.ok : s.tertiary)
 
                 // Card info
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(card.title)
+                    // Like on the board: a card that is only a link shows the title of its page.
+                    Text(CardReferenceKt.displayTitleOf(card: card))
                         .font(.system(size: 17, weight: .medium))
                         .foregroundStyle(s.label)
                         .lineLimit(2)
@@ -389,34 +374,30 @@ struct UpcomingCardRow: View {
                         .fixedSize()
                 }
 
-                if let menu {
-                    Menu {
-                        Button { menu.onDetails() } label: { Label("Card details", systemImage: "list.bullet.rectangle") }
-                        Button { menu.onEditTitle() } label: { Label("Edit title", systemImage: "pencil") }
-                        if menu.isAssignedToMe {
-                            Button { menu.onUnassignMyself() } label: { Label("Unassign myself", systemImage: "person.slash") }
-                        } else {
-                            Button { menu.onAssignToMe() } label: { Label("Assign to me", systemImage: "person") }
-                        }
-                        Button { menu.onToggleMarkDone() } label: {
-                            Label(isDone ? "Mark as undone" : "Mark as done", systemImage: "checkmark.circle")
-                        }
-                        Divider()
-                        Button { menu.onArchive() } label: { Label("Archive card", systemImage: "archivebox") }
-                        Button(role: .destructive) { menu.onDelete() } label: {
-                            Label("Delete card", systemImage: "trash")
-                        }
-                    } label: {
-                        Image(systemName: "ellipsis")
-                            .font(.body)
-                            .foregroundStyle(.secondary)
-                            .frame(width: 28, height: 28)
-                            .contentShape(Rectangle())
+                Menu {
+                    Button { menu.onDetails() } label: { Label("Card details", systemImage: "list.bullet.rectangle") }
+                    Button { menu.onEditTitle() } label: { Label("Edit title", systemImage: "pencil") }
+                    if menu.isAssignedToMe {
+                        Button { menu.onUnassignMyself() } label: { Label("Unassign myself", systemImage: "person.slash") }
+                    } else {
+                        Button { menu.onAssignToMe() } label: { Label("Assign to me", systemImage: "person") }
                     }
-                    .accessibilityIdentifier("deck_card_menu")
-                } else {
-                    MistDisclosure()
+                    Button { menu.onToggleMarkDone() } label: {
+                        Label(isDone ? "Mark as undone" : "Mark as done", systemImage: "checkmark.circle")
+                    }
+                    Divider()
+                    Button { menu.onArchive() } label: { Label("Archive card", systemImage: "archivebox") }
+                    Button(role: .destructive) { menu.onDelete() } label: {
+                        Label("Delete card", systemImage: "trash")
+                    }
+                } label: {
+                    Image(systemName: "ellipsis")
+                        .font(.body)
+                        .foregroundStyle(.secondary)
+                        .frame(width: 28, height: 28)
+                        .contentShape(Rectangle())
                 }
+                .accessibilityIdentifier("deck_card_menu")
             }
             .padding(.leading, 18)
             .padding(.trailing, 14)
@@ -438,8 +419,7 @@ struct UpcomingCardRow: View {
 
     /// "20 Nov", like Android's short date; if it cannot be parsed, only the date part of the string is kept.
     private func formatDueDate(_ dateString: String) -> String {
-        let iso = ISO8601DateFormatter()
-        guard let date = iso.date(from: dateString) else {
+        guard let date = DateUtils.parseISO8601(dateString) else {
             return dateString.count >= 10 ? String(dateString.prefix(10)) : dateString
         }
         return date.formatted(.dateTime.day().month(.abbreviated))
@@ -448,7 +428,7 @@ struct UpcomingCardRow: View {
 
 // MARK: - Category Enum
 
-enum UpcomingCategory: String, CaseIterable {
+enum UpcomingCategory {
     case overdue
     case today
     case tomorrow
@@ -457,82 +437,11 @@ enum UpcomingCategory: String, CaseIterable {
     case noDueDate
 }
 
-// MARK: - Card BoardId Tuple Identifiable
-
-struct CardWithBoardId: Identifiable, Hashable {
-    let card: Card
-    let boardId: Int32
-
-    var id: Int32 { card.id }
-
-    static func == (lhs: CardWithBoardId, rhs: CardWithBoardId) -> Bool {
-        lhs.card.id == rhs.card.id && lhs.boardId == rhs.boardId
-    }
-
-    func hash(into hasher: inout Hasher) {
-        hasher.combine(card.id)
-        hasher.combine(boardId)
-    }
-}
-
-// MARK: - Optional Binding Helper
-
-extension Binding where Value == (card: Card, boardId: Int32)? {
-    init(item: Binding<CardWithBoardId?>) {
-        self.init(
-            get: { item.wrappedValue.map { ($0.card, $0.boardId) } },
-            set: { newValue in
-                if let value = newValue {
-                    item.wrappedValue = CardWithBoardId(card: value.card, boardId: value.boardId)
-                } else {
-                    item.wrappedValue = nil
-                }
-            }
-        )
-    }
-}
-
-// `sheet` and `navigationDestination` for an optional tuple, which cannot be `Identifiable`
-extension View {
-    func sheet(item: Binding<(card: Card, boardId: Int32)?>, @ViewBuilder content: @escaping ((card: Card, boardId: Int32)) -> some View) -> some View {
-        let identifiableBinding = Binding<CardWithBoardId?>(
-            get: { item.wrappedValue.map { CardWithBoardId(card: $0.card, boardId: $0.boardId) } },
-            set: { newValue in
-                if let value = newValue {
-                    item.wrappedValue = (card: value.card, boardId: value.boardId)
-                } else {
-                    item.wrappedValue = nil
-                }
-            }
-        )
-        return self.sheet(item: identifiableBinding) { cardWithBoard in
-            content((card: cardWithBoard.card, boardId: cardWithBoard.boardId))
-        }
-    }
-
-    func navigationDestination(item: Binding<(card: Card, boardId: Int32)?>, @ViewBuilder destination: @escaping ((card: Card, boardId: Int32)) -> some View) -> some View {
-        let identifiableBinding = Binding<CardWithBoardId?>(
-            get: { item.wrappedValue.map { CardWithBoardId(card: $0.card, boardId: $0.boardId) } },
-            set: { newValue in
-                if let value = newValue {
-                    item.wrappedValue = (card: value.card, boardId: value.boardId)
-                } else {
-                    item.wrappedValue = nil
-                }
-            }
-        )
-        return self.navigationDestination(item: identifiableBinding) { cardWithBoard in
-            destination((card: cardWithBoard.card, boardId: cardWithBoard.boardId))
-        }
-    }
-}
-
 // MARK: - ViewModel Wrapper
 
 @MainActor
 class UpcomingCardsViewModelWrapper: ObservableObject {
     @Published private(set) var uiState: UpcomingCardsUiState
-    @Published private(set) var expandedSections: Set<UpcomingCategory>
 
     private let viewModel: UpcomingCardsViewModel
     private var uiStateCancellable: Cancellable?
@@ -574,7 +483,6 @@ class UpcomingCardsViewModelWrapper: ObservableObject {
             actionError: nil,
             isFetchingBoards: false
         )
-        self.expandedSections = Set(UpcomingCategory.allCases)
         self.viewModel = KoinHelper.shared.getUpcomingCardsViewModel()
         observeState()
     }
@@ -602,18 +510,20 @@ class UpcomingCardsViewModelWrapper: ObservableObject {
         viewModel.updateCardTitle(card: card, newTitle: newTitle)
     }
 
+    // Which sections are open is kept by the ViewModel, which remembers it between launches.
+
     func isExpanded(_ category: UpcomingCategory) -> Bool {
-        expandedSections.contains(category)
+        switch category {
+        case .overdue: return uiState.expandedSections.contains(.overdue)
+        case .today: return uiState.expandedSections.contains(.today)
+        case .tomorrow: return uiState.expandedSections.contains(.tomorrow)
+        case .next7Days: return uiState.expandedSections.contains(.next7Days)
+        case .later: return uiState.expandedSections.contains(.later)
+        case .noDueDate: return uiState.expandedSections.contains(.noDueDate)
+        }
     }
 
     func toggleSection(_ category: UpcomingCategory) {
-        if expandedSections.contains(category) {
-            expandedSections.remove(category)
-        } else {
-            expandedSections.insert(category)
-        }
-
-        // Also toggle in Kotlin ViewModel
         switch category {
         case .overdue:
             viewModel.toggleSection(category: .overdue)
@@ -630,8 +540,12 @@ class UpcomingCardsViewModelWrapper: ObservableObject {
         }
     }
 
-    func getBoardIdForStack(stackId: Int32) async -> Int32? {
-        (try? await viewModel.findBoardIdOfStack(stackId: stackId))?.int32Value
+    /// Opens the board of `card` in `BoardContentViewModel`, where the card detail does all its work: without an open
+    /// board its changes are dropped, and with another one they would go to that board. `false` = board not found.
+    func openBoard(of card: Card) async -> Bool {
+        guard let boardId = try? await viewModel.findBoardIdOfStack(stackId: card.stackId) else { return false }
+        KoinHelper.shared.getBoardContentViewModel().loadBoard(boardId: boardId.int32Value)
+        return true
     }
 
     deinit {

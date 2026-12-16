@@ -2,7 +2,7 @@ import SwiftUI
 
 /// The accent colour, accessible without dragging the `ThemeManager` into every view.
 ///
-/// It is resolved through the environment and not through `ThemeManager.shared` on purpose: a
+/// It is resolved through the environment and not through a shared instance on purpose: a
 /// static read gives the right colour but does not invalidate views already drawn, so changing the
 /// accent in Settings would repaint nothing until you left and re-entered the screen.
 ///

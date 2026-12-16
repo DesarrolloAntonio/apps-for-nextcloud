@@ -18,7 +18,8 @@ struct CardDateRow: View {
 
     let kind: Kind
     let value: String?
-    let isArchived: Bool
+    /// Archived card or read-only board.
+    let isReadOnly: Bool
     /// `nil` clears the date (`Patch.Set(null)` on the shared side).
     let onChange: (String?) -> Void
     /// With no date set, it is drawn as an "Add …" pill instead of a row with "None". The editor
@@ -27,7 +28,7 @@ struct CardDateRow: View {
 
     @State private var showEditor = false
 
-    private var currentDate: Date? { Self.parse(value) }
+    private var currentDate: Date? { value.flatMap(DateUtils.parseISO8601) }
 
     /// Only the due date turns red: a start date in the past just means the task has already
     /// begun.
@@ -47,7 +48,7 @@ struct CardDateRow: View {
                     icon: kind.icon,
                     title: kind.title,
                     iconTint: isOverdue ? .red : .secondary,
-                    showsChevron: !isArchived
+                    showsChevron: !isReadOnly
                 ) {
                     if let currentDate {
                         Text(Self.format(currentDate))
@@ -59,7 +60,7 @@ struct CardDateRow: View {
             }
         }
         .buttonStyle(.plain)
-        .disabled(isArchived)
+        .disabled(isReadOnly)
         .sheet(isPresented: $showEditor) {
             CardDateEditorSheet(
                 title: kind.sheetTitle,
@@ -73,16 +74,7 @@ struct CardDateRow: View {
 
     // MARK: - Helpers
 
-    static func parse(_ value: String?) -> Date? {
-        guard let value, !value.isEmpty else { return nil }
-        let formatter = ISO8601DateFormatter()
-        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        if let date = formatter.date(from: value) { return date }
-        formatter.formatOptions = [.withInternetDateTime]
-        return formatter.date(from: value)
-    }
-
-    static func format(_ date: Date) -> String {
+    private static func format(_ date: Date) -> String {
         let formatter = DateFormatter()
         formatter.dateStyle = .medium
         formatter.timeStyle = .short

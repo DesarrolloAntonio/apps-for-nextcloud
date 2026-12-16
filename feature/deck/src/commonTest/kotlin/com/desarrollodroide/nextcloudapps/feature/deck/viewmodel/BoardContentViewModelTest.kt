@@ -291,6 +291,39 @@ class BoardContentViewModelTest {
     }
 
     @Test
+    fun `another account does not find the board as the previous one left it`() = runTest {
+        val viewModel = givenBoardWithStacks()
+
+        runWithSubscription(viewModel) {
+            viewModel.loadBoard(1)
+            viewModel.setStatusFilter(CardFilterStatus.COMPLETED)
+            authRepo.setSessionState(testAccount(id = "other", username = "other"))
+
+            assertNull(viewModel.uiState.value.board)
+            assertFalse(viewModel.uiState.value.hasActiveFilters)
+
+            viewModel.loadBoard(1)
+            assertEquals("Board", viewModel.uiState.value.board?.title)
+            assertFalse(viewModel.uiState.value.hasActiveFilters)
+        }
+    }
+
+    @Test
+    fun `the same account keeps the board open`() = runTest {
+        // The negative pair: saving the session again must not close what is on screen.
+        val viewModel = givenBoardWithStacks()
+
+        runWithSubscription(viewModel) {
+            viewModel.loadBoard(1)
+            viewModel.setStatusFilter(CardFilterStatus.COMPLETED)
+            authRepo.setSessionState(testAccount(displayName = "New name"))
+
+            assertEquals(1, viewModel.uiState.value.board?.id)
+            assertTrue(viewModel.uiState.value.hasActiveFilters)
+        }
+    }
+
+    @Test
     fun `a card created offline is still found when the server gives it its id`() = runTest {
         val viewModel = givenBoardWithStacks()
         cardRepo.uploadedIds[-5] = 1

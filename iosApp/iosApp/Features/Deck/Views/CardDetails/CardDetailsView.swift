@@ -4,32 +4,21 @@ import ComposeApp
 
 struct CardDetailsView: View {
     @Environment(\.appAccent) private var accent
-    let initialCard: Card
-    let boardId: Int32
-    let availableLabels: [ComposeApp.Label]
-    let availableUsers: [Owner]
-    let onCardUpdated: ((Card) -> Void)?
-
     @Environment(\.dismiss) private var dismiss
     @StateObject private var viewModel: CardDetailsViewModelWrapper
+    /// What is half written. It lives here and not in its tab, which is torn down when another one is opened.
+    @StateObject private var descriptionDraft = DescriptionDraft()
     @State private var selectedTab: CardDetailTab = .details
-    /// A description is half written: "back" and "Done" have to warn before throwing it away.
-    @State private var descriptionHasUnsavedChanges = false
     @State private var showLeaveConfirmation = false
 
-    init(
-        card: Card,
-        boardId: Int32,
-        availableLabels: [ComposeApp.Label] = [],
-        availableUsers: [Owner] = [],
-        onCardUpdated: ((Card) -> Void)? = nil
-    ) {
-        self.initialCard = card
-        self.boardId = boardId
-        self.availableLabels = availableLabels
-        self.availableUsers = availableUsers
-        self.onCardUpdated = onCardUpdated
-        _viewModel = StateObject(wrappedValue: CardDetailsViewModelWrapper(card: card, boardId: boardId))
+    /// The card has to be of the board open in `BoardContentViewModel`: every change goes through it.
+    init(card: Card) {
+        _viewModel = StateObject(wrappedValue: CardDetailsViewModelWrapper(card: card))
+    }
+
+    /// A description is half written: "back" and "Done" have to warn before throwing it away.
+    private var descriptionHasUnsavedChanges: Bool {
+        descriptionDraft.isDirty(comparedTo: viewModel.card.description_ ?? "")
     }
 
     var body: some View {
@@ -51,9 +40,10 @@ struct CardDetailsView: View {
                     DetailsTab(
                         card: viewModel.card,
                         stackTitle: viewModel.stackTitle,
-                        descriptionHasUnsavedChanges: $descriptionHasUnsavedChanges,
-                        availableLabels: availableLabels,
-                        availableUsers: availableUsers,
+                        canEdit: viewModel.canEdit,
+                        descriptionDraft: descriptionDraft,
+                        availableLabels: viewModel.availableLabels,
+                        availableUsers: viewModel.availableUsers,
                         onTitleChange: { viewModel.updateTitle($0) },
                         onMarkAsDone: { viewModel.toggleDone() },
                         onToggleLabel: { viewModel.toggleLabel($0) },
@@ -69,7 +59,7 @@ struct CardDetailsView: View {
                         attachments: viewModel.attachments,
                         isLoading: viewModel.isLoadingAttachments,
                         loadFailed: viewModel.attachmentsLoadFailed,
-                        onDelete: { viewModel.deleteAttachment($0) }
+                        onDelete: viewModel.canEdit ? { viewModel.deleteAttachment($0) } : nil
                     )
                 case .comments:
                     CommentsTab(
@@ -108,8 +98,10 @@ struct CardDetailsView: View {
                     }
                 }
             }
-            ToolbarItem(placement: .navigationBarTrailing) {
-                overflowMenu
+            if viewModel.canEdit {
+                ToolbarItem(placement: .navigationBarTrailing) {
+                    overflowMenu
+                }
             }
             ToolbarItem(placement: .confirmationAction) {
                 Button("Done") {
@@ -127,14 +119,14 @@ struct CardDetailsView: View {
             titleVisibility: .visible
         ) {
             Button("Leave", role: .destructive) {
-                descriptionHasUnsavedChanges = false
+                descriptionDraft.stop(restoring: viewModel.card.description_ ?? "")
                 finish()
             }
             Button("Keep editing", role: .cancel) { }
         } message: {
             Text("The description has changes that haven't been saved.")
         }
-        .errorAlert(error: $viewModel.error)
+        .errorAlert(viewModel.error) { viewModel.dismissError() }
     }
 
     /// Leaves the screen.
@@ -148,10 +140,7 @@ struct CardDetailsView: View {
             from: nil,
             for: nil
         )
-        DispatchQueue.main.async {
-            onCardUpdated?(viewModel.card)
-            dismiss()
-        }
+        DispatchQueue.main.async { dismiss() }
     }
 
     // MARK: - ⋯ menu

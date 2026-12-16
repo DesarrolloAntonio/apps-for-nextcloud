@@ -42,6 +42,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -301,6 +302,33 @@ class BoardContentViewModel(
     init {
         // Automatically load images when stacks are populated with cards that need attachments
         observeStacksForAutoImageLoading()
+        closeBoardWhenTheAccountChanges()
+    }
+
+    /**
+     * This VM is a Koin `single` and outlives the session. Two accounts can share a board, and the second one would
+     * open it with the filters, the permissions and the error of the first.
+     */
+    private fun closeBoardWhenTheAccountChanges() {
+        viewModelScope.launch {
+            sessionUseCase.sessionState
+                .map { it?.id }
+                .distinctUntilChanged()
+                .drop(1) // the account there already was when this VM was created
+                .collect { closeBoard() }
+        }
+    }
+
+    private fun closeBoard() {
+        loadBoardJob?.cancel()
+        titleSaveJob?.cancel()
+        currentLoadingBoardId = null
+        loadingStacks.clear()
+        _boardId.value = null
+        _boardLoad.value = BoardLoad()
+        _apiLoadComplete.value = false
+        _error.value = null
+        clearAllFilters()
     }
 
     /**

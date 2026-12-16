@@ -9,6 +9,7 @@ struct CreateBookmarkSheet: View {
     @State private var title = ""
     @State private var description = ""
     @State private var tagsText = ""
+    @State private var urlError = false
     @State private var selectedFolderId: Int32?
 
     let folders: [FolderDestination]
@@ -38,15 +39,10 @@ struct CreateBookmarkSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section("URL") {
-                    TextField("https://example.com", text: $url)
-                        .accessibilityIdentifier("bm_dlg_create_bookmark_url")
-                        .keyboardType(.URL)
-                        .autocapitalization(.none)
-                        .autocorrectionDisabled()
-                }
+                BookmarkURLSection(url: $url, hasError: $urlError,
+                                   fieldIdentifier: "bm_dlg_create_bookmark_url")
 
-                Section("Title") {
+                Section("Title (Optional)") {
                     TextField("Bookmark title", text: $title)
                         .accessibilityIdentifier("bm_dlg_create_bookmark_title")
                 }
@@ -103,14 +99,25 @@ struct CreateBookmarkSheet: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") {
+                        // Before closing: rejected afterwards, what was typed would be lost.
+                        guard let address = BookmarkUrlKt.normalizeUrl(url: url) else {
+                            urlError = true
+                            return
+                        }
                         let tags = tagsText
                             .split(separator: ",")
                             .map { $0.trimmingCharacters(in: .whitespaces) }
                             .filter { !$0.isEmpty }
-                        onCreate(url, title, description, tags, lockToRoot ? nil : (lockedFolder?.id ?? selectedFolderId))
+                        onCreate(
+                            address,
+                            title.isEmpty ? address : title,
+                            description,
+                            tags,
+                            lockToRoot ? nil : (lockedFolder?.id ?? selectedFolderId)
+                        )
                         dismiss()
                     }
-                    .disabled(url.isEmpty || title.isEmpty)
+                    .disabled(url.isEmpty)
                     .accessibilityIdentifier("bm_dlg_create_bookmark_confirm")
                 }
             }
@@ -128,6 +135,7 @@ struct EditBookmarkSheet: View {
     @State private var description: String
     @State private var url: String
     @State private var tagsText: String
+    @State private var urlError = false
 
     let onSave: (String, String, [String], String) -> Void
 
@@ -145,13 +153,8 @@ struct EditBookmarkSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section("URL") {
-                    TextField("https://example.com", text: $url)
-                        .accessibilityIdentifier("bm_dlg_edit_bookmark_url")
-                        .keyboardType(.URL)
-                        .autocapitalization(.none)
-                        .autocorrectionDisabled()
-                }
+                BookmarkURLSection(url: $url, hasError: $urlError,
+                                   fieldIdentifier: "bm_dlg_edit_bookmark_url")
 
                 Section("Title") {
                     TextField("Bookmark title", text: $title)
@@ -178,15 +181,49 @@ struct EditBookmarkSheet: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") {
+                        // Only if it was touched: one saved from elsewhere may not pass, and it is not in the way of
+                        // changing the title.
+                        guard let address = url == bookmark.url ? url : BookmarkUrlKt.normalizeUrl(url: url) else {
+                            urlError = true
+                            return
+                        }
                         let tags = tagsText
                             .split(separator: ",")
                             .map { $0.trimmingCharacters(in: .whitespaces) }
                             .filter { !$0.isEmpty }
-                        onSave(title, description, tags, url)
+                        onSave(title, description, tags, address)
                         dismiss()
                     }
                     .disabled(title.isEmpty || url.isEmpty)
                 }
+            }
+        }
+    }
+}
+
+// MARK: - URL field
+
+/// The URL of a bookmark, with the reason when it is not valid. A missing `https://` is not an error: it is added when
+/// saving.
+private struct BookmarkURLSection: View {
+    @Binding var url: String
+    @Binding var hasError: Bool
+    let fieldIdentifier: String
+
+    var body: some View {
+        Section {
+            TextField("https://example.com", text: $url)
+                .accessibilityIdentifier(fieldIdentifier)
+                .keyboardType(.URL)
+                .autocapitalization(.none)
+                .autocorrectionDisabled()
+                .onChange(of: url) { _, _ in hasError = false }
+        } header: {
+            Text("URL")
+        } footer: {
+            if hasError {
+                Text("Enter a valid address, like example.com")
+                    .foregroundStyle(.red)
             }
         }
     }
@@ -360,6 +397,8 @@ struct ShareFolderSheet: View {
                     Button("Done") { onDismiss() }
                 }
             }
+            // The one of the screen is drawn under this sheet: a user that does not exist would give no sign.
+            .appSnackbar(message: viewModel.snackbarMessage) { viewModel.clearSnackbar() }
         }
     }
 }

@@ -1,5 +1,6 @@
 package com.desarrollodroide.nextcloudapps.feature.deck.viewmodel
 
+import com.desarrollodroide.nextcloudapps.model.HttpException
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.CancellationException
@@ -326,6 +327,10 @@ class BoardsListViewModel(
         manageBoardUseCase.deleteBoard(account, boardId)
     }
 
+    /**
+     * The server makes the copy, so unlike the other changes this one is not queued: without reaching it nothing will
+     * happen later either, and [CLONE_NEEDS_SERVER] says so instead of the error of the HTTP client.
+     */
     fun cloneBoard(boardId: Int, options: CloneBoardOptions) =
         action("Couldn't clone the board", showsLoading = true) { account ->
             manageBoardUseCase.cloneBoard(
@@ -337,7 +342,12 @@ class BoardsListViewModel(
                 withDueDate = options.cloneDueDates,
                 moveCardsToLeftStack = options.moveAllCardsToFirstStack,
                 restoreArchivedCards = options.includeArchivedCards
-            ).onSuccess { loadBoards() }
+            ).onSuccess { loadBoards() }.recoverCatching { error ->
+                // An `HttpException` is the server answering no, with its reason.
+                if (error is HttpException || error is CancellationException) throw error
+                logger.w(error) { "Could not reach the server to clone board $boardId" }
+                throw IllegalStateException(CLONE_NEEDS_SERVER)
+            }
         }
 
     /**
@@ -486,5 +496,9 @@ class BoardsListViewModel(
 
     fun clearBoardActivity() {
         _boardActivities.value = emptyList()
+    }
+
+    companion object {
+        const val CLONE_NEEDS_SERVER = "Couldn't clone the board: the server can't be reached. Try again later."
     }
 }

@@ -9,8 +9,20 @@ import ComposeApp
 class BookmarksViewModelWrapper: ObservableObject {
     /// The UI state from Kotlin ViewModel - single source of truth
     @Published private(set) var uiState: BookmarksUiState
-    @Published var searchQuery: String = ""
-    @Published var error: String?
+    /// The text of the search field. It goes up at once, so it only differs from the ViewModel's when that one has
+    /// changed it (opening another view clears the search): see `observeState`.
+    @Published var searchQuery: String = "" {
+        didSet {
+            if searchQuery != oldValue { viewModel.updateSearchQuery(query: searchQuery) }
+        }
+    }
+    /// The alert sets it to `nil` when it is closed, and the ViewModel has to know: otherwise its next change of
+    /// state would bring the alert back.
+    @Published var error: String? {
+        didSet {
+            if error == nil && oldValue != nil { viewModel.clearError() }
+        }
+    }
 
     private let viewModel: BookmarksViewModel
     private var uiStateCancellable: Cancellable?
@@ -28,6 +40,13 @@ class BookmarksViewModelWrapper: ObservableObject {
     var isLoading: Bool { uiState.isLoading }
     var isGridView: Bool { uiState.viewMode == .grid }
     var selectedFolder: Folder? { uiState.selectedFolder }
+    /// There is a folder above the open one, so going back goes up to it.
+    var hasParentFolder: Bool { !uiState.folderStack.isEmpty }
+    /// The open folder was entered from a view with folder cards ("Shared with You"), so going back returns to it.
+    var enteredFolderFromFilter: Bool {
+        guard selectedFolder != nil, let entry = uiState.folderEntryFilter else { return false }
+        return entry != .all
+    }
     var currentFolderChildren: [Folder] { Array(uiState.currentFolderChildren) }
     var totalBookmarkCount: Int { Int(uiState.totalBookmarkCount) }
     var tagCounts: [String: Int] {
@@ -63,6 +82,18 @@ class BookmarksViewModelWrapper: ObservableObject {
     func canManageFolder(_ folder: Folder) -> Bool {
         guard let owner = folder.userId, let me = uiState.currentUserId, !me.isEmpty, owner != me else { return true }
         return (uiState.writableSharedFolders as? Set<Int32>)?.contains(folder.id) ?? false
+    }
+
+    /// A folder anywhere in the tree.
+    func folder(withId id: Int32) -> Folder? {
+        func find(in list: [Folder]) -> Folder? {
+            for folder in list {
+                if folder.id == id { return folder }
+                if let found = find(in: folder.children ?? []) { return found }
+            }
+            return nil
+        }
+        return find(in: folders)
     }
 
     /// The folders where something can be put, in the order of the tree. A folder that cannot be changed takes what is
@@ -200,8 +231,13 @@ class BookmarksViewModelWrapper: ObservableObject {
         uiStateCancellable = wrapper.watch { [weak self] state in
             Task { @MainActor in
                 self?.uiState = state
-                if let errorMessage = state.error {
-                    self?.error = errorMessage
+                // Compared with what the ViewModel has NOW and not with this state, which is already late: taking
+                // back the echo of what was typed would eat letters.
+                if let query = wrapper.currentValue()?.searchQuery, query != self?.searchQuery {
+                    self?.searchQuery = query
+                }
+                if state.error != self?.error {
+                    self?.error = state.error
                 }
             }
         }
@@ -218,10 +254,6 @@ class BookmarksViewModelWrapper: ObservableObject {
             guard let self else { return false }
             return self.uiState.isRefreshing || self.isLoading
         }
-    }
-
-    func updateSearchQuery(_ query: String) {
-        viewModel.updateSearchQuery(query: query)
     }
 
     func toggleTag(_ tag: String) {
@@ -299,6 +331,7 @@ class BookmarksViewModelWrapper: ObservableObject {
         viewModel.clickBookmark(bookmark: bookmark)
     }
 
+    /// The bookmark of the detail. The ViewModel keeps it up to date, also when an edit takes it off the list.
     func selectBookmark(_ bookmark: Bookmark?) {
         viewModel.selectBookmark(bookmark: bookmark)
     }
@@ -309,8 +342,14 @@ class BookmarksViewModelWrapper: ObservableObject {
         viewModel.navigateToFolder(folder: folder)
     }
 
-    func navigateUp() -> Bool {
-        return viewModel.navigateUp()
+    /// From the sidebar, which shows the whole tree: it is a jump and not a descent, so going back does not walk the
+    /// folders visited before.
+    func jumpToFolder(_ folder: Folder) {
+        viewModel.jumpToFolder(folder: folder)
+    }
+
+    func navigateUp() {
+        _ = viewModel.navigateUp()
     }
 
     func navigateToRoot() {
@@ -410,32 +449,6 @@ class BookmarksViewModelWrapper: ObservableObject {
 
     func deleteTag(_ tag: String) {
         viewModel.deleteTag(tag: tag)
-    }
-
-    // MARK: - Bulk Operations
-
-    func toggleBookmarkSelection(_ bookmarkId: Int32) {
-        viewModel.toggleBookmarkSelection(bookmarkId: bookmarkId)
-    }
-
-    func selectAllBookmarks() {
-        viewModel.selectAllBookmarks()
-    }
-
-    func clearSelection() {
-        viewModel.clearSelection()
-    }
-
-    func deleteSelectedBookmarks() {
-        viewModel.deleteSelectedBookmarks()
-    }
-
-    func moveSelectedToFolder(_ targetFolderId: Int32) {
-        viewModel.moveSelectedToFolder(targetFolderId: targetFolderId)
-    }
-
-    func addTagsToSelected(_ tags: [String]) {
-        viewModel.addTagsToSelected(tags: tags)
     }
 
     // MARK: - Snackbar

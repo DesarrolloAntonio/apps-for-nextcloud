@@ -1,6 +1,5 @@
-package com.desarrollodroide.nextcloudapps.feature.news.ui.components
+package com.desarrollodroide.nextcloudapps.model.news
 
-import com.desarrollodroide.nextcloudapps.model.news.NewsItem
 import kotlin.test.Test
 import kotlin.test.assertEquals
 

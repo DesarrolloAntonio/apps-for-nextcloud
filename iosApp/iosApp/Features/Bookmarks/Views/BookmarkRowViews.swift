@@ -5,14 +5,11 @@ import ComposeApp
 
 /// Grid-style card for a bookmark — used in grid view of List/Split.
 struct BookmarkGridCard: View {
-    @Environment(\.appAccent) private var accent
     let bookmark: Bookmark
-    let onTap: () -> Void
     let onEdit: () -> Void
     let onDelete: () -> Void
-    /// Optional callback when user wants to view bookmark detail.
-    /// If nil, tapping the card opens the URL directly.
-    var onShowDetail: (() -> Void)? = nil
+    /// Tapping the card opens the detail.
+    let onShowDetail: () -> Void
     /// Opens the URL in the browser. Parity with Android, which has "Open in browser".
     var onOpenInBrowser: (() -> Void)? = nil
     /// Opens the destination folder picker. Parity with Android ("Move to folder").
@@ -30,14 +27,7 @@ struct BookmarkGridCard: View {
     }
 
     private var content: some View {
-        Button {
-            if let onShowDetail = onShowDetail {
-                onShowDetail()
-            } else {
-                onTap()
-                URLUtils.open(bookmark.url)
-            }
-        } label: {
+        Button(action: onShowDetail) {
             VStack(alignment: .leading, spacing: 8) {
                 HStack {
                     MistSiteBadge(host: bookmark.url, size: 44)
@@ -111,14 +101,12 @@ struct BookmarkGridCard: View {
 
     private var bookmarkMenu: some View {
         Menu {
-            if let onShowDetail = onShowDetail {
-                Button {
-                    onShowDetail()
-                } label: {
-                    SwiftUI.Label("View Details", systemImage: "info.circle")
-                }
-                .accessibilityIdentifier("bm_action_details")
+            Button {
+                onShowDetail()
+            } label: {
+                SwiftUI.Label("View Details", systemImage: "info.circle")
             }
+            .accessibilityIdentifier("bm_action_details")
 
             if trashMode, let onRestore = onRestore {
                 Button {
@@ -207,12 +195,10 @@ struct BookmarkGridCard: View {
 /// Compact horizontal row for a bookmark — used in list view of List/Split.
 struct BookmarkListRow: View {
     let bookmark: Bookmark
-    let onTap: () -> Void
     let onEdit: () -> Void
     let onDelete: () -> Void
-    /// Optional callback when user wants to view bookmark detail.
-    /// If nil, tapping the row opens the URL directly.
-    var onShowDetail: (() -> Void)? = nil
+    /// Tapping the row opens the detail.
+    let onShowDetail: () -> Void
     /// Opens the URL in the browser. Parity with Android, which has "Open in browser".
     var onOpenInBrowser: (() -> Void)? = nil
     /// Opens the destination folder picker. Parity with Android ("Move to folder").
@@ -239,14 +225,7 @@ struct BookmarkListRow: View {
 
     private var content: some View {
         let s = MistScheme.current(colorScheme)
-        return Button {
-            if let onShowDetail = onShowDetail {
-                onShowDetail()
-            } else {
-                onTap()
-                URLUtils.open(bookmark.url)
-            }
-        } label: {
+        return Button(action: onShowDetail) {
             HStack(alignment: .top, spacing: 16) {
                 MistSiteBadge(host: bookmark.url)
 
@@ -312,14 +291,12 @@ struct BookmarkListRow: View {
                 }
 
                 Menu {
-                    if let onShowDetail = onShowDetail {
-                        Button {
-                            onShowDetail()
-                        } label: {
-                            SwiftUI.Label("View Details", systemImage: "info.circle")
-                        }
-                        .accessibilityIdentifier("bm_action_details")
+                    Button {
+                        onShowDetail()
+                    } label: {
+                        SwiftUI.Label("View Details", systemImage: "info.circle")
                     }
+                    .accessibilityIdentifier("bm_action_details")
 
                     if trashMode, let onRestore = onRestore {
                         Button {

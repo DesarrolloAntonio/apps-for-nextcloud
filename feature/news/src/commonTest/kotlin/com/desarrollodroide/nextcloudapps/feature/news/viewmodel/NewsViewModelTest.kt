@@ -231,24 +231,6 @@ class NewsViewModelTest {
         assertFalse(newsRepo.markItemReadCalls.contains(10L))
     }
 
-    // MARK: - ClearSelection
-
-    @Test
-    fun `clearSelection clears all selection state`() = runTest {
-        setupSession()
-        val viewModel = createViewModel()
-
-        val feed = testNewsFeed(id = 1)
-        viewModel.onAction(NewsUiAction.SelectFeed(feed))
-        viewModel.onAction(NewsUiAction.SelectItem(testNewsItem(id = 1, unread = false)))
-
-        viewModel.onAction(NewsUiAction.ClearSelection)
-
-        assertNull(viewModel.uiState.value.selectedFeed)
-        assertNull(viewModel.uiState.value.selectedFolder)
-        assertNull(viewModel.uiState.value.selectedItem)
-    }
-
     // MARK: - ToggleItemRead
 
     @Test
@@ -1060,7 +1042,6 @@ class NewsViewModelTest {
         newsRepo.feedsFlow.value = listOf(testNewsFeed(id = 1, unreadCount = 3))
         val viewModel = createViewModel()
         advanceUntilIdle()
-        viewModel.onAction(NewsUiAction.ClearSelection)
         viewModel.onAction(NewsUiAction.UpdateFilter(NewsFilter.STARRED))
         viewModel.onAction(NewsUiAction.SelectItem(testNewsItem(id = 10)))
 

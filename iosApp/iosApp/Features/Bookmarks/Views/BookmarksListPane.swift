@@ -14,6 +14,8 @@ struct BookmarksListPane: View {
     /// Set when the user asks to permanently delete a trashed bookmark: drives the confirm alert,
     /// because the action is irreversible.
     @State private var bookmarkToPurge: Bookmark?
+    /// The same for a trashed folder.
+    @State private var folderToPurge: Folder?
     /// Bookmark being moved: opens the destination folder picker.
     /// Parity with Android, whose menu has "Move to folder".
     @State private var movingBookmark: Bookmark?
@@ -33,8 +35,15 @@ struct BookmarksListPane: View {
                                 folder: folder,
                                 trashMode: viewModel.isTrashFilter,
                                 onRestore: { viewModel.restoreTrashedFolder(folder) },
-                                onDeletePermanently: { viewModel.permanentlyDeleteFolder(folder) },
-                                onTap: { viewModel.navigateToFolder(folder) },
+                                onDeletePermanently: { folderToPurge = folder },
+                                onTap: {
+                                    // Inside the trash a folder cannot be browsed: the tap restores it, as on Android.
+                                    if viewModel.isTrashFilter {
+                                        viewModel.restoreTrashedFolder(folder)
+                                    } else {
+                                        viewModel.navigateToFolder(folder)
+                                    }
+                                },
                                 showsTopSeparator: index > 0
                             )
                         }
@@ -49,10 +58,7 @@ struct BookmarksListPane: View {
                 bookmarksSection
             }
             .padding(.top, 12)
-            // The space for the floating button goes INSIDE the scroll: a bottom padding on the `ScrollView` itself
-            // does not reserve space at the end of the content, it shrinks the scroll and cuts the last element
-            // against that edge.
-            .padding(.bottom, 92)
+            .padding(.bottom, 40)
         }
         .refreshable {
             await viewModel.refresh()
@@ -74,6 +80,18 @@ struct BookmarksListPane: View {
         } message: { bm in
             Text("\"\(bm.title.isEmpty ? bm.url : bm.title)\" will be permanently deleted. This action cannot be undone.")
         }
+        .alert("Delete permanently?", isPresented: Binding(
+            get: { folderToPurge != nil },
+            set: { if !$0 { folderToPurge = nil } }
+        ), presenting: folderToPurge) { folder in
+            Button("Delete", role: .destructive) {
+                viewModel.permanentlyDeleteFolder(folder)
+                folderToPurge = nil
+            }
+            Button("Cancel", role: .cancel) { folderToPurge = nil }
+        } message: { folder in
+            Text("\"\(folder.title)\" will be permanently deleted. This action cannot be undone.")
+        }
     }
 
     @ViewBuilder
@@ -87,7 +105,6 @@ struct BookmarksListPane: View {
                 ForEach(viewModel.bookmarks, id: \.id) { bookmark in
                     BookmarkGridCard(
                         bookmark: bookmark,
-                        onTap: { viewModel.clickBookmark(bookmark) },
                         onEdit: { editingBookmark = bookmark },
                         onDelete: { handleDelete(bookmark) },
                         onShowDetail: { detailBookmark = bookmark },
@@ -107,7 +124,6 @@ struct BookmarksListPane: View {
                     ForEach(Array(viewModel.bookmarks.enumerated()), id: \.element.id) { index, bookmark in
                         BookmarkListRow(
                             bookmark: bookmark,
-                            onTap: { viewModel.clickBookmark(bookmark) },
                             onEdit: { editingBookmark = bookmark },
                             onDelete: { handleDelete(bookmark) },
                             onShowDetail: { detailBookmark = bookmark },
@@ -147,8 +163,7 @@ struct BookmarksListPane: View {
 
 /// A tappable folder row shown in the content pane above the bookmarks, inside a glass group.
 /// It is not the sidebar folder row, which carries rename/delete menus. In `trashMode` the ⋯ and
-/// a long press offer Restore / Delete permanently, like the trashed-bookmark rows and the
-/// Android folder kebab.
+/// a long press offer Restore / Delete permanently, like the trashed-bookmark rows.
 struct BookmarksFolderCard: View {
     @Environment(\.appAccent) private var accent
     let folder: Folder

@@ -19,12 +19,4 @@ enum NoteSortOption: String, CaseIterable, Identifiable {
         case .titleDesc: return "Title (Z-A)"
         }
     }
-
-    var icon: String {
-        switch self {
-        case .lastModified: return "clock.arrow.circlepath"
-        case .titleAsc: return "arrow.up"
-        case .titleDesc: return "arrow.down"
-        }
-    }
 }

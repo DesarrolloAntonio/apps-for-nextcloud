@@ -7,7 +7,6 @@ import ComposeApp
 /// NavigationSplitView is used instead, so this is phone-only.
 struct NotesSidebarListView: View {
     @Environment(\.appAccent) private var accent
-    @EnvironmentObject private var themeManager: ThemeManager
     @ObservedObject var viewModel: NotesViewModelWrapper
     /// Renders the "switch to Compact" toolbar button.
     var onToggleStyle: () -> Void
@@ -118,7 +117,6 @@ struct NotesSidebarListView: View {
             // Drill-in: the shared list without chips (the filter was picked here).
             NotesListView(viewModel: viewModel, showChips: false)
         }
-        .errorAlert(error: $viewModel.error)
         .sheet(isPresented: $showConflicts) {
             NoteConflictSheetView(viewModel: viewModel, isPresented: $showConflicts)
         }
@@ -158,8 +156,8 @@ struct NotesSidebarListView: View {
             // Create a note from HERE: in the Sidebar style this is the phone's entry screen. Same as
             // Android (`AppCreateFab` in `NotesSidebarPaneContent`).
             //
-            // It pushes the list: `NotesListView` already reacts to `isEditing` by opening the
-            // editor, so after coming back from the editor you stay in the list.
+            // It pushes the list: `NotesListView` opens the editor when there is one, so after coming back from
+            // it you stay in the list.
             Button {
                 viewModel.startNewNote()
                 pushList = true

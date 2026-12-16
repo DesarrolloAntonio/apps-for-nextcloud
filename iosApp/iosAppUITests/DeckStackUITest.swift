@@ -189,13 +189,13 @@ final class DeckStackUITest: BaseUITest {
     }
 
     /// Deletes a stack by opening its menu and tapping "Delete list".
-    /// iOS has no confirmation dialog for stack deletion.
     private func deleteStack(_ stackName: String) {
         guard scrollToStack(stackName, shouldScroll: true) else { return }
         waitFor(shortWait) // Wait for UI to settle after scrolling
         openStackMenu(stackName)
         if app.buttons["Delete list"].waitForExistence(timeout: 3) {
             app.buttons["Delete list"].tap()
+            confirmDeletion()
             waitFor(longWait)
         }
     }
@@ -317,6 +317,7 @@ final class DeckStackUITest: BaseUITest {
         // ===== DELETE =====
         openStackMenu(renamedName)
         tapMenuItem("Delete list")
+        confirmDeletion()
         waitFor(longWait)
 
         // Verify stack is gone
@@ -434,6 +435,7 @@ final class DeckStackUITest: BaseUITest {
         // Delete it
         openStackMenu(stackName)
         tapMenuItem("Delete list")
+        confirmDeletion()
         waitFor(longWait)
 
         // Verify gone
