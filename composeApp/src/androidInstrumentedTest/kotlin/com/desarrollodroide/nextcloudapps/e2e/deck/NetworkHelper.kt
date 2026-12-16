@@ -66,7 +66,7 @@ object NetworkHelper {
 
     /**
      * Waits for the system to really consider the network lost. If the test goes on too soon, what it creates
-     * «offline» reaches the server immediately and it ends up testing something else.
+     * "offline" reaches the server immediately and it ends up testing something else.
      */
     fun awaitNoConnectivity(timeoutMs: Long = 15_000) {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
@@ -97,7 +97,7 @@ object NetworkHelper {
      *
      * On an emulator reconnecting WiFi can take long, and the server may be reached through a VPN tunnel **on
      * top of** that WiFi. Without waiting, the test after an offline one would start without a connection and
-     * fail with an «X should exist» that looks like an app bug.
+     * fail with an "X should exist" that looks like an app bug.
      */
     fun awaitConnectivity(timeoutMs: Long = 45_000) {
         val context = InstrumentationRegistry.getInstrumentation().targetContext

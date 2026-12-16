@@ -229,7 +229,7 @@ fun NewsFolderItem(
      * [FolderTapBehavior.CHEVRON_ONLY], the tap.
      */
     onFolderLongClick: (() -> Unit)? = null,
-    /** The «Expand folder by tapping» setting: what a tap on the row does. */
+    /** The "Expand folder by tapping" setting: what a tap on the row does. */
     tapBehavior: FolderTapBehavior = FolderTapBehavior.ENTIRE_ROW,
     onFeedClick: (NewsFeed) -> Unit,
     selectedFeed: NewsFeed?,
@@ -242,7 +242,7 @@ fun NewsFolderItem(
     onFeedDelete: ((NewsFeed) -> Unit)? = null,
     /**
      * On the first sync the folders arrive before their feeds. While that lasts the count is not shown,
-     * because it would say «0 feeds».
+     * because it would say "0 feeds".
      */
     countStillLoading: Boolean = false,
     modifier: Modifier = Modifier

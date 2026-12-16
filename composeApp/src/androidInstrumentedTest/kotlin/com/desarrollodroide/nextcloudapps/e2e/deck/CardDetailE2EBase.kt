@@ -31,7 +31,7 @@ abstract class CardDetailE2EBase : BaseE2ETest() {
      *
      * Waits for the list to have SOMETHING before searching: right after launch the app tries to sync, and
      * **without a network that call takes a while to give up**. Until then the list is still empty and the test
-     * would say «the board does not exist» when it is perfectly fine in the cache.
+     * would say "the board does not exist" when it is perfectly fine in the cache.
      */
     protected fun openBoard(boardName: String) {
         device.wait(Until.hasObject(By.textContains("member")), LONG_TIMEOUT)
@@ -44,7 +44,7 @@ abstract class CardDetailE2EBase : BaseE2ETest() {
     protected fun navigateToBoard(boardName: String) = openDeckBoard(boardName)
 
     /**
-     * Opens the detail through the card's ⋮ menu → «Card details».
+     * Opens the detail through the card's ⋮ menu → "Card details".
      *
      * Tapping the card directly does NOT work from UiAutomator: the `dragAfterLongPress` gesture of
      * the board drag & drop swallows the pointer events.
@@ -57,7 +57,7 @@ abstract class CardDetailE2EBase : BaseE2ETest() {
             //
             // `clickMenuItem` taps with `?.click()`: if the menu never shows up, nothing happens and the test
             // stays **on the board**, where the assertions fail for the wrong reason: the board row draws the
-            // date as «11/02», so a test looking for «2026» would say «the due date is not visible».
+            // date as "11/02", so a test looking for "2026" would say "the due date is not visible".
             if (device.wait(Until.hasObject(By.res("card_tab_details")), TIMEOUT)) {
                 waitFor(1000)
                 return
@@ -65,8 +65,8 @@ abstract class CardDetailE2EBase : BaseE2ETest() {
             if (attempt < attempts - 1) device.waitForIdle(1_000)
         }
         throw AssertionError(
-            "The detail of «$cardName» never opened: the Details tab does not show up after " +
-                "«Card details». It is usually the ⋮ menu, which closes if the column recomposes."
+            "The detail of '$cardName' never opened: the Details tab does not show up after " +
+                "'Card details'. It is usually the ⋮ menu, which closes if the column recomposes."
         )
     }
 

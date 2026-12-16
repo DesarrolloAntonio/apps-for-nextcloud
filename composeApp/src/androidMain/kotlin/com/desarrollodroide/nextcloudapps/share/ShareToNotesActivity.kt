@@ -75,7 +75,7 @@ class ShareToNotesActivity : ShareSheetActivity() {
                         icon = R.drawable.ic_share_target_notes
                     )
                     val message = if (saved.noteTitle != null) {
-                        "Added to «${saved.noteTitle}»"
+                        "Added to '${saved.noteTitle}'"
                     } else {
                         "Saved to Notes" + saved.category.takeIf { it.isNotEmpty() }?.let { " in $it" }.orEmpty()
                     }

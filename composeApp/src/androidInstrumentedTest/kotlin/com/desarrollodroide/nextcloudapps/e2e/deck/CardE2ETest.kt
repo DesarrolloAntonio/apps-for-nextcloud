@@ -122,7 +122,7 @@ class CardE2ETest : BaseE2ETest() {
         waitFor(1000)
     }
 
-    /** Deletes a card via its menu and confirms the «Delete card» dialog. */
+    /** Deletes a card via its menu and confirms the "Delete card" dialog. */
     private fun deleteCard(cardName: String) {
         if (cardExists(cardName)) {
             openCardMenu(cardName)

@@ -40,7 +40,7 @@ import com.desarrollodroide.nextcloudapps.model.news.NewsFolder
 fun NewsFeedsPaneContent(
     folders: List<NewsFolder>,
     /**
-     * ALL the account's folders, for the destination pickers. With «Hide empty folders» on, [folders] lacks a newly
+     * ALL the account's folders, for the destination pickers. With "Hide empty folders" on, [folders] lacks a newly
      * created one, and there would be no way to put the first feed in it.
      */
     allFolders: List<NewsFolder> = folders,
@@ -67,7 +67,7 @@ fun NewsFeedsPaneContent(
     onStarredClick: () -> Unit,
     onRefresh: () -> Unit,
     onToggleFolderExpand: (Long) -> Unit,
-    /** The «Expand folder by tapping» setting. */
+    /** The "Expand folder by tapping" setting. */
     folderTapBehavior: FolderTapBehavior = FolderTapBehavior.ENTIRE_ROW,
     onBackClick: () -> Unit,
     onSettingsClick: () -> Unit,
@@ -413,7 +413,7 @@ private fun MoveFeedDialog(
     onDismiss: () -> Unit,
     onConfirm: (Long?) -> Unit
 ) {
-    // `folderId == 0L` is the root in the News API; it is shown as «No folder».
+    // `folderId == 0L` is the root in the News API; it is shown as "No folder".
     val currentFolderId = feed.folderId?.takeIf { it != 0L }
     var selected by remember { mutableStateOf(currentFolderId) }
 

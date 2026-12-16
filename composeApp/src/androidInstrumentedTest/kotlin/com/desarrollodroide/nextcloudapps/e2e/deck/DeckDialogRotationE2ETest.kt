@@ -16,7 +16,7 @@ import org.junit.runner.RunWith
  * Rotating the screen with a Deck dialog open.
  *
  * Rotating recreates the Activity (the manifest does not declare `configChanges`), so the switches and the text
- * fields need `rememberSaveable`: with a plain `remember`, the «Add card» dialog closes and the typed title is
+ * fields need `rememberSaveable`: with a plain `remember`, the "Add card" dialog closes and the typed title is
  * lost.
  *
  * It saves nothing: the test cancels the dialog. It only reads the suites' `stack_tests` board.

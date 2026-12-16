@@ -86,7 +86,7 @@ class ShareToDeckActivity : ShareSheetActivity() {
                         icon = R.drawable.ic_share_target_deck
                     )
                     val message = if (saved.cardTitle != null) {
-                        "Added to «${saved.cardTitle}»"
+                        "Added to '${saved.cardTitle}'"
                     } else {
                         "Added to Deck" + where.takeIf { it.isNotEmpty() }?.let { " in $it" }.orEmpty()
                     }

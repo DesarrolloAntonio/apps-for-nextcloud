@@ -1,21 +1,16 @@
 package com.desarrollodroide.nextcloudapps.data.database
 
 import androidx.room.testing.MigrationTestHelper
+import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import androidx.sqlite.execSQL
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 
-/**
- * The 2 → 3 migration of Deck against the exported schemas.
- *
- * What is really tested is that the new column of `card_label_cross_ref` comes out with the same
- * `NOT NULL DEFAULT 'SYNCED'` that Room expects —if the ALTER and the entity do not match,
- * `validateMigration` flags it— and that the rows that were already there stay SYNCED instead of
- * coming out blank.
- */
+/** The migrations of Deck against the exported schemas, and what they do with the rows that were already there. */
 class DeckMigrationTest {
 
     @get:Rule
@@ -27,24 +22,60 @@ class DeckMigrationTest {
         driver = BundledSQLiteDriver()
     )
 
-    @Test
-    fun existingLabelStaysSynced() {
-        val v2 = helper.createDatabase(version = 2)
-        v2.execSQL(
+    /**
+     * The helper shares a file between the tests of the class: without deleting it, `createDatabase` finds the
+     * previous test's database and does not create the tables.
+     */
+    @Before
+    fun deleteFile() {
+        InstrumentationRegistry.getInstrumentation().targetContext
+            .getDatabasePath("deck-migration-test.db").delete()
+    }
+
+    /** Card 10, in a list of a board: the columns that the four versions have in common. */
+    private fun SQLiteConnection.insertCard(syncStatus: String) {
+        execSQL(
             "INSERT INTO boards (id, title, color, archived, ownerUid, lastModified, shared, deletedAt, " +
                 "permissionRead, permissionEdit, permissionManage, permissionShare, settingsNotifyDue, " +
                 "settingsCalendar, cachedAt, syncStatus) " +
                 "VALUES (1, 'QA', '31CC7C', 0, 'alice', 0, 0, 0, 1, 1, 1, 1, 'assigned', 0, 0, 'SYNCED')"
         )
-        v2.execSQL(
+        execSQL(
             "INSERT INTO stacks (id, title, boardId, deletedAt, lastModified, `order`, syncStatus, cachedAt) " +
                 "VALUES (1, 'List', 1, 0, 0, 0, 'SYNCED', 0)"
         )
-        v2.execSQL(
+        execSQL(
             "INSERT INTO cards (id, stackId, title, type, `order`, archived, owner, lastModified, createdAt, " +
                 "deletedAt, commentsUnread, commentsCount, attachmentCount, overdue, cachedAt, syncStatus) " +
-                "VALUES (10, 1, 'Card', 'plain', 0, 0, 'alice', 0, 0, 0, 0, 0, 0, 0, 0, 'SYNCED')"
+                "VALUES (10, 1, 'Card', 'plain', 0, 0, 'alice', 0, 0, 0, 0, 0, 0, 0, 0, '$syncStatus')"
         )
+    }
+
+    /** 1 → 2: `cards.referenceData`, which an existing card does not have until it is synced again. */
+    @Test
+    fun existingCardComesOutWithoutReferenceData() {
+        val v1 = helper.createDatabase(version = 1)
+        v1.insertCard(syncStatus = "SYNCED")
+        v1.close()
+
+        val v2 = helper.runMigrationsAndValidate(version = 2, migrations = listOf(DECK_MIGRATION_1_2))
+
+        val row = v2.prepare("SELECT referenceData FROM cards WHERE id = 10")
+        assertEquals(true, row.step())
+        assertEquals(true, row.isNull(0))
+        row.close()
+        v2.close()
+    }
+
+    /**
+     * 2 → 3: the new column of `card_label_cross_ref` comes out with the same `NOT NULL DEFAULT 'SYNCED'` that Room
+     * expects —if the ALTER and the entity do not match, the validation flags it— and the rows that were already there
+     * stay SYNCED instead of coming out blank.
+     */
+    @Test
+    fun existingLabelStaysSynced() {
+        val v2 = helper.createDatabase(version = 2)
+        v2.insertCard(syncStatus = "SYNCED")
         v2.execSQL(
             "INSERT INTO labels (id, boardId, title, color, lastModified, cachedAt, syncStatus) " +
                 "VALUES (7, 1, 'Urgente', '31CC7C', 0, 0, 'SYNCED')"
@@ -68,26 +99,8 @@ class DeckMigrationTest {
      */
     @Test
     fun alreadyQueuedCardKeepsNoRecordedFields() {
-        // The helper shares a file between the tests of the class: without deleting it, `createDatabase`
-        // finds the previous test's database and does not create the tables.
-        InstrumentationRegistry.getInstrumentation().targetContext
-            .getDatabasePath("deck-migration-test.db").delete()
         val v3 = helper.createDatabase(version = 3)
-        v3.execSQL(
-            "INSERT INTO boards (id, title, color, archived, ownerUid, lastModified, shared, deletedAt, " +
-                "permissionRead, permissionEdit, permissionManage, permissionShare, settingsNotifyDue, " +
-                "settingsCalendar, cachedAt, syncStatus) " +
-                "VALUES (1, 'QA', '31CC7C', 0, 'alice', 0, 0, 0, 1, 1, 1, 1, 'assigned', 0, 0, 'SYNCED')"
-        )
-        v3.execSQL(
-            "INSERT INTO stacks (id, title, boardId, deletedAt, lastModified, `order`, syncStatus, cachedAt) " +
-                "VALUES (1, 'List', 1, 0, 0, 0, 'SYNCED', 0)"
-        )
-        v3.execSQL(
-            "INSERT INTO cards (id, stackId, title, type, `order`, archived, owner, lastModified, createdAt, " +
-                "deletedAt, commentsUnread, commentsCount, attachmentCount, overdue, cachedAt, syncStatus) " +
-                "VALUES (10, 1, 'Card', 'plain', 0, 0, 'alice', 0, 0, 0, 0, 0, 0, 0, 0, 'PENDING_UPDATE')"
-        )
+        v3.insertCard(syncStatus = "PENDING_UPDATE")
         v3.close()
 
         val v4 = helper.runMigrationsAndValidate(version = 4, migrations = listOf(DECK_MIGRATION_3_4))

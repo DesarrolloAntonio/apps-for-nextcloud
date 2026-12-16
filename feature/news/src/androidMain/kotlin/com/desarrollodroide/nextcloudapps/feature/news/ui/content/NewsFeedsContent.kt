@@ -53,7 +53,7 @@ fun NewsFeedsContent(
     totalStarredCount: Int,
     isLoading: Boolean,
     isRefreshing: Boolean,
-    /** What failed, or null. Without it, «could not load» and «you have no feeds» would be drawn the same. */
+    /** What failed, or null. Without it, "could not load" and "you have no feeds" would be drawn the same. */
     error: String? = null,
     onDismissError: () -> Unit = {},
     expandedFolders: Set<Long>,
@@ -89,8 +89,8 @@ fun NewsFeedsContent(
         feeds.groupBy { it.folderId }
     }
 
-    // The spinner only accompanies the gesture. A Retry (or the initial sync) also sets `isRefreshing`, but «Syncing
-    // feeds…» is already visible there. On tablet it is suppressed, because the articles pane shows its own.
+    // The spinner only accompanies the gesture. A Retry (or the initial sync) also sets `isRefreshing`, but "Syncing
+    // feeds…" is already visible there. On tablet it is suppressed, because the articles pane shows its own.
     var pulled by remember { mutableStateOf(false) }
     LaunchedEffect(isRefreshing) { if (!isRefreshing) pulled = false }
     val showSpinner = isRefreshing && pulled && showRefreshIndicator
@@ -411,7 +411,7 @@ private fun NewsFeedsInnerContent(
                 }
             }
 
-        // A sync failure is NOT «you have no feeds»: the app would invite you to create a feed that
+        // A sync failure is NOT "you have no feeds": the app would invite you to create a feed that
         // may already exist on the server.
         if (feeds.isEmpty() && !isLoading && error != null) {
             item {

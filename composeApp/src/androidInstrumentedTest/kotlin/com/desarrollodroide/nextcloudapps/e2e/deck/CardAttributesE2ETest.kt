@@ -18,10 +18,10 @@ import org.junit.runner.RunWith
  * chip** that opens its editor. Labels are shown in the header, so in the panel they only have a chip.
  *
  * They need the server to seed their column. The `offline_*` test also checks the **offline** branch of the
- * write: `CardRepository` logs «Failed to update card on server, updating locally» and saves locally.
+ * write: `CardRepository` logs "Failed to update card on server, updating locally" and saves locally.
  *
  * Board: `filter_tests`, but each test works in its OWN column `QA_E2E_CardAttributes_<n>`, seeded through the
- * API (see `openSeededColumn`) and deleted in `tearDown`. The cards in «main», shared by `FilterE2ETest` and
+ * API (see `openSeededColumn`) and deleted in `tearDown`. The cards in "main", shared by `FilterE2ETest` and
  * `CardDetailE2ETest`, are never touched.
  *
  * Run with:
@@ -66,11 +66,11 @@ class CardAttributesE2ETest : CardDetailE2EBase() {
 
     /**
      * Creates the test's own column `QA_E2E_CardAttributes_<n>` in `filter_tests` and seeds it
-     * through the API with what the tests need: one card with nothing, one with «Bug», one assigned,
+     * through the API with what the tests need: one card with nothing, one with "Bug", one assigned,
      * one with a due date and one archived. Then it opens the board with that column in view.
      *
-     * Using the cards of the «main» column, shared with `FilterE2ETest` and `CardDetailE2ETest`,
-     * would be fragile: if the color test failed before clearing the color, «Active Simple» would
+     * Using the cards of the "main" column, shared with `FilterE2ETest` and `CardDetailE2ETest`,
+     * would be fragile: if the color test failed before clearing the color, "Active Simple" would
      * stay green and `panel_emptyIsAChipNotARow` would fail on the next run. The column is deleted
      * in `tearDown` with everything in it.
      */
@@ -116,7 +116,7 @@ class CardAttributesE2ETest : CardDetailE2EBase() {
     /**
      * A card with nothing has **no rows at all**: it has five chips.
      *
-     * This is the shape test: a row per empty attribute («Nobody», «No due date», «None») would take half a
+     * This is the shape test: a row per empty attribute ("Nobody", "No due date", "None") would take half a
      * screen to say that the card is empty.
      */
     @Test
@@ -150,7 +150,7 @@ class CardAttributesE2ETest : CardDetailE2EBase() {
         openCardDetail(SIMPLE)
 
         listOf("Nobody", "No due date", "No start date").forEach { text ->
-            assertNull("«$text» should not be drawn any more", device.findObject(By.text(text)))
+            assertNull("'$text' should not be drawn any more", device.findObject(By.text(text)))
         }
 
         closeCardDetail()
@@ -221,7 +221,7 @@ class CardAttributesE2ETest : CardDetailE2EBase() {
      * The labels dialog lists the board's labels. It **changes nothing**: it only looks.
      *
      * Labels are shown in the header, so in the panel they are a chip even when the card has some
-     * («Active Bug» does): the chip is the editor, not the empty placeholder.
+     * ("Active Bug" does): the chip is the editor, not the empty placeholder.
      */
     @Test
     fun labels_dialogListsTheBoardLabels() {
@@ -269,7 +269,7 @@ class CardAttributesE2ETest : CardDetailE2EBase() {
         openCardDetail(ASSIGNED)
 
         assertNotNull(
-            "With someone assigned, «Assigned to» should be a row of the panel",
+            "With someone assigned, 'Assigned to' should be a row of the panel",
             device.wait(Until.findObject(By.res(ROW_ASSIGNEES)), TIMEOUT)
         )
         assertNull(
@@ -313,14 +313,14 @@ class CardAttributesE2ETest : CardDetailE2EBase() {
      * An archived card can be read but not edited: no pencils and **no chips** (a chip invites you
      * to fill in something that cannot be filled in here).
      *
-     * Archived cards are not stored in the Room cache (they are requested separately with «Show
-     * archived cards»), so this one needs a network as well as the seeding.
+     * Archived cards are not stored in the Room cache (they are requested separately with "Show
+     * archived cards"), so this one needs a network as well as the seeding.
      */
     @Test
     fun archived_hasNoPencilsOrChips() {
         openSeededColumn()
 
-        // Archived cards are only requested with «Show archived cards» on. It is switched on here and
+        // Archived cards are only requested with "Show archived cards" on. It is switched on here and
         // off again at the end, because the preference is global and would change what the other
         // tests see.
         var switchedOnHere = false
@@ -336,9 +336,9 @@ class CardAttributesE2ETest : CardDetailE2EBase() {
         }
 
         try {
-            // The test seeds the card itself: if it does not show up with «Show archived cards», that
-            // is a failure, not «no data».
-            assertNotNull("«$ARCHIVED» does not show up with «Show archived cards» on", archived)
+            // The test seeds the card itself: if it does not show up with "Show archived cards", that
+            // is a failure, not "no data".
+            assertNotNull("'$ARCHIVED' does not show up with 'Show archived cards' on", archived)
             checkArchivedHasNoPencilsOrChips()
         } finally {
             if (switchedOnHere) {

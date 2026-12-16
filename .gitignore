@@ -17,17 +17,6 @@ captures
 !*.xcodeproj/project.xcworkspace/
 !*.xcworkspace/contents.xcworkspacedata
 **/xcshareddata/WorkspaceSettings.xcsettings
-# Anchored to the repo root: the unanchored form also swallowed
-# src/**/resources (wasm entry point, test fixtures).
-/resources/
-# Dead/orphan resource dirs re-ignored explicitly after un-anchoring the rule
-# above. Both are candidates to delete, not track:
-#  - wasmJsMain: no wasmJs() target is declared (dir doesn't compile) — part of
-#    the jvm/wasm decision.
-#  - core/network test json fixtures: never tracked, no test loads them.
-composeApp/src/wasmJsMain/resources/
-core/network/src/commonTest/resources/
-
 # --- Secrets / signing keys (safety net — never commit credentials) ---
 *.jks
 *.keystore

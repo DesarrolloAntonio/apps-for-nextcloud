@@ -12,7 +12,7 @@ import java.util.Base64
  * ## Why it exists
  *
  * If the card suites shared the columns of a seeded board, a test that fails halfway would leave its cards
- * there and the next suite would trip over them: «Add card» below the bar, `By.textContains` matching the wrong
+ * there and the next suite would trip over them: "Add card" below the bar, `By.textContains` matching the wrong
  * card, a color still set...
  *
  * So each test creates **its own column** `QA_E2E_<Suite>_<n>` in the seeded board, fills it through the API if
@@ -93,7 +93,7 @@ object DeckTestApi {
                 return b.getInt("id")
             }
         }
-        throw AssertionError("The seeded board «$title» does not exist on the server (see E2E_SERVER_SETUP.md)")
+        throw AssertionError("The seeded board '$title' does not exist on the server (see E2E_SERVER_SETUP.md)")
     }
 
     /** Live columns of the board: title → id. */
@@ -154,7 +154,7 @@ object DeckTestApi {
             val l = labels.getJSONObject(i)
             if (l.getString("title") == labelTitle) return l.getInt("id")
         }
-        throw AssertionError("Board $boardId has no label «$labelTitle»")
+        throw AssertionError("Board $boardId has no label '$labelTitle'")
     }
 
     fun assignLabel(boardId: Int, stackId: Int, cardId: Int, labelId: Int) {

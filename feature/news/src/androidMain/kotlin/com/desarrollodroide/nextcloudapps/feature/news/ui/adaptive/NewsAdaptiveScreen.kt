@@ -531,7 +531,7 @@ fun NewsAdaptiveScreen(
 
                     is NewsDetailPaneContent.ArticleDetail -> {
                         // System Back does the same as the arrow. The scaffold's own `PopUntilScaffoldValueChange`
-                        // would remove both the list and the article, since both are «detail»: on a phone it would go
+                        // would remove both the list and the article, since both are "detail": on a phone it would go
                         // back to the feeds, and on a landscape tablet it would leave News. Disabled when there is
                         // nothing behind, so it does not swallow Back.
                         BackHandler(enabled = navigator.canNavigateBack(BackNavigationBehavior.PopLatest)) {

@@ -178,8 +178,8 @@ final class BookmarksFolderDeleteUITest: BaseUITest {
         let delete = app.buttons["Delete"]
         XCTAssertTrue(
             delete.waitForExistence(timeout: timeout),
-            "The ⋮ menu of a subfolder does not offer «Delete». If the folder were not yours this is " +
-                "expected (only «Details»), but this one was just created by the test itself."
+            "The ⋮ menu of a subfolder does not offer 'Delete'. If the folder were not yours this is " +
+                "expected (only 'Details'), but this one was just created by the test itself."
         )
         delete.tap()
 

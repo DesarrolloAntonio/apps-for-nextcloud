@@ -14,7 +14,7 @@ import org.junit.runner.RunWith
  *
  * The reference is **the web UI**: at `/index.php/apps/deck/upcoming` every card has a menu with 8 active
  * actions. This checks that the ⋮ **opens** and offers those entries. The full list is required: checking only
- * that «the menu appears» would let an entry with an empty handler through.
+ * that "the menu appears" would let an entry with an empty handler through.
  *
  * *Change card color* is the only one not required: this menu does not offer it.
  */

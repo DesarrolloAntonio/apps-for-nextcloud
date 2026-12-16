@@ -45,11 +45,11 @@ fun NewsDetailContent(
         // Top spacer to push content below a transparent top bar (when applicable).
         Spacer(modifier = Modifier.height(contentPadding.calculateTopPadding()))
 
-        // Header image. [HtmlText] removes it from the body and the «Attachment» block below skips images, so without
+        // Header image. [HtmlText] removes it from the body and the "Attachment" block below skips images, so without
         // this header the article would lose it.
         val featuredImageUrl = item.mediaThumbnail?.takeIf { it.isNotBlank() }
             ?: item.enclosureLink?.takeIf { item.enclosureMime?.startsWith("image") == true }
-        // If the header fails to load (e.g. an image over the size cap), it goes back to the «Attachment» block below:
+        // If the header fails to load (e.g. an image over the size cap), it goes back to the "Attachment" block below:
         // otherwise there would be no way to reach it.
         var featuredImageFailed by remember(featuredImageUrl) { mutableStateOf(false) }
         featuredImageUrl?.let { url ->

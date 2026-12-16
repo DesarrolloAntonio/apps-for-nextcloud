@@ -23,7 +23,7 @@ import org.junit.runner.RunWith
  *
  * The collapsed sections (`_expandedSections`). It is the only state of this screen that the user changes by
  * hand and that cannot be rebuilt from the server: if after rotating they are all open again, there is a new
- * ViewModel. Checking that «cards still show up» would not work: they would come back anyway, just reloaded.
+ * ViewModel. Checking that "cards still show up" would not work: they would come back anyway, just reloaded.
  *
  * The chevron of each header is described as `Collapse` when the section is open and `Expand` when it is
  * collapsed, so the assertion reads directly.

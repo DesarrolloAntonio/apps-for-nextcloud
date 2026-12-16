@@ -31,13 +31,8 @@
 # a `set -e` would close the whole terminal on the first failure.
 set -u
 
-# The root comes from git and not from the script path.
-#
-# `dirname "${BASH_SOURCE[0]}"` **only works in bash**. The default shell of macOS is **zsh**,
-# where `BASH_SOURCE` does not exist: when sourced, with `set -u` the script died with
-# *"BASH_SOURCE[0]: parameter not set"* and, without it, `dirname ""` gave `.` → `REPO_ROOT=/` →
-# "//e2e.properties does not exist" → **it exported 0 variables**. The symptom was not that, but an
-# iOS test failing because of credentials, which is much harder to diagnose.
+# The root comes from git and not from the script path: `BASH_SOURCE` does not exist in zsh, the default
+# shell of macOS, when the file is sourced.
 REPO_ROOT="$(git rev-parse --show-toplevel 2>/dev/null)"
 if [ -z "$REPO_ROOT" ]; then
   echo "e2e-env: it has to run inside the repository (git rev-parse failed)" >&2

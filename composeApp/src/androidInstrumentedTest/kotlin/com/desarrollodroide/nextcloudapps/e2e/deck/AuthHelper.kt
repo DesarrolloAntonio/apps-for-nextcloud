@@ -55,7 +55,7 @@ object AuthHelper {
      *
      * `AuthRepositoryImpl` reads the session **once**, in its `init`, and the `Application` (with Koin) starts
      * in this same process BEFORE the test. On a freshly installed app there is nothing to read: its
-     * `sessionState` stays `null` and the board list comes out empty («No boards yet») even though the
+     * `sessionState` stays `null` and the board list comes out empty ("No boards yet") even though the
      * background sync, which reads the store every time, does bring all the boards. In later tests this does
      * not happen because the new process already finds the session the previous one left.
      *

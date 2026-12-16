@@ -28,7 +28,7 @@ import kotlin.test.assertTrue
  */
 class SizeCappedNetworkClientTest {
 
-    private val webbPng = 208_563_652L // «Webb Captures Stellar Jets», 11958×11156
+    private val webbPng = 208_563_652L // 'Webb Captures Stellar Jets', 11958×11156
     private val catsHeadPng = 6_140_890L // "… Captures Eerie Cat's Head", this one loads
 
     @Test

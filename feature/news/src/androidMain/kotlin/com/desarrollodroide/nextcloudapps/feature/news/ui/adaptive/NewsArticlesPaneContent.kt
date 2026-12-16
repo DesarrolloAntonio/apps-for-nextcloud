@@ -403,7 +403,7 @@ fun NewsArticlesPaneContent(
                     isLoading = isLoading,
                     isRefreshing = isRefreshing,
                     settings = settings,
-                    // So that a search with no matches says «No results for "x"» and not «No articles yet». On a phone
+                    // So that a search with no matches says "No results for "x"" and not "No articles yet". On a phone
                     // the search box is in the other pane, so the term is not visible from here.
                     searchQuery = searchQuery,
                     onItemClick = onItemClick,

@@ -18,9 +18,9 @@ import java.util.Properties
  *
  *  - [A]: the owner. Creates the folders and shares them. It is the usual one; tests that are not
  *    about sharing only use this one.
- *  - [B]: the recipient. Must see in «Shared with you» whatever A shares with it.
- *  - [C]: an outsider. Nothing is shared with it: it is the negative control. Without it, «B sees
- *    the folder» would pass just the same with a bug that showed it to everybody.
+ *  - [B]: the recipient. Must see in "Shared with you" whatever A shares with it.
+ *  - [C]: an outsider. Nothing is shared with it: it is the negative control. Without it, "B sees
+ *    the folder" would pass just the same with a bug that showed it to everybody.
  *
  * [B] and [C] are optional. If they are missing from `e2e.properties`, [hasSharingAccounts] is
  * `false` and the sharing tests must skip (`Assume.assumeTrue(...)`) instead of failing, so the
