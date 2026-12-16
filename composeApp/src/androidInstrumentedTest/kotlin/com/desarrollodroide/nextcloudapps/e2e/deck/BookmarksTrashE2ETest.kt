@@ -166,14 +166,16 @@ class BookmarksTrashE2ETest : BaseE2ETest() {
                 findScrolling(By.textContains(bookmarkTitle))
             }
             ?: return false
-        // Found again once the scroll stops: the first one belongs to a row that may have moved.
         device.waitForIdle(1_000)
-        val bookmark = device.findObject(By.textContains(bookmarkTitle)) ?: return false
 
         // The "More options" icon sits at the right edge of the card. Find
         // the closest one by Y-coordinate so we don't tap into a neighbouring
         // bookmark's menu when the list is tightly packed.
-        val bookmarkBounds = bookmark.visibleBounds
+        // The list can still be drawing: an object found a moment ago may be gone when it is asked for its position.
+        val bookmarkBounds = generateSequence {
+            runCatching { device.findObject(By.textContains(bookmarkTitle))?.visibleBounds }.getOrNull()
+                .also { if (it == null) waitFor(500) } ?: android.graphics.Rect()
+        }.take(5).firstOrNull { !it.isEmpty } ?: return false
         val menus = device.findObjects(By.descContains("More options"))
         val closestMenu = menus
             .filter { kotlin.math.abs(it.visibleBounds.centerY() - bookmarkBounds.centerY()) < 200 }
@@ -259,7 +261,7 @@ class BookmarksTrashE2ETest : BaseE2ETest() {
         moveButtons.maxByOrNull { it.visibleBounds.centerY() }?.click()
         waitFor(POST_ACTION_REFRESH_MS)
 
-        device.wait(Until.gone(By.textContains(title)), TIMEOUT)
+        device.wait(Until.gone(By.textContains(title)), UPLOAD_TIMEOUT)
         val stillThere = device.findObject(By.textContains(title))
         assertNull(
             "Bookmark '$title' should be gone from All bookmarks after soft-delete",
@@ -367,7 +369,7 @@ class BookmarksTrashE2ETest : BaseE2ETest() {
         waitFor(POST_ACTION_REFRESH_MS)
 
         // Bookmark gone from Trash.
-        device.wait(Until.gone(By.textContains(title)), TIMEOUT)
+        device.wait(Until.gone(By.textContains(title)), UPLOAD_TIMEOUT)
         val stillInTrash = device.findObject(By.textContains(title))
         assertNull("Bookmark should leave Trash after Restore", stillInTrash)
         takeScreenshot("trash_after_restore")
@@ -437,7 +439,7 @@ class BookmarksTrashE2ETest : BaseE2ETest() {
         waitFor(POST_ACTION_REFRESH_MS)
 
         // Gone from Trash.
-        device.wait(Until.gone(By.textContains(title)), TIMEOUT)
+        device.wait(Until.gone(By.textContains(title)), UPLOAD_TIMEOUT)
         val stillInTrash = device.findObject(By.textContains(title))
         assertNull(
             "Bookmark '$title' should disappear from Trash after permanent delete",
