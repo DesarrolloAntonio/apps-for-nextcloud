@@ -160,12 +160,15 @@ class BookmarksTrashE2ETest : BaseE2ETest() {
         // retries, instead of failing with "the bookmark doesn't exist".
         //
         // The trash lists its folders first, and the folder tests leave many there: it needs a long scroll.
-        val bookmark = findScrolling(By.textContains(bookmarkTitle), maxScrolls = 40)
+        findScrolling(By.textContains(bookmarkTitle), maxScrolls = 40)
             ?: run {
                 navigateToAllBookmarks()
                 findScrolling(By.textContains(bookmarkTitle))
             }
             ?: return false
+        // Found again once the scroll stops: the first one belongs to a row that may have moved.
+        device.waitForIdle(1_000)
+        val bookmark = device.findObject(By.textContains(bookmarkTitle)) ?: return false
 
         // The "More options" icon sits at the right edge of the card. Find
         // the closest one by Y-coordinate so we don't tap into a neighbouring
@@ -393,7 +396,8 @@ class BookmarksTrashE2ETest : BaseE2ETest() {
 
         navigateBackToSidebar()
         navigateToTrash()
-        if (openBookmarkMenu(title)) {
+        // Only cleaning up: what is tested is already checked, and the trash may still be moving.
+        if (runCatching { openBookmarkMenu(title) }.getOrDefault(false)) {
             device.findObject(By.textContains("Delete permanently"))?.let { it.click(); confirmDialog() }
             waitFor(POST_ACTION_REFRESH_MS)
         }

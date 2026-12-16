@@ -46,6 +46,7 @@ class UpcomingRotationE2ETest : BaseE2ETest() {
     fun restoreOrientation() {
         device.setOrientationNatural()
         device.unfreezeRotation()
+        expandAllSections()
     }
 
     private fun openUpcoming() {
@@ -83,6 +84,15 @@ class UpcomingRotationE2ETest : BaseE2ETest() {
         return maxOf(previous, 0)
     }
 
+    /** The app remembers the collapsed sections between launches, so a run that fails halfway leaves one for the next. */
+    private fun expandAllSections() {
+        repeat(6) {
+            val collapsed = device.findObject(By.desc(COLLAPSED)) ?: return
+            collapsed.click()
+            waitFor(1_000)
+        }
+    }
+
     @Test
     fun upcoming_onRotation_keepsSectionsCollapsed() {
         launchAppAuthenticated()
@@ -97,19 +107,13 @@ class UpcomingRotationE2ETest : BaseE2ETest() {
 
         // The oracle is **how many headers stay collapsed** (their chevron says `Expand`). Visible cards are no
         // use: the neighbouring section fills the screen anyway.
-        assertEquals(
-            "Some sections were already collapsed on entry; the test starts with all of them open",
-            0,
-            device.findObjects(By.desc(COLLAPSED)).size
-        )
+        expandAllSections()
         device.findObject(By.desc(EXPANDED))?.click()
-        waitFor(1_500)
-        takeScreenshot("upcoming_after_collapse")
-        assertEquals(
+        assertTrue(
             "Tapping the header did not collapse the section",
-            1,
-            device.findObjects(By.desc(COLLAPSED)).size
+            device.wait(Until.hasObject(By.desc(COLLAPSED)), TIMEOUT)
         )
+        takeScreenshot("upcoming_after_collapse")
 
         val widthBefore = device.displayWidth
         device.setOrientationLeft()
