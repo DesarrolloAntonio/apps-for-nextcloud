@@ -49,9 +49,9 @@ androidx-camera = "1.5.3"
 zxing-core = "3.5.3"
 compose-material3-adaptive = "1.2.0"
 multiplatform-markdown-renderer = "0.31.0"
-room = "2.8.0"
+room = "2.8.5"
 ksp = "2.2.20-2.0.4"
-sqlite = "2.6.0"
+sqlite = "2.6.2"
 haze = "1.7.2"
 
 [libraries]
