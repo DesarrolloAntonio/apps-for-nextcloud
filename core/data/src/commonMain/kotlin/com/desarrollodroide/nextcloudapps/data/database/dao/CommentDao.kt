@@ -44,6 +44,10 @@ interface CommentDao {
     @Query("UPDATE comments SET cardId = :newId WHERE cardId = :oldId")
     suspend fun reassignCardId(oldId: Int, newId: Int)
 
+    /** Re-points the answers of a comment written offline to its real id, which is the one the server knows. */
+    @Query("UPDATE comments SET replyTo = :newId WHERE replyTo = :oldId")
+    suspend fun reassignReplyTo(oldId: Int, newId: Int)
+
     @Query("DELETE FROM comments WHERE cardId = :cardId AND syncStatus = 'SYNCED'")
     suspend fun deleteSyncedCommentsByCardId(cardId: Int)
 

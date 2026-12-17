@@ -2,6 +2,7 @@ package com.desarrollodroide.nextcloudapps.data.repository.deck.board
 
 import com.desarrollodroide.nextcloudapps.model.deck.Label
 import com.desarrollodroide.nextcloudapps.data.database.entities.CardLabelCrossRef
+import com.desarrollodroide.nextcloudapps.data.database.entities.PendingCloneOpEntity
 import com.desarrollodroide.nextcloudapps.data.repository.deck.FakeDeckApi
 import com.desarrollodroide.nextcloudapps.data.repository.deck.FakeDeckDatabase
 import com.desarrollodroide.nextcloudapps.data.repository.deck.StubActivityApi
@@ -181,6 +182,58 @@ class BoardRepositoryImplTest {
         assertNull(db.store.cards[110], "and its cards go with it")
         assertNotNull(db.store.stacks[-3], "the stack created offline has not reached the server yet")
         assertNotNull(db.store.cards[-4])
+    }
+
+    @Test
+    fun `a list and a label uploaded while the boards download are not deleted`() = runTest {
+        // The answer was prepared before the upload, so it has neither of them.
+        db.store.boards[1] = deckBoard(1)
+        db.store.stacks[10] = deckStack(10, 1, title = "Deleted on the server")
+        db.store.labels[50] = deckLabel(50, 1)
+        api.boardsResponse = com.desarrollodroide.nextcloudapps.network.api.deck.BoardsResponse(
+            boards = emptyList(), etag = null
+        )
+        api.whileDownloading = {
+            db.store.stacks[11] = deckStack(11, 1, title = "Just uploaded")
+            db.store.labels[51] = deckLabel(51, 1)
+        }
+
+        repository.fetchBoardsFromServer(account).getOrThrow()
+        repository.mergeAndSaveBoards(listOf(serverBoard(1)))
+
+        assertNotNull(db.store.stacks[11], "the new list disappears")
+        assertNotNull(db.store.labels[51], "the new label disappears")
+        assertNull(db.store.stacks[10], "what was there before and the server no longer has is deleted")
+        assertNull(db.store.labels[50])
+    }
+
+    @Test
+    fun `what the download knew does not serve for the next one`() = runTest {
+        db.store.boards[1] = deckBoard(1)
+        api.boardsResponse = com.desarrollodroide.nextcloudapps.network.api.deck.BoardsResponse(
+            boards = emptyList(), etag = null
+        )
+        repository.fetchBoardsFromServer(account).getOrThrow()
+        repository.mergeAndSaveBoards(listOf(serverBoard(1)))
+        db.store.stacks[11] = deckStack(11, 1)
+
+        repository.fetchBoardsFromServer(account).getOrThrow()
+        repository.mergeAndSaveBoards(listOf(serverBoard(1)))
+
+        assertNull(db.store.stacks[11], "a list deleted on the server has to go in the next refresh")
+    }
+
+    @Test
+    fun `signing out leaves no copies waiting`() = runTest {
+        seedFullBoard()
+        db.cloneOps.insert(
+            PendingCloneOpEntity(tempCardId = -3, sourceCardId = 100, targetStackId = 10, targetBoardId = 1)
+        )
+
+        repository.clearLocalCache()
+
+        assertTrue(db.store.cloneOps.isEmpty(), "the next account would make them")
+        assertTrue(db.store.boards.isEmpty())
     }
 
     // ── Ownership transfer ──────────────────────────────────────────────────────────────────────

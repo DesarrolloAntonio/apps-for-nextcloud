@@ -60,18 +60,61 @@ class CommentRepositoryImplTest {
 
         assertEquals(listOf("saved"), result.getOrThrow().map { it.message })
     }
+
+    @Test
+    fun `a card with more comments than fit in one answer shows them all`() = runTest {
+        api.onServer = (1..250).map { dto(it) }
+
+        val result = repository.getComments(account, cardId = 3)
+
+        assertEquals(250, result.getOrThrow().size)
+        assertEquals(listOf(0, 100, 200), api.offsets)
+    }
+
+    @Test
+    fun `if a page of the comments fails the ones on the device are not deleted`() = runTest {
+        api.onServer = (1..250).map { dto(it) }
+        repository.getComments(account, cardId = 3)
+        api.failFromOffset = 100
+
+        val result = repository.getComments(account, cardId = 3)
+
+        assertEquals(250, result.getOrThrow().size)
+    }
+
+    @Test
+    fun `an answer written offline shows what it answers`() = runTest {
+        api.onServer = listOf(dto(70))
+        repository.getComments(account, cardId = 3)
+        api.failure = RuntimeException("offline")
+
+        val answer = repository.createComment(account, cardId = 3, message = "answer", parentId = 70).getOrThrow()
+
+        assertEquals("comment 70", answer.replyTo?.message)
+    }
+
+    private fun dto(id: Int) = CommentDTO(
+        id = id, objectId = 3, message = "comment $id", actorId = "a", actorType = "users",
+        actorDisplayName = "A", creationDateTime = "2026-11-13T10:00:00+00:00"
+    )
 }
 
 private class FakeCommentsApi : DeckCommentsApi {
     var failure: Throwable? = null
 
+    var onServer = emptyList<CommentDTO>()
+    var failFromOffset = Int.MAX_VALUE
+    val offsets = mutableListOf<Int>()
+
     override suspend fun getComments(cardId: Int, limit: Int, offset: Int): List<CommentDTO> {
         failure?.let { throw it }
-        return emptyList()
+        if (offset >= failFromOffset) throw RuntimeException("timeout")
+        offsets += offset
+        return onServer.drop(offset).take(limit)
     }
 
     override suspend fun createComment(cardId: Int, message: String, parentId: Int?): CommentDTO =
-        error("not used")
+        throw failure ?: IllegalStateException("not used")
 
     override suspend fun updateComment(cardId: Int, commentId: Int, message: String): CommentDTO =
         error("not used")

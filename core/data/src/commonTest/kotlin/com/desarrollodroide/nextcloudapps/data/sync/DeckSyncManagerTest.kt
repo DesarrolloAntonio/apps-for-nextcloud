@@ -692,7 +692,7 @@ class FakeMainCommentsApi : DeckCommentsApi {
 // Fake Comment Repository
 class FakeMainCommentRepository : CommentRepository {
 
-    override suspend fun getComments(account: NextcloudAccount, cardId: Int, limit: Int, offset: Int): Result<List<Comment>> = Result.success(emptyList())
+    override suspend fun getComments(account: NextcloudAccount, cardId: Int): Result<List<Comment>> = Result.success(emptyList())
 
     override suspend fun createComment(account: NextcloudAccount, cardId: Int, message: String, parentId: Int?): Result<Comment> = Result.failure(NotImplementedError())
     override suspend fun updateComment(account: NextcloudAccount, cardId: Int, commentId: Int, message: String): Result<Comment> = Result.failure(NotImplementedError())

@@ -17,7 +17,8 @@ import org.koin.dsl.module
 val deckDomainModule = module {
     // Board Use Cases
     factory { CreateBoardUseCase(get()) }
-    factory {
+    // One for everybody: it is what keeps two syncs of the boards from overlapping.
+    single {
         ManageBoardUseCase(
             boardRepository = get(),
             cardRepository = get(),

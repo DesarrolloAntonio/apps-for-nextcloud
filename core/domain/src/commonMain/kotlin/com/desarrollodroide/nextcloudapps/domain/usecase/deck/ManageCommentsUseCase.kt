@@ -7,14 +7,8 @@ import com.desarrollodroide.nextcloudapps.model.deck.Comment
 class ManageCommentsUseCase(
     private val commentRepository: CommentRepository
 ) {
-    suspend fun getComments(
-        account: NextcloudAccount,
-        cardId: Int,
-        limit: Int = 100,
-        offset: Int = 0
-    ): Result<List<Comment>> {
-        return commentRepository.getComments(account, cardId, limit, offset)
-    }
+    suspend fun getComments(account: NextcloudAccount, cardId: Int): Result<List<Comment>> =
+        commentRepository.getComments(account, cardId)
 
     suspend fun createComment(
         account: NextcloudAccount,

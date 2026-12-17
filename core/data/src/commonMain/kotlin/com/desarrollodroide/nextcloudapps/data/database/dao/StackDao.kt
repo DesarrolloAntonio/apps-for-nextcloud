@@ -17,6 +17,9 @@ interface StackDao {
     @Query("SELECT * FROM stacks WHERE boardId = :boardId AND deletedAt = 0 ORDER BY `order` ASC")
     suspend fun getStacksByBoardId(boardId: Int): List<StackEntity>
     
+    @Query("SELECT id FROM stacks")
+    suspend fun getAllStackIds(): List<Int>
+
     @Query("SELECT * FROM stacks WHERE id = :stackId")
     suspend fun getStackById(stackId: Int): StackEntity?
     

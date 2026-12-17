@@ -101,6 +101,37 @@ class StackRepositoryImplTest {
     }
 
     @Test
+    fun `what is uploaded while the board downloads is not deleted`() = runTest {
+        // The answer was prepared before the upload, so neither the new list nor the new card is in it.
+        db.store.boards[1] = deckBoard(1)
+        db.store.stacks[10] = deckStack(10, boardId = 1)
+        db.store.cards[100] = deckCard(100, stackId = 10, title = "Deleted on the server")
+        db.store.stacks[12] = deckStack(12, boardId = 1, title = "Deleted on the server")
+        val known = repository.localIdsOf(1)
+        db.store.stacks[11] = deckStack(11, boardId = 1, title = "Just uploaded")
+        db.store.cards[101] = deckCard(101, stackId = 10, title = "Just uploaded")
+
+        val answer = listOf(stackDto(10, 1, listOf(cardDto(102, stackId = 10, title = "Other"))))
+        repository.saveStacksInTransaction(answer, boardId = 1, known = known)
+
+        assertNotNull(db.store.stacks[11], "the new list disappears")
+        assertNotNull(db.store.cards[101], "the new card disappears")
+        assertNull(db.store.stacks[12], "what was there before and the server no longer has is deleted")
+        assertNull(db.store.cards[100])
+    }
+
+    @Test
+    fun `a list created on a board that is not on the server yet waits for the queue`() = runTest {
+        db.store.boards[-1] = deckBoard(-1, syncStatus = SyncStatus.PENDING_CREATE)
+        api.createStackError = HttpException(403, "Permission denied")
+
+        val created = repository.createStack(stackTestAccount, boardId = -1, title = "New", order = 0)
+
+        assertTrue(created.isSuccess, "it is lost: ${created.exceptionOrNull()}")
+        assertEquals(SyncStatus.PENDING_CREATE, db.store.stacks.values.single().syncStatus)
+    }
+
+    @Test
     fun `a card moved between stacks on the server keeps its comments`() = runTest {
         db.store.boards[1] = deckBoard(1)
         db.store.stacks[10] = deckStack(10, boardId = 1, title = "To do", order = 0)
@@ -114,7 +145,7 @@ class StackRepositoryImplTest {
             stackDto(11, 1, listOf(cardDto(100, stackId = 11, title = "Comprar pan")))
         )
 
-        repository.saveStacksInTransaction(fromServer, boardId = 1)
+        repository.saveStacksInTransaction(fromServer, boardId = 1, known = repository.localIdsOf(1))
 
         assertNotNull(db.store.cards[100], "the card has only moved, it was not deleted")
         assertNotNull(
@@ -132,7 +163,7 @@ class StackRepositoryImplTest {
 
         val fromServer = listOf(stackDto(10, 1, emptyList()))
 
-        repository.saveStacksInTransaction(fromServer, boardId = 1)
+        repository.saveStacksInTransaction(fromServer, boardId = 1, known = repository.localIdsOf(1))
 
         assertNull(db.store.cards[100], "the server no longer has it in any stack")
         assertNull(db.store.comments[1000])
@@ -151,7 +182,7 @@ class StackRepositoryImplTest {
 
         val fromServer = listOf(stackDto(10, 1, emptyList()))
 
-        repository.saveStacksInTransaction(fromServer, boardId = 1)
+        repository.saveStacksInTransaction(fromServer, boardId = 1, known = repository.localIdsOf(1))
 
         assertNotNull(db.store.cards[-2], "it has not reached the server yet: it cannot be in its response")
     }
@@ -162,7 +193,7 @@ class StackRepositoryImplTest {
         db.store.stacks[10] = deckStack(10, boardId = 1, title = "Renamed on the train")
             .copy(syncStatus = SyncStatus.PENDING_UPDATE)
 
-        repository.saveStacksInTransaction(listOf(stackDto(10, 1, emptyList())), boardId = 1)
+        repository.saveStacksInTransaction(listOf(stackDto(10, 1, emptyList())), boardId = 1, known = repository.localIdsOf(1))
 
         val stack = assertNotNull(db.store.stacks[10])
         assertEquals("Renamed on the train", stack.title)
@@ -175,7 +206,7 @@ class StackRepositoryImplTest {
         db.store.stacks[10] = deckStack(10, boardId = 1)
             .copy(syncStatus = SyncStatus.PENDING_DELETE, deletedAt = 5)
 
-        repository.saveStacksInTransaction(listOf(stackDto(10, 1, emptyList())), boardId = 1)
+        repository.saveStacksInTransaction(listOf(stackDto(10, 1, emptyList())), boardId = 1, known = repository.localIdsOf(1))
 
         assertEquals(SyncStatus.PENDING_DELETE, db.store.stacks[10]?.syncStatus)
         assertTrue(db.stackDao().getStacksByBoardId(1).isEmpty(), "it must stay off the screen")
@@ -186,7 +217,7 @@ class StackRepositoryImplTest {
         db.store.boards[1] = deckBoard(1)
         db.store.stacks[10] = deckStack(10, boardId = 1, title = "Old name")
 
-        repository.saveStacksInTransaction(listOf(stackDto(10, 1, emptyList())), boardId = 1)
+        repository.saveStacksInTransaction(listOf(stackDto(10, 1, emptyList())), boardId = 1, known = repository.localIdsOf(1))
 
         assertEquals("Stack 10", db.store.stacks[10]?.title)
     }

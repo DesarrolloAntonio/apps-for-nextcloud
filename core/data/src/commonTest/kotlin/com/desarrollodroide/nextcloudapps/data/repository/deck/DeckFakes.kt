@@ -218,6 +218,8 @@ class FakeStackDao(private val store: FakeDeckStore) : StackDao {
 
     override suspend fun getStackById(stackId: Int): StackEntity? = store.stacks[stackId]
 
+    override suspend fun getAllStackIds(): List<Int> = store.stacks.keys.toList()
+
     override suspend fun insertStackIfNotExists(stack: StackEntity): Long {
         if (store.stacks.containsKey(stack.id)) return -1
         store.stacks[stack.id] = stack
@@ -409,6 +411,8 @@ class FakeLabelDao(private val store: FakeDeckStore) : LabelDao {
         store.labels[labelId]?.let { store.labels[labelId] = it.copy(syncStatus = syncStatus); store.touch() }
     }
 
+    override suspend fun getAllLabelIds(): List<Int> = store.labels.keys.toList()
+
     override suspend fun deleteLabelById(labelId: Int) {
         store.deleteLabelCascade(labelId)
         store.touch()
@@ -556,6 +560,13 @@ class FakeCommentDao(private val store: FakeDeckStore) : CommentDao {
         store.touch()
     }
 
+    override suspend fun reassignReplyTo(oldId: Int, newId: Int) {
+        store.comments.values.filter { it.replyTo == oldId }.forEach {
+            store.comments[it.id] = it.copy(replyTo = newId)
+        }
+        store.touch()
+    }
+
     override suspend fun deleteSyncedCommentsByCardId(cardId: Int) {
         store.comments.values.removeAll { it.cardId == cardId && it.syncStatus == SyncStatus.SYNCED }
         store.touch()
@@ -695,6 +706,11 @@ class FakePendingCloneOpDao(private val store: FakeDeckStore) : PendingCloneOpDa
         store.touch()
     }
 
+    override suspend fun deleteAll() {
+        store.cloneOps.clear()
+        store.touch()
+    }
+
     override suspend fun count(): Int = store.cloneOps.size
 }
 
@@ -794,9 +810,13 @@ class FakeDeckApi : DeckApi {
     var cloneCardError: Throwable? = null
     var cloneCardCalls = 0
 
+    /** Runs while the server is making the copy. */
+    var whileCloning: suspend () -> Unit = {}
+
     override suspend fun cloneCard(cardId: Int, targetStackId: Int): CardDTO {
         cloneCardCalls++
         cloneCardError?.let { throw it }
+        whileCloning()
         return createCardResult ?: throw RuntimeException("API error: cloneCard")
     }
 
@@ -850,11 +870,15 @@ class FakeDeckApi : DeckApi {
         if (!assignLabelSuccess) throw RuntimeException("API error: assignLabel")
     }
 
+    /** What happens on the device while the server prepares the answer of `getBoards`. */
+    var whileDownloading: () -> Unit = {}
+
     // Unused methods
     var boardsResponse: BoardsResponse? = null
     val boardsIfNoneMatch = mutableListOf<String?>()
     override suspend fun getBoards(details: Boolean, modifiedSince: String?, ifNoneMatch: String?): BoardsResponse {
         boardsIfNoneMatch += ifNoneMatch
+        whileDownloading()
         return boardsResponse ?: throw NotImplementedError()
     }
     var createBoardError: Throwable? = null

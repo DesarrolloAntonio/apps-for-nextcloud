@@ -8,6 +8,7 @@ import com.desarrollodroide.nextcloudapps.domain.repository.deck.stack.StackRepo
 import com.desarrollodroide.nextcloudapps.domain.sync.SyncManager
 import com.desarrollodroide.nextcloudapps.model.deck.Board
 import com.desarrollodroide.nextcloudapps.model.deck.Card
+import com.desarrollodroide.nextcloudapps.model.deck.Comment
 import com.desarrollodroide.nextcloudapps.model.deck.Stack
 import com.desarrollodroide.nextcloudapps.model.deck.PendingSyncOperation
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
@@ -16,9 +17,12 @@ import com.desarrollodroide.nextcloudapps.network.api.deck.DeckCommentsApi
 import com.desarrollodroide.nextcloudapps.model.HttpException
 import com.desarrollodroide.nextcloudapps.network.ktor.isAuthorizationFailure
 import com.desarrollodroide.nextcloudapps.network.mapper.toDomain
+import com.desarrollodroide.nextcloudapps.network.model.response.deck.CommentDTO
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 class DeckSyncManager(
     private val deckApi: DeckApi,
@@ -32,10 +36,20 @@ class DeckSyncManager(
     private val pendingOperations =
         DeckPendingOperations(boardRepository, stackRepository, cardRepository, commentRepository)
 
+    /**
+     * One drain at a time. Coming back to the foreground, the background worker and loading the boards all start one,
+     * and two of them reading the same queue would send every row twice.
+     *
+     * The second one waits instead of giving up: whoever asks for it wants the queue empty when it returns.
+     */
+    private val drainMutex = Mutex()
+
     override suspend fun syncPendingOperations(
         account: NextcloudAccount,
         serverBoards: MutableList<Board>?
-    ): Result<Int> {
+    ): Result<Int> = drainMutex.withLock { drain(serverBoards) }
+
+    private suspend fun drain(serverBoards: MutableList<Board>?): Result<Int> {
         var synced = 0
 
         return runCatching {
@@ -383,6 +397,10 @@ class DeckSyncManager(
         val adoptedCardIds = mutableSetOf<Int>()
 
         pendingCreateCards.forEach { card ->
+            if (card.stackId < 0) {
+                logger.w { "Skipping card ${card.id}: its list has not been uploaded yet" }
+                return@forEach
+            }
             try {
                 val boardId = cardRepository.getBoardIdForStack(card.stackId)
                 val serverCards = serverCardsByBoard.getOrPut(boardId) {
@@ -453,11 +471,12 @@ class DeckSyncManager(
                 val boardId = cardRepository.getBoardIdForStack(card.stackId)
                 // The PUT replaces the whole card, so the server copy is resent and only what the user touched
                 // here is overwritten: uploading the whole local row would erase what had been changed from the
-                // web. Without a record of what was touched, the local one is uploaded.
+                // web. Without a record of what was touched, the local one is uploaded. If the server copy cannot be
+                // read, the card waits for the next drain.
                 val touchedFields = cardRepository.getPendingUpdateFields(card.id)
-                val serverCard = if (touchedFields.isEmpty()) null else runCatching {
+                val serverCard = if (touchedFields.isEmpty()) null else {
                     deckApi.getCard(boardId, card.stackId, card.id).toDomain()
-                }.getOrNull()
+                }
                 fun <T> theirsOrMine(fieldName: String, mine: T, theirs: T): T =
                     if (serverCard == null || fieldName in touchedFields) mine else theirs
                 deckApi.updateCard(
@@ -535,6 +554,8 @@ class DeckSyncManager(
                 logger.d { "Deferring clone temp ${op.tempCardId}: source/target not yet synced" }
                 return@forEach
             }
+            // The one the repository is copying right now is not ours (see InFlightCreates).
+            if (InFlightCreates.isInFlight(InFlightCreates.DECK, op.tempCardId)) return@forEach
             cardRepository.executePendingClone(op)
                 .onSuccess { synced++ }
                 .onFailure { logger.e("Failed to drain pending clone ${op.tempCardId}", it) }
@@ -545,20 +566,24 @@ class DeckSyncManager(
     private suspend fun syncPendingComments(): Int {
         var synced = 0
 
-        commentRepository.getPendingCreateComments().forEach { comment ->
+        // The real ids of the comments uploaded in this pass: an answer read before them still has the temporary one.
+        val uploadedIds = mutableMapOf<Int, Int>()
+        // The oldest first, so a comment goes up before its answers.
+        commentRepository.getPendingCreateComments().sortedBy { it.creationDateTime }.forEach { comment ->
             try {
                 if (comment.objectId < 0) {
                     logger.w { "Skipping comment sync for card ${comment.objectId} (card not synced yet)" }
                     return@forEach
                 }
+                val parentId = comment.replyTo?.id?.let { uploadedIds[it] ?: it }
+                if (parentId != null && parentId < 0) {
+                    logger.w { "Skipping comment ${comment.id}: the one it answers has not been uploaded yet" }
+                    return@forEach
+                }
 
-                val createdDto = commentsApi.createComment(
-                    cardId = comment.objectId,
-                    message = comment.message,
-                    parentId = comment.replyTo?.id
-                )
-                val created = createdDto.toDomain()
+                val created = createComment(comment, parentId).toDomain()
                 commentRepository.markCommentAsSynced(comment.id, created.id, created)
+                uploadedIds[comment.id] = created.id
                 synced++
             } catch (e: Exception) {
                 logger.e("Failed to sync comment ${comment.id}: ${e.message}", e)
@@ -569,12 +594,12 @@ class DeckSyncManager(
             try {
                 if (comment.objectId < 0) return@forEach
 
-                commentsApi.updateComment(
+                val updated = commentsApi.updateComment(
                     cardId = comment.objectId,
                     commentId = comment.id,
                     message = comment.message
-                )
-                commentRepository.deletePendingComment(comment.id)
+                ).toDomain()
+                commentRepository.markCommentAsSynced(comment.id, updated.id, updated)
                 synced++
             } catch (e: Exception) {
                 logger.e("Failed to update comment ${comment.id}", e)
@@ -596,12 +621,32 @@ class DeckSyncManager(
                 commentRepository.deletePendingComment(comment.id)
                 synced++
             } catch (e: Exception) {
-                logger.e("Failed to delete comment ${comment.id}", e)
+                if (e.isDeleteRefused()) {
+                    logger.w(e) { "Deleting comment ${comment.id} refused by the server, removing it locally" }
+                    commentRepository.deletePendingComment(comment.id)
+                    synced++
+                } else {
+                    logger.e("Failed to delete comment ${comment.id}", e)
+                }
             }
         }
 
         return synced
     }
+
+    /** If the comment it answers has been deleted, the server refuses the answer: it goes up as one more comment. */
+    private suspend fun createComment(comment: Comment, parentId: Int?): CommentDTO =
+        try {
+            commentsApi.createComment(cardId = comment.objectId, message = comment.message, parentId = parentId)
+        } catch (e: HttpException) {
+            if (parentId == null || e.statusCode != 400) throw e
+            logger.w(e) { "Comment $parentId is gone; uploading its answer on its own" }
+            commentsApi.createComment(cardId = comment.objectId, message = comment.message, parentId = null)
+        }
+
+    /** 400 = that person is not in the board any more; 404 = they were not assigned; 403 = no permission. */
+    private fun Throwable.isAssignmentRefused(): Boolean =
+        this is HttpException && statusCode in setOf(400, 403, 404)
 
     private suspend fun syncPendingAssignedUsers(): Int {
         var synced = 0
@@ -636,7 +681,13 @@ class DeckSyncManager(
                 cardRepository.markAssignedUserAsSynced(assignedUser.cardId, assignedUser.participant.uid)
                 synced++
             } catch (e: Exception) {
-                logger.e("Failed to sync assigned user ${assignedUser.participant.uid} for card ${assignedUser.cardId}", e)
+                if (e.isAssignmentRefused()) {
+                    logger.w(e) { "The server refuses to assign someone to card ${assignedUser.cardId}; dropping it" }
+                    cardRepository.discardPendingAssign(assignedUser.cardId, assignedUser.participant.uid)
+                    synced++
+                } else {
+                    logger.e("Failed to assign someone to card ${assignedUser.cardId}", e)
+                }
             }
         }
 
@@ -664,7 +715,21 @@ class DeckSyncManager(
                 cardRepository.deletePendingAssignedUser(assignedUser.cardId, assignedUser.participant.uid)
                 synced++
             } catch (e: Exception) {
-                logger.e("Failed to sync unassigned user ${assignedUser.participant.uid} for card ${assignedUser.cardId}", e)
+                when {
+                    !e.isAssignmentRefused() ->
+                        logger.e("Failed to unassign someone from card ${assignedUser.cardId}", e)
+                    // Without permission that person is still assigned on the server, so they are shown again.
+                    e.isAuthorizationFailure() -> {
+                        logger.w(e) { "The server refuses to unassign someone from card ${assignedUser.cardId}" }
+                        cardRepository.markAssignedUserAsSynced(assignedUser.cardId, assignedUser.participant.uid)
+                        synced++
+                    }
+                    // They were not assigned any more: it is done.
+                    else -> {
+                        cardRepository.deletePendingAssignedUser(assignedUser.cardId, assignedUser.participant.uid)
+                        synced++
+                    }
+                }
             }
         }
 

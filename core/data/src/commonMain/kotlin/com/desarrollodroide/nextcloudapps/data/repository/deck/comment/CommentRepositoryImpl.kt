@@ -31,17 +31,11 @@ class CommentRepositoryImpl(
 
     override suspend fun getComments(
         account: NextcloudAccount,
-        cardId: Int,
-        limit: Int,
-        offset: Int
+        cardId: Int
     ): Result<List<Comment>> = withContext(Dispatchers.IO) {
         runCatching {
             // First try to get from server
-            val comments = commentsApi.getComments(
-                cardId = cardId,
-                limit = limit,
-                offset = offset
-            ).map { it.toDomain() }
+            val comments = downloadComments(cardId)
 
             // Save to local database (preserve pending changes)
             commentDao.deleteSyncedCommentsByCardId(cardId)
@@ -59,6 +53,17 @@ class CommentRepositoryImpl(
             if (cached.isEmpty()) throw e
             cached.toDomainWithReplyTo()
         }
+    }
+
+    /** All of them: the server gives them by pages, and what is not asked for here cannot be read anywhere. */
+    private suspend fun downloadComments(cardId: Int): List<Comment> {
+        val comments = mutableListOf<Comment>()
+        repeat(MAX_PAGES) { page ->
+            val received = commentsApi.getComments(cardId = cardId, limit = PAGE_SIZE, offset = page * PAGE_SIZE)
+            comments += received.map { it.toDomain() }
+            if (received.size < PAGE_SIZE) return comments
+        }
+        return comments
     }
 
     @OptIn(ExperimentalTime::class)
@@ -97,7 +102,7 @@ class CommentRepositoryImpl(
                 actorDisplayName = account.displayName ?: account.username,
                 creationDateTime = currentTime.toString(),
                 mentions = emptyList(),
-                replyTo = null
+                replyTo = parentId?.let { commentDao.getCommentById(it) }?.toDomain()
             )
 
             val localEntity = CommentEntity(
@@ -194,7 +199,8 @@ class CommentRepositoryImpl(
     override suspend fun getPendingCreateComments(): List<Comment> = withContext(Dispatchers.IO) {
         commentDao.getPendingComments()
             .filter { it.syncStatus == SyncStatus.PENDING_CREATE }
-            .toDomainWithReplyTo()
+            // Each one's own lookup: the comment it answers is usually on the server already, so it is not in the queue.
+            .map { it.toDomain().copy(replyTo = it.replyTo?.let { id -> commentDao.getCommentById(id) }?.toDomain()) }
     }
 
     override suspend fun getPendingUpdateComments(): List<Comment> = withContext(Dispatchers.IO) {
@@ -229,9 +235,16 @@ class CommentRepositoryImpl(
     }
 
     override suspend fun markCommentAsSynced(oldId: Int, newId: Int, comment: Comment) = withContext(Dispatchers.IO) {
+        if (newId != oldId) commentDao.reassignReplyTo(oldId, newId)
         // Delete the old entry with temporary ID
         commentDao.deleteCommentById(oldId)
         // Insert with new server ID
         commentDao.insertComment(comment.toEntity().copy(syncStatus = SyncStatus.SYNCED))
+    }
+
+    private companion object {
+        const val PAGE_SIZE = 100
+        /** A guard against a server that ignores the offset and repeats the same page forever. */
+        const val MAX_PAGES = 50
     }
 }

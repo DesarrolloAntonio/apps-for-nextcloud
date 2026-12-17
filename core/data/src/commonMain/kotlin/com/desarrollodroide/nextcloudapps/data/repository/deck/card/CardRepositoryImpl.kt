@@ -120,6 +120,10 @@ class CardRepositoryImpl(
         cardDao.insertCard(optimisticEntity)
         logger.d { "📝 Optimistic card created locally: ${optimisticCard.id} (${request.title})" }
 
+        // The server does not know the list yet, and it would answer the same 403 as to someone without permission.
+        // The queue uploads the card behind it.
+        if (stackId < 0) return Result.success(optimisticCard)
+
         return try {
             val card = deckApi.createCard(
                 boardId = boardId,
@@ -188,7 +192,6 @@ class CardRepositoryImpl(
             assignedUsers = null,
             attachments = null
         )
-        cardDao.insertCard(optimisticCard.toEntity().copy(syncStatus = SyncStatus.PENDING_CLONE))
         val op = PendingCloneOp(
             tempCardId = tempId,
             sourceCardId = cardId,
@@ -196,6 +199,15 @@ class CardRepositoryImpl(
             targetStackId = targetStackId,
             restoreDuedate = source?.duedate
         )
+        // The mark is set before the queue has it: a drain that runs in between would copy the card again.
+        return InFlightCreates.track(InFlightCreates.DECK, tempId) { cloneCardOnline(op, optimisticCard) }
+    }
+
+    private suspend fun cloneCardOnline(op: PendingCloneOp, optimisticCard: Card): Result<Card> {
+        val cardId = op.sourceCardId
+        val targetStackId = op.targetStackId
+        val tempId = op.tempCardId
+        cardDao.insertCard(optimisticCard.toEntity().copy(syncStatus = SyncStatus.PENDING_CLONE))
         pendingCloneOpDao.insert(op.toEntity())
         logger.d { "📝 Optimistic clone of $cardId → temp $tempId (stack $targetStackId)" }
 
@@ -208,7 +220,7 @@ class CardRepositoryImpl(
         } catch (e: Exception) {
             // Without permission on the target board it will never work: no placeholder is left behind.
             if (e.isServerRejection()) {
-                logger.w(e) { "The server refuses to copy card $cardId to board $targetBoardId" }
+                logger.w(e) { "The server refuses to copy card $cardId to board ${op.targetBoardId}" }
                 discardPendingClone(tempId)
                 return Result.failure(e)
             }
@@ -218,32 +230,57 @@ class CardRepositoryImpl(
     }
 
     /**
-     * Run the server clone for [op], reconcile the local placeholder with the real card, persist
-     * the assignees the server attached (those with target-board access) and restore the source
-     * due date the clone dropped. Throws on network failure so callers can leave the placeholder
-     * pending. Shared by the inline [cloneCard] path and the DeckSyncManager drain.
+     * Run the server clone for [op], reconcile the local placeholder with the real card and persist the assignees the
+     * server attached (those with target-board access). Throws if the copy could not be made, so callers can leave
+     * the placeholder pending. Shared by the inline [cloneCard] path and the DeckSyncManager drain.
      */
     private suspend fun executeClone(op: PendingCloneOp): Card {
         val serverClone = deckApi.cloneCard(
             cardId = op.sourceCardId,
             targetStackId = op.targetStackId
         ).toDomain()
+        // The copy already exists, so the operation is over whatever happens below: repeating it would copy the card
+        // again.
+        pendingCloneOpDao.deleteByTempCardId(op.tempCardId)
         // Replace the optimistic placeholder with the real cloned card (saves its label relations).
         replacePendingCard(op.tempCardId, serverClone)
         serverClone.assignedUsers?.forEach { user ->
             assignedUserDao.insertAssignedUser(user.toEntity(SyncStatus.SYNCED))
         }
-        var finalCard = serverClone
-        // The Deck clone does not copy `color` or `startdate` either. They are read from the source card
-        // in Room —it is still there when the queue drains this too— and restored in the same PUT as the
-        // due date.
+        logger.d { "✅ Clone reconciled: temp ${op.tempCardId} → ${serverClone.id}" }
+        return restoreWhatTheCloneDropped(op, serverClone)
+    }
+
+    /**
+     * The Deck clone copies neither the due date nor the color nor the start date: they are set with a change of the
+     * card. It goes to the queue first, so if it fails the copy is still complete in the end.
+     */
+    private suspend fun restoreWhatTheCloneDropped(op: PendingCloneOp, serverClone: Card): Card {
+        // Read from the source card in Room: it is still there when the queue drains this too.
         val source = cardDao.getCardById(op.sourceCardId)
-        val color = serverClone.color ?: source?.color
-        val startdate = serverClone.startdate ?: source?.startdate
-        if (op.restoreDuedate != null || color != serverClone.color || startdate != serverClone.startdate) {
-            // The clone dropped the due date — set it on the real card. Pass title/type/description
-            // so this partial update doesn't blank what the clone already wrote, and keep the
-            // clone's owner so we don't blank it either.
+        val complete = serverClone.copy(
+            duedate = op.restoreDuedate ?: serverClone.duedate,
+            color = serverClone.color ?: source?.color,
+            startdate = serverClone.startdate ?: source?.startdate
+        )
+        val dropped = buildSet {
+            if (complete.duedate != serverClone.duedate) add("duedate")
+            if (complete.color != serverClone.color) add("color")
+            if (complete.startdate != serverClone.startdate) add("startdate")
+        }
+        if (dropped.isEmpty()) return serverClone
+
+        cardDao.getCardById(serverClone.id)?.let { entity ->
+            cardDao.updateCard(
+                entity.copy(
+                    duedate = complete.duedate, color = complete.color, startdate = complete.startdate,
+                    syncStatus = SyncStatus.PENDING_UPDATE, pendingFields = entity.pendingFieldsWith(dropped)
+                )
+            )
+        }
+        try {
+            // Title, description and owner go too: Deck's PUT is a FULL REPLACE, and an omitted field would be RESET.
+            // The response is not stored: it comes without labels, and saving it would take the copied ones off.
             deckApi.updateCard(
                 boardId = op.targetBoardId,
                 stackId = op.targetStackId,
@@ -253,31 +290,19 @@ class CardRepositoryImpl(
                 type = serverClone.type,
                 owner = serverClone.owner,
                 order = null,
-                duedate = op.restoreDuedate ?: serverClone.duedate,
+                duedate = complete.duedate,
                 archived = null,
                 done = null,
-                // Deck's PUT is a FULL REPLACE: an omitted field would be RESET on the server.
-                color = color,
-                startdate = startdate
+                color = complete.color,
+                startdate = complete.startdate
             )
-            // Reflect the due date locally WITHOUT re-deriving the label relations. The clone response carries
-            // the resolved labels (replacePendingCard saves them above), but the updateCard response is a bare
-            // card with no labels: feeding it to saveCardLabelRelations would wipe the copied card's labels
-            // from the local cache until the next full board pull.
-            val duedate = op.restoreDuedate ?: serverClone.duedate
-            finalCard = serverClone.copy(duedate = duedate, color = color, startdate = startdate)
-            cardDao.getCardById(serverClone.id)?.let { entity ->
-                cardDao.updateCard(
-                    entity.copy(
-                        duedate = duedate, color = color, startdate = startdate,
-                        syncStatus = SyncStatus.SYNCED
-                    )
-                )
-            }
+            markCardAsSynced(serverClone.id)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            logger.w(e) { "Card ${serverClone.id} was copied without its dates and color; the queue will set them" }
         }
-        pendingCloneOpDao.deleteByTempCardId(op.tempCardId)
-        logger.d { "✅ Clone reconciled: temp ${op.tempCardId} → ${serverClone.id}" }
-        return finalCard
+        return complete
     }
 
     @OptIn(ExperimentalTime::class)
@@ -318,17 +343,9 @@ class CardRepositoryImpl(
         return try {
             requireOnServer(cardId)
             // The base of the merge is the card **as it is on the server now**, not the local copy: that one
-            // would resend an old description and erase what has been written on the web in the meantime. If
-            // the GET fails, it goes on with the local copy: with no network the PUT will fail too and the
-            // change is queued.
-            val current = try {
-                deckApi.getCard(boardId = boardId, stackId = stackId, cardId = cardId).toDomain()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                logger.w(e) { "Could not read card $cardId before saving it; using the local copy" }
-                cached
-            }
+            // would resend an old description and erase what has been written on the web in the meantime. If it
+            // cannot be read, the change is queued.
+            val current = deckApi.getCard(boardId = boardId, stackId = stackId, cardId = cardId).toDomain()
             val card = deckApi.updateCard(
                 boardId = boardId,
                 stackId = stackId,

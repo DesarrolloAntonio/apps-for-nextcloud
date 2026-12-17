@@ -9,8 +9,10 @@ import com.desarrollodroide.nextcloudapps.model.NotModifiedException
 import com.desarrollodroide.nextcloudapps.model.deck.Activity
 import com.desarrollodroide.nextcloudapps.model.deck.Board
 import com.desarrollodroide.nextcloudapps.model.deck.Label
-import kotlinx.coroutines.flow.Flow
 import com.desarrollodroide.nextcloudapps.model.deck.UpdateBoardRequest
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 class ManageBoardUseCase(
     private val boardRepository: BoardRepository,
@@ -44,7 +46,12 @@ class ManageBoardUseCase(
      * IMPORTANT: ETags are NOT used if there are pending operations, because we need
      * fresh server data to properly sync and resolve conflicts.
      */
-    suspend fun syncBoards(account: NextcloudAccount): Result<Unit> {
+    suspend fun syncBoards(account: NextcloudAccount): Result<Unit> = syncMutex.withLock { downloadAndMerge(account) }
+
+    /** Two syncs at once would merge the answer of one with what the repository noted down for the other. */
+    private val syncMutex = Mutex()
+
+    private suspend fun downloadAndMerge(account: NextcloudAccount): Result<Unit> {
         return runCatching {
             val hasPendingBoardOperations = boardRepository.hasPendingOperations()
             val hasPendingCardOperations = cardRepository.hasPendingOperations()
@@ -69,7 +76,7 @@ class ManageBoardUseCase(
                             logger.d { "📦 Got 304 but cache is empty - clearing ETag and retrying" }
                             boardRepository.clearBoardsCache()
                             // Retry the fetch - this will now get full data
-                            return syncBoards(account)
+                            return downloadAndMerge(account)
                         }
                     }
                     throw error

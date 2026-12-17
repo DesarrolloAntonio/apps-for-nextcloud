@@ -24,6 +24,9 @@ interface PendingCloneOpDao {
     @Query("UPDATE pending_clone_ops SET sourceCardId = :newId WHERE sourceCardId = :oldId")
     suspend fun reassignSourceId(oldId: Int, newId: Int)
 
+    @Query("DELETE FROM pending_clone_ops")
+    suspend fun deleteAll()
+
     @Query("SELECT COUNT(*) FROM pending_clone_ops")
     suspend fun count(): Int
 }

@@ -2,6 +2,7 @@ package com.desarrollodroide.nextcloudapps.data.repository.deck.card
 
 import com.desarrollodroide.nextcloudapps.model.HttpException
 import com.desarrollodroide.nextcloudapps.data.database.dao.CardDao
+import com.desarrollodroide.nextcloudapps.data.sync.InFlightCreates
 import com.desarrollodroide.nextcloudapps.data.database.entities.PendingCloneOpEntity
 import com.desarrollodroide.nextcloudapps.data.database.mappers.toDomain
 import com.desarrollodroide.nextcloudapps.data.repository.deck.FakeAssignedUserDao
@@ -164,6 +165,17 @@ class CardRepositoryImplTest {
             fakeCardDao.cards.values.none { it.title == "Cannot" },
             "the optimistic card is removed: it will never exist"
         )
+    }
+
+    @Test
+    fun `a card created in a list that is not on the server yet waits for the queue`() = runTest {
+        // The server answers the same 403 to a list it does not know.
+        fakeDeckApi.createCardError = HttpException(403, "Permission denied")
+
+        val result = repository.createCard(testAccount, 1, stackId = -5, request = CreateCardRequest(title = "New"))
+
+        assertTrue(result.isSuccess, "the card is lost: ${result.exceptionOrNull()}")
+        assertEquals(SyncStatus.PENDING_CREATE, fakeCardDao.cards.values.single().syncStatus)
     }
 
     @Test
@@ -652,6 +664,38 @@ class CardRepositoryImplTest {
     }
 
     @Test
+    fun `a copy whose dates could not be set is not made again`() = runTest {
+        fakeStackDao.stacks[2] = StackEntity(id = 2, title = "Lista2", boardId = 9, lastModified = 1000L, order = 0)
+        fakeCardDao.cards[5] = createTestCardEntity(id = 5, stackId = 1, title = "Original")
+            .copy(duedate = "2026-07-01T00:00:00+00:00", color = "ff7f50")
+        fakeDeckApi.createCardResult = createTestCardDTO(id = 100, title = "Original", stackId = 2)
+        fakeDeckApi.updateCardResult = null // the PUT that sets them fails
+
+        val result = repository.cloneCard(testAccount, targetBoardId = 9, targetStackId = 2, cardId = 5)
+
+        assertEquals(100, result.getOrThrow().id)
+        assertTrue(fakePendingCloneOpDao.ops.isEmpty(), "the next sync would copy the card again")
+        val copy = assertNotNull(fakeCardDao.cards[100])
+        assertEquals("2026-07-01T00:00:00+00:00", copy.duedate)
+        assertEquals(SyncStatus.PENDING_UPDATE, copy.syncStatus, "its dates still have to go up")
+        assertEquals(setOf("duedate", "color"), fakeCardDao.cards[100]?.pendingFields?.split(',')?.toSet())
+    }
+
+    @Test
+    fun `a copy being made is marked so that the queue does not make another one`() = runTest {
+        fakeCardDao.cards[5] = createTestCardEntity(id = 5, stackId = 1, title = "Original")
+        fakeDeckApi.createCardResult = createTestCardDTO(id = 100, title = "Original", stackId = 2)
+        var marked = false
+        fakeDeckApi.whileCloning = {
+            marked = InFlightCreates.isInFlight(InFlightCreates.DECK, fakePendingCloneOpDao.ops.single().tempCardId)
+        }
+
+        repository.cloneCard(testAccount, targetBoardId = 9, targetStackId = 2, cardId = 5)
+
+        assertTrue(marked)
+    }
+
+    @Test
     fun `copying a card without color or dates does not make an extra PUT`() = runTest {
         fakeStackDao.stacks[2] = StackEntity(id = 2, title = "Lista2", boardId = 9, lastModified = 1000L, order = 0)
         fakeCardDao.cards[5] = createTestCardEntity(id = 5, stackId = 1, title = "Original")
@@ -694,9 +738,9 @@ class CardRepositoryImplTest {
     //
     // Deck's card PUT is a FULL REPLACE: title/stackId/type/order/duedate/startdate/color/
     // description are applied unconditionally, and `done` is nulled when absent. So the repository has to
-    // send the cached card's full state.
+    // send the card's full state.
 
-    /** A cached card with every wipeable field populated. */
+    /** A card with every wipeable field populated, the same here and on the server. */
     private fun seedRichCard(id: Int = 10) {
         fakeCardDao.cards[id] = createTestCardEntity(id = id, stackId = 1, title = "Original", order = 7)
             .copy(
@@ -705,6 +749,13 @@ class CardRepositoryImplTest {
                 color = "CC317C",
                 startdate = "2025-12-25T00:00:00+00:00"
             )
+        fakeDeckApi.getCardResult = createTestCardDTO(id = id, title = "Original", stackId = 1).copy(
+            order = 7,
+            duedate = "2026-01-01T00:00:00+00:00",
+            done = "2026-02-02T00:00:00+00:00",
+            color = "CC317C",
+            startdate = "2025-12-25T00:00:00+00:00"
+        )
     }
 
     @Test
@@ -721,6 +772,22 @@ class CardRepositoryImplTest {
         val sent = assertNotNull(fakeDeckApi.lastUpdateCardArgs)
         assertEquals("Nuevo", sent.title)
         assertEquals("written on the web a moment ago", sent.description)
+    }
+
+    @Test
+    fun `if the card cannot be read the change is queued instead of uploading the local copy`() = runTest {
+        // The server may have a newer description, and a PUT with the local one would erase it.
+        fakeCardDao.cards[10] = createTestCardEntity(id = 10, stackId = 1, title = "Original")
+            .copy(description = "old, from the local copy")
+        fakeDeckApi.getCardResult = null
+        fakeDeckApi.updateCardResult = createTestCardDTO(id = 10, title = "Nuevo", stackId = 1)
+
+        val result = repository.updateCard(testAccount, 1, 1, 10, UpdateCardRequest(title = Patch.Set("Nuevo")))
+
+        assertNull(fakeDeckApi.lastUpdateCardArgs)
+        assertEquals("Nuevo", result.getOrThrow().title)
+        assertEquals(SyncStatus.PENDING_UPDATE, fakeCardDao.cards[10]?.syncStatus)
+        assertEquals(setOf("title"), fakeCardDao.cards[10]?.pendingFields?.split(',')?.toSet())
     }
 
     @Test
@@ -777,7 +844,7 @@ class CardRepositoryImplTest {
     }
 
     @Test
-    fun updateCard_titleOnlyPatch_sendsCachedDuedateDoneColorOrderStartdate() = runTest {
+    fun updateCard_titleOnlyPatch_sendsDuedateDoneColorOrderStartdate() = runTest {
         seedRichCard()
         fakeDeckApi.updateCardResult = createTestCardDTO(id = 10, title = "New", stackId = 1)
 

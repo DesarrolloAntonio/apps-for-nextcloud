@@ -449,7 +449,7 @@ class FakeCommentRepository : CommentRepository {
     )
     var deleteCommentResult: Result<Unit> = Result.success(Unit)
 
-    override suspend fun getComments(account: NextcloudAccount, cardId: Int, limit: Int, offset: Int) = getCommentsResult
+    override suspend fun getComments(account: NextcloudAccount, cardId: Int) = getCommentsResult
 
     override suspend fun createComment(account: NextcloudAccount, cardId: Int, message: String, parentId: Int?) = createCommentResult
     override suspend fun updateComment(account: NextcloudAccount, cardId: Int, commentId: Int, message: String) =

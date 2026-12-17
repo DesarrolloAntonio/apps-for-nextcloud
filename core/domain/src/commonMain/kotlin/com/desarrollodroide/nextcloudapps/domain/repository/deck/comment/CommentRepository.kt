@@ -6,12 +6,8 @@ import kotlinx.coroutines.flow.Flow
 
 interface CommentRepository {
 
-    suspend fun getComments(
-        account: NextcloudAccount,
-        cardId: Int,
-        limit: Int = 100,
-        offset: Int = 0
-    ): Result<List<Comment>>
+    /** All the comments of a card, with the ones that have not been uploaded yet. */
+    suspend fun getComments(account: NextcloudAccount, cardId: Int): Result<List<Comment>>
 
     suspend fun createComment(
         account: NextcloudAccount,

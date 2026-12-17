@@ -1,6 +1,7 @@
 package com.desarrollodroide.nextcloudapps.domain.usecase.deck
 
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
 import kotlinx.coroutines.test.runTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -26,6 +27,19 @@ class ManageBoardUseCaseTest {
             cardRepository = cardRepository,
             syncManager = syncManager
         )
+    }
+
+    // ── syncBoards ───────────────────────────────────────────────────
+
+    @Test
+    fun `two syncs at once run one behind the other`() = runTest {
+        // What the repository notes down about a download is only good for its own merge.
+        val first = async { useCase.syncBoards(account) }
+        val second = async { useCase.syncBoards(account) }
+        first.await().getOrThrow()
+        second.await().getOrThrow()
+
+        assertEquals(listOf("fetch", "merge", "fetch", "merge"), boardRepository.syncSteps)
     }
 
     // ── updateBoardTitle ─────────────────────────────────────────────

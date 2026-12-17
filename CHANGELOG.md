@@ -44,6 +44,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   read-only no longer offer changes that the server rejects.
 - Deck: on iOS, boards with changes waiting to be uploaded say so.
 - Deck: cancelling the pending delete of a card brings it back instead of removing it from the device.
+- Deck: changes made offline are no longer uploaded twice when the app reconnects and refreshes at the same time,
+  and a copied card is not copied again when its dates could not be set.
+- Deck: a list, label or card created while the board is refreshing no longer disappears.
+- Deck: an answer to a comment written offline goes up as an answer, and cards with more than 100 comments show
+  all of them.
+- Deck: a card created in a list that has not been uploaded yet waits for it instead of failing, and an edit made
+  with a bad connection no longer overwrites what was changed on the web.
 - Deck: the formatting buttons of a description write at the cursor instead of at the end.
 - Notes: typing never waits for the connection. The note is saved on the device and uploaded afterwards,
   so text is no longer lost, nor the note duplicated, when both things happened at once.

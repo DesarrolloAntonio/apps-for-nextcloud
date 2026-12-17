@@ -59,11 +59,13 @@ class StackRepositoryImpl(
         boardId: Int
     ): Result<List<Stack>> {
         return try {
+            // Read before asking: what is created while the answer travels is not in it, and it has not been deleted.
+            val known = localIdsOf(boardId)
             val response = deckApi.getStacks(
                 boardId = boardId,
                 ifNoneMatch = getStacksEtag(boardId)
             )
-            saveStacksToDatabase(response.stacks, boardId)
+            saveStacksToDatabase(response.stacks, boardId, known)
             // After saving, never before: with the ETag stored and the write failed, the server would
             // answer 304 from then on and the board would stay stale.
             saveStacksEtag(boardId, response.etag)
@@ -162,6 +164,9 @@ class StackRepositoryImpl(
         order: Int
     ): Result<Stack> {
         return try {
+            // The server does not know the board yet, and it would answer the same 403 as to someone without
+            // permission.
+            if (boardId < 0) throw IllegalStateException("Board $boardId isn't on the server yet")
             val stack = deckApi.createStack(
                 boardId = boardId,
                 title = title,
@@ -298,13 +303,25 @@ class StackRepositoryImpl(
         }
     }
     
+    /** The lists and cards of a board that were on the device at a given moment. */
+    internal class LocalIds(val stacks: Set<Int>, val cards: Set<Int>)
+
+    internal suspend fun localIdsOf(boardId: Int): LocalIds {
+        val stacks = stackDao.getStacksByBoardId(boardId).map { it.id }
+        return LocalIds(
+            stacks = stacks.toSet(),
+            cards = stacks.flatMap { cardDao.getCardsByStackId(it) }.map { it.id }.toSet()
+        )
+    }
+
     private suspend fun saveStacksToDatabase(
         stacks: List<StackDTO>,
-        boardId: Int
+        boardId: Int,
+        known: LocalIds
     ) {
         // A single transaction: it prevents multiple Flow emissions and improves performance.
         database.useWriterConnection { transactor ->
-            transactor.immediateTransaction { saveStacksInTransaction(stacks, boardId) }
+            transactor.immediateTransaction { saveStacksInTransaction(stacks, boardId, known) }
         }
         logger.d { "✅ Saved ${stacks.size} stacks with cards in single transaction" }
     }
@@ -312,12 +329,17 @@ class StackRepositoryImpl(
     /**
      * The body of [saveStacksToDatabase], outside the transaction so it can be tested:
      * `useWriterConnection` needs Room's real connection manager, which a fake database does not have.
+     *
+     * @param known what was on the device when the server was asked. Only that can be missing because it was deleted.
      */
-    internal suspend fun saveStacksInTransaction(stacks: List<StackDTO>, boardId: Int) {
+    internal suspend fun saveStacksInTransaction(stacks: List<StackDTO>, boardId: Int, known: LocalIds) {
         val serverStackIds = stacks.map { it.id }.toSet()
         stackDao.getStacksByBoardId(boardId)
             // Never the ones created offline: the server cannot know them yet.
-            .filter { it.id !in serverStackIds && it.id >= 0 && it.syncStatus != SyncStatus.PENDING_CREATE }
+            .filter {
+                it.id !in serverStackIds && it.id in known.stacks &&
+                    it.id >= 0 && it.syncStatus != SyncStatus.PENDING_CREATE
+            }
             .forEach { stack ->
                 logger.d { "🗑️ Deleting orphaned stack: ${stack.title} (id=${stack.id})" }
                 stackDao.deleteStackById(stack.id)
@@ -347,7 +369,8 @@ class StackRepositoryImpl(
                 .filter {
                     // Pending and local-only cards are not on the server yet, and archived ones are not
                     // returned by `/stacks`, so their absence does not mean they were deleted.
-                    it.id !in remoteCardIds && it.syncStatus == SyncStatus.SYNCED && it.id > 0 && !it.archived
+                    it.id !in remoteCardIds && it.id in known.cards &&
+                        it.syncStatus == SyncStatus.SYNCED && it.id > 0 && !it.archived
                 }
                 .forEach { card ->
                     logger.d { "🗑️ Removing card ${card.id} (${card.title}) from stack ${stackDto.id} - deleted on server" }

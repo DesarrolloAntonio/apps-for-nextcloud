@@ -14,6 +14,7 @@ import com.desarrollodroide.nextcloudapps.model.SessionInfo
 import com.desarrollodroide.nextcloudapps.model.PollResponse
 import com.desarrollodroide.nextcloudapps.model.SavedCredentials
 import com.desarrollodroide.nextcloudapps.model.deck.*
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -296,8 +297,17 @@ class FakeBoardRepository : BoardRepository {
     override fun observeBoards(account: NextcloudAccount) = boardsFlow
 
     override suspend fun getBoard(account: NextcloudAccount, boardId: Int) = storedBoard
-    override suspend fun fetchBoardsFromServer(account: NextcloudAccount) = fetchBoardsResult
-    override suspend fun mergeAndSaveBoards(serverBoards: List<Board>) = mergeResult
+    /** What the sync did and in which order, for the tests that run two at once. */
+    val syncSteps = mutableListOf<String>()
+    override suspend fun fetchBoardsFromServer(account: NextcloudAccount): Result<List<Board>> {
+        syncSteps += "fetch"
+        delay(1_000)
+        return fetchBoardsResult
+    }
+    override suspend fun mergeAndSaveBoards(serverBoards: List<Board>): Result<Unit> {
+        syncSteps += "merge"
+        return mergeResult
+    }
     override suspend fun refreshBoard(account: NextcloudAccount, boardId: Int) = refreshBoardResult
     override suspend fun hasPendingOperations() = hasPendingOps
     override suspend fun createBoard(account: NextcloudAccount, title: String, color: String) = createBoardResult
@@ -424,7 +434,7 @@ class FakeCommentRepository : CommentRepository {
     var updateCommentResult: Result<Comment> = Result.success(testComment())
     var deleteCommentResult: Result<Unit> = Result.success(Unit)
 
-    override suspend fun getComments(account: NextcloudAccount, cardId: Int, limit: Int, offset: Int) = getCommentsResult
+    override suspend fun getComments(account: NextcloudAccount, cardId: Int) = getCommentsResult
 
     override suspend fun createComment(account: NextcloudAccount, cardId: Int, message: String, parentId: Int?) = createCommentResult
     override suspend fun updateComment(account: NextcloudAccount, cardId: Int, commentId: Int, message: String) = updateCommentResult

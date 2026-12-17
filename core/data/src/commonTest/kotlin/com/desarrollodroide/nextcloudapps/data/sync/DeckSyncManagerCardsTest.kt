@@ -111,6 +111,21 @@ class DeckSyncManagerCardsTest {
     }
 
     @Test
+    fun `if the card cannot be read its offline edit waits`() = runTest {
+        // Uploading the local copy would erase what was changed on the web in the meantime.
+        fakeCardRepository.boardIdByStackId[1] = 1
+        fakeCardRepository.pendingUpdateCards.add(
+            createTestCard(id = 500, stackId = 1, title = "QA_Card1_off", description = "old description")
+        )
+        fakeCardRepository.pendingFieldsByCard[500] = setOf("title")
+        fakeCardDeckApi.getCardError = IllegalStateException("timeout")
+
+        syncManager.syncPendingOperations(account = testAccount, serverBoards = mutableListOf(createTestBoard(id = 1)))
+
+        assertTrue(fakeCardDeckApi.sentPuts.isEmpty())
+    }
+
+    @Test
     fun `without knowing which fields were touched - the local card is uploaded`() = runTest {
         // The pair: a queued row may not record its fields, and uploading nothing would be worse than uploading
         // what is there.
@@ -630,8 +645,12 @@ class FakeCardDeckApi : DeckApi {
     /** What arrived in each PUT, whole: it is what the drain merge looks at. */
     val sentPuts = mutableListOf<CardDTO>()
 
-    override suspend fun getCard(boardId: Int, stackId: Int, cardId: Int, ifNoneMatch: String?): CardDTO =
-        serverCardById[cardId] ?: throw NotImplementedError()
+    var getCardError: Exception? = null
+
+    override suspend fun getCard(boardId: Int, stackId: Int, cardId: Int, ifNoneMatch: String?): CardDTO {
+        getCardError?.let { throw it }
+        return serverCardById[cardId] ?: createdCards.firstOrNull { it.id == cardId } ?: throw NotImplementedError()
+    }
     override suspend fun reorderCard(boardId: Int, stackId: Int, cardId: Int, order: Int, newStackId: Int?): List<CardDTO> = throw NotImplementedError()
     override suspend fun assignUser(boardId: Int, stackId: Int, cardId: Int, userId: String): AssignedUserDTO = throw NotImplementedError()
     override suspend fun unassignUser(boardId: Int, stackId: Int, cardId: Int, userId: String) = throw NotImplementedError()
@@ -678,7 +697,7 @@ class FakeCardsCommentsApi : DeckCommentsApi {
 // Fake Comment Repository for Cards test
 class FakeCardsCommentRepository : CommentRepository {
 
-    override suspend fun getComments(account: NextcloudAccount, cardId: Int, limit: Int, offset: Int): Result<List<Comment>> = Result.success(emptyList())
+    override suspend fun getComments(account: NextcloudAccount, cardId: Int): Result<List<Comment>> = Result.success(emptyList())
 
     override suspend fun createComment(account: NextcloudAccount, cardId: Int, message: String, parentId: Int?): Result<Comment> = Result.failure(NotImplementedError())
     override suspend fun updateComment(account: NextcloudAccount, cardId: Int, commentId: Int, message: String): Result<Comment> = Result.failure(NotImplementedError())

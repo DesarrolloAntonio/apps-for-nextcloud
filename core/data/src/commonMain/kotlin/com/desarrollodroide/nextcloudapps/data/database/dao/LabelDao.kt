@@ -74,6 +74,9 @@ interface LabelDao {
     @Query("DELETE FROM labels WHERE boardId = :boardId AND syncStatus = 'SYNCED' AND id NOT IN (:serverIds)")
     suspend fun deleteLabelsRemovedOnServer(boardId: Int, serverIds: List<Int>)
 
+    @Query("SELECT id FROM labels")
+    suspend fun getAllLabelIds(): List<Int>
+
     @Query("DELETE FROM labels WHERE id = :labelId")
     suspend fun deleteLabelById(labelId: Int)
 

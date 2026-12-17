@@ -78,6 +78,18 @@ class BoardRepositoryImpl(
     private var etagToSave: String? = null
     private var hasEtagToSave = false
 
+    /**
+     * The lists and labels that were on the device when the server was asked. Only those can be missing from its answer
+     * because they were deleted: what is created or uploaded while it travels is not in it either.
+     */
+    private class LocalIds(val stacks: Set<Int>, val labels: Set<Int>)
+
+    private suspend fun localIds() =
+        LocalIds(stacks = stackDao.getAllStackIds().toSet(), labels = labelDao.getAllLabelIds().toSet())
+
+    /** The ones of the last download of the list, until it reaches Room. */
+    private var knownAtDownload: LocalIds? = null
+
     private fun saveBoardsEtag(etag: String?) {
         if (etag.isNullOrBlank()) {
             settings.remove(KEY_BOARDS_ETAG)
@@ -92,7 +104,7 @@ class BoardRepositoryImpl(
      * A label or a list that is not SYNCED is left alone: it carries an offline change, and the server
      * copy would erase both the change and the mark that says it has to be uploaded.
      */
-    private suspend fun saveBoardRelations(serverBoard: Board) {
+    private suspend fun saveBoardRelations(serverBoard: Board, known: LocalIds) {
         val boardId = serverBoard.id
 
         aclRuleDao.deleteAclRulesByBoardId(boardId)
@@ -101,7 +113,8 @@ class BoardRepositoryImpl(
         }
 
         val pendingLabelIds = labelDao.getPendingLabels().map { it.id }.toSet()
-        labelDao.deleteLabelsRemovedOnServer(boardId, serverBoard.labels.map { it.id })
+        val createdMeanwhile = labelDao.getAllLabelIds() - known.labels
+        labelDao.deleteLabelsRemovedOnServer(boardId, serverBoard.labels.map { it.id } + createdMeanwhile)
         labelDao.insertLabels(
             serverBoard.labels.filter { it.id !in pendingLabelIds }.map { it.toEntity(boardId) }
         )
@@ -109,7 +122,10 @@ class BoardRepositoryImpl(
         val serverStackIds = serverBoard.stacks.map { it.id }.toSet()
         stackDao.getStacksByBoardId(boardId)
             // Never the ones created offline: the server cannot know them yet.
-            .filter { it.id !in serverStackIds && it.id >= 0 && it.syncStatus != SyncStatus.PENDING_CREATE }
+            .filter {
+                it.id !in serverStackIds && it.id in known.stacks &&
+                    it.id >= 0 && it.syncStatus != SyncStatus.PENDING_CREATE
+            }
             .forEach { stack ->
                 logger.d { "🗑️ Deleting orphaned stack from board $boardId: ${stack.title} (id=${stack.id})" }
                 stackDao.deleteStackById(stack.id)
@@ -124,6 +140,7 @@ class BoardRepositoryImpl(
     
     override suspend fun fetchBoardsFromServer(account: NextcloudAccount): Result<List<Board>> {
         return try {
+            knownAtDownload = localIds()
             val response = deckApi.getBoards(
                 details = true,
                 ifNoneMatch = getBoardsEtag()
@@ -182,6 +199,7 @@ class BoardRepositoryImpl(
 
             // Pre-index serverBoards for O(1) lookup instead of O(n) per iteration
             val serverBoardsById = serverBoards.associateBy { it.id }
+            val known = knownAtDownload ?: localIds()
 
             mergedBoards.forEach { boardEntity ->
                 val serverBoard = serverBoardsById[boardEntity.id]
@@ -196,12 +214,13 @@ class BoardRepositoryImpl(
                 }
 
                 upsertBoard(boardEntity)
-                saveBoardRelations(serverBoard)
+                saveBoardRelations(serverBoard, known)
             }
             
             if (hasEtagToSave) saveBoardsEtag(etagToSave)
             etagToSave = null
             hasEtagToSave = false
+            knownAtDownload = null
             Result.success(Unit)
         } catch (e: Exception) {
             logger.e("Failed to merge and save boards", e)
@@ -440,6 +459,7 @@ class BoardRepositoryImpl(
         val existingEtag = existingBoard?.etag
 
         return try {
+            val known = localIds()
             val boardDTO = deckApi.getBoard(
                 boardId = boardId,
                 ifNoneMatch = existingEtag
@@ -459,7 +479,7 @@ class BoardRepositoryImpl(
 
                 upsertBoard(board.toEntity().copy(syncStatus = SyncStatus.SYNCED))
 
-                saveBoardRelations(board)
+                saveBoardRelations(board, known)
             }
 
             Result.success(true) // Board changed
@@ -618,8 +638,10 @@ class BoardRepositoryImpl(
 
         labelDao.deleteAllLabels()
         boardDao.deleteAllBoards()
+        // Without a foreign key, it does not go with the boards: the next account would make the copies of this one.
+        database.pendingCloneOpDao().deleteAll()
 
-        logger.d { "All Deck tables cleared successfully (cascade delete handled foreign keys)" }
+        logger.d { "All Deck tables cleared" }
     }
 
     override suspend fun hasCachedBoards(): Boolean {
