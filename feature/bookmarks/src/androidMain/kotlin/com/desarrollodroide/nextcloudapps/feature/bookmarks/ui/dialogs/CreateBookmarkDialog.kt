@@ -16,6 +16,7 @@ import androidx.compose.ui.unit.dp
 import com.desarrollodroide.nextcloudapps.model.bookmarks.Folder as BookmarkFolder
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.components.TagChip
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.models.normalizeUrl
+import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.models.parseTags
 import com.desarrollodroide.nextcloudapps.feature.ui.components.exposeTestTags
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -129,7 +130,7 @@ fun CreateBookmarkDialog(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        tagsText.split(",").map { it.trim() }.filter { it.isNotEmpty() }.forEach { tag ->
+                        parseTags(tagsText, known = emptyList()).forEach { tag ->
                             TagChip(tag)
                         }
                     }
@@ -200,7 +201,7 @@ fun CreateBookmarkDialog(
                     if (normalized == null) {
                         urlError = true
                     } else {
-                        val tags = tagsText.split(",").map { it.trim() }.filter { it.isNotEmpty() }
+                        val tags = parseTags(tagsText, known = emptyList())
                         onCreate(
                             normalized,
                             title.ifEmpty { normalized },

@@ -101,7 +101,7 @@ class BookmarksViewModel(
                 observePendingSync(account)
                 // 4. Drain mutations queued while offline, then refresh from the network into Room.
                 syncPendingBookmarksUseCase.push(account)
-                surfacePushErrors()
+                showPushNotices()
                 loadBookmarks()
                 loadFolders()
                 loadTags()
@@ -380,7 +380,7 @@ class BookmarksViewModel(
             val pendingBefore = _uiState.value.pendingSyncCount
             try {
                 syncPendingBookmarksUseCase.push(account)
-                surfacePushErrors()
+                showPushNotices()
                 // Single hash-gated sync (also refreshes counts); folders/tags hit their own endpoints.
                 loadBookmarks()
                 loadFolders()
@@ -441,19 +441,10 @@ class BookmarksViewModel(
 
     // region Folders
 
-    /**
-     * Tells the user what the server REJECTED when draining the queue; `push()` only returns how many items went up.
-     *
-     * Some rejections are final: for a subfolder created inside a folder shared by another user, the API answers 400
-     * "Could not find parent folder" on every retry, and the user would have a folder that only exists on their phone.
-     */
-    private fun surfacePushErrors() {
-        val errors = syncPendingBookmarksUseCase.lastPushErrors
-        if (errors.isEmpty()) return
-        showSnackbar(
-            if (errors.size == 1) errors.first()
-            else "${errors.size} pending changes were rejected by the server. ${errors.first()}"
-        )
+    /** Tells the user what the server did not accept of what was waiting in the queue. */
+    private fun showPushNotices() {
+        val notices = syncPendingBookmarksUseCase.takeNotices()
+        if (notices.isNotEmpty()) showSnackbar(notices.joinToString("\n"))
     }
 
     /** Asks the server for the folder tree. It is stored in Room and drawn by [observeFoldersFromRoom]. */
@@ -1016,12 +1007,16 @@ class BookmarksViewModel(
                 tags = tags,
                 folders = folders
             ).fold(
-                onSuccess = {
+                onSuccess = { created ->
                     // The repository already inserted an optimistic PENDING_CREATE row in Room, so
                     // the Room observer surfaces the new bookmark at the top of the list without a
                     // network round-trip. Just kick a background refresh, and bump the scroll-to-top event.
                     loadBookmarks()
-                    showSnackbar("Bookmark created")
+                    val lostFolder = folderId != ROOT_FOLDER_ID && created.folders == listOf(ROOT_FOLDER_ID)
+                    showSnackbar(
+                        if (lostFolder) "Bookmark created without a folder: that one no longer exists"
+                        else "Bookmark created"
+                    )
                     _uiState.update { it.copy(scrollToTopEvent = it.scrollToTopEvent + 1) }
                 },
                 onFailure = { exception ->
@@ -1088,57 +1083,15 @@ class BookmarksViewModel(
     fun moveBookmarkToFolder(bookmark: Bookmark, targetFolderId: Int) {
         val account = currentAccount ?: return
         viewModelScope.launch {
-            val result = moveBookmark(account, bookmark, targetFolderId)
+            val result = manageBookmarksUseCase.updateBookmark(account, bookmark.id, folders = listOf(targetFolderId))
             loadBookmarks()
             showSnackbar(
                 result.fold(
-                    onSuccess = { leftBehind ->
-                        if (leftBehind == 0) "Bookmark moved"
-                        else "Copied, but couldn't remove it from ${countOf(leftBehind, "folder")}"
-                    },
+                    onSuccess = { "Bookmark moved" },
                     onFailure = { "Failed to move bookmark: ${it.message}" }
                 )
             )
         }
-    }
-
-    /**
-     * Moves a bookmark: it is added to the target and leaves the folders it was in (it can be in several).
-     *
-     * In one go, changing its `folders`: removing it from a folder would leave a copy in the server's trash. Where the
-     * server does not accept that (a shared folder, for example), it is added first and removed afterwards, so that it
-     * is never left without a folder.
-     *
-     * @return from how many folders it could not be removed.
-     */
-    private suspend fun moveBookmark(account: NextcloudAccount, bookmark: Bookmark, targetFolderId: Int): Result<Int> {
-        if (manageBookmarksUseCase.updateBookmark(account, bookmark.id, folders = listOf(targetFolderId)).isSuccess) {
-            return Result.success(0)
-        }
-        return manageBookmarksUseCase.addBookmarkToFolder(account, bookmark.id, targetFolderId)
-            .map { removeFromOtherFolders(account, bookmark, targetFolderId) }
-    }
-
-    /**
-     * Removes [bookmark] from all its folders except [keepFolderId]. Returns how many failed.
-     * The root (-1) counts too: otherwise moving a bookmark from the root to a folder would leave
-     * it visible in "No folder" as well as in the target.
-     */
-    private suspend fun removeFromOtherFolders(
-        account: NextcloudAccount,
-        bookmark: Bookmark,
-        keepFolderId: Int
-    ): Int {
-        val sources = (bookmark.folders.ifEmpty { listOf(-1) }).distinct().filter { it != keepFolderId }
-        var failed = 0
-        sources.forEach { sourceId ->
-            manageBookmarksUseCase.removeBookmarkFromFolder(account, bookmark.id, sourceId)
-                .onFailure { e ->
-                    failed++
-                    logger.w(e) { "Could not remove bookmark ${bookmark.id} from folder $sourceId" }
-                }
-        }
-        return failed
     }
 
     // Trash operations ---------------------------------------------------
@@ -1424,13 +1377,8 @@ class BookmarksViewModel(
         manageBookmarksUseCase.deleteBookmark(account, bookmarkId)
     }
 
-    fun moveSelectedToFolder(targetFolderId: Int) {
-        val byId = _uiState.value.bookmarks.associateBy { it.id }
-        changeSelectedBookmarks("moved") { account, bookmarkId ->
-            // Its folders are needed, not only its id: they are the ones it has to leave.
-            byId[bookmarkId]?.let { moveBookmark(account, it, targetFolderId) }
-                ?: Result.failure<Int>(NoSuchElementException("Bookmark $bookmarkId is not on the list"))
-        }
+    fun moveSelectedToFolder(targetFolderId: Int) = changeSelectedBookmarks("moved") { account, bookmarkId ->
+        manageBookmarksUseCase.updateBookmark(account, bookmarkId, folders = listOf(targetFolderId))
     }
 
     fun addTagsToSelected(tags: List<String>) = changeSelectedBookmarks("tagged", onDone = ::loadTags) { account, id ->

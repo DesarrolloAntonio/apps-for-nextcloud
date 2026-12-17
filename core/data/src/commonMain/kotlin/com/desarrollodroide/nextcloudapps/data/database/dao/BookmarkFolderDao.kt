@@ -5,6 +5,8 @@ import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Upsert
 import com.desarrollodroide.nextcloudapps.data.database.entities.BookmarkFolderEntity
+import com.desarrollodroide.nextcloudapps.data.repository.bookmarks.hasTheSameEditAs
+import com.desarrollodroide.nextcloudapps.model.bookmarks.BookmarksSyncStatus
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -71,12 +73,38 @@ interface BookmarkFolderDao {
      * A plain upsert can't do this — the PK differs, so the temp row would linger.
      */
     @Transaction
-    suspend fun replacePendingFolder(tempId: Int, accountId: String, newFolder: BookmarkFolderEntity) {
-        deleteFolder(tempId, accountId)
-        upsertFolder(newFolder)
+    suspend fun replacePendingFolder(sent: BookmarkFolderEntity, server: BookmarkFolderEntity) {
+        val row = getFolderById(sent.id, sent.accountId)
+        deleteFolder(sent.id, sent.accountId)
+        upsertFolder(
+            when {
+                // Deleted while it was going up.
+                row == null -> server.copy(syncStatus = BookmarksSyncStatus.PENDING_DELETE)
+                row.hasTheSameEditAs(sent) -> server
+                else -> server.copy(
+                    title = row.title,
+                    parentFolder = row.parentFolder,
+                    syncStatus = BookmarksSyncStatus.PENDING_UPDATE
+                )
+            }
+        )
     }
 
-    /** Mark a pushed folder SYNCED (blind push — folders carry no If-Match etag). */
+    /** The server has [sent]. What has been changed since then is still waiting to go up. */
+    @Transaction
+    suspend fun markUploaded(sent: BookmarkFolderEntity) {
+        if (getFolderById(sent.id, sent.accountId)?.hasTheSameEditAs(sent) == true) {
+            markFolderAsSynced(sent.id, sent.accountId)
+        }
+    }
+
+    /** The server does not take [sent]: the row goes back to what the [server] has. See [BookmarkDao.undoRefused]. */
+    @Transaction
+    suspend fun undoRefused(sent: BookmarkFolderEntity, server: BookmarkFolderEntity) {
+        if (getFolderById(sent.id, sent.accountId)?.hasTheSameEditAs(sent) == true) upsertFolder(server)
+    }
+
+    /** To be used through [markUploaded], which checks that there is nothing newer. */
     @Query("UPDATE bookmark_folders SET syncStatus = 'SYNCED' WHERE id = :folderId AND accountId = :accountId")
     suspend fun markFolderAsSynced(folderId: Int, accountId: String)
 }

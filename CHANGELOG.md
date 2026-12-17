@@ -34,7 +34,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Deck: an attachment deleted on the server disappears from the app too, and lists pending in any board
   are included in the number of pending changes.
 - Deck: a board created offline stays at the top of the list once uploaded, instead of jumping to the end.
-- Bookmarks: a tag that contains `|` is no longer split in two.
+- Bookmarks: moving a bookmark to a folder that had been deleted on the web no longer deletes the bookmark for good.
+  The server does that and answers that all went well; the app now checks the folder first.
+- Bookmarks: moving a bookmark out of a folder that somebody shares with you no longer deletes it, for them too.
+- Bookmarks: what the server does not accept (an address that another bookmark has, a folder that no longer exists,
+  a folder that cannot be deleted) is undone and told, instead of saying that it is saved.
+- Bookmarks: deleting a folder takes its bookmarks off the list at once, and the text that asks no longer says that
+  they stay: they come back when the folder is restored.
+- Bookmarks: two quick changes to the same bookmark, or one made while it is being uploaded, are both kept.
+- Bookmarks: a folder created offline can have others inside, and deleting it no longer leaves its bookmarks
+  pending forever and out of sight.
+- Bookmarks: a tag that contains `|`, a backslash or a comma is no longer changed or split in two.
 - Bookmarks: moving a folder that was renamed offline no longer loses the new name.
 - News: articles load from slow servers too, where the download was cut off after 20 seconds. If the
   first download is interrupted, coming back to News completes it.

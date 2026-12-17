@@ -124,7 +124,7 @@ private class RecordingNotesSync(private val r: PushRecorder) : NotesSyncManager
 private class RecordingBookmarksSync(private val r: PushRecorder) : BookmarksSyncManagerContract {
     override fun observePendingBookmarkIds(account: NextcloudAccount): Flow<Set<Int>> = flowOf(emptySet())
     override suspend fun pushPending(account: NextcloudAccount) = r.push()
-    override val lastPushErrors: List<String> = emptyList()
+    override fun takeNotices(): List<String> = emptyList()
 
     override fun observePendingSyncCount(account: NextcloudAccount): Flow<Int> = flowOf(r.pending)
 }

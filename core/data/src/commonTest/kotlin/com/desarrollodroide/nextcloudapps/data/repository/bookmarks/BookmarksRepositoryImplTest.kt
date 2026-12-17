@@ -245,6 +245,9 @@ class FakeBookmarksApi : BookmarksApi {
     override suspend fun emptyTrash() { emptyTrashCalls++ }
     var shouldFail = false
     var bookmarkResponse = BookmarkResponseDTO(status = "success")
+
+    /** The folders the server has, when [folderResponse] does not say. */
+    var liveFolders: List<FolderDTO> = emptyList()
     var folderResponse = FolderResponseDTO(status = "success")
     var publicTokenResponse = PublicTokenResponseDTO(status = "success", item = "token-123")
     var folderHashResponse = FolderHashResponseDTO(status = "success", data = "abc123")
@@ -320,7 +323,7 @@ class FakeBookmarksApi : BookmarksApi {
 
     override suspend fun getFolderHierarchy(root: Int, layers: Int?): FolderResponseDTO = checkFail {
         calledMethods.add("getFolderHierarchy")
-        folderResponse
+        if (folderResponse.data != null) folderResponse else FolderResponseDTO(status = "success", data = liveFolders)
     }
 
     override suspend fun getFolder(id: Int): FolderResponseDTO = checkFail {

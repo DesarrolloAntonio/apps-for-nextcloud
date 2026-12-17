@@ -242,21 +242,6 @@ class FakeBookmarksRepository : BookmarksRepository {
             Result.success(Unit)
         }
 
-    /** (folderId, bookmarkId) pairs passed to [addBookmarkToFolder]. */
-    val addBookmarkToFolderCalls = mutableListOf<Pair<Int, Int>>()
-
-    /** (folderId, bookmarkId) pairs passed to [removeBookmarkFromFolder]. */
-    val removeBookmarkFromFolderCalls = mutableListOf<Pair<Int, Int>>()
-
-    override suspend fun addBookmarkToFolder(account: NextcloudAccount, folderId: Int, bookmarkId: Int): Result<Unit> {
-        addBookmarkToFolderCalls.add(folderId to bookmarkId)
-        return Result.success(Unit)
-    }
-
-    override suspend fun removeBookmarkFromFolder(account: NextcloudAccount, folderId: Int, bookmarkId: Int): Result<Unit> {
-        removeBookmarkFromFolderCalls.add(folderId to bookmarkId)
-        return Result.success(Unit)
-    }
     override suspend fun getFolderPublicToken(account: NextcloudAccount, folderId: Int) = Result.success("token")
     override suspend fun createFolderPublicToken(account: NextcloudAccount, folderId: Int) = Result.success("token")
     override suspend fun deleteFolderPublicToken(account: NextcloudAccount, folderId: Int) = Result.success(Unit)
@@ -486,7 +471,8 @@ class MinimalFakeBoardRepository : BoardRepository {
 class FakeBookmarksSyncManager : BookmarksSyncManagerContract {
     override fun observePendingBookmarkIds(account: NextcloudAccount): Flow<Set<Int>> = flowOf(emptySet())
     var pushCalls = 0
-    override var lastPushErrors: List<String> = emptyList()
+    var notices: List<String> = emptyList()
+    override fun takeNotices(): List<String> = notices.also { notices = emptyList() }
     var fullSyncCalls = 0
     val pendingCount = MutableStateFlow(0)
 

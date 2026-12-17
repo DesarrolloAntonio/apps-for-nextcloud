@@ -131,24 +131,4 @@ class ManageBookmarksUseCaseTest {
         assertTrue(result.isSuccess)
         assertEquals("https://clicked.com", repository.clickBookmarkCalls.first().second)
     }
-
-    // MARK: - addBookmarkToFolder / removeBookmarkFromFolder
-
-    @Test
-    fun `addBookmarkToFolder delegates to repository`() = runTest {
-        val result = useCase.addBookmarkToFolder(account, bookmarkId = 10, folderId = 5)
-
-        assertTrue(result.isSuccess)
-        assertEquals(1, repository.addBookmarkToFolderCalls.size)
-    }
-
-    @Test
-    fun `removeBookmarkFromFolder delegates to repository`() = runTest {
-        val result = useCase.removeBookmarkFromFolder(account, bookmarkId = 10, folderId = 5)
-
-        assertTrue(result.isSuccess)
-        assertEquals(1, repository.removeBookmarkFromFolderCalls.size)
-    }
-
-    // MARK: - exportBookmarks
 }

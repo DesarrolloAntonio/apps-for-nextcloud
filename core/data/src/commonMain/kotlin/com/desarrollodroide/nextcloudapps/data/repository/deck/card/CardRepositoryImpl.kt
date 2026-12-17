@@ -31,6 +31,7 @@ import com.desarrollodroide.nextcloudapps.network.api.deck.DeckApi
 import com.desarrollodroide.nextcloudapps.model.HttpException
 import com.desarrollodroide.nextcloudapps.model.deck.PendingCardLabel
 import com.desarrollodroide.nextcloudapps.network.ktor.isAuthorizationFailure
+import com.desarrollodroide.nextcloudapps.network.ktor.isServerRejection
 import com.desarrollodroide.nextcloudapps.network.mapper.toDomain
 import kotlinx.coroutines.flow.map
 import kotlin.time.Clock
@@ -1041,20 +1042,4 @@ class CardRepositoryImpl(
         labelTitle = labelDao.getLabelsForCard(cardId).find { it.id == labelId }?.title
             ?: "Label #$labelId"
     )
-}
-
-/**
- * Did the server REJECT the request, as opposed to not having been reachable?
- *
- * A client rejection (4xx) is not fixed by retrying: queueing it as a pending change only serves
- * to tell the user "saved" about something that will never be saved. 408 and 429 are excluded:
- * they are transient and deserve the offline queue just like a network failure.
- *
- * 5xx are also queued: the server is unwell at that moment, but the request was valid.
- */
-private fun Throwable.isServerRejection(): Boolean {
-    val http = this as? HttpException ?: return false
-    // Neither is 401: it is the session, not the card (see `isAuthorizationFailure`).
-    if (http.statusCode == 401 || http.statusCode == 408 || http.statusCode == 429) return false
-    return http.statusCode in 400..499
 }

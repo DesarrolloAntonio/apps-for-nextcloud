@@ -4,26 +4,36 @@ import co.touchlab.kermit.Logger
 import com.desarrollodroide.nextcloudapps.data.database.dao.BookmarkDao
 import com.desarrollodroide.nextcloudapps.data.database.dao.BookmarkFolderDao
 import com.desarrollodroide.nextcloudapps.data.database.dao.BookmarkTagDao
+import com.desarrollodroide.nextcloudapps.data.database.entities.BookmarkEntity
 import com.desarrollodroide.nextcloudapps.data.database.mappers.encodeFolderIds
 import com.desarrollodroide.nextcloudapps.data.database.mappers.folderIds
 import com.desarrollodroide.nextcloudapps.data.database.mappers.tagList
 import com.desarrollodroide.nextcloudapps.data.database.mappers.toEntity
+import com.desarrollodroide.nextcloudapps.data.repository.bookmarks.BookmarkUploader
+import com.desarrollodroide.nextcloudapps.data.repository.bookmarks.ROOT_FOLDER
+import com.desarrollodroide.nextcloudapps.data.repository.bookmarks.ServerFolders
+import com.desarrollodroide.nextcloudapps.data.repository.bookmarks.isTemporaryFolder
 import com.desarrollodroide.nextcloudapps.domain.sync.BookmarksSyncManagerContract
+import com.desarrollodroide.nextcloudapps.model.HttpException
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
+import com.desarrollodroide.nextcloudapps.model.bookmarks.Bookmark
 import com.desarrollodroide.nextcloudapps.model.bookmarks.BookmarksSyncStatus
 import com.desarrollodroide.nextcloudapps.model.bookmarks.CreateBookmarkRequest
 import com.desarrollodroide.nextcloudapps.model.bookmarks.CreateFolderRequest
 import com.desarrollodroide.nextcloudapps.model.bookmarks.RenameTagRequest
-import com.desarrollodroide.nextcloudapps.data.repository.bookmarks.pendingUpdateRequest
 import com.desarrollodroide.nextcloudapps.model.bookmarks.UpdateFolderRequest
 import com.desarrollodroide.nextcloudapps.network.api.bookmarks.BookmarksApi
-import com.desarrollodroide.nextcloudapps.model.HttpException
+import com.desarrollodroide.nextcloudapps.network.ktor.isServerRejection
 import com.desarrollodroide.nextcloudapps.network.mapper.toDTO
 import com.desarrollodroide.nextcloudapps.network.mapper.toDomain
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /**
  * Sync of Bookmarks offline changes with the server. Same contract as [NotesSyncManager].
@@ -33,15 +43,13 @@ import kotlinx.coroutines.sync.Mutex
  *   offline.
  *   - CREATE is always POSTed: the server does not duplicate by URL, so repeating one whose response got lost
  *     is safe.
- *   - When a folder's temporary id is reconciled to the real one, the **logical FKs** that pointed at it are
- *     rewritten: the `folders` CSV of bookmarks and the `parentFolder` of subfolders.
- *   - A bookmark CREATE whose `folders` CSV still references an unsynced temp folder id is deferred to a later
- *     round.
- *   - DELETE of a bookmark detaches it from every parent folder (server-side trash), reading the folder ids
- *     from the LOCAL `folders` CSV (no online GET).
+ *   - When a folder's temporary id is reconciled to the real one, what pointed at it is rewritten.
+ *   - What is in a folder that has not been uploaded yet waits for it.
+ *   - What the server refuses is undone and told: see [BookmarkUploader].
  *
- * Owns no coroutine scope; the caller (ViewModel/UseCase) decides when to sync. `tryLock` deduplicates
- * concurrent runs — critical for CREATE, where a double push = a duplicate.
+ * Owns no coroutine scope; the caller (ViewModel/UseCase) decides when to sync. One push at a time: two would create
+ * every queued item twice, and whoever finds another one running waits, because what it asks for next has to be read
+ * after it.
  *
  * Bookmarks, folders and tags are drained here. Tags have no CREATE (they exist by being assigned to a
  * bookmark), so only RENAME (PENDING_UPDATE, carrying the original name in `pendingOldName`) and DELETE
@@ -56,38 +64,31 @@ class BookmarksSyncManager(
 ) : BookmarksSyncManagerContract {
     private val logger = Logger.withTag("BookmarksSyncManager")
     private val pushMutex = Mutex()
+    private val uploader = BookmarkUploader(bookmarksApi, bookmarkDao, bookmarkFolderDao)
 
     private fun accountId(account: NextcloudAccount): String =
         "${account.username}@${account.serverUrl}"
 
-    /** A temp id is a not-yet-synced offline create; -1 is the root sentinel, not a temp id. */
-    private fun Int.isUnsyncedTempId(): Boolean = this < 0 && this != -1
-
     // ==================== Push ====================
 
-    override suspend fun pushPending(account: NextcloudAccount): Result<Int> {
-        if (!pushMutex.tryLock()) {
-            logger.d { "Push already in progress, skipping duplicate" }
-            return Result.success(0)
-        }
-        return try {
-            pushPendingInternal(account)
-        } finally {
-            pushMutex.unlock()
-        }
-    }
+    override suspend fun pushPending(account: NextcloudAccount): Result<Int> =
+        pushMutex.withLock { pushPendingInternal(account) }
 
-    private val _lastPushErrors = mutableListOf<String>()
-    override val lastPushErrors: List<String> get() = _lastPushErrors.toList()
+    /** A set: what cannot be created is tried, and refused, every time. */
+    private val notices = MutableStateFlow(emptySet<String>())
+
+    override fun takeNotices(): List<String> = notices.getAndUpdate { emptySet() }.toList()
+
+    private fun tell(notice: String) = notices.update { it + notice }
 
     private suspend fun pushPendingInternal(account: NextcloudAccount): Result<Int> {
         val id = accountId(account)
         var synced = 0
-        _lastPushErrors.clear()
+        val folders = ServerFolders(bookmarksApi)
         // Folders first so a bookmark inside an offline-created folder finds a real parent id.
-        synced += pushPendingFolders(id)
+        synced += pushPendingFolders(id, folders)
         // Bookmarks next — their `folders` CSV now references real ids (rewritten above).
-        synced += pushPendingBookmarks(id)
+        synced += pushPendingBookmarks(id, account.username, folders)
         // Tags last — a rename/delete replays only after any offline-created bookmark carrying the
         // tag has itself reached the server (bookmark CREATE above already sends its tag CSV).
         synced += pushPendingTags(id)
@@ -97,129 +98,92 @@ class BookmarksSyncManager(
 
     // -------------------- Folders --------------------
 
-    private suspend fun pushPendingFolders(id: String): Int {
-        val pending = bookmarkFolderDao.getPendingFolders(id)
-        if (pending.isEmpty()) return 0
+    private suspend fun pushPendingFolders(id: String, folders: ServerFolders): Int {
         var synced = 0
 
-        // The one the repository is creating right now is not ours (see InFlightCreates).
-        pending.filter {
-            it.syncStatus == BookmarksSyncStatus.PENDING_CREATE &&
-                !InFlightCreates.isInFlight(InFlightCreates.BOOKMARK_FOLDERS, it.id)
-        }.forEach { folder ->
-            // Defer if the parent is itself an offline folder not yet on the server.
-            if (folder.parentFolder.isUnsyncedTempId()) return@forEach
+        // Each one is read again: uploading its parent has just given it another one.
+        val created = bookmarkFolderDao.getPendingFolders(id)
+            .filter { it.syncStatus == BookmarksSyncStatus.PENDING_CREATE }
+            .sortedByDescending { it.id }
+        created.forEach { pending ->
+            val folder = bookmarkFolderDao.getFolderById(pending.id, id) ?: return@forEach
+            // The one the repository is creating right now is not ours (see InFlightCreates).
+            if (InFlightCreates.isInFlight(InFlightCreates.BOOKMARK_FOLDERS, folder.id)) return@forEach
+            // Its parent has not been uploaded yet.
+            if (folder.parentFolder.isTemporaryFolder()) return@forEach
             try {
+                val parent = folder.parentFolder.takeIf { folders.has(it) } ?: ROOT_FOLDER
                 val real = bookmarksApi.createFolder(
-                    CreateFolderRequest(title = folder.title, parentFolder = folder.parentFolder).toDTO()
+                    CreateFolderRequest(title = folder.title, parentFolder = parent).toDTO()
                 ).item?.toDomain()
                 if (real != null) {
-                    val tempId = folder.id
-                    bookmarkFolderDao.replacePendingFolder(tempId, id, real.toEntity(id))
-                    rewriteFolderReferences(id, tempId, real.id)
+                    uploader.adoptFolder(folder, real.toEntity(id))
+                    folders.add(real.toEntity(id))
                     synced++
+                    if (parent != folder.parentFolder) {
+                        tell("The folder \"${folder.title}\" is now in the root: the one it was in no longer exists")
+                    }
                 }
             } catch (e: Exception) {
-                // A server rejection here is DETERMINISTIC: creating a subfolder inside a folder SHARED by
-                // another user answers 400 "Could not find parent folder", and retrying will never fix it. So
-                // the user is told that the folder only exists on this device.
                 logger.e(e) { "Failed to push created folder ${folder.id}" }
-                _lastPushErrors += "Couldn't create the folder \"${folder.title}\" on the server: ${e.message}"
+                // It will be refused every time (inside a read-only folder of somebody else, for example), so the user
+                // is told that the folder only exists on this device.
+                if (e.isServerRejection()) {
+                    tell("Couldn't create the folder \"${folder.title}\": the server doesn't allow it")
+                }
             }
         }
 
-        pending.filter { it.syncStatus == BookmarksSyncStatus.PENDING_UPDATE }.forEach { folder ->
+        bookmarkFolderDao.getPendingFolders(id).filter {
+            it.syncStatus == BookmarksSyncStatus.PENDING_UPDATE && !it.parentFolder.isTemporaryFolder()
+        }.forEach { folder ->
             try {
-                bookmarksApi.updateFolder(
-                    folder.id,
-                    UpdateFolderRequest(title = folder.title, parentFolder = folder.parentFolder).toDTO()
+                val refusal = uploader.uploadEdit(
+                    folder, UpdateFolderRequest(title = folder.title, parentFolder = folder.parentFolder), folders
                 )
-                bookmarkFolderDao.markFolderAsSynced(folder.id, id)
-                synced++
+                if (refusal == null) synced++ else tell("Couldn't change the folder \"${folder.title}\": $refusal")
             } catch (e: Exception) {
                 logger.e(e) { "Failed to push updated folder ${folder.id}" }
             }
         }
 
-        pending.filter { it.syncStatus == BookmarksSyncStatus.PENDING_DELETE }.forEach { folder ->
+        val deleted = bookmarkFolderDao.getPendingFolders(id)
+            .filter { it.syncStatus == BookmarksSyncStatus.PENDING_DELETE }
+        if (deleted.isNotEmpty()) {
             try {
-                bookmarksApi.deleteFolder(folder.id)
-                bookmarkFolderDao.deleteFolder(folder.id, id)
-                synced++
-            } catch (e: HttpException) {
-                if (e.statusCode == 404) {
-                    bookmarkFolderDao.deleteFolder(folder.id, id)
-                    synced++
-                } else {
-                    logger.e(e) { "Failed to push deleted folder ${folder.id} (${e.statusCode})" }
-                }
+                val refused = uploader.delete(deleted)
+                refused.forEach { tell("Couldn't delete the folder \"${it.title}\": the server doesn't allow it") }
+                synced += deleted.size - refused.size
             } catch (e: Exception) {
-                logger.e(e) { "Failed to push deleted folder ${folder.id}" }
+                logger.e(e) { "Failed to push deleted folders" }
             }
         }
         return synced
     }
 
-    /**
-     * After a folder's temp id is reconciled to a real one, rewrite the logical FKs that pointed at
-     * it: the `folders` CSV of bookmarks and the `parentFolder` of subfolders. Keeps each row's
-     * syncStatus untouched, so an offline bookmark stays PENDING_CREATE (and is pushed afterwards
-     * with the real folder id).
-     */
-    private suspend fun rewriteFolderReferences(id: String, tempId: Int, realId: Int) {
-        bookmarkDao.getAllBookmarks(id).forEach { bm ->
-            val folders = bm.folderIds
-            if (tempId in folders) {
-                val rewritten = folders.map { if (it == tempId) realId else it }
-                bookmarkDao.upsertBookmark(bm.copy(folders = encodeFolderIds(rewritten)))
-            }
-        }
-        bookmarkFolderDao.getFolders(id).forEach { sub ->
-            if (sub.parentFolder == tempId) {
-                bookmarkFolderDao.upsertFolder(sub.copy(parentFolder = realId))
-            }
-        }
-    }
-
     // -------------------- Bookmarks --------------------
 
-    private suspend fun pushPendingBookmarks(id: String): Int {
-        val pending = bookmarkDao.getPendingBookmarks(id)
-        if (pending.isEmpty()) return 0
+    private suspend fun pushPendingBookmarks(id: String, me: String, folders: ServerFolders): Int {
+        // What is in a folder that has not been uploaded yet waits for it.
+        val pending = bookmarkDao.getPendingBookmarks(id).filterNot { bookmark ->
+            bookmark.syncStatus != BookmarksSyncStatus.PENDING_DELETE &&
+                bookmark.folderIds.any { it.isTemporaryFolder() }
+        }
         var synced = 0
 
         // CREATE: temp-id rows. They are always POSTed: the Bookmarks server does not duplicate by URL —a POST
         // with a URL it already has UPDATES that bookmark (title and description from the POST, folders
         // added)—, so retrying a POST whose response got lost is safe.
-        val creates = pending.filter {
+        pending.filter {
             // The one the repository is uploading right now is not ours (see InFlightCreates).
             it.syncStatus == BookmarksSyncStatus.PENDING_CREATE &&
                 !InFlightCreates.isInFlight(InFlightCreates.BOOKMARKS, it.id)
-        }
-        if (creates.isNotEmpty()) {
-            creates.forEach { bm ->
-                // Defer if this bookmark still lives in an offline folder not yet on the server.
-                if (bm.folderIds.any { it.isUnsyncedTempId() }) return@forEach
-                try {
-                    val real = bookmarksApi.createBookmark(
-                        CreateBookmarkRequest(
-                            url = bm.url,
-                            title = bm.title,
-                            description = bm.description,
-                            tags = bm.tagList,
-                            folders = bm.folderIds.ifEmpty { listOf(-1) }
-                        ).toDTO()
-                    ).item?.toDomain()
-                    if (real != null) {
-                        val reconciled = real.toEntity(id).copy(
-                            folders = encodeFolderIds(bm.folderIds.ifEmpty { real.folders })
-                        )
-                        bookmarkDao.replacePendingBookmark(bm.id, id, reconciled)
-                        synced++
-                    }
-                } catch (e: Exception) {
-                    logger.e(e) { "Failed to push created bookmark ${bm.id}" }
-                }
+        }.forEach { bookmark ->
+            try {
+                if (pushCreatedBookmark(id, bookmark, folders)) synced++
+            } catch (e: Exception) {
+                logger.e(e) { "Failed to push created bookmark ${bookmark.id}" }
+                if (e.isServerRejection()) tell("Couldn't save \"${bookmark.title}\": the server doesn't allow it")
             }
         }
 
@@ -227,43 +191,60 @@ class BookmarksSyncManager(
         //
         // The Bookmarks PUT is partial, so sending the whole row would erase on the server whatever had been
         // written from the web in the meantime.
-        pending.filter { it.syncStatus == BookmarksSyncStatus.PENDING_UPDATE }.forEach { bm ->
+        pending.filter { it.syncStatus == BookmarksSyncStatus.PENDING_UPDATE }.forEach { bookmark ->
             try {
-                bookmarksApi.updateBookmark(bm.id, bm.pendingUpdateRequest().toDTO())
-                bookmarkDao.markBookmarkAsSynced(bm.id, id)
-                synced++
+                val refusal = uploader.uploadEdit(bookmark, me, folders)
+                if (refusal == null) synced++ else tell("Couldn't change \"${bookmark.title}\": $refusal")
             } catch (e: Exception) {
-                logger.e(e) { "Failed to push updated bookmark ${bm.id}" }
+                logger.e(e) { "Failed to push updated bookmark ${bookmark.id}" }
             }
         }
 
-        // DELETE: soft-deleted rows: detach from every parent folder (server-side trash), reading
-        // the folder ids from the local CSV. 404 means it's already gone → continue.
-        pending.filter { it.syncStatus == BookmarksSyncStatus.PENDING_DELETE }.forEach { bm ->
+        pending.filter { it.syncStatus == BookmarksSyncStatus.PENDING_DELETE }.forEach { bookmark ->
             try {
-                val folderIds = bm.folderIds.ifEmpty { listOf(-1) }
-                for (folderId in folderIds) {
-                    try {
-                        bookmarksApi.removeBookmarkFromFolder(folderId, bm.id)
-                    } catch (e: HttpException) {
-                        if (e.statusCode != 404) throw e
-                    }
-                }
-                bookmarkDao.deleteBookmark(bm.id, id)
+                uploader.moveToTrash(bookmark)
+                bookmarkDao.deleteBookmark(bookmark.id, id)
                 synced++
             } catch (e: Exception) {
-                val http = e as? HttpException
-                if (http != null && http.statusCode in 400..499 && http.statusCode !in setOf(401, 408, 429)) {
+                logger.e(e) { "Failed to push deleted bookmark ${bookmark.id}" }
+                if (e.isServerRejection()) {
                     // A rejection (someone else's read-only folder, for example) is not fixed by retrying: it
                     // leaves the queue and the bookmark comes back.
-                    bookmarkDao.upsertBookmark(bm.copy(syncStatus = BookmarksSyncStatus.SYNCED))
-                    _lastPushErrors += "Couldn't delete \"${bm.title}\": the server refused it (${http.statusCode})"
+                    bookmarkDao.upsertBookmark(bookmark.copy(syncStatus = BookmarksSyncStatus.SYNCED))
+                    tell("Couldn't delete \"${bookmark.title}\": the server doesn't allow it")
                 }
-                logger.e(e) { "Failed to push deleted bookmark ${bm.id}" }
             }
         }
         return synced
     }
+
+    /** If it cannot be in its folder (it is gone, or it is read-only), it is created without one. */
+    private suspend fun pushCreatedBookmark(id: String, bookmark: BookmarkEntity, folders: ServerFolders): Boolean {
+        val wanted = bookmark.folderIds.ifEmpty { listOf(ROOT_FOLDER) }
+        val there = wanted.filter { folders.has(it) }.ifEmpty { listOf(ROOT_FOLDER) }
+        val (real, target) = try {
+            create(bookmark, there) to there
+        } catch (e: HttpException) {
+            if (!e.isServerRejection() || there == listOf(ROOT_FOLDER)) throw e
+            create(bookmark, listOf(ROOT_FOLDER)) to listOf(ROOT_FOLDER)
+        }
+        if (real == null) return false
+        UploadedIds.record(UploadedIds.BOOKMARKS, bookmark.id, real.id)
+        bookmarkDao.replacePendingBookmark(bookmark, real.toEntity(id).copy(folders = encodeFolderIds(target)))
+        if (target != wanted) tell("\"${bookmark.title}\" was saved without a folder: it can't be in the one it was in")
+        return true
+    }
+
+    private suspend fun create(bookmark: BookmarkEntity, folders: List<Int>): Bookmark? =
+        bookmarksApi.createBookmark(
+            CreateBookmarkRequest(
+                url = bookmark.url,
+                title = bookmark.title,
+                description = bookmark.description,
+                tags = bookmark.tagList,
+                folders = folders
+            ).toDTO()
+        ).item?.toDomain()
 
     // -------------------- Tags --------------------
 

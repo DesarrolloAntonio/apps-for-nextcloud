@@ -217,6 +217,15 @@ class BookmarksOfflineFirstTest {
     }
 
     @Test
+    fun `a tag with a backslash is read as it was written`() = runTest {
+        // `\\p` is how a vertical bar is stored.
+        val tags = listOf("C:\\pics", "a|b", "\\\\server\\|x", "\\")
+        dao.stored.add(bookmarkEntity(id = 5, accountId = accId, tags = encodeTags(tags)))
+
+        assertEquals(tags, dao.getBookmarkById(5, accId)!!.toDomain().tags)
+    }
+
+    @Test
     fun `a tag with a vertical bar can be renamed and deleted`() = runTest {
         fakeApi.shouldFail = true
         tagDao.stored.add(tagEntity(name = "a|b", accountId = accId))
@@ -413,6 +422,7 @@ class BookmarksOfflineFirstTest {
             )
         )
 
+        fakeApi.liveFolders = listOf(folderDTO(id = 8), folderDTO(id = 3))
         repository.updateFolder(account, 8, UpdateFolderRequest(parentFolder = 3))
 
         val put = fakeApi.updateFolderRequests.single()
@@ -424,6 +434,7 @@ class BookmarksOfflineFirstTest {
     fun `with nothing pending - moving a folder sends only its parent`() = runTest {
         folderDao.stored.add(folderEntity(id = 8, accountId = accId, title = "Same"))
 
+        fakeApi.liveFolders = listOf(folderDTO(id = 8), folderDTO(id = 3))
         repository.updateFolder(account, 8, UpdateFolderRequest(parentFolder = 3))
 
         assertNull(fakeApi.updateFolderRequests.single().title)
@@ -757,7 +768,7 @@ class FakeBookmarkDao : BookmarkDao {
 
     override suspend fun markBookmarkAsSynced(bookmarkId: Int, accountId: String) {
         val i = stored.indexOfFirst { it.id == bookmarkId && it.accountId == accountId }
-        if (i >= 0) stored[i] = stored[i].copy(syncStatus = BookmarksSyncStatus.SYNCED)
+        if (i >= 0) stored[i] = stored[i].copy(syncStatus = BookmarksSyncStatus.SYNCED, pendingFields = null)
     }
 
     override suspend fun getSyncedBookmarkIds(accountId: String): List<Int> =

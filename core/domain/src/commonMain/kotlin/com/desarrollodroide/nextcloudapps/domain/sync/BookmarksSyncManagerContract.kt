@@ -12,10 +12,11 @@ interface BookmarksSyncManagerContract {
     suspend fun pushPending(account: NextcloudAccount): Result<Int>
 
     /**
-     * Reasons for the submissions the server REJECTED in the last push, so the UI can report them.
-     * `pushPending` only returns how many items were uploaded. Empty = the push was clean.
+     * What the user has to know about the changes uploaded so far: the ones the server refused, or could not take as they
+     * were. They wait here until somebody asks, because the queue is usually drained with Bookmarks closed, and asking
+     * takes them away.
      */
-    val lastPushErrors: List<String>
+    fun takeNotices(): List<String>
 
     fun observePendingSyncCount(account: NextcloudAccount): Flow<Int>
 

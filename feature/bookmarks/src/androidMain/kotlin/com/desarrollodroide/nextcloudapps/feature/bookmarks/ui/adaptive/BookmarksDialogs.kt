@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.components.BookmarkDetailSheet
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.dialogs.*
+import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.models.parseTags
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.models.BookmarksUiState
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.viewmodel.BookmarksViewModel
 import com.desarrollodroide.nextcloudapps.model.bookmarks.Bookmark
@@ -427,7 +428,7 @@ private fun BulkTagDialog(
         confirmButton = {
             TextButton(
                 onClick = {
-                    val tags = tagsText.split(",").map { it.trim() }.filter { it.isNotEmpty() }
+                    val tags = parseTags(tagsText, known = availableTags)
                     if (tags.isNotEmpty()) onApply(tags)
                 },
                 enabled = tagsText.isNotBlank()

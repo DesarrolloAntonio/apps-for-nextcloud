@@ -114,22 +114,6 @@ class ManageBookmarksUseCase(
     ): Result<Unit> {
         return bookmarksRepository.clickBookmark(account, url)
     }
-    
-    suspend fun addBookmarkToFolder(
-        account: NextcloudAccount,
-        bookmarkId: Int,
-        folderId: Int
-    ): Result<Unit> {
-        return bookmarksRepository.addBookmarkToFolder(account, folderId, bookmarkId)
-    }
-    
-    suspend fun removeBookmarkFromFolder(
-        account: NextcloudAccount,
-        bookmarkId: Int,
-        folderId: Int
-    ): Result<Unit> {
-        return bookmarksRepository.removeBookmarkFromFolder(account, folderId, bookmarkId)
-    }
 
     private fun isValidUrl(url: String): Boolean {
         return try {

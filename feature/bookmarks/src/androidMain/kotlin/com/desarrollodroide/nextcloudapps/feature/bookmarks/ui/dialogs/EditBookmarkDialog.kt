@@ -13,7 +13,9 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.desarrollodroide.nextcloudapps.model.bookmarks.Bookmark
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.components.TagChip
+import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.models.joinTags
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.models.normalizeUrl
+import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.models.parseTags
 import com.desarrollodroide.nextcloudapps.feature.ui.components.exposeTestTags
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -26,7 +28,7 @@ fun EditBookmarkDialog(
     var title by rememberSaveable { mutableStateOf(bookmark.title) }
     var url by rememberSaveable { mutableStateOf(bookmark.url) }
     var description by rememberSaveable { mutableStateOf(bookmark.description) }
-    var tagsText by rememberSaveable { mutableStateOf(bookmark.tags.joinToString(", ")) }
+    var tagsText by rememberSaveable { mutableStateOf(joinTags(bookmark.tags)) }
     var urlError by rememberSaveable { mutableStateOf(false) }
     
     AlertDialog(
@@ -111,7 +113,7 @@ fun EditBookmarkDialog(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        tagsText.split(",").map { it.trim() }.filter { it.isNotEmpty() }.forEach { tag ->
+                        parseTags(tagsText, known = bookmark.tags).forEach { tag ->
                             TagChip(tag)
                         }
                     }
@@ -127,7 +129,7 @@ fun EditBookmarkDialog(
                     if (normalized == null) {
                         urlError = true
                     } else {
-                        val tags = tagsText.split(",").map { it.trim() }.filter { it.isNotEmpty() }
+                        val tags = parseTags(tagsText, known = bookmark.tags)
                         onSave(title, normalized, description, tags)
                     }
                 }

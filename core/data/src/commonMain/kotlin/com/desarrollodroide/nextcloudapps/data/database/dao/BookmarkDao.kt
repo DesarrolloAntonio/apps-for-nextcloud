@@ -5,6 +5,9 @@ import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Upsert
 import com.desarrollodroide.nextcloudapps.data.database.entities.BookmarkEntity
+import com.desarrollodroide.nextcloudapps.data.repository.bookmarks.hasTheSameEditAs
+import com.desarrollodroide.nextcloudapps.data.repository.bookmarks.withEditsSince
+import com.desarrollodroide.nextcloudapps.model.bookmarks.BookmarksSyncStatus
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -65,15 +68,39 @@ interface BookmarkDao {
      * A plain upsert can't do this — the PK differs, so the temp row would linger.
      */
     @Transaction
-    suspend fun replacePendingBookmark(tempId: Int, accountId: String, newBookmark: BookmarkEntity) {
-        deleteBookmark(tempId, accountId)
-        upsertBookmark(newBookmark)
+    suspend fun replacePendingBookmark(sent: BookmarkEntity, server: BookmarkEntity) {
+        val row = getBookmarkById(sent.id, sent.accountId)
+        deleteBookmark(sent.id, sent.accountId)
+        if (row != null) {
+            upsertBookmark(server.withEditsSince(sent, row))
+        } else if (getBookmarkById(server.id, server.accountId) == null) {
+            // Deleted while it was going up. If the server has answered with a bookmark that was already here (it keeps
+            // one per address), that one was not what was deleted.
+            upsertBookmark(server.copy(syncStatus = BookmarksSyncStatus.PENDING_DELETE))
+        }
+    }
+
+    /** The server has [sent]. What has been edited since then is still waiting to go up. */
+    @Transaction
+    suspend fun markUploaded(sent: BookmarkEntity) {
+        if (getBookmarkById(sent.id, sent.accountId)?.hasTheSameEditAs(sent) == true) {
+            markBookmarkAsSynced(sent.id, sent.accountId)
+        }
     }
 
     /**
-     * Mark a pushed bookmark SYNCED (bookmarks carry no If-Match etag).
-     *
-     * `pendingFields` is cleared here: it has been uploaded, so what was recorded no longer applies.
+     * The server does not take [sent]: the row goes back to what the [server] has, or goes away if it is null. Unless it
+     * has been edited since then, and then that edit will have its own answer.
+     */
+    @Transaction
+    suspend fun undoRefused(sent: BookmarkEntity, server: BookmarkEntity?) {
+        if (getBookmarkById(sent.id, sent.accountId)?.hasTheSameEditAs(sent) != true) return
+        if (server == null) deleteBookmark(sent.id, sent.accountId) else upsertBookmark(server)
+    }
+
+    /**
+     * `pendingFields` is cleared here: it has been uploaded, so what was recorded no longer applies. To be used through
+     * [markUploaded], which checks that there is nothing newer.
      */
     @Query(
         "UPDATE bookmarks SET syncStatus = 'SYNCED', pendingFields = NULL " +

@@ -16,8 +16,8 @@ class SyncPendingBookmarksUseCase(
     suspend fun push(account: NextcloudAccount): Result<Int> =
         syncManager.pushPending(account)
 
-    /** Reasons for what the server rejected in the last push. Empty = nothing was rejected. */
-    val lastPushErrors: List<String> get() = syncManager.lastPushErrors
+    /** See [BookmarksSyncManagerContract.takeNotices]. */
+    fun takeNotices(): List<String> = syncManager.takeNotices()
 
     fun observePendingSyncCount(account: NextcloudAccount): Flow<Int> =
         syncManager.observePendingSyncCount(account)

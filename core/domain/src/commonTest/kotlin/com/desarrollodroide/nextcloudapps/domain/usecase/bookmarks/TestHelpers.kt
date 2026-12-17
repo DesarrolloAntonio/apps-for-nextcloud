@@ -108,8 +108,6 @@ class FakeBookmarksRepository : BookmarksRepository {
     var createFolderResult: Result<Folder> = Result.success(testFolder())
     var updateFolderResult: Result<Folder> = Result.success(testFolder())
     var deleteFolderResult: Result<Unit> = Result.success(Unit)
-    var addBookmarkToFolderResult: Result<Unit> = Result.success(Unit)
-    var removeBookmarkFromFolderResult: Result<Unit> = Result.success(Unit)
     var getFolderPublicTokenResult: Result<String> = Result.success("public-token-123")
     var createFolderPublicTokenResult: Result<String> = Result.success("new-public-token")
     var deleteFolderPublicTokenResult: Result<Unit> = Result.success(Unit)
@@ -156,8 +154,6 @@ class FakeBookmarksRepository : BookmarksRepository {
     val createFolderCalls = mutableListOf<Triple<NextcloudAccount, String, Int>>()
     val updateFolderCalls = mutableListOf<Triple<NextcloudAccount, Int, UpdateFolderRequest>>()
     val deleteFolderCalls = mutableListOf<Pair<NextcloudAccount, Int>>()
-    val addBookmarkToFolderCalls = mutableListOf<Triple<NextcloudAccount, Int, Int>>()
-    val removeBookmarkFromFolderCalls = mutableListOf<Triple<NextcloudAccount, Int, Int>>()
     val getFolderPublicTokenCalls = mutableListOf<Pair<NextcloudAccount, Int>>()
     val createFolderPublicTokenCalls = mutableListOf<Pair<NextcloudAccount, Int>>()
     val deleteFolderPublicTokenCalls = mutableListOf<Pair<NextcloudAccount, Int>>()
@@ -240,16 +236,6 @@ class FakeBookmarksRepository : BookmarksRepository {
     override suspend fun deleteFolder(account: NextcloudAccount, folderId: Int): Result<Unit> {
         deleteFolderCalls.add(account to folderId)
         return deleteFolderResult
-    }
-
-    override suspend fun addBookmarkToFolder(account: NextcloudAccount, folderId: Int, bookmarkId: Int): Result<Unit> {
-        addBookmarkToFolderCalls.add(Triple(account, folderId, bookmarkId))
-        return addBookmarkToFolderResult
-    }
-
-    override suspend fun removeBookmarkFromFolder(account: NextcloudAccount, folderId: Int, bookmarkId: Int): Result<Unit> {
-        removeBookmarkFromFolderCalls.add(Triple(account, folderId, bookmarkId))
-        return removeBookmarkFromFolderResult
     }
 
     override suspend fun getFolderPublicToken(account: NextcloudAccount, folderId: Int): Result<String> {

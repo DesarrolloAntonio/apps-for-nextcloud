@@ -27,14 +27,13 @@ fun DeleteFolderDialog(
                 tint = MaterialTheme.colorScheme.error
             )
         },
-        // Deleting a folder sends it to the TRASH together with its subfolders (both can be restored), and the
-        // bookmarks inside are NOT deleted: they are left without a folder. The text must say that, not
-        // "everything inside is deleted".
+        // Deleting a folder sends it to the trash with everything inside. The bookmarks do not show up there on their
+        // own, but they come back when the folder is restored.
         title = { Text("Move folder to trash") },
         text = {
             Text(
-                "\"$folderTitle\" and its subfolders go to the trash, where you can restore " +
-                    "them. The bookmarks inside stay, but without a folder."
+                "\"$folderTitle\" goes to the trash with its subfolders and bookmarks. " +
+                    "Restoring the folder brings them back."
             )
         },
         confirmButton = {

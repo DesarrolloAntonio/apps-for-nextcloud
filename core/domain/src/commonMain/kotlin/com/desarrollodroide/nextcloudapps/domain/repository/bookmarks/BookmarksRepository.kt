@@ -89,18 +89,6 @@ interface BookmarksRepository {
         folderId: Int
     ): Result<Unit>
 
-    suspend fun addBookmarkToFolder(
-        account: NextcloudAccount,
-        folderId: Int,
-        bookmarkId: Int
-    ): Result<Unit>
-    
-    suspend fun removeBookmarkFromFolder(
-        account: NextcloudAccount,
-        folderId: Int,
-        bookmarkId: Int
-    ): Result<Unit>
-    
     suspend fun getFolderPublicToken(
         account: NextcloudAccount,
         folderId: Int

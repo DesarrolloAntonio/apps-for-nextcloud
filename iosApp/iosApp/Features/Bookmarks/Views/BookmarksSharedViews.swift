@@ -125,8 +125,8 @@ struct BookmarksSidebarContent: View {
         } message: { _ in
             Text("The new name applies to every bookmark with this tag.")
         }
-        // The folder and its subfolders go to the TRASH (restorable) and the bookmarks inside are NOT deleted,
-        // they are left without a folder.
+        // The bookmarks of a deleted folder do not show up in the trash on their own, but they come back when the folder
+        // is restored.
         .alert(
             "Move folder to trash",
             isPresented: Binding(
@@ -141,13 +141,13 @@ struct BookmarksSidebarContent: View {
                 folderToDelete = nil
             }
         } message: { folder in
-            Text("\"\(folder.title)\" and its subfolders go to the trash, where you can restore them. The bookmarks inside stay, but without a folder.")
+            Text("\"\(folder.title)\" goes to the trash with its subfolders and bookmarks. Restoring the folder brings them back.")
         }
         .alert("Move selected folders to trash?", isPresented: $showBulkDeleteConfirm) {
             Button("Cancel", role: .cancel) { }
             Button("Move to trash", role: .destructive) { viewModel.deleteSelectedFolders() }
         } message: {
-            Text("They go with their subfolders, and you can restore them. The bookmarks inside stay, but without a folder.")
+            Text("They go with their subfolders and bookmarks. Restoring a folder brings back what it had.")
         }
         .alert(
             "Delete tag",

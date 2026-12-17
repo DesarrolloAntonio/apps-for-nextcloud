@@ -19,4 +19,6 @@ internal object UploadedIds {
 
     const val NOTES = InFlightCreates.NOTES
     const val DECK = InFlightCreates.DECK
+    const val BOOKMARKS = InFlightCreates.BOOKMARKS
+    const val BOOKMARK_FOLDERS = InFlightCreates.BOOKMARK_FOLDERS
 }

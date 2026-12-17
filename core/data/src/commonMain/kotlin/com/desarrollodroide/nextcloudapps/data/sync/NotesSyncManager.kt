@@ -7,6 +7,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.NonCancellable
 import com.desarrollodroide.nextcloudapps.network.ktor.isAuthorizationFailure
+import com.desarrollodroide.nextcloudapps.network.ktor.isServerRejection
 import com.desarrollodroide.nextcloudapps.data.repository.notes.neverReachedTheServer
 import co.touchlab.kermit.Logger
 import com.desarrollodroide.nextcloudapps.data.database.dao.NoteDao
@@ -302,7 +303,7 @@ class NotesSyncManager(
             when {
                 // It is already gone.
                 status == 404 -> Unit
-                note.id > 0 && status in 400..499 && status !in RETRIABLE_CLIENT_ERRORS -> {
+                note.id > 0 && e.isServerRejection() -> {
                     restoreRefusedDelete(id, note, readOnly = status == 403)
                     return false
                 }
@@ -341,8 +342,5 @@ class NotesSyncManager(
     private companion object {
         /** The name the server gives to a note whose title is taken. */
         val NUMBERED_TITLE = Regex("""(.*) \(\d+\)""")
-
-        /** The session, a timeout, a lock and too many requests: they go away by themselves. */
-        val RETRIABLE_CLIENT_ERRORS = setOf(401, 408, 423, 429)
     }
 }

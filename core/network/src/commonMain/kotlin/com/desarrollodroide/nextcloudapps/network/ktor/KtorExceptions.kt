@@ -18,3 +18,16 @@ import com.desarrollodroide.nextcloudapps.model.HttpException
 // 401 the write waits in the queue, as when offline, and goes up as soon as the user signs in again.
 fun Throwable.isAuthorizationFailure(): Boolean =
     this is HttpException && statusCode == 403
+
+/**
+ * Did the server REJECT the request, as opposed to not having been reachable?
+ *
+ * A client rejection (4xx) is not fixed by retrying: queueing it as a pending change only serves to tell the user
+ * "saved" about something that will never be saved. The session (401, see [isAuthorizationFailure]), a timeout, a file
+ * locked for a moment and too many requests go away by themselves, so they deserve the offline queue just like a
+ * network failure.
+ *
+ * 5xx are also queued: the server is unwell at that moment, but the request was valid.
+ */
+fun Throwable.isServerRejection(): Boolean =
+    this is HttpException && statusCode in 400..499 && statusCode !in setOf(401, 408, 423, 429)

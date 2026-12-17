@@ -601,7 +601,7 @@ class BookmarksViewModelTest {
     fun `a push the server rejected is told to the user - not just logged`() = runTest {
         // For example, a subfolder created inside a folder SHARED by another user: the retry never works, and without
         // the notice the user would have a folder that only exists on their phone.
-        syncManager.lastPushErrors = listOf("Couldn't create the folder \"X\" on the server: 400")
+        syncManager.notices = listOf("Couldn't create the folder \"X\" on the server: 400")
 
         val viewModel = createViewModel()
         advanceUntilIdle()
@@ -783,8 +783,7 @@ class BookmarksViewModelTest {
     // MARK: - "Move to folder" really moves
 
     @Test
-    fun `moving a bookmark changes its folders in one update and does not detach it`() = runTest {
-        // Removing it from the source would leave a copy in the server's trash.
+    fun `moving a bookmark changes its folders`() = runTest {
         val viewModel = createViewModel()
         advanceUntilIdle()
 
@@ -792,59 +791,19 @@ class BookmarksViewModelTest {
         advanceUntilIdle()
 
         assertEquals(listOf(9), bookmarksRepo.updateBookmarkCalls.single().third.folders)
-        assertTrue(bookmarksRepo.removeBookmarkFromFolderCalls.isEmpty(), "removing from a folder sends it to the trash")
-        assertTrue(bookmarksRepo.addBookmarkToFolderCalls.isEmpty())
     }
 
     @Test
-    fun `moveBookmarkToFolder removes the bookmark from its source folders`() = runTest {
-        // A bookmark can be in several folders: if it is only added to the target, it stays in the source too.
-        //
-        // Fallback path: the folders PUT fails.
-        bookmarksRepo.updateBookmarkResult = Result.failure(Exception("no"))
-        val viewModel = createViewModel()
-        advanceUntilIdle()
-        val bookmark = testBookmark(id = 7, folders = listOf(2, 3))
-
-        viewModel.moveBookmarkToFolder(bookmark, targetFolderId = 9)
-        advanceUntilIdle()
-
-        assertEquals(listOf(9 to 7), bookmarksRepo.addBookmarkToFolderCalls)
-        assertEquals(
-            listOf(2 to 7, 3 to 7),
-            bookmarksRepo.removeBookmarkFromFolderCalls,
-            "it was not removed from the source: the bookmark ends up duplicated"
-        )
-    }
-
-    @Test
-    fun `moveBookmarkToFolder from root removes the root link too`() = runTest {
-        // Without folders, the source is the root (-1); if it is not removed, it still shows in "No folder".
-        // Fallback path: the folders PUT fails.
-        bookmarksRepo.updateBookmarkResult = Result.failure(Exception("no"))
+    fun `a move the server does not accept says why`() = runTest {
+        bookmarksRepo.updateBookmarkResult = Result.failure(Exception("that folder no longer exists"))
         val viewModel = createViewModel()
         advanceUntilIdle()
 
-        viewModel.moveBookmarkToFolder(testBookmark(id = 8, folders = emptyList()), targetFolderId = 4)
+        viewModel.moveBookmarkToFolder(testBookmark(id = 7, folders = listOf(2)), targetFolderId = 9)
         advanceUntilIdle()
 
-        assertEquals(listOf(-1 to 8), bookmarksRepo.removeBookmarkFromFolderCalls)
-    }
-
-    @Test
-    fun `moveBookmarkToFolder does not remove the target folder itself`() = runTest {
-        // Fallback path: the folders PUT fails.
-        bookmarksRepo.updateBookmarkResult = Result.failure(Exception("no"))
-        val viewModel = createViewModel()
-        advanceUntilIdle()
-
-        viewModel.moveBookmarkToFolder(testBookmark(id = 9, folders = listOf(5)), targetFolderId = 5)
-        advanceUntilIdle()
-
-        assertTrue(
-            bookmarksRepo.removeBookmarkFromFolderCalls.isEmpty(),
-            "it was removed from the target folder: the bookmark would disappear"
-        )
+        val message = viewModel.uiState.value.snackbarMessage.orEmpty()
+        assertTrue("that folder no longer exists" in message, message)
     }
 
     // MARK: - Do not prune on an incomplete paged fetch
@@ -1072,7 +1031,7 @@ class BookmarksViewModelTest {
     }
 
     @Test
-    fun `moving several bookmarks does not leave copies in the trash either`() = runTest {
+    fun `several bookmarks can be moved at once`() = runTest {
         bookmarksRepo.observeBookmarksResult = listOf(testBookmark(id = 1, folders = listOf(2)), testBookmark(id = 5, folders = listOf(2)))
         val viewModel = createViewModel()
         advanceUntilIdle()
@@ -1083,7 +1042,6 @@ class BookmarksViewModelTest {
         advanceUntilIdle()
 
         assertEquals(listOf(1, 5), bookmarksRepo.updateBookmarkCalls.map { it.second })
-        assertTrue(bookmarksRepo.removeBookmarkFromFolderCalls.isEmpty())
         assertEquals("2 bookmarks moved", viewModel.uiState.value.snackbarMessage)
     }
 

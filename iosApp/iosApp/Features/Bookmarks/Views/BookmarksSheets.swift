@@ -104,10 +104,7 @@ struct CreateBookmarkSheet: View {
                             urlError = true
                             return
                         }
-                        let tags = tagsText
-                            .split(separator: ",")
-                            .map { $0.trimmingCharacters(in: .whitespaces) }
-                            .filter { !$0.isEmpty }
+                        let tags = BookmarkTagsKt.parseTags(text: tagsText, known: [])
                         onCreate(
                             address,
                             title.isEmpty ? address : title,
@@ -147,7 +144,7 @@ struct EditBookmarkSheet: View {
         // pre-filling with that would let a save overwrite the real description). See Bookmark.kt.
         _description = State(initialValue: bookmark.descriptionText)
         _url = State(initialValue: bookmark.url)
-        _tagsText = State(initialValue: bookmark.tags.joined(separator: ", "))
+        _tagsText = State(initialValue: BookmarkTagsKt.joinTags(tags: bookmark.tags))
     }
 
     var body: some View {
@@ -187,10 +184,7 @@ struct EditBookmarkSheet: View {
                             urlError = true
                             return
                         }
-                        let tags = tagsText
-                            .split(separator: ",")
-                            .map { $0.trimmingCharacters(in: .whitespaces) }
-                            .filter { !$0.isEmpty }
+                        let tags = BookmarkTagsKt.parseTags(text: tagsText, known: bookmark.tags)
                         onSave(title, description, tags, address)
                         dismiss()
                     }

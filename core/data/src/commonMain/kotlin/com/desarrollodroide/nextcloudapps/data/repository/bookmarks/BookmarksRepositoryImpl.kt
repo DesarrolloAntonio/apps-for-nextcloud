@@ -2,6 +2,7 @@ package com.desarrollodroide.nextcloudapps.data.repository.bookmarks
 
 import com.desarrollodroide.nextcloudapps.data.sync.InFlightCreates
 import com.desarrollodroide.nextcloudapps.data.sync.TempIds
+import com.desarrollodroide.nextcloudapps.data.sync.UploadedIds
 import co.touchlab.kermit.Logger
 import com.desarrollodroide.nextcloudapps.data.database.dao.BookmarkDao
 import com.desarrollodroide.nextcloudapps.data.database.dao.BookmarkFolderDao
@@ -22,7 +23,7 @@ import com.desarrollodroide.nextcloudapps.domain.repository.bookmarks.BookmarksR
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.bookmarks.*
 import com.desarrollodroide.nextcloudapps.network.api.bookmarks.BookmarksApi
-import com.desarrollodroide.nextcloudapps.model.HttpException
+import com.desarrollodroide.nextcloudapps.network.ktor.isServerRejection
 import com.desarrollodroide.nextcloudapps.network.mapper.*
 import com.russhwolf.settings.Settings
 import com.russhwolf.settings.get
@@ -34,6 +35,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlin.time.Clock
 import kotlin.time.ExperimentalTime
+
+private const val ROOT_HASH_PREFIX = "bookmarks_root_hash_"
 
 /** How many requests per folder run at once when fetching the shared ones. */
 private const val PARALLEL_REQUESTS = 6
@@ -47,6 +50,14 @@ class BookmarksRepositoryImpl(
 ) : BookmarksRepository {
 
     private val logger = Logger.withTag("BookmarksRepository")
+    private val uploader = BookmarkUploader(bookmarksApi, bookmarkDao, bookmarkFolderDao)
+
+    /** The id a folder has now: the screen may still have the temporary one. */
+    private fun currentFolderId(folderId: Int): Int =
+        UploadedIds.of(UploadedIds.BOOKMARK_FOLDERS, folderId) ?: folderId
+
+    private fun currentBookmarkId(bookmarkId: Int): Int =
+        UploadedIds.of(UploadedIds.BOOKMARKS, bookmarkId) ?: bookmarkId
 
     private fun accountId(account: NextcloudAccount): String =
         "${account.username}@${account.serverUrl}"
@@ -178,7 +189,7 @@ class BookmarksRepositoryImpl(
     ): Result<Bookmark> {
         val id = accountId(account)
         val now = Clock.System.now().epochSeconds
-        val targetFolders = folders.ifEmpty { listOf(-1) }
+        val targetFolders = folders.ifEmpty { listOf(ROOT_FOLDER) }.map(::currentFolderId)
         val tempId = TempIds.next()
         // Optimistic: insert a placeholder with a temporary negative id so it shows up at once.
         val optimistic = BookmarkEntity(
@@ -212,25 +223,31 @@ class BookmarksRepositoryImpl(
     ): Result<Bookmark> {
         bookmarkDao.upsertBookmark(optimistic)
         logger.d { "🔖 Optimistic bookmark created locally: $tempId ($url)" }
+        // The server does not know that folder yet, and would refuse the bookmark: the queue uploads it behind it.
+        if (targetFolders.any { it.isTemporaryFolder() }) return Result.success(optimistic.toDomain())
 
         return try {
+            // In one that is gone, or in its trash, nobody would see it.
+            val existing = ServerFolders(bookmarksApi)
+            val reachable = targetFolders.filter { existing.has(it) }.ifEmpty { listOf(ROOT_FOLDER) }
             val request = CreateBookmarkRequest(
                 url = url,
                 title = title,
                 description = description,
                 tags = tags,
-                folders = targetFolders
+                folders = reachable
             )
             val real = bookmarksApi.createBookmark(request.toDTO()).item?.toDomain()
                 ?: return Result.success(optimistic.toDomain()) // keep pending if nothing returned
             // Reconcile temp → real id; keep the requested folders if the response omits them
             // (the next pull reconciles any server-side normalization).
             val reconciled = real.toEntity(id).copy(
-                folders = encodeFolderIds(real.folders.ifEmpty { targetFolders })
+                folders = encodeFolderIds(real.folders.ifEmpty { reachable })
             )
-            bookmarkDao.replacePendingBookmark(tempId, id, reconciled)
+            UploadedIds.record(UploadedIds.BOOKMARKS, tempId, real.id)
+            bookmarkDao.replacePendingBookmark(optimistic, reconciled)
             logger.d { "✅ Bookmark synced: $tempId → ${real.id}" }
-            Result.success(real)
+            Result.success(reconciled.toDomain())
         } catch (e: Exception) {
             // What the server REJECTS is not queued. Inside a folder that someone else shares read-only, the
             // POST returns 400, and leaving it pending would show a bookmark that does not exist.
@@ -242,17 +259,6 @@ class BookmarksRepositoryImpl(
             logger.w(e) { "Failed to create bookmark online, keeping local optimistic as pending" }
             Result.success(optimistic.toDomain())
         }
-    }
-
-    /**
-     * A 4xx means "the server says no", and retrying will not fix it. 408 and 429 are temporary,
-     * so those are still queued.
-     */
-    private fun Throwable.isServerRejection(): Boolean {
-        val http = this as? HttpException ?: return false
-        // Neither is 401: it is the session, not the bookmark (see `isAuthorizationFailure`).
-        if (http.statusCode == 401 || http.statusCode == 408 || http.statusCode == 429) return false
-        return http.statusCode in 400..499
     }
 
     override suspend fun getBookmark(
@@ -276,10 +282,12 @@ class BookmarksRepositoryImpl(
         request: UpdateBookmarkRequest
     ): Result<Bookmark> {
         val id = accountId(account)
-        val existing = bookmarkDao.getBookmarkById(bookmarkId, id)
+        val existing = bookmarkDao.getBookmarkById(currentBookmarkId(bookmarkId), id)
         // Not in the local cache (e.g. opened from an online-only detail fetch): fall back to a direct online
         // update. Offline and uncached is a genuine failure.
         if (existing == null) {
+            // Moving needs to know where it is and whose it is: done blindly, the server can delete it.
+            if (request.folders != null) return Result.failure(IllegalStateException("refresh the list and try again"))
             return try {
                 bookmarksApi.updateBookmark(bookmarkId, request.toDTO()).item?.toDomain()
                     ?.let { Result.success(it) }
@@ -322,24 +330,24 @@ class BookmarksRepositoryImpl(
             title = request.title ?: existing.title,
             description = request.description ?: existing.description,
             tags = request.tags?.let(::encodeTags) ?: existing.tags,
-            folders = request.folders?.let(::encodeFolderIds) ?: existing.folders,
+            folders = request.folders?.let { encodeFolderIds(it.map(::currentFolderId)) } ?: existing.folders,
             lastmodified = now,
             syncStatus = newStatus
         )
         bookmarkDao.upsertBookmark(updated)
 
-        // Not on the server yet → the create push will carry this content.
-        if (newStatus == BookmarksSyncStatus.PENDING_CREATE || bookmarkId < 0) {
+        // Not on the server yet → the create push will carry this content. Nor its folder → the queue takes it there.
+        if (newStatus == BookmarksSyncStatus.PENDING_CREATE || updated.folderIds.any { it.isTemporaryFolder() }) {
             return Result.success(updated.toDomain())
         }
 
         return try {
             // Everything pending, not only what is happening now (see `pendingUpdateRequest`).
-            bookmarksApi.updateBookmark(bookmarkId, updated.pendingUpdateRequest().toDTO())
-            bookmarkDao.markBookmarkAsSynced(bookmarkId, id)
-            Result.success(bookmarkDao.getBookmarkById(bookmarkId, id)?.toDomain() ?: updated.toDomain())
+            val refusal = uploader.uploadEdit(updated, account.username, ServerFolders(bookmarksApi))
+            if (refusal != null) return Result.failure(IllegalStateException(refusal))
+            Result.success(bookmarkDao.getBookmarkById(updated.id, id)?.toDomain() ?: updated.toDomain())
         } catch (e: Exception) {
-            logger.w(e) { "Failed to update bookmark $bookmarkId online, kept $newStatus" }
+            logger.w(e) { "Failed to update bookmark ${updated.id} online, kept $newStatus" }
             Result.success(updated.toDomain())
         }
     }
@@ -350,13 +358,14 @@ class BookmarksRepositoryImpl(
         bookmarkId: Int
     ): Result<Unit> {
         val id = accountId(account)
+        val currentId = currentBookmarkId(bookmarkId)
         // Created offline and never synced → just drop it locally; nothing to tell the server.
-        if (bookmarkId < 0) {
-            bookmarkDao.deleteBookmark(bookmarkId, id)
+        if (currentId < 0) {
+            bookmarkDao.deleteBookmark(currentId, id)
             return Result.success(Unit)
         }
 
-        val existing = bookmarkDao.getBookmarkById(bookmarkId, id)
+        val existing = bookmarkDao.getBookmarkById(currentId, id)
         // Without the row in the cache it cannot be deleted properly, and saying yes is worse than failing.
         //
         // The delete is a "remove it from all its folders", and they are read from the local row. Guessing the
@@ -375,20 +384,9 @@ class BookmarksRepositoryImpl(
         // until the server confirms the detaches.
         bookmarkDao.upsertBookmark(existing.copy(syncStatus = BookmarksSyncStatus.PENDING_DELETE))
 
-        // IMPORTANT: `DELETE /bookmark/{id}` is a HARD delete server-side. To send the bookmark to
-        // trash we detach it from every parent folder (the server treats that as a soft-delete).
-        // Offline-first: read the folder ids from the LOCAL csv, not an online GET.
-        val folderIds = existing.folderIds.ifEmpty { listOf(-1) }
-
         return try {
-            for (folderId in folderIds) {
-                try {
-                    bookmarksApi.removeBookmarkFromFolder(folderId, bookmarkId)
-                } catch (e: HttpException) {
-                    if (e.statusCode != 404) throw e // 404 = already detached from this folder
-                }
-            }
-            bookmarkDao.deleteBookmark(bookmarkId, id) // all detached → hard-delete the local row
+            uploader.moveToTrash(existing)
+            bookmarkDao.deleteBookmark(currentId, id) // all detached → hard-delete the local row
             Result.success(Unit)
         } catch (e: Exception) {
             if (e.isServerRejection()) {
@@ -466,6 +464,7 @@ class BookmarksRepositoryImpl(
         parentFolder: Int
     ): Result<Folder> {
         val id = accountId(account)
+        val parent = currentFolderId(parentFolder)
         val tempId = TempIds.next()
         // Marked BEFORE inserting and until reconciled, so the queue drain does not upload it too.
         return InFlightCreates.track(InFlightCreates.BOOKMARK_FOLDERS, tempId) {
@@ -473,24 +472,31 @@ class BookmarksRepositoryImpl(
             val optimistic = BookmarkFolderEntity(
                 id = tempId,
                 title = title,
-                parentFolder = parentFolder,
+                parentFolder = parent,
                 accountId = id,
                 syncStatus = BookmarksSyncStatus.PENDING_CREATE
             )
             bookmarkFolderDao.upsertFolder(optimistic)
             logger.d { "📁 Optimistic folder created locally: $tempId ($title)" }
+            // The queue uploads it behind the one it is in.
+            if (parent.isTemporaryFolder()) return@track Result.success(optimistic.toDomain())
 
             try {
-                val request = CreateFolderRequest(title = title, parentFolder = parentFolder)
+                val request = CreateFolderRequest(title = title, parentFolder = parent)
                 val real = bookmarksApi.createFolder(request.toDTO()).item?.toDomain()
                 if (real == null) {
                     Result.success(optimistic.toDomain())
                 } else {
-                    bookmarkFolderDao.replacePendingFolder(tempId, id, real.toEntity(id))
+                    uploader.adoptFolder(optimistic, real.toEntity(id))
                     logger.d { "✅ Folder synced: $tempId → ${real.id}" }
                     Result.success(real)
                 }
             } catch (e: Exception) {
+                if (e.isServerRejection()) {
+                    logger.w(e) { "The server rejected the folder creation; not queued" }
+                    uploader.forgetFolder(id, tempId)
+                    return@track Result.failure(e)
+                }
                 logger.w(e) { "Failed to create folder online, keeping local optimistic as pending" }
                 Result.success(optimistic.toDomain())
             }
@@ -503,7 +509,7 @@ class BookmarksRepositoryImpl(
         request: UpdateFolderRequest
     ): Result<Folder> {
         val id = accountId(account)
-        val existing = bookmarkFolderDao.getFolderById(folderId, id)
+        val existing = bookmarkFolderDao.getFolderById(currentFolderId(folderId), id)
         // Not in the local cache: fall back to a direct online update. Offline + uncached → failure.
         if (existing == null) {
             return try {
@@ -525,12 +531,13 @@ class BookmarksRepositoryImpl(
         }
         val updated = existing.copy(
             title = request.title ?: existing.title,
-            parentFolder = request.parentFolder ?: existing.parentFolder,
+            parentFolder = request.parentFolder?.let(::currentFolderId) ?: existing.parentFolder,
             syncStatus = newStatus
         )
         bookmarkFolderDao.upsertFolder(updated)
 
-        if (newStatus == BookmarksSyncStatus.PENDING_CREATE || folderId < 0) {
+        // Not on the server yet, or its new parent isn't: the queue takes care.
+        if (newStatus == BookmarksSyncStatus.PENDING_CREATE || updated.parentFolder.isTemporaryFolder()) {
             return Result.success(updated.toDomain())
         }
 
@@ -539,15 +546,15 @@ class BookmarksRepositoryImpl(
         val toSend = if (existing.syncStatus == BookmarksSyncStatus.PENDING_UPDATE) {
             UpdateFolderRequest(title = updated.title, parentFolder = updated.parentFolder)
         } else {
-            request
+            request.copy(parentFolder = request.parentFolder?.let { updated.parentFolder })
         }
 
         return try {
-            bookmarksApi.updateFolder(folderId, toSend.toDTO())
-            bookmarkFolderDao.markFolderAsSynced(folderId, id)
-            Result.success(bookmarkFolderDao.getFolderById(folderId, id)?.toDomain() ?: updated.toDomain())
+            val refusal = uploader.uploadEdit(updated, toSend, ServerFolders(bookmarksApi))
+            if (refusal != null) return Result.failure(IllegalStateException(refusal))
+            Result.success(bookmarkFolderDao.getFolderById(updated.id, id)?.toDomain() ?: updated.toDomain())
         } catch (e: Exception) {
-            logger.w(e) { "Failed to update folder $folderId online, kept $newStatus" }
+            logger.w(e) { "Failed to update folder ${updated.id} online, kept $newStatus" }
             Result.success(updated.toDomain())
         }
     }
@@ -557,50 +564,25 @@ class BookmarksRepositoryImpl(
         folderId: Int
     ): Result<Unit> {
         val id = accountId(account)
-        // Created offline and never synced → just drop it locally.
-        if (folderId < 0) {
-            bookmarkFolderDao.deleteFolder(folderId, id)
+        val currentId = currentFolderId(folderId)
+        // Created offline and never synced: nothing to tell the server.
+        if (currentId.isTemporaryFolder()) {
+            uploader.forgetFolder(id, currentId)
             return Result.success(Unit)
         }
         // Soft-delete: hidden from the tree immediately; the row survives until the server confirms.
-        val existing = bookmarkFolderDao.getFolderById(folderId, id)
-        if (existing != null) {
-            bookmarkFolderDao.upsertFolder(existing.copy(syncStatus = BookmarksSyncStatus.PENDING_DELETE))
-        }
+        val deleted = (
+            bookmarkFolderDao.getFolderById(currentId, id)
+                ?: return Result.failure(IllegalStateException("refresh the folders and try again"))
+            ).copy(syncStatus = BookmarksSyncStatus.PENDING_DELETE)
+        bookmarkFolderDao.upsertFolder(deleted)
         return try {
-            bookmarksApi.deleteFolder(folderId)
-            bookmarkFolderDao.deleteFolder(folderId, id) // confirmed → hard-delete the local row
-            Result.success(Unit)
+            if (uploader.delete(listOf(deleted)).isEmpty()) Result.success(Unit)
+            else Result.failure(IllegalStateException("the server doesn't allow it"))
         } catch (e: Exception) {
             // Stay soft-deleted (hidden); the SyncManager retries the delete later.
-            logger.w(e) { "Failed to delete folder $folderId online, kept PENDING_DELETE" }
+            logger.w(e) { "Failed to delete folder $currentId online, kept PENDING_DELETE" }
             Result.success(Unit)
-        }
-    }
-
-    override suspend fun addBookmarkToFolder(
-        account: NextcloudAccount,
-        folderId: Int,
-        bookmarkId: Int
-    ): Result<Unit> {
-        return try {
-            bookmarksApi.addBookmarkToFolder(folderId, bookmarkId)
-            Result.success(Unit)
-        } catch (e: Exception) {
-            Result.failure(e)
-        }
-    }
-
-    override suspend fun removeBookmarkFromFolder(
-        account: NextcloudAccount,
-        folderId: Int,
-        bookmarkId: Int
-    ): Result<Unit> {
-        return try {
-            bookmarksApi.removeBookmarkFromFolder(folderId, bookmarkId)
-            Result.success(Unit)
-        } catch (e: Exception) {
-            Result.failure(e)
         }
     }
 
@@ -664,8 +646,12 @@ class BookmarksRepositoryImpl(
         settings[rootHashKey(account)] = hash
     }
 
+    /**
+     * The number is the version of what is kept in Room. Changing it downloads everything once more: the tags with a
+     * backslash stored by the first version cannot be read back.
+     */
     private fun rootHashKey(account: NextcloudAccount): String =
-        "bookmarks_root_hash_${accountId(account)}"
+        "${ROOT_HASH_PREFIX}v2_${accountId(account)}"
 
     // Tag operations
     override suspend fun getTags(
@@ -945,7 +931,7 @@ class BookmarksRepositoryImpl(
         // The root hash lives in Settings, not Room. If it survived logout, the change detection would
         // decide that "nothing has changed" and leave the cache empty.
         // Swept by prefix because there is one key per account.
-        val stale = settings.keys.filter { it.startsWith("bookmarks_root_hash_") }
+        val stale = settings.keys.filter { it.startsWith(ROOT_HASH_PREFIX) }
         stale.forEach { settings.remove(it) }
         logger.d { "Cleared ${stale.size} persisted root hash(es)" }
     }

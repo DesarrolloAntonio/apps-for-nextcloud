@@ -20,6 +20,7 @@ import com.desarrollodroide.nextcloudapps.model.HttpException
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.NonCancellable
 import com.desarrollodroide.nextcloudapps.network.ktor.isAuthorizationFailure
+import com.desarrollodroide.nextcloudapps.network.ktor.isServerRejection
 import com.desarrollodroide.nextcloudapps.model.NotModifiedException
 import com.desarrollodroide.nextcloudapps.network.mapper.toDomain
 import kotlinx.coroutines.delay
@@ -507,7 +508,7 @@ class NotesRepositoryImpl(
             if (e.statusCode == 404) {
                 noteDao.deleteNote(existing.id, id) // already gone on the server
                 Result.success(Unit)
-            } else if (e.statusCode in 400..499 && e.statusCode !in setOf(401, 408, 429)) {
+            } else if (e.isServerRejection()) {
                 // The safety net of the guard above, which does not fire when the API LIST says
                 // `readonly=false` (a server quirk). A rejection is not "offline": the note goes back to the
                 // list and the user is told.

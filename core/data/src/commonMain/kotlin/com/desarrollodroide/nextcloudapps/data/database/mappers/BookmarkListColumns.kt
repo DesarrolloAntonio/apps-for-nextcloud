@@ -6,23 +6,24 @@ import com.desarrollodroide.nextcloudapps.data.database.entities.BookmarkEntity
  * The `tags` and `folders` columns of a bookmark hold a list joined by `|`.
  *
  * `|` is a valid character inside a tag, so it is escaped: otherwise a tag named `a|b` would be read
- * back as two. Nothing should split or join those columns by hand.
+ * back as two. So is the backslash that escapes it, or a tag named `C:\pics` would be read as `C:|ics`. Nothing should
+ * split or join those columns by hand.
  */
 
 private const val SEPARATOR = "|"
-private const val ESCAPED_SEPARATOR = "\\p"
 
 internal fun encodeTags(tags: List<String>): String =
-    tags.joinToString(SEPARATOR) { it.replace(SEPARATOR, ESCAPED_SEPARATOR) }
+    tags.joinToString(SEPARATOR) { it.replace("\\", "\\\\").replace(SEPARATOR, "\\p") }
+
+private val ESCAPED = Regex("""\\[\\p]""")
+
+private fun decodeTag(stored: String): String =
+    ESCAPED.replace(stored) { if (it.value == "\\p") SEPARATOR else "\\" }
 
 internal fun encodeFolderIds(folderIds: List<Int>): String = folderIds.joinToString(SEPARATOR)
 
 internal val BookmarkEntity.tagList: List<String>
-    get() = if (tags.isBlank()) {
-        emptyList()
-    } else {
-        tags.split(SEPARATOR).map { it.replace(ESCAPED_SEPARATOR, SEPARATOR) }
-    }
+    get() = if (tags.isBlank()) emptyList() else tags.split(SEPARATOR).map(::decodeTag)
 
 internal val BookmarkEntity.folderIds: List<Int>
     get() = folders.split(SEPARATOR).mapNotNull { it.toIntOrNull() }

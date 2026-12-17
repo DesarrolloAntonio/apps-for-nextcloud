@@ -14,7 +14,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.models.joinTags
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.models.normalizeUrl
+import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.models.parseTags
 import com.desarrollodroide.nextcloudapps.model.bookmarks.Bookmark
 import com.desarrollodroide.nextcloudapps.model.bookmarks.Folder
 import kotlinx.datetime.TimeZone
@@ -37,8 +39,9 @@ fun BookmarkDetailSheet(
     var title by rememberSaveable(bookmark.id) { mutableStateOf(bookmark.title) }
     var description by rememberSaveable(bookmark.id) { mutableStateOf(bookmark.description) }
     var url by rememberSaveable(bookmark.id) { mutableStateOf(bookmark.url) }
-    var tagsText by rememberSaveable(bookmark.id) { mutableStateOf(bookmark.tags.joinToString(", ")) }
+    var tagsText by rememberSaveable(bookmark.id) { mutableStateOf(joinTags(bookmark.tags)) }
     var urlError by rememberSaveable(bookmark.id) { mutableStateOf(false) }
+    val knownTags = bookmark.tags + availableTags
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -125,7 +128,7 @@ fun BookmarkDetailSheet(
 
                 // Tag suggestions
                 if (availableTags.isNotEmpty()) {
-                    val currentTags = tagsText.split(",").map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+                    val currentTags = parseTags(tagsText, knownTags).toSet()
                     val suggestions = availableTags.filter { it !in currentTags }.take(8)
                     if (suggestions.isNotEmpty()) {
                         Text(
@@ -170,7 +173,7 @@ fun BookmarkDetailSheet(
                         if (normalized == null) {
                             urlError = true
                         } else {
-                            val tags = tagsText.split(",").map { it.trim() }.filter { it.isNotEmpty() }
+                            val tags = parseTags(tagsText, knownTags)
                             onSave(title, description, tags, normalized)
                             isEditing = false
                         }

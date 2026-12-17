@@ -65,6 +65,7 @@ class BookmarksSyncManagerTest {
         // A bookmark created offline whose URL someone else adds from the web in the meantime. The server does
         // not duplicate by URL —a POST on a URL it already has updates it—, so it always POSTs: adopting the
         // server's one instead would lose the title, description and folder written here.
+        fakeApi.liveFolders = listOf(folderDTO(id = 149))
         dao.stored.add(
             bookmarkEntity(
                 id = -100, accountId = accId, url = "https://x.com", title = "Mine",
@@ -198,7 +199,7 @@ class BookmarksSyncManagerTest {
         manager.pushPending(account)
 
         assertEquals(BookmarksSyncStatus.SYNCED, dao.getBookmarkById(790, accId)?.syncStatus)
-        assertTrue(manager.lastPushErrors.isNotEmpty(), "the rejection has to reach the user")
+        assertTrue(manager.takeNotices().isNotEmpty(), "the rejection has to reach the user")
     }
 
     @Test
