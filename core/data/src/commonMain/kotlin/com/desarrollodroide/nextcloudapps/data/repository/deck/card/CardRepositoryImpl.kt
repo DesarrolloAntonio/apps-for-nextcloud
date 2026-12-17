@@ -7,7 +7,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.CancellationException
-import com.desarrollodroide.nextcloudapps.data.sync.InFlightCreates
+import com.desarrollodroide.nextcloudapps.data.sync.InFlightUploads
 import com.desarrollodroide.nextcloudapps.data.sync.TempIds
 import com.desarrollodroide.nextcloudapps.data.sync.UploadedIds
 import co.touchlab.kermit.Logger
@@ -105,8 +105,8 @@ class CardRepositoryImpl(
             attachments = null
         )
         // The mark is set BEFORE inserting the row and kept until it has its real id: in that gap the
-        // queue drain would take it for pending and upload it again (see InFlightCreates).
-        return InFlightCreates.track(InFlightCreates.DECK, optimisticCard.id) {
+        // queue drain would take it for pending and upload it again (see InFlightUploads).
+        return InFlightUploads.track(InFlightUploads.DECK, optimisticCard.id) {
             createCardOnline(boardId, stackId, request, optimisticCard)
         }
     }
@@ -201,7 +201,7 @@ class CardRepositoryImpl(
             restoreDuedate = source?.duedate
         )
         // The mark is set before the queue has it: a drain that runs in between would copy the card again.
-        return InFlightCreates.track(InFlightCreates.DECK, tempId) { cloneCardOnline(op, optimisticCard) }
+        return InFlightUploads.track(InFlightUploads.DECK, tempId) { cloneCardOnline(op, optimisticCard) }
     }
 
     private suspend fun cloneCardOnline(op: PendingCloneOp, optimisticCard: Card): Result<Card> {

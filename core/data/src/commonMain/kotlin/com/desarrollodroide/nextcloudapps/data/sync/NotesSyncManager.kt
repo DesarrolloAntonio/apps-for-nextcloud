@@ -80,8 +80,8 @@ class NotesSyncManager(
     private suspend fun pushPendingInternal(account: NextcloudAccount): Result<Int> {
         val id = accountId(account)
         val pending = noteDao.getPendingNotes(id)
-            // The one the repository is uploading right now is not ours (see InFlightCreates).
-            .filterNot { InFlightCreates.isInFlight(InFlightCreates.NOTES, it.id) }
+            // The one the repository is uploading right now is not ours (see InFlightUploads).
+            .filterNot { InFlightUploads.isInFlight(InFlightUploads.NOTES, it.id) }
         if (pending.isEmpty()) {
             return Result.success(0)
         }

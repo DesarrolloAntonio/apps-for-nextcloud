@@ -199,7 +199,7 @@ class BookmarksSyncManagerTest {
         manager.pushPending(account)
 
         assertEquals(BookmarksSyncStatus.SYNCED, dao.getBookmarkById(790, accId)?.syncStatus)
-        assertTrue(manager.takeNotices().isNotEmpty(), "the rejection has to reach the user")
+        assertTrue(manager.notices.value.isNotEmpty(), "the rejection has to reach the user")
     }
 
     @Test
@@ -222,7 +222,7 @@ class BookmarksSyncManagerTest {
         )
         fakeApi.folderResponse = FolderResponseDTO(status = "success", item = folderDTO(id = 50, title = "QA_F1"))
 
-        InFlightCreates.track(InFlightCreates.BOOKMARK_FOLDERS, -100) { manager.pushPending(account) }
+        InFlightUploads.track(InFlightUploads.BOOKMARK_FOLDERS, -100) { manager.pushPending(account) }
 
         assertTrue(
             "createFolder" !in fakeApi.calledMethods,

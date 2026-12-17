@@ -173,17 +173,9 @@ internal class BookmarkUploader(
 
     /** @param request what has to be changed; the row does not say which of the two things it was. */
     suspend fun uploadEdit(sent: BookmarkFolderEntity, request: UpdateFolderRequest, folders: ServerFolders): String? {
-        val server = folders.find(sent.id)?.copy(accountId = sent.accountId)
-        if (server == null) {
-            forgetFolder(sent.accountId, sent.id)
-            return "it no longer exists on the server"
-        }
         val parent = request.parentFolder
-        if (parent != null && !folders.has(parent)) {
-            // The server would take it to a folder that is in its trash, with everything inside.
-            folderDao.undoRefused(sent, server)
-            return "the folder to put it in no longer exists"
-        }
+        // The server would take it to a folder that is in its trash, with everything inside.
+        if (parent != null && !folders.has(parent)) return undo(sent, folders, "the folder to put it in no longer exists")
         return try {
             api.updateFolder(sent.id, request.toDTO())
             folderDao.markUploaded(sent)
@@ -191,9 +183,19 @@ internal class BookmarkUploader(
         } catch (e: HttpException) {
             if (!e.isServerRejection()) throw e
             logger.w(e) { "The server refuses the change of folder ${sent.id}" }
-            folderDao.undoRefused(sent, server)
-            "the server doesn't allow it"
+            undo(sent, folders, "the server doesn't allow it")
         }
+    }
+
+    /** Leaves the folder as the server has it. */
+    private suspend fun undo(sent: BookmarkFolderEntity, folders: ServerFolders, reason: String): String {
+        val server = folders.find(sent.id)
+        if (server == null) {
+            forgetFolder(sent.accountId, sent.id)
+            return "it no longer exists on the server"
+        }
+        folderDao.undoRefused(sent, server.copy(accountId = sent.accountId))
+        return reason
     }
 
     /**

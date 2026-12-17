@@ -2,7 +2,7 @@ package com.desarrollodroide.nextcloudapps.data.repository.deck.card
 
 import com.desarrollodroide.nextcloudapps.model.HttpException
 import com.desarrollodroide.nextcloudapps.data.database.dao.CardDao
-import com.desarrollodroide.nextcloudapps.data.sync.InFlightCreates
+import com.desarrollodroide.nextcloudapps.data.sync.InFlightUploads
 import com.desarrollodroide.nextcloudapps.data.database.entities.PendingCloneOpEntity
 import com.desarrollodroide.nextcloudapps.data.database.mappers.toDomain
 import com.desarrollodroide.nextcloudapps.data.repository.deck.FakeAssignedUserDao
@@ -687,7 +687,7 @@ class CardRepositoryImplTest {
         fakeDeckApi.createCardResult = createTestCardDTO(id = 100, title = "Original", stackId = 2)
         var marked = false
         fakeDeckApi.whileCloning = {
-            marked = InFlightCreates.isInFlight(InFlightCreates.DECK, fakePendingCloneOpDao.ops.single().tempCardId)
+            marked = InFlightUploads.isInFlight(InFlightUploads.DECK, fakePendingCloneOpDao.ops.single().tempCardId)
         }
 
         repository.cloneCard(testAccount, targetBoardId = 9, targetStackId = 2, cardId = 5)

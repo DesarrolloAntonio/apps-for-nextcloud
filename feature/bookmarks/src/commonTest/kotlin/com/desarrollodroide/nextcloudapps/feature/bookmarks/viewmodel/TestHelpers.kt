@@ -471,8 +471,8 @@ class MinimalFakeBoardRepository : BoardRepository {
 class FakeBookmarksSyncManager : BookmarksSyncManagerContract {
     override fun observePendingBookmarkIds(account: NextcloudAccount): Flow<Set<Int>> = flowOf(emptySet())
     var pushCalls = 0
-    var notices: List<String> = emptyList()
-    override fun takeNotices(): List<String> = notices.also { notices = emptyList() }
+    override val notices = MutableStateFlow<List<String>>(emptyList())
+    override fun noticesShown(shown: List<String>) { notices.value -= shown }
     var fullSyncCalls = 0
     val pendingCount = MutableStateFlow(0)
 

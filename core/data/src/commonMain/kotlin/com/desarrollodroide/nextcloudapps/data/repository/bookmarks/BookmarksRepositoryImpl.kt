@@ -1,6 +1,6 @@
 package com.desarrollodroide.nextcloudapps.data.repository.bookmarks
 
-import com.desarrollodroide.nextcloudapps.data.sync.InFlightCreates
+import com.desarrollodroide.nextcloudapps.data.sync.InFlightUploads
 import com.desarrollodroide.nextcloudapps.data.sync.TempIds
 import com.desarrollodroide.nextcloudapps.data.sync.UploadedIds
 import co.touchlab.kermit.Logger
@@ -205,8 +205,8 @@ class BookmarksRepositoryImpl(
             syncStatus = BookmarksSyncStatus.PENDING_CREATE
         )
         // The mark is set BEFORE inserting the row and kept until it has its real id: in that gap the
-        // queue drain would take it for pending and upload it again (see InFlightCreates).
-        return InFlightCreates.track(InFlightCreates.BOOKMARKS, tempId) {
+        // queue drain would take it for pending and upload it again (see InFlightUploads).
+        return InFlightUploads.track(InFlightUploads.BOOKMARKS, tempId) {
             createBookmarkOnline(id, tempId, optimistic, url, title, description, tags, targetFolders)
         }
     }
@@ -343,7 +343,9 @@ class BookmarksRepositoryImpl(
 
         return try {
             // Everything pending, not only what is happening now (see `pendingUpdateRequest`).
-            val refusal = uploader.uploadEdit(updated, account.username, ServerFolders(bookmarksApi))
+            val refusal = InFlightUploads.track(InFlightUploads.BOOKMARKS, updated.id) {
+                uploader.uploadEdit(updated, account.username, ServerFolders(bookmarksApi))
+            }
             if (refusal != null) return Result.failure(IllegalStateException(refusal))
             Result.success(bookmarkDao.getBookmarkById(updated.id, id)?.toDomain() ?: updated.toDomain())
         } catch (e: Exception) {
@@ -385,7 +387,7 @@ class BookmarksRepositoryImpl(
         bookmarkDao.upsertBookmark(existing.copy(syncStatus = BookmarksSyncStatus.PENDING_DELETE))
 
         return try {
-            uploader.moveToTrash(existing)
+            InFlightUploads.track(InFlightUploads.BOOKMARKS, currentId) { uploader.moveToTrash(existing) }
             bookmarkDao.deleteBookmark(currentId, id) // all detached → hard-delete the local row
             Result.success(Unit)
         } catch (e: Exception) {
@@ -467,7 +469,7 @@ class BookmarksRepositoryImpl(
         val parent = currentFolderId(parentFolder)
         val tempId = TempIds.next()
         // Marked BEFORE inserting and until reconciled, so the queue drain does not upload it too.
-        return InFlightCreates.track(InFlightCreates.BOOKMARK_FOLDERS, tempId) {
+        return InFlightUploads.track(InFlightUploads.BOOKMARK_FOLDERS, tempId) {
             // Optimistic: insert a placeholder with a temporary negative id so it shows up at once.
             val optimistic = BookmarkFolderEntity(
                 id = tempId,
@@ -550,7 +552,9 @@ class BookmarksRepositoryImpl(
         }
 
         return try {
-            val refusal = uploader.uploadEdit(updated, toSend, ServerFolders(bookmarksApi))
+            val refusal = InFlightUploads.track(InFlightUploads.BOOKMARK_FOLDERS, updated.id) {
+                uploader.uploadEdit(updated, toSend, ServerFolders(bookmarksApi))
+            }
             if (refusal != null) return Result.failure(IllegalStateException(refusal))
             Result.success(bookmarkFolderDao.getFolderById(updated.id, id)?.toDomain() ?: updated.toDomain())
         } catch (e: Exception) {
@@ -577,7 +581,10 @@ class BookmarksRepositoryImpl(
             ).copy(syncStatus = BookmarksSyncStatus.PENDING_DELETE)
         bookmarkFolderDao.upsertFolder(deleted)
         return try {
-            if (uploader.delete(listOf(deleted)).isEmpty()) Result.success(Unit)
+            val refused = InFlightUploads.track(InFlightUploads.BOOKMARK_FOLDERS, currentId) {
+                uploader.delete(listOf(deleted))
+            }
+            if (refused.isEmpty()) Result.success(Unit)
             else Result.failure(IllegalStateException("the server doesn't allow it"))
         } catch (e: Exception) {
             // Stay soft-deleted (hidden); the SyncManager retries the delete later.

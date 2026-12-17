@@ -322,7 +322,8 @@ class FakeNotesSyncManager : NotesSyncManagerContract {
 class FakeBookmarksSyncManager : BookmarksSyncManagerContract {
     override fun observePendingBookmarkIds(account: NextcloudAccount): Flow<Set<Int>> = flowOf(emptySet())
     val pendingCount = MutableStateFlow(0)
-    override fun takeNotices(): List<String> = emptyList()
+    override val notices = MutableStateFlow<List<String>>(emptyList())
+    override fun noticesShown(shown: List<String>) { notices.value -= shown }
 
     override suspend fun pushPending(account: NextcloudAccount): Result<Int> = Result.success(0)
 

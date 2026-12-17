@@ -604,12 +604,12 @@ class NotesSyncManagerTest {
 
     @Test
     fun `a note whose POST is going out from the repository is not uploaded again`() = runTest {
-        // InFlightCreates. The repository inserts the temporary row and does its POST: if the drain runs in
+        // InFlightUploads. The repository inserts the temporary row and does its POST: if the drain runs in
         // that gap (WorkManager on a network change) and uploads it too, the server ends up with "Title" and
         // "Title (2)".
         dao.upsertNote(pending(id = -50, text = "compartido").copy(syncStatus = NotesSyncStatus.PENDING_CREATE))
 
-        InFlightCreates.track(InFlightCreates.NOTES, -50) { syncManager.pushPending(account) }
+        InFlightUploads.track(InFlightUploads.NOTES, -50) { syncManager.pushPending(account) }
 
         assertTrue(api.createdTitles.isEmpty(), "the drain cannot POST the one that is already going out")
         assertEquals(NotesSyncStatus.PENDING_CREATE, dao.stored.single { it.id == -50 }.syncStatus)

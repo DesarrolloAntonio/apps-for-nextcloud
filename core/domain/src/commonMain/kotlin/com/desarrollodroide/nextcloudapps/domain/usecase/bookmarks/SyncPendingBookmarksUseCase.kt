@@ -3,6 +3,7 @@ package com.desarrollodroide.nextcloudapps.domain.usecase.bookmarks
 import com.desarrollodroide.nextcloudapps.domain.sync.BookmarksSyncManagerContract
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.StateFlow
 
 /**
  * Business-layer wrapper over [BookmarksSyncManagerContract]: drains queued offline bookmark mutations and
@@ -16,8 +17,10 @@ class SyncPendingBookmarksUseCase(
     suspend fun push(account: NextcloudAccount): Result<Int> =
         syncManager.pushPending(account)
 
-    /** See [BookmarksSyncManagerContract.takeNotices]. */
-    fun takeNotices(): List<String> = syncManager.takeNotices()
+    /** See [BookmarksSyncManagerContract.notices]. */
+    val notices: StateFlow<List<String>> get() = syncManager.notices
+
+    fun noticesShown(shown: List<String>) = syncManager.noticesShown(shown)
 
     fun observePendingSyncCount(account: NextcloudAccount): Flow<Int> =
         syncManager.observePendingSyncCount(account)

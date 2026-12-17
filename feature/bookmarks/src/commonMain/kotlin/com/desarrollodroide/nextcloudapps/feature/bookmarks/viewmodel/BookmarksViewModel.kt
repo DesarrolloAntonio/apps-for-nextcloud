@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -76,6 +77,7 @@ class BookmarksViewModel(
     private var trashRefreshJob: Job? = null
 
     init {
+        observePushNotices()
         loadCurrentAccount()
     }
 
@@ -101,7 +103,6 @@ class BookmarksViewModel(
                 observePendingSync(account)
                 // 4. Drain mutations queued while offline, then refresh from the network into Room.
                 syncPendingBookmarksUseCase.push(account)
-                showPushNotices()
                 loadBookmarks()
                 loadFolders()
                 loadTags()
@@ -380,7 +381,6 @@ class BookmarksViewModel(
             val pendingBefore = _uiState.value.pendingSyncCount
             try {
                 syncPendingBookmarksUseCase.push(account)
-                showPushNotices()
                 // Single hash-gated sync (also refreshes counts); folders/tags hit their own endpoints.
                 loadBookmarks()
                 loadFolders()
@@ -442,9 +442,13 @@ class BookmarksViewModel(
     // region Folders
 
     /** Tells the user what the server did not accept of what was waiting in the queue. */
-    private fun showPushNotices() {
-        val notices = syncPendingBookmarksUseCase.takeNotices()
-        if (notices.isNotEmpty()) showSnackbar(notices.joinToString("\n"))
+    private fun observePushNotices() {
+        viewModelScope.launch {
+            syncPendingBookmarksUseCase.notices.filter { it.isNotEmpty() }.collect { notices ->
+                showSnackbar(notices.joinToString("\n"))
+                syncPendingBookmarksUseCase.noticesShown(notices)
+            }
+        }
     }
 
     /** Asks the server for the folder tree. It is stored in Room and drawn by [observeFoldersFromRoom]. */

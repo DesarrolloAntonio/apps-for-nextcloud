@@ -124,8 +124,9 @@ class BookmarksServerRulesTest {
         assertEquals("New title", server.bookmarks[10]?.title, "the title has nothing to do with the folder")
         assertEquals(listOf(1), local(10)?.folderIds)
         assertEquals("New title", local(10)?.title)
-        assertEquals(1, queue.takeNotices().size)
-        assertTrue(queue.takeNotices().isEmpty(), "it is told once")
+        assertEquals(1, queue.notices.value.size)
+        queue.noticesShown(queue.notices.value)
+        assertTrue(queue.notices.value.isEmpty())
     }
 
     @Test
@@ -215,7 +216,7 @@ class BookmarksServerRulesTest {
         queue.pushPending(account)
 
         assertNull(localFolder(1))
-        assertEquals(1, queue.takeNotices().size)
+        assertEquals(1, queue.notices.value.size)
     }
 
     @Test
@@ -257,6 +258,30 @@ class BookmarksServerRulesTest {
 
         assertEquals("second", local(10)?.description)
         assertEquals(BookmarksSyncStatus.PENDING_UPDATE, local(10)?.syncStatus)
+    }
+
+    @Test
+    fun `what is going up right now is not sent again by the queue`() = runTest {
+        bookmark(10, -1)
+        server.whileUpdating = {
+            server.whileUpdating = {}
+            queue.pushPending(account)
+        }
+
+        repository.updateBookmark(account, 10, UpdateBookmarkRequest(title = "x"))
+
+        assertEquals(1, server.updates)
+    }
+
+    @Test
+    fun `renaming a folder is a single request`() = runTest {
+        folder(1)
+        server.treeFails = true
+
+        assertTrue(repository.updateFolder(account, 1, UpdateFolderRequest(title = "New")).isSuccess)
+
+        assertEquals("New", server.folders[1]?.title)
+        assertEquals(BookmarksSyncStatus.SYNCED, localFolder(1)?.syncStatus)
     }
 
     @Test
@@ -391,7 +416,7 @@ class BookmarksServerRulesTest {
 
         assertEquals(listOf(-1), server.bookmarks.values.single().folders)
         assertEquals(listOf(-1), dao.stored.single().folderIds)
-        assertEquals(1, queue.takeNotices().size)
+        assertEquals(1, queue.notices.value.size)
     }
 
     @Test
@@ -411,6 +436,8 @@ class BookmarksServerRulesTest {
         folder(1)
         server.treeIsEmpty = true
 
+        server.folders.clear() // whatever it is, the server answers 404 to the change
+
         repository.updateFolder(account, 1, UpdateFolderRequest(title = "New"))
 
         assertEquals("New", localFolder(1)?.title, "it would be taken for deleted on the web")
@@ -427,7 +454,7 @@ class BookmarksServerRulesTest {
 
         queue.pushPending(account)
 
-        assertTrue(queue.takeNotices().isEmpty())
+        assertTrue(queue.notices.value.isEmpty())
         assertEquals(3, dao.stored.count { it.syncStatus != BookmarksSyncStatus.SYNCED } + folderDao.stored.size)
     }
 }
@@ -446,6 +473,7 @@ private class Server(base: BookmarksApi = FakeBookmarksApi()) : BookmarksApi by 
     var created = 0
     var whileUpdating: suspend () -> Unit = {}
     var whileCreating: suspend () -> Unit = {}
+    var updates = 0
     private var nextId = 1_000
 
     private fun reach() {
@@ -474,6 +502,7 @@ private class Server(base: BookmarksApi = FakeBookmarksApi()) : BookmarksApi by 
 
     override suspend fun updateBookmark(id: Int, request: UpdateBookmarkRequestDTO): BookmarkResponseDTO {
         reach()
+        updates++
         whileUpdating()
         val bookmark = bookmarks[id] ?: throw HttpException(404, "Could not edit bookmark")
         if (request.url != null && bookmarks.values.any { it.id != id && it.url == request.url }) {

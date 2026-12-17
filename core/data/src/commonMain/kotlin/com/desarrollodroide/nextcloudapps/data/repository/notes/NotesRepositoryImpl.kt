@@ -1,7 +1,7 @@
 package com.desarrollodroide.nextcloudapps.data.repository.notes
 
 import com.desarrollodroide.nextcloudapps.model.notes.NoteDraft
-import com.desarrollodroide.nextcloudapps.data.sync.InFlightCreates
+import com.desarrollodroide.nextcloudapps.data.sync.InFlightUploads
 import com.desarrollodroide.nextcloudapps.data.sync.TempIds
 import com.desarrollodroide.nextcloudapps.data.sync.UploadedIds
 import co.touchlab.kermit.Logger
@@ -147,8 +147,8 @@ class NotesRepositoryImpl(
         val optimistic = newPendingNote(id, title, content, category, favorite)
         val tempId = optimistic.id
         // The mark is set BEFORE inserting the row and kept until it has its real id: in that gap the
-        // queue drain would take it for pending and upload it again (see InFlightCreates).
-        return InFlightCreates.track(InFlightCreates.NOTES, tempId) {
+        // queue drain would take it for pending and upload it again (see InFlightUploads).
+        return InFlightUploads.track(InFlightUploads.NOTES, tempId) {
             createNoteOnline(id, tempId, optimistic)
         }
     }

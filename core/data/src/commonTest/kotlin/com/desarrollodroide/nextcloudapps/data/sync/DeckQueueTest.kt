@@ -103,7 +103,7 @@ class DeckQueueTest {
     fun `a copy that is being made right now is not made again`() = runTest {
         db.cloneOps.insert(copyOfCard100)
 
-        InFlightCreates.track(InFlightCreates.DECK, -9) { drain() }
+        InFlightUploads.track(InFlightUploads.DECK, -9) { drain() }
 
         assertEquals(0, api.copiesMade)
     }

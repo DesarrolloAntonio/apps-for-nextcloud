@@ -598,18 +598,18 @@ class BookmarksViewModelTest {
     }
 
     @Test
-    fun `a push the server rejected is told to the user - not just logged`() = runTest {
-        // For example, a subfolder created inside a folder SHARED by another user: the retry never works, and without
-        // the notice the user would have a folder that only exists on their phone.
-        syncManager.notices = listOf("Couldn't create the folder \"X\" on the server: 400")
-
+    fun `what the server refused is told also when the queue is drained from elsewhere`() = runTest {
+        // As soon as there is network, the queue is drained in the background, with the list open or closed.
+        syncManager.notices.value = listOf("Couldn't change \"A\"")
         val viewModel = createViewModel()
         advanceUntilIdle()
+        assertEquals("Couldn't change \"A\"", viewModel.uiState.value.snackbarMessage)
 
-        assertEquals(
-            "Couldn't create the folder \"X\" on the server: 400",
-            viewModel.uiState.value.snackbarMessage
-        )
+        syncManager.notices.value = listOf("Couldn't change \"B\"", "Couldn't delete \"C\"")
+        advanceUntilIdle()
+
+        assertEquals("Couldn't change \"B\"\nCouldn't delete \"C\"", viewModel.uiState.value.snackbarMessage)
+        assertTrue(syncManager.notices.value.isEmpty(), "each one is told once")
     }
 
     @Test

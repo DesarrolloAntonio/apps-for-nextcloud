@@ -382,9 +382,9 @@ class DeckSyncManager(
     private suspend fun syncPendingCards(): Int {
         var synced = 0
 
-        // The one the repository is uploading right now is not ours (see InFlightCreates).
+        // The one the repository is uploading right now is not ours (see InFlightUploads).
         val pendingCreateCards = cardRepository.getPendingCreateCards()
-            .filterNot { InFlightCreates.isInFlight(InFlightCreates.DECK, it.id) }
+            .filterNot { InFlightUploads.isInFlight(InFlightUploads.DECK, it.id) }
         // Same as with stacks: a POST whose response got lost has a twin on the server. Here the server does
         // have to be asked, because the board list does not carry the cards — but only if something is pending,
         // and once per board.
@@ -554,8 +554,8 @@ class DeckSyncManager(
                 logger.d { "Deferring clone temp ${op.tempCardId}: source/target not yet synced" }
                 return@forEach
             }
-            // The one the repository is copying right now is not ours (see InFlightCreates).
-            if (InFlightCreates.isInFlight(InFlightCreates.DECK, op.tempCardId)) return@forEach
+            // The one the repository is copying right now is not ours (see InFlightUploads).
+            if (InFlightUploads.isInFlight(InFlightUploads.DECK, op.tempCardId)) return@forEach
             cardRepository.executePendingClone(op)
                 .onSuccess { synced++ }
                 .onFailure { logger.e("Failed to drain pending clone ${op.tempCardId}", it) }

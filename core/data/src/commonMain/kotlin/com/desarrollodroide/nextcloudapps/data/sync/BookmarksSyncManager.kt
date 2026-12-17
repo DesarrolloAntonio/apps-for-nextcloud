@@ -28,8 +28,9 @@ import com.desarrollodroide.nextcloudapps.network.mapper.toDTO
 import com.desarrollodroide.nextcloudapps.network.mapper.toDomain
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
@@ -72,14 +73,27 @@ class BookmarksSyncManager(
     // ==================== Push ====================
 
     override suspend fun pushPending(account: NextcloudAccount): Result<Int> =
-        pushMutex.withLock { pushPendingInternal(account) }
+        pushMutex.withLock {
+            try {
+                pushPendingInternal(account)
+            } finally {
+                // What cannot be created is tried, and refused, every time.
+                _notices.update { (it + noticesNow).distinct() }
+                noticesNow.clear()
+            }
+        }
 
-    /** A set: what cannot be created is tried, and refused, every time. */
-    private val notices = MutableStateFlow(emptySet<String>())
+    private val _notices = MutableStateFlow<List<String>>(emptyList())
+    override val notices: StateFlow<List<String>> = _notices.asStateFlow()
 
-    override fun takeNotices(): List<String> = notices.getAndUpdate { emptySet() }.toList()
+    override fun noticesShown(shown: List<String>) = _notices.update { it - shown.toSet() }
 
-    private fun tell(notice: String) = notices.update { it + notice }
+    /** The ones of the push that is running. They are told all together at the end, or one would hide another. */
+    private val noticesNow = mutableListOf<String>()
+
+    private fun tell(notice: String) {
+        noticesNow += notice
+    }
 
     private suspend fun pushPendingInternal(account: NextcloudAccount): Result<Int> {
         val id = accountId(account)
@@ -107,8 +121,8 @@ class BookmarksSyncManager(
             .sortedByDescending { it.id }
         created.forEach { pending ->
             val folder = bookmarkFolderDao.getFolderById(pending.id, id) ?: return@forEach
-            // The one the repository is creating right now is not ours (see InFlightCreates).
-            if (InFlightCreates.isInFlight(InFlightCreates.BOOKMARK_FOLDERS, folder.id)) return@forEach
+            // The one the repository is creating right now is not ours (see InFlightUploads).
+            if (InFlightUploads.isInFlight(InFlightUploads.BOOKMARK_FOLDERS, folder.id)) return@forEach
             // Its parent has not been uploaded yet.
             if (folder.parentFolder.isTemporaryFolder()) return@forEach
             try {
@@ -135,7 +149,8 @@ class BookmarksSyncManager(
         }
 
         bookmarkFolderDao.getPendingFolders(id).filter {
-            it.syncStatus == BookmarksSyncStatus.PENDING_UPDATE && !it.parentFolder.isTemporaryFolder()
+            it.syncStatus == BookmarksSyncStatus.PENDING_UPDATE && !it.parentFolder.isTemporaryFolder() &&
+                !InFlightUploads.isInFlight(InFlightUploads.BOOKMARK_FOLDERS, it.id)
         }.forEach { folder ->
             try {
                 val refusal = uploader.uploadEdit(
@@ -147,8 +162,10 @@ class BookmarksSyncManager(
             }
         }
 
-        val deleted = bookmarkFolderDao.getPendingFolders(id)
-            .filter { it.syncStatus == BookmarksSyncStatus.PENDING_DELETE }
+        val deleted = bookmarkFolderDao.getPendingFolders(id).filter {
+            it.syncStatus == BookmarksSyncStatus.PENDING_DELETE &&
+                !InFlightUploads.isInFlight(InFlightUploads.BOOKMARK_FOLDERS, it.id)
+        }
         if (deleted.isNotEmpty()) {
             try {
                 val refused = uploader.delete(deleted)
@@ -168,17 +185,16 @@ class BookmarksSyncManager(
         val pending = bookmarkDao.getPendingBookmarks(id).filterNot { bookmark ->
             bookmark.syncStatus != BookmarksSyncStatus.PENDING_DELETE &&
                 bookmark.folderIds.any { it.isTemporaryFolder() }
+        }.filterNot {
+            // The one the repository is uploading right now is not ours.
+            InFlightUploads.isInFlight(InFlightUploads.BOOKMARKS, it.id)
         }
         var synced = 0
 
         // CREATE: temp-id rows. They are always POSTed: the Bookmarks server does not duplicate by URL —a POST
         // with a URL it already has UPDATES that bookmark (title and description from the POST, folders
         // added)—, so retrying a POST whose response got lost is safe.
-        pending.filter {
-            // The one the repository is uploading right now is not ours (see InFlightCreates).
-            it.syncStatus == BookmarksSyncStatus.PENDING_CREATE &&
-                !InFlightCreates.isInFlight(InFlightCreates.BOOKMARKS, it.id)
-        }.forEach { bookmark ->
+        pending.filter { it.syncStatus == BookmarksSyncStatus.PENDING_CREATE }.forEach { bookmark ->
             try {
                 if (pushCreatedBookmark(id, bookmark, folders)) synced++
             } catch (e: Exception) {

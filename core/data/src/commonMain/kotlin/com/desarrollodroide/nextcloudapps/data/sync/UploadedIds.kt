@@ -17,8 +17,8 @@ internal object UploadedIds {
 
     fun record(module: String, tempId: Int, realId: Int) = ids.update { it + ((module to tempId) to realId) }
 
-    const val NOTES = InFlightCreates.NOTES
-    const val DECK = InFlightCreates.DECK
-    const val BOOKMARKS = InFlightCreates.BOOKMARKS
-    const val BOOKMARK_FOLDERS = InFlightCreates.BOOKMARK_FOLDERS
+    const val NOTES = InFlightUploads.NOTES
+    const val DECK = InFlightUploads.DECK
+    const val BOOKMARKS = InFlightUploads.BOOKMARKS
+    const val BOOKMARK_FOLDERS = InFlightUploads.BOOKMARK_FOLDERS
 }

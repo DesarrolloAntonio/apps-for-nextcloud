@@ -77,6 +77,16 @@ class BookmarksFolderCrudE2ETest : BaseE2ETest() {
         return out
     }
 
+    /** What is done shows on the screen at once, and the server can take a while to have it. */
+    private fun waitForServer(timeoutMs: Long = 45_000, condition: (List<String>) -> Boolean): Boolean {
+        val deadline = System.currentTimeMillis() + timeoutMs
+        while (System.currentTimeMillis() < deadline) {
+            if (condition(serverFolderTitles())) return true
+            Thread.sleep(1_000)
+        }
+        return false
+    }
+
     private fun folderIdByTitle(title: String): Int? {
         var found: Int? = null
         fun walk(arr: JSONArray) {
@@ -112,10 +122,11 @@ class BookmarksFolderCrudE2ETest : BaseE2ETest() {
     /** Scrolls the sidebar until something is found, because `LazyColumn` does not compose what is not visible. */
     private fun findScrolling(selector: androidx.test.uiautomator.BySelector): UiObject2? {
         device.wait(Until.findObject(selector), 3_000)?.let { return it }
-        repeat(10) {
+        repeat(20) {
+            // Slowly: thrown, the list goes past what is being looked for.
             device.swipe(
                 device.displayWidth / 2, (device.displayHeight * 0.75).toInt(),
-                device.displayWidth / 2, (device.displayHeight * 0.35).toInt(), 8
+                device.displayWidth / 2, (device.displayHeight * 0.45).toInt(), 60
             )
             device.waitForIdle(1_000)
             device.findObject(selector)?.let { return it }
@@ -154,7 +165,7 @@ class BookmarksFolderCrudE2ETest : BaseE2ETest() {
         )
         assertTrue(
             "The folder is drawn but the server does not have it",
-            serverFolderTitles().contains(name)
+            waitForServer { name in it }
         )
     }
 
@@ -166,8 +177,8 @@ class BookmarksFolderCrudE2ETest : BaseE2ETest() {
         createFolder(name)
         created += renamed
 
+        assertTrue("The folder was never created, the rename proves nothing", waitForServer { name in it })
         val id = folderIdByTitle(name)
-        assertNotNull("The folder was never created, the rename proves nothing", id)
 
         assertNotNull("The folder menu does not show up", findScrolling(By.res("bm_folder_menu_$id")))
         device.findObject(By.res("bm_folder_menu_$id"))?.click()
@@ -181,9 +192,7 @@ class BookmarksFolderCrudE2ETest : BaseE2ETest() {
         takeScreenshot("fld04_renamed")
 
         assertNotNull("The new name does not show up", findScrolling(By.textContains(renamed)))
-        val titles = serverFolderTitles()
-        assertTrue("The server still has the old name", titles.contains(renamed))
-        assertTrue("The old name is still on the server", !titles.contains(name))
+        assertTrue("The server still has the old name", waitForServer { renamed in it && name !in it })
     }
 
     @Test
@@ -191,8 +200,8 @@ class BookmarksFolderCrudE2ETest : BaseE2ETest() {
         val name = "QA_FLD_${System.currentTimeMillis() % 100000}"
         openBookmarks()
         createFolder(name)
+        assertTrue("The folder was never created", waitForServer { name in it })
         val id = folderIdByTitle(name)
-        assertNotNull("The folder was never created", id)
 
         assertNotNull("The folder menu does not show up", findScrolling(By.res("bm_folder_menu_$id")))
         device.findObject(By.res("bm_folder_menu_$id"))?.click()
@@ -201,10 +210,7 @@ class BookmarksFolderCrudE2ETest : BaseE2ETest() {
         device.waitForIdle(2_000)
         takeScreenshot("fld05_deleted")
 
-        assertTrue(
-            "The server still returns the folder in the live tree",
-            !serverFolderTitles().contains(name)
-        )
+        assertTrue("The server still returns the folder in the live tree", waitForServer { name !in it })
         // What the server really does: it does NOT destroy it, it sends it to the trash. The dialog
         // promises that and this checks it is true.
         assertEquals(
