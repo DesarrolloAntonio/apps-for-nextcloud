@@ -9,6 +9,7 @@ import com.desarrollodroide.nextcloudapps.domain.usecase.news.NewsPreferencesUse
 import com.desarrollodroide.nextcloudapps.domain.usecase.news.SyncNewsUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.SessionUseCase
 import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsFilter
+import com.desarrollodroide.nextcloudapps.feature.news.ui.models.SHOWING_SAVED_ARTICLES
 import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsUiAction
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -124,6 +125,34 @@ class NewsViewModelTest {
         // Even if sync fails, cached data should be visible
         assertFalse(viewModel.uiState.value.isLoading)
         assertEquals(1, viewModel.uiState.value.feeds.size)
+        // But saying so, or yesterday's articles would pass for today's.
+        assertEquals(SHOWING_SAVED_ARTICLES, viewModel.uiState.value.notice)
+    }
+
+    @Test
+    fun `with nothing stored a sync that fails says why`() = runTest {
+        authRepo.currentSession = testAccount()
+        syncManager.fullSyncResult = Result.failure(Exception("Network error"))
+
+        val viewModel = createViewModel()
+
+        assertEquals("Failed to sync: Network error", viewModel.uiState.value.error)
+    }
+
+    @Test
+    fun `coming back without a connection says that the articles are the saved ones until a sync works`() = runTest {
+        setupSession()
+        prefsRepo.setRefreshOnOpen(true)
+        val viewModel = createViewModel()
+        assertNull(viewModel.uiState.value.notice)
+
+        syncManager.fullSyncResult = Result.failure(Exception("Network error"))
+        viewModel.onAction(NewsUiAction.OnScreenResumed)
+        assertTrue(viewModel.uiState.value.showingSavedArticles)
+
+        syncManager.fullSyncResult = Result.success(Unit)
+        viewModel.onAction(NewsUiAction.OnScreenResumed)
+        assertNull(viewModel.uiState.value.notice)
     }
 
     // MARK: - SelectFeed
@@ -509,6 +538,23 @@ class NewsViewModelTest {
     }
 
     // MARK: - CreateFeed
+
+    @Test
+    fun `the articles of a new feed are downloaded at once`() = runTest {
+        // The server answers with the feed and nothing else: it would look empty until the next sync.
+        setupSession()
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+        val syncsBefore = syncManager.fullSyncCalls.size
+        newsRepo.fetchOlderItemsCalls = 0
+
+        viewModel.onAction(NewsUiAction.CreateFeed(url = "https://example.com/feed", folderId = null))
+        advanceUntilIdle()
+
+        assertEquals(syncsBefore + 1, syncManager.fullSyncCalls.size)
+        assertTrue(syncManager.fullSyncWaitFlags.last(), "one that was running may have asked before the feed was there")
+        assertEquals(1, newsRepo.fetchOlderItemsCalls, "with the first feed of all there is nothing to update from")
+    }
 
     @Test
     fun `createFeed success does not set error`() = runTest {
@@ -1015,6 +1061,51 @@ class NewsViewModelTest {
             viewModel.uiState.value.items.map { it.id },
             "after refreshing only what is really unread remains"
         )
+    }
+
+    @Test
+    fun `with the unread filter - the articles of a deleted feed go away`() = runTest {
+        setupSession()
+        val viewModel = createViewModel()
+        newsRepo.unreadItemsFlow.value = listOf(testNewsItem(id = 1, unread = true), testNewsItem(id = 2, unread = true))
+        viewModel.onAction(NewsUiAction.UpdateFilter(NewsFilter.UNREAD))
+        advanceUntilIdle()
+
+        newsRepo.storedIds = setOf(2L)
+        newsRepo.unreadItemsFlow.value = listOf(testNewsItem(id = 2, unread = true))
+        advanceUntilIdle()
+
+        assertEquals(listOf(2L), viewModel.uiState.value.items.map { it.id }, "it is not read: it no longer exists")
+    }
+
+    @Test
+    fun `searching inside a feed or a folder only shows what it has`() = runTest {
+        setupSession()
+        val feed = testNewsFeed(id = 1)
+        newsRepo.feedsFlow.value = listOf(feed, testNewsFeed(id = 2).copy(folderId = 9), testNewsFeed(id = 3))
+        newsRepo.itemsFlow.value = listOf(
+            testNewsItem(id = 10, title = "Kotlin one").copy(feedId = 1),
+            testNewsItem(id = 20, title = "Kotlin two").copy(feedId = 2),
+            testNewsItem(id = 30, title = "Kotlin three").copy(feedId = 3)
+        )
+        val viewModel = createViewModel()
+        viewModel.onAction(NewsUiAction.UpdateSearchQuery("kotlin"))
+
+        viewModel.onAction(NewsUiAction.SelectFeed(feed))
+        advanceUntilIdle()
+        assertEquals(listOf(10L), viewModel.uiState.value.items.map { it.id })
+        assertEquals(
+            setOf(1L, 2L, 3L), viewModel.uiState.value.searchResultCountByFeed.keys,
+            "the sidebar still says where there are more"
+        )
+
+        viewModel.onAction(NewsUiAction.SelectFolder(testNewsFolder(id = 9)))
+        advanceUntilIdle()
+        assertEquals(listOf(20L), viewModel.uiState.value.items.map { it.id })
+
+        viewModel.onAction(NewsUiAction.UpdateFilter(NewsFilter.ALL))
+        advanceUntilIdle()
+        assertEquals(3, viewModel.uiState.value.items.size)
     }
 
     @Test

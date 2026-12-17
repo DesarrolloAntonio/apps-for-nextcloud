@@ -10,11 +10,11 @@ struct NextcloudAppsApp: App {
     @Environment(\.scenePhase) private var scenePhase
 
     init() {
-        // Reset Deck preferences for E2E tests (before Koin initialization)
+        #if DEBUG
+        // Both before Koin initialization.
         resetDeckPreferencesIfNeeded()
-
-        // Configure offline simulation for E2E tests (no-op in production)
         OfflineSimulation.configureIfNeeded()
+        #endif
 
         // Initialize Koin when app starts
         KoinInitKt.doInitKoin()
@@ -24,6 +24,7 @@ struct NextcloudAppsApp: App {
         PendingSyncCoordinator.register()
     }
 
+    #if DEBUG
     /// Resets Deck view preferences when launched with --reset-deck-prefs argument.
     /// Used by E2E tests to ensure consistent initial state.
     private func resetDeckPreferencesIfNeeded() {
@@ -38,6 +39,7 @@ struct NextcloudAppsApp: App {
             debugLog("🧹 [E2E] Reset Deck preferences to defaults")
         }
     }
+    #endif
 
     var body: some Scene {
         WindowGroup {

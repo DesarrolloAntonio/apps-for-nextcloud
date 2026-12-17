@@ -65,12 +65,12 @@ class FakeAuthRepository : AuthRepository {
     var currentSession: NextcloudAccount? = null
     var validateSessionResult: Boolean = true
     var savedCredentials: SavedCredentials? = null
-    var validateServerResult: ServerValidationResult = ServerValidationResult.Valid(
-        version = "33.0.0",
-        versionString = "33.0.0",
-        productName = "Nextcloud",
-    )
-    var probeLoginEndpointResult: ServerValidationResult = ServerValidationResult.Valid(
+    /** Null = it is a Nextcloud and answers from the address it is asked at. */
+    var validateServerResult: ServerValidationResult? = null
+    var probeLoginEndpointResult: ServerValidationResult? = null
+
+    fun validAt(serverUrl: String) = ServerValidationResult.Valid(
+        serverUrl = serverUrl,
         version = "33.0.0",
         versionString = "33.0.0",
         productName = "Nextcloud",
@@ -133,12 +133,12 @@ class FakeAuthRepository : AuthRepository {
 
     override suspend fun validateServer(serverUrl: String): ServerValidationResult {
         validateServerCalls.add(serverUrl)
-        return validateServerResult
+        return validateServerResult ?: validAt(serverUrl)
     }
 
     override suspend fun probeLoginEndpoint(pollEndpointUrl: String): ServerValidationResult {
         probeLoginEndpointCalls.add(pollEndpointUrl)
-        return probeLoginEndpointResult
+        return probeLoginEndpointResult ?: validAt(pollEndpointUrl)
     }
 
     override suspend fun getCurrentSession(): NextcloudAccount? = currentSession
@@ -268,7 +268,6 @@ class MinimalFakeNewsRepository : NewsRepository {
     override suspend fun markItemRead(account: NextcloudAccount, itemId: Long) = Result.success(Unit)
     override suspend fun markItemUnread(account: NextcloudAccount, itemId: Long) = Result.success(Unit)
     override suspend fun markMultipleItemsRead(account: NextcloudAccount, itemIds: List<Long>) = Result.success(Unit)
-    override suspend fun markMultipleItemsUnread(account: NextcloudAccount, itemIds: List<Long>) = Result.success(Unit)
     override suspend fun markItemStarred(account: NextcloudAccount, itemId: Long) = Result.success(Unit)
     override suspend fun markItemUnstarred(account: NextcloudAccount, itemId: Long) = Result.success(Unit)
 
@@ -276,6 +275,7 @@ class MinimalFakeNewsRepository : NewsRepository {
     override suspend fun markItemsRead(account: NextcloudAccount, itemIds: List<Long>): Result<Unit> =
         Result.success(Unit)
     override suspend fun getFullItem(account: NextcloudAccount, itemId: Long) = null
+    override suspend fun getStoredIds(account: NextcloudAccount, itemIds: List<Long>): Set<Long> = itemIds.toSet()
 
     override fun observeFolders(account: NextcloudAccount) = flowOf(emptyList<NewsFolder>())
     override fun observeFeeds(account: NextcloudAccount) = flowOf(emptyList<NewsFeed>())

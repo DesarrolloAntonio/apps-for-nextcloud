@@ -1,12 +1,11 @@
 import SwiftUI
 
-// Shared session with 50 MB memory / 200 MB disk cache
+// Session with 50 MB memory / 200 MB disk cache. It is the shared one, with more room: signing out empties it.
 private let cachedImageSession: URLSession = {
+    URLCache.shared.memoryCapacity = 50 * 1024 * 1024
+    URLCache.shared.diskCapacity = 200 * 1024 * 1024
     let config = URLSessionConfiguration.default
-    config.urlCache = URLCache(
-        memoryCapacity: 50 * 1024 * 1024,
-        diskCapacity: 200 * 1024 * 1024
-    )
+    config.urlCache = .shared
     config.requestCachePolicy = .returnCacheDataElseLoad
     return URLSession(configuration: config)
 }()

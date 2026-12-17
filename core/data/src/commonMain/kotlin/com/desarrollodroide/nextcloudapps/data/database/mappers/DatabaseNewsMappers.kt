@@ -47,7 +47,8 @@ fun NewsItemEntity.toDomain(): NewsItem = NewsItem(
     guidHash = guidHash,
     url = url,
     title = title,
-    author = author,
+    // Some feeds send it between line breaks.
+    author = author?.trim(),
     pubDate = pubDate,
     body = HtmlUtils.upgradeHtmlImagesToHttps(body),
     enclosureMime = enclosureMime,
@@ -92,60 +93,6 @@ fun NewsFeedDTO.toEntity(accountId: String): NewsFeedEntity = NewsFeedEntity(
 
 @OptIn(ExperimentalTime::class)
 fun NewsItemDTO.toEntity(accountId: String): NewsItemEntity = NewsItemEntity(
-    id = id,
-    guid = guid,
-    guidHash = guidHash,
-    url = url,
-    title = title,
-    author = author,
-    pubDate = pubDate,
-    body = body,
-    enclosureMime = enclosureMime,
-    enclosureLink = enclosureLink,
-    mediaThumbnail = mediaThumbnail,
-    mediaDescription = mediaDescription,
-    feedId = feedId,
-    unread = unread,
-    starred = starred,
-    lastModified = lastModified,
-    fingerprint = fingerprint,
-    rtl = rtl,
-    accountId = accountId,
-    cachedAt = Clock.System.now().toEpochMilliseconds(),
-    readSyncStatus = NewsReadSyncStatus.SYNCED,
-    starSyncStatus = NewsStarSyncStatus.SYNCED
-)
-
-// === Domain -> Entity (for local operations) ===
-
-@OptIn(ExperimentalTime::class)
-fun NewsFolder.toEntity(accountId: String): NewsFolderEntity = NewsFolderEntity(
-    id = id,
-    name = name,
-    accountId = accountId,
-    cachedAt = Clock.System.now().toEpochMilliseconds()
-)
-
-@OptIn(ExperimentalTime::class)
-fun NewsFeed.toEntity(accountId: String): NewsFeedEntity = NewsFeedEntity(
-    id = id,
-    url = url,
-    title = title,
-    faviconLink = faviconLink,
-    added = added,
-    folderId = folderId,
-    unreadCount = unreadCount,
-    ordering = ordering,
-    link = link,
-    pinned = pinned,
-    updateErrorCount = updateErrorCount,
-    lastUpdateError = lastUpdateError,
-    accountId = accountId,
-    cachedAt = Clock.System.now().toEpochMilliseconds()
-)
-
-@OptIn(ExperimentalTime::class)
-fun NewsItem.toEntity(accountId: String): NewsItemEntity = NewsItemEntity(
     id = id,
     guid = guid,
     guidHash = guidHash,

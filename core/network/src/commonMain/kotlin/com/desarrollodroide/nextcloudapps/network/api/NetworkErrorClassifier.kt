@@ -39,7 +39,9 @@ object NetworkErrorClassifier {
             // an NSURLError on Darwin whose message mentions "hostname".
             className.contains("UnknownHost") ||
                 message.contains("No address associated with hostname", true) ||
-                message.contains("hostname could not be found", true) ->
+                message.contains("hostname could not be found", true) ||
+                // Darwin with no connection at all; Android fails with a DNS error in the same situation.
+                message.contains("appears to be offline", true) ->
                 NetworkError.UnknownHost
 
             // TLS failures: SSLHandshakeException, SSLPeerUnverifiedException,
@@ -58,12 +60,15 @@ object NetworkErrorClassifier {
             // vary:
             //   * OkHttp (Android): "Failed to connect to /192.0.2.1:9999"
             //   * JVM / JDK:        "Connection refused", "Connection reset"
-            //   * Darwin:           "Network is unreachable", "The network …"
+            //   * Darwin:           "Network is unreachable", "Could not connect to the server",
+            //                       "The network connection was lost"
             className.contains("ConnectException") ||
                 message.contains("Failed to connect", true) ||
                 message.contains("Connection refused", true) ||
                 message.contains("Connection reset", true) ||
-                message.contains("Network is unreachable", true) ->
+                message.contains("Network is unreachable", true) ||
+                message.contains("Could not connect to the server", true) ||
+                message.contains("network connection was lost", true) ->
                 NetworkError.ConnectionTimeout
 
             e is ClientRequestException ->

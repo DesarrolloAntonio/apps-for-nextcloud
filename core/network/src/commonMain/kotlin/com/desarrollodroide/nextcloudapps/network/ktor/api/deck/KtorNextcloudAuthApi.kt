@@ -20,9 +20,11 @@ import io.ktor.client.request.parameter
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.HttpResponse
+import io.ktor.client.statement.request
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.Url
 import io.ktor.http.isSuccess
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.SerializationException
@@ -32,6 +34,8 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlin.coroutines.cancellation.CancellationException as KotlinCancellationException
 import kotlin.io.encoding.Base64
 import kotlin.io.encoding.ExperimentalEncodingApi
+
+private const val STATUS_PATH = "/status.php"
 
 internal class KtorNextcloudAuthApi(
     private val httpClient: HttpClient,
@@ -211,14 +215,14 @@ internal class KtorNextcloudAuthApi(
     }
 
     override suspend fun validateServer(serverUrl: String): ServerValidationResult {
-        val statusUrl = "$serverUrl/status.php"
+        val statusUrl = "$serverUrl$STATUS_PATH"
         logger.d { "Validating server at: $statusUrl" }
 
         return try {
             val response: HttpResponse = httpClient.get(statusUrl)
 
             when {
-                response.status == HttpStatusCode.OK -> parseStatus(response)
+                response.status == HttpStatusCode.OK -> parseStatus(response, serverUrl)
                 response.status == HttpStatusCode.NotFound ->
                     ServerValidationResult.NotNextcloud
                 response.status.value in 400..499 ->
@@ -247,6 +251,7 @@ internal class KtorNextcloudAuthApi(
             val response = httpClient.head(pollEndpointUrl)
             if (response.status.isSuccess() || response.status.value in 400..499) {
                 ServerValidationResult.Valid(
+                    serverUrl = response.finalUrl(asked = pollEndpointUrl),
                     version = "",
                     versionString = "",
                     productName = "",
@@ -264,7 +269,11 @@ internal class KtorNextcloudAuthApi(
         }
     }
 
-    private suspend fun parseStatus(response: HttpResponse): ServerValidationResult {
+    /** The address that answered: another one than [asked] if there was a redirect. */
+    private fun HttpResponse.finalUrl(asked: String): String =
+        if (request.url == Url(asked)) asked else request.url.toString()
+
+    private suspend fun parseStatus(response: HttpResponse, serverUrl: String): ServerValidationResult {
         return try {
             val status = response.body<ServerStatus>()
             val product = status.productname.orEmpty()
@@ -276,7 +285,9 @@ internal class KtorNextcloudAuthApi(
             } else if (status.maintenance) {
                 ServerValidationResult.MaintenanceMode
             } else {
+                val answeredFrom = response.finalUrl(asked = "$serverUrl$STATUS_PATH").substringBefore('?')
                 ServerValidationResult.Valid(
+                    serverUrl = if (answeredFrom.endsWith(STATUS_PATH)) answeredFrom.removeSuffix(STATUS_PATH) else serverUrl,
                     version = status.version.orEmpty(),
                     versionString = status.versionstring.orEmpty(),
                     productName = product,

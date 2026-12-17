@@ -1,7 +1,6 @@
 package com.desarrollodroide.nextcloudapps.feature.news.ui.adaptive
 
 import com.desarrollodroide.nextcloudapps.feature.news.ui.components.NewsErrorBanner
-import androidx.compose.ui.zIndex
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyListState
@@ -372,7 +371,9 @@ fun NewsArticlesPaneContent(
         ) { paddingValues ->
             val topInset = paddingValues.calculateTopPadding()
             val bottomInset = paddingValues.calculateBottomPadding()
-            Box(
+            // What is left for the content to keep clear of the top bar.
+            val topPadding = if (backdropBlur.isSupported) topInset else 0.dp
+            Column(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(
@@ -388,10 +389,8 @@ fun NewsArticlesPaneContent(
                         error = error,
                         onRetry = onRefresh,
                         onDismiss = onDismissError,
-                        modifier = Modifier
-                            .align(Alignment.TopCenter)
-                            .padding(top = topInset + 8.dp, start = 12.dp, end = 12.dp)
-                            .zIndex(1f)
+                        // Above the list and not over it: it would hide the first article.
+                        modifier = Modifier.padding(top = topPadding + 8.dp, start = 12.dp, end = 12.dp)
                     )
                 }
 
@@ -419,12 +418,8 @@ fun NewsArticlesPaneContent(
                     // string on every card). Show it on global views and
                     // when searching, where items mix from multiple feeds.
                     showFeedTitle = selectedFeed == null || searchQuery.isNotBlank(),
-                    modifier = Modifier.fillMaxSize(),
-                    topPadding = if (backdropBlur.isSupported) {
-                        PaddingValues(top = topInset)
-                    } else {
-                        PaddingValues(0.dp)
-                    },
+                    modifier = Modifier.fillMaxWidth().weight(1f),
+                    topPadding = PaddingValues(top = if (error != null) 0.dp else topPadding),
                     bottomPadding = if (backdropBlur.isSupported) {
                         PaddingValues(bottom = bottomInset)
                     } else {
@@ -436,17 +431,18 @@ fun NewsArticlesPaneContent(
     }
 
     if (showMarkAllReadDialog) {
-        val scopeLabel = when {
-            selectedFeed != null -> selectedFeed.title
-            selectedFolder != null -> selectedFolder.name
-            currentFilter == NewsFilter.STARRED -> "Starred"
+        val scope = when {
+            searchQuery.isNotBlank() -> "this list"
+            selectedFeed != null -> "\"${selectedFeed.title}\""
+            selectedFolder != null -> "\"${selectedFolder.name}\""
+            currentFilter == NewsFilter.STARRED -> "\"Starred\""
             else -> "all feeds"
         }
         AlertDialog(
             onDismissRequest = { showMarkAllReadDialog = false },
             icon = { Icon(Icons.Outlined.DoneAll, contentDescription = null) },
             title = { Text("Mark all as read?") },
-            text = { Text("This marks every article in \"$scopeLabel\" as read. This can't be undone.") },
+            text = { Text("This marks every article in $scope as read. This can't be undone.") },
             confirmButton = {
                 TextButton(
                     onClick = {

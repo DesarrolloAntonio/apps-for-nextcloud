@@ -107,6 +107,23 @@ class NetworkErrorClassifierTest {
         assertEquals(NetworkError.ConnectionTimeout, NetworkErrorClassifier.classify(e))
     }
 
+    /** The whole error of iOS must not reach the screen: it is several lines of technical text. */
+    @Test
+    fun givenDarwinErrors_whenClassified_areNotUnknown() {
+        fun darwin(code: Int, text: String) =
+            RuntimeException("Exception in http request: Error Domain=NSURLErrorDomain Code=$code \"$text\"")
+
+        assertEquals(
+            NetworkError.UnknownHost,
+            NetworkErrorClassifier.classify(darwin(-1009, "The Internet connection appears to be offline."))
+        )
+        for (
+            e in listOf(
+                darwin(-1004, "Could not connect to the server."), darwin(-1005, "The network connection was lost.")
+            )
+        ) assertEquals(NetworkError.ConnectionTimeout, NetworkErrorClassifier.classify(e))
+    }
+
     @Test
     fun givenTotallyUnknownException_whenClassified_returnsUnknownWithCause() {
         val e = RuntimeException("something weird happened")

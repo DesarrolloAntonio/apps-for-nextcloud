@@ -8,8 +8,10 @@ import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
 import com.desarrollodroide.nextcloudapps.domain.repository.nextcloud.AuthRepository
+import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.ImageCache
 import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.ObservePendingOfflineChangesUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.SyncAllPendingChangesUseCase
+import com.desarrollodroide.nextcloudapps.feature.ui.components.clearImageCaches
 import com.desarrollodroide.nextcloudapps.sync.PendingSyncScheduler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -25,6 +27,7 @@ import org.koin.android.ext.koin.androidContext
 import org.koin.android.ext.koin.androidLogger
 import org.koin.core.context.startKoin
 import org.koin.core.logger.Level
+import org.koin.dsl.module
 
 class NextcloudApplication : Application() {
 
@@ -40,7 +43,10 @@ class NextcloudApplication : Application() {
             // Don't dump the DI graph to Logcat in release builds
             androidLogger(if (BuildConfig.DEBUG) Level.INFO else Level.NONE)
             androidContext(applicationContext)
-            modules(appModule)
+            modules(
+                appModule,
+                module { single { ImageCache { clearImageCaches(this@NextcloudApplication) } } }
+            )
         }
 
         // As soon as something is pending, the upload is scheduled, also with the app open: the

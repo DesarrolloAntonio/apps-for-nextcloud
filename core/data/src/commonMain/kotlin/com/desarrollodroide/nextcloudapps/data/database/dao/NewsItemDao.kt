@@ -62,6 +62,10 @@ interface NewsItemDao {
     @Query("SELECT * FROM news_items WHERE id = :itemId AND accountId = :accountId")
     suspend fun getItemById(itemId: Long, accountId: String): NewsItemEntity?
 
+    /** Which of these articles are still stored. */
+    @Query("SELECT id FROM news_items WHERE accountId = :accountId AND id IN (:itemIds)")
+    suspend fun getStoredIds(accountId: String, itemIds: List<Long>): List<Long>
+
     // === Upsert from server ===
 
     @Upsert
@@ -170,22 +174,12 @@ interface NewsItemDao {
     """)
     suspend fun getUnreadCountByFeed(accountId: String): List<FeedUnreadCount>
 
-    /**
-     * Get IDs of unread SYNCED items for a feed, ordered oldest first.
-     * Used by SyncManager to compute which items to mark as read during reconciliation.
-     */
+    /** The unread articles of a feed that are older than [oldestId]. Never the ones with a change waiting to go up. */
     @Query("""
-        SELECT id FROM news_items
-        WHERE accountId = :accountId AND feedId = :feedId AND unread = 1 AND readSyncStatus = 'SYNCED'
-        ORDER BY pubDate ASC
+        UPDATE news_items SET unread = 0
+        WHERE accountId = :accountId AND feedId = :feedId AND unread = 1 AND readSyncStatus = 'SYNCED' AND id < :oldestId
     """)
-    suspend fun getUnreadSyncedItemIds(accountId: String, feedId: Long): List<Long>
-
-    /**
-     * Mark specific items as read (used by reconciliation).
-     */
-    @Query("UPDATE news_items SET unread = 0 WHERE id IN (:itemIds)")
-    suspend fun markItemsAsRead(itemIds: List<Long>)
+    suspend fun markFeedReadBefore(accountId: String, feedId: Long, oldestId: Long)
 
     /**
      * Get IDs of starred SYNCED items, ordered oldest first.
@@ -199,9 +193,9 @@ interface NewsItemDao {
     suspend fun getStarredSyncedItemIds(accountId: String): List<Long>
 
     /**
-     * Unstar specific items (used by reconciliation).
+     * Unstar specific items (used by reconciliation). Not the ones starred again while it was running.
      */
-    @Query("UPDATE news_items SET starred = 0 WHERE id IN (:itemIds)")
+    @Query("UPDATE news_items SET starred = 0 WHERE id IN (:itemIds) AND starSyncStatus = 'SYNCED'")
     suspend fun unstarItems(itemIds: List<Long>)
 
     // === Cleanup ===

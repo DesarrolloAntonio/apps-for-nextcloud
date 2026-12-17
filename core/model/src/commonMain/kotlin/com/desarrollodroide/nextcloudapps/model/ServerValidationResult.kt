@@ -17,11 +17,15 @@ sealed class ServerValidationResult {
      * The server responded to `/status.php` with a valid Nextcloud payload,
      * it is installed and not in maintenance mode.
      *
+     * @param serverUrl Where it answered from, which is the address to use from here on. It is not the one that was
+     *   asked for if the server redirects: usually from `http://` to `https://`. Only reads follow a redirect, so with
+     *   the typed address nothing could be saved, and every request would go out unencrypted first.
      * @param version Full numeric version (e.g. `"33.0.2.2"`).
      * @param versionString Human version (e.g. `"33.0.2"`).
      * @param productName Server product name (usually `"Nextcloud"`).
      */
     data class Valid(
+        val serverUrl: String,
         val version: String,
         val versionString: String,
         val productName: String,

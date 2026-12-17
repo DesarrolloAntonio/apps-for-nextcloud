@@ -21,7 +21,6 @@ data class NewsSettings(
     val refreshOnOpen: Boolean = true,
 
     // Article Settings
-    val sortNewestFirst: Boolean = true,
     val sortOption: NewsSortOption = NewsSortOption.NEWEST_FIRST,
     val swipeLeftAction: NewsSwipeAction = NewsSwipeAction.STAR,
     val swipeRightAction: NewsSwipeAction = NewsSwipeAction.MARK_READ

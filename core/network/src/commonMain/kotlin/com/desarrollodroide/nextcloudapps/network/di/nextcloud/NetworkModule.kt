@@ -62,9 +62,9 @@ fun HttpClientConfig<*>.configureCommonPlugins(json: Json) {
     install(HttpRequestRetry) {
         // Retry policy, in two parts:
         //
-        // (a) `retryOnServerErrors` retries ANY method, POST included. A POST that reaches the server but whose
-        // response is lost ends up running two or three times: DUPLICATED bookmarks, cards, notes and comments.
-        // Only idempotent methods are retried; a failed POST is for the caller to decide, not the HTTP client.
+        // (a) Only idempotent methods are retried, whether the server answers with an error or does not answer. A POST
+        // that reaches the server but whose response is lost would run again: DUPLICATED bookmarks, cards, notes and
+        // comments. A failed POST is for the caller to decide, not the HTTP client.
         //
         // (b) 429 must be retried. A server can rate-limit after a dozen queued operations, and that is exactly
         // the case where waiting and trying again works. `exponentialDelay` honors the `Retry-After` header by
@@ -76,7 +76,9 @@ fun HttpClientConfig<*>.configureCommonPlugins(json: Json) {
             if (request.method !in idempotentMethods) return@retryIf false
             response.status.value in 500..599 || response.status.value == 429
         }
-        retryOnExceptionIf(maxRetries = MAX_RETRIES) { _, cause -> isRetryableNetworkException(cause) }
+        retryOnExceptionIf(maxRetries = MAX_RETRIES) { request, cause ->
+            request.method in idempotentMethods && isRetryableNetworkException(cause)
+        }
         exponentialDelay()
     }
 

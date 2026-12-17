@@ -681,14 +681,8 @@ class LoginViewModelWrapper: ObservableObject {
             urlError = false
         }
 
-        // Normalize URL
-        var url = serverUrl
-        if !url.hasPrefix("http://") && !url.hasPrefix("https://") {
-            url = "https://" + url
-        }
-
-        debugLog("🍎 [LoginView] Calling viewModel.startLoginFlow() with URL: \(url)")
-        viewModel.updateServerUrl(newUrl: url)
+        debugLog("🍎 [LoginView] Calling viewModel.startLoginFlow() with URL: \(serverUrl)")
+        viewModel.updateServerUrl(newUrl: serverUrl)
         viewModel.startLoginFlow()
     }
 
@@ -716,13 +710,7 @@ class LoginViewModelWrapper: ObservableObject {
 
         guard !hasError else { return }
 
-        // Normalize URL
-        var url = serverUrl
-        if !url.hasPrefix("http://") && !url.hasPrefix("https://") {
-            url = "https://" + url
-        }
-
-        viewModel.updateServerUrl(newUrl: url)
+        viewModel.updateServerUrl(newUrl: serverUrl)
         viewModel.updateManualUsername(newUsername: username)
         viewModel.updateManualPassword(newPassword: password)
         viewModel.updateRememberSession(remember: rememberSession)

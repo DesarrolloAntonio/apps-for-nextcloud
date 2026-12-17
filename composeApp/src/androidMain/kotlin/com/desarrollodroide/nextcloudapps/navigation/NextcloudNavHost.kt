@@ -98,10 +98,6 @@ fun NextcloudNavHost(
                 popUpTo(LoginRoutes.GRAPH) { inclusive = true }
             }
         }
-        
-        override fun goBack() {
-            navController.popOnce()
-        }
     }
     
     val homeNavigator = object : HomeNavigator {

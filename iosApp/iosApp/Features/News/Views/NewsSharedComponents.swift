@@ -29,6 +29,23 @@ struct NewsLoadingView: View {
     }
 }
 
+// MARK: - Saved articles
+
+/// The articles may be old. A line and not the alert of the errors: opening News without a connection is not one.
+struct NewsSavedArticlesNotice: View {
+    let text: String
+
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        Label(text, systemImage: "wifi.slash")
+            .font(.subheadline)
+            .foregroundStyle(MistScheme.current(colorScheme).secondary)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, MistScheme.pad)
+    }
+}
+
 // MARK: - Sync Banner
 
 /// Large "downloading articles" notice above the feed list. Feeds arrive in a second and articles

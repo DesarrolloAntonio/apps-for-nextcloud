@@ -13,6 +13,11 @@ import com.desarrollodroide.nextcloudapps.model.SavedCredentials
 import com.desarrollodroide.nextcloudapps.model.SessionInfo
 import kotlinx.coroutines.flow.StateFlow
 
+/** The images seen in the articles and the cards. Each platform keeps them in its own way. */
+fun interface ImageCache {
+    suspend fun clear()
+}
+
 class SessionUseCase(
     private val authRepository: AuthRepository,
     private val boardRepository: BoardRepository,
@@ -23,6 +28,7 @@ class SessionUseCase(
     private val notesRepository: NotesRepository? = null,
     private val bookmarksRepository: BookmarksRepository? = null,
     private val stackRepository: StackRepository? = null,
+    private val imageCache: ImageCache? = null,
     // Injectable so tests can skip the platform WebView: its cleanup callback never arrives in a
     // Kotlin/Native test binary, and the logout would never finish.
     private val clearWebViewCookies: suspend () -> Unit = ::clearWebViewSession
@@ -119,7 +125,7 @@ class SessionUseCase(
         logger.d { "Logout finished" }
     }
 
-    /** Room + sync state, each one isolated. */
+    /** Room, sync state and images, each one isolated. */
     private suspend fun clearLocalData() {
         step("Deck database") { boardRepository.clearLocalCache() }
         step("Deck boards ETag") { boardRepository.clearBoardsCache() }
@@ -129,6 +135,7 @@ class SessionUseCase(
         // they hold the previous account's data on the device.
         step("Notes database") { notesRepository?.clearLocalCache() }
         step("Bookmarks database + root hash") { bookmarksRepository?.clearLocalCache() }
+        step("images") { imageCache?.clear() }
     }
 
     /** Runs a logout step without letting its failure prevent the following ones. */

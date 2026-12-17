@@ -51,16 +51,9 @@ object AuthHelper {
     }
 
     /**
-     * Writing the secure store is NOT enough in the first test after installing.
-     *
-     * `AuthRepositoryImpl` reads the session **once**, in its `init`, and the `Application` (with Koin) starts
-     * in this same process BEFORE the test. On a freshly installed app there is nothing to read: its
-     * `sessionState` stays `null` and the board list comes out empty ("No boards yet") even though the
-     * background sync, which reads the store every time, does bring all the boards. In later tests this does
-     * not happen because the new process already finds the session the previous one left.
-     *
-     * A real user never hits it: login goes through `saveSession`, which is exactly what is done here when the
-     * in-memory repository does not have the session.
+     * Writing the secure store is NOT enough: the `Application` (with Koin) starts in this same process BEFORE the
+     * test, and `AuthRepositoryImpl` may already have in memory the session of the previous test, with another
+     * account. A real sign-in goes through `saveSession`, so that is what is done here if they differ.
      */
     private fun syncInMemorySession(account: E2ETestConfig.Account, serverUrl: String) {
         val repo = runCatching {

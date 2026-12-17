@@ -30,7 +30,11 @@ class InsecureServerWarningTest {
             "http://server.home.arpa",
             "http://nas",                      // a single label: it only resolves on your network
             "http://100.101.102.103",          // Tailscale range
-            "http://cloud.example.ts.net"      // Tailscale name
+            "http://cloud.example.ts.net",     // Tailscale name
+            "http://[::1]:8080",
+            "http://[fe80::1]",                // link-local
+            "http://[fd12:3456::7]:8080",      // private IPv6 range
+            "Http://nas.local"
         ).forEach { assertFalse(isInsecurePublicServer(it), "should not warn on $it") }
     }
 
@@ -41,7 +45,10 @@ class InsecureServerWarningTest {
             "http://cloud.example.com:8080",
             "http://cloud.mydomain.com/nextcloud",
             "http://8.8.8.8",
-            "http://172.32.0.1"   // just outside 172.16-31
+            "http://172.32.0.1",  // just outside 172.16-31
+            "http://[2a01:db8:12::10]:8080",
+            "http://[2a01:db8:12::10]",
+            "HTTP://cloud.example.com"
         ).forEach { assertTrue(isInsecurePublicServer(it), "should warn on $it") }
     }
 

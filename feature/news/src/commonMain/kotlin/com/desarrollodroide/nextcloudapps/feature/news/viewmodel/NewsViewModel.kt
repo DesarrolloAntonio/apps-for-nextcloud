@@ -17,7 +17,6 @@ import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsSortOption
 import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsSwipeAction
 import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsUiAction
 import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsUiState
-import com.desarrollodroide.nextcloudapps.feature.news.data.CommitResult
 import com.desarrollodroide.nextcloudapps.feature.news.data.NewsReadStateDiffHolder
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import kotlinx.coroutines.Dispatchers
@@ -31,6 +30,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
@@ -71,15 +71,11 @@ class NewsViewModel(
     /** Everything that belongs to [currentAccount]: its observers and its first load. Another account replaces it. */
     private var accountJob: Job? = null
 
-    /**
-     * Groups the articles marked as read on scroll and writes them to Room in batches, which then trigger Flow
-     * emissions. Room writes don't fail, so onRevertUi is a no-op.
-     */
+    /** Groups the articles marked as read on scroll and writes them to Room in batches, which then trigger Flow emissions. */
     private val readStateDiffHolder = NewsReadStateDiffHolder(
         applicationScope = viewModelScope,
         ioDispatcher = Dispatchers.Default,
-        onCommitToApi = { readIds, unreadIds -> commitReadStateToRoom(readIds, unreadIds) },
-        onRevertUi = { _, _ -> /* Room writes don't fail — no revert needed */ }
+        onCommit = ::commitReadStateToRoom
     )
 
     init {
@@ -89,10 +85,9 @@ class NewsViewModel(
     }
 
     /**
-     * The ViewModel is a singleton (see NewsFeatureModule). Without this observer,
-     * the DiffHolder's _committedReadIds/_committedUnreadIds survive logout and
-     * silently swallow future scroll-mark-as-read events whose item IDs reappear
-     * (same Nextcloud account → same item IDs after re-sync).
+     * The ViewModel is a singleton (see NewsFeatureModule). Without this observer, the DiffHolder's committed ids
+     * survive logout and silently swallow future scroll-mark-as-read events whose item IDs reappear (same Nextcloud
+     * account → same item IDs after re-sync).
      *
      * On any account change — including logout (null) and account swap — we drop
      * pending diffs and committed-ID tracking so the next session starts clean.
@@ -161,6 +156,7 @@ class NewsViewModel(
                         // Delta sync failed (probably network) — UI still shows cached data
                         logger.w(exception) { "Background sync failed, showing cached data" }
                         autoSelectFirstUnreadFeed()
+                        tellSyncFailed(account, exception)
                         _uiState.update { it.copy(isLoading = false) }
                     }
                 )
@@ -168,6 +164,18 @@ class NewsViewModel(
                 _uiState.update { it.copy(error = "No active session found", isLoading = false) }
             }
             initialLoadComplete = true
+        }
+    }
+
+    /**
+     * A sync that the user has not asked for has failed. What there is can be read, but not without saying that it may be
+     * old; and with nothing to read, the reason is all there is to show.
+     */
+    private suspend fun tellSyncFailed(account: NextcloudAccount, exception: Throwable) {
+        // Asked to the database: without a connection the sync fails before the first feeds reach the state.
+        val nothingStored = manageNewsFeedsUseCase.observeFeeds(account).first().isEmpty()
+        _uiState.update {
+            if (nothingStored) it.copy(error = notice("Failed to sync", exception)) else it.copy(showingSavedArticles = true)
         }
     }
 
@@ -281,6 +289,7 @@ class NewsViewModel(
                 it.copy(
                     isRefreshing = true,
                     error = null,
+                    showingSavedArticles = false,
                     items = if (it.currentFilter == NewsFilter.UNREAD) {
                         it.items.filter { item -> item.unread }
                     } else {
@@ -350,7 +359,7 @@ class NewsViewModel(
 
         // Choose the right Flow based on context
         val itemsFlow = when {
-            // Search: load all items
+            // Search: load all items, also inside a feed, because the sidebar says how many results each one has.
             _uiState.value.searchQuery.isNotBlank() -> getNewsItemsUseCase.observeItems(account)
             // Specific feed selected
             selectedFeed != null -> getNewsItemsUseCase.observeItems(
@@ -395,26 +404,28 @@ class NewsViewModel(
                     NewsFilter.UNREAD -> {
                         val unread = items.filter { it.unread }
                         val unreadIds = unread.mapTo(HashSet()) { it.id }
-                        val justRead = state.items
-                            .filter { it.id !in unreadIds }
-                            .map { it.copy(unread = false) }
+                        val noLongerUnread = state.items.filter { it.id !in unreadIds }
+                        // The ones of a deleted feed are not read: they are gone.
+                        val stored = getNewsItemsUseCase.getStoredIds(account, noLongerUnread.map { it.id })
+                        val justRead = noLongerUnread.filter { it.id in stored }.map { it.copy(unread = false) }
                         (unread + justRead).sortedByDescending { it.pubDate ?: 0L }
                     }
                     NewsFilter.STARRED -> items.filter {
                         it.starred || state.stickyStarredIds.contains(it.id)
                     }
                 }
-                val filteredItems = filterItems(filteredByType)
+                val found = filterItems(filteredByType)
 
-                // Calculate search result counts when searching
+                // The counts are of the whole account, and the list of the feed or folder that is open.
                 val isSearching = searchQuery.isNotBlank()
                 val searchResultCountByFeed = if (isSearching) {
-                    filteredItems.groupBy { it.feedId }.mapValues { it.value.size }
+                    found.groupBy { it.feedId }.mapValues { it.value.size }
                 } else {
                     emptyMap()
                 }
-                val searchResultUnreadCount = if (isSearching) filteredItems.count { it.unread } else 0
-                val searchResultStarredCount = if (isSearching) filteredItems.count { it.starred } else 0
+                val searchResultUnreadCount = if (isSearching) found.count { it.unread } else 0
+                val searchResultStarredCount = if (isSearching) found.count { it.starred } else 0
+                val filteredItems = if (isSearching) found.inOpenFeedOrFolder(state) else found
 
                 // Keep selectedItem in sync with latest data from Room.
                 //
@@ -438,6 +449,16 @@ class NewsViewModel(
                 }
             }
             .launchIn(viewModelScope)
+    }
+
+    private fun List<NewsItem>.inOpenFeedOrFolder(state: NewsUiState): List<NewsItem> {
+        val feedIds = when {
+            state.selectedFeed != null -> setOf(state.selectedFeed.id)
+            state.selectedFolder != null ->
+                state.feeds.filter { it.folderId == state.selectedFolder.id }.map { it.id }.toSet()
+            else -> return this
+        }
+        return filter { it.feedId in feedIds }
     }
 
     private fun filterItems(items: List<NewsItem>): List<NewsItem> {
@@ -720,8 +741,8 @@ class NewsViewModel(
 
             manageNewsFeedsUseCase.createFeed(account, url, folderId).fold(
                 onSuccess = {
-                    // Room Flows emit automatically after API + DB persist
                     _uiState.update { it.copy(isLoading = false) }
+                    downloadArticlesOfNewFeed(account)
                 },
                 onFailure = { exception ->
                     _uiState.update {
@@ -732,6 +753,22 @@ class NewsViewModel(
                     }
                 }
             )
+        }
+    }
+
+    /** The server answers with the feed and nothing else: without this it would look empty until the next sync. */
+    private fun downloadArticlesOfNewFeed(account: NextcloudAccount) {
+        viewModelScope.launch {
+            beginSync()
+            try {
+                // A sync that was already running may have asked for the articles before the feed had any.
+                newsSyncManager.performFullSync(account.id, waitForInFlight = true)
+                    // With the very first feed there is nothing to update yet, and they are all "older".
+                    .onSuccess { syncNewsUseCase.fetchOlderItems(account) }
+                    .onFailure { exception -> tellSyncFailed(account, exception) }
+            } finally {
+                endSync()
+            }
         }
     }
 
@@ -865,7 +902,7 @@ class NewsViewModel(
     }
 
     private fun clearError() {
-        _uiState.update { it.copy(error = null) }
+        _uiState.update { it.copy(error = null, showingSavedArticles = false) }
     }
 
     private fun loadSettingsFromPreferences() {
@@ -888,7 +925,6 @@ class NewsViewModel(
                 markReadOnScroll = newsPreferencesUseCase.getMarkReadOnScroll().value,
                 openInExternalBrowser = newsPreferencesUseCase.getOpenInExternalBrowser().value,
                 refreshOnOpen = newsPreferencesUseCase.getRefreshOnOpen().value,
-                sortNewestFirst = newsPreferencesUseCase.getSortNewestFirst().value,
                 sortOption = NewsSortOption.entries.find {
                     it.name == newsPreferencesUseCase.getSortOption().value
                 } ?: NewsSortOption.NEWEST_FIRST,
@@ -937,9 +973,6 @@ class NewsViewModel(
             }
             if (newSettings.refreshOnOpen != currentSettings.refreshOnOpen) {
                 newsPreferencesUseCase.setRefreshOnOpen(newSettings.refreshOnOpen)
-            }
-            if (newSettings.sortNewestFirst != currentSettings.sortNewestFirst) {
-                newsPreferencesUseCase.setSortNewestFirst(newSettings.sortNewestFirst)
             }
             if (newSettings.sortOption != currentSettings.sortOption) {
                 newsPreferencesUseCase.setSortOption(newSettings.sortOption.name)
@@ -1069,11 +1102,13 @@ class NewsViewModel(
                 newsSyncManager.performFullSync(account.id).fold(
                     onSuccess = {
                         logger.d { "Refresh on open: sync complete" }
+                        _uiState.update { it.copy(showingSavedArticles = false) }
                         // Completes a first sync that was cut off: the pull above skips it.
                         syncNewsUseCase.fetchOlderItems(account)
                     },
                     onFailure = { exception ->
                         logger.w(exception) { "Refresh on open: sync failed" }
+                        tellSyncFailed(account, exception)
                     }
                 )
             } else {
@@ -1133,34 +1168,10 @@ class NewsViewModel(
         readStateDiffHolder.markAsRead(*itemIds.toLongArray())
     }
 
-    /**
-     * Callback invoked by DiffHolder after debounce to commit changes to Room.
-     * Room writes are local and don't fail, so all items succeed.
-     * The SyncManager will push these changes to the API later.
-     */
-    private suspend fun commitReadStateToRoom(readIds: Set<Long>, unreadIds: Set<Long>): CommitResult {
-        val account = currentAccount ?: return CommitResult(
-            successfulReadIds = readIds,
-            successfulUnreadIds = unreadIds
-        )
-
-        logger.d { "Committing read state to Room - Read: ${readIds.size}, Unread: ${unreadIds.size}" }
-
-        // Write to Room (sets syncStatus=PENDING_READ/PENDING_UNREAD)
-        // These are local operations that don't fail
-        if (readIds.isNotEmpty()) {
-            manageNewsItemsUseCase.markMultipleItemsRead(account, readIds.toList())
-        }
-        if (unreadIds.isNotEmpty()) {
-            manageNewsItemsUseCase.markMultipleItemsUnread(account, unreadIds.toList())
-        }
-
-        // Room Flows emit automatically — UI updates reactively
-
-        return CommitResult(
-            successfulReadIds = readIds,
-            successfulUnreadIds = unreadIds
-        )
+    /** What the [readStateDiffHolder] has gathered. The SyncManager uploads it later. */
+    private suspend fun commitReadStateToRoom(readIds: Set<Long>) {
+        val account = currentAccount ?: return
+        manageNewsItemsUseCase.markMultipleItemsRead(account, readIds.toList()).getOrThrow()
     }
 
     override fun onCleared() {

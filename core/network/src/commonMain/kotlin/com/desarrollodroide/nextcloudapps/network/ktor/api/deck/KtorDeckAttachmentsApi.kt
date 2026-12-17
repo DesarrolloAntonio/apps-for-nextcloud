@@ -8,6 +8,8 @@ import com.desarrollodroide.nextcloudapps.network.ktor.nextcloudHeaders
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.AttachmentDTO
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
+import io.ktor.client.plugins.HttpTimeoutConfig
+import io.ktor.client.plugins.timeout
 import io.ktor.client.statement.bodyAsText
 import io.ktor.client.request.*
 import io.ktor.client.request.forms.MultiPartFormDataContent
@@ -25,6 +27,7 @@ internal class KtorDeckAttachmentsApi(
 
     companion object {
         private const val API_BASE_PATH = "/index.php/apps/deck/api/v1.1"
+        private const val UPLOAD_SOCKET_TIMEOUT_MS = 60_000L
     }
 
     override suspend fun getAttachments(
@@ -66,6 +69,11 @@ internal class KtorDeckAttachmentsApi(
         // empty body. See the note there.
         val response = httpClient.post(url) {
             nextcloudHeaders(session)
+            // A photo over a slow connection takes minutes: it is given up when nothing moves, not for taking long.
+            timeout {
+                requestTimeoutMillis = HttpTimeoutConfig.INFINITE_TIMEOUT_MS
+                socketTimeoutMillis = UPLOAD_SOCKET_TIMEOUT_MS
+            }
             setBody(multipartBody(type, fileName, fileData))
         }
 

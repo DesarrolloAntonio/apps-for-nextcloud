@@ -98,6 +98,6 @@ private class FakeBookmarksSync(private val pending: Int) : BookmarksSyncManager
 private class FakeNewsSync(private val pending: Int) : NewsSyncManagerContract {
     override suspend fun pushPendingChanges(accountId: String, waitForInFlight: Boolean) = Result.success(0)
 
-    override suspend fun performFullSync(accountId: String) = Result.success(Unit)
+    override suspend fun performFullSync(accountId: String, waitForInFlight: Boolean) = Result.success(Unit)
     override fun observePendingSyncCount(accountId: String): Flow<Int> = flowOf(pending)
 }

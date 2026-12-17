@@ -382,6 +382,7 @@ class FakeAuthRepository : AuthRepository {
         serverUrl: String,
     ): com.desarrollodroide.nextcloudapps.model.ServerValidationResult =
         com.desarrollodroide.nextcloudapps.model.ServerValidationResult.Valid(
+            serverUrl = "https://cloud.example.com",
             version = "33.0.2.2",
             versionString = "33.0.2",
             productName = "Nextcloud",
@@ -390,6 +391,7 @@ class FakeAuthRepository : AuthRepository {
         pollEndpointUrl: String,
     ): com.desarrollodroide.nextcloudapps.model.ServerValidationResult =
         com.desarrollodroide.nextcloudapps.model.ServerValidationResult.Valid(
+            serverUrl = "https://cloud.example.com",
             version = "",
             versionString = "",
             productName = "",
@@ -501,7 +503,6 @@ class MinimalFakeNewsRepository : NewsRepository {
     override suspend fun markItemRead(account: NextcloudAccount, itemId: Long) = Result.success(Unit)
     override suspend fun markItemUnread(account: NextcloudAccount, itemId: Long) = Result.success(Unit)
     override suspend fun markMultipleItemsRead(account: NextcloudAccount, itemIds: List<Long>) = Result.success(Unit)
-    override suspend fun markMultipleItemsUnread(account: NextcloudAccount, itemIds: List<Long>) = Result.success(Unit)
     override suspend fun markItemStarred(account: NextcloudAccount, itemId: Long) = Result.success(Unit)
     override suspend fun markItemUnstarred(account: NextcloudAccount, itemId: Long) = Result.success(Unit)
 
@@ -509,6 +510,7 @@ class MinimalFakeNewsRepository : NewsRepository {
     override suspend fun markItemsRead(account: NextcloudAccount, itemIds: List<Long>): Result<Unit> =
         Result.success(Unit)
     override suspend fun getFullItem(account: NextcloudAccount, itemId: Long) = null
+    override suspend fun getStoredIds(account: NextcloudAccount, itemIds: List<Long>): Set<Long> = itemIds.toSet()
 
     override fun observeFolders(account: NextcloudAccount) = flowOf(emptyList<NewsFolder>())
     override fun observeFeeds(account: NextcloudAccount) = flowOf(emptyList<NewsFeed>())

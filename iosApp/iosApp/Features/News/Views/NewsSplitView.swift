@@ -198,6 +198,10 @@ struct NewsSplitView: View {
                             NewsSyncBanner(progress: viewModel.initialSyncProgress)
                                 .padding(.bottom, 20)
                         }
+                        if viewModel.uiState.showingSavedArticles, let notice = viewModel.uiState.notice {
+                            NewsSavedArticlesNotice(text: notice)
+                                .padding(.bottom, 14)
+                        }
                         quickFiltersSection
                             .padding(.bottom, 26)
                         feedsSection

@@ -19,13 +19,11 @@ fun isInsecurePublicServer(url: String): Boolean {
     val trimmed = url.trim()
     if (!trimmed.startsWith("http://", ignoreCase = true)) return false
 
-    val host = trimmed.removePrefix("http://").removePrefix("HTTP://")
+    val host = trimmed.drop("http://".length)
         .substringBefore('/')
         .substringBefore('?')
         .substringAfter('@')          // http://user@host
-        .substringBeforeLast(':')     // strips the port… unless there was none
-        .ifEmpty { trimmed.removePrefix("http://").substringBefore('/') }
-        .trim('[', ']')               // IPv6 in brackets
+        .let { if (it.startsWith('[')) it.drop(1).substringBefore(']') else it.substringBefore(':') }
         .lowercase()
 
     return host.isNotEmpty() && !isLocalHost(host)
@@ -33,7 +31,8 @@ fun isInsecurePublicServer(url: String): Boolean {
 
 /** Is it a home network address, the device itself, or a private VPN? */
 private fun isLocalHost(host: String): Boolean {
-    if (host == "localhost" || host == "::1") return true
+    if (host == "localhost") return true
+    if (':' in host) return isLocalIpv6(host)
     // Local network names: `nas.local`, `server.home.arpa`, or a single label without dots
     // (`nas`), which only resolves inside the network itself.
     if (host.endsWith(".local") || host.endsWith(".home.arpa") || !host.contains('.')) return true
@@ -53,4 +52,11 @@ private fun isLocalHost(host: String): Boolean {
         a == 100 && b in 64..127 -> true       // 100.64.0.0/10 — the range Tailscale uses
         else -> false
     }
+}
+
+/** Loopback, link-local (`fe80::/10`) and the private range, `fc00::/7`. */
+private fun isLocalIpv6(host: String): Boolean {
+    if (host == "::1") return true
+    val first = host.substringBefore(':').toIntOrNull(radix = 16) ?: return false
+    return first in 0xfe80..0xfebf || first in 0xfc00..0xfdff
 }

@@ -12,6 +12,8 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 
@@ -33,6 +35,9 @@ class AuthRepositoryImpl(
         private const val KEY_LOCAL_DATA_OWNER = "local_data_owner"
     }
 
+    /** So that a session being read does not come back after it has been closed. */
+    private val sessionMutex = Mutex()
+
     private val _sessionState = MutableStateFlow<NextcloudAccount?>(null)
     override val sessionState: StateFlow<NextcloudAccount?> = _sessionState.asStateFlow()
     override val sessionRejected: StateFlow<Boolean> get() = networkSession.rejected
@@ -46,12 +51,7 @@ class AuthRepositoryImpl(
 
     private fun loadSessionFromSettings() {
         val account = readStoredSession() ?: return
-        networkSession.initializeSession(
-            serverUrl = account.serverUrl,
-            username = account.username,
-            appPassword = account.appPassword
-        )
-        _sessionState.value = account
+        open(account)
         if (secureSettings.getString(KEY_LOCAL_DATA_OWNER) == null) {
             secureSettings.putString(KEY_LOCAL_DATA_OWNER, account.dataOwner())
         }
@@ -198,30 +198,32 @@ class AuthRepositoryImpl(
 
 
     override suspend fun getCurrentSession(): NextcloudAccount? = withContext(ioDispatcher) {
-        readStoredSession()?.also { account ->
-            if (!networkSession.hasSession()) {
-                networkSession.initializeSession(
-                    serverUrl = account.serverUrl,
-                    username = account.username,
-                    appPassword = account.appPassword
-                )
+        sessionMutex.withLock {
+            readStoredSession()?.also { account ->
+                // The secure storage may not have been readable when the app started: a phone that has been restarted
+                // and not unlocked yet. Whoever observes the session has to find out too.
+                if (!networkSession.hasSession()) open(account)
             }
         }
+    }
+
+    private fun open(account: NextcloudAccount) {
+        networkSession.initializeSession(
+            serverUrl = account.serverUrl,
+            username = account.username,
+            appPassword = account.appPassword
+        )
+        _sessionState.value = account
     }
 
     /** If this fails there is no session — and the caller has to know. */
     override suspend fun saveSession(account: NextcloudAccount): Result<Unit> = withContext(ioDispatcher) {
         try {
             val sessionJson = json.encodeToString(NextcloudAccount.serializer(), account)
-            secureSettings.putString(KEY_CURRENT_SESSION, sessionJson)
-
-            networkSession.initializeSession(
-                serverUrl = account.serverUrl,
-                username = account.username,
-                appPassword = account.appPassword
-            )
-
-            _sessionState.value = account
+            sessionMutex.withLock {
+                secureSettings.putString(KEY_CURRENT_SESSION, sessionJson)
+                open(account)
+            }
             logger.d { "Session saved securely for: ${account.username}@${account.serverUrl}" }
             Result.success(Unit)
         } catch (e: Exception) {
@@ -231,9 +233,11 @@ class AuthRepositoryImpl(
     }
 
     override suspend fun clearSession() = withContext(ioDispatcher) {
-        secureSettings.remove(KEY_CURRENT_SESSION)
-        networkSession.clearSession()
-        _sessionState.value = null
+        sessionMutex.withLock {
+            secureSettings.remove(KEY_CURRENT_SESSION)
+            networkSession.clearSession()
+            _sessionState.value = null
+        }
         logger.d { "Session cleared from secure storage" }
     }
 
@@ -253,8 +257,8 @@ class AuthRepositoryImpl(
         pollResponse: PollResponse,
         originalServerUrl: String
     ): NextcloudAccount = withContext(ioDispatcher) {
-        val serverUrl = pollResponse.server.ifBlank { originalServerUrl }
-        
+        val serverUrl = pollResponse.server.ifBlank { originalServerUrl }.orSecure(originalServerUrl)
+
         val userInfo = try {
             authApi.getUserInfo(
                 serverUrl = serverUrl,
@@ -277,6 +281,13 @@ class AuthRepositoryImpl(
         )
     }
     
+    /**
+     * Behind a proxy that Nextcloud has not been told about, it believes that it is served over `http://` and says so.
+     * If it is the address that has just worked with encryption, [known], it is that one.
+     */
+    private fun String.orSecure(known: String): String =
+        if (known.startsWith("https://") && removePrefix("http://") == known.removePrefix("https://")) known else this
+
     override suspend fun validateSession(): Boolean = withContext(ioDispatcher) {
         val session = getCurrentSession()
         if (session == null) {

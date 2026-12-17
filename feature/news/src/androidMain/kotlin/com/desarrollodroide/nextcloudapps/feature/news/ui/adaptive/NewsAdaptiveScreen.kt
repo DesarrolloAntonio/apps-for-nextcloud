@@ -134,9 +134,6 @@ fun NewsAdaptiveScreen(
     // Settings from ViewModel (persisted with DataStore/preferences)
     val settings = uiState.settings
 
-    // Sort state - derive from settings
-    var currentSortOption by rememberSaveable(settings.sortOption) { mutableStateOf(settings.sortOption) }
-
     // Articles list scroll state — hoisted here so it survives detail pane content changes
     val articlesListState = rememberLazyListState()
 
@@ -178,7 +175,7 @@ fun NewsAdaptiveScreen(
         } else {
             // Item is off-screen — compute index from data structure
             // LazyColumn layout: search(1) + header(1) + unread(1) + starred(1) = 4 fixed items
-            var index = 4 + if (uiState.error != null) 1 else 0
+            var index = 4 + if (uiState.notice != null) 1 else 0
             if (uiState.visibleFolders.isNotEmpty()) {
                 index++ // "Folders" header
                 if (folderId != null && folderId != 0L) {
@@ -197,8 +194,8 @@ fun NewsAdaptiveScreen(
     }
 
     // Sorted items based on current sort option
-    val sortedItems = remember(uiState.items, currentSortOption) {
-        when (currentSortOption) {
+    val sortedItems = remember(uiState.items, settings.sortOption) {
+        when (settings.sortOption) {
             NewsSortOption.NEWEST_FIRST -> uiState.items.sortedByDescending { it.pubDate ?: 0L }
             NewsSortOption.OLDEST_FIRST -> uiState.items.sortedBy { it.pubDate ?: 0L }
         }
@@ -308,7 +305,7 @@ fun NewsAdaptiveScreen(
         listPane = {
             AnimatedPane {
                 NewsFeedsPaneContent(
-                    error = uiState.error,
+                    error = uiState.notice,
                     onDismissError = { viewModel.onAction(NewsUiAction.ClearError) },
                     folders = uiState.visibleFolders,
                     // The destination pickers use all of them, not just the visible ones.
@@ -430,7 +427,7 @@ fun NewsAdaptiveScreen(
                             currentFilter = uiState.currentFilter,
                             localFilter = feedLocalFilter,
                             onLocalFilterChange = { feedLocalFilter = it },
-                            currentSortOption = currentSortOption,
+                            currentSortOption = settings.sortOption,
                             totalUnreadCount = uiState.totalUnreadCount,
                             totalStarredCount = uiState.totalStarredCount,
                             isLoading = uiState.isLoading,
@@ -477,12 +474,17 @@ fun NewsAdaptiveScreen(
                                     // it is only for the global view.
                                     val selectedFeed = uiState.selectedFeed
                                     val selectedFolder = uiState.selectedFolder
-                                    // *Starred* and a search have no feed or folder either: their
-                                    // scope is the list being viewed.
-                                    val filteredViewWithoutFeed =
-                                        uiState.currentFilter == NewsFilter.STARRED ||
-                                            uiState.searchQuery.isNotBlank()
+                                    // *Starred* has no feed or folder either, and a search shows only a
+                                    // part of it: their scope is the list being viewed.
+                                    val isPartialList = uiState.currentFilter == NewsFilter.STARRED ||
+                                        uiState.searchQuery.isNotBlank()
                                     when {
+                                        isPartialList ->
+                                            viewModel.onAction(
+                                                NewsUiAction.MarkItemsRead(
+                                                    sortedItems.filter { it.unread }.map { it.id }
+                                                )
+                                            )
                                         selectedFeed != null ->
                                             viewModel.onAction(
                                                 NewsUiAction.MarkFeedRead(selectedFeed.id, newestId)
@@ -491,25 +493,21 @@ fun NewsAdaptiveScreen(
                                             viewModel.onAction(
                                                 NewsUiAction.MarkFolderRead(selectedFolder.id, newestId)
                                             )
-                                        filteredViewWithoutFeed ->
-                                            viewModel.onAction(
-                                                NewsUiAction.MarkItemsRead(
-                                                    sortedItems.filter { it.unread }.map { it.id }
-                                                )
-                                            )
                                         else ->
                                             viewModel.onAction(NewsUiAction.MarkAllRead(newestId))
                                     }
                                 }
                             },
                             onRefresh = { viewModel.onAction(NewsUiAction.Refresh) },
-                            error = uiState.error,
+                            error = uiState.notice,
                             onDismissError = { viewModel.onAction(NewsUiAction.ClearError) },
                             onFilterChange = { filter ->
                                 viewModel.onAction(NewsUiAction.UpdateFilter(filter))
                             },
                             onSortChange = { sortOption ->
-                                currentSortOption = sortOption
+                                viewModel.onAction(
+                                    NewsUiAction.UpdateSettings(settings.copy(sortOption = sortOption))
+                                )
                             },
                             onScrollMarkAsRead = { itemIds ->
                                 viewModel.onAction(NewsUiAction.MarkItemsAsReadOnScroll(itemIds))

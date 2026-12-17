@@ -87,8 +87,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - News: "mark as read when scrolling" only marks the articles that have been on screen.
 - News: searching in Unread only finds unread articles, the arrows between articles work in "All", and the
   notice of an error can be closed.
+- News: an article that arrives while the app refreshes no longer marks the oldest unread one of its feed as read.
+- News: a feed that has just been added shows its articles at once, instead of looking empty until the next refresh.
+- News: without a connection, the app says that the articles on screen are the saved ones.
+- News: the order chosen in the list of articles is kept, the same as in the settings.
+- News: searching inside a feed or a folder only shows its articles, and "Mark all as read" during a search only marks
+  what has been found.
+- News: the name of the author is shown in feeds that send it between line breaks, such as Ars Technica.
+- News: deleting a feed with the Unread filter on takes its articles off the list.
 - News: images from addresses such as `static.example.com` are shown again.
 - Sign-in: closing the browser window right after authorising the app still signs you in.
+- Sign-in: an address typed with `http://` whose server sends to `https://` is used over `https://` from then on.
+  Nothing could be saved on the server, and the password travelled unencrypted.
+- Sign-in: on iOS, servers without a certificate can be used too, with the same warning as on Android.
+- Sign-in: IPv6 addresses, names with an underscore or letters such as `ñ`, and `HTTP://` in capitals are accepted.
+- Sign-in: when the server sends the sign-in to an address that cannot be reached, the message no longer says that the
+  browser part went well, and on iOS "could not connect" is said in plain words.
+- Creating something over a slow connection no longer leaves several copies on the server.
+- Deck: attachments that take more than 30 seconds to upload arrive.
+- Signing out also deletes the images that had been downloaded.
+- On iOS, changes waiting to be uploaded go up in the background also with the phone locked, and Deck no longer opens
+  empty afterwards.
 - Signing in with another account after the session ends deletes what was left of the previous one on the device.
   Its boards were shown to the new account, and its pending changes were uploaded there.
 - The app no longer closes when opening a link on a device without a browser.

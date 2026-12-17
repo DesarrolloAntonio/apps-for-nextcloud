@@ -34,9 +34,8 @@
         <!--
             The app stores a Nextcloud account (server URL, username, app
             password) in the Keychain so the user can re-authenticate across
-            launches. These credentials are never transmitted to Anthropic,
-            Apple or any third party — only to the user-provided Nextcloud
-            server instance. Apple still requires them to be declared as
+            launches. These credentials are never transmitted to any third
+            party — only to the user-provided Nextcloud server instance. Apple still requires them to be declared as
             collected data, even when the collection stays on-device and is
             strictly for app functionality.
         -->

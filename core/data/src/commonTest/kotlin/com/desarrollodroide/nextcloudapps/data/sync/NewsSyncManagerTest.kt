@@ -14,6 +14,8 @@ import com.desarrollodroide.nextcloudapps.network.model.response.news.*
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
+import kotlinx.coroutines.joinAll
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -430,6 +432,67 @@ class NewsSyncManagerTest {
         assertEquals(1, fakeNewsApi.getUpdatedItemsCallCount)
     }
 
+    // ── Articles the server has purged ──
+
+    private suspend fun syncWithUnread(local: Int, server: Int) {
+        fakeItemDao.maxLastModified = 1L
+        fakeItemDao.unreadCounts = listOf(FeedUnreadCount(feedId = 1, cnt = local))
+        fakeNewsApi.feedsResponse = NewsFeedResponseDTO(feeds = listOf(createTestFeedDTO(1).copy(unreadCount = server)))
+        syncManager.performFullSync(testAccountId).getOrThrow()
+    }
+
+    @Test
+    fun `an article that arrives during the sync does not mark the oldest ones as read`() = runTest {
+        // It is here and not in the counter, which was read before: seven against five. The server still has the
+        // oldest one as unread, so nothing has been purged.
+        fakeNewsApi.oldestUnreadResponse = NewsItemResponseDTO(items = listOf(createTestItemDTO(100)))
+
+        syncWithUnread(local = 7, server = 5)
+
+        assertEquals(listOf(1L to 100L), fakeItemDao.readBefore, "only what is older than that one")
+    }
+
+    @Test
+    fun `with nothing unread on the server the whole feed is read here`() = runTest {
+        syncWithUnread(local = 7, server = 0)
+
+        assertEquals(listOf(1L to Long.MAX_VALUE), fakeItemDao.readBefore)
+    }
+
+    @Test
+    fun `without knowing what the server has nothing is marked as read`() = runTest {
+        fakeNewsApi.oldestUnreadResponse = null
+
+        syncWithUnread(local = 7, server = 5)
+
+        assertTrue(fakeItemDao.readBefore.isEmpty())
+    }
+
+    @Test
+    fun `if the counters match the server is not asked`() = runTest {
+        syncWithUnread(local = 5, server = 5)
+
+        assertEquals(0, fakeNewsApi.oldestUnreadCalls)
+    }
+
+    @Test
+    fun `whoever needs what has just changed waits for the running sync and does another`() = runTest {
+        fakeItemDao.maxLastModified = 1L
+        fakeNewsApi.getFeedsGate = CompletableDeferred()
+        val running = launch { syncManager.performFullSync(testAccountId) }
+        testScheduler.advanceUntilIdle()
+
+        val skips = async { syncManager.performFullSync(testAccountId) }
+        val waits = async { syncManager.performFullSync(testAccountId, waitForInFlight = true) }
+        testScheduler.advanceUntilIdle()
+        assertTrue(skips.isCompleted)
+        assertFalse(waits.isCompleted)
+        fakeNewsApi.getFeedsGate?.complete(Unit)
+        joinAll(running, waits)
+
+        assertEquals(2, fakeNewsApi.getUpdatedItemsCallCount)
+    }
+
     @Test
     fun performFullSync_pushFails_stillPulls() = runTest {
         fakeItemDao.pendingSyncItems = listOf(
@@ -536,7 +599,10 @@ class FakeNewsApi : NewsApi {
     override suspend fun deleteFolder(folderId: Long) {}
     override suspend fun renameFolder(folderId: Long, name: String) {}
 
-    override suspend fun getFeeds() = feedsResponse
+    override suspend fun getFeeds(): NewsFeedResponseDTO {
+        getFeedsGate?.await()
+        return feedsResponse
+    }
     override suspend fun createFeed(url: String, folderId: Long?) = NewsFeedResponseDTO(feeds = emptyList())
     override suspend fun deleteFeed(feedId: Long) {}
     override suspend fun moveFeed(feedId: Long, folderId: Long?) {}
@@ -545,7 +611,16 @@ class FakeNewsApi : NewsApi {
     /** The real starred list of the server (`type = 2`). `null` = the request fails. */
     var starredItemsResponse: NewsItemResponseDTO? = NewsItemResponseDTO(items = emptyList())
     var getStarredItemsCalls = 0
+
+    /** The oldest unread article of a feed, on the server. `null` = the request fails. */
+    var oldestUnreadResponse: NewsItemResponseDTO? = NewsItemResponseDTO(items = emptyList())
+    var oldestUnreadCalls = 0
+    var getFeedsGate: CompletableDeferred<Unit>? = null
     override suspend fun getItems(batchSize: Int, offset: Long, type: Int, id: Long, getRead: Boolean, oldestFirst: Boolean): NewsItemResponseDTO {
+        if (type == 0 && batchSize == 1 && oldestFirst && !getRead) {
+            oldestUnreadCalls++
+            return oldestUnreadResponse ?: throw Exception("The server does not respond")
+        }
         if (type != 2) return NewsItemResponseDTO(items = emptyList())
         getStarredItemsCalls++
         return starredItemsResponse ?: throw Exception("The server does not respond")
@@ -657,9 +732,14 @@ class FakeNewsItemDao : NewsItemDao {
     override suspend fun markAllAsRead(accountId: String, newestItemId: Long, syncStatus: NewsReadSyncStatus) {}
     override suspend fun markFeedAsRead(accountId: String, feedId: Long, newestItemId: Long, syncStatus: NewsReadSyncStatus) {}
     override suspend fun markFolderAsRead(accountId: String, folderId: Long, newestItemId: Long, syncStatus: NewsReadSyncStatus) {}
-    override suspend fun getUnreadCountByFeed(accountId: String): List<FeedUnreadCount> = emptyList()
-    override suspend fun getUnreadSyncedItemIds(accountId: String, feedId: Long): List<Long> = emptyList()
-    override suspend fun markItemsAsRead(itemIds: List<Long>) {}
+    var unreadCounts = listOf<FeedUnreadCount>()
+    override suspend fun getUnreadCountByFeed(accountId: String): List<FeedUnreadCount> = unreadCounts
+    /** Feed and id below which its articles were marked as read. */
+    val readBefore = mutableListOf<Pair<Long, Long>>()
+    override suspend fun markFeedReadBefore(accountId: String, feedId: Long, oldestId: Long) {
+        readBefore += feedId to oldestId
+    }
+    override suspend fun getStoredIds(accountId: String, itemIds: List<Long>): List<Long> = itemIds
     /** Ids marked with an exact scope. */
     val readByExactIds = mutableListOf<Long>()
     override suspend fun markPendingRead(

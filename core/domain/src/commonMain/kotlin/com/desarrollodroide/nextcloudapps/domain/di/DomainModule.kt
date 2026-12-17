@@ -30,7 +30,8 @@ val nextcloudDomainModule = module {
             newsRepository = get(),
             notesRepository = get(),
             bookmarksRepository = get(),
-            stackRepository = get()
+            stackRepository = get(),
+            imageCache = get()
         )
     }
     

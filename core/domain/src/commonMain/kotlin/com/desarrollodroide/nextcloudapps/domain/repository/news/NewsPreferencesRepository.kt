@@ -42,9 +42,6 @@ interface NewsPreferencesRepository {
     suspend fun setRefreshOnOpen(enabled: Boolean)
 
     // Article Settings
-    fun getSortNewestFirst(): StateFlow<Boolean>
-    suspend fun setSortNewestFirst(enabled: Boolean)
-
     fun getSortOption(): StateFlow<String>
     suspend fun setSortOption(option: String)
 

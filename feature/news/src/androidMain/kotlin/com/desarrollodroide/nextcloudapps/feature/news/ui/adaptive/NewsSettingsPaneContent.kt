@@ -269,8 +269,6 @@ fun NewsSettingsPaneContent(
 
                 SettingsSectionHeader(icon = Icons.AutoMirrored.Outlined.Article, label = "Articles")
                 SettingsGroup {
-                    // The list sorts by `sortOption`; `sortNewestFirst` is a separate preference,
-                    // written too so that both agree.
                     NewsChoiceRow(
                         icon = Icons.AutoMirrored.Outlined.Sort,
                         title = "Sort order",
@@ -280,12 +278,7 @@ fun NewsSettingsPaneContent(
                         selected = settings.sortOption,
                         label = { it.displayName },
                         onSelect = { option ->
-                            onSettingsChange(
-                                settings.copy(
-                                    sortOption = option,
-                                    sortNewestFirst = option == NewsSortOption.NEWEST_FIRST
-                                )
-                            )
+                            onSettingsChange(settings.copy(sortOption = option))
                         },
                     )
                     NewsChoiceRow(

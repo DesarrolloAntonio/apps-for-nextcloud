@@ -500,6 +500,7 @@ class FakeAuthRepository : AuthRepository {
         pollEndpointUrl: String,
     ): com.desarrollodroide.nextcloudapps.model.ServerValidationResult =
         com.desarrollodroide.nextcloudapps.model.ServerValidationResult.Valid(
+            serverUrl = "https://cloud.example.com",
             version = "",
             versionString = "",
             productName = "",

@@ -7,7 +7,6 @@ import com.desarrollodroide.nextcloudapps.feature.login.ui.screen.LoginScreenRou
 
 interface LoginNavigator {
     fun goToHome()
-    fun goBack()
 }
 
 fun NavGraphBuilder.loginNavGraph(

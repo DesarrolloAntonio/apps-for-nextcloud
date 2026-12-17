@@ -19,6 +19,7 @@ class SessionUseCaseTest {
     private lateinit var newsRepository: FakeNewsRepository
     private lateinit var useCase: SessionUseCase
     private var webViewClears = 0
+    private var imageClears = 0
 
     @BeforeTest
     fun setup() {
@@ -27,6 +28,7 @@ class SessionUseCaseTest {
         newsRepository = FakeNewsRepository()
         useCase = SessionUseCase(
             authRepository, boardRepository, newsRepository,
+            imageCache = { imageClears++ },
             clearWebViewCookies = { webViewClears++ }
         )
     }
@@ -84,6 +86,7 @@ class SessionUseCaseTest {
         assertEquals(1, boardRepository.clearBoardsCacheCalls.size)
         assertEquals(1, newsRepository.clearLocalCacheCalls.size)
         assertEquals(1, webViewClears)
+        assertEquals(1, imageClears)
     }
 
     // MARK: - signInAgain
@@ -97,6 +100,7 @@ class SessionUseCaseTest {
         assertEquals(1, authRepository.clearSessionCalls.size)
         assertEquals(0, boardRepository.clearLocalCacheCalls.size)
         assertEquals(0, newsRepository.clearLocalCacheCalls.size)
+        assertEquals(0, imageClears)
     }
 
     @Test
@@ -146,6 +150,7 @@ class SessionUseCaseTest {
         assertEquals(1, boardRepository.clearLocalCacheCalls.size)
         assertEquals(1, boardRepository.clearBoardsCacheCalls.size)
         assertEquals(1, newsRepository.clearLocalCacheCalls.size)
+        assertEquals(1, imageClears)
         assertEquals(1, sessionsWhenCleared, "the new session starts the uploads, so the data has to be gone before")
     }
 

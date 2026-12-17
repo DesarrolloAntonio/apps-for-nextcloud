@@ -89,6 +89,7 @@ class FakeAuthRepository : AuthRepository {
 
     var validateServerResult: com.desarrollodroide.nextcloudapps.model.ServerValidationResult =
         com.desarrollodroide.nextcloudapps.model.ServerValidationResult.Valid(
+            serverUrl = "https://cloud.example.com",
             version = "33.0.2.2",
             versionString = "33.0.2",
             productName = "Nextcloud",
@@ -104,6 +105,7 @@ class FakeAuthRepository : AuthRepository {
 
     var probeLoginEndpointResult: com.desarrollodroide.nextcloudapps.model.ServerValidationResult =
         com.desarrollodroide.nextcloudapps.model.ServerValidationResult.Valid(
+            serverUrl = "https://cloud.example.com",
             version = "",
             versionString = "",
             productName = "",
@@ -238,6 +240,7 @@ class FakeNewsRepository : NewsRepository {
 
     /** The whole article. */
     override suspend fun getFullItem(account: NextcloudAccount, itemId: Long): NewsItem? = null
+    override suspend fun getStoredIds(account: NextcloudAccount, itemIds: List<Long>): Set<Long> = itemIds.toSet()
     val clearLocalCacheCalls = mutableListOf<Unit>()
 
     override suspend fun clearLocalCache() { clearLocalCacheCalls.add(Unit) }
@@ -258,7 +261,6 @@ class FakeNewsRepository : NewsRepository {
     override suspend fun markItemRead(account: NextcloudAccount, itemId: Long) = Result.success(Unit)
     override suspend fun markItemUnread(account: NextcloudAccount, itemId: Long) = Result.success(Unit)
     override suspend fun markMultipleItemsRead(account: NextcloudAccount, itemIds: List<Long>) = Result.success(Unit)
-    override suspend fun markMultipleItemsUnread(account: NextcloudAccount, itemIds: List<Long>) = Result.success(Unit)
     override suspend fun markItemStarred(account: NextcloudAccount, itemId: Long) = Result.success(Unit)
     override suspend fun markItemUnstarred(account: NextcloudAccount, itemId: Long) = Result.success(Unit)
 

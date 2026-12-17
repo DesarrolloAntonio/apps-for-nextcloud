@@ -1,5 +1,6 @@
 package com.desarrollodroide.nextcloudapps.feature.ui.components
 
+import android.content.Context
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -16,6 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.ContentScale
 import coil3.ImageLoader
+import coil3.SingletonImageLoader
 import coil3.compose.AsyncImagePainter
 import coil3.compose.LocalPlatformContext
 import coil3.compose.SubcomposeAsyncImage
@@ -28,7 +30,8 @@ import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.cookies.HttpCookies
 import io.ktor.client.plugins.defaultRequest
 import io.ktor.client.request.header
-import io.ktor.utils.io.core.String
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * One shared ImageLoader (and its HttpClient + Coil cache) per auth token. With one per image, a screen full of
@@ -36,6 +39,19 @@ import io.ktor.utils.io.core.String
  * session, so this is effectively one loader.
  */
 private val sharedImageLoaders = mutableMapOf<String, ImageLoader>()
+
+/** Forgets every image that has been downloaded, in memory and on disk. The signed ones share the disk with the rest. */
+suspend fun clearImageCaches(context: Context) {
+    val loaders = withContext(Dispatchers.Main.immediate) {
+        (sharedImageLoaders.values + SingletonImageLoader.get(context)).also { sharedImageLoaders.clear() }
+    }
+    withContext(Dispatchers.IO) {
+        loaders.forEach { loader ->
+            loader.memoryCache?.clear()
+            loader.diskCache?.clear()
+        }
+    }
+}
 
 @Composable
 fun AuthenticatedAsyncImage(

@@ -4,6 +4,9 @@ import com.desarrollodroide.nextcloudapps.model.news.NewsFeed
 import com.desarrollodroide.nextcloudapps.model.news.NewsFolder
 import com.desarrollodroide.nextcloudapps.model.news.NewsItem
 
+/** Same words as Notes and Bookmarks. */
+const val SHOWING_SAVED_ARTICLES = "Couldn't sync — showing saved articles"
+
 data class NewsUiState(
     val folders: List<NewsFolder> = emptyList(),
     val feeds: List<NewsFeed> = emptyList(),
@@ -14,6 +17,8 @@ data class NewsUiState(
     val isLoading: Boolean = true,
     val isRefreshing: Boolean = false,
     val error: String? = null,
+    /** The last sync could not reach the server, so what is on screen is what was stored before. */
+    val showingSavedArticles: Boolean = false,
     val searchQuery: String = "",
     val currentFilter: NewsFilter = NewsFilter.ALL,
     /**
@@ -59,6 +64,9 @@ data class NewsUiState(
      */
     val initialSyncProgress: Int? = null
 ) {
+    /** What the screen has to tell: an [error], or that the articles may be old. */
+    val notice: String? get() = error ?: SHOWING_SAVED_ARTICLES.takeIf { showingSavedArticles }
+
     /** Folders filtered by hideEmptyFolders setting — use this instead of `folders` for display. */
     val visibleFolders: List<NewsFolder> by lazy {
         if (!settings.hideEmptyFolders) folders

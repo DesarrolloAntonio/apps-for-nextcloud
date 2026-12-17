@@ -79,6 +79,4 @@ class NextcloudNetworkSession {
     }
 
     fun requireSession(): SessionInfo = getSessionInfo()
-
-    fun getAuthHeader(): String = authHeader ?: ""
 }

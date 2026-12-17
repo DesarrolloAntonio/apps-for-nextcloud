@@ -133,6 +133,6 @@ private class RecordingBookmarksSync(private val r: PushRecorder) : BookmarksSyn
 private class RecordingNewsSync(private val r: PushRecorder) : NewsSyncManagerContract {
     override suspend fun pushPendingChanges(accountId: String, waitForInFlight: Boolean) = r.push()
 
-    override suspend fun performFullSync(accountId: String) = Result.success(Unit)
+    override suspend fun performFullSync(accountId: String, waitForInFlight: Boolean) = Result.success(Unit)
     override fun observePendingSyncCount(accountId: String): Flow<Int> = flowOf(r.pending)
 }

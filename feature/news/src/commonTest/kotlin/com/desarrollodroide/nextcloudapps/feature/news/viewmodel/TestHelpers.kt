@@ -135,9 +135,9 @@ class FakeAuthRepository : AuthRepository {
     override suspend fun createAccountFromPollResponse(pollResponse: PollResponse, originalServerUrl: String): NextcloudAccount = testAccount()
 
     override suspend fun validateServer(serverUrl: String): ServerValidationResult =
-        ServerValidationResult.Valid("33.0.0", "33.0.0", "Nextcloud")
+        ServerValidationResult.Valid(serverUrl, "33.0.0", "33.0.0", "Nextcloud")
     override suspend fun probeLoginEndpoint(pollEndpointUrl: String): ServerValidationResult =
-        ServerValidationResult.Valid("33.0.0", "33.0.0", "Nextcloud")
+        ServerValidationResult.Valid(pollEndpointUrl, "33.0.0", "33.0.0", "Nextcloud")
     override suspend fun saveCredentials(credentials: SavedCredentials) {}
     override suspend fun getSavedCredentials(): SavedCredentials? = null
     override suspend fun clearSavedCredentials() {}
@@ -202,6 +202,9 @@ class FakeNewsRepository : NewsRepository {
     /** What Room returns with the full body, by id. */
     val fullItems = mutableMapOf<Long, NewsItem>()
     override suspend fun getFullItem(account: NextcloudAccount, itemId: Long): NewsItem? = fullItems[itemId]
+    /** Null = all of them. */
+    var storedIds: Set<Long>? = null
+    override suspend fun getStoredIds(account: NextcloudAccount, itemIds: List<Long>): Set<Long> = storedIds ?: itemIds.toSet()
 
     /** Calls to fetchOlderItems. */
     var fetchOlderItemsCalls = 0
@@ -234,7 +237,6 @@ class FakeNewsRepository : NewsRepository {
     var markAllItemsReadResult: Result<Unit> = Result.success(Unit)
     var performInitialSyncResult: Result<Unit> = Result.success(Unit)
     var markMultipleItemsReadResult: Result<Unit> = Result.success(Unit)
-    var markMultipleItemsUnreadResult: Result<Unit> = Result.success(Unit)
 
     // Call tracking
     val markItemReadCalls = mutableListOf<Long>()
@@ -312,9 +314,6 @@ class FakeNewsRepository : NewsRepository {
         markedReadInBatch += itemIds
         return markMultipleItemsReadResult
     }
-    override suspend fun markMultipleItemsUnread(account: NextcloudAccount, itemIds: List<Long>): Result<Unit> {
-        return markMultipleItemsUnreadResult
-    }
     override suspend fun markItemStarred(account: NextcloudAccount, itemId: Long): Result<Unit> {
         markItemStarredCalls.add(itemId)
         return markItemStarredResult
@@ -371,7 +370,6 @@ class FakeNewsPreferencesRepository : NewsPreferencesRepository {
     private val _markReadOnScroll = MutableStateFlow(false)
     private val _openInExternalBrowser = MutableStateFlow(false)
     private val _refreshOnOpen = MutableStateFlow(false)
-    private val _sortNewestFirst = MutableStateFlow(true)
     private val _sortOption = MutableStateFlow("NEWEST_FIRST")
     private val _swipeLeftAction = MutableStateFlow("STAR")
     private val _swipeRightAction = MutableStateFlow("MARK_READ")
@@ -403,8 +401,6 @@ class FakeNewsPreferencesRepository : NewsPreferencesRepository {
     override suspend fun setOpenInExternalBrowser(enabled: Boolean) { _openInExternalBrowser.value = enabled }
     override fun getRefreshOnOpen(): StateFlow<Boolean> = _refreshOnOpen
     override suspend fun setRefreshOnOpen(enabled: Boolean) { _refreshOnOpen.value = enabled }
-    override fun getSortNewestFirst(): StateFlow<Boolean> = _sortNewestFirst
-    override suspend fun setSortNewestFirst(enabled: Boolean) { _sortNewestFirst.value = enabled }
     override fun getSortOption(): StateFlow<String> = _sortOption
     override suspend fun setSortOption(option: String) { _sortOption.value = option }
     override fun getSwipeLeftAction(): StateFlow<String> = _swipeLeftAction
@@ -427,6 +423,7 @@ class FakeNewsSyncManager : NewsSyncManagerContract {
 
     val pushPendingCalls = mutableListOf<String>()
     val fullSyncCalls = mutableListOf<String>()
+    val fullSyncWaitFlags = mutableListOf<Boolean>()
 
     /** Which `waitForInFlight` value each call brought, in order. */
     val pushPendingWaitFlags = mutableListOf<Boolean>()
@@ -459,8 +456,9 @@ class FakeNewsSyncManager : NewsSyncManagerContract {
         return pushPendingResult
     }
 
-    override suspend fun performFullSync(accountId: String): Result<Unit> {
+    override suspend fun performFullSync(accountId: String, waitForInFlight: Boolean): Result<Unit> {
         fullSyncCalls.add(accountId)
+        fullSyncWaitFlags.add(waitForInFlight)
         fullSyncGate?.await()
         return fullSyncResult
     }

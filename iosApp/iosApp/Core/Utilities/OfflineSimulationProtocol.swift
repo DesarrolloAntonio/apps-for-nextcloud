@@ -1,3 +1,4 @@
+#if DEBUG
 import Foundation
 import ComposeApp
 
@@ -192,3 +193,4 @@ enum OfflineSimulation {
         debugLog("🔧 [OfflineSimulation] Cleared custom URLSession")
     }
 }
+#endif

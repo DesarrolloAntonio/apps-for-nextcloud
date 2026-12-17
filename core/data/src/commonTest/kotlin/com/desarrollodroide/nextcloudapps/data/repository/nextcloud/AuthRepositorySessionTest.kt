@@ -12,8 +12,10 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
@@ -31,9 +33,13 @@ class AuthRepositorySessionTest {
     """.trimIndent()
 
     /** The dispatcher has to share the `scheduler` of `runTest`, or "different schedulers" is thrown. */
-    private fun repo(api: NextcloudAuthApi, dispatcher: CoroutineDispatcher) = AuthRepositoryImpl(
+    private fun repo(
+        api: NextcloudAuthApi,
+        dispatcher: CoroutineDispatcher,
+        settings: FakeSecureSettings = FakeSecureSettings(mutableMapOf("nextcloud_session_secure" to account))
+    ) = AuthRepositoryImpl(
         authApi = api,
-        secureSettings = FakeSecureSettings(mutableMapOf("nextcloud_session_secure" to account)),
+        secureSettings = settings,
         networkSession = NextcloudNetworkSession(),
         ioDispatcher = dispatcher
     )
@@ -80,13 +86,50 @@ class AuthRepositorySessionTest {
 
         assertFalse(repository.isLocalDataFromAnotherAccount(stored.copy(username = "another")))
     }
+
+    @Test
+    fun `a session that could not be read at the start is announced when it can`() = runTest {
+        // iOS starts the app in the background, also before the phone has been unlocked for the first time.
+        val settings = FakeSecureSettings(mutableMapOf("nextcloud_session_secure" to account)).apply { locked = true }
+        val repository = repo(FakeAuthApi { null }, StandardTestDispatcher(testScheduler), settings)
+        assertNull(repository.getCurrentSession())
+
+        settings.locked = false
+        val session = assertNotNull(repository.getCurrentSession())
+
+        assertEquals(session, repository.sessionState.value)
+        assertEquals("http://localhost", repository.currentSessionInfo()?.baseUrl)
+    }
+
+    @Test
+    fun `a closed session does not come back`() = runTest {
+        val repository = repo(FakeAuthApi { null }, StandardTestDispatcher(testScheduler))
+
+        repository.clearSession()
+
+        assertNull(repository.getCurrentSession())
+        assertNull(repository.sessionState.value)
+    }
+
+    @Test
+    fun `a server that does not know it is behind https is used over https`() = runTest {
+        val repository = repo(FakeAuthApi { null }, StandardTestDispatcher(testScheduler))
+        suspend fun serverOf(answered: String, known: String) =
+            repository.createAccountFromPollResponse(PollResponse(answered, "u", "p"), known).serverUrl
+
+        assertEquals("https://cloud.example.com", serverOf("http://cloud.example.com", known = "https://cloud.example.com"))
+        // It is only the same address with encryption: any other is what the server says.
+        assertEquals("http://nas.local", serverOf("http://nas.local", known = "https://cloud.example.com"))
+        assertEquals("http://nas.local", serverOf("http://nas.local", known = "http://nas.local"))
+    }
 }
 
 private class FakeSecureSettings(
     private val values: MutableMap<String, String>
 ) : SecureSettings {
     override fun putString(key: String, value: String) { values[key] = value }
-    override fun getString(key: String): String? = values[key]
+    var locked = false
+    override fun getString(key: String): String? = values[key].takeIf { !locked }
     override fun remove(key: String) { values.remove(key) }
 }
 

@@ -150,19 +150,6 @@ class NewsPreferencesUseCaseTest {
     // MARK: - Article Settings
 
     @Test
-    fun `getSortNewestFirst returns default value`() {
-        assertEquals(true, useCase.getSortNewestFirst().value)
-    }
-
-    @Test
-    fun `setSortNewestFirst updates value and tracks call`() = runTest {
-        useCase.setSortNewestFirst(false)
-
-        assertEquals(false, useCase.getSortNewestFirst().value)
-        assertEquals(1, repository.setSortNewestFirstCalls.size)
-    }
-
-    @Test
     fun `getSortOption returns default value`() {
         assertEquals("newestFirst", useCase.getSortOption().value)
     }

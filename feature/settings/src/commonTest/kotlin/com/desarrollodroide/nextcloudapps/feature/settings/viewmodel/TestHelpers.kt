@@ -137,9 +137,9 @@ class FakeAuthRepository : AuthRepository {
         testAccount()
 
     override suspend fun validateServer(serverUrl: String): ServerValidationResult =
-        ServerValidationResult.Valid("33.0.0", "33.0.0", "Nextcloud")
+        ServerValidationResult.Valid(serverUrl, "33.0.0", "33.0.0", "Nextcloud")
     override suspend fun probeLoginEndpoint(pollEndpointUrl: String): ServerValidationResult =
-        ServerValidationResult.Valid("33.0.0", "33.0.0", "Nextcloud")
+        ServerValidationResult.Valid(pollEndpointUrl, "33.0.0", "33.0.0", "Nextcloud")
     override suspend fun saveCredentials(credentials: SavedCredentials) {}
     override suspend fun getSavedCredentials(): SavedCredentials? = null
     override suspend fun clearSavedCredentials() {}
@@ -270,7 +270,6 @@ class MinimalFakeNewsRepository : NewsRepository {
     override suspend fun markItemRead(account: NextcloudAccount, itemId: Long) = Result.success(Unit)
     override suspend fun markItemUnread(account: NextcloudAccount, itemId: Long) = Result.success(Unit)
     override suspend fun markMultipleItemsRead(account: NextcloudAccount, itemIds: List<Long>) = Result.success(Unit)
-    override suspend fun markMultipleItemsUnread(account: NextcloudAccount, itemIds: List<Long>) = Result.success(Unit)
     override suspend fun markItemStarred(account: NextcloudAccount, itemId: Long) = Result.success(Unit)
     override suspend fun markItemUnstarred(account: NextcloudAccount, itemId: Long) = Result.success(Unit)
 
@@ -278,6 +277,7 @@ class MinimalFakeNewsRepository : NewsRepository {
     override suspend fun markItemsRead(account: NextcloudAccount, itemIds: List<Long>): Result<Unit> =
         Result.success(Unit)
     override suspend fun getFullItem(account: NextcloudAccount, itemId: Long) = null
+    override suspend fun getStoredIds(account: NextcloudAccount, itemIds: List<Long>): Set<Long> = itemIds.toSet()
 
     override fun observeFolders(account: NextcloudAccount) = flowOf(emptyList<NewsFolder>())
     override fun observeFeeds(account: NextcloudAccount) = flowOf(emptyList<NewsFeed>())
@@ -338,7 +338,7 @@ class FakeNewsSyncManager : NewsSyncManagerContract {
     override suspend fun pushPendingChanges(accountId: String, waitForInFlight: Boolean): Result<Int> =
         Result.success(0)
 
-    override suspend fun performFullSync(accountId: String): Result<Unit> = Result.success(Unit)
+    override suspend fun performFullSync(accountId: String, waitForInFlight: Boolean): Result<Unit> = Result.success(Unit)
     override fun observePendingSyncCount(accountId: String): Flow<Int> {
         observedAccountIds += accountId
         return pendingCount

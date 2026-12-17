@@ -8,6 +8,13 @@
 	</array>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
+	<!-- The server is the one the user types, and many at home have no certificate. Over the internet the sign-in screen
+	     warns that the connection is not encrypted. -->
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsArbitraryLoads</key>
+		<true/>
+	</dict>
 	<key>NSCameraUsageDescription</key>
 	<string>To sign in by scanning the QR code from your Nextcloud server's app password screen.</string>
 	<key>UIBackgroundModes</key>

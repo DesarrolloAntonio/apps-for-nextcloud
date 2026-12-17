@@ -183,15 +183,6 @@ class NewsRepositoryImpl(
         }
     }
 
-    override suspend fun markMultipleItemsUnread(account: NextcloudAccount, itemIds: List<Long>): Result<Unit> {
-        return try {
-            newsItemDao.updateMultipleReadStatus(itemIds, unread = true, NewsReadSyncStatus.PENDING_UNREAD)
-            Result.success(Unit)
-        } catch (e: Exception) {
-            Result.failure(e)
-        }
-    }
-
     override suspend fun markItemStarred(account: NextcloudAccount, itemId: Long): Result<Unit> {
         return try {
             newsItemDao.updateStarredStatus(itemId, starred = true, NewsStarSyncStatus.PENDING_STAR)
@@ -222,6 +213,10 @@ class NewsRepositoryImpl(
 
     override suspend fun getFullItem(account: NextcloudAccount, itemId: Long): NewsItem? =
         newsItemDao.getItemById(itemId, account.id)?.toDomain()
+
+    // In chunks because SQLite has a limit on variables per statement (999 by default).
+    override suspend fun getStoredIds(account: NextcloudAccount, itemIds: List<Long>): Set<Long> =
+        itemIds.chunked(500).flatMap { newsItemDao.getStoredIds(account.id, it) }.toSet()
 
     override suspend fun markItemsRead(account: NextcloudAccount, itemIds: List<Long>): Result<Unit> {
         if (itemIds.isEmpty()) return Result.success(Unit)

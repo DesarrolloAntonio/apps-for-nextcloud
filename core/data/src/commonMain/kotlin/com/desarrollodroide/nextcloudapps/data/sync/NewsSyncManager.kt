@@ -35,6 +35,7 @@ class NewsSyncManager(
 
     internal companion object {
         /** `type` of the News API: 0 feed, 1 folder, 2 starred, 3 all. */
+        private const val FEED_ITEMS_TYPE = 0
         private const val STARRED_ITEMS_TYPE = 2
 
         /** Cap on the rounds of [drainPendingChanges]. See why there. */
@@ -214,8 +215,8 @@ class NewsSyncManager(
                 logger.d { "Delta pull: no updated items" }
             }
 
-            // 4. Reconcile counts: the delta pull does not cover every state change.
-            reconcileUnreadCounts(accountId, feedEntities)
+            // 4. What the server has purged does not come in the delta.
+            markPurgedAsRead(accountId, feedEntities)
             reconcileStarredCount(accountId, feedsResponse.starredCount)
 
             logger.d { "Pull complete: ${folderEntities.size} folders, ${feedEntities.size} feeds" }
@@ -229,43 +230,25 @@ class NewsSyncManager(
     // ==================== Reconciliation ====================
 
     /**
-     * Reconcile local unread counts with the server's.
-     * For each feed where local unread (SYNCED only) exceeds the server count, mark the oldest excess items as
-     * read. Items with pending sync are excluded so we don't overwrite the user's local actions.
+     * What is read or unread elsewhere comes with the delta. What does not come is what the server has DELETED: it purges
+     * the oldest articles of each feed, and here they would stay unread forever.
      *
-     * Uses a two-step approach (fetch IDs then batch update) to avoid LIMIT-in-subquery which can behave
-     * inconsistently across SQLite versions.
+     * The counters only say where to look, never which ones: articles that arrive while the sync is running are
+     * already here and not in the counter, and the oldest ones would be marked as read in their place. So the server is
+     * asked for the oldest one it still has unread, and only the ones before it are marked.
      */
-    private suspend fun reconcileUnreadCounts(
-        accountId: String,
-        feedEntities: List<NewsFeedEntity>
-    ) {
-        val localCounts = newsItemDao.getUnreadCountByFeed(accountId)
-            .associate { it.feedId to it.cnt }
-        val serverCounts = feedEntities.associate { it.id to it.unreadCount }
-
-
-        var reconciled = 0
-        for ((feedId, serverCount) in serverCounts) {
-            val localCount = localCounts[feedId] ?: 0
-            if (localCount > serverCount) {
-                // Get all unread SYNCED item IDs sorted oldest first
-                val allUnreadIds = newsItemDao.getUnreadSyncedItemIds(accountId, feedId)
-                // Drop the newest serverCount items → mark the rest as read
-                val excessCount = allUnreadIds.size - serverCount
-                if (excessCount > 0) {
-                    val idsToMarkRead = allUnreadIds.take(excessCount)
-                    // Batch in chunks of 500 to avoid SQLite variable limit
-                    idsToMarkRead.chunked(500).forEach { chunk ->
-                        newsItemDao.markItemsAsRead(chunk)
-                    }
-                    reconciled += idsToMarkRead.size
-                    logger.d { "Reconciled feed $feedId: local=$localCount → server=$serverCount (marked ${idsToMarkRead.size} as read)" }
-                }
+    private suspend fun markPurgedAsRead(accountId: String, feeds: List<NewsFeedEntity>) {
+        val localCounts = newsItemDao.getUnreadCountByFeed(accountId).associate { it.feedId to it.cnt }
+        feeds.filter { (localCounts[it.id] ?: 0) > it.unreadCount }.forEach { feed ->
+            val oldestUnread = try {
+                newsApi.getItems(
+                    batchSize = 1, type = FEED_ITEMS_TYPE, id = feed.id, getRead = false, oldestFirst = true
+                ).items.firstOrNull()?.id
+            } catch (e: Exception) {
+                logger.w(e) { "Could not read the oldest unread article of feed ${feed.id}; nothing is marked" }
+                return@forEach
             }
-        }
-        if (reconciled > 0) {
-            logger.d { "Reconciliation complete: marked $reconciled items as read across feeds" }
+            newsItemDao.markFeedReadBefore(accountId, feed.id, oldestUnread ?: Long.MAX_VALUE)
         }
     }
 
@@ -316,34 +299,36 @@ class NewsSyncManager(
     /**
      * Perform a full sync cycle: push pending changes first, then pull updates.
      * This is the recommended method for regular sync triggers (pull-to-refresh, periodic).
+     *
+     * @param waitForInFlight if another one is running, wait and do it again instead of leaving it to that one: what
+     *   has just been done on the server may have missed it.
      */
-    override suspend fun performFullSync(accountId: String): Result<Unit> {
+    override suspend fun performFullSync(accountId: String, waitForInFlight: Boolean): Result<Unit> {
+        if (waitForInFlight) return syncMutex.withLock { pushAndPull(accountId) }
         if (!syncMutex.tryLock()) {
             logger.d { "Sync already in progress, skipping duplicate for account $accountId" }
             return Result.success(Unit)
         }
         return try {
-            logger.d { "Starting full sync for account $accountId" }
-
-            // 1. Push local changes first (so the server has our state before we pull)
-            // Internal (no lock): performFullSync already holds the syncMutex.
-            val pushResult = pushPendingChangesInternal(accountId)
-            if (pushResult.isFailure) {
-                logger.w { "Push failed, continuing with pull anyway" }
-                // We still pull even if push fails — user should see latest server state
-            }
-
-            // 2. Pull server updates
-            val pullResult = pullUpdates(accountId)
-            if (pullResult.isFailure) {
-                return pullResult
-            }
-
-            logger.d { "Full sync complete" }
-            Result.success(Unit)
+            pushAndPull(accountId)
         } finally {
             syncMutex.unlock()
         }
+    }
+
+    private suspend fun pushAndPull(accountId: String): Result<Unit> {
+        logger.d { "Starting full sync for account $accountId" }
+
+        // 1. Push local changes first (so the server has our state before we pull)
+        // Internal (no lock): performFullSync already holds the syncMutex.
+        val pushResult = pushPendingChangesInternal(accountId)
+        if (pushResult.isFailure) {
+            logger.w { "Push failed, continuing with pull anyway" }
+            // We still pull even if push fails — user should see latest server state
+        }
+
+        // 2. Pull server updates
+        return pullUpdates(accountId).onSuccess { logger.d { "Full sync complete" } }
     }
 
     // ==================== Observable state ====================

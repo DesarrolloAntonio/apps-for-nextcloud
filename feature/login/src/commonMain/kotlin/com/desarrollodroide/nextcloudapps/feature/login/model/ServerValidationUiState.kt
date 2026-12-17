@@ -3,7 +3,7 @@ package com.desarrollodroide.nextcloudapps.feature.login.model
 import com.desarrollodroide.nextcloudapps.model.ServerValidationResult
 
 /**
- * Inline validation state shown on the `ServerUrlTextField`, driven by the
+ * Inline validation state shown with the server field, driven by the
  * debounced `validateServer()` call in `LoginViewModel`.
  *
  * Keeps the live feedback loop on the login form tight:

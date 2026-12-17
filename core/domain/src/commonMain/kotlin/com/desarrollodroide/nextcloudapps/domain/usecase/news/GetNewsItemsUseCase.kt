@@ -14,6 +14,9 @@ class GetNewsItemsUseCase(
     suspend fun getFullItem(account: NextcloudAccount, itemId: Long) =
         newsRepository.getFullItem(account, itemId)
 
+    suspend fun getStoredIds(account: NextcloudAccount, itemIds: List<Long>): Set<Long> =
+        if (itemIds.isEmpty()) emptySet() else newsRepository.getStoredIds(account, itemIds)
+
     fun observeItems(
         account: NextcloudAccount,
         type: NewsItemType = NewsItemType.ALL,

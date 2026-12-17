@@ -104,6 +104,7 @@ class FakeNewsRepository : NewsRepository {
 
     /** The whole article. */
     override suspend fun getFullItem(account: NextcloudAccount, itemId: Long): NewsItem? = null
+    override suspend fun getStoredIds(account: NextcloudAccount, itemIds: List<Long>): Set<Long> = itemIds.toSet()
 
     // --- Configurable results ---
     var createFolderResult: Result<NewsFolder> = Result.success(testNewsFolder())
@@ -121,7 +122,6 @@ class FakeNewsRepository : NewsRepository {
     var markItemReadResult: Result<Unit> = Result.success(Unit)
     var markItemUnreadResult: Result<Unit> = Result.success(Unit)
     var markMultipleItemsReadResult: Result<Unit> = Result.success(Unit)
-    var markMultipleItemsUnreadResult: Result<Unit> = Result.success(Unit)
     var markItemStarredResult: Result<Unit> = Result.success(Unit)
     var markItemUnstarredResult: Result<Unit> = Result.success(Unit)
     var markAllItemsReadResult: Result<Unit> = Result.success(Unit)
@@ -161,7 +161,6 @@ class FakeNewsRepository : NewsRepository {
     val markItemReadCalls = mutableListOf<Pair<NextcloudAccount, Long>>()
     val markItemUnreadCalls = mutableListOf<Pair<NextcloudAccount, Long>>()
     val markMultipleItemsReadCalls = mutableListOf<Pair<NextcloudAccount, List<Long>>>()
-    val markMultipleItemsUnreadCalls = mutableListOf<Pair<NextcloudAccount, List<Long>>>()
     val markItemStarredCalls = mutableListOf<Pair<NextcloudAccount, Long>>()
     val markItemUnstarredCalls = mutableListOf<Pair<NextcloudAccount, Long>>()
     val markAllItemsReadCalls = mutableListOf<Pair<NextcloudAccount, Long>>()
@@ -235,10 +234,6 @@ class FakeNewsRepository : NewsRepository {
         return markMultipleItemsReadResult
     }
 
-    override suspend fun markMultipleItemsUnread(account: NextcloudAccount, itemIds: List<Long>): Result<Unit> {
-        markMultipleItemsUnreadCalls.add(account to itemIds)
-        return markMultipleItemsUnreadResult
-    }
 
     override suspend fun markItemStarred(account: NextcloudAccount, itemId: Long): Result<Unit> {
         markItemStarredCalls.add(account to itemId)
@@ -306,7 +301,6 @@ class FakeNewsPreferencesRepository : NewsPreferencesRepository {
     private val _markReadOnScroll = MutableStateFlow(false)
     private val _openInExternalBrowser = MutableStateFlow(false)
     private val _refreshOnOpen = MutableStateFlow(true)
-    private val _sortNewestFirst = MutableStateFlow(true)
     private val _sortOption = MutableStateFlow("newestFirst")
     private val _swipeLeftAction = MutableStateFlow("star")
     private val _swipeRightAction = MutableStateFlow("markRead")
@@ -321,7 +315,6 @@ class FakeNewsPreferencesRepository : NewsPreferencesRepository {
     val setMarkReadOnScrollCalls = mutableListOf<Boolean>()
     val setOpenInExternalBrowserCalls = mutableListOf<Boolean>()
     val setRefreshOnOpenCalls = mutableListOf<Boolean>()
-    val setSortNewestFirstCalls = mutableListOf<Boolean>()
     val setSortOptionCalls = mutableListOf<String>()
     val setSwipeLeftActionCalls = mutableListOf<String>()
     val setSwipeRightActionCalls = mutableListOf<String>()
@@ -399,11 +392,6 @@ class FakeNewsPreferencesRepository : NewsPreferencesRepository {
 
     // --- Article Settings ---
 
-    override fun getSortNewestFirst(): StateFlow<Boolean> = _sortNewestFirst
-    override suspend fun setSortNewestFirst(enabled: Boolean) {
-        setSortNewestFirstCalls.add(enabled)
-        _sortNewestFirst.value = enabled
-    }
 
     override fun getSortOption(): StateFlow<String> = _sortOption
     override suspend fun setSortOption(option: String) {

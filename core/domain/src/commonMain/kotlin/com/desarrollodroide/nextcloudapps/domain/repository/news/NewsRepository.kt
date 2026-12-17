@@ -36,8 +36,6 @@ interface NewsRepository {
 
     suspend fun markMultipleItemsRead(account: NextcloudAccount, itemIds: List<Long>): Result<Unit>
 
-    suspend fun markMultipleItemsUnread(account: NextcloudAccount, itemIds: List<Long>): Result<Unit>
-
     suspend fun markItemStarred(account: NextcloudAccount, itemId: Long): Result<Unit>
 
     suspend fun markItemUnstarred(account: NextcloudAccount, itemId: Long): Result<Unit>
@@ -54,6 +52,9 @@ interface NewsRepository {
      * the full text, and asks for it by id.
      */
     suspend fun getFullItem(account: NextcloudAccount, itemId: Long): NewsItem?
+
+    /** Which of these articles are still on the device: the ones of a deleted feed go with it. */
+    suspend fun getStoredIds(account: NextcloudAccount, itemIds: List<Long>): Set<Long>
 
     /**
      * Downloads the articles **older** than the oldest one already in Room, page by page, until a short page.

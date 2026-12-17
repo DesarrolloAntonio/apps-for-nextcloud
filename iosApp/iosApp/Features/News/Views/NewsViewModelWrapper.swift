@@ -114,7 +114,6 @@ class NewsViewModelWrapper: ObservableObject {
             markReadOnScroll: false,
             openInExternalBrowser: false,
             refreshOnOpen: true,
-            sortNewestFirst: true,
             sortOption: .newestFirst,
             swipeLeftAction: .star,
             swipeRightAction: .markRead
@@ -129,6 +128,7 @@ class NewsViewModelWrapper: ObservableObject {
             isLoading: true,
             isRefreshing: false,
             error: nil,
+            showingSavedArticles: false,
             searchQuery: "",
             currentFilter: .all,
             articlesPaneVisible: false,
@@ -295,7 +295,6 @@ class NewsViewModelWrapper: ObservableObject {
         markReadOnScroll: Bool? = nil,
         openInExternalBrowser: Bool? = nil,
         refreshOnOpen: Bool? = nil,
-        sortNewestFirst: Bool? = nil,
         sortOption: KotlinSortOption? = nil,
         swipeLeftAction: KotlinSwipeAction? = nil,
         swipeRightAction: KotlinSwipeAction? = nil
@@ -311,7 +310,6 @@ class NewsViewModelWrapper: ObservableObject {
             markReadOnScroll: markReadOnScroll ?? settings.markReadOnScroll,
             openInExternalBrowser: openInExternalBrowser ?? settings.openInExternalBrowser,
             refreshOnOpen: refreshOnOpen ?? settings.refreshOnOpen,
-            sortNewestFirst: sortNewestFirst ?? settings.sortNewestFirst,
             sortOption: sortOption ?? settings.sortOption,
             swipeLeftAction: swipeLeftAction ?? settings.swipeLeftAction,
             swipeRightAction: swipeRightAction ?? settings.swipeRightAction
@@ -358,9 +356,8 @@ class NewsViewModelWrapper: ObservableObject {
         updateSettings(copySettings(refreshOnOpen: value))
     }
 
-    /// The list sorts by `sortOption`; `sortNewestFirst` is a separate preference, written too so that both agree.
     func updateSortOption(_ value: KotlinSortOption) {
-        updateSettings(copySettings(sortNewestFirst: value == .newestFirst, sortOption: value))
+        updateSettings(copySettings(sortOption: value))
     }
 
     func updateSwipeLeftAction(_ value: KotlinSwipeAction) {

@@ -87,9 +87,8 @@ class LoginViewModel(
      *
      * Triggered as the user types — emits `Checking` after 800 ms of
      * silence, then calls the same structured validator used by
-     * [startLoginFlow]. The outcome is rendered inline on the
-     * `ServerUrlTextField` (spinner / green check / red X) so the user
-     * gets feedback before they ever tap Connect.
+     * [startLoginFlow]. The outcome is rendered inline under the server
+     * field, so the user gets feedback before they ever tap Connect.
      *
      * `collectLatest` cancels an in-flight `validateServer()` call if the
      * user keeps typing — we never show the outcome of a stale URL.
@@ -123,13 +122,24 @@ class LoginViewModel(
         }
     }
 
+    /** If the server sends to `https://`, the warning about the unencrypted connection is no longer true. */
+    private suspend fun validateServer(typedUrl: String): ServerValidationResult =
+        loginUseCase.validateServer(typedUrl).also { result ->
+            if (result is ServerValidationResult.Valid) {
+                _loginFormState.update {
+                    if (it.serverUrl.trim() != typedUrl.trim()) it
+                    else it.copy(insecureConnectionWarning = isInsecurePublicServer(result.serverUrl))
+                }
+            }
+        }
+
     private suspend fun runInlineValidation(url: String) {
         _loginFormState.update {
             it.copy(serverValidation = ServerValidationUiState.Checking)
         }
 
         val result = try {
-            loginUseCase.validateServer(url)
+            validateServer(url)
         } catch (e: Exception) {
             logger.w(e) { "Inline validation threw unexpectedly" }
             ServerValidationResult.Unknown(cause = e.message)
@@ -239,19 +249,19 @@ class LoginViewModel(
     }
 
     fun startLoginFlow() {
-        val serverUrl = loginFormState.value.serverUrl
+        val typedUrl = loginFormState.value.serverUrl
         
-        if (serverUrl.isBlank()) {
+        if (typedUrl.isBlank()) {
             _loginFormState.update { it.copy(urlError = true) }
             return
         }
         
-        if (!serverUrl.isValidServerUrl()) {
+        if (!typedUrl.isValidServerUrl()) {
             _loginFormState.update { it.copy(urlError = true) }
             return
         }
         
-        logger.d { "Starting Login Flow v2 with URL: $serverUrl" }
+        logger.d { "Starting Login Flow v2 with URL: $typedUrl" }
         logger.d { "Remember session is set to: ${_manualLoginState.value.rememberSession}" }
         
         _uiState.update { LoginUiState.CheckingServer }
@@ -260,7 +270,7 @@ class LoginViewModel(
             try {
                 // Pre-OAuth structured validation. Fails fast with a tailored
                 // message instead of dropping the user into a broken OAuth flow.
-                val validation = loginUseCase.validateServer(serverUrl)
+                val validation = validateServer(typedUrl)
                 if (validation !is ServerValidationResult.Valid) {
                     val message = validation.toUserMessage()
                     logger.w { "Server validation failed: $validation -> \"$message\"" }
@@ -271,6 +281,7 @@ class LoginViewModel(
                     "Server OK: ${validation.productName} ${validation.versionString}"
                 }
 
+                val serverUrl = validation.serverUrl
                 val result = loginUseCase.startLoginFlow(serverUrl)
 
                 when (result) {
@@ -300,7 +311,7 @@ class LoginViewModel(
                         }
 
                         startPolling(
-                            pollEndpoint = result.pollData.endpoint,
+                            pollEndpoint = pollReachable.serverUrl,
                             token = result.pollData.token,
                             serverUrl = serverUrl
                         )
@@ -357,7 +368,8 @@ class LoginViewModel(
     /**
      * Tailored message for the post-`/login/v2` endpoint probe. The server
      * is reachable (we just got a 200 back from it) but it told us to poll a
-     * URL we can't reach — almost always an `overwrite.cli.url` issue.
+     * URL we can't reach — almost always an `overwrite.cli.url` issue,
+     * unless the connection has just dropped. The browser has not been opened yet.
      */
     private fun ServerValidationResult.toPollEndpointMessage(pollUrl: String): String {
         val reason = when (this) {
@@ -371,19 +383,19 @@ class LoginViewModel(
                 "the TLS handshake to \"$pollUrl\" failed"
             else -> "\"$pollUrl\" is not reachable"
         }
-        return "Login succeeded in the browser, but $reason. " +
-            "Ask your server admin to check `overwrite.cli.url` in Nextcloud's config.php."
+        return "The server says the sign-in continues at another address, but $reason. Try again and, if it keeps " +
+            "happening, ask your server admin to check `overwrite.cli.url` in Nextcloud's config.php."
     }
 
     fun performManualLogin() {
-        val serverUrl = loginFormState.value.serverUrl
+        val typedUrl = loginFormState.value.serverUrl
         val username = manualLoginState.value.username
         val password = manualLoginState.value.password
         val rememberSession = manualLoginState.value.rememberSession
         
         var hasError = false
         
-        if (serverUrl.isBlank() || !serverUrl.isValidServerUrl()) {
+        if (typedUrl.isBlank() || !typedUrl.isValidServerUrl()) {
             _loginFormState.update { it.copy(urlError = true) }
             hasError = true
         }
@@ -409,11 +421,12 @@ class LoginViewModel(
             try {
                 // `loginDirect` only knows "is it a server, yes or no". The validation tells network, timeout,
                 // certificate… apart and gives the same message as the URL field.
-                val validation = loginUseCase.validateServer(serverUrl)
+                val validation = validateServer(typedUrl)
                 if (validation !is ServerValidationResult.Valid) {
                     _uiState.update { LoginUiState.Error(validation.toUserMessage()) }
                     return@launch
                 }
+                val serverUrl = validation.serverUrl
                 val result = loginUseCase.loginDirect(
                     serverUrl = serverUrl,
                     username = username,
@@ -520,15 +533,18 @@ class LoginViewModel(
 
         viewModelScope.launch {
             try {
-                val appPassword = resolveAppPassword(link) ?: return@launch
+                // Without an answer the address of the code is used as it is: the steps below say what is wrong.
+                val serverUrl =
+                    (validateServer(link.serverUrl) as? ServerValidationResult.Valid)?.serverUrl ?: link.serverUrl
+                val appPassword = resolveAppPassword(link, serverUrl) ?: return@launch
 
                 val result = loginUseCase.completeLoginFlow(
                     pollResponse = PollResponse(
-                        server = link.serverUrl,
+                        server = serverUrl,
                         loginName = link.loginName,
                         appPassword = appPassword
                     ),
-                    originalServerUrl = link.serverUrl
+                    originalServerUrl = serverUrl
                 )
 
                 val account = when (result) {
@@ -583,7 +599,7 @@ class LoginViewModel(
                 if (_manualLoginState.value.rememberSession) {
                     loginUseCase.saveCredentials(
                         SavedCredentials(
-                            serverUrl = link.serverUrl,
+                            serverUrl = serverUrl,
                             username = link.loginName,
                             rememberCredentials = true
                         )
@@ -611,11 +627,11 @@ class LoginViewModel(
      *
      * @return the password to continue with, or `null` if the error has already been published.
      */
-    private suspend fun resolveAppPassword(link: NextcloudLoginLink.Valid): String? {
+    private suspend fun resolveAppPassword(link: NextcloudLoginLink.Valid, serverUrl: String): String? {
         if (!link.isOneTimeCode) return link.password
 
         val exchanged = loginUseCase.exchangeOneTimePassword(
-            serverUrl = link.serverUrl,
+            serverUrl = serverUrl,
             loginName = link.loginName,
             oneTimePassword = link.password
         )

@@ -78,19 +78,6 @@ class ManageNewsItemsUseCaseTest {
         assertTrue(result.isFailure)
     }
 
-    // MARK: - markMultipleItemsUnread
-
-    @Test
-    fun `markMultipleItemsUnread delegates list to repository`() = runTest {
-        repository.markMultipleItemsUnreadResult = Result.success(Unit)
-        val ids = listOf(10L, 20L)
-
-        val result = useCase.markMultipleItemsUnread(account, itemIds = ids)
-
-        assertTrue(result.isSuccess)
-        assertEquals(ids, repository.markMultipleItemsUnreadCalls.first().second)
-    }
-
     // MARK: - markItemStarred
 
     @Test

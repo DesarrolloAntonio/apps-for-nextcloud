@@ -445,8 +445,8 @@ private class FakeNewsItemDao : NewsItemDao {
     override suspend fun markFeedAsRead(accountId: String, feedId: Long, newestItemId: Long, syncStatus: NewsReadSyncStatus) {}
     override suspend fun markFolderAsRead(accountId: String, folderId: Long, newestItemId: Long, syncStatus: NewsReadSyncStatus) {}
     override suspend fun getUnreadCountByFeed(accountId: String): List<FeedUnreadCount> = emptyList()
-    override suspend fun getUnreadSyncedItemIds(accountId: String, feedId: Long): List<Long> = emptyList()
-    override suspend fun markItemsAsRead(itemIds: List<Long>) {}
+    override suspend fun markFeedReadBefore(accountId: String, feedId: Long, oldestId: Long) = Unit
+    override suspend fun getStoredIds(accountId: String, itemIds: List<Long>): List<Long> = itemIds
     /** Ids marked with an exact scope. */
     val readByExactIds = mutableListOf<Long>()
     override suspend fun markPendingRead(

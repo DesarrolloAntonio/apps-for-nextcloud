@@ -59,6 +59,17 @@ class LoginViewModelQrTest {
     }
 
     @Test
+    fun `a code with http signs in over https if the server sends there`() = runTest {
+        authRepo.validateServerResult = authRepo.validAt("https://cloud.example.com")
+        val viewModel = createViewModel()
+
+        viewModel.loginWithScannedLink("nc://onetime-login/user:alice&password:abc&server:http://cloud.example.com")
+
+        assertEquals("https://cloud.example.com", authRepo.exchangeOneTimeCalls.single().first)
+        assertEquals("https://cloud.example.com", authRepo.saveSessionCalls.single().serverUrl)
+    }
+
+    @Test
     fun `the password of an nc login is used as is and NOT exchanged`() = runTest {
         // An `nc://login/` already carries an app password. Passing it through `getapppassword`, as the manual login
         // does, would return 403 "you are already using an app password".

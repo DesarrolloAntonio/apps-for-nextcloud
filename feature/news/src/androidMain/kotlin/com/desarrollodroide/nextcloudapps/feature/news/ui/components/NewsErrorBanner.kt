@@ -20,6 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.desarrollodroide.nextcloudapps.feature.news.ui.models.SHOWING_SAVED_ARTICLES
 
 /**
  * What failed, on top of the list and without covering what is stored, which is what the user still wants to read.
@@ -33,7 +34,7 @@ internal fun NewsErrorBanner(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val isSyncError = error.startsWith("Failed to sync")
+    val isSyncError = error.startsWith("Failed to sync") || error == SHOWING_SAVED_ARTICLES
     val color = MaterialTheme.colorScheme.onErrorContainer
     Surface(
         modifier = modifier.fillMaxWidth(),
@@ -53,7 +54,7 @@ internal fun NewsErrorBanner(
             )
             Spacer(modifier = Modifier.width(8.dp))
             Text(
-                text = if (isSyncError) "Couldn't sync — showing saved articles" else error,
+                text = if (isSyncError) SHOWING_SAVED_ARTICLES else error,
                 style = MaterialTheme.typography.bodySmall,
                 color = color,
                 modifier = Modifier.weight(1f)

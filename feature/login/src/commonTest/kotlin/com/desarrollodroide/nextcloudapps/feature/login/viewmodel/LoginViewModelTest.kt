@@ -515,6 +515,77 @@ class LoginViewModelTest {
         assertTrue(viewModel.loginFormState.value.insecureConnectionWarning)
     }
 
+    // MARK: - A server that answers from another address
+
+    @Test
+    fun `the browser sign-in goes on where the server has answered from`() = runTest {
+        authRepo.currentSession = null
+        authRepo.validateServerResult = authRepo.validAt("https://cloud.example.com")
+        authRepo.startLoginFlowResult = AuthResult.Requires2FA(
+            loginFlowUrl = "https://cloud.example.com/login",
+            pollData = PollEndpoint(token = "t", endpoint = "http://cloud.example.com/poll")
+        )
+        authRepo.probeLoginEndpointResult = authRepo.validAt("https://cloud.example.com/poll")
+        authRepo.pollLoginFlowResult = PollResponse("", "alice", "app-password")
+        val viewModel = createViewModel()
+        viewModel.updateServerUrl("http://cloud.example.com")
+        assertTrue(viewModel.loginFormState.value.insecureConnectionWarning)
+
+        viewModel.startLoginFlow()
+
+        assertEquals("https://cloud.example.com", authRepo.startLoginFlowCalls.single())
+        assertEquals("https://cloud.example.com/poll", authRepo.pollLoginFlowCalls.single().first)
+        assertEquals("https://cloud.example.com", authRepo.saveSessionCalls.single().serverUrl)
+        assertFalse(viewModel.loginFormState.value.insecureConnectionWarning, "it is encrypted after all")
+    }
+
+    @Test
+    fun `the password is sent to the address the server has answered from`() = runTest {
+        authRepo.currentSession = null
+        authRepo.validateServerResult = authRepo.validAt("https://cloud.example.com")
+        val viewModel = createViewModel()
+        viewModel.updateServerUrl("http://cloud.example.com")
+        viewModel.updateUsername("user")
+        viewModel.updatePassword("secret")
+        viewModel.updateRememberSession(true)
+
+        viewModel.performManualLogin()
+
+        assertEquals("https://cloud.example.com", authRepo.loginDirectCalls.single().first)
+        assertEquals("https://cloud.example.com", authRepo.saveCredentialsCalls.single().serverUrl)
+    }
+
+    @Test
+    fun `the warning about encryption stays if the server does not send to https`() = runTest {
+        authRepo.currentSession = null
+        val viewModel = createViewModel()
+        viewModel.updateServerUrl("http://cloud.example.com")
+
+        viewModel.startLoginFlow()
+
+        assertEquals("http://cloud.example.com", authRepo.startLoginFlowCalls.single())
+        assertTrue(viewModel.loginFormState.value.insecureConnectionWarning)
+    }
+
+    @Test
+    fun `if the sign-in continues where the phone cannot reach it does not speak of the browser`() = runTest {
+        // The browser has not been opened yet.
+        authRepo.currentSession = null
+        authRepo.startLoginFlowResult = AuthResult.Requires2FA(
+            loginFlowUrl = "https://nextcloud.lan/login",
+            pollData = PollEndpoint(token = "t", endpoint = "https://nextcloud.lan/poll")
+        )
+        authRepo.probeLoginEndpointResult = ServerValidationResult.UnknownHost
+        val viewModel = createViewModel()
+        viewModel.updateServerUrl("https://cloud.example.com")
+
+        viewModel.startLoginFlow()
+
+        val message = assertIs<LoginUiState.Error>(viewModel.uiState.value).message
+        assertTrue("https://nextcloud.lan/poll" in message && "overwrite.cli.url" in message, message)
+        assertFalse("browser" in message, message)
+    }
+
     // MARK: - Closing the browser window
 
     private fun viewModelWaitingForTheBrowser(): LoginViewModel {

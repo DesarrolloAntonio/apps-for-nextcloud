@@ -101,6 +101,45 @@ class NewsItemDaoInstrumentedTest {
         assertEquals(longBody.length, fullItem!!.body!!.length)
     }
 
+    @Test
+    fun onlyWhatIsOlderThanTheOldestUnreadOfTheServerIsRead() = runTest {
+        itemDao.upsertItems(
+            listOf(
+                item(id = 1, unread = true, starred = false),
+                item(id = 2, unread = true, starred = false).copy(readSyncStatus = NewsReadSyncStatus.PENDING_UNREAD),
+                item(id = 3, unread = true, starred = false),
+                item(id = 4, unread = true, starred = false)
+            )
+        )
+
+        itemDao.markFeedReadBefore(account, feedId = 1, oldestId = 3)
+
+        val unread = itemDao.observeUnreadItems(account).first().map { it.id }.toSet()
+        assertEquals("2 was marked as unread here and has not been uploaded", setOf(2L, 3L, 4L), unread)
+    }
+
+    @Test
+    fun aStarWaitingToBeUploadedIsNotRemoved() = runTest {
+        itemDao.upsertItems(
+            listOf(
+                item(id = 1, unread = false, starred = true),
+                item(id = 2, unread = false, starred = true).copy(starSyncStatus = NewsStarSyncStatus.PENDING_STAR)
+            )
+        )
+
+        itemDao.unstarItems(listOf(1, 2))
+
+        assertEquals(listOf(2L), itemDao.observeStarredItems(account).first().map { it.id })
+    }
+
+    @Test
+    fun onlyTheStoredIdsComeBack() = runTest {
+        itemDao.upsertItems(listOf(item(id = 1, unread = true, starred = false)))
+
+        assertEquals(listOf(1L), itemDao.getStoredIds(account, listOf(1, 7)))
+        assertEquals(emptyList<Long>(), itemDao.getStoredIds("bob@https://cloud.test.com", listOf(1)))
+    }
+
     private fun item(id: Long, unread: Boolean, starred: Boolean) = NewsItemEntity(
         id = id,
         guid = "guid-$id",

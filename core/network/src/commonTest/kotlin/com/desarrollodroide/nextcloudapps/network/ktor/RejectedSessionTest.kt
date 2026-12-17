@@ -33,7 +33,7 @@ class RejectedSessionTest {
         val client = clientAnswering(HttpStatusCode.Unauthorized, session)
 
         client.get("https://cloud.example.org/index.php/apps/notes/api/v1/notes") {
-            header(HttpHeaders.Authorization, session.getAuthHeader())
+            header(HttpHeaders.Authorization, session.getSessionInfo().authHeader)
         }
 
         assertTrue(session.rejected.value)
@@ -43,7 +43,7 @@ class RejectedSessionTest {
     fun `a 401 to a request with other credentials does not touch the stored session`() = runTest {
         val session = sessionOf()
         val client = clientAnswering(HttpStatusCode.Unauthorized, session)
-        val someoneTyping = sessionOf(user = "other", password = "wrong").getAuthHeader()
+        val someoneTyping = sessionOf(user = "other", password = "wrong").getSessionInfo().authHeader
 
         client.get("https://cloud.example.org/ocs/v2.php/core/getapppassword") {
             header(HttpHeaders.Authorization, someoneTyping)
@@ -58,7 +58,7 @@ class RejectedSessionTest {
         val client = clientAnswering(HttpStatusCode.InternalServerError, session)
 
         client.get("https://cloud.example.org/index.php/apps/deck/api/v1.1/boards") {
-            header(HttpHeaders.Authorization, session.getAuthHeader())
+            header(HttpHeaders.Authorization, session.getSessionInfo().authHeader)
         }
 
         assertFalse(session.rejected.value)
@@ -76,7 +76,7 @@ class RejectedSessionTest {
     @Test
     fun `starting a new session clears a previous rejection`() {
         val session = sessionOf()
-        session.reportUnauthorized(session.getAuthHeader())
+        session.reportUnauthorized(session.getSessionInfo().authHeader)
         assertTrue(session.rejected.value)
 
         session.initializeSession("https://cloud.example.org", "qa", "new-app-pw")

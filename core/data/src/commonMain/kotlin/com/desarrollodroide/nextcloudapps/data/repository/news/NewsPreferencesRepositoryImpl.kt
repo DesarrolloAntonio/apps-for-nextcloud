@@ -31,7 +31,6 @@ class NewsPreferencesRepositoryImpl(
         // Sync Settings
         private const val KEY_REFRESH_ON_OPEN = "news_refresh_on_open"
         // Article Settings
-        private const val KEY_SORT_NEWEST_FIRST = "news_sort_newest_first"
         private const val KEY_SORT_OPTION = "news_sort_option"
         private const val KEY_SWIPE_LEFT_ACTION = "news_swipe_left_action"
         private const val KEY_SWIPE_RIGHT_ACTION = "news_swipe_right_action"
@@ -84,9 +83,6 @@ class NewsPreferencesRepositoryImpl(
         settings.get(KEY_REFRESH_ON_OPEN, true)
     )
     // Article Settings
-    private val _sortNewestFirst = MutableStateFlow(
-        settings.get(KEY_SORT_NEWEST_FIRST, true)
-    )
     private val _sortOption = MutableStateFlow(
         settings.get(KEY_SORT_OPTION, DEFAULT_SORT_OPTION)
     )
@@ -172,13 +168,6 @@ class NewsPreferencesRepositoryImpl(
     }
 
     // Article Settings
-    override fun getSortNewestFirst(): StateFlow<Boolean> = _sortNewestFirst.asStateFlow()
-
-    override suspend fun setSortNewestFirst(enabled: Boolean) {
-        settings[KEY_SORT_NEWEST_FIRST] = enabled
-        _sortNewestFirst.value = enabled
-    }
-
     override fun getSortOption(): StateFlow<String> = _sortOption.asStateFlow()
 
     override suspend fun setSortOption(option: String) {

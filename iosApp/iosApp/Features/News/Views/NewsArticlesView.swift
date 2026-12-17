@@ -122,8 +122,6 @@ struct NewsArticlesView: View {
     /// The filter inside a feed or a folder, which is applied here. The list of the whole account uses the one of the
     /// ViewModel: see `activeFilter`.
     @State private var localFilter: ArticleFilterOption = .all
-    /// It starts as the News settings say, and the sort menu changes it only here.
-    @State private var sortOption: ArticleSortOption
     @State private var showMarkAllReadAlert = false
     @State private var displayedItems: [NewsItem] = []
 
@@ -161,7 +159,13 @@ struct NewsArticlesView: View {
         self.viewModel = viewModel
         self._selectedArticle = selectedArticle
         self.onFeedChange = onFeedChange
-        self._sortOption = State(initialValue: ArticleSortOption(viewModel.settings.sortOption))
+    }
+
+    /// The one of the News settings: the sort menu of the list is another door to it.
+    private var sortOption: ArticleSortOption { ArticleSortOption(viewModel.settings.sortOption) }
+
+    private var sortSelection: Binding<ArticleSortOption> {
+        Binding(get: { sortOption }, set: { viewModel.updateSortOption($0.kotlinValue) })
     }
 
     /// No feed and no folder: the list of the whole account.
@@ -186,9 +190,9 @@ struct NewsArticlesView: View {
         )
     }
 
-    /// "Starred" and a search have no feed or folder, but they do not show the whole account either.
-    private var showsPartOfAccount: Bool {
-        isWholeAccount && (activeFilter == .starred || viewModel.isSearching)
+    /// "Starred" does not show the whole account, nor a search the whole feed or folder.
+    private var isPartialList: Bool {
+        viewModel.isSearching || (isWholeAccount && activeFilter == .starred)
     }
 
     var title: String {
@@ -197,12 +201,12 @@ struct NewsArticlesView: View {
 
     /// Human-readable scope for the "Mark all as read" confirmation. It has to be truthful: see `markAllRead`.
     private var markAllReadScope: String {
-        if let feed = feed {
+        if isPartialList {
+            return "this list"
+        } else if let feed = feed {
             return "\"\(feed.title)\""
         } else if let folder = folder {
             return "\"\(folder.name)\""
-        } else if showsPartOfAccount {
-            return "this list"
         } else {
             return "all feeds"
         }
@@ -211,12 +215,12 @@ struct NewsArticlesView: View {
     /// A feed, a folder or the list on screen. Only when that list is the whole account does it cut by id over
     /// everything, which cannot be undone.
     private func markAllRead() {
-        if let feed = feed {
+        if isPartialList {
+            viewModel.markListedRead()
+        } else if let feed = feed {
             viewModel.markFeedRead(feedId: feed.id)
         } else if let folder = folder {
             viewModel.markFolderRead(folderId: folder.id)
-        } else if showsPartOfAccount {
-            viewModel.markListedRead()
         } else {
             viewModel.markAllRead()
         }
@@ -459,9 +463,6 @@ struct NewsArticlesView: View {
             // Don't reset scroll tracking on item changes - just update displayed items
             refreshDisplayedItems()
         }
-        .onChange(of: viewModel.settings.sortOption) { _, newOption in
-            sortOption = ArticleSortOption(newOption)
-        }
         // On iPad this view stays when going from a feed to "Unread" and back. The filter left in the previous feed
         // would hide articles in the next one.
         .onChange(of: isWholeAccount) { _, isWholeAccount in
@@ -515,7 +516,7 @@ struct NewsArticlesView: View {
 
             // Sort button with glass effect
             Menu {
-                Picker("Sort", selection: $sortOption) {
+                Picker("Sort", selection: sortSelection) {
                     ForEach(ArticleSortOption.allCases, id: \.self) { option in
                         Text(option.rawValue).tag(option)
                     }
@@ -556,7 +557,7 @@ struct NewsArticlesView: View {
 
             // Sort menu
             Menu {
-                Picker("Sort", selection: $sortOption) {
+                Picker("Sort", selection: sortSelection) {
                     ForEach(ArticleSortOption.allCases, id: \.self) { option in
                         Text(option.rawValue).tag(option)
                     }
