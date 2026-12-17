@@ -448,12 +448,12 @@ class BoardOfflineE2ETest : BaseE2ETest() {
         // Verify local change
         val renamedAppeared = device.wait(Until.hasObject(By.textContains(renamedName)), 10_000)
         assertTrue("Board should have new name locally", renamedAppeared)
-        assertFalse("Old name should not exist", boardExists(originalName))
 
-        // Verify pending sync badge appears
+        // Before looking for the old name, which scrolls the list and can take the renamed board off the screen.
         val hasPendingAfterRename = waitForPendingSyncIndicator(TIMEOUT)
         takeScreenshot("update_06b_pending_indicator")
         assertTrue("Should show pending sync badge after offline rename", hasPendingAfterRename)
+        assertFalse("Old name should not exist", boardExists(originalName))
 
         // ===== GO ONLINE =====
         NetworkHelper.goOnline()

@@ -208,13 +208,12 @@ class BoardRepositoryImplTest {
     }
 
     @Test
-    fun `what the download knew does not serve for the next one`() = runTest {
+    fun `what a cancelled download knew does not serve for the next one`() = runTest {
         db.store.boards[1] = deckBoard(1)
         api.boardsResponse = com.desarrollodroide.nextcloudapps.network.api.deck.BoardsResponse(
             boards = emptyList(), etag = null
         )
-        repository.fetchBoardsFromServer(account).getOrThrow()
-        repository.mergeAndSaveBoards(listOf(serverBoard(1)))
+        repository.fetchBoardsFromServer(account).getOrThrow() // … and here it is cancelled: no merge
         db.store.stacks[11] = deckStack(11, 1)
 
         repository.fetchBoardsFromServer(account).getOrThrow()

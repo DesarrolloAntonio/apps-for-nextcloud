@@ -539,7 +539,7 @@ abstract class BaseE2ETest {
         selector: androidx.test.uiautomator.BySelector,
         maxScrolls: Int = 12
     ): UiObject2? {
-        device.wait(Until.findObject(selector), 3_000)?.let { return it }
+        device.wait(Until.findObject(selector), 3_000)?.let { return clearOfGestureBar(it, selector) }
         val scrollable = device.findObject(By.scrollable(true))
         repeat(maxScrolls) {
             if (scrollable == null) {
@@ -551,9 +551,17 @@ abstract class BaseE2ETest {
                 scrollable.scroll(Direction.DOWN, 0.8f)
             }
             // It waits a little: right after a scroll the accessibility tree is still the previous one.
-            device.wait(Until.findObject(selector), 700)?.let { return it }
+            device.wait(Until.findObject(selector), 700)?.let { return clearOfGestureBar(it, selector) }
         }
         return null
+    }
+
+    /** What ends up at the very bottom is under the system's gesture bar, which takes the tap: the list goes up a bit. */
+    private fun clearOfGestureBar(found: UiObject2, selector: androidx.test.uiautomator.BySelector): UiObject2 {
+        if (found.visibleCenter.y < device.displayHeight * 0.95) return found
+        device.findObject(By.scrollable(true))?.scroll(Direction.DOWN, 0.2f)
+        waitFor(500)
+        return device.wait(Until.findObject(selector), 2_000) ?: found
     }
 
     /**
