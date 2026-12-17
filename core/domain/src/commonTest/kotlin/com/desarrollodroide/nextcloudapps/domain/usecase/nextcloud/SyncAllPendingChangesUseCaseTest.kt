@@ -3,11 +3,13 @@ package com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud
 import com.desarrollodroide.nextcloudapps.domain.sync.BookmarksSyncManagerContract
 import com.desarrollodroide.nextcloudapps.domain.sync.NewsSyncManagerContract
 import com.desarrollodroide.nextcloudapps.domain.sync.NotesSyncManagerContract
+import com.desarrollodroide.nextcloudapps.domain.sync.RefusedNoteChange
 import com.desarrollodroide.nextcloudapps.domain.sync.SyncManager
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.deck.Board
 import com.desarrollodroide.nextcloudapps.model.deck.PendingSyncOperation
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -115,6 +117,8 @@ private class RecordingNotesSync(private val r: PushRecorder) : NotesSyncManager
 
     override fun observePendingSyncCount(account: NextcloudAccount): Flow<Int> = flowOf(r.pending)
     override fun observePendingNoteIds(account: NextcloudAccount): Flow<Set<Int>> = flowOf(emptySet())
+    override val refusedChanges = MutableStateFlow<List<RefusedNoteChange>>(emptyList())
+    override fun refusedChangesShown(shown: List<RefusedNoteChange>) { refusedChanges.value -= shown }
 }
 
 private class RecordingBookmarksSync(private val r: PushRecorder) : BookmarksSyncManagerContract {

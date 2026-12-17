@@ -15,7 +15,9 @@ import com.desarrollodroide.nextcloudapps.data.database.entities.NoteEntity
     // someone else with the same title. Migration: `NOTES_MIGRATION_1_2`.
     // 3: `NoteEntity.pendingFields` — which fields the user changed, so a 412 caused by someone else's
     // change to ANOTHER field is not taken as "the server already has ours". `NOTES_MIGRATION_2_3`.
-    version = 3,
+    // 4: `NoteEntity.sentContent` — the text that went out with the POST, to recognise the note on the server.
+    // `NOTES_MIGRATION_3_4`.
+    version = 4,
     exportSchema = true
 )
 @ConstructedBy(NotesDatabaseConstructor::class)

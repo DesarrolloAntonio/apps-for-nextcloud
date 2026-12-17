@@ -80,4 +80,25 @@ class NotesMigrationTest {
         row.close()
         v3.close()
     }
+
+    /** 3 → 4: `sentContent` comes out NULLABLE, and the text of a queued note is still there. */
+    @Test
+    fun alreadyQueuedNoteDoesNotKnowWhatWentOut() {
+        val v3 = helper.createDatabase(version = 3)
+        v3.execSQL(
+            "INSERT INTO notes (id, title, content, category, favorite, modified, readonly, etag, " +
+                "accountId, cachedAt, syncStatus, baseEtag, localModified, postAttempted) " +
+                "VALUES (-8, 'QA_MD', 'draft', '', 0, 0, 0, '', 'account', 0, 'PENDING_CREATE', '', 0, 1)"
+        )
+        v3.close()
+
+        val v4 = helper.runMigrationsAndValidate(version = 4, migrations = listOf(NOTES_MIGRATION_3_4))
+
+        val row = v4.prepare("SELECT sentContent, content FROM notes WHERE id = -8")
+        assertEquals(true, row.step())
+        assertEquals(true, row.isNull(0))
+        assertEquals("draft", row.getText(1))
+        row.close()
+        v4.close()
+    }
 }

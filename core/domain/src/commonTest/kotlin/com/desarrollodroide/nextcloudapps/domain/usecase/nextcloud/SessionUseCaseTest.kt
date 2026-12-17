@@ -118,13 +118,52 @@ class SessionUseCaseTest {
         assertEquals(info, useCase.currentSessionInfo())
     }
 
-    // MARK: - clearPersistedSession
+    // MARK: - startSession
 
     @Test
-    fun `clearPersistedSession delegates to repository`() = runTest {
-        useCase.clearPersistedSession()
+    fun `signing in again with the same account keeps what had not been uploaded`() = runTest {
+        useCase.startSession(testAccount())
+        useCase.signInAgain()
 
-        assertEquals(1, authRepository.clearPersistedSessionCalls.size)
+        useCase.startSession(testAccount().copy(appPassword = "a new one"))
+
+        assertEquals("a new one", authRepository.saveSessionCalls.last().appPassword)
+        assertEquals(0, boardRepository.clearLocalCacheCalls.size)
+        assertEquals(0, newsRepository.clearLocalCacheCalls.size)
+    }
+
+    @Test
+    fun `signing in with another account after a rejected session deletes the data of the first`() = runTest {
+        // Kept, the second account would see the boards of the first, and what had not been uploaded would go up
+        // to its server.
+        useCase.startSession(testAccount())
+        useCase.signInAgain()
+        var sessionsWhenCleared = -1
+        boardRepository.onClearLocalCache = { sessionsWhenCleared = authRepository.saveSessionCalls.size }
+
+        useCase.startSession(testAccount().copy(username = "another"))
+
+        assertEquals(1, boardRepository.clearLocalCacheCalls.size)
+        assertEquals(1, boardRepository.clearBoardsCacheCalls.size)
+        assertEquals(1, newsRepository.clearLocalCacheCalls.size)
+        assertEquals(1, sessionsWhenCleared, "the new session starts the uploads, so the data has to be gone before")
+    }
+
+    @Test
+    fun `the first sign in has nothing to delete`() = runTest {
+        useCase.startSession(testAccount())
+
+        assertEquals(0, boardRepository.clearLocalCacheCalls.size)
+        assertEquals(testAccount(), authRepository.saveSessionCalls.single())
+    }
+
+    @Test
+    fun `after a logout there is nobody's data on the device`() = runTest {
+        useCase.startSession(testAccount())
+
+        useCase.logout()
+
+        assertNull(authRepository.localDataOwner)
     }
 
     // MARK: - getSavedCredentials

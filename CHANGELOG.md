@@ -56,6 +56,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   so text is no longer lost, nor the note duplicated, when both things happened at once.
 - Notes: if the same note changes on the web while it is being edited, both versions are kept for you to
   choose. "Keep both" no longer loses yours when the connection fails.
+- Notes: what was written offline in a note that has become read-only is kept in a new note, and the app says so.
+- Notes: deleting offline a note that the server does not let you delete brings it back and says so, instead of
+  hiding it and leaving the delete pending forever.
+- Notes: after a connection lost halfway, a new note is no longer duplicated, nor mixed up with another one with the
+  same title, nor comes back after deleting it.
 - Notes: "Change category" from the list no longer opens the note, and rotating the phone no longer leaves
   the editor.
 - Notes: on iPhone, going back after editing a note returns to the list instead of leaving Notes.
@@ -74,6 +79,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   notice of an error can be closed.
 - News: images from addresses such as `static.example.com` are shown again.
 - Sign-in: closing the browser window right after authorising the app still signs you in.
+- Signing in with another account after the session ends deletes what was left of the previous one on the device.
+  Its boards were shown to the new account, and its pending changes were uploaded there.
 - The app no longer closes when opening a link on a device without a browser.
 - Lists sometimes stopped updating until the app was restarted, after leaving a section while it was still
   loading. Room is updated to 2.8.5, which fixes it.

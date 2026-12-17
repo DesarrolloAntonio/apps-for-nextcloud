@@ -11,6 +11,7 @@ import com.desarrollodroide.nextcloudapps.model.notes.Note
 import com.desarrollodroide.nextcloudapps.model.notes.NotesListStyle
 import com.desarrollodroide.nextcloudapps.model.HttpException
 import com.desarrollodroide.nextcloudapps.domain.repository.nextcloud.SettingsRepository
+import com.desarrollodroide.nextcloudapps.domain.sync.RefusedNoteChange
 import com.desarrollodroide.nextcloudapps.domain.usecase.notes.GetNotesUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.notes.ManageNotesUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.notes.ResolveNoteConflictUseCase
@@ -28,6 +29,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -101,6 +103,7 @@ class NotesViewModel(
 
     init {
         observeListStyle()
+        observeRefusedChanges()
         loadCurrentAccount()
     }
 
@@ -111,6 +114,23 @@ class NotesViewModel(
                 _uiState.update { it.copy(listStyle = style) }
             }
         }
+    }
+
+    /** What the server did not accept is already undone in the list, so the user has to know why. */
+    private fun observeRefusedChanges() {
+        viewModelScope.launch {
+            syncNotesUseCase.refusedChanges.filter { it.isNotEmpty() }.collect { refused ->
+                _uiState.update { it.copy(snackbarMessage = refused.joinToString("\n") { change -> change.message() }) }
+                syncNotesUseCase.refusedChangesShown(refused)
+            }
+        }
+    }
+
+    private fun RefusedNoteChange.message(): String = when (kind) {
+        RefusedNoteChange.Kind.EDIT -> READ_ONLY_MESSAGE
+        RefusedNoteChange.Kind.EDIT_KEPT_IN_COPY ->
+            "“$title” is shared with you as read-only. What you wrote is in a new note, “$title (copy)”."
+        RefusedNoteChange.Kind.DELETE -> "The server doesn't let you delete “$title”, so it's back in the list."
     }
 
     /**
@@ -573,7 +593,7 @@ class NotesViewModel(
                 }.onFailure { reportSaveFailure(it) }.getOrNull()
             } ?: return@launch
             upload()
-            reportRejectedSave(saved.id)
+            reportConflictOnSave(saved.id)
         }
     }
 
@@ -582,17 +602,13 @@ class NotesViewModel(
         _uiState.update { it.copy(snackbarMessage = errorMessage(error, "Couldn't save the note")) }
     }
 
-    /** The note was saved on the device and the upload found something that the user has to know. */
-    private suspend fun reportRejectedSave(savedId: Int) {
+    /** The note was saved on the device and the upload found that it also changed on the server. */
+    private suspend fun reportConflictOnSave(savedId: Int) {
         val account = currentAccount ?: return
         val id = manageNotesUseCase.uploadedNoteId(savedId) ?: savedId
-        val message = when {
-            resolveNoteConflictUseCase.observeConflicts(account).first().any { it.note.id == id } ->
-                SAVED_IN_CONFLICT_MESSAGE
-            getNotesUseCase.observeNotes(account).first().any { it.id == id && it.readonly } -> READ_ONLY_MESSAGE
-            else -> return
+        if (resolveNoteConflictUseCase.observeConflicts(account).first().any { it.note.id == id }) {
+            _uiState.update { it.copy(snackbarMessage = SAVED_IN_CONFLICT_MESSAGE) }
         }
-        _uiState.update { it.copy(snackbarMessage = message) }
     }
 
     /** Uploads whatever is in the queue, without reloading the list. What cannot go up now stays queued. */

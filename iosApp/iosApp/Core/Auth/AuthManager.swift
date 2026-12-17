@@ -147,7 +147,8 @@ final class AuthManager: ObservableObject {
         let alert = UIAlertController(
             title: "Your session has ended",
             message: "The server no longer accepts this device's sign-in: its app password was revoked "
-                + "or has expired. Sign in again to keep syncing. Nothing on this device is deleted.",
+                + "or has expired. Sign in again to keep syncing. Nothing on this device is deleted, "
+                + "unless you sign in with another account.",
             preferredStyle: .alert
         )
         alert.addAction(UIAlertAction(title: "Not now", style: .cancel))

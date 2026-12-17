@@ -494,6 +494,7 @@ class NotesRepositoryImplTest {
         // A note created offline (negative id) never reached the server → just drop it.
         fakeDao.stored.add(
             entity(id = -123, accountId = accountAId, syncStatus = NotesSyncStatus.PENDING_CREATE)
+                .copy(postAttempted = false)
         )
 
         val result = repository.deleteNote(accountA, noteId = -123)
@@ -673,6 +674,38 @@ class NotesRepositoryImplTest {
         val row = fakeDao.stored.single { it.id == 5 }
         assertEquals(NotesSyncStatus.CONFLICT, row.syncStatus)
         assertEquals("theirs", row.conflictRemoteContent)
+    }
+
+    @Test
+    fun `deleting a note whose upload got no answer looks for it on the server`() = runTest {
+        // The POST may have arrived. Deleted only here, the note would come back with the next list.
+        fakeApi.throwOnCreate = RuntimeException("Socket timeout has expired")
+        val created = repository.createNote(accountA, "Title", "text", "", false).getOrThrow()
+
+        repository.deleteNote(accountA, created.id)
+
+        val row = fakeDao.stored.single()
+        assertEquals(NotesSyncStatus.PENDING_DELETE, row.syncStatus)
+        assertEquals("text", row.sentContent)
+    }
+
+    @Test
+    fun `an edit that was waiting is not lost when the note turns out to be read-only`() = runTest {
+        // Something is added from the share sheet to a note that has an edit in the queue.
+        fakeDao.upsertNote(
+            entity(id = 7, accountId = accountAId).copy(
+                content = "written offline", syncStatus = NotesSyncStatus.PENDING_UPDATE, pendingFields = "content"
+            )
+        )
+        fakeApi.notesToReturn = listOf(NoteDTO(id = 7, title = "T", content = "theirs", readonly = true, etag = "x"))
+        fakeApi.throwOnUpdate = HttpException(412, "Precondition Failed")
+
+        val result = repository.updateNote(accountA, 7, content = "written offline and added")
+
+        assertTrue(result.isFailure)
+        val row = fakeDao.stored.single()
+        assertEquals("written offline", row.content)
+        assertEquals(NotesSyncStatus.PENDING_UPDATE, row.syncStatus)
     }
 
     @Test
@@ -967,9 +1000,9 @@ internal class FakeNotesApi : NotesApi {
         ifMatch: String?
     ): NoteDTO {
         updateCalls.add(UpdateNoteCall(id, ifMatch, content, title, category, favorite))
+        beforeUpdate?.invoke()
         throwOnUpdate?.let { throw it }
         updateGate?.let { it.await() }
-        beforeUpdate?.invoke()
         currentEtagOnServer?.let { currentEtag ->
             if (ifMatch != null && ifMatch != currentEtag) throw HttpException(412, "Precondition Failed")
             val actual = notesToReturn.first { it.id == id }
@@ -1069,8 +1102,12 @@ internal class FakeNoteDao : NoteDao {
     override fun observeConflicts(accountId: String): Flow<List<NoteEntity>> =
         flowOf(stored.filter { it.accountId == accountId && it.syncStatus == NotesSyncStatus.CONFLICT })
 
-    override suspend fun markPostAttempted(noteId: Int, accountId: String, attempted: Boolean) {
-        getNoteById(noteId, accountId)?.let { upsertNote(it.copy(postAttempted = attempted)) }
+    override suspend fun markPostSent(noteId: Int, accountId: String, content: String) {
+        getNoteById(noteId, accountId)?.let { upsertNote(it.copy(postAttempted = true, sentContent = content)) }
+    }
+
+    override suspend fun markPostNotSent(noteId: Int, accountId: String) {
+        getNoteById(noteId, accountId)?.let { upsertNote(it.copy(postAttempted = false, sentContent = null)) }
     }
 
     override suspend fun rebaseNewerEdit(noteId: Int, accountId: String, etag: String, pushedLocalModified: Long) {
@@ -1110,22 +1147,6 @@ internal class FakeNoteDao : NoteDao {
                 syncStatus = NotesSyncStatus.CONFLICT,
                 conflictRemoteContent = remoteContent,
                 conflictRemoteEtag = remoteEtag
-            )
-        )
-    }
-
-    override suspend fun markNoteReadonly(noteId: Int, accountId: String, remoteContent: String, remoteEtag: String) {
-        val note = stored.firstOrNull { it.id == noteId && it.accountId == accountId } ?: return
-        upsertNote(
-            note.copy(
-                readonly = true,
-                content = remoteContent,
-                etag = remoteEtag,
-                baseEtag = remoteEtag,
-                syncStatus = NotesSyncStatus.SYNCED,
-                pendingFields = null,
-                conflictRemoteContent = null,
-                conflictRemoteEtag = null
             )
         )
     }

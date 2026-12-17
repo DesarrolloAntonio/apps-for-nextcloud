@@ -117,10 +117,11 @@ class LoginUseCase(
         return authRepository.probeLoginEndpoint(pollEndpointUrl)
     }
     
-    suspend fun saveSession(account: NextcloudAccount): Result<Unit> {
-        logger.d { "Saving session for: ${account.username}" }
-        return authRepository.saveSession(account)
-    }
+    /**
+     * Whether the server accepts the credentials of an account that has not been checked yet: [completeLoginFlow]
+     * returns it even if the server rejects them.
+     */
+    suspend fun isAccepted(account: NextcloudAccount): Boolean = authRepository.isAccepted(account)
     
     suspend fun saveCredentials(credentials: SavedCredentials) {
         logger.d { "Saving credentials for: ${credentials.username}" }

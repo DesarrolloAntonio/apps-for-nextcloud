@@ -4,15 +4,18 @@ import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.CompletableDeferred
 import com.desarrollodroide.nextcloudapps.data.database.entities.NoteEntity
+import com.desarrollodroide.nextcloudapps.domain.sync.RefusedNoteChange
 import com.desarrollodroide.nextcloudapps.model.notes.NotesSyncStatus
 import com.desarrollodroide.nextcloudapps.data.repository.notes.FakeNoteDao
 import com.desarrollodroide.nextcloudapps.data.repository.notes.FakeNotesApi
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.HttpException
 import com.desarrollodroide.nextcloudapps.network.model.response.notes.NoteDTO
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -72,7 +75,9 @@ class NotesSyncManagerTest {
     @Test
     fun `a note deleted while it was being uploaded does not come back`() = runTest {
         dao.upsertNote(pending(id = -5, text = "first").copy(syncStatus = NotesSyncStatus.PENDING_CREATE, postAttempted = false))
-        api.beforeCreate = { dao.deleteNote(-5, accountId) }
+        api.beforeCreate = {
+            dao.upsertNote(dao.stored.single().copy(syncStatus = NotesSyncStatus.PENDING_DELETE, localModified = 99))
+        }
 
         syncManager.pushPending(account)
 
@@ -209,6 +214,116 @@ class NotesSyncManagerTest {
     }
 
     @Test
+    fun `what was written in a note that turns out to be read-only is kept in a new one`() = runTest {
+        dao.upsertNote(pending(id = 7, text = "what I wrote").copy(pendingFields = "content", localModified = 10))
+        api.notesToReturn = listOf(remoteDto(id = 7, text = "theirs", readOnly = true))
+        api.throwOnUpdate = HttpException(412, "Precondition Failed")
+        // And it is still being written when the refusal arrives.
+        api.beforeUpdate = {
+            dao.upsertNote(dao.stored.single { it.id == 7 }.copy(content = "what I wrote, and more", localModified = 11))
+        }
+
+        syncManager.pushPending(account)
+
+        val copy = dao.stored.single { it.id != 7 }
+        assertEquals("what I wrote, and more", copy.content)
+        assertEquals("Note 7 (copy)", copy.title)
+        assertEquals(NotesSyncStatus.SYNCED, copy.syncStatus, "it goes up right away")
+        assertFalse(copy.readonly)
+        assertEquals(
+            listOf(RefusedNoteChange("Note 7", RefusedNoteChange.Kind.EDIT_KEPT_IN_COPY)), syncManager.refusedChanges.value
+        )
+    }
+
+    @Test
+    fun `if that new note cannot go up yet it waits in the queue`() = runTest {
+        dao.upsertNote(pending(id = 7, text = "what I wrote").copy(pendingFields = "content"))
+        api.notesToReturn = listOf(remoteDto(id = 7, text = "theirs", readOnly = true))
+        api.throwOnUpdate = HttpException(412, "Precondition Failed")
+        api.throwOnCreate = RuntimeException("no network")
+
+        syncManager.pushPending(account)
+
+        val copy = dao.stored.single { it.id != 7 }
+        assertEquals("what I wrote", copy.content)
+        assertEquals(NotesSyncStatus.PENDING_CREATE, copy.syncStatus)
+    }
+
+    @Test
+    fun `a category refused in a read-only note leaves no copy and goes back to the one of the server`() = runTest {
+        dao.upsertNote(pending(id = 7, text = "theirs").copy(category = "Mine", pendingFields = "category"))
+        api.notesToReturn = listOf(remoteDto(id = 7, text = "theirs, newer", readOnly = true))
+        api.throwOnUpdate = HttpException(403, "Forbidden")
+
+        syncManager.pushPending(account)
+
+        val row = dao.stored.single()
+        assertEquals("", row.category)
+        assertEquals("theirs, newer", row.content)
+        assertEquals(RefusedNoteChange.Kind.EDIT, syncManager.refusedChanges.value.single().kind)
+    }
+
+    // ── Deletes the server refuses ──
+
+    @Test
+    fun `a delete that the server refuses puts the note back in the list`() = runTest {
+        dao.upsertNote(pending(id = 9, text = "shared").copy(syncStatus = NotesSyncStatus.PENDING_DELETE))
+        api.throwOnDelete = HttpException(403, "Forbidden")
+
+        syncManager.pushPending(account)
+
+        val row = dao.stored.single { it.id == 9 }
+        assertEquals(NotesSyncStatus.SYNCED, row.syncStatus, "hidden and queued, it would be lost for good")
+        assertTrue(row.readonly)
+        assertEquals(
+            listOf(RefusedNoteChange("Note 9", RefusedNoteChange.Kind.DELETE)), syncManager.refusedChanges.value
+        )
+    }
+
+    @Test
+    fun `everything refused in one upload is told together and only once`() = runTest {
+        dao.upsertNote(pending(id = 8, text = "a").copy(syncStatus = NotesSyncStatus.PENDING_DELETE))
+        dao.upsertNote(pending(id = 9, text = "b").copy(syncStatus = NotesSyncStatus.PENDING_DELETE))
+        api.throwOnDelete = HttpException(403, "Forbidden")
+        val told = mutableListOf<List<String>>()
+        val listening = launch(UnconfinedTestDispatcher(testScheduler)) {
+            syncManager.refusedChanges.collect { refused ->
+                if (refused.isNotEmpty()) told += refused.map { it.title }
+                syncManager.refusedChangesShown(refused)
+            }
+        }
+
+        syncManager.pushPending(account)
+        syncManager.pushPending(account)
+        listening.cancel()
+
+        assertEquals(listOf(listOf("Note 8", "Note 9")), told)
+    }
+
+    @Test
+    fun `with a refused delete the edit that was waiting goes on waiting`() = runTest {
+        dao.upsertNote(
+            pending(id = 9, text = "edited").copy(syncStatus = NotesSyncStatus.PENDING_DELETE, pendingFields = "content")
+        )
+        api.throwOnDelete = HttpException(403, "Forbidden")
+
+        syncManager.pushPending(account)
+
+        assertEquals(NotesSyncStatus.PENDING_UPDATE, dao.stored.single { it.id == 9 }.syncStatus)
+    }
+
+    @Test
+    fun `a delete of a note that is locked for a moment stays queued`() = runTest {
+        dao.upsertNote(pending(id = 9, text = "whatever").copy(syncStatus = NotesSyncStatus.PENDING_DELETE))
+        api.throwOnDelete = HttpException(423, "Locked")
+
+        syncManager.pushPending(account)
+
+        assertEquals(NotesSyncStatus.PENDING_DELETE, dao.stored.single { it.id == 9 }.syncStatus)
+        assertTrue(syncManager.refusedChanges.value.isEmpty())
+    }
+
+    @Test
     fun `a real conflict still stops at CONFLICT`() = runTest {
         // The negative pair: without this, "marked read-only" would pass just the same with code that swallowed
         // ALL the 412s and left the user unaware that they lost their text.
@@ -303,10 +418,7 @@ class NotesSyncManagerTest {
         // Meanwhile autosave keeps writing, so the local content is NO LONGER that of the server copy.
         // Requiring the content to match would create the note again, and the server would rename it to "QA_MD
         // (2)".
-        dao.upsertNote(pending(id = -7, text = "v2, now with the body").copy(
-            title = "QA_MD",
-            syncStatus = NotesSyncStatus.PENDING_CREATE
-        ))
+        dao.upsertNote(sentBefore(title = "QA_MD", sent = "", now = "v2, now with the body"))
         api.notesToReturn = listOf(remoteDto(id = 5110, text = "", readOnly = false).copy(title = "QA_MD"))
 
         syncManager.pushPending(account)
@@ -318,6 +430,138 @@ class NotesSyncManagerTest {
         assertEquals("v2, now with the body", row.content, "and the last thing the user wrote wins")
         assertEquals(NotesSyncStatus.SYNCED, row.syncStatus)
         assertEquals(listOf(5110), api.updateCalls.map { it.id }, "the old copy is updated")
+    }
+
+    @Test
+    fun `our note is recognised by its text and not by the title somebody else also used`() = runTest {
+        // The server renames the second one that arrives, so the one that keeps the title is the other person's and
+        // ours is the "(2)". Adopting by title would overwrite theirs.
+        dao.upsertNote(sentBefore(title = "Shopping", sent = "bread", now = "bread and milk"))
+        api.notesToReturn = listOf(
+            remoteDto(id = 1, text = "from the web", readOnly = false).copy(title = "Shopping"),
+            remoteDto(id = 2, text = "bread", readOnly = false).copy(title = "Shopping (2)")
+        )
+
+        syncManager.pushPending(account)
+
+        assertEquals(listOf(2), api.updateCalls.map { it.id })
+        assertTrue(api.createdTitles.isEmpty())
+        assertEquals("from the web", api.notesToReturn.single { it.id == 1 }.content)
+        assertEquals("bread and milk", dao.stored.single { it.id == 2 }.content)
+    }
+
+    @Test
+    fun `our note is recognised even if the server changed its title`() = runTest {
+        dao.upsertNote(sentBefore(title = "a/b: c?", sent = "text", now = "text"))
+        api.notesToReturn = listOf(remoteDto(id = 2, text = "text", readOnly = false).copy(title = "ab c"))
+
+        syncManager.pushPending(account)
+
+        assertTrue(api.createdTitles.isEmpty())
+        assertEquals(2, dao.stored.single().id)
+    }
+
+    @Test
+    fun `two notes with the same text do not become the same one`() = runTest {
+        dao.upsertNote(sentBefore(title = "A", sent = "same", now = "same"))
+        dao.upsertNote(sentBefore(title = "B", sent = "same", now = "same").copy(id = -8))
+        api.notesToReturn = listOf(
+            remoteDto(id = 1, text = "same", readOnly = false).copy(title = "A"),
+            remoteDto(id = 2, text = "same", readOnly = false).copy(title = "B")
+        )
+
+        syncManager.pushPending(account)
+
+        assertEquals(setOf(1, 2), dao.stored.map { it.id }.toSet())
+        assertTrue(api.createdTitles.isEmpty())
+    }
+
+    @Test
+    fun `if the newest text cannot go up after recognising the note it is not created again`() = runTest {
+        dao.upsertNote(sentBefore(title = "QA_MD", sent = "v1", now = "v2"))
+        api.notesToReturn = listOf(remoteDto(id = 5110, text = "v1", readOnly = false).copy(title = "QA_MD"))
+        api.throwOnUpdate = RuntimeException("no network")
+
+        syncManager.pushPending(account)
+
+        val row = dao.stored.single()
+        assertEquals(5110, row.id)
+        assertEquals("v2", row.content)
+        assertEquals(NotesSyncStatus.PENDING_UPDATE, row.syncStatus)
+    }
+
+    @Test
+    fun `without knowing what the server has a note that may be there is not created again`() = runTest {
+        dao.upsertNote(sentBefore(title = "QA_MD", sent = "v1", now = "v1"))
+        dao.upsertNote(
+            pending(id = -8, text = "never sent").copy(
+                title = "New", syncStatus = NotesSyncStatus.PENDING_CREATE, postAttempted = false
+            )
+        )
+        api.throwOnGetNotes = RuntimeException("timeout")
+
+        syncManager.pushPending(account)
+
+        assertEquals(listOf("New"), api.createdTitles, "only the one that cannot be there")
+        assertEquals(NotesSyncStatus.PENDING_CREATE, dao.stored.single { it.id == -7 }.syncStatus)
+    }
+
+    @Test
+    fun `what goes out with the POST is written down before it leaves`() = runTest {
+        dao.upsertNote(
+            pending(id = -8, text = "text").copy(syncStatus = NotesSyncStatus.PENDING_CREATE, postAttempted = false)
+        )
+        api.throwOnCreate = RuntimeException("Socket timeout has expired")
+
+        syncManager.pushPending(account)
+
+        val row = dao.stored.single()
+        assertTrue(row.postAttempted)
+        assertEquals("text", row.sentContent)
+    }
+
+    // ── Deleting a note that may be on the server without us knowing its id ──
+
+    @Test
+    fun `a note deleted before knowing that it had arrived is deleted on the server too`() = runTest {
+        dao.upsertNote(
+            sentBefore(title = "Shopping", sent = "bread", now = "bread").copy(syncStatus = NotesSyncStatus.PENDING_DELETE)
+        )
+        api.notesToReturn = listOf(
+            remoteDto(id = 1, text = "from the web", readOnly = false).copy(title = "Shopping"),
+            remoteDto(id = 2, text = "bread", readOnly = false).copy(title = "Shopping (2)")
+        )
+
+        syncManager.pushPending(account)
+
+        assertEquals(listOf(2), api.deletedIds)
+        assertTrue(dao.stored.isEmpty())
+    }
+
+    @Test
+    fun `if that note never arrived there is nothing to delete on the server`() = runTest {
+        dao.upsertNote(
+            sentBefore(title = "Shopping", sent = "bread", now = "bread").copy(syncStatus = NotesSyncStatus.PENDING_DELETE)
+        )
+        // The same text in another note: what is deleted has to be ours for sure.
+        api.notesToReturn = listOf(remoteDto(id = 1, text = "bread", readOnly = false).copy(title = "Breakfast"))
+
+        syncManager.pushPending(account)
+
+        assertTrue(api.deletedIds.isEmpty())
+        assertTrue(dao.stored.isEmpty())
+    }
+
+    @Test
+    fun `without knowing what the server has that delete waits`() = runTest {
+        dao.upsertNote(
+            sentBefore(title = "Shopping", sent = "bread", now = "bread").copy(syncStatus = NotesSyncStatus.PENDING_DELETE)
+        )
+        api.throwOnGetNotes = RuntimeException("timeout")
+
+        syncManager.pushPending(account)
+
+        assertEquals(NotesSyncStatus.PENDING_DELETE, dao.stored.single().syncStatus)
     }
 
     @Test
@@ -381,6 +625,11 @@ class NotesSyncManagerTest {
         assertEquals(listOf("Note -50"), api.createdTitles)
         assertTrue(dao.stored.none { it.id == -50 })
     }
+
+    /** A note whose POST went out with [sent] and whose response got lost; the draft is now [now]. */
+    private fun sentBefore(title: String, sent: String, now: String) = pending(id = -7, text = now).copy(
+        title = title, syncStatus = NotesSyncStatus.PENDING_CREATE, sentContent = sent, etag = "", baseEtag = ""
+    )
 
     private fun remoteDto(id: Int, text: String, readOnly: Boolean) = NoteDTO(
         id = id,

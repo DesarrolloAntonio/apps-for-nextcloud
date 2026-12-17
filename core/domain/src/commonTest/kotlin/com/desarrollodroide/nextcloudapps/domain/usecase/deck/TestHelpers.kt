@@ -506,7 +506,14 @@ class FakeAuthRepository : AuthRepository {
         )
     override suspend fun saveSession(account: NextcloudAccount): Result<Unit> = Result.success(Unit)
     override suspend fun clearSession() { currentSession = null }
-    override suspend fun clearPersistedSession() {}
+    var isAcceptedResult = true
+    override suspend fun isAccepted(account: NextcloudAccount) = isAcceptedResult
+
+    var localDataOwner: NextcloudAccount? = null
+    override suspend fun isLocalDataFromAnotherAccount(account: NextcloudAccount) =
+        localDataOwner?.let { it.username != account.username || it.serverUrl != account.serverUrl } ?: false
+    override suspend fun setLocalDataOwner(account: NextcloudAccount?) { localDataOwner = account }
+
     override suspend fun validateSession() = currentSession != null
     override suspend fun saveCredentials(credentials: SavedCredentials) {}
     override suspend fun getSavedCredentials(): SavedCredentials? = null

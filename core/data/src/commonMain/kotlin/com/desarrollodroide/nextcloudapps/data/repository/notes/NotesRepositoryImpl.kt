@@ -173,7 +173,8 @@ class NotesRepositoryImpl(
             accountId = accountId,
             syncStatus = NotesSyncStatus.PENDING_CREATE,
             baseEtag = "",
-            localModified = now
+            localModified = now,
+            postAttempted = false
         )
     }
 
@@ -186,7 +187,8 @@ class NotesRepositoryImpl(
         val content = optimistic.content
         val category = optimistic.category
         val favorite = optimistic.favorite
-        noteDao.upsertNote(optimistic)
+        // Its POST goes out right now.
+        noteDao.upsertNote(optimistic.copy(postAttempted = true, sentContent = content))
         // The list no longer corresponds to the stored ETag.
         forgetListEtag(id)
         logger.d { "📝 Optimistic note created locally: $tempId ($title)" }
@@ -205,7 +207,7 @@ class NotesRepositoryImpl(
             Result.success(real)
         } catch (e: Exception) {
             logger.w(e) { "Failed to create note online, keeping local optimistic note as pending" }
-            if (e.neverReachedTheServer()) noteDao.markPostAttempted(tempId, id, attempted = false)
+            if (e.neverReachedTheServer()) noteDao.markPostNotSent(tempId, id)
             Result.success(optimistic.toDomain())
         }
     }
@@ -252,9 +254,9 @@ class NotesRepositoryImpl(
                 // Deferred 412: the note changed elsewhere. Don't fail the save — stash the remote
                 // version and mark CONFLICT for the user to resolve from the conflict tray.
                 logger.w { "Update conflict (412) for note $noteId — marked CONFLICT" }
-                if (stashConflict(id, updated, touched)) {
-                    // The server answers 412, not 403, to a PUT on a note shared read-only. The row is already
-                    // back to the server's text, so the user has to know that the edit is not saved.
+                if (stashConflict(id, existing, updated, touched)) {
+                    // The server answers 412, not 403, to a PUT on a note shared read-only. The edit is already
+                    // undone, so the user has to know that it is not saved.
                     Result.failure(readOnlyNote())
                 } else {
                     Result.success(noteDao.getNoteById(noteId, id)?.toDomain() ?: updated.toDomain())
@@ -289,7 +291,6 @@ class NotesRepositoryImpl(
         if (existing == null) {
             forgetListEtag(id)
             val note = newPendingNote(id, draft.title, draft.content, draft.category, favorite = false)
-                .copy(postAttempted = false)
             noteDao.upsertNote(note)
             return Result.success(note.toDomain())
         }
@@ -416,6 +417,7 @@ class NotesRepositoryImpl(
      */
     private suspend fun stashConflict(
         accId: String,
+        before: NoteEntity,
         local: NoteEntity,
         touched: Set<String>?
     ): Boolean {
@@ -447,7 +449,11 @@ class NotesRepositoryImpl(
             // with no permission.
             is PreconditionOutcome.ReadOnly -> {
                 logger.w { "Note $noteId is read-only: the server does not let it be written" }
-                noteDao.markNoteReadonly(noteId, accId, outcome.remote.content, outcome.remote.etag)
+                noteDao.upsertNote(
+                    if (before.syncStatus == NotesSyncStatus.SYNCED) outcome.remote.toEntity(accId).copy(readonly = true)
+                    // It had an edit waiting: the queue knows what to do with its text.
+                    else before
+                )
                 return true
             }
             is PreconditionOutcome.Conflict ->
@@ -466,9 +472,14 @@ class NotesRepositoryImpl(
     ): Result<Unit> {
         val id = accountId(account)
         val existing = findRow(noteId, id) ?: return Result.success(Unit)
-        // Created offline and never synced → just drop it locally, nothing to tell the server.
         if (existing.id < 0) {
-            noteDao.deleteNote(existing.id, id)
+            if (existing.postAttempted) {
+                // Its POST went out, so the server may have it and would bring it back: the queue looks for it.
+                noteDao.upsertNote(existing.copy(syncStatus = NotesSyncStatus.PENDING_DELETE))
+            } else {
+                // Nothing to tell the server.
+                noteDao.deleteNote(existing.id, id)
+            }
             return Result.success(Unit)
         }
 
@@ -596,7 +607,6 @@ class NotesRepositoryImpl(
                     // in which it is nowhere, and nothing to duplicate if the network fails.
                     noteDao.upsertNote(
                         newPendingNote(id, note.title + " (conflict)", note.content, note.category, note.favorite)
-                            .copy(postAttempted = false)
                     )
                     noteDao.upsertNote(remote.toEntity(id))
                 }

@@ -13,14 +13,15 @@ import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 /**
  * Not reaching the server is not the same as being rejected by it.
  *
  * If `getUserInfo` turned the network failure into `null`, `validateSession()` would return `false` and
- * `LoginViewModel` would call `clearPersistedSession()` after a QR sign-in: a network that drops at that
- * moment would throw away a good session, in an app that works offline.
+ * `LoginViewModel` would reject a QR sign-in: a network that drops at that moment would throw away a good code,
+ * which only works once.
  */
 class AuthRepositorySessionTest {
 
@@ -55,6 +56,29 @@ class AuthRepositorySessionTest {
             .validateSession()
 
         assertFalse(result, "if the server answers and says no, the session is not valid")
+    }
+
+    @Test
+    fun `the data on the device belongs to the stored session even if nobody wrote it down`() = runTest {
+        // A session stored by a version that did not record it.
+        val repository = repo(FakeAuthApi { null }, StandardTestDispatcher(testScheduler))
+        val stored = assertNotNull(repository.getCurrentSession())
+
+        repository.clearSession()
+
+        assertFalse(repository.isLocalDataFromAnotherAccount(stored))
+        assertTrue(repository.isLocalDataFromAnotherAccount(stored.copy(username = "another")))
+        assertTrue(repository.isLocalDataFromAnotherAccount(stored.copy(serverUrl = "https://another.example.com")))
+    }
+
+    @Test
+    fun `with no data left on the device it belongs to nobody`() = runTest {
+        val repository = repo(FakeAuthApi { null }, StandardTestDispatcher(testScheduler))
+        val stored = assertNotNull(repository.getCurrentSession())
+
+        repository.setLocalDataOwner(null)
+
+        assertFalse(repository.isLocalDataFromAnotherAccount(stored.copy(username = "another")))
     }
 }
 

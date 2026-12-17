@@ -1,6 +1,7 @@
 package com.desarrollodroide.nextcloudapps.feature.notes.viewmodel
 
 import kotlinx.coroutines.CompletableDeferred
+import com.desarrollodroide.nextcloudapps.domain.sync.RefusedNoteChange
 import com.desarrollodroide.nextcloudapps.domain.usecase.notes.GetNotesUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.notes.ManageNotesUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.notes.ResolveNoteConflictUseCase
@@ -482,6 +483,22 @@ class NotesViewModelTest {
         notesRepo.notesFlow.value = listOf(note.copy(readonly = true))
 
         assertEquals(true, viewModel.uiState.value.selectedNote?.readonly)
+    }
+
+    @Test
+    fun `what the server refused is told once even if the queue was drained with Notes closed`() = runTest {
+        setupSession()
+        syncManager.refusedChanges.value = listOf(
+            RefusedNoteChange("Shopping", RefusedNoteChange.Kind.EDIT_KEPT_IN_COPY),
+            RefusedNoteChange("Holidays", RefusedNoteChange.Kind.DELETE)
+        )
+
+        val viewModel = createViewModel()
+
+        val message = viewModel.uiState.value.snackbarMessage.orEmpty()
+        assertTrue("Shopping (copy)" in message, "it has to say where the text is: $message")
+        assertTrue("Holidays" in message, "one notice hides the other: $message")
+        assertTrue(syncManager.refusedChanges.value.isEmpty())
     }
 
     // --- Autosave after inactivity ------------------------------------------------------------

@@ -119,9 +119,9 @@ class LoginViewModelQrTest {
     @Test
     fun `a used or revoked QR does not get you into the app`() = runTest {
         // `createAccountFromPollResponse` checks NOTHING: if the server rejects the credentials it
-        // swallows the failure and returns an account anyway. Without the later validation, you
+        // swallows the failure and returns an account anyway. Without checking it, you
         // would get in "fine" and everything inside would fail without explanation.
-        authRepo.validateSessionResult = false
+        authRepo.isAcceptedResult = false
         val viewModel = createViewModel()
 
         viewModel.loginWithScannedLink(
@@ -133,14 +133,14 @@ class LoginViewModelQrTest {
             error.message.contains("already been used", ignoreCase = true),
             "the message must point at the code, not the account: ${error.message}"
         )
-        assertEquals(1, authRepo.clearPersistedSessionCalls.size, "the bad session must not stay stored")
+        assertTrue(authRepo.saveSessionCalls.isEmpty(), "the bad session must not be stored")
     }
 
     @Test
     fun `the server and user from the QR stay in the form`() = runTest {
         // If the login fails, the user has to see which account it was in order to fix it by
         // hand; scanning blindly again tells them nothing.
-        authRepo.validateSessionResult = false
+        authRepo.isAcceptedResult = false
         val viewModel = createViewModel()
 
         viewModel.loginWithScannedLink(

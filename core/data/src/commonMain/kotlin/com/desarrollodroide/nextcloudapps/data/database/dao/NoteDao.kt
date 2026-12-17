@@ -7,6 +7,7 @@ import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Upsert
 import com.desarrollodroide.nextcloudapps.data.database.entities.NoteEntity
+import com.desarrollodroide.nextcloudapps.data.repository.notes.NoteFields
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -103,9 +104,17 @@ interface NoteDao {
     @Query("SELECT * FROM notes WHERE accountId = :accountId AND syncStatus = 'CONFLICT' ORDER BY modified DESC")
     fun observeConflicts(accountId: String): Flow<List<NoteEntity>>
 
-    /** Whether the POST of a note created offline has gone out: then the server may already have it. */
-    @Query("UPDATE notes SET postAttempted = :attempted WHERE id = :noteId AND accountId = :accountId")
-    suspend fun markPostAttempted(noteId: Int, accountId: String, attempted: Boolean)
+    /** The POST of a note created offline goes out with [content]: from here on the server may already have it. */
+    @Query(
+        "UPDATE notes SET postAttempted = 1, sentContent = :content WHERE id = :noteId AND accountId = :accountId"
+    )
+    suspend fun markPostSent(noteId: Int, accountId: String, content: String)
+
+    /** It did not even leave the device. */
+    @Query(
+        "UPDATE notes SET postAttempted = 0, sentContent = NULL WHERE id = :noteId AND accountId = :accountId"
+    )
+    suspend fun markPostNotSent(noteId: Int, accountId: String)
 
     /**
      * Reconcile a note created offline: drop the temporary-id row and insert the real one.
@@ -125,13 +134,15 @@ interface NoteDao {
         deleteNote(tempId, accountId)
         upsertNote(
             when {
-                row == null -> newNote.copy(syncStatus = NotesSyncStatus.PENDING_DELETE)
+                row == null || row.syncStatus == NotesSyncStatus.PENDING_DELETE ->
+                    newNote.copy(syncStatus = NotesSyncStatus.PENDING_DELETE)
                 row.localModified > sentLocalModified -> row.copy(
                     id = newNote.id,
                     etag = newNote.etag,
                     baseEtag = newNote.etag,
                     syncStatus = NotesSyncStatus.PENDING_UPDATE,
-                    pendingFields = null // all of them: it is not known which ones changed
+                    pendingFields = null, // all of them: it is not known which ones changed
+                    sentContent = null
                 )
                 else -> newNote
             }
@@ -201,14 +212,33 @@ interface NoteDao {
     suspend fun markNoteConflict(noteId: Int, accountId: String, remoteContent: String?, remoteEtag: String?)
 
     /**
-     * The note turns out to be **read-only** (shared without write permission): it is left with the
-     * server content and `SYNCED`, so it is not retried forever, and with the flag set so the UI does
-     * not offer to edit it again.
+     * The note turns out to be **read-only** (shared without write permission): it takes the server's version, so it
+     * is not retried forever, with the flag set so the UI does not offer to edit it again.
+     *
+     * @param copyId the id for a new note with the text that was written here and cannot be saved in this one.
+     * @return that copy, if there was such a text.
      */
-    @Query(
-        "UPDATE notes SET readonly = 1, content = :remoteContent, etag = :remoteEtag, " +
-            "baseEtag = :remoteEtag, syncStatus = 'SYNCED', pendingFields = NULL, conflictRemoteContent = NULL, " +
-            "conflictRemoteEtag = NULL WHERE id = :noteId AND accountId = :accountId"
-    )
-    suspend fun markNoteReadonly(noteId: Int, accountId: String, remoteContent: String, remoteEtag: String)
+    @Transaction
+    suspend fun settleReadOnly(noteId: Int, accountId: String, server: NoteEntity, copyId: Int): NoteEntity? {
+        val row = getNoteById(noteId, accountId) ?: return null
+        val touched = NoteFields.parse(row.pendingFields)
+        val textRefused = (touched == null || NoteFields.CONTENT in touched) &&
+            row.content.isNotBlank() && row.content != server.content
+        val copy = if (!textRefused) null else row.copy(
+            id = copyId,
+            title = row.title + " (copy)",
+            readonly = false,
+            etag = "",
+            baseEtag = "",
+            syncStatus = NotesSyncStatus.PENDING_CREATE,
+            postAttempted = false,
+            sentContent = null,
+            pendingFields = null,
+            conflictRemoteContent = null,
+            conflictRemoteEtag = null
+        )
+        copy?.let { upsertNote(it) }
+        upsertNote(server.copy(readonly = true))
+        return copy
+    }
 }

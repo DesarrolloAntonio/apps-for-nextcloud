@@ -30,6 +30,7 @@ class AuthRepositoryImpl(
     companion object {
         private const val KEY_CURRENT_SESSION = "nextcloud_session_secure"
         private const val KEY_SAVED_CREDENTIALS = "saved_credentials_secure"
+        private const val KEY_LOCAL_DATA_OWNER = "local_data_owner"
     }
 
     private val _sessionState = MutableStateFlow<NextcloudAccount?>(null)
@@ -51,6 +52,9 @@ class AuthRepositoryImpl(
             appPassword = account.appPassword
         )
         _sessionState.value = account
+        if (secureSettings.getString(KEY_LOCAL_DATA_OWNER) == null) {
+            secureSettings.putString(KEY_LOCAL_DATA_OWNER, account.dataOwner())
+        }
         logger.d { "Session loaded from secure storage: ${account.username}@${account.serverUrl}" }
     }
 
@@ -233,11 +237,18 @@ class AuthRepositoryImpl(
         logger.d { "Session cleared from secure storage" }
     }
 
-    override suspend fun clearPersistedSession() = withContext(ioDispatcher) {
-        secureSettings.remove(KEY_CURRENT_SESSION)
-        logger.d { "Persisted session cleared from secure storage (keeping runtime session)" }
+    private fun NextcloudAccount.dataOwner() = "$username@$serverUrl"
+
+    override suspend fun isLocalDataFromAnotherAccount(account: NextcloudAccount): Boolean = withContext(ioDispatcher) {
+        val owner = secureSettings.getString(KEY_LOCAL_DATA_OWNER)
+        owner != null && owner != account.dataOwner()
     }
-    
+
+    override suspend fun setLocalDataOwner(account: NextcloudAccount?) = withContext(ioDispatcher) {
+        if (account == null) secureSettings.remove(KEY_LOCAL_DATA_OWNER)
+        else secureSettings.putString(KEY_LOCAL_DATA_OWNER, account.dataOwner())
+    }
+
     override suspend fun createAccountFromPollResponse(
         pollResponse: PollResponse,
         originalServerUrl: String
@@ -272,12 +283,15 @@ class AuthRepositoryImpl(
             logger.d { "No session found" }
             return@withContext false
         }
+        isAccepted(session)
+    }
 
+    override suspend fun isAccepted(account: NextcloudAccount): Boolean = withContext(ioDispatcher) {
         try {
             val userInfo = authApi.getUserInfo(
-                session.serverUrl,
-                session.username,
-                session.appPassword
+                account.serverUrl,
+                account.username,
+                account.appPassword
             )
 
             val isValid = userInfo != null

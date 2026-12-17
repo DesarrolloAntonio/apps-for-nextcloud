@@ -89,8 +89,19 @@ interface AuthRepository {
     
     suspend fun clearSession()
     
-    suspend fun clearPersistedSession()
-    
+    /**
+     * Whether the databases on the device belong to another account than [account]. They can outlive a session
+     * (see `SessionUseCase.signInAgain`), and not all of them keep whose each row is.
+     */
+    suspend fun isLocalDataFromAnotherAccount(account: NextcloudAccount): Boolean
+
+    /** `null` when there is nobody's data left. */
+    suspend fun setLocalDataOwner(account: NextcloudAccount?)
+
+    /** Whether the server accepts the credentials of [account]. If it cannot be reached, they count as good. */
+    suspend fun isAccepted(account: NextcloudAccount): Boolean
+
+    /** [isAccepted] for the stored session. */
     suspend fun validateSession(): Boolean
     
     suspend fun saveCredentials(credentials: SavedCredentials)

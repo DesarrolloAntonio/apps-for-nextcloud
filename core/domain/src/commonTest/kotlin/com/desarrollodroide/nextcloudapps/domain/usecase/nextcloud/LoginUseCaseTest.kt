@@ -137,19 +137,7 @@ class LoginUseCaseTest {
         assertEquals("flowuser", (result as AuthResult.Success).account.username)
     }
 
-    // MARK: - verifyServer
-
-    // MARK: - saveSession / saveCredentials / clearSavedCredentials
-
-    @Test
-    fun `saveSession delegates to repository`() = runTest {
-        val account = testAccount()
-
-        useCase.saveSession(account)
-
-        assertEquals(1, authRepository.saveSessionCalls.size)
-        assertEquals(account, authRepository.saveSessionCalls.first())
-    }
+    // MARK: - saveCredentials / clearSavedCredentials
 
     @Test
     fun `saveCredentials delegates to repository`() = runTest {

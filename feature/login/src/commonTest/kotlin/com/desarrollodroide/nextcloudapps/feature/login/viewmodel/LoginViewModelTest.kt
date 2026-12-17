@@ -81,7 +81,7 @@ class LoginViewModelTest {
         val viewModel = createViewModel()
 
         assertIs<LoginUiState.Success>(viewModel.uiState.value)
-        assertEquals(0, authRepo.clearPersistedSessionCalls.size)
+        assertEquals(0, authRepo.clearSessionCalls.size)
     }
 
     @Test

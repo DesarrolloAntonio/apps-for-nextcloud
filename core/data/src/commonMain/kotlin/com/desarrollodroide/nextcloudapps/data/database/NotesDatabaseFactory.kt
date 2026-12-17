@@ -25,5 +25,12 @@ val NOTES_MIGRATION_2_3: Migration = object : Migration(2, 3) {
     }
 }
 
-fun openNotesDatabase(): NotesDatabase =
-    databaseBuilder<NotesDatabase>("notes_database.db").open(NOTES_MIGRATION_1_2, NOTES_MIGRATION_2_3)
+/** 3 → 4: `notes.sentContent`. Nullable: what went out with the POST of the rows already queued is not known. */
+val NOTES_MIGRATION_3_4: Migration = object : Migration(3, 4) {
+    override fun migrate(connection: SQLiteConnection) {
+        connection.execSQL("ALTER TABLE `notes` ADD COLUMN `sentContent` TEXT")
+    }
+}
+
+fun openNotesDatabase(): NotesDatabase = databaseBuilder<NotesDatabase>("notes_database.db")
+    .open(NOTES_MIGRATION_1_2, NOTES_MIGRATION_2_3, NOTES_MIGRATION_3_4)

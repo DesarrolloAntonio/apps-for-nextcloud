@@ -62,7 +62,6 @@ class FakeAuthRepository : AuthRepository {
     val pollLoginFlowCalls = mutableListOf<Pair<String, String>>()
     val saveSessionCalls = mutableListOf<NextcloudAccount>()
     val clearSessionCalls = mutableListOf<Unit>()
-    val clearPersistedSessionCalls = mutableListOf<Unit>()
     val saveCredentialsCalls = mutableListOf<SavedCredentials>()
     val clearSavedCredentialsCalls = mutableListOf<Unit>()
 
@@ -135,9 +134,14 @@ class FakeAuthRepository : AuthRepository {
         _sessionState.value = null
     }
 
-    override suspend fun clearPersistedSession() {
-        clearPersistedSessionCalls.add(Unit)
-    }
+    var isAcceptedResult = true
+    override suspend fun isAccepted(account: NextcloudAccount) = isAcceptedResult
+
+    var localDataOwner: NextcloudAccount? = null
+    override suspend fun isLocalDataFromAnotherAccount(account: NextcloudAccount) =
+        localDataOwner?.let { it.username != account.username || it.serverUrl != account.serverUrl } ?: false
+    override suspend fun setLocalDataOwner(account: NextcloudAccount?) { localDataOwner = account }
+
 
     override suspend fun validateSession(): Boolean = validateSessionResult
 
@@ -164,8 +168,10 @@ class FakeBoardRepository : BoardRepository {
 
     /** Lets a test simulate a logout step blowing up. */
     var clearLocalCacheThrows = false
+    var onClearLocalCache: () -> Unit = {}
     override suspend fun clearLocalCache() {
         clearLocalCacheCalls.add(Unit)
+        onClearLocalCache()
         if (clearLocalCacheThrows) throw RuntimeException("boom")
     }
     override suspend fun clearBoardsCache() { clearBoardsCacheCalls.add(Unit) }

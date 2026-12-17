@@ -81,7 +81,6 @@ class FakeAuthRepository : AuthRepository {
     val pollLoginFlowCalls = mutableListOf<Pair<String, String>>()
     val saveSessionCalls = mutableListOf<NextcloudAccount>()
     val clearSessionCalls = mutableListOf<Unit>()
-    val clearPersistedSessionCalls = mutableListOf<Unit>()
     val saveCredentialsCalls = mutableListOf<SavedCredentials>()
     val clearSavedCredentialsCalls = mutableListOf<Unit>()
     val validateServerCalls = mutableListOf<String>()
@@ -159,9 +158,14 @@ class FakeAuthRepository : AuthRepository {
         _sessionState.value = null
     }
 
-    override suspend fun clearPersistedSession() {
-        clearPersistedSessionCalls.add(Unit)
-    }
+    var isAcceptedResult = true
+    override suspend fun isAccepted(account: NextcloudAccount) = isAcceptedResult
+
+    var localDataOwner: NextcloudAccount? = null
+    override suspend fun isLocalDataFromAnotherAccount(account: NextcloudAccount) =
+        localDataOwner?.let { it.username != account.username || it.serverUrl != account.serverUrl } ?: false
+    override suspend fun setLocalDataOwner(account: NextcloudAccount?) { localDataOwner = account }
+
 
     /** If set, `validateSession` does not answer until it is completed: a server that cannot be reached. */
     var validateSessionGate: CompletableDeferred<Unit>? = null

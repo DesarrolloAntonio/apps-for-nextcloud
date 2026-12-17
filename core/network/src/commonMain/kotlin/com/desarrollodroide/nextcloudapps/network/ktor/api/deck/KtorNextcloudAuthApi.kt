@@ -359,7 +359,7 @@ internal class KtorNextcloudAuthApi(
             //
             // As a `null`, a network that drops during a QR sign-in would make `validateSession()` give `false`,
             // and `LoginViewModel` would throw away a good session saying that the server rejected the code.
-            // `AuthRepositoryImpl.validateSession` has a `catch` that keeps the session, and it needs this
+            // `AuthRepositoryImpl.isAccepted` has a `catch` that keeps the session, and it needs this
             // exception.
             logger.e(e) { "Error getting user info (could not reach the server)" }
             throw e

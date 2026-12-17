@@ -47,8 +47,7 @@ class SessionUseCase(
      *
      * This is not [logout]: the app password was revoked or expired, but most likely the user will
      * sign in again with the same account, and then their changes not yet uploaded have to still be
-     * there to be uploaded. Room stores the data per `user@server`, so another account does not see
-     * them; they are deleted on the next [logout].
+     * there to be uploaded. If it is another account that signs in, [startSession] deletes them.
      */
     suspend fun signInAgain() {
         logger.d { "Signing in again after the server rejected the session; local data kept" }
@@ -58,6 +57,20 @@ class SessionUseCase(
             logger.e(e) { "signInAgain: could not clear the WebView cookies; continuing" }
         }
         authRepository.clearSession()
+    }
+
+    /**
+     * Signs [account] in. If what is on the device is somebody else's, it is deleted first: this account would see it,
+     * and what had not been uploaded would go up to its server.
+     *
+     * It goes before saving the session because that is what starts the uploads.
+     */
+    suspend fun startSession(account: NextcloudAccount): Result<Unit> {
+        if (authRepository.isLocalDataFromAnotherAccount(account)) {
+            logger.w { "The data on the device belongs to another account; deleting it" }
+            clearLocalData()
+        }
+        return authRepository.saveSession(account).onSuccess { authRepository.setLocalDataOwner(account) }
     }
 
     suspend fun getCurrentSession(): NextcloudAccount? {
@@ -91,7 +104,23 @@ class SessionUseCase(
     suspend fun logout() {
         logger.d { "Logging out user" }
 
-        // Room + sync state, each one isolated.
+        clearLocalData()
+
+        // With the WebView session cookie still there, "Add account" would open the login page already
+        // authenticated as the previous user.
+        step("WebView cookies") { clearWebViewCookies() }
+
+        // The session goes last: any of the cleanups above may need it.
+        step("session") {
+            authRepository.clearSession()
+            authRepository.setLocalDataOwner(null)
+        }
+
+        logger.d { "Logout finished" }
+    }
+
+    /** Room + sync state, each one isolated. */
+    private suspend fun clearLocalData() {
         step("Deck database") { boardRepository.clearLocalCache() }
         step("Deck boards ETag") { boardRepository.clearBoardsCache() }
         step("Deck per-board stacks ETags") { stackRepository?.clearAllStacksEtags() }
@@ -100,15 +129,6 @@ class SessionUseCase(
         // they hold the previous account's data on the device.
         step("Notes database") { notesRepository?.clearLocalCache() }
         step("Bookmarks database + root hash") { bookmarksRepository?.clearLocalCache() }
-
-        // With the WebView session cookie still there, "Add account" would open the login page already
-        // authenticated as the previous user.
-        step("WebView cookies") { clearWebViewCookies() }
-
-        // The session goes last: any of the cleanups above may need it.
-        step("session") { authRepository.clearSession() }
-
-        logger.d { "Logout finished" }
     }
 
     /** Runs a logout step without letting its failure prevent the following ones. */
@@ -118,11 +138,6 @@ class SessionUseCase(
         } catch (e: Exception) {
             logger.e(e) { "Logout: could not clean $what; continuing with the rest" }
         }
-    }
-    
-    suspend fun clearPersistedSession() {
-        logger.d { "Clearing persisted session only" }
-        authRepository.clearPersistedSession()
     }
     
     suspend fun getSavedCredentials(): SavedCredentials? {

@@ -263,7 +263,8 @@ private fun SessionEndedDialogHost(navController: NavHostController, sessionUseC
         text = {
             Text(
                 "The server no longer accepts this device's sign-in: its app password was revoked " +
-                    "or has expired. Sign in again to keep syncing. Nothing on this device is deleted."
+                    "or has expired. Sign in again to keep syncing. Nothing on this device is deleted, " +
+                    "unless you sign in with another account."
             )
         },
         confirmButton = {

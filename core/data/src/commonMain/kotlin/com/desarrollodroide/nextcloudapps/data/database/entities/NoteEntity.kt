@@ -44,12 +44,18 @@ data class NoteEntity @OptIn(ExperimentalTime::class) constructor(
     /**
      * Whether the POST of this note was actually sent to the server.
      *
-     * Only then can a server note with the same title be this one (the POST arrived and the response got lost).
-     * If the POST never went out, a note with the same title belongs to someone else, and adopting it would
-     * overwrite its text.
+     * Only then can the note be on the server already (the POST arrived and the response got lost). If the POST
+     * never went out, one like it belongs to someone else, and adopting it would overwrite its text.
      */
     @ColumnInfo(defaultValue = "1")
     val postAttempted: Boolean = true,
+    /**
+     * The text that went out with that POST, which is how the note is recognised on the server: the draft may have
+     * changed since then, and the title is not enough (the server changes it if it is taken).
+     *
+     * `null` if it is not known; then the current text is all there is to compare.
+     */
+    val sentContent: String? = null,
     /**
      * The fields the user has changed and that have not been uploaded yet (`title`, `content`, `category`,
      * `favorite`), separated by commas. See `NoteFields`.

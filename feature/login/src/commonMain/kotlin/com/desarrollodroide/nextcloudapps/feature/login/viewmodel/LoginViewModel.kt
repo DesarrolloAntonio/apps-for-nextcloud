@@ -424,7 +424,7 @@ class LoginViewModel(
                     is AuthResult.Success -> {
                         // If the session could not be saved, there is NO session: going on would open the main screen
                         // with everything inside failing without explanation.
-                        val saved = loginUseCase.saveSession(result.account)
+                        val saved = sessionUseCase.startSession(result.account)
                         if (saved.isFailure) {
                             logger.e(saved.exceptionOrNull()) { "Could not save the session" }
                             _uiState.update {
@@ -550,18 +550,6 @@ class LoginViewModel(
                     }
                 }
 
-                val saved = loginUseCase.saveSession(account)
-                if (saved.isFailure) {
-                    logger.e(saved.exceptionOrNull()) { "Could not save the QR session" }
-                    _uiState.update {
-                        LoginUiState.Error(
-                            "Signed in, but the session couldn't be saved on this device. " +
-                                "Please try again."
-                        )
-                    }
-                    return@launch
-                }
-
                 // `completeLoginFlow` does NOT check the credentials: if the server rejects them it returns an account
                 // anyway, with the username from the QR. Without this check, an expired or revoked code would let you
                 // into the app with everything inside failing. The browser flow does not need it, because its
@@ -569,13 +557,24 @@ class LoginViewModel(
                 //
                 // It is safe to call: by now the password is a permanent app password, and the one-time
                 // token was spent in the exchange.
-                if (!sessionUseCase.validateSession()) {
+                if (!loginUseCase.isAccepted(account)) {
                     logger.w { "The server rejected the QR credentials" }
-                    sessionUseCase.clearPersistedSession()
                     _uiState.update {
                         LoginUiState.Error(
                             "The server rejected that login code. It may have already been used " +
                                 "or revoked — generate a new one and scan it again."
+                        )
+                    }
+                    return@launch
+                }
+
+                val saved = sessionUseCase.startSession(account)
+                if (saved.isFailure) {
+                    logger.e(saved.exceptionOrNull()) { "Could not save the QR session" }
+                    _uiState.update {
+                        LoginUiState.Error(
+                            "Signed in, but the session couldn't be saved on this device. " +
+                                "Please try again."
                         )
                     }
                     return@launch
@@ -685,7 +684,7 @@ class LoginViewModel(
                     is AuthResult.Success -> {
                         // If the session could not be saved, there is NO session: going on would open the main screen
                         // with everything inside failing without explanation.
-                        val saved = loginUseCase.saveSession(result.account)
+                        val saved = sessionUseCase.startSession(result.account)
                         if (saved.isFailure) {
                             logger.e(saved.exceptionOrNull()) { "Could not save the session" }
                             _uiState.update {

@@ -8,6 +8,7 @@ import com.desarrollodroide.nextcloudapps.domain.repository.nextcloud.SettingsRe
 import com.desarrollodroide.nextcloudapps.domain.sync.BookmarksSyncManagerContract
 import com.desarrollodroide.nextcloudapps.domain.sync.NewsSyncManagerContract
 import com.desarrollodroide.nextcloudapps.domain.sync.NotesSyncManagerContract
+import com.desarrollodroide.nextcloudapps.domain.sync.RefusedNoteChange
 import com.desarrollodroide.nextcloudapps.domain.sync.SyncManager
 import com.desarrollodroide.nextcloudapps.model.*
 import com.desarrollodroide.nextcloudapps.model.deck.Board
@@ -117,7 +118,14 @@ class FakeAuthRepository : AuthRepository {
 
     override suspend fun validateSession(): Boolean = true
     override suspend fun saveSession(account: NextcloudAccount): Result<Unit> = Result.success(Unit)
-    override suspend fun clearPersistedSession() {}
+    var isAcceptedResult = true
+    override suspend fun isAccepted(account: NextcloudAccount) = isAcceptedResult
+
+    var localDataOwner: NextcloudAccount? = null
+    override suspend fun isLocalDataFromAnotherAccount(account: NextcloudAccount) =
+        localDataOwner?.let { it.username != account.username || it.serverUrl != account.serverUrl } ?: false
+    override suspend fun setLocalDataOwner(account: NextcloudAccount?) { localDataOwner = account }
+
     override suspend fun exchangeOneTimePassword(serverUrl: String, loginName: String, oneTimePassword: String) =
         Result.failure<String>(NotImplementedError())
     override suspend fun loginDirect(serverUrl: String, username: String, password: String) =
@@ -307,6 +315,8 @@ class FakeNotesSyncManager : NotesSyncManagerContract {
         return pendingCount
     }
     override fun observePendingNoteIds(account: NextcloudAccount): Flow<Set<Int>> = flowOf(emptySet())
+    override val refusedChanges = MutableStateFlow<List<RefusedNoteChange>>(emptyList())
+    override fun refusedChangesShown(shown: List<RefusedNoteChange>) { refusedChanges.value -= shown }
 }
 
 class FakeBookmarksSyncManager : BookmarksSyncManagerContract {
