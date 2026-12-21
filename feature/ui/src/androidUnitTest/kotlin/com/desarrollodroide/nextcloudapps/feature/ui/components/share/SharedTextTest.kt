@@ -37,6 +37,18 @@ class SharedTextTest {
     }
 
     @Test
+    fun given_linkThatEndsInABracket_itIsOnlyRemovedIfItIsOfTheSentence() {
+        mapOf(
+            "https://en.wikipedia.org/wiki/Blade_Runner_(film)" to "https://en.wikipedia.org/wiki/Blade_Runner_(film)",
+            "(see https://en.wikipedia.org/wiki/Blade_Runner_(film)))." to "https://en.wikipedia.org/wiki/Blade_Runner_(film)",
+            "Look at this (https://example.com/a)." to "https://example.com/a",
+            "https://example.com/list[1]" to "https://example.com/list[1]",
+            "[https://example.com/a]" to "https://example.com/a",
+            "\"https://example.com/a?!\"" to "https://example.com/a"
+        ).forEach { (text, url) -> assertEquals(url, parseSharedText(text, subject = null)!!.url) }
+    }
+
+    @Test
     fun given_blankText_returnsNull() {
         assertNull(parseSharedText(text = "   ", subject = "algo"))
         assertNull(parseSharedText(text = null, subject = null))

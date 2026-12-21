@@ -37,5 +37,11 @@ interface CommentRepository {
     fun observePendingUpdateComments(): Flow<List<Comment>>
     fun observePendingDeleteComments(): Flow<List<Comment>>
     suspend fun deletePendingComment(commentId: Int)
+
+    /**
+     * Discards what is waiting to be uploaded: a new comment is deleted, a deleted one comes back, and an edited one
+     * has again the text of the server.
+     */
+    suspend fun discardPendingComment(commentId: Int)
     suspend fun markCommentAsSynced(oldId: Int, newId: Int, comment: Comment)
 }

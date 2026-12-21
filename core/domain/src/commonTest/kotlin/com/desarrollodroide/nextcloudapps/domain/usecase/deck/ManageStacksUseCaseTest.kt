@@ -1,5 +1,6 @@
 package com.desarrollodroide.nextcloudapps.domain.usecase.deck
 
+import com.desarrollodroide.nextcloudapps.model.deck.UpdateStackRequest
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runTest
 import kotlin.test.BeforeTest
@@ -100,41 +101,46 @@ class ManageStacksUseCaseTest {
         assertTrue(result.isSuccess)
     }
 
-    // ── updateStack ──────────────────────────────────────────────────
+    // ── renameStack ──────────────────────────────────────────────────
 
     @Test
-    fun `updateStack with valid title calls repository`() = runTest {
-        stackRepository.updateStackResult = Result.success(testStack(title = "Updated"))
+    fun `renaming a list sends the name and nothing else`() = runTest {
+        assertTrue(useCase.renameStack(account, boardId = 1, stackId = 5, title = "Updated").isSuccess)
 
-        val result = useCase.updateStack(account, boardId = 1, stackId = 5, title = "Updated")
-
-        assertTrue(result.isSuccess)
+        assertEquals(listOf(5 to UpdateStackRequest(title = "Updated")), stackRepository.updateStackCalls.map { it.first to it.second })
     }
 
     @Test
-    fun `updateStack with blank title returns failure`() = runTest {
-        val result = useCase.updateStack(account, boardId = 1, stackId = 5, title = "  ")
-
-        assertTrue(result.isFailure)
-        assertTrue(result.exceptionOrNull() is IllegalArgumentException)
+    fun `renaming a list with a blank or too long name fails`() = runTest {
+        for (title in listOf("  ", "A".repeat(101))) {
+            val result = useCase.renameStack(account, boardId = 1, stackId = 5, title = title)
+            assertTrue(result.exceptionOrNull() is IllegalArgumentException)
+        }
+        assertTrue(stackRepository.updateStackCalls.isEmpty())
     }
 
+    // ── reorderStacks ────────────────────────────────────────────────
+
     @Test
-    fun `updateStack with title exceeding 100 chars returns failure`() = runTest {
-        val result = useCase.updateStack(
-            account, boardId = 1, stackId = 5, title = "A".repeat(101)
+    fun `moving lists reads the server once and never sends the names of the device`() = runTest {
+        // One of them has been renamed on the web and here it still has the old name.
+        val onServer = listOf(testStack(id = 10, title = "New name"), testStack(id = 11), testStack(id = 12))
+        stackRepository.serverStacks = Result.success(onServer)
+
+        useCase.reorderStacks(
+            account, boardId = 1,
+            reordered = listOf(testStack(id = 11, order = 1), testStack(id = 10, order = 0), testStack(id = 12, order = 2))
         )
 
-        assertTrue(result.isFailure)
-    }
-
-    @Test
-    fun `updateStack with null title skips validation`() = runTest {
-        stackRepository.updateStackResult = Result.success(testStack())
-
-        val result = useCase.updateStack(account, boardId = 1, stackId = 5, title = null, order = 3)
-
-        assertTrue(result.isSuccess)
+        assertEquals(1, stackRepository.serverStacksReads)
+        assertEquals(
+            listOf(
+                Triple(11, UpdateStackRequest(order = 0), onServer[1]),
+                Triple(10, UpdateStackRequest(order = 1), onServer[0])
+            ),
+            stackRepository.updateStackCalls.toList(),
+            "12 was already in its place"
+        )
     }
 
     // ── deleteStack ──────────────────────────────────────────────────

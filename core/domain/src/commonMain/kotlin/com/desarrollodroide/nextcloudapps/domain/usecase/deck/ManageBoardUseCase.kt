@@ -2,10 +2,10 @@ package com.desarrollodroide.nextcloudapps.domain.usecase.deck
 
 import co.touchlab.kermit.Logger
 import com.desarrollodroide.nextcloudapps.domain.repository.deck.board.BoardRepository
-import com.desarrollodroide.nextcloudapps.domain.repository.deck.card.CardRepository
 import com.desarrollodroide.nextcloudapps.domain.sync.SyncManager
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.NotModifiedException
+import com.desarrollodroide.nextcloudapps.model.User
 import com.desarrollodroide.nextcloudapps.model.deck.Activity
 import com.desarrollodroide.nextcloudapps.model.deck.Board
 import com.desarrollodroide.nextcloudapps.model.deck.Label
@@ -16,7 +16,6 @@ import kotlinx.coroutines.sync.withLock
 
 class ManageBoardUseCase(
     private val boardRepository: BoardRepository,
-    private val cardRepository: CardRepository,
     private val syncManager: SyncManager
 ) {
 
@@ -43,8 +42,8 @@ class ManageBoardUseCase(
      * Always fetches with details=true to get ACL and labels.
      * Uses ETags to avoid unnecessary data transfer when boards haven't changed.
      *
-     * IMPORTANT: ETags are NOT used if there are pending operations, because we need
-     * fresh server data to properly sync and resolve conflicts.
+     * IMPORTANT: ETags are NOT used if anything is pending, of whatever type: the server would answer that nothing has
+     * changed, and the queue is uploaded with what it sends.
      */
     suspend fun syncBoards(account: NextcloudAccount): Result<Unit> = syncMutex.withLock { downloadAndMerge(account) }
 
@@ -53,12 +52,10 @@ class ManageBoardUseCase(
 
     private suspend fun downloadAndMerge(account: NextcloudAccount): Result<Unit> {
         return runCatching {
-            val hasPendingBoardOperations = boardRepository.hasPendingOperations()
-            val hasPendingCardOperations = cardRepository.hasPendingOperations()
-            val hasPendingOperations = hasPendingBoardOperations || hasPendingCardOperations
+            val pending = syncManager.getPendingSyncCount()
 
-            if (hasPendingOperations) {
-                logger.d { "🔄 Pending operations detected (boards=$hasPendingBoardOperations, cards=$hasPendingCardOperations) - clearing ETag cache to force full sync" }
+            if (pending > 0) {
+                logger.d { "🔄 $pending pending operations - clearing ETag cache to force full sync" }
                 boardRepository.clearBoardsCache()
             } else {
                 logger.d { "✅ No pending operations - ETags will be used if available" }
@@ -108,7 +105,6 @@ class ManageBoardUseCase(
     suspend fun updateBoardTitle(
         account: NextcloudAccount,
         boardId: Int,
-        board: Board,
         newTitle: String
     ): Result<Board> {
         // Validate title
@@ -119,13 +115,7 @@ class ManageBoardUseCase(
             return Result.failure(IllegalArgumentException("Board title cannot exceed 100 characters"))
         }
         
-        val request = UpdateBoardRequest(
-            title = newTitle,
-            color = board.color,
-            archived = board.archived
-        )
-        
-        return boardRepository.updateBoard(account, boardId, request)
+        return boardRepository.updateBoard(account, boardId, UpdateBoardRequest(title = newTitle))
     }
 
     /**
@@ -140,13 +130,7 @@ class ManageBoardUseCase(
             return Result.failure(IllegalStateException("Board is already archived"))
         }
         
-        val request = UpdateBoardRequest(
-            title = board.title,
-            color = board.color,
-            archived = true
-        )
-        
-        return boardRepository.updateBoard(account, boardId, request)
+        return boardRepository.updateBoard(account, boardId, UpdateBoardRequest(archived = true))
     }
     
     /**
@@ -161,13 +145,7 @@ class ManageBoardUseCase(
             return Result.failure(IllegalStateException("Board is not archived"))
         }
         
-        val request = UpdateBoardRequest(
-            title = board.title,
-            color = board.color,
-            archived = false
-        )
-        
-        return boardRepository.updateBoard(account, boardId, request)
+        return boardRepository.updateBoard(account, boardId, UpdateBoardRequest(archived = false))
     }
     
     /**
@@ -216,12 +194,12 @@ class ManageBoardUseCase(
     suspend fun shareBoard(
         account: NextcloudAccount,
         boardId: Int,
-        userName: String
+        participant: User
     ): Result<Unit> {
         return boardRepository.shareBoard(
             account = account,
             boardId = boardId,
-            userName = userName
+            participant = participant
         )
     }
     

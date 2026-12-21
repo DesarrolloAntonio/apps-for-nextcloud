@@ -110,6 +110,7 @@ class FakeAuthRepository : AuthRepository {
     var clearSessionCalls = 0
 
     override suspend fun getCurrentSession(): NextcloudAccount? = currentSession
+    override suspend fun revokeAppPassword(account: NextcloudAccount) = Unit
     override suspend fun clearSession() {
         clearSessionCalls++
         _sessionState.value = null
@@ -133,7 +134,7 @@ class FakeAuthRepository : AuthRepository {
     override suspend fun startLoginFlow(serverUrl: String) =
         AuthResult.Error("Not implemented in fake")
     override suspend fun pollLoginFlow(pollEndpoint: String, token: String): PollResponse? = null
-    override suspend fun createAccountFromPollResponse(pollResponse: PollResponse, originalServerUrl: String) =
+    override suspend fun createAccountFromPollResponse(pollResponse: PollResponse, originalServerUrl: String, ownsAppPassword: Boolean) =
         testAccount()
 
     override suspend fun validateServer(serverUrl: String): ServerValidationResult =
@@ -171,7 +172,6 @@ class MinimalFakeBoardRepository : BoardRepository {
     override suspend fun fetchBoardsFromServer(account: NextcloudAccount) = Result.success(emptyList<Board>())
     override suspend fun mergeAndSaveBoards(serverBoards: List<Board>) = Result.success(Unit)
     override suspend fun refreshBoard(account: NextcloudAccount, boardId: Int) = Result.success(false)
-    override suspend fun hasPendingOperations() = false
     override suspend fun createBoard(account: NextcloudAccount, title: String, color: String) =
         Result.failure<Board>(NotImplementedError())
     override suspend fun updateBoard(
@@ -202,7 +202,7 @@ class MinimalFakeBoardRepository : BoardRepository {
     override fun observePendingCreateBoards() = flowOf(emptyList<Board>())
     override fun observePendingUpdateBoards() = flowOf(emptyList<Board>())
     override fun observePendingDeleteBoards() = flowOf(emptyList<Board>())
-    override suspend fun shareBoard(account: NextcloudAccount, boardId: Int, userName: String) = Result.success(Unit)
+    override suspend fun shareBoard(account: NextcloudAccount, boardId: Int, participant: com.desarrollodroide.nextcloudapps.model.User) = Result.success(Unit)
     override suspend fun removeUserFromBoard(account: NextcloudAccount, boardId: Int, aclId: Int) = Result.success(Unit)
     override suspend fun updateBoardPermissions(
         account: NextcloudAccount,

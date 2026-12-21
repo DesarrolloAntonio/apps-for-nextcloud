@@ -86,7 +86,6 @@ interface CardRepository {
     ): Result<Unit>
     
     // Sync-specific methods
-    suspend fun hasPendingOperations(): Boolean
     suspend fun getPendingCreateCards(): List<Card>
     suspend fun getPendingUpdateCards(): List<Card>
 

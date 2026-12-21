@@ -31,7 +31,6 @@ class CommentMappersTest {
         assertEquals(entity.actorType, domain.actorType)
         assertEquals(entity.actorDisplayName, domain.actorDisplayName)
         assertEquals(entity.creationDateTime, domain.creationDateTime)
-        assertEquals(0, domain.mentions.size)
         assertNull(domain.replyTo)
     }
 
@@ -45,7 +44,6 @@ class CommentMappersTest {
             actorType = "users",
             actorDisplayName = "Another User",
             creationDateTime = "2024-02-01T12:00:00Z",
-            mentions = emptyList(),
             replyTo = null
         )
 
@@ -71,7 +69,6 @@ class CommentMappersTest {
             actorType = "users",
             actorDisplayName = "User 1",
             creationDateTime = "2024-01-01T10:00:00Z",
-            mentions = emptyList(),
             replyTo = null
         )
 
@@ -83,7 +80,6 @@ class CommentMappersTest {
             actorType = "users",
             actorDisplayName = "User 2",
             creationDateTime = "2024-01-01T11:00:00Z",
-            mentions = emptyList(),
             replyTo = parentComment
         )
 
@@ -102,7 +98,6 @@ class CommentMappersTest {
             actorType = "users",
             actorDisplayName = "Test User",
             creationDateTime = "2024-03-01T15:30:00Z",
-            mentions = emptyList(),
             replyTo = null
         )
 
@@ -128,7 +123,6 @@ class CommentMappersTest {
             actorType = "users",
             actorDisplayName = "José García",
             creationDateTime = "2024-04-01T08:00:00Z",
-            mentions = emptyList(),
             replyTo = null
         )
 

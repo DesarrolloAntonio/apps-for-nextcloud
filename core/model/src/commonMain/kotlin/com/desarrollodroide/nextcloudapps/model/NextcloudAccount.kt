@@ -12,6 +12,11 @@ data class NextcloudAccount(
     val appPassword: String,
     val avatarUrl: String? = null,
     val isActive: Boolean = false,
+    /**
+     * [appPassword] was created for this app when signing in, so it is deleted from the server when signing out. Not if
+     * it comes from a code of the user, who may be using it in more places. Nor in the sessions that do not say it.
+     */
+    val ownsAppPassword: Boolean = false,
 )
 
 @Serializable

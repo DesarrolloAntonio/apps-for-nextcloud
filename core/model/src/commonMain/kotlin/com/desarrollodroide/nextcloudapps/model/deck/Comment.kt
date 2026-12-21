@@ -11,13 +11,5 @@ data class Comment(
     val actorType: String, // e.g., "users"
     val actorDisplayName: String,
     val creationDateTime: String, // ISO-8601 format
-    val mentions: List<Mention> = emptyList(),
     val replyTo: Comment? = null
-)
-
-@Serializable
-data class Mention(
-    val mentionId: String,
-    val mentionType: String,
-    val mentionDisplayName: String
 )

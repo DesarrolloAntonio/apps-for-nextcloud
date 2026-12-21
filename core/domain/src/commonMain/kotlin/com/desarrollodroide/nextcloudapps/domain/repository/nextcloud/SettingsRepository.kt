@@ -35,10 +35,6 @@ interface SettingsRepository {
     suspend fun setUseDynamicColors(useDynamicColors: Boolean)
     
     /**
-     * Gets whether compact view is enabled as an observable StateFlow
-     * @return StateFlow of the compact view setting
-     */
-    /**
      * Whether the bars use the background blur (Haze) or are drawn opaque.
      *
      * It is an expensive effect (each bar recaptures the content below it) and on a phone it is

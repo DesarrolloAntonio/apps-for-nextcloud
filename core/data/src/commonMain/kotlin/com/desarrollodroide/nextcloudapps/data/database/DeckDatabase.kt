@@ -44,7 +44,8 @@ import com.desarrollodroide.nextcloudapps.data.database.entities.StackEntity
     // version bump comes with its `Migration`).
     // 4: `CardEntity.pendingFields` — which fields were edited offline, so the drain does not overwrite
     // what changed on the server. Migration: `DECK_MIGRATION_3_4`.
-    version = 4,
+    // 5: the same for boards and lists, and `CommentEntity.serverMessage`. Migration: `DECK_MIGRATION_4_5`.
+    version = 5,
     exportSchema = true
 )
 @ConstructedBy(DeckDatabaseConstructor::class)

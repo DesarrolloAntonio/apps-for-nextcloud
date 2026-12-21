@@ -1,6 +1,8 @@
 package com.desarrollodroide.nextcloudapps.data.repository.deck.board
 
 import com.desarrollodroide.nextcloudapps.data.sync.TempIds
+import com.desarrollodroide.nextcloudapps.data.sync.pendingFieldSet
+import com.desarrollodroide.nextcloudapps.data.sync.pendingFieldsAfter
 import co.touchlab.kermit.Logger
 import com.desarrollodroide.nextcloudapps.data.database.DeckDatabase
 import com.desarrollodroide.nextcloudapps.data.database.mappers.toDomain
@@ -10,6 +12,8 @@ import com.desarrollodroide.nextcloudapps.data.database.entities.StackEntity
 import com.desarrollodroide.nextcloudapps.data.database.entities.relations.BoardWithAcl
 import com.desarrollodroide.nextcloudapps.domain.repository.deck.board.BoardRepository
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
+import com.desarrollodroide.nextcloudapps.model.User
+import com.desarrollodroide.nextcloudapps.model.deck.AclRule
 import com.desarrollodroide.nextcloudapps.model.deck.Activity
 import com.desarrollodroide.nextcloudapps.model.deck.Board
 import com.desarrollodroide.nextcloudapps.model.deck.Label
@@ -385,22 +389,6 @@ class BoardRepositoryImpl(
         }
     }
     
-    override suspend fun hasPendingOperations(): Boolean {
-        val pendingBoardCreate = boardDao.getBoardsBySyncStatus(SyncStatus.PENDING_CREATE).isNotEmpty()
-        val pendingBoardUpdate = boardDao.getBoardsBySyncStatus(SyncStatus.PENDING_UPDATE).isNotEmpty()
-        val pendingBoardDelete = boardDao.getBoardsBySyncStatus(SyncStatus.PENDING_DELETE).isNotEmpty()
-
-        val pendingLabels = labelDao.getPendingLabels().isNotEmpty()
-
-        val hasPending = pendingBoardCreate || pendingBoardUpdate || pendingBoardDelete || pendingLabels
-
-        if (hasPending) {
-            logger.d { "⚠️ Found pending operations (boardCreate=$pendingBoardCreate, boardUpdate=$pendingBoardUpdate, boardDelete=$pendingBoardDelete, labels=$pendingLabels)" }
-        }
-
-        return hasPending
-    }
-    
     override fun observeBoards(account: NextcloudAccount): Flow<List<Board>> {
         return boardDao.observeBoardsWithAcl()
             .map { boardsWithAcl -> boardsWithAcl.map { it.toDomain() } }
@@ -495,13 +483,19 @@ class BoardRepositoryImpl(
     @OptIn(ExperimentalTime::class)
     override suspend fun updateBoard(account: NextcloudAccount, boardId: Int, request: UpdateBoardRequest): Result<Board> {
         return try {
+            // It has no real id yet: it goes up with what it is now. Asked for it, the server would answer the same 403
+            // as to someone without permission.
+            if (boardId < 0) throw IllegalStateException("Board $boardId isn't on the server yet")
+            // The copy of the device may be behind, and sending it would undo what has been changed on the web.
+            val current = deckApi.getBoard(boardId = boardId, ifNoneMatch = null).toDomain()
+            val toSend = request.over(current, waiting = boardDao.getBoardById(boardId))
             val board = deckApi.updateBoard(
                 boardId = boardId,
-                title = request.title,
-                color = request.color,
-                archived = request.archived
+                title = toSend.title,
+                color = toSend.color,
+                archived = toSend.archived
             )
-            
+
             val currentTime = Clock.System.now().epochSeconds
             val fixedBoard = board.toDomain().let { domainBoard ->
                 if (domainBoard.lastModified <= 0) {
@@ -535,6 +529,9 @@ class BoardRepositoryImpl(
                     title = request.title ?: existingBoard.title,
                     color = request.color ?: existingBoard.color,
                     archived = request.archived ?: existingBoard.archived,
+                    pendingFields = pendingFieldsAfter(
+                        existingBoard.pendingFields, existingBoard.syncStatus, request.touchedFields()
+                    ),
                     syncStatus = newSyncStatus,
                     lastModified = currentTime
                 )
@@ -544,6 +541,27 @@ class BoardRepositoryImpl(
                 Result.failure(e)
             }
         }
+    }
+
+    private fun UpdateBoardRequest.touchedFields(): Set<String> = buildSet {
+        if (title != null) add("title")
+        if (color != null) add("color")
+        if (archived != null) add("archived")
+    }
+
+    /**
+     * The whole board, which is what the server wants: what is asked for, then what [waiting] has not uploaded yet, and
+     * the rest as [server] has it.
+     */
+    private fun UpdateBoardRequest.over(server: Board, waiting: BoardEntity?): UpdateBoardRequest {
+        val queued = waiting?.takeIf { it.syncStatus == SyncStatus.PENDING_UPDATE }
+        fun isQueued(field: String) = queued != null &&
+            (queued.pendingFields == null || field in queued.pendingFields.pendingFieldSet())
+        return UpdateBoardRequest(
+            title = title ?: queued?.title?.takeIf { isQueued("title") } ?: server.title,
+            color = color ?: queued?.color?.takeIf { isQueued("color") } ?: server.color,
+            archived = archived ?: queued?.archived?.takeIf { isQueued("archived") } ?: server.archived
+        )
     }
 
     @OptIn(ExperimentalTime::class)
@@ -659,6 +677,9 @@ class BoardRepositoryImpl(
             .map { it.toDomain() }
     }
     
+    override suspend fun getPendingUpdateFields(boardId: Int): Set<String> =
+        boardDao.getBoardById(boardId)?.pendingFields.pendingFieldSet()
+
     override suspend fun getPendingDeleteBoards(): List<Board> {
         return boardDao.getBoardsBySyncStatus(SyncStatus.PENDING_DELETE)
             .map { it.toDomain() }
@@ -731,13 +752,13 @@ class BoardRepositoryImpl(
     override suspend fun shareBoard(
         account: NextcloudAccount,
         boardId: Int,
-        userName: String
+        participant: User
     ): Result<Unit> = withContext(Dispatchers.IO) {
         runCatching {
             deckApi.addAcl(
                 boardId = boardId,
-                type = 0,
-                participant = userName,
+                type = if (participant.isGroup) AclRule.TYPE_GROUP else AclRule.TYPE_USER,
+                participant = participant.username,
                 permissionEdit = true,
                 permissionShare = false,
                 permissionManage = false

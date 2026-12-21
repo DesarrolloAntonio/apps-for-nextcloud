@@ -232,6 +232,19 @@ class BookmarksServerRulesTest {
     }
 
     @Test
+    fun `a folder does not go inside one that has been put in it on the web`() = runTest {
+        folder(1); folder(2)
+        server.folders[3] = folderDTO(3, parentFolder = 1).copy(userId = "alice")
+        server.folders[2] = folderDTO(2, parentFolder = 3).copy(userId = "alice") // 1 > 3 > 2, and here 2 is still outside
+
+        val result = repository.updateFolder(account, 1, UpdateFolderRequest(parentFolder = 2))
+
+        assertTrue(result.isFailure)
+        assertEquals(-1, server.folders[1]?.parentFolder)
+        assertEquals(-1, localFolder(1)?.parentFolder)
+    }
+
+    @Test
     fun `a folder that the server does not let you delete comes back`() = runTest {
         // It answers that all went well.
         folder(1, owner = "bob")

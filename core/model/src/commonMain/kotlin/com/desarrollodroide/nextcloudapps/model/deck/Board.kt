@@ -76,14 +76,22 @@ data class Permissions(
 data class AclRule(
     val id: Int,
     val participant: Owner,
-    val type: Int, // 0: User, 1: Group, 7: Circle
+    val type: Int, // [TYPE_USER], [TYPE_GROUP], 7: Circle
     val boardId: Int,
     val permissionEdit: Boolean = false,
     val permissionShare: Boolean = false,
     val permissionManage: Boolean = false,
     val owner: Boolean = false
-)
+) {
+    val isGroup: Boolean get() = type == TYPE_GROUP
 
+    companion object {
+        const val TYPE_USER = 0
+        const val TYPE_GROUP = 1
+    }
+}
+
+/** What the user changes in a board. `null` = it is not touched. */
 @Serializable
 data class UpdateBoardRequest(
     val title: String? = null,

@@ -11,15 +11,7 @@ data class CommentDTO(
     val actorType: String, // e.g., "users"
     val actorDisplayName: String,
     val creationDateTime: String, // ISO-8601 format
-    val mentions: List<MentionDTO> = emptyList(),
     val replyTo: CommentDTO? = null
-)
-
-@Serializable
-data class MentionDTO(
-    val mentionId: String,
-    val mentionType: String,
-    val mentionDisplayName: String
 )
 
 @Serializable

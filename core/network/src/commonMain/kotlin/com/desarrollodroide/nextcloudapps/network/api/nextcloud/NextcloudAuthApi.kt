@@ -86,6 +86,14 @@ interface NextcloudAuthApi {
     suspend fun probeLoginEndpoint(pollEndpointUrl: String): ServerValidationResult
 
     /**
+     * `DELETE /ocs/v2.php/core/apppassword`: the server forgets the app password the request is signed with. Otherwise
+     * it would stay in the user's list of devices, and good for signing in, for ever.
+     *
+     * @return whether it no longer is valid. It throws if the server cannot be reached.
+     */
+    suspend fun deleteAppPassword(serverUrl: String, username: String, appPassword: String): Boolean
+
+    /**
      * Get user info after login
      */
     suspend fun getUserInfo(

@@ -25,6 +25,11 @@ data class BoardEntity @OptIn(ExperimentalTime::class) constructor(
     val permissionShare: Boolean,
     val settingsNotifyDue: String,
     val settingsCalendar: Boolean,
+    /**
+     * Which fields the user touched offline, separated by commas. The Deck PUT replaces the whole board, so the rest has
+     * to be sent as it is on the server by then. `null` = a queued row that does not record it: it is uploaded in full.
+     */
+    val pendingFields: String? = null,
     val cachedAt: Long = Clock.System.now().toEpochMilliseconds(),
     val syncStatus: SyncStatus = SyncStatus.SYNCED
 )

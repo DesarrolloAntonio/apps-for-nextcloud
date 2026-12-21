@@ -93,6 +93,48 @@ class CommentRepositoryImplTest {
         assertEquals("comment 70", answer.replyTo?.message)
     }
 
+    @Test
+    fun `discarding the delete of a comment brings it back at once`() = runTest {
+        api.onServer = listOf(dto(70))
+        repository.getComments(account, cardId = 3)
+        api.failure = RuntimeException("offline")
+        repository.deleteComment(account, cardId = 3, commentId = 70).getOrThrow()
+        assertTrue(db.commentDao().getVisibleCommentsByCardId(3).isEmpty())
+
+        repository.discardPendingComment(70)
+
+        assertEquals(listOf("comment 70"), shown())
+        assertTrue(repository.getPendingDeleteComments().isEmpty())
+    }
+
+    @Test
+    fun `discarding an edit gives back the text of the server`() = runTest {
+        api.onServer = listOf(dto(70))
+        repository.getComments(account, cardId = 3)
+        api.failure = RuntimeException("offline")
+        // Twice: the text to go back to is the one of the server, not the first edit.
+        repository.updateComment(account, cardId = 3, commentId = 70, message = "one").getOrThrow()
+        repository.updateComment(account, cardId = 3, commentId = 70, message = "two").getOrThrow()
+        assertEquals(listOf("two"), shown())
+
+        repository.discardPendingComment(70)
+
+        assertEquals(listOf("comment 70"), shown())
+        assertTrue(repository.getPendingUpdateComments().isEmpty())
+    }
+
+    @Test
+    fun `discarding a comment written offline deletes it`() = runTest {
+        api.failure = RuntimeException("offline")
+        val written = repository.createComment(account, cardId = 3, message = "new", parentId = null).getOrThrow()
+
+        repository.discardPendingComment(written.id)
+
+        assertTrue(shown().isEmpty())
+    }
+
+    private suspend fun shown() = db.commentDao().getVisibleCommentsByCardId(3).map { it.message }
+
     private fun dto(id: Int) = CommentDTO(
         id = id, objectId = 3, message = "comment $id", actorId = "a", actorType = "users",
         actorDisplayName = "A", creationDateTime = "2026-11-13T10:00:00+00:00"
@@ -117,7 +159,7 @@ private class FakeCommentsApi : DeckCommentsApi {
         throw failure ?: IllegalStateException("not used")
 
     override suspend fun updateComment(cardId: Int, commentId: Int, message: String): CommentDTO =
-        error("not used")
+        throw failure ?: IllegalStateException("not used")
 
-    override suspend fun deleteComment(cardId: Int, commentId: Int) = error("not used")
+    override suspend fun deleteComment(cardId: Int, commentId: Int) = throw failure ?: IllegalStateException("not used")
 }

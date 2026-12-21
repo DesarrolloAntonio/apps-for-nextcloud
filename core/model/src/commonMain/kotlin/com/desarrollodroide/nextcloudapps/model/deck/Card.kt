@@ -68,6 +68,11 @@ data class CreateCardRequest(
 data class UpdateCardRequest(
     val title: Patch<String> = Patch.Unchanged,
     val description: Patch<String?> = Patch.Unchanged,
+    /**
+     * Text to add at the end of the description. It is not a [Patch.Set] because whoever asks for it only has the
+     * description of the device, which may be behind: it goes over the one of the server.
+     */
+    val appendToDescription: String? = null,
     val duedate: Patch<String?> = Patch.Unchanged, // ISO-8601; Set(null) clears it
     val startdate: Patch<String?> = Patch.Unchanged, // ISO-8601; Set(null) clears it
     val done: Patch<String?> = Patch.Unchanged,    // ISO-8601; Set(null) un-marks it

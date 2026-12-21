@@ -224,47 +224,29 @@ class DeckSyncManager(
                 val serverBoard = serverBoards.find { it.id == localBoard.id }
 
                 if (serverBoard != null) {
-                    // A later date on the server is not a conflict: the board's `lastModified` moves with any
-                    // activity, such as someone adding a card. So what is compared is the fields the local edit
-                    // touches. In a real clash, what the user just typed is kept.
-                    val fieldsDiffer = serverBoard.title != localBoard.title ||
-                        serverBoard.color != localBoard.color ||
-                        serverBoard.archived != localBoard.archived
-                    if (serverBoard.lastModified > localBoard.lastModified && !fieldsDiffer) {
-                        logger.d { "Board ${localBoard.id}: the server changed, but not in what the user edited" }
-                        boardRepository.replacePendingBoard(localBoard.id, serverBoard)
-                        val index = serverBoards.indexOfFirst { it.id == localBoard.id }
-                        if (index >= 0) {
-                            serverBoards[index] = serverBoard
-                        }
-                        synced++
-                    } else {
-                        if (serverBoard.lastModified > localBoard.lastModified) {
-                            logger.w {
-                                "Board ${localBoard.id}: real clash with the server; the user's edit is kept"
-                            }
-                        }
-                        logger.d { "Board ${localBoard.id}: server unchanged, pushing local changes" }
+                    // The PUT replaces the whole board: only what was edited here goes over what the server has by now.
+                    // In a clash over the same field, what the user typed is kept.
+                    val touched = boardRepository.getPendingUpdateFields(localBoard.id)
+                    fun <T> mineIfTouched(field: String, mine: T, theirs: T): T =
+                        if (touched.isEmpty() || field in touched) mine else theirs
+                    // Over the snapshot, because `localBoard` comes without labels, ACL or stacks, which live in other
+                    // tables, and `mergeAndSaveBoards` would take that as "the server deleted them".
+                    val merged = serverBoard.copy(
+                        title = mineIfTouched("title", localBoard.title, serverBoard.title),
+                        color = mineIfTouched("color", localBoard.color, serverBoard.color),
+                        archived = mineIfTouched("archived", localBoard.archived, serverBoard.archived)
+                    )
+                    if (merged != serverBoard) {
                         deckApi.updateBoard(
-                            boardId = localBoard.id,
-                            title = localBoard.title,
-                            color = localBoard.color,
-                            archived = localBoard.archived
+                            boardId = merged.id,
+                            title = merged.title,
+                            color = merged.color,
+                            archived = merged.archived
                         )
-                        boardRepository.markBoardAsSynced(localBoard.id)
-                        val index = serverBoards.indexOfFirst { it.id == localBoard.id }
-                        if (index >= 0) {
-                            // Only the fields just uploaded are transferred to the server snapshot.
-                            // `localBoard` comes without labels, ACL or stacks, which live in other tables, and
-                            // `mergeAndSaveBoards` would take that as "the server deleted them".
-                            serverBoards[index] = serverBoard.copy(
-                                title = localBoard.title,
-                                color = localBoard.color,
-                                archived = localBoard.archived
-                            )
-                        }
-                        synced++
                     }
+                    boardRepository.replacePendingBoard(localBoard.id, merged)
+                    serverBoards[serverBoards.indexOf(serverBoard)] = merged
+                    synced++
                 } else {
                     logger.d { "Board ${localBoard.id}: doesn't exist on server, discarding" }
                     boardRepository.deletePendingBoard(localBoard.id)
@@ -303,10 +285,10 @@ class DeckSyncManager(
         return synced
     }
 
-    private suspend fun syncPendingStacks(serverBoards: List<Board>): Int {
+    private suspend fun syncPendingStacks(serverBoards: MutableList<Board>): Int {
         var synced = 0
 
-        serverBoards.forEach { board ->
+        serverBoards.toList().forEachIndexed { index, board ->
             val pendingCreates = stackRepository.getPendingCreateStacks(board.id)
             if (pendingCreates.isNotEmpty()) {
                 // If the POST reached the server but its response got lost, the row is still PENDING_CREATE and
@@ -340,19 +322,38 @@ class DeckSyncManager(
                 }
             }
 
+            // See the boards: only what was edited here goes over what the server has.
+            val uploaded = mutableMapOf<Int, Stack>()
             stackRepository.getPendingUpdateStacks(board.id).forEach { localStack ->
                 try {
+                    val touched = stackRepository.getPendingUpdateFields(localStack.id)
+                    val serverStack = board.stacks.find { it.id == localStack.id }
+                    fun <T> mineIfTouched(field: String, mine: T, theirs: T?): T =
+                        if (theirs == null || touched.isEmpty() || field in touched) mine else theirs
+                    val merged = localStack.copy(
+                        title = mineIfTouched("title", localStack.title, serverStack?.title),
+                        order = mineIfTouched("order", localStack.order, serverStack?.order)
+                    )
                     deckApi.updateStack(
                         boardId = board.id,
-                        stackId = localStack.id,
-                        title = localStack.title,
-                        order = localStack.order
+                        stackId = merged.id,
+                        title = merged.title,
+                        order = merged.order
                     )
-                    stackRepository.markStackAsSynced(localStack.id)
+                    stackRepository.replacePendingStack(localStack.id, merged)
+                    uploaded[merged.id] = merged
                     synced++
                 } catch (e: Exception) {
                     logger.e("Failed to update stack ${localStack.id}", e)
                 }
+            }
+            // The snapshot is saved after this, and it was read before: the old name would come back.
+            if (uploaded.isNotEmpty()) {
+                serverBoards[index] = board.copy(
+                    stacks = board.stacks.map { stack ->
+                        uploaded[stack.id]?.let { stack.copy(title = it.title, order = it.order) } ?: stack
+                    }
+                )
             }
 
             stackRepository.getPendingDeleteStacks(board.id).forEach { stack ->

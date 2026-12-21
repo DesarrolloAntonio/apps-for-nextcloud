@@ -83,7 +83,7 @@ class FakeAuthRepository : AuthRepository {
         return pollLoginFlowResult
     }
 
-    override suspend fun createAccountFromPollResponse(pollResponse: PollResponse, originalServerUrl: String): NextcloudAccount {
+    override suspend fun createAccountFromPollResponse(pollResponse: PollResponse, originalServerUrl: String, ownsAppPassword: Boolean): NextcloudAccount {
         return createAccountResult
     }
 
@@ -131,6 +131,8 @@ class FakeAuthRepository : AuthRepository {
         return saveSessionResult
     }
 
+    val revokedPasswords = mutableListOf<NextcloudAccount>()
+    override suspend fun revokeAppPassword(account: NextcloudAccount) { revokedPasswords += account }
     override suspend fun clearSession() {
         clearSessionCalls.add(Unit)
         _sessionState.value = null
@@ -185,7 +187,6 @@ class FakeBoardRepository : BoardRepository {
     override suspend fun fetchBoardsFromServer(account: NextcloudAccount) = Result.success(emptyList<com.desarrollodroide.nextcloudapps.model.deck.Board>())
     override suspend fun mergeAndSaveBoards(serverBoards: List<com.desarrollodroide.nextcloudapps.model.deck.Board>) = Result.success(Unit)
     override suspend fun refreshBoard(account: NextcloudAccount, boardId: Int) = Result.success(false)
-    override suspend fun hasPendingOperations() = false
     override suspend fun createBoard(account: NextcloudAccount, title: String, color: String) =
         Result.failure<com.desarrollodroide.nextcloudapps.model.deck.Board>(NotImplementedError())
     override suspend fun updateBoard(account: NextcloudAccount, boardId: Int, request: com.desarrollodroide.nextcloudapps.model.deck.UpdateBoardRequest) =
@@ -210,7 +211,7 @@ class FakeBoardRepository : BoardRepository {
     override fun observePendingCreateBoards() = flowOf(emptyList<com.desarrollodroide.nextcloudapps.model.deck.Board>())
     override fun observePendingUpdateBoards() = flowOf(emptyList<com.desarrollodroide.nextcloudapps.model.deck.Board>())
     override fun observePendingDeleteBoards() = flowOf(emptyList<com.desarrollodroide.nextcloudapps.model.deck.Board>())
-    override suspend fun shareBoard(account: NextcloudAccount, boardId: Int, userName: String) = Result.success(Unit)
+    override suspend fun shareBoard(account: NextcloudAccount, boardId: Int, participant: com.desarrollodroide.nextcloudapps.model.User) = Result.success(Unit)
     override suspend fun removeUserFromBoard(account: NextcloudAccount, boardId: Int, aclId: Int) = Result.success(Unit)
     override suspend fun updateBoardPermissions(account: NextcloudAccount, boardId: Int, aclId: Int, canEdit: Boolean, canShare: Boolean, canManage: Boolean) = Result.success(Unit)
     override suspend fun transferBoardOwnership(account: NextcloudAccount, boardId: Int, newOwnerUid: String) = Result.success(Unit)

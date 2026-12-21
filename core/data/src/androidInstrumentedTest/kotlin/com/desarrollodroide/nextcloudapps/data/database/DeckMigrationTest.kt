@@ -111,4 +111,36 @@ class DeckMigrationTest {
         row.close()
         v4.close()
     }
+
+    /**
+     * 4 → 5: what was queued keeps no record of what was touched, so it goes up in full as before, and a comment edited
+     * offline has no text of the server to go back to.
+     */
+    @Test
+    fun whatWasQueuedHasNoRecordOfItsFields() {
+        val v4 = helper.createDatabase(version = 4)
+        v4.insertCard(syncStatus = "PENDING_UPDATE")
+        v4.execSQL("UPDATE boards SET syncStatus = 'PENDING_UPDATE'")
+        v4.execSQL("UPDATE stacks SET syncStatus = 'PENDING_UPDATE'")
+        v4.execSQL(
+            "INSERT INTO comments (id, cardId, message, actorId, actorType, actorDisplayName, creationDateTime, " +
+                "cachedAt, syncStatus) VALUES (3, 10, 'Edited', 'alice', 'users', 'Alice', '', 0, 'PENDING_UPDATE')"
+        )
+        v4.close()
+
+        val v5 = helper.runMigrationsAndValidate(version = 5, migrations = listOf(DECK_MIGRATION_4_5))
+
+        for (query in listOf(
+            "SELECT pendingFields, title FROM boards",
+            "SELECT pendingFields, title FROM stacks",
+            "SELECT serverMessage, message FROM comments"
+        )) {
+            val row = v5.prepare(query)
+            assertEquals(query, true, row.step())
+            assertEquals(query, true, row.isNull(0))
+            assertEquals(query, false, row.isNull(1))
+            row.close()
+        }
+        v5.close()
+    }
 }

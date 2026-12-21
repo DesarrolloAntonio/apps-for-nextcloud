@@ -10,7 +10,6 @@ import com.desarrollodroide.nextcloudapps.domain.usecase.notes.GetNotesUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.notes.ManageNotesUseCase
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.bookmarks.Folder
-import com.desarrollodroide.nextcloudapps.model.deck.Patch
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 
@@ -158,13 +157,7 @@ class ImportSharedItemsUseCase(
             .flatMap { it.cards }
             .firstOrNull { it.id == cardId }
             ?: return Result.failure(NoSuchElementException("Card $cardId is gone"))
-        return manageCards.updateCard(
-            account = account,
-            boardId = boardId,
-            stackId = card.stackId,
-            cardId = cardId,
-            description = Patch.Set(appendShared(card.description, item.text))
-        ).map { }
+        return manageCards.appendToDescription(account, boardId, card.stackId, cardId, item.text).map { }
     }
 
     private suspend fun importNote(account: NextcloudAccount, item: ShareQueueItem): Result<Unit> {

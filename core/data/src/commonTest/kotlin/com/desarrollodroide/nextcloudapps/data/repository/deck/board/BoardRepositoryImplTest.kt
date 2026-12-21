@@ -13,7 +13,9 @@ import com.desarrollodroide.nextcloudapps.data.repository.deck.deckComment
 import com.desarrollodroide.nextcloudapps.data.repository.deck.deckLabel
 import com.desarrollodroide.nextcloudapps.data.repository.deck.deckStack
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
+import com.desarrollodroide.nextcloudapps.data.sync.createTestBoardDTO
 import com.desarrollodroide.nextcloudapps.model.HttpException
+import com.desarrollodroide.nextcloudapps.model.User
 import com.desarrollodroide.nextcloudapps.model.deck.Board
 import com.desarrollodroide.nextcloudapps.model.deck.Owner
 import com.desarrollodroide.nextcloudapps.model.deck.Permissions
@@ -256,6 +258,94 @@ class BoardRepositoryImplTest {
         assertTrue(result.isFailure)
     }
 
+    // ── The PUT replaces the whole board ─────────────────────────────────────
+
+    @Test
+    fun `archiving a board does not undo the name and the color it was given on the web`() = runTest {
+        db.store.boards[7] = deckBoard(7, title = "Projects")
+        api.getBoardResult = createTestBoardDTO(7, title = "Clients").copy(color = "ff0000")
+
+        val result = repository.updateBoard(account, boardId = 7, request = UpdateBoardRequest(archived = true))
+
+        assertEquals(Triple("Clients", "ff0000", true), api.updatedBoards.single())
+        assertEquals("Clients", result.getOrThrow().title)
+        assertEquals("Clients", db.store.boards[7]?.title)
+    }
+
+    @Test
+    fun `what was waiting to be uploaded goes along with the next change`() = runTest {
+        db.store.boards[7] = deckBoard(7, title = "Renamed offline", syncStatus = SyncStatus.PENDING_UPDATE)
+            .copy(pendingFields = "title")
+        api.getBoardResult = createTestBoardDTO(7, title = "Old").copy(color = "ff0000")
+
+        repository.updateBoard(account, boardId = 7, request = UpdateBoardRequest(archived = true))
+
+        assertEquals(Triple("Renamed offline", "ff0000", true), api.updatedBoards.single())
+        assertEquals(SyncStatus.SYNCED, db.store.boards[7]?.syncStatus)
+    }
+
+    @Test
+    fun `a change queued before knowing what was touched uploads all of it`() = runTest {
+        db.store.boards[7] = deckBoard(7, title = "Renamed offline", syncStatus = SyncStatus.PENDING_UPDATE)
+        api.getBoardResult = createTestBoardDTO(7, title = "Old").copy(color = "ff0000")
+
+        repository.updateBoard(account, boardId = 7, request = UpdateBoardRequest(archived = true))
+
+        assertEquals(Triple("Renamed offline", "0082c9", true), api.updatedBoards.single())
+    }
+
+    @Test
+    fun `offline it is written down which fields were touched`() = runTest {
+        db.store.boards[7] = deckBoard(7)
+
+        repository.updateBoard(account, boardId = 7, request = UpdateBoardRequest(title = "New"))
+        assertEquals(setOf("title"), repository.getPendingUpdateFields(7))
+        repository.updateBoard(account, boardId = 7, request = UpdateBoardRequest(archived = true))
+        assertEquals(setOf("title", "archived"), repository.getPendingUpdateFields(7))
+
+        // Uploaded: the next change does not carry the ones of this.
+        repository.markBoardAsSynced(7)
+        repository.updateBoard(account, boardId = 7, request = UpdateBoardRequest(archived = false))
+        assertEquals(setOf("archived"), repository.getPendingUpdateFields(7))
+    }
+
+    @Test
+    fun `a board that is not on the server yet can be renamed`() = runTest {
+        db.store.boards[-5] = deckBoard(-5, syncStatus = SyncStatus.PENDING_CREATE)
+        api.getBoardResult = createTestBoardDTO(-5)
+
+        assertTrue(repository.updateBoard(account, boardId = -5, request = UpdateBoardRequest(title = "New")).isSuccess)
+
+        assertTrue(api.updatedBoards.isEmpty())
+        assertEquals("New" to SyncStatus.PENDING_CREATE, db.store.boards[-5]?.let { it.title to it.syncStatus })
+    }
+
+    // ── Groups ───────────────────────────────────────────────────────────────
+
+    @Test
+    fun `a group is shared with as a group`() = runTest {
+        // As a person, the server accepts it without a word and nobody gets the board.
+        val group = User(id = "marketing", username = "marketing", displayName = "Marketing", isGroup = true)
+
+        repository.shareBoard(account, boardId = 7, participant = group).getOrThrow()
+        assertEquals(1 to "marketing", api.lastAcl)
+        repository.shareBoard(account, boardId = 7, participant = group.copy(isGroup = false)).getOrThrow()
+        assertEquals(0 to "marketing", api.lastAcl)
+    }
+
+    @Test
+    fun `a group is not one of the people of the board`() = runTest {
+        // A card cannot be assigned to it, and it is not a member more.
+        db.store.boards[1] = deckBoard(1, ownerUid = "testuser")
+        db.store.aclRules[7] = deckAclRule(7, 1, participantUid = "alice")
+        db.store.aclRules[8] = deckAclRule(8, 1, participantUid = "marketing").copy(type = 1)
+
+        val board = assertNotNull(repository.getBoard(account, 1))
+
+        assertEquals(listOf("testuser", "alice"), board.users.map { it.uid })
+        assertEquals(2, board.acl.size)
+    }
+
     // ── A server rejection is not queued ─────────────────────────────────────
 
     @Test
@@ -263,6 +353,7 @@ class BoardRepositoryImplTest {
         // Without `manage` permission on a shared board the server will always say no to a rename: queued as if
         // it were "offline", the board would stay "Pending" forever, retried on every sync.
         db.store.boards[7] = deckBoard(7, title = "Original")
+        api.getBoardResult = createTestBoardDTO(7)
         api.updateBoardError = HttpException(403, "Forbidden")
 
         val result = repository.updateBoard(account, boardId = 7, request = UpdateBoardRequest(title = "New"))

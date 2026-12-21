@@ -864,16 +864,9 @@ class BoardContentViewModel(
     }
 
     fun renameStack(stackId: Int, newTitle: String) {
-        // The Deck API requires both title and order on PUT requests
-        val currentOrder = _stacks.value.find { it.id == stackId }?.order
         write("Couldn't rename the list") { account, boardId ->
-            manageStacksUseCase.updateStack(
-                account = account,
-                boardId = boardId,
-                stackId = stackId,
-                title = newTitle,
-                order = currentOrder
-            ).onSuccess { loadBoardUseCase(boardId) }
+            manageStacksUseCase.renameStack(account, boardId, stackId, newTitle)
+                .onSuccess { loadBoardUseCase(boardId) }
         }
     }
 
@@ -906,23 +899,10 @@ class BoardContentViewModel(
         }
 
         write("Couldn't reorder the lists") { account, _ ->
-            // The whole order goes to local storage at once BEFORE uploading anything. Otherwise each PUT would
-            // save its response separately and the screen would go through intermediate orders.
-            manageStacksUseCase.applyLocalOrder(boardId, reorderedStacks.map { it.id })
-
-            // Upload every column whose `order` is not already its position, not only the ones that moved: real
-            // boards have ties and gaps (0, 0, 999).
-            val currentOrderById = currentStacks.associate { it.id to it.order }
-            val results = reorderedStacks.mapIndexedNotNull { newOrder, stack ->
-                if (currentOrderById[stack.id] == newOrder) return@mapIndexedNotNull null
-                manageStacksUseCase.updateStack(
-                    account = account,
-                    boardId = boardId,
-                    stackId = stack.id,
-                    title = stack.title,
-                    order = newOrder
-                )
-            }
+            // The ones of the board and not the ones that come: whoever draws them may have numbered them already.
+            val current = currentStacks.associateBy { it.id }
+            val results =
+                manageStacksUseCase.reorderStacks(account, boardId, reorderedStacks.mapNotNull { current[it.id] })
             loadBoardUseCase(boardId)
             summary(results, "list(s) couldn't be reordered")
         }

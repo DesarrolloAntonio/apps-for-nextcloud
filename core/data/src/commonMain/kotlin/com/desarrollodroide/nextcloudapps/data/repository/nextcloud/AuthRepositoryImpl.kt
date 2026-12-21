@@ -8,6 +8,7 @@ import com.desarrollodroide.nextcloudapps.network.api.nextcloud.AppPasswordResul
 import com.desarrollodroide.nextcloudapps.network.api.nextcloud.NextcloudAuthApi
 import com.desarrollodroide.nextcloudapps.model.ServerValidationResult
 import com.desarrollodroide.nextcloudapps.network.ktor.NextcloudNetworkSession
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -15,6 +16,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 
 class AuthRepositoryImpl(
@@ -33,6 +35,9 @@ class AuthRepositoryImpl(
         private const val KEY_CURRENT_SESSION = "nextcloud_session_secure"
         private const val KEY_SAVED_CREDENTIALS = "saved_credentials_secure"
         private const val KEY_LOCAL_DATA_OWNER = "local_data_owner"
+
+        /** The user is waiting for the session to close. */
+        private const val REVOKE_TIMEOUT_MS = 5_000L
     }
 
     /** So that a session being read does not come back after it has been closed. */
@@ -114,7 +119,8 @@ class AuthRepositoryImpl(
                         displayName = userInfo?.displayName ?: username,
                         email = userInfo?.email,
                         appPassword = appPassword,
-                        avatarUrl = "$serverUrl/index.php/avatar/${username}/128"
+                        avatarUrl = "$serverUrl/index.php/avatar/${username}/128",
+                        ownsAppPassword = true
                     )
 
                     networkSession.initializeSession(
@@ -241,6 +247,20 @@ class AuthRepositoryImpl(
         logger.d { "Session cleared from secure storage" }
     }
 
+    override suspend fun revokeAppPassword(account: NextcloudAccount) = withContext(ioDispatcher) {
+        if (!account.ownsAppPassword) return@withContext
+        try {
+            val revoked = withTimeoutOrNull(REVOKE_TIMEOUT_MS) {
+                authApi.deleteAppPassword(account.serverUrl, account.username, account.appPassword)
+            }
+            if (revoked != true) logger.w { "The app password is still valid on the server" }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            logger.w(e) { "The app password is still valid on the server" }
+        }
+    }
+
     private fun NextcloudAccount.dataOwner() = "$username@$serverUrl"
 
     override suspend fun isLocalDataFromAnotherAccount(account: NextcloudAccount): Boolean = withContext(ioDispatcher) {
@@ -255,7 +275,8 @@ class AuthRepositoryImpl(
 
     override suspend fun createAccountFromPollResponse(
         pollResponse: PollResponse,
-        originalServerUrl: String
+        originalServerUrl: String,
+        ownsAppPassword: Boolean
     ): NextcloudAccount = withContext(ioDispatcher) {
         val serverUrl = pollResponse.server.ifBlank { originalServerUrl }.orSecure(originalServerUrl)
 
@@ -277,7 +298,8 @@ class AuthRepositoryImpl(
             displayName = userInfo?.displayName ?: pollResponse.loginName,
             email = userInfo?.email,
             appPassword = pollResponse.appPassword,
-            avatarUrl = "$serverUrl/index.php/avatar/${pollResponse.loginName}/128"
+            avatarUrl = "$serverUrl/index.php/avatar/${pollResponse.loginName}/128",
+            ownsAppPassword = ownsAppPassword
         )
     }
     

@@ -5,8 +5,10 @@ import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.client.request.HttpRequestData
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import io.ktor.serialization.kotlinx.json.json
@@ -14,7 +16,9 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertTrue
 
 /** Where the server really answers from. The address the user typed may only be the way to it. */
 class KtorNextcloudAuthApiTest {
@@ -69,6 +73,25 @@ class KtorNextcloudAuthApiTest {
             assertEquals(typed, addressOf(typed))
             assertEquals("$typed/status.php", asked.last())
         }
+    }
+
+    @Test
+    fun `the app password is deleted with the request that carries it`() = runTest {
+        val requests = mutableListOf<HttpRequestData>()
+        var status = HttpStatusCode.OK
+        val client = HttpClient(MockEngine { request -> requests += request; respond("", status) })
+        val api = KtorNextcloudAuthApi(client, json)
+
+        assertTrue(api.deleteAppPassword("https://cloud.example.com", "alice", "secret"))
+        val sent = requests.single()
+        assertEquals(HttpMethod.Delete, sent.method)
+        assertEquals("https://cloud.example.com/ocs/v2.php/core/apppassword", sent.url.toString())
+        assertEquals("Basic YWxpY2U6c2VjcmV0", sent.headers[HttpHeaders.Authorization])
+
+        status = HttpStatusCode.Unauthorized
+        assertTrue(api.deleteAppPassword("https://cloud.example.com", "alice", "secret"), "it was already deleted")
+        status = HttpStatusCode.InternalServerError
+        assertFalse(api.deleteAppPassword("https://cloud.example.com", "alice", "secret"))
     }
 
     @Test

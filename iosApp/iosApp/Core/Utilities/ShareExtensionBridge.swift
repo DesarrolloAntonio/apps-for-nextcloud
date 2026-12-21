@@ -48,9 +48,4 @@ enum ShareExtensionBridge {
             debugLog("📤 [Share] Failed to export the destinations: \(error)")
         }
     }
-
-    /// On sign-out: the sheet cannot keep offering the boards of the previous account.
-    static func clearDestinations() {
-        ShareStore.writeDestinations(json: nil)
-    }
 }

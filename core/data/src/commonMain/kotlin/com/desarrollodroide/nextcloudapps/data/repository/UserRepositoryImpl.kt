@@ -36,7 +36,7 @@ class UserRepositoryImpl(
             
             logger.d { "Found ${users.size} results" }
             
-            Result.success(users.distinctBy { it.username })
+            Result.success(users.distinctBy { it.username to it.isGroup })
         } catch (e: Exception) {
             logger.e("Failed to search users", e)
             Result.failure(e)

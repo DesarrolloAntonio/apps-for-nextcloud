@@ -49,9 +49,11 @@ interface AuthRepository {
         token: String
     ): PollResponse?
     
+    /** @param ownsAppPassword see [NextcloudAccount.ownsAppPassword]. */
     suspend fun createAccountFromPollResponse(
         pollResponse: PollResponse,
-        originalServerUrl: String
+        originalServerUrl: String,
+        ownsAppPassword: Boolean
     ): NextcloudAccount
 
     /**
@@ -88,6 +90,12 @@ interface AuthRepository {
     suspend fun saveSession(account: NextcloudAccount): Result<Unit>
     
     suspend fun clearSession()
+
+    /**
+     * Deletes the app password of [account] from the server, if it was created for this app. It never fails: without a
+     * connection the user can sign out all the same.
+     */
+    suspend fun revokeAppPassword(account: NextcloudAccount)
     
     /**
      * Whether the databases on the device belong to another account than [account]. They can outlive a session

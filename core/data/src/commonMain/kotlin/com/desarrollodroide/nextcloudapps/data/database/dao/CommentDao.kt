@@ -32,7 +32,12 @@ interface CommentDao {
     @Query("UPDATE comments SET syncStatus = :syncStatus WHERE id = :commentId")
     suspend fun updateSyncStatus(commentId: Int, syncStatus: SyncStatus)
 
-    @Query("UPDATE comments SET message = :message, syncStatus = :syncStatus WHERE id = :commentId")
+    /** The text that was there is kept if it is the one of the server, see `CommentEntity.serverMessage`. */
+    @Query("""
+        UPDATE comments SET message = :message, syncStatus = :syncStatus,
+            serverMessage = CASE WHEN syncStatus = 'SYNCED' THEN message ELSE serverMessage END
+        WHERE id = :commentId
+    """)
     suspend fun updateCommentMessage(commentId: Int, message: String, syncStatus: SyncStatus)
 
     /**

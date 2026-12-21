@@ -12,7 +12,6 @@ import com.desarrollodroide.nextcloudapps.model.deck.Comment
 import com.desarrollodroide.nextcloudapps.model.deck.ExtendedData
 import com.desarrollodroide.nextcloudapps.model.deck.FileInfo
 import com.desarrollodroide.nextcloudapps.model.deck.Label
-import com.desarrollodroide.nextcloudapps.model.deck.Mention
 import com.desarrollodroide.nextcloudapps.model.deck.Owner
 import com.desarrollodroide.nextcloudapps.model.deck.Permissions
 import com.desarrollodroide.nextcloudapps.model.deck.Stack
@@ -28,7 +27,6 @@ import com.desarrollodroide.nextcloudapps.network.model.response.deck.CommentDTO
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.ExtendedDataDTO
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.FileInfoDTO
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.LabelDTO
-import com.desarrollodroide.nextcloudapps.network.model.response.deck.MentionDTO
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.OwnerDTO
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.PermissionsDTO
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.StackDTO
@@ -180,14 +178,7 @@ fun CommentDTO.toDomain(): Comment = Comment(
     actorType = actorType,
     actorDisplayName = actorDisplayName,
     creationDateTime = creationDateTime,
-    mentions = mentions.map { it.toDomain() },
     replyTo = replyTo?.toDomain()
-)
-
-fun MentionDTO.toDomain(): Mention = Mention(
-    mentionId = mentionId,
-    mentionType = mentionType,
-    mentionDisplayName = mentionDisplayName
 )
 
 // Request DTOs mappers

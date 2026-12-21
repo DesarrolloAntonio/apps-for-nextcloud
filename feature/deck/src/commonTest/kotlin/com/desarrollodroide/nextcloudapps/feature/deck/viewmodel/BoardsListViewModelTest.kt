@@ -58,7 +58,7 @@ class BoardsListViewModelTest {
 
     private fun createViewModel(): BoardsListViewModel {
         val createBoardUseCase = CreateBoardUseCase(boardRepo)
-        val manageBoardUseCase = ManageBoardUseCase(boardRepo, cardRepo, syncManager)
+        val manageBoardUseCase = ManageBoardUseCase(boardRepo, syncManager)
         val manageStacksUseCase = ManageStacksUseCase(stackRepo)
         val manageCardsUseCase = ManageCardsUseCase(cardRepo)
         val syncPendingOperationsUseCase = SyncPendingOperationsUseCase(syncManager, stackRepo, cardRepo, boardRepo, FakeCommentRepository())

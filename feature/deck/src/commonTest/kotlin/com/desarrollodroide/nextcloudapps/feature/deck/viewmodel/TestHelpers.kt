@@ -132,6 +132,7 @@ class FakeAuthRepository : AuthRepository {
     override suspend fun getCurrentSession(): NextcloudAccount? = currentSession
     override suspend fun validateSession(): Boolean = validateSessionResult
     override suspend fun saveSession(account: NextcloudAccount): Result<Unit> = Result.success(Unit)
+    override suspend fun revokeAppPassword(account: NextcloudAccount) = Unit
     override suspend fun clearSession() { _sessionState.value = null; currentSession = null }
     var isAcceptedResult = true
     override suspend fun isAccepted(account: NextcloudAccount) = isAcceptedResult
@@ -149,7 +150,7 @@ class FakeAuthRepository : AuthRepository {
     override suspend fun startLoginFlow(serverUrl: String) =
         AuthResult.Error("Not implemented in fake")
     override suspend fun pollLoginFlow(pollEndpoint: String, token: String): PollResponse? = null
-    override suspend fun createAccountFromPollResponse(pollResponse: PollResponse, originalServerUrl: String) =
+    override suspend fun createAccountFromPollResponse(pollResponse: PollResponse, originalServerUrl: String, ownsAppPassword: Boolean) =
         testAccount()
 
     override suspend fun validateServer(serverUrl: String): ServerValidationResult =
@@ -193,7 +194,6 @@ class FakeBoardRepository : BoardRepository {
         refreshBoardGate?.await()
         return refreshBoardResult
     }
-    override suspend fun hasPendingOperations() = false
     override suspend fun createBoard(account: NextcloudAccount, title: String, color: String): Result<Board> {
         createBoardCalls.add(title to color)
         return createBoardResult
@@ -229,7 +229,7 @@ class FakeBoardRepository : BoardRepository {
     override fun observePendingUpdateBoards() = flowOf(emptyList<Board>())
     override fun observePendingDeleteBoards() = flowOf(emptyList<Board>())
 
-    override suspend fun shareBoard(account: NextcloudAccount, boardId: Int, userName: String) = shareBoardResult
+    override suspend fun shareBoard(account: NextcloudAccount, boardId: Int, participant: com.desarrollodroide.nextcloudapps.model.User) = shareBoardResult
     override suspend fun removeUserFromBoard(account: NextcloudAccount, boardId: Int, aclId: Int) = Result.success(Unit)
     override suspend fun updateBoardPermissions(account: NextcloudAccount, boardId: Int, aclId: Int, canEdit: Boolean, canShare: Boolean, canManage: Boolean) = Result.success(Unit)
     override suspend fun transferBoardOwnership(account: NextcloudAccount, boardId: Int, newOwnerUid: String) = Result.success(Unit)
@@ -283,7 +283,7 @@ class FakeStackRepository : StackRepository {
     override suspend fun createStack(account: NextcloudAccount, boardId: Int, title: String, order: Int) = createStackResult
     /** (stackId, order) of each `updateStack`. */
     val updateStackCalls = mutableListOf<Pair<Int, Int?>>()
-    override suspend fun updateStack(account: NextcloudAccount, boardId: Int, stackId: Int, request: UpdateStackRequest): Result<Stack> {
+    override suspend fun updateStack(account: NextcloudAccount, boardId: Int, stackId: Int, request: UpdateStackRequest, onServer: com.desarrollodroide.nextcloudapps.model.deck.Stack?): Result<Stack> {
         updateStackCalls += stackId to request.order
         return updateStackResult
     }
@@ -380,7 +380,6 @@ class FakeCardRepository : CardRepository {
     override suspend fun assignLabelToCard(account: NextcloudAccount, boardId: Int, stackId: Int, cardId: Int, labelId: Int) = Result.success(Unit)
     override suspend fun removeLabelFromCard(account: NextcloudAccount, boardId: Int, stackId: Int, cardId: Int, labelId: Int) = Result.success(Unit)
 
-    override suspend fun hasPendingOperations() = false
     override suspend fun getPendingCreateCards() = emptyList<Card>()
     override suspend fun getPendingUpdateCards() = emptyList<Card>()
     override suspend fun getPendingUpdateFields(cardId: Int): Set<String> = emptySet()
@@ -470,6 +469,7 @@ class FakeCommentRepository : CommentRepository {
     override fun observePendingUpdateComments() = flowOf(emptyList<Comment>())
     override fun observePendingDeleteComments() = flowOf(emptyList<Comment>())
     override suspend fun deletePendingComment(commentId: Int) {}
+    override suspend fun discardPendingComment(commentId: Int) = deletePendingComment(commentId)
     override suspend fun markCommentAsSynced(oldId: Int, newId: Int, comment: Comment) {}
 }
 

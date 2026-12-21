@@ -138,8 +138,6 @@ fun SettingsScreen(
             pendingOfflineChanges = state.pendingOfflineChanges,
             onConfirm = {
                 showLogoutDialog = false
-                // Direct Share shortcuts point to boards and folders of this account.
-                removeShareShortcuts(context)
                 viewModel.logout()
             },
             onDismiss = { showLogoutDialog = false }

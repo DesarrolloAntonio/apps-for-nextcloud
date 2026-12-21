@@ -71,7 +71,7 @@ struct BoardDetailsSheet: View {
                 onErrorDismissed: { detailsViewModel.dismissActionError() },
                 onSearchUsers: { query in detailsViewModel.searchUsers(query: query) },
                 onClearSearch: { detailsViewModel.clearUserSearch() },
-                onShareWithUser: { userName in detailsViewModel.shareBoard(userName: userName) },
+                onShareWithUser: { participant in detailsViewModel.shareBoard(participant: participant) },
                 onRemoveUser: { acl in detailsViewModel.removeUser(aclId: acl.id) },
                 onUpdatePermissions: { acl, canEdit, canShare, canManage in
                     detailsViewModel.updatePermissions(aclId: acl.id, canEdit: canEdit, canShare: canShare, canManage: canManage)
@@ -200,8 +200,8 @@ class BoardDetailsViewModelWrapper: ObservableObject {
         viewModel.clearUserSearch()
     }
 
-    func shareBoard(userName: String) {
-        viewModel.shareBoard(boardId: currentBoard.id, userName: userName)
+    func shareBoard(participant: User) {
+        viewModel.shareBoard(boardId: currentBoard.id, participant: participant)
     }
 
     func removeUser(aclId: Int32) {
@@ -258,7 +258,7 @@ struct ShareTabView: View {
     let onErrorDismissed: () -> Void
     let onSearchUsers: (String) -> Void
     let onClearSearch: () -> Void
-    let onShareWithUser: (String) -> Void
+    let onShareWithUser: (User) -> Void
     let onRemoveUser: (AclRule) -> Void
     let onUpdatePermissions: (AclRule, Bool, Bool, Bool) -> Void
 
@@ -289,7 +289,7 @@ struct ShareTabView: View {
                 onSearch: onSearchUsers,
                 onClear: onClearSearch,
                 onSelect: { user in
-                    onShareWithUser(user.id)
+                    onShareWithUser(user)
                     showAddUserSheet = false
                     searchQuery = ""
                     onClearSearch()
@@ -360,7 +360,8 @@ struct ShareTabView: View {
     private func sharedUserRow(acl: AclRule, isLast: Bool) -> some View {
         let name = acl.participant.displayname ?? acl.participant.uid
         return MistRow(title: name,
-                       systemImage: "person.fill",
+                       subtitle: acl.isGroup ? "Group" : nil,
+                       systemImage: acl.isGroup ? "person.2.fill" : "person.fill",
                        accent: .sky,
                        avatar: name,
                        isLast: isLast,

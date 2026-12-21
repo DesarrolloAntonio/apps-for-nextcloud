@@ -305,8 +305,8 @@ class BoardsListViewModel(
     fun createNewBoard(title: String, color: String) =
         action("Couldn't create the board", showsLoading = true) { account -> createBoardUseCase(account, title, color) }
 
-    fun updateBoardTitle(boardId: Int, newTitle: String) = actionOn(boardId, "Couldn't rename the board") { account, board ->
-        manageBoardUseCase.updateBoardTitle(account, boardId, board, newTitle)
+    fun updateBoardTitle(boardId: Int, newTitle: String) = action("Couldn't rename the board") { account ->
+        manageBoardUseCase.updateBoardTitle(account, boardId, newTitle)
     }
 
     fun archiveBoard(boardId: Int) = actionOn(boardId, "Couldn't archive the board") { account, board ->
@@ -317,7 +317,7 @@ class BoardsListViewModel(
         manageBoardUseCase.unarchiveBoard(account, boardId, board)
     }
 
-    /** For the changes that need the board as it is now, because the server replaces it whole. */
+    /** For the changes that depend on how the board is now. */
     private fun actionOn(boardId: Int, failure: String, block: suspend (NextcloudAccount, Board) -> Result<*>) {
         val board = _boards.value.find { it.id == boardId } ?: return
         action(failure) { account -> block(account, board) }
@@ -395,8 +395,8 @@ class BoardsListViewModel(
             block(account).onSuccess { selectBoard(boardId) }
         }
 
-    fun shareBoard(boardId: Int, userName: String) = detailAction(boardId, "Couldn't share the board") { account ->
-        manageBoardUseCase.shareBoard(account = account, boardId = boardId, userName = userName)
+    fun shareBoard(boardId: Int, participant: User) = detailAction(boardId, "Couldn't share the board") { account ->
+        manageBoardUseCase.shareBoard(account = account, boardId = boardId, participant = participant)
     }
 
     fun removeUserFromBoard(boardId: Int, aclId: Int) =

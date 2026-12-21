@@ -710,6 +710,7 @@ class FakeCardsCommentRepository : CommentRepository {
     override fun observePendingDeleteComments(): Flow<List<Comment>> = flowOf(emptyList())
     override suspend fun markCommentAsSynced(oldId: Int, newId: Int, comment: Comment) {}
     override suspend fun deletePendingComment(commentId: Int) {}
+    override suspend fun discardPendingComment(commentId: Int) = deletePendingComment(commentId)
 
 
 }

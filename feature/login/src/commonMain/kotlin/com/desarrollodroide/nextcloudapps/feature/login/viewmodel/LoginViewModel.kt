@@ -544,7 +544,9 @@ class LoginViewModel(
                         loginName = link.loginName,
                         appPassword = appPassword
                     ),
-                    originalServerUrl = serverUrl
+                    originalServerUrl = serverUrl,
+                    // The one of an `nc://login/` was created by the user, who may have it in more places.
+                    ownsAppPassword = link.isOneTimeCode
                 )
 
                 val account = when (result) {

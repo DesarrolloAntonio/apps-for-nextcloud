@@ -389,9 +389,8 @@ class ShareCardViewModelTest {
     }
 
     @Test
-    fun `adding to a card only sends the description with the shared text at the end`() = runTest {
-        // The Deck PUT is a full replacement. Only the description travels; the rest is filled in
-        // by the repository from the cache. Sending more (or less) would erase fields.
+    fun `adding to a card sends what is added and not the description of the device`() = runTest {
+        // It may have been rewritten on the web since then, and that would be lost.
         stackRepo.stacksFlow.value = listOf(
             testStack(
                 id = 10,
@@ -407,7 +406,7 @@ class ShareCardViewModelTest {
         assertTrue(cardRepo.createCardCalls.isEmpty(), "\"Add to card\" does not create any card")
         assertEquals(Triple(1, 10, 7), cardRepo.updateCardTargets.single())
         assertEquals(
-            UpdateCardRequest(description = Patch.Set("Previous notes\n\nCheck this out https://example.com/article")),
+            UpdateCardRequest(appendToDescription = "Check this out https://example.com/article"),
             cardRepo.updateCardRequests.single()
         )
         assertEquals(listOf(1 to 10), remembered)

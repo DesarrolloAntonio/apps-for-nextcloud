@@ -266,9 +266,10 @@ fun AclRule.toEntity(): AclRuleEntity =
 
 fun BoardWithAcl.toDomain(): Board = board.toDomain().copy(
     acl = acl.map { it.toDomain() },
+    // The people. A group or a team has access too, but a card cannot be assigned to it as if it were somebody.
     users = buildList {
         add(board.toDomain().owner)
-        addAll(acl.map { it.toDomain().participant })
+        addAll(acl.filter { it.type == AclRule.TYPE_USER }.map { it.toDomain().participant })
     }.distinctBy { it.uid }
 )
 
@@ -281,7 +282,6 @@ fun CommentEntity.toDomain(): Comment = Comment(
     actorType = actorType,
     actorDisplayName = actorDisplayName,
     creationDateTime = creationDateTime,
-    mentions = emptyList(),
     replyTo = null
 )
 

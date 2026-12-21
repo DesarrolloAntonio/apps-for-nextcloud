@@ -76,9 +76,11 @@ class LoginUseCase(
         return authRepository.pollLoginFlow(pollEndpoint, token)
     }
     
+    /** @param ownsAppPassword see [NextcloudAccount.ownsAppPassword]. */
     suspend fun completeLoginFlow(
         pollResponse: PollResponse,
-        originalServerUrl: String
+        originalServerUrl: String,
+        ownsAppPassword: Boolean = true
     ): AuthResult {
         logger.d { "Completing login flow for user: ${pollResponse.loginName}" }
         
@@ -86,7 +88,8 @@ class LoginUseCase(
         
         val account = authRepository.createAccountFromPollResponse(
             pollResponse = pollResponse,
-            originalServerUrl = normalizedUrl
+            originalServerUrl = normalizedUrl,
+            ownsAppPassword = ownsAppPassword
         )
         
         return AuthResult.Success(account)

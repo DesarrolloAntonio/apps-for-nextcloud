@@ -3,7 +3,7 @@ package com.desarrollodroide.nextcloudapps
 import co.touchlab.kermit.Logger
 import co.touchlab.kermit.Severity
 import com.desarrollodroide.nextcloudapps.di.appModule
-import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.ImageCache
+import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.PlatformAccountData
 import kotlin.experimental.ExperimentalNativeApi
 import kotlin.native.Platform
 import org.koin.core.context.startKoin
@@ -13,9 +13,12 @@ import platform.Foundation.NSURLCache
 /**
  * Initialize Koin for iOS.
  * Call this once at app startup before accessing any dependencies.
+ *
+ * @param forgetShareDestinations deletes what the share extension knows of the account. It is in the App Group, which only
+ *   Swift handles.
  */
 @OptIn(ExperimentalNativeApi::class)
-fun doInitKoin() {
+fun doInitKoin(forgetShareDestinations: () -> Unit) {
     // In release, errors only, as in `NextcloudApplication` (Android). Otherwise the shared code's `logger.d`
     // calls would reach the system log with the user and the server.
     Logger.setMinSeverity(if (Platform.isDebugBinary) Severity.Verbose else Severity.Error)
@@ -23,7 +26,14 @@ fun doInitKoin() {
         modules(
             appModule,
             // Every image of the app goes through the shared cache: see `CachedAsyncImage`.
-            module { single { ImageCache { NSURLCache.sharedURLCache.removeAllCachedResponses() } } }
+            module {
+                single {
+                    PlatformAccountData {
+                        NSURLCache.sharedURLCache.removeAllCachedResponses()
+                        forgetShareDestinations()
+                    }
+                }
+            }
         )
     }
 }

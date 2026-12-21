@@ -26,6 +26,11 @@ data class StackEntity(
     val lastModified: Long,
     val order: Int,
     val etag: String? = null,
+    /**
+     * Which fields the user touched offline, separated by commas. The Deck PUT replaces the whole list, so the rest has
+     * to be sent as it is on the server by then. `null` = a queued row that does not record it: it is uploaded in full.
+     */
+    val pendingFields: String? = null,
     val syncStatus: SyncStatus = SyncStatus.SYNCED,
     val cachedAt: Long = 0
 )

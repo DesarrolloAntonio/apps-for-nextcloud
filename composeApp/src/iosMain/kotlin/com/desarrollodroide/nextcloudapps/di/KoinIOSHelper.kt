@@ -1,5 +1,6 @@
 package com.desarrollodroide.nextcloudapps.di
 
+import androidx.lifecycle.viewModelScope
 import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.SessionUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.SyncAllPendingChangesUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.share.ExportShareDestinationsUseCase
@@ -37,9 +38,14 @@ import com.desarrollodroide.nextcloudapps.model.deck.Comment
 import com.desarrollodroide.nextcloudapps.model.deck.PendingSyncOperation
 import com.desarrollodroide.nextcloudapps.util.FlowWrapper
 import com.desarrollodroide.nextcloudapps.util.asWrapper
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.get
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * Helper class to provide Koin dependencies to iOS/Swift code.
@@ -86,13 +92,16 @@ class KoinIOSHelper : KoinComponent {
      * It is called from Swift when the session HAS ended, not when the logout is triggered: cancelling along the way
      * would leave it half done.
      *
-     * KNOWN LIMIT: only the references are released. `ViewModel.clear()` —the only thing that
-     * cancels the `viewModelScope`— is `internal` in androidx.lifecycle, so from here there is no
-     * way to stop their coroutines: the old VMs keep observing Room until the GC collects them.
-     * It is not serious because nobody looks at their state, but in the meantime it is wasted work. Closing it
-     * completely requires the VMs to expose their own `dispose()`, on both platforms.
+     * Their work is cancelled too. Nobody calls `ViewModel.clear()` here, and what they observe never ends: without
+     * this, each change of account would leave three more watching the database until the app is closed. Not at once,
+     * so that they finish saving what was being written.
      */
     fun resetFeatureViewModels() {
+        val old = listOfNotNull(upcomingCardsViewModelRef, bookmarksViewModelRef, notesViewModelRef)
+        MainScope().launch {
+            delay(30.seconds)
+            old.forEach { it.viewModelScope.cancel() }
+        }
         upcomingCardsViewModelRef = null
         bookmarksViewModelRef = null
         notesViewModelRef = null

@@ -120,7 +120,6 @@ fun testComment(
     actorType = "users",
     actorDisplayName = "Test User",
     creationDateTime = "2024-01-01T00:00:00+00:00",
-    mentions = emptyList(),
     replyTo = null
 )
 
@@ -231,7 +230,6 @@ class FakeCardRepository : CardRepository {
         account: NextcloudAccount, boardId: Int, stackId: Int, cardId: Int, labelId: Int
     ) = removeLabelResult
 
-    override suspend fun hasPendingOperations() = false
     override suspend fun getPendingCreateCards() = emptyList<Card>()
     override suspend fun getPendingUpdateCards() = emptyList<Card>()
     override suspend fun getPendingUpdateFields(cardId: Int): Set<String> = emptySet()
@@ -291,7 +289,8 @@ class FakeBoardRepository : BoardRepository {
     var cardActivityResult: Result<List<Activity>> = Result.success(emptyList())
 
     val updateBoardCalls = mutableListOf<Pair<Int, UpdateBoardRequest>>()
-    var clearBoardsCacheCalled = false
+    var cacheClears = 0
+    val clearBoardsCacheCalled get() = cacheClears > 0
     var clearLocalCacheCalled = false
 
     override fun observeBoards(account: NextcloudAccount) = boardsFlow
@@ -309,7 +308,6 @@ class FakeBoardRepository : BoardRepository {
         return mergeResult
     }
     override suspend fun refreshBoard(account: NextcloudAccount, boardId: Int) = refreshBoardResult
-    override suspend fun hasPendingOperations() = hasPendingOps
     override suspend fun createBoard(account: NextcloudAccount, title: String, color: String) = createBoardResult
     override suspend fun updateBoard(account: NextcloudAccount, boardId: Int, request: UpdateBoardRequest): Result<Board> {
         updateBoardCalls.add(boardId to request)
@@ -321,7 +319,7 @@ class FakeBoardRepository : BoardRepository {
         withAssignments: Boolean, withLabels: Boolean, withDueDate: Boolean,
         moveCardsToLeftStack: Boolean, restoreArchivedCards: Boolean
     ) = cloneBoardResult
-    override suspend fun clearBoardsCache() { clearBoardsCacheCalled = true }
+    override suspend fun clearBoardsCache() { cacheClears++ }
     override suspend fun clearLocalCache() { clearLocalCacheCalled = true }
     override suspend fun hasCachedBoards() = hasCached
     override suspend fun getPendingCreateBoards() = emptyList<Board>()
@@ -344,7 +342,7 @@ class FakeBoardRepository : BoardRepository {
     override fun observePendingCreateBoards() = flowOf(emptyList<Board>())
     override fun observePendingUpdateBoards() = flowOf(emptyList<Board>())
     override fun observePendingDeleteBoards() = flowOf(emptyList<Board>())
-    override suspend fun shareBoard(account: NextcloudAccount, boardId: Int, userName: String) = shareBoardResult
+    override suspend fun shareBoard(account: NextcloudAccount, boardId: Int, participant: com.desarrollodroide.nextcloudapps.model.User) = shareBoardResult
     override suspend fun removeUserFromBoard(account: NextcloudAccount, boardId: Int, aclId: Int) = removeUserResult
     override suspend fun updateBoardPermissions(
         account: NextcloudAccount, boardId: Int, aclId: Int,
@@ -401,7 +399,18 @@ class FakeStackRepository : StackRepository {
     override fun observeStacks(boardId: Int) = stacksFlow
 
     override suspend fun createStack(account: NextcloudAccount, boardId: Int, title: String, order: Int) = createStackResult
-    override suspend fun updateStack(account: NextcloudAccount, boardId: Int, stackId: Int, request: UpdateStackRequest) = updateStackResult
+    /** List, change and the server copy it was given, of each `updateStack`. */
+    val updateStackCalls = mutableListOf<Triple<Int, UpdateStackRequest, Stack?>>()
+    override suspend fun updateStack(account: NextcloudAccount, boardId: Int, stackId: Int, request: UpdateStackRequest, onServer: Stack?): Result<Stack> {
+        updateStackCalls += Triple(stackId, request, onServer)
+        return updateStackResult
+    }
+    var serverStacks: Result<List<Stack>> = Result.success(emptyList())
+    var serverStacksReads = 0
+    override suspend fun getServerStacks(boardId: Int): Result<List<Stack>> {
+        serverStacksReads++
+        return serverStacks
+    }
     override suspend fun deleteStack(account: NextcloudAccount, boardId: Int, stackId: Int) = deleteStackResult
 
     override suspend fun getPendingCreateStacks(boardId: Int) = emptyList<Stack>()
@@ -446,6 +455,8 @@ class FakeCommentRepository : CommentRepository {
     override fun observePendingUpdateComments() = flowOf(emptyList<Comment>())
     override fun observePendingDeleteComments() = flowOf(emptyList<Comment>())
     override suspend fun deletePendingComment(commentId: Int) {}
+    val discardedComments = mutableListOf<Int>()
+    override suspend fun discardPendingComment(commentId: Int) { discardedComments += commentId }
     override suspend fun markCommentAsSynced(oldId: Int, newId: Int, comment: Comment) {}
 }
 
@@ -490,7 +501,7 @@ class FakeAuthRepository : AuthRepository {
     override suspend fun loginDirect(serverUrl: String, username: String, password: String) = AuthResult.Error("Not implemented")
     override suspend fun startLoginFlow(serverUrl: String) = AuthResult.Error("Not implemented")
     override suspend fun pollLoginFlow(pollEndpoint: String, token: String): PollResponse? = null
-    override suspend fun createAccountFromPollResponse(pollResponse: PollResponse, originalServerUrl: String) = testAccount()
+    override suspend fun createAccountFromPollResponse(pollResponse: PollResponse, originalServerUrl: String, ownsAppPassword: Boolean) = testAccount()
 
     override suspend fun validateServer(
         serverUrl: String,
@@ -506,6 +517,7 @@ class FakeAuthRepository : AuthRepository {
             productName = "",
         )
     override suspend fun saveSession(account: NextcloudAccount): Result<Unit> = Result.success(Unit)
+    override suspend fun revokeAppPassword(account: NextcloudAccount) = Unit
     override suspend fun clearSession() { currentSession = null }
     var isAcceptedResult = true
     override suspend fun isAccepted(account: NextcloudAccount) = isAcceptedResult

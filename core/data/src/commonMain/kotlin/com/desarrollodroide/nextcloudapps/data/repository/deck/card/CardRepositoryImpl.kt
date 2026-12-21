@@ -8,6 +8,8 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.CancellationException
 import com.desarrollodroide.nextcloudapps.data.sync.InFlightUploads
+import com.desarrollodroide.nextcloudapps.data.sync.pendingFieldSet
+import com.desarrollodroide.nextcloudapps.data.sync.pendingFieldsAfter
 import com.desarrollodroide.nextcloudapps.data.sync.TempIds
 import com.desarrollodroide.nextcloudapps.data.sync.UploadedIds
 import co.touchlab.kermit.Logger
@@ -17,6 +19,7 @@ import com.desarrollodroide.nextcloudapps.data.database.entities.CardLabelCrossR
 import com.desarrollodroide.nextcloudapps.data.database.mappers.toDomain
 import com.desarrollodroide.nextcloudapps.data.database.mappers.toEntity
 import com.desarrollodroide.nextcloudapps.domain.repository.deck.card.CardRepository
+import com.desarrollodroide.nextcloudapps.domain.usecase.share.appendShared
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.deck.AssignedUser
 import com.desarrollodroide.nextcloudapps.model.deck.Card
@@ -352,7 +355,7 @@ class CardRepositoryImpl(
                 stackId = stackId,
                 cardId = cardId,
                 title = request.title.orElse(pendingOrServer("title", current.title, cached.title)),
-                description = request.description.orElse(
+                description = request.descriptionOver(
                     pendingOrServer("description", current.description, cached.description)
                 ),
                 type = current.type,
@@ -410,7 +413,7 @@ class CardRepositoryImpl(
                 // elsewhere while there was no network.
                 val touchedFields = buildSet {
                     if (request.title is Patch.Set) add("title")
-                    if (request.description is Patch.Set) add("description")
+                    if (request.description is Patch.Set || request.appendToDescription != null) add("description")
                     if (request.order is Patch.Set) add("order")
                     if (request.duedate is Patch.Set) add("duedate")
                     if (request.archived is Patch.Set) add("archived")
@@ -421,7 +424,7 @@ class CardRepositoryImpl(
                 val updatedCard = existingCard.copy(
                     pendingFields = existingCard.pendingFieldsWith(touchedFields),
                     title = request.title.orElse(existingCard.title),
-                    description = request.description.orElse(existingCard.description),
+                    description = request.descriptionOver(existingCard.description),
                     order = request.order.orElse(existingCard.order),
                     duedate = request.duedate.orElse(existingCard.duedate),
                     archived = request.archived.orElse(existingCard.archived),
@@ -592,17 +595,17 @@ class CardRepositoryImpl(
         }
     }
 
-    /** The fields edited here that the server does not have yet. */
-    private fun CardEntity.pendingFieldSet(): Set<String> =
-        pendingFields?.split(",")?.filter { it.isNotBlank() }?.toSet().orEmpty()
+    /** The description that [this] leaves over [current]. */
+    private fun UpdateCardRequest.descriptionOver(current: String?): String? {
+        val description = description.orElse(current)
+        return appendToDescription?.let { appendShared(description, it) } ?: description
+    }
 
-    /** `null` = already pending without a record of what was edited: it has to keep uploading in full. */
+    /** The fields edited here that the server does not have yet. */
+    private fun CardEntity.pendingFieldSet(): Set<String> = pendingFields.pendingFieldSet()
+
     private fun CardEntity.pendingFieldsWith(fields: Set<String>): String? =
-        if (syncStatus == SyncStatus.PENDING_UPDATE && pendingFields == null) {
-            null
-        } else {
-            (pendingFieldSet() + fields).joinToString(",")
-        }
+        pendingFieldsAfter(pendingFields, syncStatus, fields)
 
     /**
      * This row (just arrived from the server) with the fields [local] has pending upload, and still queued. A
@@ -800,14 +803,6 @@ class CardRepositoryImpl(
     }
     
     // Sync-specific methods
-    override suspend fun hasPendingOperations(): Boolean {
-        val pendingCreate = cardDao.getPendingCreateCardsCount() > 0
-        val pendingUpdate = cardDao.getPendingUpdateCardsCount() > 0
-        val pendingDelete = cardDao.getPendingDeleteCardsCount() > 0
-        val pendingClone = pendingCloneOpDao.count() > 0
-        return pendingCreate || pendingUpdate || pendingDelete || pendingClone
-    }
-
     override suspend fun getPendingCreateCards(): List<Card> {
         return cardDao.getCardsBySyncStatus(SyncStatus.PENDING_CREATE)
             .map { it.toDomain() }

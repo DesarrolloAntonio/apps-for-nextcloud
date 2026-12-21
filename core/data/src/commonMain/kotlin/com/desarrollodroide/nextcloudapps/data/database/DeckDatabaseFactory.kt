@@ -43,6 +43,18 @@ val DECK_MIGRATION_3_4: Migration = object : Migration(3, 4) {
     }
 }
 
+/**
+ * 4 → 5: `pendingFields` in `boards` and `stacks`, like the one of `cards`, and `comments.serverMessage`, the text that
+ * an edit made offline replaces. All nullable: what was already queued has no record of either.
+ */
+val DECK_MIGRATION_4_5: Migration = object : Migration(4, 5) {
+    override fun migrate(connection: SQLiteConnection) {
+        connection.execSQL("ALTER TABLE `boards` ADD COLUMN `pendingFields` TEXT")
+        connection.execSQL("ALTER TABLE `stacks` ADD COLUMN `pendingFields` TEXT")
+        connection.execSQL("ALTER TABLE `comments` ADD COLUMN `serverMessage` TEXT")
+    }
+}
+
 fun openDeckDatabase(): DeckDatabase =
     databaseBuilder<DeckDatabase>("deck_database.db")
-        .open(DECK_MIGRATION_1_2, DECK_MIGRATION_2_3, DECK_MIGRATION_3_4)
+        .open(DECK_MIGRATION_1_2, DECK_MIGRATION_2_3, DECK_MIGRATION_3_4, DECK_MIGRATION_4_5)

@@ -24,12 +24,20 @@ interface StackRepository {
         order: Int
     ): Result<Stack>
 
+    /**
+     * @param onServer the list as the server has it, if it has just been read. Without it, it is read here: the server
+     *   wants the whole list, and what [request] does not change cannot go as the device has it, which may be behind.
+     */
     suspend fun updateStack(
         account: NextcloudAccount,
         boardId: Int,
         stackId: Int,
-        request: UpdateStackRequest
+        request: UpdateStackRequest,
+        onServer: Stack? = null
     ): Result<Stack>
+
+    /** The lists of a board as they are on the server, without saving them. */
+    suspend fun getServerStacks(boardId: Int): Result<List<Stack>> = Result.success(emptyList())
 
     suspend fun deleteStack(
         account: NextcloudAccount,
@@ -39,6 +47,9 @@ interface StackRepository {
 
     suspend fun getPendingCreateStacks(boardId: Int): List<Stack>
     suspend fun getPendingUpdateStacks(boardId: Int): List<Stack>
+
+    /** What was edited in one of [getPendingUpdateStacks]: `title`, `order`. Empty = not known, so all of it. */
+    suspend fun getPendingUpdateFields(stackId: Int): Set<String> = emptySet()
     suspend fun getPendingDeleteStacks(boardId: Int): List<Stack>
 
     fun observePendingCreateStacks(boardId: Int): Flow<List<Stack>>

@@ -21,13 +21,7 @@ import com.desarrollodroide.nextcloudapps.model.deck.pendingLabelId
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 
-/**
- * UseCase for synchronizing pending offline operations with the server.
- * Adds business logic layer on top of SyncManager:
- * - Retry with exponential backoff
- * - Error handling and recovery
- * - Business validations
- */
+/** What the screens can do with the queue of Deck: see it, upload it now and discard something from it. */
 class SyncPendingOperationsUseCase(
     private val syncManager: SyncManager,
     private val stackRepository: StackRepository,
@@ -138,7 +132,7 @@ class SyncPendingOperationsUseCase(
                 PendingSyncOperationType.COMMENT_CREATE,
                 PendingSyncOperationType.COMMENT_UPDATE,
                 PendingSyncOperationType.COMMENT_DELETE -> {
-                    commentRepository.deletePendingComment(operation.entityId)
+                    commentRepository.discardPendingComment(operation.entityId)
                 }
                 // No `else` on purpose: a new type without a discard must not compile, instead of failing
                 // silently.

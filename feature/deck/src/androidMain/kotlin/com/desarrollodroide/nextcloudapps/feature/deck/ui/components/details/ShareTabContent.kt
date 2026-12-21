@@ -68,7 +68,7 @@ import com.desarrollodroide.nextcloudapps.model.deck.Owner
 @Composable
 fun ShareTabContent(
     board: Board,
-    onShareWithUser: (String) -> Unit,
+    onShareWithUser: (com.desarrollodroide.nextcloudapps.model.User) -> Unit,
     onRemoveUser: (AclRule) -> Unit,
     onUpdatePermissions: (AclRule, Boolean, Boolean, Boolean) -> Unit,
     onTransferOwnership: (AclRule) -> Unit,
@@ -85,19 +85,13 @@ fun ShareTabContent(
     var showAddUserSheet by remember { mutableStateOf(false) }
     var searchText by remember { mutableStateOf("") }
 
-    val alreadySharedUids = remember(board) {
-        buildSet {
-            add(board.owner.uid)
-            board.acl.forEach { acl ->
-                add(acl.participant.uid)
-            }
-        }
+    // With what each one is: a group may be called like somebody.
+    val alreadyShared = remember(board) {
+        board.acl.map { it.participant.uid to it.isGroup }.toSet() + (board.owner.uid to false)
     }
 
-    val filteredUsers = remember(searchedUsers, alreadySharedUids) {
-        searchedUsers.filter { user ->
-            !alreadySharedUids.contains(user.username)
-        }
+    val filteredUsers = remember(searchedUsers, alreadyShared) {
+        searchedUsers.filter { (it.username to it.isGroup) !in alreadyShared }
     }
 
     LazyColumn(
@@ -298,7 +292,7 @@ fun ShareTabContent(
                                     .fillMaxWidth()
                                     .padding(vertical = 4.dp),
                                 onClick = {
-                                    onShareWithUser(user.username)
+                                    onShareWithUser(user)
                                     showAddUserSheet = false
                                     searchText = ""
                                     onClearSearch()
@@ -339,9 +333,10 @@ fun ShareTabContent(
                                             fontSize = 16.sp,
                                             fontWeight = FontWeight.Medium
                                         )
-                                        if (user.email != null) {
+                                        val subtitle = if (user.isGroup) "Group" else user.email
+                                        if (subtitle != null) {
                                             Text(
-                                                text = user.email ?: "",
+                                                text = subtitle,
                                                 fontSize = 14.sp,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                                             )
@@ -443,7 +438,7 @@ private fun SharedUserItem(
     var showTransferDialog by remember { mutableStateOf(false) }
     var isUpdatingShare by remember { mutableStateOf(false) }
     var isUpdatingManage by remember { mutableStateOf(false) }
-    val isGroup = acl.type == 1
+    val isGroup = acl.isGroup
 
     LaunchedEffect(acl.permissionShare, lastActionFailed) { isUpdatingShare = false }
     LaunchedEffect(acl.permissionManage, lastActionFailed) { isUpdatingManage = false }

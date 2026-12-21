@@ -6,11 +6,9 @@ import com.desarrollodroide.nextcloudapps.domain.usecase.deck.ManageCardsUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.deck.ObserveBoardsUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.SessionUseCase
 import com.desarrollodroide.nextcloudapps.feature.ui.components.share.SharedText
-import com.desarrollodroide.nextcloudapps.feature.ui.components.share.appendSharedText
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.deck.Board
 import com.desarrollodroide.nextcloudapps.model.deck.Card
-import com.desarrollodroide.nextcloudapps.model.deck.Patch
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -248,21 +246,15 @@ class ShareCardViewModel(
     }
 
     /**
-     * "Add to card": the card description with the shared content at the end. Only the description
-     * is sent; the repository fills in the rest from the cache (the Deck PUT replaces the whole card).
+     * "Add to card": the shared content goes at the end of the description that the card has now, which may not be the
+     * one of the sheet.
      */
     private fun appendToCard(ready: ShareCardState.Ready, session: NextcloudAccount, boardId: Int, stackId: Int) {
         val cardId = ready.selectedCardId ?: return
         val card = cardsByStack[stackId]?.firstOrNull { it.id == cardId } ?: return
         updateReady { it.copy(isSaving = true, error = null) }
         viewModelScope.launch {
-            manageCards.updateCard(
-                account = session,
-                boardId = boardId,
-                stackId = stackId,
-                cardId = cardId,
-                description = Patch.Set(appendSharedText(card.description, ready.description))
-            ).onSuccess {
+            manageCards.appendToDescription(session, boardId, stackId, cardId, ready.description).onSuccess {
                 remember(boardId, stackId)
                 _state.value = ShareCardState.Saved(
                     boardId = boardId,

@@ -7,7 +7,9 @@ import com.desarrollodroide.nextcloudapps.data.repository.deck.deckCard
 import com.desarrollodroide.nextcloudapps.data.repository.deck.deckComment
 import com.desarrollodroide.nextcloudapps.data.repository.deck.deckStack
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
+import com.desarrollodroide.nextcloudapps.model.deck.Stack
 import com.desarrollodroide.nextcloudapps.model.deck.SyncStatus
+import com.desarrollodroide.nextcloudapps.model.deck.UpdateStackRequest
 import com.desarrollodroide.nextcloudapps.model.HttpException
 import com.desarrollodroide.nextcloudapps.network.api.deck.StacksResponse
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.CardDTO
@@ -302,6 +304,48 @@ class StackRepositoryImplTest {
 
         assertNotNull(db.store.stacks[-3], "it is another list, and it has not been uploaded")
         assertNotNull(db.store.cards[-4], "its cards would go with it by CASCADE")
+    }
+
+    @Test
+    fun `renaming a list leaves it where it has been put on the web`() = runTest {
+        db.store.boards[1] = deckBoard(1)
+        db.store.stacks[10] = deckStack(10, 1, title = "Old", order = 0)
+        api.getStacksResult = StacksResponse(listOf(stackDto(10, 1, emptyList()).copy(order = 4)), etag = null)
+
+        repository.updateStack(stackTestAccount, 1, 10, UpdateStackRequest(title = "New")).getOrThrow()
+
+        assertEquals(Triple(10, "New", 4), api.updatedStacks.single())
+    }
+
+    @Test
+    fun `moving a list keeps the name it was given on the web`() = runTest {
+        db.store.boards[1] = deckBoard(1)
+        db.store.stacks[10] = deckStack(10, 1, title = "Old", order = 0)
+        api.getStacksError = AssertionError("it has already been read")
+
+        repository.updateStack(
+            stackTestAccount, 1, 10, UpdateStackRequest(order = 2), onServer = Stack(10, "Of the web", 1, lastModified = 0, order = 0)
+        ).getOrThrow()
+
+        assertEquals(Triple(10, "Of the web", 2), api.updatedStacks.single())
+        assertEquals("Of the web", db.store.stacks[10]?.title)
+    }
+
+    @Test
+    fun `a list changed offline or created offline waits with what was changed`() = runTest {
+        db.store.boards[1] = deckBoard(1)
+        db.store.stacks[10] = deckStack(10, 1)
+        db.store.stacks[-3] = deckStack(-3, 1, syncStatus = SyncStatus.PENDING_CREATE)
+        api.getStacksError = RuntimeException("no network")
+
+        repository.updateStack(stackTestAccount, 1, 10, UpdateStackRequest(order = 2)).getOrThrow()
+        api.getStacksError = null
+        api.getStacksResult = StacksResponse(listOf(stackDto(10, 1, emptyList())), etag = null)
+        repository.updateStack(stackTestAccount, 1, -3, UpdateStackRequest(title = "New")).getOrThrow()
+
+        assertEquals(setOf("order"), repository.getPendingUpdateFields(10))
+        assertEquals("New" to SyncStatus.PENDING_CREATE, db.store.stacks[-3]?.let { it.title to it.syncStatus })
+        assertTrue(api.updatedStacks.isEmpty(), "the server does not have it yet")
     }
 
     @Test

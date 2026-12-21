@@ -165,10 +165,9 @@ class ManageFoldersUseCaseTest {
 
     @Test
     fun `moveFolder into its own descendant returns failure`() = runTest {
-        // folder 3's subtree (via getFolderHierarchy(root = 3)) contains folder 9, nested under 5
-        repository.getFolderHierarchyResult = Result.success(
-            listOf(testFolder(id = 5, children = listOf(testFolder(id = 9))))
-        )
+        // 1 > 3 > 5 > 9
+        val nested = testFolder(id = 3, children = listOf(testFolder(id = 5, children = listOf(testFolder(id = 9)))))
+        repository.observeFoldersFlow = flowOf(listOf(testFolder(id = 1, children = listOf(nested))))
 
         val result = useCase.moveFolder(account, folderId = 3, newParentId = 9)
 
@@ -178,16 +177,16 @@ class ManageFoldersUseCaseTest {
     }
 
     @Test
-    fun `moveFolder to root skips the descendant check`() = runTest {
-        // Moving to root (-1) must not query the hierarchy at all: even a failing
-        // hierarchy result should not block the move.
-        repository.getFolderHierarchyResult = Result.failure(RuntimeException("should not be called"))
-        repository.updateFolderResult = Result.success(testFolder(id = 3, parentFolder = -1))
+    fun `a folder can be moved without a connection`() = runTest {
+        repository.getFolderHierarchyResult = Result.failure(RuntimeException("no network"))
+        repository.observeFoldersFlow = flowOf(
+            listOf(testFolder(id = 3, children = listOf(testFolder(id = 5))), testFolder(id = 7))
+        )
+        repository.updateFolderResult = Result.success(testFolder(id = 3))
 
-        val result = useCase.moveFolder(account, folderId = 3, newParentId = -1)
+        for (parent in listOf(-1, 7)) assertTrue(useCase.moveFolder(account, folderId = 3, newParentId = parent).isSuccess)
 
-        assertTrue(result.isSuccess)
-        assertEquals(1, repository.updateFolderCalls.size)
+        assertEquals(2, repository.updateFolderCalls.size)
     }
 
     // MARK: - getFolderContents

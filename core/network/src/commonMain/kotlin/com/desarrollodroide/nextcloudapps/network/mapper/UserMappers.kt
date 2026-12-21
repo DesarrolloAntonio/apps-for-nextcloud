@@ -9,6 +9,7 @@ fun SearchResultDTO.toDomain(): User {
         username = id,
         displayName = label,
         email = shareWithDisplayNameUnique,
-        avatarUrl = null
+        avatarUrl = null,
+        isGroup = source == "groups"
     )
 }

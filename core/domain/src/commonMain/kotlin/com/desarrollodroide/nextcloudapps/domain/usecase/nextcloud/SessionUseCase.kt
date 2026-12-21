@@ -13,8 +13,11 @@ import com.desarrollodroide.nextcloudapps.model.SavedCredentials
 import com.desarrollodroide.nextcloudapps.model.SessionInfo
 import kotlinx.coroutines.flow.StateFlow
 
-/** The images seen in the articles and the cards. Each platform keeps them in its own way. */
-fun interface ImageCache {
+/**
+ * What each platform keeps of an account by its own means: the images that have been seen, and the last board, category
+ * and folder something was shared to. Their ids are of its server: in another one they are somebody else's board.
+ */
+fun interface PlatformAccountData {
     suspend fun clear()
 }
 
@@ -28,7 +31,7 @@ class SessionUseCase(
     private val notesRepository: NotesRepository? = null,
     private val bookmarksRepository: BookmarksRepository? = null,
     private val stackRepository: StackRepository? = null,
-    private val imageCache: ImageCache? = null,
+    private val platformData: PlatformAccountData? = null,
     // Injectable so tests can skip the platform WebView: its cleanup callback never arrives in a
     // Kotlin/Native test binary, and the logout would never finish.
     private val clearWebViewCookies: suspend () -> Unit = ::clearWebViewSession
@@ -76,7 +79,10 @@ class SessionUseCase(
             logger.w { "The data on the device belongs to another account; deleting it" }
             clearLocalData()
         }
-        return authRepository.saveSession(account).onSuccess { authRepository.setLocalDataOwner(account) }
+        return authRepository.saveSession(account)
+            .onSuccess { authRepository.setLocalDataOwner(account) }
+            // Nobody will use the password that has just been created.
+            .onFailure { authRepository.revokeAppPassword(account) }
     }
 
     suspend fun getCurrentSession(): NextcloudAccount? {
@@ -93,7 +99,7 @@ class SessionUseCase(
     }
 
     /**
-     * Signs out and deletes from the device every trace of the previous account.
+     * Signs out and deletes from the device every trace of the previous account, and its app password from the server.
      *
      * The ORDER matters: the caches are cleaned BEFORE dropping the session. The other way round, a cleanup
      * step that needs the account (or that triggers a read) finds itself without a session.
@@ -116,6 +122,9 @@ class SessionUseCase(
         // authenticated as the previous user.
         step("WebView cookies") { clearWebViewCookies() }
 
+        // Otherwise it would go on opening the account, and one more would be left on the server for each sign-in.
+        step("app password") { authRepository.getCurrentSession()?.let { authRepository.revokeAppPassword(it) } }
+
         // The session goes last: any of the cleanups above may need it.
         step("session") {
             authRepository.clearSession()
@@ -125,7 +134,7 @@ class SessionUseCase(
         logger.d { "Logout finished" }
     }
 
-    /** Room, sync state and images, each one isolated. */
+    /** Room, sync state and what the platform keeps, each one isolated. */
     private suspend fun clearLocalData() {
         step("Deck database") { boardRepository.clearLocalCache() }
         step("Deck boards ETag") { boardRepository.clearBoardsCache() }
@@ -135,7 +144,7 @@ class SessionUseCase(
         // they hold the previous account's data on the device.
         step("Notes database") { notesRepository?.clearLocalCache() }
         step("Bookmarks database + root hash") { bookmarksRepository?.clearLocalCache() }
-        step("images") { imageCache?.clear() }
+        step("images and share destinations") { platformData?.clear() }
     }
 
     /** Runs a logout step without letting its failure prevent the following ones. */

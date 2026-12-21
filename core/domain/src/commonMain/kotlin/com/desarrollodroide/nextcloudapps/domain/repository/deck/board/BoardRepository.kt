@@ -1,6 +1,7 @@
 package com.desarrollodroide.nextcloudapps.domain.repository.deck.board
 
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
+import com.desarrollodroide.nextcloudapps.model.User
 import com.desarrollodroide.nextcloudapps.model.deck.Activity
 import com.desarrollodroide.nextcloudapps.model.deck.Board
 import com.desarrollodroide.nextcloudapps.model.deck.Label
@@ -28,9 +29,6 @@ interface BoardRepository {
      */
     suspend fun refreshBoard(account: NextcloudAccount, boardId: Int): Result<Boolean>
     
-    // Check if there are pending operations
-    suspend fun hasPendingOperations(): Boolean
-    
     // CRUD operations
     suspend fun createBoard(account: NextcloudAccount, title: String, color: String): Result<Board>
     suspend fun updateBoard(account: NextcloudAccount, boardId: Int, request: UpdateBoardRequest): Result<Board>
@@ -54,6 +52,9 @@ interface BoardRepository {
     // Sync-specific operations
     suspend fun getPendingCreateBoards(): List<Board>
     suspend fun getPendingUpdateBoards(): List<Board>
+
+    /** What was edited in one of [getPendingUpdateBoards]: `title`, `color`, `archived`. Empty = not known, so all. */
+    suspend fun getPendingUpdateFields(boardId: Int): Set<String> = emptySet()
     suspend fun getPendingDeleteBoards(): List<Board>
     suspend fun replacePendingBoard(oldId: Int, newBoard: Board)
     suspend fun markBoardAsSynced(boardId: Int)
@@ -81,7 +82,7 @@ interface BoardRepository {
     fun observePendingUpdateBoards(): Flow<List<Board>>
     fun observePendingDeleteBoards(): Flow<List<Board>>
     
-    suspend fun shareBoard(account: NextcloudAccount, boardId: Int, userName: String): Result<Unit>
+    suspend fun shareBoard(account: NextcloudAccount, boardId: Int, participant: User): Result<Unit>
     suspend fun removeUserFromBoard(account: NextcloudAccount, boardId: Int, aclId: Int): Result<Unit>
     suspend fun updateBoardPermissions(account: NextcloudAccount, boardId: Int, aclId: Int, canEdit: Boolean, canShare: Boolean, canManage: Boolean): Result<Unit>
     suspend fun transferBoardOwnership(account: NextcloudAccount, boardId: Int, newOwnerUid: String): Result<Unit>

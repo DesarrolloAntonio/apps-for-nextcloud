@@ -33,6 +33,7 @@ import com.desarrollodroide.nextcloudapps.network.model.response.deck.AssignedUs
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.BoardDTO
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.CardDTO
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.LabelDTO
+import com.desarrollodroide.nextcloudapps.network.model.response.deck.OwnerDTO
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.StackDTO
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -547,7 +548,11 @@ class FakeCommentDao(private val store: FakeDeckStore) : CommentDao {
 
     override suspend fun updateCommentMessage(commentId: Int, message: String, syncStatus: SyncStatus) {
         store.comments[commentId]?.let {
-            store.comments[commentId] = it.copy(message = message, syncStatus = syncStatus)
+            store.comments[commentId] = it.copy(
+                message = message,
+                syncStatus = syncStatus,
+                serverMessage = if (it.syncStatus == SyncStatus.SYNCED) it.message else it.serverMessage
+            )
             store.touch()
         }
     }
@@ -884,18 +889,30 @@ class FakeDeckApi : DeckApi {
     var createBoardError: Throwable? = null
     override suspend fun createBoard(title: String, color: String): BoardDTO =
         throw (createBoardError ?: NotImplementedError())
-    override suspend fun getBoard(boardId: Int, ifNoneMatch: String?): BoardDTO = throw NotImplementedError()
+    /** What the server answers when asked for a board; `null` = it cannot be reached. */
+    var getBoardResult: BoardDTO? = null
+    override suspend fun getBoard(boardId: Int, ifNoneMatch: String?): BoardDTO =
+        getBoardResult ?: throw RuntimeException("no network")
     /** If set, those calls throw this. For the 403 tests. */
     var updateBoardError: Throwable? = null
     var deleteBoardError: Throwable? = null
 
-    override suspend fun updateBoard(boardId: Int, title: String?, color: String?, archived: Boolean?): BoardDTO =
-        throw (updateBoardError ?: NotImplementedError())
+    /** Title, color and archived of each `updateBoard`. The board stays like that, as on the server. */
+    val updatedBoards = mutableListOf<Triple<String?, String?, Boolean?>>()
+    override suspend fun updateBoard(boardId: Int, title: String?, color: String?, archived: Boolean?): BoardDTO {
+        updateBoardError?.let { throw it }
+        updatedBoards += Triple(title, color, archived)
+        return getBoardResult!!.copy(title = title!!, color = color!!, archived = archived!!)
+    }
+    var lastAcl: Pair<Int, String>? = null
     override suspend fun deleteBoard(boardId: Int) {
         throw (deleteBoardError ?: NotImplementedError())
     }
 
-    override suspend fun addAcl(boardId: Int, type: Int, participant: String, permissionEdit: Boolean, permissionShare: Boolean, permissionManage: Boolean): AclRuleDTO = throw NotImplementedError()
+    override suspend fun addAcl(boardId: Int, type: Int, participant: String, permissionEdit: Boolean, permissionShare: Boolean, permissionManage: Boolean): AclRuleDTO {
+        lastAcl = type to participant
+        return AclRuleDTO(id = 1, participant = OwnerDTO(primaryKey = participant, uid = participant), type = type, boardId = boardId)
+    }
     override suspend fun updateAcl(boardId: Int, aclId: Int, permissionEdit: Boolean?, permissionShare: Boolean?, permissionManage: Boolean?): AclRuleDTO = throw NotImplementedError()
     override suspend fun deleteAcl(boardId: Int, aclId: Int) = throw NotImplementedError()
     /** Response of `GET /boards/{id}/stacks`: used by the `StackRepositoryImpl` tests. */
@@ -916,7 +933,12 @@ class FakeDeckApi : DeckApi {
 
     override suspend fun createStack(boardId: Int, title: String, order: Int?): StackDTO =
         createStackResult ?: throw (createStackError ?: NotImplementedError())
-    override suspend fun updateStack(boardId: Int, stackId: Int, title: String?, order: Int?): StackDTO = throw NotImplementedError()
+    /** List, title and order of each `updateStack`. */
+    val updatedStacks = mutableListOf<Triple<Int, String?, Int?>>()
+    override suspend fun updateStack(boardId: Int, stackId: Int, title: String?, order: Int?): StackDTO {
+        updatedStacks += Triple(stackId, title, order)
+        return StackDTO(id = stackId, title = title!!, boardId = boardId, lastModified = 1, order = order!!)
+    }
     override suspend fun deleteStack(boardId: Int, stackId: Int) = throw NotImplementedError()
     override suspend fun unassignUser(boardId: Int, stackId: Int, cardId: Int, userId: String) = throw NotImplementedError()
     override suspend fun removeLabel(boardId: Int, stackId: Int, cardId: Int, labelId: Int) {

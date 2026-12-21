@@ -8,7 +8,11 @@ import com.desarrollodroide.nextcloudapps.network.api.nextcloud.UserInfo
 import com.desarrollodroide.nextcloudapps.network.api.nextcloud.NextcloudAuthApi
 import com.desarrollodroide.nextcloudapps.model.ServerValidationResult
 import com.desarrollodroide.nextcloudapps.network.ktor.NextcloudNetworkSession
+import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -25,6 +29,7 @@ import kotlin.test.assertTrue
  * `LoginViewModel` would reject a QR sign-in: a network that drops at that moment would throw away a good code,
  * which only works once.
  */
+@OptIn(ExperimentalCoroutinesApi::class)
 class AuthRepositorySessionTest {
 
     private val account = """
@@ -112,10 +117,50 @@ class AuthRepositorySessionTest {
     }
 
     @Test
+    fun `only an app password that was created for this app is deleted from the server`() = runTest {
+        // The one of a code that the user has created may be in use somewhere else.
+        val api = FakeAuthApi { null }
+        val repository = repo(api, StandardTestDispatcher(testScheduler))
+        fun signedInWith(password: String, owns: Boolean) =
+            NextcloudAccount(id = "1", serverUrl = "https://nas", username = "u", appPassword = password, ownsAppPassword = owns)
+
+        repository.revokeAppPassword(signedInWith("mine", owns = true))
+        repository.revokeAppPassword(signedInWith("of the user", owns = false))
+
+        assertEquals(listOf("mine"), api.deletedPasswords)
+        val byBrowser = repository.createAccountFromPollResponse(PollResponse("https://nas", "u", "p"), "", ownsAppPassword = true)
+        assertTrue(byBrowser.ownsAppPassword)
+    }
+
+    @Test
+    fun `signing out does not depend on the server`() = runTest {
+        val api = FakeAuthApi { null }
+        val repository = repo(api, StandardTestDispatcher(testScheduler))
+        val account = NextcloudAccount(
+            id = "1", serverUrl = "https://nas", username = "u", appPassword = "p", ownsAppPassword = true
+        )
+
+        api.onDelete = { throw RuntimeException("no network") }
+        repository.revokeAppPassword(account)
+        api.onDelete = { awaitCancellation() }
+        repository.revokeAppPassword(account)
+
+        assertEquals(2, api.deletedPasswords.size)
+        assertEquals(5_000, currentTime, "the user is waiting for the session to close")
+    }
+
+    @Test
+    fun `a stored session that does not say whose the app password is does not delete it`() = runTest {
+        val repository = repo(FakeAuthApi { null }, StandardTestDispatcher(testScheduler))
+
+        assertFalse(assertNotNull(repository.getCurrentSession()).ownsAppPassword)
+    }
+
+    @Test
     fun `a server that does not know it is behind https is used over https`() = runTest {
         val repository = repo(FakeAuthApi { null }, StandardTestDispatcher(testScheduler))
         suspend fun serverOf(answered: String, known: String) =
-            repository.createAccountFromPollResponse(PollResponse(answered, "u", "p"), known).serverUrl
+            repository.createAccountFromPollResponse(PollResponse(answered, "u", "p"), known, ownsAppPassword = true).serverUrl
 
         assertEquals("https://cloud.example.com", serverOf("http://cloud.example.com", known = "https://cloud.example.com"))
         // It is only the same address with encryption: any other is what the server says.
@@ -154,6 +199,13 @@ private class FakeAuthApi(
     override suspend fun verifyServer(serverUrl: String): Boolean = notUsed()
     override suspend fun validateServer(serverUrl: String): ServerValidationResult = notUsed()
     override suspend fun probeLoginEndpoint(pollEndpointUrl: String): ServerValidationResult = notUsed()
+
+    val deletedPasswords = mutableListOf<String>()
+    var onDelete: suspend () -> Boolean = { true }
+    override suspend fun deleteAppPassword(serverUrl: String, username: String, appPassword: String): Boolean {
+        deletedPasswords += appPassword
+        return onDelete()
+    }
 
     private fun notUsed(): Nothing = throw AssertionError("should not be called in this test")
 }

@@ -31,7 +31,7 @@ val nextcloudDomainModule = module {
             notesRepository = get(),
             bookmarksRepository = get(),
             stackRepository = get(),
-            imageCache = get()
+            platformData = get()
         )
     }
     

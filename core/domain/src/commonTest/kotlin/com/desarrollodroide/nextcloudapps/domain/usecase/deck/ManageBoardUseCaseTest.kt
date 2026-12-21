@@ -1,5 +1,7 @@
 package com.desarrollodroide.nextcloudapps.domain.usecase.deck
 
+import com.desarrollodroide.nextcloudapps.model.User
+import com.desarrollodroide.nextcloudapps.model.deck.UpdateBoardRequest
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.test.runTest
@@ -12,7 +14,6 @@ import kotlin.test.assertTrue
 class ManageBoardUseCaseTest {
 
     private lateinit var boardRepository: FakeBoardRepository
-    private lateinit var cardRepository: FakeCardRepository
     private lateinit var syncManager: FakeSyncManager
     private lateinit var useCase: ManageBoardUseCase
     private val account = testAccount()
@@ -20,11 +21,9 @@ class ManageBoardUseCaseTest {
     @BeforeTest
     fun setup() {
         boardRepository = FakeBoardRepository()
-        cardRepository = FakeCardRepository()
         syncManager = FakeSyncManager()
         useCase = ManageBoardUseCase(
             boardRepository = boardRepository,
-            cardRepository = cardRepository,
             syncManager = syncManager
         )
     }
@@ -42,6 +41,23 @@ class ManageBoardUseCaseTest {
         assertEquals(listOf("fetch", "merge", "fetch", "merge"), boardRepository.syncSteps)
     }
 
+    @Test
+    fun `anything pending makes the server send the boards`() = runTest {
+        // A comment or a list renamed offline: the server would say that nothing has changed, and they would not go up.
+        syncManager.pendingSyncCount = 1
+
+        useCase.syncBoards(account).getOrThrow()
+
+        assertEquals(1, boardRepository.cacheClears)
+    }
+
+    @Test
+    fun `with nothing pending the server may say that nothing has changed`() = runTest {
+        useCase.syncBoards(account).getOrThrow()
+
+        assertEquals(0, boardRepository.cacheClears)
+    }
+
     // ── updateBoardTitle ─────────────────────────────────────────────
 
     @Test
@@ -49,22 +65,19 @@ class ManageBoardUseCaseTest {
         val board = testBoard(id = 1, title = "Old Title", color = "FF0000")
         boardRepository.updateBoardResult = Result.success(board.copy(title = "New Title"))
 
-        val result = useCase.updateBoardTitle(account, boardId = 1, board = board, newTitle = "New Title")
+        val result = useCase.updateBoardTitle(account, boardId = 1, newTitle = "New Title")
 
         assertTrue(result.isSuccess)
         assertEquals(1, boardRepository.updateBoardCalls.size)
         val (id, request) = boardRepository.updateBoardCalls[0]
         assertEquals(1, id)
-        assertEquals("New Title", request.title)
-        assertEquals("FF0000", request.color) // preserves existing color
-        assertEquals(false, request.archived) // preserves existing archived
+        // Nothing else: the copy of the device may be behind, and it would undo what was changed on the web.
+        assertEquals(UpdateBoardRequest(title = "New Title"), request)
     }
 
     @Test
     fun `updateBoardTitle with blank title returns failure`() = runTest {
-        val board = testBoard()
-
-        val result = useCase.updateBoardTitle(account, 1, board, "   ")
+        val result = useCase.updateBoardTitle(account, 1, "   ")
 
         assertTrue(result.isFailure)
         assertTrue(result.exceptionOrNull() is IllegalArgumentException)
@@ -74,9 +87,7 @@ class ManageBoardUseCaseTest {
 
     @Test
     fun `updateBoardTitle with title exceeding 100 chars returns failure`() = runTest {
-        val board = testBoard()
-
-        val result = useCase.updateBoardTitle(account, 1, board, "A".repeat(101))
+        val result = useCase.updateBoardTitle(account, 1, "A".repeat(101))
 
         assertTrue(result.isFailure)
         assertEquals("Board title cannot exceed 100 characters", result.exceptionOrNull()?.message)
@@ -88,7 +99,7 @@ class ManageBoardUseCaseTest {
         val board = testBoard()
         boardRepository.updateBoardResult = Result.success(board)
 
-        val result = useCase.updateBoardTitle(account, 1, board, "A".repeat(100))
+        val result = useCase.updateBoardTitle(account, 1, "A".repeat(100))
 
         assertTrue(result.isSuccess)
     }
@@ -105,7 +116,7 @@ class ManageBoardUseCaseTest {
         val result = useCase.archiveBoard(account, 1, board)
 
         assertTrue(result.isSuccess)
-        assertEquals(true, boardRepository.updateBoardCalls[0].second.archived)
+        assertEquals(UpdateBoardRequest(archived = true), boardRepository.updateBoardCalls[0].second)
     }
 
     @Test
@@ -130,7 +141,7 @@ class ManageBoardUseCaseTest {
         val result = useCase.unarchiveBoard(account, 1, board)
 
         assertTrue(result.isSuccess)
-        assertEquals(false, boardRepository.updateBoardCalls[0].second.archived)
+        assertEquals(UpdateBoardRequest(archived = false), boardRepository.updateBoardCalls[0].second)
     }
 
     @Test
@@ -237,7 +248,7 @@ class ManageBoardUseCaseTest {
 
     @Test
     fun `shareBoard delegates to repository`() = runTest {
-        val result = useCase.shareBoard(account, 1, "user2")
+        val result = useCase.shareBoard(account, 1, User(id = "user2", username = "user2", displayName = "User 2"))
         assertTrue(result.isSuccess)
     }
 

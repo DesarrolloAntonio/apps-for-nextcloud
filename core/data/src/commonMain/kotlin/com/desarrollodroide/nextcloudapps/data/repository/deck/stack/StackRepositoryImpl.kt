@@ -1,6 +1,8 @@
 package com.desarrollodroide.nextcloudapps.data.repository.deck.stack
 
 import com.desarrollodroide.nextcloudapps.data.sync.TempIds
+import com.desarrollodroide.nextcloudapps.data.sync.pendingFieldSet
+import com.desarrollodroide.nextcloudapps.data.sync.pendingFieldsAfter
 import androidx.room.immediateTransaction
 import androidx.room.useWriterConnection
 import co.touchlab.kermit.Logger
@@ -23,6 +25,7 @@ import com.desarrollodroide.nextcloudapps.network.model.response.deck.StackDTO
 import com.desarrollodroide.nextcloudapps.model.NotModifiedException
 import com.russhwolf.settings.Settings
 import com.russhwolf.settings.set
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -221,16 +224,21 @@ class StackRepositoryImpl(
         account: NextcloudAccount,
         boardId: Int,
         stackId: Int,
-        request: UpdateStackRequest
+        request: UpdateStackRequest,
+        onServer: Stack?
     ): Result<Stack> {
         return try {
+            // See `updateBoard`: the server wants the whole list, and what is not being changed goes as it has it now.
+            // One created offline is not there, and waits like without a connection.
+            val current = onServer ?: readServerStacks(boardId).firstOrNull { it.id == stackId }
+                ?: throw IllegalStateException("List $stackId is not on the server")
             val stack = deckApi.updateStack(
                 boardId = boardId,
                 stackId = stackId,
-                title = request.title,
-                order = request.order
+                title = request.title ?: current.title,
+                order = request.order ?: current.order
             )
-            
+
             val syncedEntity = stack.toDomain().toEntity(boardId).copy(
                 syncStatus = SyncStatus.SYNCED
             )
@@ -256,6 +264,14 @@ class StackRepositoryImpl(
                 val updatedStack = existingStack.copy(
                     title = request.title ?: existingStack.title,
                     order = request.order ?: existingStack.order,
+                    pendingFields = pendingFieldsAfter(
+                        existingStack.pendingFields,
+                        existingStack.syncStatus,
+                        fields = buildSet {
+                            if (request.title != null) add("title")
+                            if (request.order != null) add("order")
+                        }
+                    ),
                     syncStatus = newSyncStatus,
                     lastModified = currentTime
                 )
@@ -456,6 +472,21 @@ class StackRepositoryImpl(
     override suspend fun getPendingCreateStacks(boardId: Int): List<Stack> {
         return getPendingStacks(boardId, SyncStatus.PENDING_CREATE)
     }
+
+    private suspend fun readServerStacks(boardId: Int): List<Stack> =
+        deckApi.getStacks(boardId = boardId, ifNoneMatch = null).stacks.map { it.toDomain() }
+
+    override suspend fun getServerStacks(boardId: Int): Result<List<Stack>> = try {
+        Result.success(readServerStacks(boardId))
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        logger.w(e) { "Could not read the lists of board $boardId" }
+        Result.failure(e)
+    }
+
+    override suspend fun getPendingUpdateFields(stackId: Int): Set<String> =
+        stackDao.getStackById(stackId)?.pendingFields.pendingFieldSet()
 
     override suspend fun getPendingUpdateStacks(boardId: Int): List<Stack> {
         return getPendingStacks(boardId, SyncStatus.PENDING_UPDATE)

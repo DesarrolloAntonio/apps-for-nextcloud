@@ -84,7 +84,7 @@ struct SharedContent {
         var text = texts.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
         // Some apps send the URL only inside the text.
         if url == nil, let match = text.range(of: #"https?://\S+"#, options: .regularExpression) {
-            url = String(text[match]).trimmingCharacters(in: CharacterSet(charactersIn: ".,;:!?)]\"'"))
+            url = withoutSentencePunctuation(String(text[match]))
         }
         // Without tracking parameters, in the URL and inside the text (see `withoutTracking`).
         if let raw = url {
@@ -94,6 +94,22 @@ struct SharedContent {
         }
         if text.isEmpty, let url { text = url }
         return SharedContent(url: url, text: text, subject: subject)
+    }
+
+    /// Without the punctuation stuck to the end, which belongs to the sentence and not to the link. A closing bracket
+    /// is of the link if it was opened in it: `…/wiki/Blade_Runner_(film)`. Same as Android (`SharedText.kt`).
+    static func withoutSentencePunctuation(_ raw: String) -> String {
+        var url = raw
+        while let last = url.last {
+            let belongsToSentence = switch last {
+            case ")": url.filter { $0 == ")" }.count > url.filter { $0 == "(" }.count
+            case "]": url.filter { $0 == "]" }.count > url.filter { $0 == "[" }.count
+            default: ".,;:!?\"'".contains(last)
+            }
+            guard belongsToSentence else { break }
+            url.removeLast()
+        }
+        return url
     }
 
     /// The URL without `utm_*`, `fbclid`... Safari adds `utm_campaign=safari_share_1` to everything it
@@ -117,15 +133,39 @@ struct SharedContent {
 /// The title of a page when the source app does not send it. It never makes the user wait: 2.5 s at
 /// most, and any failure is `nil` (see `fetchLinkTitle` on Android).
 enum LinkTitle {
+    private static let maxBytes = 128 * 1024
+    private static let maxWait: TimeInterval = 2.5
+
     static func fetch(_ urlString: String) async -> String? {
         guard let url = URL(string: urlString), url.scheme?.hasPrefix("http") == true else { return nil }
-        var request = URLRequest(url: url, timeoutInterval: 2.5)
+        var request = URLRequest(url: url, timeoutInterval: maxWait)
         request.setValue("text/html", forHTTPHeaderField: "Accept")
-        guard let (data, response) = try? await URLSession.shared.data(for: request),
-              (response as? HTTPURLResponse)?.statusCode ?? 0 < 300,
-              let html = String(data: data.prefix(128 * 1024), encoding: .utf8)
-                ?? String(data: data.prefix(128 * 1024), encoding: .isoLatin1) else { return nil }
+        guard let (bytes, response) = try? await URLSession.shared.bytes(for: request) else { return nil }
+        // Whatever is left is not downloaded: the link may be a film, and an extension has very little memory.
+        defer { bytes.task.cancel() }
+        guard (response as? HTTPURLResponse)?.statusCode ?? 0 < 300, response.mimeType?.contains("html") ?? true
+        else { return nil }
+        let data = await readHead(of: bytes)
+        guard let html = String(data: data, encoding: .utf8) ?? String(data: data, encoding: .isoLatin1)
+        else { return nil }
         return extract(from: html)
+    }
+
+    /// Up to `</head>`, which is where the title is. `timeoutInterval` only counts the time with nothing arriving.
+    private static func readHead(of bytes: URLSession.AsyncBytes) async -> Data {
+        let deadline = Date().addingTimeInterval(maxWait)
+        let end = Data("</head>".utf8)
+        var data = Data()
+        do {
+            for try await byte in bytes {
+                data.append(byte)
+                if data.count >= maxBytes || Date() > deadline { break }
+                if byte == UInt8(ascii: ">"), data.suffix(end.count) == end { break }
+            }
+        } catch {
+            // What has arrived may already have it.
+        }
+        return data
     }
 
     static func extract(from html: String) -> String? {

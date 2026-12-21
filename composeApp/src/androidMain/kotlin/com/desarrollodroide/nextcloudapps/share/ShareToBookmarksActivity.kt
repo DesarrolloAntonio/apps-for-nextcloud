@@ -107,8 +107,6 @@ class ShareToBookmarksActivity : ShareSheetActivity() {
     }
 
     private companion object {
-        // Not needed per account: on logout the folders change and, if the saved one no longer
-        // exists, the sheet falls back to "No folder" by itself.
         const val KEY_LAST_FOLDER = "last_bookmark_folder"
         const val NO_FOLDER = Int.MIN_VALUE
     }

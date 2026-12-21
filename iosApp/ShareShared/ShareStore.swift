@@ -197,4 +197,13 @@ enum ShareStore {
     static func remember(_ key: String, _ value: Any?) {
         defaults?.set(value, forKey: "share.last.\(key)")
     }
+
+    /// On sign-out: the sheet cannot keep offering the boards of that account, nor the last one used. Its id may be
+    /// somebody else's board on another server.
+    static func forgetAccount() {
+        writeDestinations(json: nil)
+        for key in ["deck.board", "deck.stack", "notes.category", "bookmarks.folder", "target"] {
+            defaults?.removeObject(forKey: "share.last.\(key)")
+        }
+    }
 }

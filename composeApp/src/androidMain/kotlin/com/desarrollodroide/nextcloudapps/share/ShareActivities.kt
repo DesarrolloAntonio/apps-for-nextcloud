@@ -29,7 +29,7 @@ abstract class ShareSheetActivity : ComponentActivity() {
     }
 }
 
-/** Preferences of the share sheets: the last destination chosen in each one. */
+/** Preferences of the share sheets: the last destination chosen in each one. They are of the account signed in. */
 internal const val SHARE_PREFS = "share_targets"
 
 /** What was shared in the `Intent` (`EXTRA_TEXT` + `EXTRA_SUBJECT`). */

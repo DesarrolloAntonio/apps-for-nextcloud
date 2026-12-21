@@ -14,6 +14,7 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
@@ -86,6 +87,7 @@ class LoginViewModelQrTest {
         )
         assertEquals("ALREADY-AN-APP-PASSWORD", authRepo.createAccountCalls.single().appPassword)
         assertEquals("ALREADY-AN-APP-PASSWORD", authRepo.saveSessionCalls.single().appPassword)
+        assertFalse(authRepo.saveSessionCalls.single().ownsAppPassword, "the user created it, and may have it elsewhere")
     }
 
     @Test
@@ -106,6 +108,7 @@ class LoginViewModelQrTest {
         )
         // And what is stored is the PERMANENT one, not the QR one.
         assertEquals("THE-PERMANENT-ONE", authRepo.saveSessionCalls.single().appPassword)
+        assertTrue(authRepo.saveSessionCalls.single().ownsAppPassword)
         assertIs<LoginUiState.Success>(viewModel.uiState.value)
     }
 

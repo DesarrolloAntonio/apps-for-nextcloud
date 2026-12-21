@@ -804,6 +804,32 @@ class CardRepositoryImplTest {
     }
 
     @Test
+    fun `what is added goes at the end of the description of the server`() = runTest {
+        fakeCardDao.cards[10] = createTestCardEntity(id = 10, stackId = 1, title = "Ideas")
+            .copy(description = "old, from the local copy")
+        fakeDeckApi.getCardResult = createTestCardDTO(id = 10, title = "Ideas", stackId = 1)
+            .copy(description = "written on the web")
+        fakeDeckApi.updateCardResult = createTestCardDTO(id = 10, title = "Ideas", stackId = 1)
+
+        repository.updateCard(testAccount, 1, 1, 10, UpdateCardRequest(appendToDescription = "https://example.com"))
+
+        assertEquals(
+            "written on the web\n\nhttps://example.com", assertNotNull(fakeDeckApi.lastUpdateCardArgs).description
+        )
+    }
+
+    @Test
+    fun `without a connection what is added waits with the description of the device`() = runTest {
+        fakeCardDao.cards[10] = createTestCardEntity(id = 10, stackId = 1, title = "Ideas").copy(description = "local")
+        fakeDeckApi.getCardResult = null
+
+        repository.updateCard(testAccount, 1, 1, 10, UpdateCardRequest(appendToDescription = "more"))
+
+        assertEquals("local\n\nmore", fakeCardDao.cards[10]?.description)
+        assertEquals("description", fakeCardDao.cards[10]?.pendingFields)
+    }
+
+    @Test
     fun `a title changed offline is uploaded when marking the card done online`() = runTest {
         // The title is changed offline and, with the network back but the queue not drained yet, the card is
         // marked done. The base of the merge is the server copy: if only the current change (`done`) went on

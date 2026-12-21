@@ -101,7 +101,6 @@ class CommentRepositoryImpl(
                 actorType = "users",
                 actorDisplayName = account.displayName ?: account.username,
                 creationDateTime = currentTime.toString(),
-                mentions = emptyList(),
                 replyTo = parentId?.let { commentDao.getCommentById(it) }?.toDomain()
             )
 
@@ -232,6 +231,23 @@ class CommentRepositoryImpl(
 
     override suspend fun deletePendingComment(commentId: Int) = withContext(Dispatchers.IO) {
         commentDao.deleteCommentById(commentId)
+    }
+
+    override suspend fun discardPendingComment(commentId: Int) = withContext(Dispatchers.IO) {
+        val comment = commentDao.getCommentById(commentId) ?: return@withContext
+        val before = when (comment.syncStatus) {
+            SyncStatus.PENDING_DELETE -> comment.message
+            SyncStatus.PENDING_UPDATE -> comment.serverMessage
+            else -> null
+        }
+        if (before == null) {
+            // It only existed here, or it was edited without keeping the text: the server has it.
+            commentDao.deleteCommentById(commentId)
+        } else {
+            commentDao.insertComment(
+                comment.copy(message = before, serverMessage = null, syncStatus = SyncStatus.SYNCED)
+            )
+        }
     }
 
     override suspend fun markCommentAsSynced(oldId: Int, newId: Int, comment: Comment) = withContext(Dispatchers.IO) {

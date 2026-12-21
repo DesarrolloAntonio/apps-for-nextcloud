@@ -5,6 +5,7 @@ import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.bookmarks.Folder
 import com.desarrollodroide.nextcloudapps.model.bookmarks.UpdateFolderRequest
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 
 class ManageFoldersUseCase(
     private val bookmarksRepository: BookmarksRepository
@@ -108,17 +109,11 @@ class ManageFoldersUseCase(
             return Result.failure(IllegalArgumentException("Cannot move folder to itself"))
         }
         
-        // Prevent moving a folder into one of its own descendants (would create a cycle
-        // in the tree). getFolderHierarchy(root = folderId) returns the subtree under
-        // folderId, so if newParentId appears anywhere in it the move is illegal. Moving
-        // to root (-1) is always allowed (root can't be a descendant), and we skip the
-        // network call in that case.
-        if (newParentId != -1) {
-            val descendants = bookmarksRepository.getFolderHierarchy(account, root = folderId, layers = null)
-                .getOrElse { return Result.failure(it) }
-            if (newParentId in collectFolderIds(descendants)) {
-                return Result.failure(IllegalArgumentException("Cannot move a folder into its own descendant"))
-            }
+        // Prevent moving a folder into one of its own descendants (would create a cycle in the tree). With the
+        // folders of the device, so that it can be done offline; the ones of the server are checked on uploading it.
+        val folder = bookmarksRepository.observeFolders(account).first().find(folderId)
+        if (folder != null && newParentId in collectFolderIds(folder.children.orEmpty())) {
+            return Result.failure(IllegalArgumentException("Cannot move a folder into its own descendant"))
         }
 
         return updateFolder(
@@ -127,6 +122,9 @@ class ManageFoldersUseCase(
             parentFolder = newParentId
         )
     }
+
+    private fun List<Folder>.find(folderId: Int): Folder? =
+        firstNotNullOfOrNull { if (it.id == folderId) it else it.children?.find(folderId) }
 
     /** Collect every folder id in a (possibly nested) folder tree. */
     private fun collectFolderIds(folders: List<Folder>): Set<Int> {

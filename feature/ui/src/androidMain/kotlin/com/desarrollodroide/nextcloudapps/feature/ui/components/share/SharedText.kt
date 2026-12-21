@@ -39,8 +39,7 @@ private val urlRegex = Regex("""https?://\S+""", RegexOption.IGNORE_CASE)
 fun parseSharedText(text: String?, subject: String?): SharedText? {
     val trimmed = text?.trim()?.takeIf { it.isNotEmpty() } ?: return null
     val match = urlRegex.find(trimmed)
-    // Parentheses and closing punctuation stuck to the URL belong to the sentence, not to the link.
-    val rawUrl = match?.value?.trimEnd('.', ',', ';', ':', '!', '?', ')', ']', '"', '\'')
+    val rawUrl = match?.value?.withoutSentencePunctuation()
     val url = rawUrl?.let(::withoutTracking)
     // The clean URL also inside the text, which is what ends up in the note or the card.
     val clean = if (rawUrl != null && url != rawUrl) trimmed.replace(rawUrl, url!!) else trimmed
@@ -51,6 +50,24 @@ fun parseSharedText(text: String?, subject: String?): SharedText? {
         url = url,
         textWithoutUrl = rest.trim().trim(':', '-', '–', '—', '(', ')').trim()
     )
+}
+
+/**
+ * Without the punctuation stuck to the end, which belongs to the sentence and not to the link. A closing bracket is of
+ * the link if it was opened in it: `…/wiki/Blade_Runner_(film)`.
+ */
+private fun String.withoutSentencePunctuation(): String {
+    var url = this
+    while (url.isNotEmpty()) {
+        val belongsToSentence = when (val last = url.last()) {
+            ')' -> url.count { it == ')' } > url.count { it == '(' }
+            ']' -> url.count { it == ']' } > url.count { it == '[' }
+            else -> last in ".,;:!?\"'"
+        }
+        if (!belongsToSentence) break
+        url = url.dropLast(1)
+    }
+    return url
 }
 
 /** Parameters that only serve to track where the visit came from. */

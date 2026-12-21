@@ -46,6 +46,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   pending forever and out of sight.
 - Bookmarks: a tag that contains `|`, a backslash or a comma is no longer changed or split in two.
 - Bookmarks: moving a folder that was renamed offline no longer loses the new name.
+- Bookmarks: a folder can be moved inside another one without a connection.
+- Deck: renaming, archiving or moving a board or a list no longer undoes the name, the colour or the place it was given
+  on the web.
+- Deck: sharing a board with a group works. It was shared with a person of that name, who does not exist, without saying
+  anything. Groups are no longer offered as somebody to assign a card to.
+- Deck: discarding the pending delete or edit of a comment brings it back at once, with the text it had.
+- Deck: on iOS, comments, lists, labels and people changed offline go up when refreshing the boards, also when nothing else
+  is pending.
+- Sharing to the app: a link that ends in a bracket, such as many of Wikipedia, is saved whole.
+- Sharing to the app: "Add to card" adds to the description that the card has on the server. What had been written in it on
+  the web was lost.
+- Sharing to the app: with another account, the last board or folder used by the previous one is no longer chosen.
+- Sharing to the app: on iOS, looking for the title of a link no longer downloads the whole file it points to.
+- On Android, the app no longer closes on every start when the phone has lost the key of the stored session, as it can
+  happen after cloning it to a new one. It asks to sign in.
+- Signing out also deletes the app's password from the server, for the sessions started from this version on.
 - News: articles load from slow servers too, where the download was cut off after 20 seconds. If the
   first download is interrupted, coming back to News completes it.
 - Deck: a comment that could not be sent, or a description half written when the screen rotates or

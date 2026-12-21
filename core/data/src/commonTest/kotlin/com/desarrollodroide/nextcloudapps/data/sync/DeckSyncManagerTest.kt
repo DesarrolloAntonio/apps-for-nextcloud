@@ -118,9 +118,23 @@ class DeckSyncManagerTest {
         assertEquals(expected = 1, actual = result.getOrNull())
         assertTrue(fakeDeckApi.updatedBoards.isNotEmpty())
         assertEquals(expected = "Updated Board", actual = fakeDeckApi.updatedBoards[0].second.title)
-        assertTrue(fakeBoardRepository.syncedBoardIds.contains(1))
+        assertEquals("Updated Board", fakeBoardRepository.replacedBoards.single().second.title)
     }
-    
+
+    @Test
+    fun `a board archived offline keeps the name and the color it was given on the web`() = runTest {
+        fakeDeckApi.serverBoards.add(createTestBoardDTO(id = 1, title = "Clients").copy(color = "ff0000"))
+        fakeBoardRepository.pendingUpdateBoards.add(createTestBoard(id = 1, title = "Projects").copy(archived = true))
+        fakeBoardRepository.touchedFields = setOf("archived")
+
+        syncManager.syncPendingOperations(account = testAccount, serverBoards = null).getOrThrow()
+
+        val sent = fakeDeckApi.updatedBoards.single().second
+        assertEquals(Triple("Clients", "ff0000", true), Triple(sent.title, sent.color, sent.archived))
+        val here = fakeBoardRepository.replacedBoards.single().second
+        assertEquals(Triple("Clients", "ff0000", true), Triple(here.title, here.color, here.archived), "and here too")
+    }
+
     @Test
     fun `a newer server does NOT discard the rename made by the user`() = runTest {
         // A later date on the server is not a reason to throw away what the user wrote offline: the board's
@@ -486,6 +500,9 @@ class FakeMainBoardRepository : BoardRepository {
     
     override suspend fun getPendingCreateBoards(): List<Board> = pendingCreateBoards
     override suspend fun getPendingUpdateBoards(): List<Board> = pendingUpdateBoards
+    /** What was edited in the pending boards. Empty = not known. */
+    var touchedFields = emptySet<String>()
+    override suspend fun getPendingUpdateFields(boardId: Int) = touchedFields
     override suspend fun getPendingDeleteBoards(): List<Board> = pendingDeleteBoards
 
     override suspend fun replacePendingBoard(oldId: Int, newBoard: Board) {
@@ -523,7 +540,6 @@ class FakeMainBoardRepository : BoardRepository {
     override suspend fun fetchBoardsFromServer(account: NextcloudAccount) = Result.success(emptyList<Board>())
     override suspend fun mergeAndSaveBoards(serverBoards: List<Board>) = Result.success(Unit)
     override suspend fun refreshBoard(account: NextcloudAccount, boardId: Int) = Result.success(true)
-    override suspend fun hasPendingOperations() = false
     override suspend fun createBoard(account: NextcloudAccount, title: String, color: String) = Result.failure<Board>(NotImplementedError())
     override suspend fun updateBoard(account: NextcloudAccount, boardId: Int, request: UpdateBoardRequest) = Result.failure<Board>(NotImplementedError())
     override suspend fun deleteBoard(account: NextcloudAccount, boardId: Int) = Result.failure<Unit>(NotImplementedError())
@@ -532,8 +548,8 @@ class FakeMainBoardRepository : BoardRepository {
 
     override suspend fun clearBoardsCache() { cacheClears++ }
     override suspend fun clearLocalCache() {}
-    override suspend fun shareBoard(account: NextcloudAccount, boardId: Int, userName: String): Result<Unit> {
-        shareRequests.add(Triple(account, boardId, userName))
+    override suspend fun shareBoard(account: NextcloudAccount, boardId: Int, participant: com.desarrollodroide.nextcloudapps.model.User): Result<Unit> {
+        shareRequests.add(Triple(account, boardId, participant.username))
         return Result.success(Unit)
     }
     override suspend fun removeUserFromBoard(account: NextcloudAccount, boardId: Int, aclId: Int): Result<Unit> {
@@ -593,7 +609,7 @@ class FakeMainStackRepository : StackRepository {
     override fun observeStacks(boardId: Int) = flowOf(emptyList<Stack>())
 
     override suspend fun createStack(account: NextcloudAccount, boardId: Int, title: String, order: Int) = Result.failure<Stack>(NotImplementedError())
-    override suspend fun updateStack(account: NextcloudAccount, boardId: Int, stackId: Int, request: UpdateStackRequest) = Result.failure<Stack>(NotImplementedError())
+    override suspend fun updateStack(account: NextcloudAccount, boardId: Int, stackId: Int, request: UpdateStackRequest, onServer: com.desarrollodroide.nextcloudapps.model.deck.Stack?) = Result.failure<Stack>(NotImplementedError())
     override suspend fun deleteStack(account: NextcloudAccount, boardId: Int, stackId: Int) = Result.failure<Unit>(NotImplementedError())
 
     override suspend fun getPendingCreateStacks(boardId: Int) = emptyList<Stack>()
@@ -646,7 +662,6 @@ class FakeMainCardRepository : CardRepository {
     override suspend fun unassignUserFromCard(account: NextcloudAccount, boardId: Int, stackId: Int, cardId: Int, userId: String) = Result.failure<Unit>(NotImplementedError())
     override suspend fun assignLabelToCard(account: NextcloudAccount, boardId: Int, stackId: Int, cardId: Int, labelId: Int) = Result.failure<Unit>(NotImplementedError())
     override suspend fun removeLabelFromCard(account: NextcloudAccount, boardId: Int, stackId: Int, cardId: Int, labelId: Int) = Result.failure<Unit>(NotImplementedError())
-    override suspend fun hasPendingOperations(): Boolean = false
     override suspend fun getPendingCreateCards() = emptyList<Card>()
     override suspend fun getPendingUpdateCards() = emptyList<Card>()
     override suspend fun getPendingUpdateFields(cardId: Int): Set<String> = emptySet()
@@ -705,4 +720,5 @@ class FakeMainCommentRepository : CommentRepository {
     override fun observePendingDeleteComments(): Flow<List<Comment>> = flowOf(emptyList())
     override suspend fun markCommentAsSynced(oldId: Int, newId: Int, comment: Comment) {}
     override suspend fun deletePendingComment(commentId: Int) {}
+    override suspend fun discardPendingComment(commentId: Int) = deletePendingComment(commentId)
 }

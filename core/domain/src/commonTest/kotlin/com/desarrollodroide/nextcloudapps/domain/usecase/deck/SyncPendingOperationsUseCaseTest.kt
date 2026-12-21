@@ -18,6 +18,7 @@ class SyncPendingOperationsUseCaseTest {
     private lateinit var stackRepository: FakeStackRepository
     private lateinit var cardRepository: FakeCardRepository
     private lateinit var boardRepository: FakeBoardRepository
+    private lateinit var commentRepository: FakeCommentRepository
     private lateinit var useCase: SyncPendingOperationsUseCase
     private val account = testAccount()
 
@@ -27,9 +28,10 @@ class SyncPendingOperationsUseCaseTest {
         stackRepository = FakeStackRepository()
         cardRepository = FakeCardRepository()
         boardRepository = FakeBoardRepository()
+        commentRepository = FakeCommentRepository()
         useCase = SyncPendingOperationsUseCase(
             syncManager, stackRepository, cardRepository,
-            boardRepository, FakeCommentRepository()
+            boardRepository, commentRepository
         )
     }
 
@@ -68,6 +70,23 @@ class SyncPendingOperationsUseCaseTest {
     }
 
     // ── discardPendingOperation ──────────────────────────────────────
+
+    @Test
+    fun `discarding any change of a comment leaves it as the server has it`() = runTest {
+        val types = listOf(
+            PendingSyncOperationType.COMMENT_CREATE,
+            PendingSyncOperationType.COMMENT_UPDATE,
+            PendingSyncOperationType.COMMENT_DELETE
+        )
+
+        types.forEach { type ->
+            useCase.discardPendingOperation(
+                PendingSyncOperation(id = "op", type = type, title = "", description = "", entityId = 9, timestamp = 1)
+            ).getOrThrow()
+        }
+
+        assertEquals(listOf(9, 9, 9), commentRepository.discardedComments)
+    }
 
     @Test
     fun `discardPendingOperation CARD_CREATE deletes pending card`() = runTest {

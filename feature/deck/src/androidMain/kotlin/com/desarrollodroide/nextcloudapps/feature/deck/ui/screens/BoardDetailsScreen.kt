@@ -19,6 +19,7 @@ import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.details.Lab
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.details.ShareTabContent
 import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.BoardsListViewModel
 import com.desarrollodroide.nextcloudapps.model.deck.Activity
+import com.desarrollodroide.nextcloudapps.model.User
 import com.desarrollodroide.nextcloudapps.model.deck.AclRule
 import com.desarrollodroide.nextcloudapps.model.deck.Board
 import androidx.compose.ui.tooling.preview.Preview
@@ -60,8 +61,8 @@ fun BoardDetailsScreen(
     BoardDetailsContent(
         board = currentBoard,
         onBackClick = onBackClick,
-        onShareWithUser = { userName ->
-            viewModel.shareBoard(board.id, userName)
+        onShareWithUser = { participant ->
+            viewModel.shareBoard(board.id, participant)
         },
         onRemoveUser = { acl ->
             viewModel.removeUserFromBoard(board.id, acl.id)
@@ -114,14 +115,14 @@ fun BoardDetailsScreen(
 internal fun BoardDetailsContent(
     board: Board,
     onBackClick: () -> Unit,
-    onShareWithUser: (String) -> Unit,
+    onShareWithUser: (User) -> Unit,
     onRemoveUser: (AclRule) -> Unit,
     onUpdatePermissions: (AclRule, Boolean, Boolean, Boolean) -> Unit,
     onTransferOwnership: (AclRule) -> Unit,
     onCreateLabel: (title: String, color: String) -> Unit,
     onUpdateLabel: (labelId: Int, title: String, color: String) -> Unit,
     onDeleteLabel: (labelId: Int) -> Unit,
-    searchedUsers: List<com.desarrollodroide.nextcloudapps.model.User>,
+    searchedUsers: List<User>,
     onSearchUsers: (String) -> Unit,
     onClearSearch: () -> Unit,
     isSearchingUsers: Boolean,

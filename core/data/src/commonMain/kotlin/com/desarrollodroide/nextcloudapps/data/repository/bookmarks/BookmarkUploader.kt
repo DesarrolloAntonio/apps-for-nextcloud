@@ -46,6 +46,10 @@ internal class ServerFolders(private val api: BookmarksApi) {
 
     suspend fun ownerOf(folderId: Int, me: String): String = find(folderId)?.userId ?: me
 
+    /** Whether [folderId] is [ancestor] or hangs from it, at whatever depth. */
+    suspend fun isInside(folderId: Int, ancestor: Int): Boolean =
+        generateSequence(all()[folderId]) { byId?.get(it.parentFolder) }.any { it.id == ancestor }
+
     fun add(folder: BookmarkFolderEntity) {
         byId?.put(folder.id, folder)
     }
@@ -176,6 +180,8 @@ internal class BookmarkUploader(
         val parent = request.parentFolder
         // The server would take it to a folder that is in its trash, with everything inside.
         if (parent != null && !folders.has(parent)) return undo(sent, folders, "the folder to put it in no longer exists")
+        // Only here if somebody has moved them on the web: the server would leave both out of the tree.
+        if (parent != null && folders.isInside(parent, sent.id)) return undo(sent, folders, "it can't go inside itself")
         return try {
             api.updateFolder(sent.id, request.toDTO())
             folderDao.markUploaded(sent)

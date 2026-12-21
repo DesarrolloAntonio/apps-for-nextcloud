@@ -72,6 +72,16 @@ class ManageCardsUseCase(
         return cardRepository.updateCard(account, boardId, stackId, cardId, request)
     }
 
+    /** Adds [text] at the end of the description, after whatever has been written in it from anywhere. */
+    suspend fun appendToDescription(
+        account: NextcloudAccount,
+        boardId: Int,
+        stackId: Int,
+        cardId: Int,
+        text: String
+    ): Result<Card> =
+        cardRepository.updateCard(account, boardId, stackId, cardId, UpdateCardRequest(appendToDescription = text))
+
     /** See [CardRepository.uploadedCardId]. */
     fun uploadedCardId(tempId: Int): Int? = cardRepository.uploadedCardId(tempId)
 

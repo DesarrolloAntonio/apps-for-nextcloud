@@ -8,10 +8,12 @@ import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
 import com.desarrollodroide.nextcloudapps.domain.repository.nextcloud.AuthRepository
-import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.ImageCache
 import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.ObservePendingOfflineChangesUseCase
+import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.PlatformAccountData
 import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.SyncAllPendingChangesUseCase
 import com.desarrollodroide.nextcloudapps.feature.ui.components.clearImageCaches
+import com.desarrollodroide.nextcloudapps.feature.ui.components.share.removeShareShortcuts
+import com.desarrollodroide.nextcloudapps.share.SHARE_PREFS
 import com.desarrollodroide.nextcloudapps.sync.PendingSyncScheduler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -45,7 +47,7 @@ class NextcloudApplication : Application() {
             androidContext(applicationContext)
             modules(
                 appModule,
-                module { single { ImageCache { clearImageCaches(this@NextcloudApplication) } } }
+                module { single { PlatformAccountData(::forgetAccount) } }
             )
         }
 
@@ -92,4 +94,10 @@ class NextcloudApplication : Application() {
     }
 
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    private suspend fun forgetAccount() {
+        clearImageCaches(this)
+        removeShareShortcuts(this)
+        deleteSharedPreferences(SHARE_PREFS)
+    }
 }

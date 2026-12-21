@@ -13,6 +13,7 @@ import com.desarrollodroide.nextcloudapps.model.ServerValidationResult
 import com.desarrollodroide.nextcloudapps.network.api.nextcloud.UserInfo
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
+import io.ktor.client.request.delete
 import io.ktor.client.request.get
 import io.ktor.client.request.head
 import io.ktor.client.request.headers
@@ -330,6 +331,18 @@ internal class KtorNextcloudAuthApi(
         }
     }
     
+    override suspend fun deleteAppPassword(serverUrl: String, username: String, appPassword: String): Boolean {
+        val response = httpClient.delete("$serverUrl/ocs/v2.php/core/apppassword") {
+            headers {
+                append("OCS-APIRequest", "true")
+                append(HttpHeaders.Authorization, createBasicAuthHeader(username, appPassword))
+                append(HttpHeaders.Accept, "application/json")
+            }
+        }
+        // 401 = the server had already forgotten it.
+        return response.status.isSuccess() || response.status == HttpStatusCode.Unauthorized
+    }
+
     override suspend fun getUserInfo(
         serverUrl: String,
         username: String,

@@ -19,7 +19,7 @@ class SessionUseCaseTest {
     private lateinit var newsRepository: FakeNewsRepository
     private lateinit var useCase: SessionUseCase
     private var webViewClears = 0
-    private var imageClears = 0
+    private var platformClears = 0
 
     @BeforeTest
     fun setup() {
@@ -28,7 +28,7 @@ class SessionUseCaseTest {
         newsRepository = FakeNewsRepository()
         useCase = SessionUseCase(
             authRepository, boardRepository, newsRepository,
-            imageCache = { imageClears++ },
+            platformData = { platformClears++ },
             clearWebViewCookies = { webViewClears++ }
         )
     }
@@ -86,7 +86,7 @@ class SessionUseCaseTest {
         assertEquals(1, boardRepository.clearBoardsCacheCalls.size)
         assertEquals(1, newsRepository.clearLocalCacheCalls.size)
         assertEquals(1, webViewClears)
-        assertEquals(1, imageClears)
+        assertEquals(1, platformClears)
     }
 
     // MARK: - signInAgain
@@ -100,7 +100,7 @@ class SessionUseCaseTest {
         assertEquals(1, authRepository.clearSessionCalls.size)
         assertEquals(0, boardRepository.clearLocalCacheCalls.size)
         assertEquals(0, newsRepository.clearLocalCacheCalls.size)
-        assertEquals(0, imageClears)
+        assertEquals(0, platformClears)
     }
 
     @Test
@@ -150,7 +150,7 @@ class SessionUseCaseTest {
         assertEquals(1, boardRepository.clearLocalCacheCalls.size)
         assertEquals(1, boardRepository.clearBoardsCacheCalls.size)
         assertEquals(1, newsRepository.clearLocalCacheCalls.size)
-        assertEquals(1, imageClears)
+        assertEquals(1, platformClears)
         assertEquals(1, sessionsWhenCleared, "the new session starts the uploads, so the data has to be gone before")
     }
 
@@ -221,6 +221,34 @@ class SessionUseCaseTest {
         assertEquals(1, authRepository.clearSessionCalls.size)
         assertEquals(1, boardRepository.clearLocalCacheCalls.size)
         assertEquals(1, newsRepository.clearLocalCacheCalls.size)
+    }
+
+    @Test
+    fun `signing out deletes the app password from the server`() = runTest {
+        // Otherwise it would go on opening the account, and each sign-in would leave one more in the list of devices.
+        val account = testAccount()
+        authRepository.currentSession = account
+
+        useCase.logout()
+
+        assertEquals(listOf(account), authRepository.revokedPasswords)
+        assertEquals(1, authRepository.clearSessionCalls.size)
+    }
+
+    @Test
+    fun `a session that cannot be saved does not leave its app password behind`() = runTest {
+        authRepository.saveSessionResult = Result.failure(IllegalStateException("Keychain unavailable"))
+
+        assertTrue(useCase.startSession(testAccount()).isFailure)
+
+        assertEquals(listOf(testAccount()), authRepository.revokedPasswords)
+    }
+
+    @Test
+    fun `starting a session keeps its app password`() = runTest {
+        useCase.startSession(testAccount()).getOrThrow()
+
+        assertTrue(authRepository.revokedPasswords.isEmpty())
     }
 
     @Test

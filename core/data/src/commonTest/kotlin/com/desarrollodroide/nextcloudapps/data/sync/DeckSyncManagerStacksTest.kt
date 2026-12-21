@@ -203,6 +203,23 @@ class DeckSyncManagerStacksTest {
         assertTrue(fakeStackDeckApi.updatedStacks.isNotEmpty())
         assertEquals(expected = 10, actual = fakeStackDeckApi.updatedStacks[0].first)
     }
+
+    @Test
+    fun `a list moved offline keeps the name it was given on the web`() = runTest {
+        val onServer = createTestStack(id = 10, boardId = 1, title = "Of the web")
+        val boards = mutableListOf(createTestBoard(id = 1).copy(stacks = listOf(onServer)))
+        fakeStackRepository.pendingUpdateStacksByBoard[1] =
+            mutableListOf(createTestStack(id = 10, boardId = 1, title = "Old").copy(order = 3))
+        fakeStackRepository.touchedFields = setOf("order")
+
+        syncManager.syncPendingOperations(account = testAccount, serverBoards = boards).getOrThrow()
+
+        val sent = fakeStackDeckApi.updatedStacks.single().second
+        assertEquals("Of the web" to 3, sent.title to sent.order)
+        assertEquals("Of the web", fakeStackRepository.replacedStacks.single().second.title)
+        // The caller saves the boards afterwards, and with the old place the list would jump back.
+        assertEquals(3, boards.single().stacks.single().order)
+    }
     
     @Test
     fun `sync pending delete stack successfully deletes from server`() = runTest {

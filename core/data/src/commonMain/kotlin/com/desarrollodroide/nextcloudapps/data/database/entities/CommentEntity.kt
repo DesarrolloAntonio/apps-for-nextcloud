@@ -30,6 +30,8 @@ data class CommentEntity @OptIn(ExperimentalTime::class) constructor(
     val actorDisplayName: String,
     val creationDateTime: String,
     val replyTo: Int?,
+    /** The text the server has, while an edit waits to be uploaded: it comes back if the edit is discarded. */
+    val serverMessage: String? = null,
     val cachedAt: Long = Clock.System.now().toEpochMilliseconds(),
     val syncStatus: SyncStatus = SyncStatus.SYNCED
 )

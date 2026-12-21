@@ -175,8 +175,6 @@ final class AuthManager: ObservableObject {
 
     /// Logout using SettingsViewModel (same as Android)
     func logout() {
-        // The share sheet must not keep offering this account's boards.
-        ShareExtensionBridge.clearDestinations()
         KoinIOSHelperKt.koinHelper.logout()
     }
 

@@ -183,10 +183,6 @@ interface BookmarksRepository {
     suspend fun clearLocalCache()
 
     /**
-     * Returns the folders that other users have shared with the current user.
-     * Calls `GET /folder/shared` to get the folder IDs and then resolves each via `GET /folder/{id}`.
-     */
-    /**
      * Only the **ids** of the folders shared with me.
      *
      * [getSharedWithMeFolders] also fetches the detail of each one, which is one more request per folder. To
@@ -195,6 +191,10 @@ interface BookmarksRepository {
      */
     suspend fun getSharedWithMeFolderIds(account: NextcloudAccount): Result<List<Int>>
 
+    /**
+     * Returns the folders that other users have shared with the current user.
+     * Calls `GET /folder/shared` to get the folder IDs and then resolves each via `GET /folder/{id}`.
+     */
     suspend fun getSharedWithMeFolders(
         account: NextcloudAccount
     ): Result<List<Folder>>
