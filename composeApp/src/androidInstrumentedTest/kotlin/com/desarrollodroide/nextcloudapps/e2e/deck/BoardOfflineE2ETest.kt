@@ -817,15 +817,14 @@ class BoardOfflineE2ETest : BaseE2ETest() {
         // Verify rename worked locally
         val boardRenamed = device.wait(Until.hasObject(By.textContains(renamedName)), 10_000)
         assertTrue("Board should have new name locally", boardRenamed)
+        // Before looking for the old name, which leaves the list at the end.
+        assertTrue("Should have 'Not synchronized' badge on board", hasPendingSyncIndicator())
         assertFalse("Old name should not exist", boardExists(originalName))
 
         // Verify pending sync badge (might show 2 or combined operations)
         assertTrue("Pending sync button should still be visible", isPendingSyncButtonVisible())
         val badgeAfterRename = getPendingSyncBadgeCount()
         takeScreenshot("chain_04b_badge_after_rename")
-
-        // Verify pending indicator on the board
-        assertTrue("Should have 'Not synchronized' badge on board", hasPendingSyncIndicator())
 
         // ===== GO ONLINE =====
         NetworkHelper.goOnline()
@@ -1074,7 +1073,8 @@ class BoardOfflineE2ETest : BaseE2ETest() {
         // Archive it online
         openBoardMenu(boardName)
         clickMenuItem("Archive board")
-        waitFor(3000)
+        // It leaves the active boards once the server has answered.
+        assertTrue("Board should be archived", device.wait(Until.gone(By.textContains(boardName)), SYNC_TIMEOUT))
         takeScreenshot("unarchive_02_archived_online")
 
         // Expand archived section to verify
