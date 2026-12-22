@@ -15,7 +15,6 @@ internal fun Project.configureKotlinAndroid(
     compileSdk = libs.findVersion("android.compileSdk").get().requiredVersion.toInt()
     defaultConfig {
         minSdk = libs.findVersion("android.minSdk").get().requiredVersion.toInt()
-        consumerProguardFiles("consumer-proguard-rules.pro")
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

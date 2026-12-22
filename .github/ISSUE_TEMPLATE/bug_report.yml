@@ -61,7 +61,7 @@ body:
     id: device
     attributes:
       label: Device & OS version
-      placeholder: e.g. Pixel 6a / Android 15, or iPhone 15 / iOS 18
+      placeholder: e.g. Pixel 6a / Android 15, or iPhone 15 / iOS 26
   - type: input
     id: nextcloud-version
     attributes:

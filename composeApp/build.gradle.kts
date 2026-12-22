@@ -160,7 +160,7 @@ android {
     signingConfigs {
         create("release") {
             // Real release signing. Credentials come from local.properties
-            // (local builds) or env vars (CI, same names as Shiori). The keystore
+            // (local builds) or env vars with the same names. The keystore
             // lives OUTSIDE the repo and local.properties is gitignored — never
             // commit the keystore or these secrets.
             val storePath = localProperties.getProperty("RELEASE_STORE_FILE") ?: System.getenv("RELEASE_STORE_FILE")
@@ -195,7 +195,7 @@ android {
                 "proguard-rules.pro"
             )
             // Use the real release signing config when its credentials
-            // are present (local.properties or CI env). Falls back to the debug
+            // are present (local.properties or env vars). Falls back to the debug
             // keystore otherwise, so a dev release build still installs without a
             // release keystore configured.
             signingConfig = signingConfigs.getByName("release").takeIf { it.storeFile != null }

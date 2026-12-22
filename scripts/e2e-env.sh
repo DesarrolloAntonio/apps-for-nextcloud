@@ -6,7 +6,8 @@
 #   - Android gets them from Gradle, which already reads `e2e.properties` (composeApp/build.gradle.kts).
 #   - iOS reads them from environment variables, because Xcode knows nothing about that file.
 # The obvious way out would be to paste them by hand into the Xcode scheme, but that duplicates the
-# secrets in an `.xcscheme` that IS tracked in git. This passes them at run time and leaves no trace.
+# secrets in an `.xcscheme`, which git tracks if the scheme is shared. This passes them at run time and
+# leaves no trace.
 #
 # `xcodebuild` forwards to the test process every variable with the `TEST_RUNNER_` prefix, removing it.
 # So `TEST_RUNNER_E2E_USERNAME` reaches `E2ETestConfig.swift` as `E2E_USERNAME`.

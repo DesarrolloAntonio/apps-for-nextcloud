@@ -483,17 +483,7 @@ struct NewsArticlesView: View {
 
     // MARK: - Filter Toolbar
 
-    @ViewBuilder
     private var filterToolbar: some View {
-        if #available(iOS 26.0, *) {
-            glassFilterToolbar
-        } else {
-            legacyFilterToolbar
-        }
-    }
-
-    @available(iOS 26.0, *)
-    private var glassFilterToolbar: some View {
         HStack(spacing: 8) {
             // Segmented filter with glass effect
             GlassSegmentedFilterBar(
@@ -541,42 +531,6 @@ struct NewsArticlesView: View {
             .glassEffect(.regular.interactive(), in: .circle)
             .disabled(!hasUnreadItems)
         }
-    }
-
-    private var legacyFilterToolbar: some View {
-        HStack(spacing: 12) {
-            // Segmented picker for filters
-            Picker("Filter", selection: filterSelection) {
-                ForEach(ArticleFilterOption.allCases, id: \.self) { filter in
-                    Text(filter.rawValue).tag(filter)
-                }
-            }
-            .pickerStyle(.segmented)
-
-            Spacer()
-
-            // Sort menu
-            Menu {
-                Picker("Sort", selection: sortSelection) {
-                    ForEach(ArticleSortOption.allCases, id: \.self) { option in
-                        Text(option.rawValue).tag(option)
-                    }
-                }
-            } label: {
-                Image(systemName: "arrow.up.arrow.down")
-            }
-
-            // Mark all as read button
-            Button {
-                showMarkAllReadAlert = true
-            } label: {
-                Image(systemName: "checkmark.circle")
-            }
-            .disabled(!hasUnreadItems)
-        }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 10)
-        .background(.ultraThinMaterial)
     }
 
     // MARK: - Views

@@ -97,10 +97,9 @@
 # Logging and SSL classes are loaded via ServiceLoader on some engines.
 -keep class io.ktor.util.logging.** { *; }
 
-# The engine is resolved through ServiceLoader. Keeping `io.ktor.client.engine.okhttp.**`
-# here would be wrong: `ktor-client-okhttp` is not a dependency (the catalog declares it,
-# nobody uses it), so such a rule would match nothing and would hide that the REAL engine
-# had none.
+# The engine is resolved through ServiceLoader. It is the one built on HttpURLConnection, not the
+# OkHttp one: a rule for `io.ktor.client.engine.okhttp.**` would match nothing and would hide that
+# the REAL engine had none.
 #
 # `NetworkModule.android.kt` builds `HttpClient { ... }` WITHOUT an explicit factory,
 # so io.ktor.client.HttpClientJvmKt calls
@@ -114,10 +113,6 @@
 # to instantiate the class. Without this, the app would start without network,
 # and only in release.
 -keep class io.ktor.client.engine.android.AndroidEngineContainer { <init>(); }
-
-# The Java Service Provider Interface files under META-INF/services/ must
-# remain readable; AGP keeps them by default, but spell it out for clarity.
--keep class * implements io.ktor.utils.io.core.Closeable { *; }
 
 # --------------------------------------------------------------------------
 #  kotlinx.coroutines
@@ -137,25 +132,11 @@
 -dontwarn java.lang.management.**
 
 # --------------------------------------------------------------------------
-#  OkHttp  (Ktor's Android engine sits on top of OkHttp)
-# --------------------------------------------------------------------------
-
--dontwarn okhttp3.internal.platform.**
--dontwarn org.conscrypt.**
--dontwarn org.bouncycastle.**
--dontwarn org.openjsse.**
-
-# --------------------------------------------------------------------------
 #  Koin  (DI container — uses reflection only for module DSL introspection)
 # --------------------------------------------------------------------------
 
 -keep class org.koin.** { *; }
 -keepclassmembers class org.koin.** { *; }
-# Our ViewModel constructors are invoked via Koin's viewModel { … } DSL,
-# which relies on `Class.getConstructors()`.
--keepclassmembers class com.desarrollodroide.nextcloudapps.**.*ViewModel {
-    public <init>(...);
-}
 
 # --------------------------------------------------------------------------
 #  Room (KMP)
@@ -192,8 +173,8 @@
 -keep class com.google.crypto.tink.** { *; }
 -keep class androidx.security.crypto.** { *; }
 -dontwarn com.google.errorprone.annotations.**
-# Tink also annotates with javax.annotation (JSR-305), which only exists at compile time. In the
-# `play` flavor it comes along with Play Core; in `fdroid` it doesn't, and without this R8 stops.
+# Tink also annotates with javax.annotation (JSR-305), which only exists at compile time: no variant
+# has it, and without this R8 stops.
 -dontwarn javax.annotation.Nullable
 -dontwarn javax.annotation.concurrent.GuardedBy
 -dontwarn javax.annotation.concurrent.ThreadSafe
@@ -220,13 +201,6 @@
 # code references by name, without reflection, and R8 already keeps the ones in use. Such a rule
 # would pin ALL of material-icons-extended (it is on releaseRuntimeClasspath, transitively): about
 # 9 MB more in the release APK.
-
-# --------------------------------------------------------------------------
-#  Protobuf / datastore (used transitively by androidx.datastore)
-# --------------------------------------------------------------------------
-
--keep class com.google.protobuf.** { *; }
--dontwarn com.google.protobuf.**
 
 # --------------------------------------------------------------------------
 #  Kermit logger — no reflection, but the Tag class is referenced by name in

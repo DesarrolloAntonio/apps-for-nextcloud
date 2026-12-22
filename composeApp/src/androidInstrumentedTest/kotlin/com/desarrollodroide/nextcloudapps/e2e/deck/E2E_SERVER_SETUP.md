@@ -21,7 +21,7 @@ accounts meant for testing: the tests create and delete boards, cards, notes and
 The following boards must exist on the Nextcloud server before running E2E tests.
 
 ### 1. `stack_tests`
-- **Used by:** `StackE2ETest`, `StackOfflineE2ETest`
+- **Used by:** `StackE2ETest`, `DeckDialogRotationE2ETest`
 - **Stacks:** None required (tests create and delete their own)
 - **Note:** Auto-created if missing
 - **Export:** `stack_tests.json`

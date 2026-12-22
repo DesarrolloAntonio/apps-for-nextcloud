@@ -31,8 +31,8 @@ Tablets get two-pane layouts.
 A phone or tablet with Android 12 or later, and a Nextcloud server with Deck, Notes, Bookmarks or
 News installed. Nothing else goes on the server.
 
-The iOS app lives in this repository too (`iosApp/`, SwiftUI), but it isn't on the App Store yet.
-You can build it yourself with Xcode.
+The iOS app lives in this repository too (`iosApp/`, SwiftUI) and needs iOS 26 or later. It isn't on
+the App Store yet, but you can build it yourself with Xcode.
 
 ## Privacy
 
