@@ -3,10 +3,8 @@
     <string name="common_about">About</string>
     <string name="common_add">Add</string>
     <string name="common_add_to_deck">Add to Deck</string>
-    <string name="common_all">All</string>
     <string name="common_apply">Apply</string>
     <string name="common_apps_for_nextcloud">Apps for Nextcloud</string>
-    <string name="common_archived">Archived</string>
     <string name="common_back">Back</string>
     <string name="common_bookmarks">Bookmarks</string>
     <string name="common_can_edit">Can edit</string>
@@ -36,6 +34,7 @@
     <string name="common_no_folder">No folder</string>
     <string name="common_not_synchronized">Not synchronized</string>
     <string name="common_notes">Notes</string>
+    <string name="common_open_app">Open app</string>
     <string name="common_open_folder">Open folder</string>
     <string name="common_open_in_browser">Open in browser</string>
     <string name="common_pending">Pending</string>

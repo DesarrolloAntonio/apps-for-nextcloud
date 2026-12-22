@@ -29,6 +29,7 @@ abstract class BaseE2ETest {
     @Before
     open fun setUp() {
         device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+        AppLanguage.english()
 
         // Ensure we start with a clean state
         if (!E2ETestConfig.isConfigured) {
@@ -47,6 +48,7 @@ abstract class BaseE2ETest {
         if (::scenario.isInitialized) {
             scenario.close()
         }
+        AppLanguage.restore()
 
         // Own columns are ALWAYS deleted, whether the test passed or not: their cards go with them and the next
         // suite finds the seeded board clean.

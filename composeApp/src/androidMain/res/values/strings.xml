@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">Apps for Nextcloud</string>
+    <string name="app_name" translatable="false">Apps for Nextcloud</string>
     <string name="app_your_session_has_ended">Your session has ended</string>
     <string name="app_the_server_no_longer_accepts_this_devices">The server no longer accepts this device\'s sign-in: its app password was revoked or has expired. Sign in again to keep syncing. Nothing on this device is deleted, unless you sign in with another account.</string>
     <string name="app_sign_in_again">Sign in again</string>

@@ -80,6 +80,7 @@ struct HomeView: View {
                     }
                     // Same identifier as in Compose (`home_settings`), so both suites select the same way and
                     // there is no need to search by icon or by pixels.
+                    .accessibilityLabel("Settings")
                     .accessibilityIdentifier("home_settings")
                 }
             }

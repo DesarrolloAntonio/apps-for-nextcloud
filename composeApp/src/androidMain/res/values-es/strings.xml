@@ -1,0 +1,17 @@
+<resources>
+    <string name="app_your_session_has_ended">Tu sesión ha terminado</string>
+    <string name="app_the_server_no_longer_accepts_this_devices">El servidor ya no acepta el inicio de sesión de este dispositivo: su contraseña de app se ha revocado o ha caducado. Vuelve a iniciar sesión para seguir sincronizando. En este dispositivo no se borra nada, salvo que entres con otra cuenta.</string>
+    <string name="app_sign_in_again">Volver a iniciar sesión</string>
+    <string name="app_not_now">Ahora no</string>
+    <string name="app_shortcut_bookmarks">Bookmarks · %1$s</string>
+    <string name="app_shortcut_deck">Deck · %1$s</string>
+    <string name="app_shortcut_notes">Notes · %1$s</string>
+    <string name="app_saved_to_bookmarks">Guardado en Bookmarks</string>
+    <string name="app_saved_to_bookmarks_in">Guardado en Bookmarks, en %1$s</string>
+    <string name="app_saved_to_notes">Guardado en Notes</string>
+    <string name="app_saved_to_notes_in">Guardado en Notes, en %1$s</string>
+    <string name="app_added_to_deck">Añadido a Deck</string>
+    <string name="app_added_to_deck_in">Añadido a Deck, en %1$s</string>
+    <string name="app_added_to">Añadido a «%1$s»</string>
+    <string name="app_will_sync_later">%1$s. Se sincronizará cuando vuelvas a tener conexión.</string>
+</resources>

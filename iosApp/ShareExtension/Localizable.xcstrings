@@ -1,42 +1,366 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
-    "Add to card" : {},
-    "Add to note" : {},
-    "Apps for Nextcloud" : {},
-    "Board" : {},
-    "Bookmarks" : {},
-    "Cancel" : {},
-    "Card" : {},
-    "Category" : {},
-    "Couldn't save it: %@" : {},
-    "Deck" : {},
-    "Description" : {},
-    "Done" : {},
-    "Folder" : {},
-    "It's saved on this device and uploads the next time you open Apps for Nextcloud." : {},
-    "List" : {},
-    "Mode" : {},
-    "New card" : {},
-    "New note" : {},
-    "No boards you can add cards to. Open Deck in the app once to load them." : {},
-    "No category" : {},
-    "No folder" : {},
-    "No notes in this category." : {},
-    "Note" : {},
-    "Notes" : {},
-    "Open Apps for Nextcloud and sign in first. Then you can save from here." : {},
-    "Save" : {},
-    "Save to" : {},
-    "Saved. It will upload the next time you open Apps for Nextcloud." : {},
-    "Sharing is turned off for Deck, Notes and Bookmarks. Turn it on in Apps for Nextcloud › Settings." : {},
-    "Text" : {},
-    "Text to add" : {},
-    "There's no link in what you shared." : {},
-    "There's nothing to save." : {},
-    "This list has no cards yet." : {},
-    "Title" : {},
-    "Untitled" : {}
+    "Add to card" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añadir a una tarjeta"
+          }
+        }
+      }
+    },
+    "Add to note" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añadir a una nota"
+          }
+        }
+      }
+    },
+    "Apps for Nextcloud" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apps for Nextcloud"
+          }
+        }
+      }
+    },
+    "Board" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tablero"
+          }
+        }
+      }
+    },
+    "Bookmarks" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bookmarks"
+          }
+        }
+      }
+    },
+    "Cancel" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancelar"
+          }
+        }
+      }
+    },
+    "Card" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tarjeta"
+          }
+        }
+      }
+    },
+    "Category" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Categoría"
+          }
+        }
+      }
+    },
+    "Couldn't save it: %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido guardar: %@"
+          }
+        }
+      }
+    },
+    "Deck" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deck"
+          }
+        }
+      }
+    },
+    "Description" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Descripción"
+          }
+        }
+      }
+    },
+    "Done" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Listo"
+          }
+        }
+      }
+    },
+    "Folder" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carpeta"
+          }
+        }
+      }
+    },
+    "It's saved on this device and uploads the next time you open Apps for Nextcloud." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Está guardado en este dispositivo y se subirá la próxima vez que abras Apps for Nextcloud."
+          }
+        }
+      }
+    },
+    "List" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lista"
+          }
+        }
+      }
+    },
+    "Mode" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modo"
+          }
+        }
+      }
+    },
+    "New card" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nueva tarjeta"
+          }
+        }
+      }
+    },
+    "New note" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nueva nota"
+          }
+        }
+      }
+    },
+    "No boards you can add cards to. Open Deck in the app once to load them." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No hay tableros a los que puedas añadir tarjetas. Abre Deck en la app una vez para cargarlos."
+          }
+        }
+      }
+    },
+    "No category" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin categoría"
+          }
+        }
+      }
+    },
+    "No folder" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin carpeta"
+          }
+        }
+      }
+    },
+    "No notes in this category." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No hay notas en esta categoría."
+          }
+        }
+      }
+    },
+    "Note" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nota"
+          }
+        }
+      }
+    },
+    "Notes" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notes"
+          }
+        }
+      }
+    },
+    "Open Apps for Nextcloud and sign in first. Then you can save from here." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abre Apps for Nextcloud e inicia sesión primero. Después podrás guardar desde aquí."
+          }
+        }
+      }
+    },
+    "Save" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guardar"
+          }
+        }
+      }
+    },
+    "Save to" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guardar en"
+          }
+        }
+      }
+    },
+    "Saved. It will upload the next time you open Apps for Nextcloud." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guardado. Se subirá la próxima vez que abras Apps for Nextcloud."
+          }
+        }
+      }
+    },
+    "Sharing is turned off for Deck, Notes and Bookmarks. Turn it on in Apps for Nextcloud › Settings." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compartir está desactivado para Deck, Notes y Bookmarks. Actívalo en Apps for Nextcloud › Ajustes."
+          }
+        }
+      }
+    },
+    "Text" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Texto"
+          }
+        }
+      }
+    },
+    "Text to add" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Texto que añadir"
+          }
+        }
+      }
+    },
+    "There's no link in what you shared." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No hay ningún enlace en lo que has compartido."
+          }
+        }
+      }
+    },
+    "There's nothing to save." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No hay nada que guardar."
+          }
+        }
+      }
+    },
+    "This list has no cards yet." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta lista aún no tiene tarjetas."
+          }
+        }
+      }
+    },
+    "Title" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Título"
+          }
+        }
+      }
+    },
+    "Untitled" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin título"
+          }
+        }
+      }
+    }
   },
   "version" : "1.0"
 }

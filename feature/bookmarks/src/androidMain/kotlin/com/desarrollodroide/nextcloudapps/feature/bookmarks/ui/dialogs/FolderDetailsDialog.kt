@@ -69,7 +69,7 @@ fun FolderDetailsDialog(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(
-                        text = stringResource(UiR.string.common_bookmarks),
+                        text = stringResource(R.string.bookmarks_in_this_folder),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

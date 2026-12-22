@@ -458,7 +458,7 @@ private fun MarkAsDoneButton(
                 tint = content,
             )
             Text(
-                text = stringResource(if (isDone) R.string.deck_completed else R.string.deck_mark_as_done),
+                text = stringResource(if (isDone) R.string.deck_card_completed else R.string.deck_mark_as_done),
                 modifier = Modifier.padding(start = 10.dp),
                 style = MaterialTheme.typography.titleMedium,
                 fontSize = 16.sp,

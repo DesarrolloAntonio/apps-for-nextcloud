@@ -26,7 +26,7 @@ final class DeckBoardOfflineUITest: BaseUITest {
         // Always restore online mode after each test
         if app != nil {
             app.terminate()
-            app.launchArguments = [] // Clear arguments
+            app.launchArguments = Self.inEnglish // Without the offline one
             app.launch()
             waitFor(mediumWait)
             app.terminate()

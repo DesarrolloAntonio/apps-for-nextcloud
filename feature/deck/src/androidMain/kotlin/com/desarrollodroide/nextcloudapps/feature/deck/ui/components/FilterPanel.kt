@@ -159,7 +159,7 @@ fun FilterPanel(
                     ) {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             StatusFilterChip(
-                                label = stringResource(UiR.string.common_all),
+                                label = stringResource(R.string.deck_filter_all),
                                 isSelected = statusFilter == CardFilterStatus.ALL,
                                 onClick = { onStatusFilterChange(CardFilterStatus.ALL) }
                             )
@@ -174,7 +174,7 @@ fun FilterPanel(
                                 onClick = { onStatusFilterChange(CardFilterStatus.COMPLETED) }
                             )
                             StatusFilterChip(
-                                label = stringResource(UiR.string.common_archived),
+                                label = stringResource(R.string.deck_filter_archived),
                                 isSelected = statusFilter == CardFilterStatus.ARCHIVED,
                                 onClick = { onStatusFilterChange(CardFilterStatus.ARCHIVED) }
                             )

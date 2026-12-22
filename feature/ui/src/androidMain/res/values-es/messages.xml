@@ -1,0 +1,356 @@
+<!-- The texts of `UiMessage`, which shared code chooses. -->
+<resources>
+    <!-- General -->
+    <string name="message_not_signed_in">No has iniciado sesión.</string>
+    <string name="message_unknown_error">error desconocido</string>
+    <string name="message_with_reason">%1$s: %2$s</string>
+    <string name="message_server_answered">el servidor ha respondido %1$s</string>
+
+    <!-- Boards -->
+    <string name="message_boards_not_synced">No se han podido sincronizar los tableros</string>
+    <string name="message_boards_not_refreshed">No se han podido actualizar los tableros</string>
+    <string name="message_board_not_loaded">No se ha podido cargar el tablero</string>
+    <string name="message_board_not_downloaded">Este tablero aún no se ha descargado. Conéctate y vuelve a intentarlo.</string>
+    <string name="message_archived_cards_not_loaded">No se han podido cargar las tarjetas archivadas: solo están en el servidor. Comprueba la conexión.</string>
+    <string name="message_board_not_created">No se ha podido crear el tablero</string>
+    <string name="message_board_not_renamed">No se ha podido cambiar el nombre del tablero</string>
+    <string name="message_board_not_archived">No se ha podido archivar el tablero</string>
+    <string name="message_board_not_unarchived">No se ha podido desarchivar el tablero</string>
+    <string name="message_board_not_deleted">No se ha podido eliminar el tablero</string>
+    <string name="message_board_not_cloned">No se ha podido clonar el tablero</string>
+    <string name="message_clone_needs_server">No se ha podido clonar el tablero: no hay conexión con el servidor. Inténtalo más tarde.</string>
+    <string name="message_board_not_shared">No se ha podido compartir el tablero</string>
+    <string name="message_board_user_not_removed">No se ha podido quitar al usuario</string>
+    <string name="message_board_permissions_not_updated">No se han podido actualizar los permisos</string>
+    <string name="message_board_not_transferred">No se ha podido transferir la propiedad</string>
+    <string name="message_users_not_searched">No se han podido buscar usuarios</string>
+    <string name="message_activity_not_loaded">No se ha podido cargar la actividad</string>
+    <string name="message_board_title_empty">El título del tablero no puede estar vacío</string>
+    <string name="message_board_title_too_long">El título del tablero no puede tener más de %1$s caracteres</string>
+    <string name="message_board_already_archived">El tablero ya está archivado</string>
+    <string name="message_board_not_in_archive">El tablero no está archivado</string>
+    <string name="message_color_not_valid">El color tiene que ser un valor hexadecimal válido (6 caracteres)</string>
+
+    <!-- Lists of a board -->
+    <string name="message_list_not_created">No se ha podido crear la lista</string>
+    <string name="message_list_not_renamed">No se ha podido cambiar el nombre de la lista</string>
+    <string name="message_list_not_deleted">No se ha podido eliminar la lista</string>
+    <string name="message_lists_not_reordered">No se han podido reordenar las listas</string>
+    <plurals name="message_some_lists_not_reordered">
+        <item quantity="one">No se ha podido reordenar %1$d lista</item>
+        <item quantity="other">No se han podido reordenar %1$d listas</item>
+    </plurals>
+    <string name="message_lists_reorder_needs_no_search">Borra la búsqueda para reordenar las listas</string>
+    <string name="message_lists_of_board_not_loaded">No se han podido cargar las listas de ese tablero</string>
+    <string name="message_list_title_empty">El título de la lista no puede estar vacío</string>
+    <string name="message_list_title_too_long">El título de la lista no puede tener más de %1$s caracteres</string>
+
+    <!-- Cards -->
+    <string name="message_card_not_created">No se ha podido crear la tarjeta</string>
+    <string name="message_card_not_moved">No se ha podido mover la tarjeta</string>
+    <string name="message_card_not_copied">No se ha podido copiar la tarjeta</string>
+    <string name="message_cards_not_reordered">No se han podido reordenar las tarjetas</string>
+    <string name="message_card_not_deleted">No se ha podido eliminar la tarjeta</string>
+    <string name="message_card_not_updated">No se ha podido actualizar la tarjeta</string>
+    <string name="message_card_title_not_saved">No se ha podido guardar el título</string>
+    <string name="message_card_color_not_changed">No se ha podido cambiar el color</string>
+    <string name="message_card_due_date_not_changed">No se ha podido cambiar la fecha de vencimiento</string>
+    <string name="message_card_start_date_not_changed">No se ha podido cambiar la fecha de inicio</string>
+    <string name="message_card_description_not_saved">No se ha podido guardar la descripción</string>
+    <string name="message_card_not_archived">No se ha podido archivar la tarjeta</string>
+    <string name="message_card_not_unarchived">No se ha podido desarchivar la tarjeta</string>
+    <string name="message_cards_not_archived">No se han podido archivar las tarjetas</string>
+    <plurals name="message_some_cards_not_archived">
+        <item quantity="one">No se ha podido archivar %1$d tarjeta</item>
+        <item quantity="other">No se han podido archivar %1$d tarjetas</item>
+    </plurals>
+    <string name="message_card_not_assigned">No se ha podido asignar la tarjeta</string>
+    <string name="message_card_not_unassigned">No se ha podido quitar la asignación de la tarjeta</string>
+    <string name="message_card_label_not_added">No se ha podido añadir la etiqueta</string>
+    <string name="message_card_label_not_removed">No se ha podido quitar la etiqueta</string>
+    <string name="message_card_title_empty">El título de la tarjeta no puede estar vacío</string>
+    <string name="message_card_title_too_long">El título de la tarjeta no puede tener más de %1$s caracteres</string>
+    <string name="message_comment_empty">El comentario no puede estar vacío</string>
+    <string name="message_comment_too_long">El comentario no puede tener más de %1$s caracteres</string>
+    <string name="message_file_name_empty">El nombre del archivo no puede estar vacío</string>
+    <string name="message_file_empty">El archivo no puede estar vacío</string>
+
+    <!-- Labels of a board -->
+    <string name="message_label_not_created">No se ha podido crear la etiqueta</string>
+    <string name="message_label_not_updated">No se ha podido actualizar la etiqueta</string>
+    <string name="message_label_not_deleted">No se ha podido eliminar la etiqueta</string>
+    <string name="message_label_title_empty">El título de la etiqueta no puede estar vacío</string>
+
+    <!-- Upcoming cards -->
+    <string name="message_action_not_signed_in">%1$s: no has iniciado sesión</string>
+    <string name="message_action_board_not_found">%1$s: no se ha encontrado el tablero de la tarjeta</string>
+    <string name="message_action_failed">No se ha podido completar «%1$s»: %2$s</string>
+    <string name="message_action_mark_as_done">Marcar como completada</string>
+    <string name="message_action_archive">Archivar</string>
+    <string name="message_action_assign_to_me">Asignarme la tarjeta</string>
+    <string name="message_action_unassign_me">Quitarme de la tarjeta</string>
+    <string name="message_action_rename">Cambiar nombre</string>
+    <string name="message_action_delete">Eliminar</string>
+    <string name="message_action_move">Mover</string>
+    <string name="message_action_copy">Copiar</string>
+
+    <!-- Relative dates -->
+    <string name="message_date_at">a las %1$s</string>
+    <string name="message_date_tomorrow">mañana</string>
+    <plurals name="message_date_months_ago">
+        <item quantity="one">hace %1$d mes</item>
+        <item quantity="other">hace %1$d meses</item>
+    </plurals>
+    <plurals name="message_date_days_ago">
+        <item quantity="one">hace %1$d día</item>
+        <item quantity="other">hace %1$d días</item>
+    </plurals>
+    <plurals name="message_date_in_days">
+        <item quantity="one">en %1$d día</item>
+        <item quantity="other">en %1$d días</item>
+    </plurals>
+    <plurals name="message_date_in_weeks">
+        <item quantity="one">en %1$d semana</item>
+        <item quantity="other">en %1$d semanas</item>
+    </plurals>
+    <plurals name="message_date_in_months">
+        <item quantity="one">en %1$d mes</item>
+        <item quantity="other">en %1$d meses</item>
+    </plurals>
+
+    <!-- Changes waiting to be uploaded -->
+    <plurals name="message_changes_still_queued">
+        <item quantity="one">No se ha podido sincronizar %1$d cambio. Sigue en cola.</item>
+        <item quantity="other">No se han podido sincronizar %1$d cambios. Siguen en cola.</item>
+    </plurals>
+    <plurals name="message_changes_will_retry">
+        <item quantity="one">Aún no se ha podido sincronizar %1$d cambio; se volverá a intentar</item>
+        <item quantity="other">Aún no se han podido sincronizar %1$d cambios; se volverá a intentar</item>
+    </plurals>
+    <string name="message_not_synced">No se ha podido sincronizar</string>
+    <string name="message_change_not_discarded">No se ha podido descartar el cambio</string>
+    <string name="message_pending_board_create">Crear tablero: %1$s</string>
+    <string name="message_pending_board_create_detail">Se crea el tablero nuevo</string>
+    <string name="message_pending_board_update">Actualizar tablero: %1$s</string>
+    <string name="message_pending_board_update_detail">Se guardan los cambios del tablero</string>
+    <string name="message_pending_board_delete">Eliminar tablero: %1$s</string>
+    <string name="message_pending_board_delete_detail">Se quita el tablero del servidor</string>
+    <string name="message_pending_list">Lista: %1$s</string>
+    <string name="message_pending_list_create_detail">Se crea la lista nueva</string>
+    <string name="message_pending_list_update_detail">Se actualiza la lista</string>
+    <string name="message_pending_list_delete_detail">Se elimina la lista</string>
+    <string name="message_pending_card_create">Crear tarjeta: %1$s</string>
+    <string name="message_pending_card_create_detail">Se crea la tarjeta nueva</string>
+    <string name="message_pending_card_update">Actualizar tarjeta: %1$s</string>
+    <string name="message_pending_card_update_detail">Se guardan los cambios de la tarjeta</string>
+    <string name="message_pending_card_delete">Eliminar tarjeta: %1$s</string>
+    <string name="message_pending_card_delete_detail">Se quita la tarjeta del servidor</string>
+    <string name="message_pending_card_copy">Copiar tarjeta: %1$s</string>
+    <string name="message_pending_card_copy_detail">Se copia la tarjeta a otro tablero</string>
+    <string name="message_pending_label_create">Crear etiqueta: %1$s</string>
+    <string name="message_pending_label_create_detail">Se crea la etiqueta nueva</string>
+    <string name="message_pending_label_update">Actualizar etiqueta: %1$s</string>
+    <string name="message_pending_label_update_detail">Se guardan los cambios de la etiqueta</string>
+    <string name="message_pending_label_delete">Eliminar etiqueta: %1$s</string>
+    <string name="message_pending_label_delete_detail">Se quita la etiqueta del servidor</string>
+    <string name="message_pending_comment_create">Crear comentario</string>
+    <string name="message_pending_comment_update">Actualizar comentario</string>
+    <string name="message_pending_comment_delete">Eliminar comentario</string>
+    <string name="message_pending_user_assign">Asignar usuario</string>
+    <string name="message_pending_user_unassign">Quitar usuario asignado</string>
+    <string name="message_pending_label_assign">Añadir etiqueta: %1$s</string>
+    <string name="message_pending_label_unassign">Quitar etiqueta: %1$s</string>
+    <string name="message_discard_loses_it">Solo existe en este dispositivo, así que se perderá.</string>
+    <string name="message_discard_cancels_deletion">Se cancela la eliminación: se queda como estaba.</string>
+    <string name="message_discard_drops_assignment">El cambio de asignación se descarta y no llega al servidor.</string>
+    <string name="message_discard_drops_label">El cambio de etiqueta se descarta y no llega al servidor.</string>
+    <string name="message_discard_restores_server">Tu cambio se descarta y vuelve la versión del servidor.</string>
+
+    <!-- Bookmarks -->
+    <string name="message_showing_saved_bookmarks">No se ha podido sincronizar: se muestran los marcadores guardados</string>
+    <string name="message_showing_first_bookmarks">Se muestran los primeros %1$s: hay más</string>
+    <string name="message_bookmark_created">Marcador creado</string>
+    <string name="message_bookmark_created_without_folder">Marcador creado sin carpeta: la que tenía ya no existe</string>
+    <string name="message_bookmark_not_created">No se ha podido crear el marcador</string>
+    <string name="message_bookmark_updated">Marcador actualizado</string>
+    <string name="message_bookmark_not_updated">No se ha podido actualizar el marcador</string>
+    <string name="message_bookmark_in_trash">Movido a la papelera</string>
+    <string name="message_bookmark_not_deleted">No se ha podido eliminar el marcador</string>
+    <string name="message_bookmark_moved">Marcador movido</string>
+    <string name="message_bookmark_not_moved">No se ha podido mover el marcador</string>
+    <string name="message_bookmark_restored">Marcador restaurado</string>
+    <string name="message_bookmark_not_restored">No se ha podido restaurar el marcador</string>
+    <string name="message_bookmark_deleted_forever">Marcador eliminado definitivamente</string>
+    <plurals name="message_bookmarks_deleted">
+        <item quantity="one">%1$d marcador eliminado</item>
+        <item quantity="other">%1$d marcadores eliminados</item>
+    </plurals>
+    <plurals name="message_bookmarks_moved">
+        <item quantity="one">%1$d marcador movido</item>
+        <item quantity="other">%1$d marcadores movidos</item>
+    </plurals>
+    <plurals name="message_bookmarks_tagged">
+        <item quantity="one">%1$d marcador etiquetado</item>
+        <item quantity="other">%1$d marcadores etiquetados</item>
+    </plurals>
+    <string name="message_some_not_deleted">Eliminados: %1$s. Con error: %2$s</string>
+    <string name="message_some_not_moved">Movidos: %1$s. Con error: %2$s</string>
+    <string name="message_some_not_tagged">Etiquetados: %1$s. Con error: %2$s</string>
+    <string name="message_bookmark_url_empty">La URL no puede estar vacía</string>
+    <string name="message_bookmark_url_not_valid">El formato de la URL no es válido</string>
+    <string name="message_bookmark_title_too_long">El título no puede tener más de %1$s caracteres</string>
+    <string name="message_bookmark_not_saved">No se ha podido guardar el marcador</string>
+
+    <!-- Folders of bookmarks -->
+    <string name="message_folder_created">Carpeta creada</string>
+    <string name="message_folder_created_in_root">«%1$s» es de solo lectura: la carpeta se ha creado en la raíz</string>
+    <string name="message_folder_not_created">No se ha podido crear la carpeta</string>
+    <string name="message_folder_renamed">Nombre de la carpeta cambiado</string>
+    <string name="message_folder_not_renamed">No se ha podido cambiar el nombre de la carpeta</string>
+    <string name="message_folder_deleted">Carpeta eliminada</string>
+    <string name="message_folder_not_deleted">No se ha podido eliminar la carpeta</string>
+    <string name="message_folder_moved">Carpeta movida</string>
+    <string name="message_folder_not_moved">No se ha podido mover la carpeta</string>
+    <string name="message_folder_restored">Carpeta restaurada</string>
+    <string name="message_folder_not_restored">No se ha podido restaurar la carpeta</string>
+    <string name="message_folder_deleted_forever">Carpeta eliminada definitivamente</string>
+    <plurals name="message_folders_deleted">
+        <item quantity="one">%1$d carpeta eliminada</item>
+        <item quantity="other">%1$d carpetas eliminadas</item>
+    </plurals>
+    <plurals name="message_folders_moved">
+        <item quantity="one">%1$d carpeta movida</item>
+        <item quantity="other">%1$d carpetas movidas</item>
+    </plurals>
+    <string name="message_folder_title_empty">El título de la carpeta no puede estar vacío</string>
+    <string name="message_folder_title_too_long">El título de la carpeta no puede tener más de %1$s caracteres</string>
+    <string name="message_folder_into_itself">No se puede mover una carpeta a sí misma</string>
+    <string name="message_folder_into_its_child">No se puede mover una carpeta dentro de una de sus subcarpetas</string>
+    <string name="message_folder_root_not_deleted">No se puede eliminar la carpeta raíz</string>
+    <string name="message_folder_root_not_moved">No se puede mover la carpeta raíz</string>
+    <string name="message_no_folder">Sin carpeta</string>
+    <string name="message_a_folder">una carpeta</string>
+    <string name="message_folder_shared">Compartida con %1$s</string>
+    <string name="message_folder_not_shared">No se ha podido compartir</string>
+    <string name="message_folder_share_user_empty">El usuario no puede estar vacío</string>
+    <string name="message_folder_permissions_not_updated">No se han podido actualizar los permisos</string>
+    <string name="message_folder_share_removed">Se ha dejado de compartir</string>
+    <string name="message_folder_share_not_removed">No se ha podido dejar de compartir</string>
+    <string name="message_public_link_created">Enlace público creado</string>
+    <string name="message_public_link_removed">Enlace público eliminado</string>
+    <string name="message_public_link_not_changed">No se ha podido cambiar el enlace público</string>
+
+    <!-- Tags -->
+    <string name="message_tag_renamed">Nombre de la etiqueta cambiado</string>
+    <string name="message_tag_not_renamed">No se ha podido cambiar el nombre de la etiqueta</string>
+    <string name="message_tag_deleted">Etiqueta eliminada</string>
+    <string name="message_tag_not_deleted">No se ha podido eliminar la etiqueta</string>
+    <string name="message_tag_empty">La etiqueta no puede estar vacía</string>
+    <string name="message_tag_same">La etiqueta nueva es igual que la anterior</string>
+    <string name="message_tag_too_long">El nombre de la etiqueta no puede tener más de %1$s caracteres</string>
+
+    <!-- Trash -->
+    <string name="message_trash_emptied">Papelera vaciada</string>
+    <string name="message_trash_not_emptied">No se ha podido vaciar la papelera</string>
+    <plurals name="message_trash_kept_items">
+        <item quantity="one">El servidor ha dejado %1$d elemento en la papelera</item>
+        <item quantity="other">El servidor ha dejado %1$d elementos en la papelera</item>
+    </plurals>
+
+    <!-- Changes the server did not accept -->
+    <string name="message_folder_now_in_root">La carpeta «%1$s» está ahora en la raíz: la que la contenía ya no existe</string>
+    <string name="message_folder_create_refused">No se ha podido crear la carpeta «%1$s»: el servidor no lo permite</string>
+    <string name="message_bookmark_create_refused">No se ha podido guardar «%1$s»: el servidor no lo permite</string>
+    <string name="message_bookmark_left_without_folder">«%1$s» se ha guardado sin carpeta: no puede estar en la que estaba</string>
+    <string name="message_bookmark_change_refused">No se ha podido cambiar «%1$s»: %2$s</string>
+    <string name="message_bookmark_delete_refused">No se ha podido eliminar «%1$s»: el servidor no lo permite</string>
+    <string name="message_folder_change_refused">No se ha podido cambiar la carpeta «%1$s»: %2$s</string>
+    <string name="message_folder_delete_refused">No se ha podido eliminar la carpeta «%1$s»: el servidor no lo permite</string>
+
+    <!-- Why a change was undone -->
+    <string name="message_reason_not_allowed">el servidor no lo permite</string>
+    <string name="message_reason_gone">ya no existe en el servidor</string>
+    <string name="message_reason_folder_gone">esa carpeta ya no existe</string>
+    <string name="message_reason_parent_gone">la carpeta donde iba ya no existe</string>
+    <string name="message_reason_inside_itself">no puede ir dentro de sí misma</string>
+    <string name="message_reason_original_stays">se ha copiado, pero el original no se puede quitar</string>
+    <string name="message_reason_url_refused">la dirección no es válida o ya la tiene otro marcador</string>
+    <string name="message_reason_refresh">actualiza la lista y vuelve a intentarlo</string>
+    <string name="message_reason_being_deleted">se está eliminando</string>
+    <string name="message_bookmark_not_on_device">Ahora mismo no se puede eliminar este marcador: no está guardado en el dispositivo. Actualiza y vuelve a intentarlo.</string>
+    <string name="message_tag_still_there">El servidor ha aceptado el cambio de nombre, pero la etiqueta se sigue llamando «%1$s». Solo se puede cambiar el nombre de las etiquetas en tus propios marcadores.</string>
+
+    <!-- News -->
+    <string name="message_news_sync_failed">No se ha podido sincronizar</string>
+    <string name="message_news_not_synced">No se ha podido sincronizar</string>
+    <string name="message_showing_saved_articles">No se ha podido sincronizar: se muestran los artículos guardados</string>
+    <string name="message_article_not_updated">No se ha podido actualizar el artículo</string>
+    <string name="message_articles_not_read">No se ha podido marcar todo como leído</string>
+    <string name="message_article_not_read">No se ha podido marcar como leído</string>
+    <string name="message_feed_not_read">No se ha podido marcar el feed como leído</string>
+    <string name="message_news_folder_not_read">No se ha podido marcar la carpeta como leída</string>
+    <string name="message_feed_not_created">No se ha podido crear el feed</string>
+    <string name="message_feed_not_deleted">No se ha podido eliminar el feed</string>
+    <string name="message_feed_not_renamed">No se ha podido cambiar el nombre del feed</string>
+    <string name="message_feed_not_moved">No se ha podido mover el feed</string>
+
+    <!-- Notes -->
+    <string name="message_showing_saved_notes">No se ha podido sincronizar: se muestran las notas guardadas</string>
+    <string name="message_notes_not_loaded">No se han podido cargar las notas</string>
+    <string name="message_note_created">Nota creada</string>
+    <string name="message_note_updated">Nota actualizada</string>
+    <string name="message_note_deleted">Nota eliminada</string>
+    <string name="message_note_not_saved">No se ha podido guardar la nota</string>
+    <string name="message_note_not_updated">No se ha podido actualizar la nota</string>
+    <string name="message_note_not_deleted">No se ha podido eliminar la nota</string>
+    <string name="message_note_empty">La nota tiene que tener título o contenido</string>
+    <string name="message_note_deleted_on_server">Esta nota se ha eliminado en el servidor</string>
+    <string name="message_note_read_only">No tienes permiso para editar esta nota: la han compartido contigo como solo lectura.</string>
+    <string name="message_note_kept_in_copy">«%1$s» está compartida contigo como solo lectura. Lo que has escrito está en una nota nueva, «%1$s (copy)».</string>
+    <string name="message_note_delete_refused">El servidor no te deja eliminar «%1$s», así que ha vuelto a la lista.</string>
+    <string name="message_note_locked">La nota está bloqueada ahora mismo en el servidor. Tu cambio está guardado aquí y se sincronizará.</string>
+    <string name="message_note_locked_in_conflict">La nota está bloqueada ahora mismo en el servidor. No se ha perdido nada: vuelve a intentarlo en un momento.</string>
+    <string name="message_note_changed_on_server">La nota ha cambiado en el servidor. Revisa los conflictos de sincronización.</string>
+    <string name="message_conflict_not_resolved">No se ha podido resolver el conflicto</string>
+    <string name="message_note_saved_in_conflict">Guardada en este dispositivo, pero también ha cambiado en el servidor. Resuelve el conflicto</string>
+
+    <!-- Sign in -->
+    <string name="message_server_required">Falta la dirección del servidor</string>
+    <string name="message_username_required">Falta el usuario</string>
+    <string name="message_password_required">Falta la contraseña</string>
+    <string name="message_server_connected">Conectado a Nextcloud %1$s.</string>
+    <string name="message_server_url_not_valid">Escribe una dirección de servidor válida.</string>
+    <string name="message_server_not_found">No se encuentra esa dirección de servidor. Revisa la URL o tu red.</string>
+    <string name="message_server_not_responding">El servidor no responde. ¿Está encendido y se puede llegar a él desde esta red?</string>
+    <string name="message_server_too_slow">El servidor tarda demasiado en responder. Vuelve a intentarlo en un momento.</string>
+    <string name="message_server_not_secure">No se ha podido establecer una conexión segura. Puede que el certificado del servidor sea autofirmado o haya caducado.</string>
+    <string name="message_server_not_nextcloud">Esa dirección no parece la de un servidor Nextcloud.</string>
+    <string name="message_server_not_installed">Se llega a Nextcloud, pero aún no está instalado del todo. Termina antes el instalador web.</string>
+    <string name="message_server_in_maintenance">El servidor está en modo mantenimiento. Inténtalo más tarde.</string>
+    <string name="message_server_error">El servidor ha devuelto un error (%1$s). Vuelve a intentarlo en un momento.</string>
+    <string name="message_server_rejected">El servidor ha rechazado la petición (%1$s). Revisa la URL o consulta con quien lo administra.</string>
+    <string name="message_server_not_verified">No se ha podido comprobar el servidor.</string>
+    <string name="message_server_not_verified_because">No se ha podido comprobar el servidor. %1$s</string>
+    <string name="message_login_address_not_resolved">la app no puede resolver la dirección «%1$s»</string>
+    <string name="message_login_address_not_connected">la app no puede conectar con «%1$s»</string>
+    <string name="message_login_address_too_slow">«%1$s» no responde a tiempo</string>
+    <string name="message_login_address_not_secure">ha fallado la conexión segura (TLS) con «%1$s»</string>
+    <string name="message_login_address_not_reachable">no se puede llegar a «%1$s»</string>
+    <string name="message_login_continues_elsewhere">El servidor indica que el inicio de sesión continúa en otra dirección, pero %1$s. Vuelve a intentarlo y, si sigue pasando, pide a quien administra el servidor que revise `overwrite.cli.url` en el config.php de Nextcloud.</string>
+    <string name="message_login_timeout">El inicio de sesión no se ha completado a tiempo. Revisa el servidor y vuelve a intentarlo.</string>
+    <string name="message_login_failed">No se ha podido iniciar sesión. Revisa tu usuario y contraseña.</string>
+    <string name="message_login_failed_because">No se ha podido iniciar sesión (%1$s).</string>
+    <string name="message_login_wrong_password">El usuario o la contraseña no son correctos.</string>
+    <string name="message_login_needs_2fa">Esta cuenta usa verificación en dos pasos. Inicia sesión desde el navegador.</string>
+    <string name="message_login_not_started">No se ha podido empezar el inicio de sesión</string>
+    <string name="message_session_not_saved">Has iniciado sesión, pero no se ha podido guardar en este dispositivo. Vuelve a intentarlo.</string>
+    <string name="message_login_code_not_nextcloud">Ese código no es de inicio de sesión de Nextcloud. Para conseguir uno, abre en tu servidor Ajustes → Seguridad → Crear nueva contraseña de app.</string>
+    <string name="message_login_code_damaged">Ese código de inicio de sesión de Nextcloud está incompleto o dañado. Genera otro y vuelve a escanearlo.</string>
+    <string name="message_login_code_asked_2fa">El servidor ha pedido un segundo factor, y una contraseña de app no debería necesitarlo. Inicia sesión desde el navegador.</string>
+    <string name="message_login_code_rejected">El servidor ha rechazado ese código de inicio de sesión. Puede que ya se haya usado o revocado: genera otro y vuelve a escanearlo.</string>
+    <string name="message_login_code_failed">No se ha podido iniciar sesión. Vuelve a escanear el código.</string>
+    <string name="message_login_code_used">Ese código de inicio de sesión ya se ha usado. Genera otro en tu servidor y vuelve a escanearlo.</string>
+    <string name="message_login_code_not_redeemed">No se ha podido usar ese código de inicio de sesión. Genera otro y vuelve a intentarlo.</string>
+    <string name="message_login_code_not_recognised">El servidor no reconoce ese código (401).</string>
+    <string name="message_login_code_not_redeemed_because">No se ha podido canjear el código (%1$s).</string>
+</resources>

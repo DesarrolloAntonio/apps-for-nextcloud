@@ -23,7 +23,7 @@ import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenu
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenuDivider
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenuItem
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppMenuAccent
-import com.desarrollodroide.nextcloudapps.feature.ui.components.format
+import com.desarrollodroide.nextcloudapps.feature.ui.components.localized
 import com.desarrollodroide.nextcloudapps.model.notes.Note
 import com.desarrollodroide.nextcloudapps.notes.R
 import com.desarrollodroide.nextcloudapps.ui.R as UiR
@@ -400,5 +400,5 @@ internal fun stripMarkdown(content: String): String {
 internal fun formatNoteDate(epochSeconds: Long): String {
     if (epochSeconds <= 0) return ""
     val date = Instant.fromEpochSeconds(epochSeconds).toLocalDateTime(TimeZone.currentSystemDefault())
-    return date.date.format("MMM d, yyyy")
+    return date.date.localized()
 }

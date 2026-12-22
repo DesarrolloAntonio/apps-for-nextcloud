@@ -57,7 +57,7 @@ fun ShareNoteSheet(
             ShareNoteState.Loading, is ShareNoteState.Saved -> ShareLoading()
             ShareNoteState.NotSignedIn -> ShareMessage(
                 text = stringResource(R.string.notes_sign_in_to_apps_for_nextcloud_first_to_save),
-                action = "Open app",
+                action = stringResource(UiR.string.common_open_app),
                 onAction = onOpenApp,
                 onDismiss = onDismiss
             )

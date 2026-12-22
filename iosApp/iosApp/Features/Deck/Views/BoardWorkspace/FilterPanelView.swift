@@ -88,8 +88,8 @@ enum CardFilterStatusOption: String, CaseIterable {
         switch self {
         case .all: return String(localized: "All Cards")
         case .active: return String(localized: "Active")
-        case .completed: return String(localized: "Completed")
-        case .archived: return String(localized: "Archived")
+        case .completed: return String(localized: "cards.completed", defaultValue: "Completed")
+        case .archived: return String(localized: "cards.archived", defaultValue: "Archived")
         }
     }
 }

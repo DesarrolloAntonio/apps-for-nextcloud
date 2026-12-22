@@ -36,9 +36,8 @@ fun DeleteBoardConfirmationDialog(
         },
         text = {
             Text(
-                // Deck does not delete it for good: it marks it deleted (`deletedAt`) and the web shows it
-                // under "Deleted boards" so it can be undone. Saying "permanently / cannot be undone" would
-                // be false.
+                // The server keeps a deleted board for a while (`deletedAt`), but neither the app nor Deck in
+                // the browser has a place to bring it back from, so nothing is promised here.
                 text = stringResource(R.string.deck_delete_with_all_its_lists_and_cards_for_a, boardTitle),
                 fontSize = 14.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant

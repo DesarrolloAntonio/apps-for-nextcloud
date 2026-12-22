@@ -169,7 +169,7 @@ fun BookmarksListPaneContent(
         activeFilter == BookmarkFilter.FREQUENTLY_CLICKED ->
             stringResource(R.string.bookmarks_frequently_clicked_title_case)
         activeFilter == BookmarkFilter.SHARED_WITH_YOU -> stringResource(R.string.bookmarks_shared_with_you_title_case)
-        activeFilter == BookmarkFilter.ARCHIVED -> stringResource(UiR.string.common_archived)
+        activeFilter == BookmarkFilter.ARCHIVED -> stringResource(R.string.bookmarks_archived)
         activeFilter == BookmarkFilter.DUPLICATED -> stringResource(R.string.bookmarks_duplicated)
         activeFilter == BookmarkFilter.BROKEN_LINKS -> stringResource(R.string.bookmarks_broken_links_title_case)
         // Every filter needs its own title, otherwise the bar says "Bookmarks" and there is no way

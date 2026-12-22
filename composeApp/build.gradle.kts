@@ -221,6 +221,11 @@ android {
         }
     }
     
+    // The languages of the app, taken from the `values-*` folders, so that Android offers them in the settings of the app.
+    androidResources {
+        generateLocaleConfig = true
+    }
+
     buildFeatures {
         compose = true
         buildConfig = true

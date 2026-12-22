@@ -81,7 +81,7 @@ struct NewsSplitView: View {
         }
         .sheet(item: $feedToRename) { feed in
             NewsRenameSheet(
-                kind: "feed",
+                kind: .feed,
                 currentName: feed.title,
                 onCancel: { feedToRename = nil },
                 onConfirm: { newTitle in
@@ -92,7 +92,7 @@ struct NewsSplitView: View {
         }
         .sheet(item: $folderToRename) { folder in
             NewsRenameSheet(
-                kind: "folder",
+                kind: .folder,
                 currentName: folder.name,
                 onCancel: { folderToRename = nil },
                 onConfirm: { newName in
@@ -431,6 +431,7 @@ struct NewsSplitView: View {
             } label: {
                 Image(systemName: "gearshape")
             }
+            .accessibilityLabel("News Settings")
         }
     }
 }

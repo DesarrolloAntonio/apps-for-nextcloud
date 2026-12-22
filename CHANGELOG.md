@@ -11,15 +11,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The code is open source under the GNU GPL v3.
 - An `fdroid` build variant with no proprietary dependencies, for F-Droid and IzzyOnDroid. The
   `play` variant keeps the Google Play in-app review prompt.
-- The texts of the app can be translated: they are in string resources on Android and in string
-  catalogs on iOS. There is only English for now.
+- The app is in Spanish too. It follows the language of the device, and it can be changed for this app
+  only in the system settings. More translations are welcome: the texts are in string resources on
+  Android and in string catalogs on iOS.
 
 ### Changed
-- On Android, the names of the months in News and Notes follow the language of the device, as on iOS.
+- On Android, the dates in News and Notes are written as in the language of the device, as on iOS.
 - On iOS, the dialog to discard a change that is waiting to be uploaded says what will happen to it,
   which depends on the change, as on Android.
 
 ### Fixed
+- Deleting a board said that it could be restored from Deck in the browser, which has no place for it.
+  Now it says that it can't be undone from the app.
+- On iOS, VoiceOver reads "Settings" on the settings buttons, instead of the name of the drawing.
 - On Android, the bar of the bookmarks selection (cancel, move, delete…) no longer hides under the status
   bar on phones with a tall one, where it could not be tapped.
 - On iOS, changes made without a connection show up straight away instead of after about ten

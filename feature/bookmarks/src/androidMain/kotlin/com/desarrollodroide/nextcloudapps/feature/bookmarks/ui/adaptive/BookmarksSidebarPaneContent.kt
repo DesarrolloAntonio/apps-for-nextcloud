@@ -289,7 +289,7 @@ fun BookmarksSidebarPaneContent(
                     item {
                         SidebarFilterItem(
                             icon = Icons.Default.Archive,
-                            title = stringResource(UiR.string.common_archived),
+                            title = stringResource(R.string.bookmarks_archived),
                             testTag = "bm_filter_archived",
                             isSelected = activeFilter == BookmarkFilter.ARCHIVED,
                             onClick = { onFilterSelected(BookmarkFilter.ARCHIVED) },

@@ -8,8 +8,25 @@ import ComposeApp
 /// The title of a feed belongs to the client: the server stores whatever you set and does not overwrite it again with
 /// the RSS one. Mirrors Android's `RenameFeedDialog`.
 struct NewsRenameSheet: View {
-    /// What is being renamed: "feed" or "folder".
-    let kind: String
+    enum Kind {
+        case feed, folder
+
+        var title: String {
+            switch self {
+            case .feed: return String(localized: "Rename feed")
+            case .folder: return String(localized: "Rename folder")
+            }
+        }
+
+        var field: String {
+            switch self {
+            case .feed: return String(localized: "Feed name")
+            case .folder: return String(localized: "Folder name")
+            }
+        }
+    }
+
+    let kind: Kind
     let currentName: String
     let onCancel: () -> Void
     let onConfirm: (String) -> Void
@@ -21,13 +38,13 @@ struct NewsRenameSheet: View {
         NavigationStack {
             Form {
                 Section {
-                    TextField("\(kind.capitalized) name", text: $name)
+                    TextField(kind.field, text: $name)
                         .focused($focusedField)
                         .submitLabel(.done)
                         .onSubmit { if canSave { onConfirm(name.trimmed) } }
                 }
             }
-            .navigationTitle("Rename \(kind)")
+            .navigationTitle(kind.title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

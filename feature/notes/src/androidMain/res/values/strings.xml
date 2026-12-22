@@ -65,4 +65,5 @@
     <string name="notes_delete_mine">Delete mine</string>
     <string name="notes_will_be_moved_to_the_servers_trash">\"%1$s\" will be moved to the server\'s trash.</string>
     <string name="notes_empty_body">(empty)</string>
+    <string name="notes_all">All</string>
 </resources>

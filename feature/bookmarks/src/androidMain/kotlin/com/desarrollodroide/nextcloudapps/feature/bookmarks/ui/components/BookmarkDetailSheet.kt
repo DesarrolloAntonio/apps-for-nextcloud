@@ -11,6 +11,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -117,7 +118,7 @@ fun BookmarkDetailSheet(
                 OutlinedTextField(
                     value = description,
                     onValueChange = { description = it },
-                    label = { Text(stringResource(UiR.string.common_notes)) },
+                    label = { Text(stringResource(R.string.bookmarks_notes)) },
                     modifier = Modifier.fillMaxWidth(),
                     minLines = 3,
                     maxLines = 6
@@ -243,13 +244,16 @@ fun BookmarkDetailSheet(
                     }
                     if (bookmark.archivedFile != null) {
                         DetailInfoRow(
-                            stringResource(UiR.string.common_archived), stringResource(R.string.bookmarks_yes)
+                            stringResource(R.string.bookmarks_archived_mark), stringResource(R.string.bookmarks_yes)
                         )
                     }
                     if (bookmark.folders.isNotEmpty()) {
                         val folderNames = bookmark.folders.mapNotNull { folderId ->
                             allFolders.findFolderById(folderId)?.title
-                        }.ifEmpty { listOf("${bookmark.folders.size} folder(s)") }
+                        }.ifEmpty {
+                            val count = bookmark.folders.size
+                            listOf(pluralStringResource(R.plurals.bookmarks_folder_count, count, count))
+                        }
                         DetailInfoRow(stringResource(R.string.bookmarks_in_folders), folderNames.joinToString(", "))
                     }
                 }

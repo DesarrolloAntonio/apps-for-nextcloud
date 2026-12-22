@@ -206,7 +206,7 @@
     <string name="deck_presets">Presets</string>
     <string name="deck_custom">Custom</string>
     <string name="deck_delete_board_title_case">Delete Board</string>
-    <string name="deck_delete_with_all_its_lists_and_cards_for_a">Delete \"%1$s\" with all its lists and cards? For a while you can still restore it from Deck in the browser (Deleted boards).</string>
+    <string name="deck_delete_with_all_its_lists_and_cards_for_a">Delete \"%1$s\" with all its lists and cards? You can\'t undo this from the app.</string>
     <string name="deck_delete_list_title_case">Delete List</string>
     <string name="deck_are_you_sure_you_want_to_permanently_delete">Are you sure you want to permanently delete \"%1$s\"? This action cannot be undone and will delete all cards within this list.</string>
     <string name="deck_edit_board_title">Edit board title</string>
@@ -270,4 +270,9 @@
         <item quantity="one">%1$d overdue</item>
         <item quantity="other">%1$d overdue</item>
     </plurals>
+    <!-- The same word for different things: a language with genders needs them apart. -->
+    <string name="deck_filter_all">All</string>
+    <string name="deck_filter_archived">Archived</string>
+    <string name="deck_card_archived">Archived</string>
+    <string name="deck_card_completed">Completed</string>
 </resources>

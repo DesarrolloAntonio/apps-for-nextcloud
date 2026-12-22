@@ -58,7 +58,7 @@ fun ShareCardSheet(
             ShareCardState.Loading, is ShareCardState.Saved -> ShareLoading()
             ShareCardState.NotSignedIn -> ShareMessage(
                 text = stringResource(R.string.deck_sign_in_to_apps_for_nextcloud_first_to_add),
-                action = "Open app",
+                action = stringResource(UiR.string.common_open_app),
                 onAction = onOpenApp,
                 onDismiss = onDismiss
             )

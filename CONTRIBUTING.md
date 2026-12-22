@@ -78,8 +78,14 @@ No text for the user is written in the code:
   `Messages.xcstrings` (iOS) under the same name. A test checks that nothing is missing and that both say the same.
   What the server answers is shown as it comes.
 
-To add a language, copy the `values/*.xml` files of each module to `values-<language>/` and translate them, and add the
-language to the three catalogs from Xcode. One platform at a time is fine.
+The app is in English and in Spanish. To add a language, copy the `values/*.xml` files of each module to
+`values-<language>/` and translate them, and add the language to the catalogs from Xcode (the three above and
+`InfoPlist.xcstrings`). One platform at a time is fine. Lint and `UiMessageTextsTest` check that no text is missing and
+that the gaps are the ones of the English text.
+
+When the same English word means two things, give each its own name, because other languages need two words: "Archived"
+is `deck_card_archived` for a card and `bookmarks_archived` for a list of bookmarks. On iOS, where the name is the text
+itself, that is `String(localized: "cards.archived", defaultValue: "Archived")`.
 
 To find texts still in the code, use the debug build in the language `en-XA` on Android (`adb shell cmd locale
 set-app-locales com.desarrollodroide.nextcloudapps.debug --locales en-XA`), where everything has accents, and the launch

@@ -32,7 +32,7 @@ final class DeckStackOfflineUITest: BaseUITest {
         // Always restore online mode after each test
         if app != nil {
             app.terminate()
-            app.launchArguments = []
+            app.launchArguments = Self.inEnglish
             app.launch()
             waitFor(mediumWait)
             app.terminate()

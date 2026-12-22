@@ -40,7 +40,7 @@ struct CardColorRow: View {
             } else {
                 CardPropertyRow(icon: "paintpalette", title: String(localized: "Color"), showsChevron: !isReadOnly) {
                     if hasNoColor {
-                        CardPropertyPlaceholder(String(localized: "None"))
+                        CardPropertyPlaceholder(String(localized: "color.none", defaultValue: "None"))
                     } else {
                         Circle()
                             .fill(Color(hex: color ?? ""))

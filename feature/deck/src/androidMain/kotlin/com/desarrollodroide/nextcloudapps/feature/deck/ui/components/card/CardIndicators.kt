@@ -71,7 +71,7 @@ private fun RegularCardIndicatorsContent(
             ) {
                 Icon(
                     imageVector = Icons.Outlined.CheckCircle,
-                    contentDescription = stringResource(R.string.deck_completed),
+                    contentDescription = stringResource(R.string.deck_card_completed),
                     modifier = Modifier.size(14.dp),
                     tint = Color(0xFF4CAF50)
                 )
@@ -173,7 +173,7 @@ private fun CompactCardIndicatorsContent(
             ) {
                 Icon(
                     imageVector = Icons.Outlined.CheckCircle,
-                    contentDescription = stringResource(R.string.deck_completed),
+                    contentDescription = stringResource(R.string.deck_card_completed),
                     modifier = Modifier.size(12.dp),
                     tint = Color(0xFF4CAF50)
                 )

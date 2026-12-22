@@ -26,3 +26,10 @@ kotlin {
         }
     }
 }
+
+// `UiMessageTextsTest` reads the texts of iOS: without this it would not run again when only they change.
+tasks.withType<Test>().configureEach {
+    inputs.files(fileTree(rootDir.resolve("iosApp")) { include("*/*.xcstrings") })
+        .withPropertyName("iosTexts")
+        .withPathSensitivity(PathSensitivity.RELATIVE)
+}

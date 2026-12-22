@@ -9,6 +9,12 @@
             "state" : "translated",
             "value" : "Archive"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Archivar"
+          }
         }
       }
     },
@@ -19,6 +25,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Assign to me"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Asignarme la tarjeta"
           }
         }
       }
@@ -31,6 +43,12 @@
             "state" : "translated",
             "value" : "%1$@: couldn't find the card's board"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: no se ha encontrado el tablero de la tarjeta"
+          }
         }
       }
     },
@@ -41,6 +59,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Copy"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copiar"
           }
         }
       }
@@ -53,6 +77,12 @@
             "state" : "translated",
             "value" : "Delete"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eliminar"
+          }
         }
       }
     },
@@ -63,6 +93,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@ failed: %2$@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido completar «%1$@»: %2$@"
           }
         }
       }
@@ -75,6 +111,12 @@
             "state" : "translated",
             "value" : "Mark as done"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Marcar como completada"
+          }
         }
       }
     },
@@ -85,6 +127,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Move"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mover"
           }
         }
       }
@@ -97,6 +145,12 @@
             "state" : "translated",
             "value" : "%1$@: you're not signed in"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: no has iniciado sesión"
+          }
         }
       }
     },
@@ -107,6 +161,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Rename"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cambiar nombre"
           }
         }
       }
@@ -119,6 +179,12 @@
             "state" : "translated",
             "value" : "Unassign me"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quitarme de la tarjeta"
+          }
         }
       }
     },
@@ -129,6 +195,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Failed to load activity"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido cargar la actividad"
           }
         }
       }
@@ -141,6 +213,12 @@
             "state" : "translated",
             "value" : "Couldn't load the archived cards — they're only on the server. Check your connection."
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se han podido cargar las tarjetas archivadas: solo están en el servidor. Comprueba la conexión."
+          }
         }
       }
     },
@@ -151,6 +229,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Failed to mark all as read"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido marcar todo como leído"
           }
         }
       }
@@ -163,6 +247,12 @@
             "state" : "translated",
             "value" : "Failed to mark as read"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido marcar como leído"
+          }
         }
       }
     },
@@ -173,6 +263,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Failed to update item"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido actualizar el artículo"
           }
         }
       }
@@ -185,6 +281,12 @@
             "state" : "translated",
             "value" : "a folder"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "una carpeta"
+          }
         }
       }
     },
@@ -195,6 +297,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Couldn't refresh the boards"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se han podido actualizar los tableros"
           }
         }
       }
@@ -207,6 +315,12 @@
             "state" : "translated",
             "value" : "Couldn't sync the boards"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se han podido sincronizar los tableros"
+          }
         }
       }
     },
@@ -217,6 +331,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Board is already archived"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El tablero ya está archivado"
           }
         }
       }
@@ -229,6 +349,12 @@
             "state" : "translated",
             "value" : "Couldn't archive the board"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido archivar el tablero"
+          }
         }
       }
     },
@@ -239,6 +365,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Couldn't clone the board"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido clonar el tablero"
           }
         }
       }
@@ -251,6 +383,12 @@
             "state" : "translated",
             "value" : "Couldn't create the board"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido crear el tablero"
+          }
         }
       }
     },
@@ -261,6 +399,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Couldn't delete the board"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido eliminar el tablero"
           }
         }
       }
@@ -273,6 +417,12 @@
             "state" : "translated",
             "value" : "This board hasn't been downloaded yet. Connect and try again."
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este tablero aún no se ha descargado. Conéctate y vuelve a intentarlo."
+          }
         }
       }
     },
@@ -283,6 +433,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Board is not archived"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El tablero no está archivado"
           }
         }
       }
@@ -295,6 +451,12 @@
             "state" : "translated",
             "value" : "Couldn't load the board"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido cargar el tablero"
+          }
         }
       }
     },
@@ -305,6 +467,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Couldn't rename the board"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido cambiar el nombre del tablero"
           }
         }
       }
@@ -317,6 +485,12 @@
             "state" : "translated",
             "value" : "Couldn't share the board"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido compartir el tablero"
+          }
         }
       }
     },
@@ -327,6 +501,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Couldn't transfer the ownership"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido transferir la propiedad"
           }
         }
       }
@@ -339,6 +519,12 @@
             "state" : "translated",
             "value" : "Couldn't unarchive the board"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido desarchivar el tablero"
+          }
         }
       }
     },
@@ -349,6 +535,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Couldn't update the permissions"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se han podido actualizar los permisos"
           }
         }
       }
@@ -361,6 +553,12 @@
             "state" : "translated",
             "value" : "Board title cannot be empty"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El título del tablero no puede estar vacío"
+          }
         }
       }
     },
@@ -372,6 +570,12 @@
             "state" : "translated",
             "value" : "Board title cannot exceed %1$@ characters"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El título del tablero no puede tener más de %1$@ caracteres"
+          }
         }
       }
     },
@@ -382,6 +586,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Couldn't remove the user"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido quitar al usuario"
           }
         }
       }
@@ -402,6 +612,24 @@
                 "stringUnit" : {
                   "state" : "translated",
                   "value" : "%1$lld bookmarks deleted"
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$lld marcador eliminado"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$lld marcadores eliminados"
                 }
               }
             }
@@ -429,6 +657,24 @@
               }
             }
           }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$lld marcador movido"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$lld marcadores movidos"
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -452,6 +698,24 @@
               }
             }
           }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$lld marcador etiquetado"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$lld marcadores etiquetados"
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -462,6 +726,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Couldn't change \"%1$@\": %2$@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido cambiar «%1$@»: %2$@"
           }
         }
       }
@@ -474,6 +744,12 @@
             "state" : "translated",
             "value" : "Bookmark created"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Marcador creado"
+          }
         }
       }
     },
@@ -484,6 +760,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bookmark created without a folder: that one no longer exists"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Marcador creado sin carpeta: la que tenía ya no existe"
           }
         }
       }
@@ -496,6 +778,12 @@
             "state" : "translated",
             "value" : "Couldn't save \"%1$@\": the server doesn't allow it"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido guardar «%1$@»: el servidor no lo permite"
+          }
         }
       }
     },
@@ -506,6 +794,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bookmark permanently deleted"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Marcador eliminado definitivamente"
           }
         }
       }
@@ -518,6 +812,12 @@
             "state" : "translated",
             "value" : "Couldn't delete \"%1$@\": the server doesn't allow it"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido eliminar «%1$@»: el servidor no lo permite"
+          }
         }
       }
     },
@@ -528,6 +828,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Moved to trash"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Movido a la papelera"
           }
         }
       }
@@ -540,6 +846,12 @@
             "state" : "translated",
             "value" : "\"%1$@\" was saved without a folder: it can't be in the one it was in"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«%1$@» se ha guardado sin carpeta: no puede estar en la que estaba"
+          }
         }
       }
     },
@@ -550,6 +862,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bookmark moved"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Marcador movido"
           }
         }
       }
@@ -562,6 +880,12 @@
             "state" : "translated",
             "value" : "Failed to create bookmark"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido crear el marcador"
+          }
         }
       }
     },
@@ -572,6 +896,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Failed to delete bookmark"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido eliminar el marcador"
           }
         }
       }
@@ -584,6 +914,12 @@
             "state" : "translated",
             "value" : "Failed to move bookmark"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido mover el marcador"
+          }
         }
       }
     },
@@ -594,6 +930,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Can't delete this bookmark right now — it isn't in the local cache. Refresh and try again."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ahora mismo no se puede eliminar este marcador: no está guardado en el dispositivo. Actualiza y vuelve a intentarlo."
           }
         }
       }
@@ -606,6 +948,12 @@
             "state" : "translated",
             "value" : "Failed to restore bookmark"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido restaurar el marcador"
+          }
         }
       }
     },
@@ -616,6 +964,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Couldn't save the bookmark"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido guardar el marcador"
           }
         }
       }
@@ -628,6 +982,12 @@
             "state" : "translated",
             "value" : "Failed to update bookmark"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido actualizar el marcador"
+          }
         }
       }
     },
@@ -638,6 +998,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bookmark restored"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Marcador restaurado"
           }
         }
       }
@@ -650,6 +1016,12 @@
             "state" : "translated",
             "value" : "Title cannot exceed %1$@ characters"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El título no puede tener más de %1$@ caracteres"
+          }
         }
       }
     },
@@ -660,6 +1032,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bookmark updated"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Marcador actualizado"
           }
         }
       }
@@ -672,6 +1050,12 @@
             "state" : "translated",
             "value" : "URL cannot be empty"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La URL no puede estar vacía"
+          }
         }
       }
     },
@@ -682,6 +1066,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Invalid URL format"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El formato de la URL no es válido"
           }
         }
       }
@@ -694,6 +1084,12 @@
             "state" : "translated",
             "value" : "Couldn't archive the cards"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se han podido archivar las tarjetas"
+          }
         }
       }
     },
@@ -704,6 +1100,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Couldn't reorder the cards"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se han podido reordenar las tarjetas"
           }
         }
       }
@@ -716,6 +1118,12 @@
             "state" : "translated",
             "value" : "Couldn't change the color"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido cambiar el color"
+          }
         }
       }
     },
@@ -726,6 +1134,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Couldn't save the description"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido guardar la descripción"
           }
         }
       }
@@ -738,6 +1152,12 @@
             "state" : "translated",
             "value" : "Couldn't change the due date"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido cambiar la fecha de vencimiento"
+          }
         }
       }
     },
@@ -748,6 +1168,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Couldn't add the label"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido añadir la etiqueta"
           }
         }
       }
@@ -760,6 +1186,12 @@
             "state" : "translated",
             "value" : "Couldn't remove the label"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido quitar la etiqueta"
+          }
         }
       }
     },
@@ -770,6 +1202,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Couldn't archive the card"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido archivar la tarjeta"
           }
         }
       }
@@ -782,6 +1220,12 @@
             "state" : "translated",
             "value" : "Couldn't assign the card"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido asignar la tarjeta"
+          }
         }
       }
     },
@@ -792,6 +1236,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Couldn't copy the card"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido copiar la tarjeta"
           }
         }
       }
@@ -804,6 +1254,12 @@
             "state" : "translated",
             "value" : "Couldn't create the card"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido crear la tarjeta"
+          }
         }
       }
     },
@@ -814,6 +1270,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Couldn't delete the card"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido eliminar la tarjeta"
           }
         }
       }
@@ -826,6 +1288,12 @@
             "state" : "translated",
             "value" : "Couldn't move the card"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido mover la tarjeta"
+          }
         }
       }
     },
@@ -836,6 +1304,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Couldn't unarchive the card"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido desarchivar la tarjeta"
           }
         }
       }
@@ -848,6 +1322,12 @@
             "state" : "translated",
             "value" : "Couldn't unassign the card"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido quitar la asignación de la tarjeta"
+          }
         }
       }
     },
@@ -858,6 +1338,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Couldn't update the card"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido actualizar la tarjeta"
           }
         }
       }
@@ -870,6 +1356,12 @@
             "state" : "translated",
             "value" : "Couldn't change the start date"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido cambiar la fecha de inicio"
+          }
         }
       }
     },
@@ -880,6 +1372,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Card title cannot be empty"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El título de la tarjeta no puede estar vacío"
           }
         }
       }
@@ -892,6 +1390,12 @@
             "state" : "translated",
             "value" : "Couldn't save the title"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido guardar el título"
+          }
         }
       }
     },
@@ -902,6 +1406,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Card title cannot exceed %1$@ characters"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El título de la tarjeta no puede tener más de %1$@ caracteres"
           }
         }
       }
@@ -922,6 +1432,24 @@
                 "stringUnit" : {
                   "state" : "translated",
                   "value" : "%1$lld changes could not be synced. They are still queued."
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "No se ha podido sincronizar %1$lld cambio. Sigue en cola."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "No se han podido sincronizar %1$lld cambios. Siguen en cola."
                 }
               }
             }
@@ -949,6 +1477,24 @@
               }
             }
           }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Aún no se ha podido sincronizar %1$lld cambio; se volverá a intentar"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Aún no se han podido sincronizar %1$lld cambios; se volverá a intentar"
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -959,6 +1505,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Couldn't discard the change"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido descartar el cambio"
           }
         }
       }
@@ -971,6 +1523,12 @@
             "state" : "translated",
             "value" : "Couldn't clone the board: the server can't be reached. Try again later."
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido clonar el tablero: no hay conexión con el servidor. Inténtalo más tarde."
+          }
         }
       }
     },
@@ -981,6 +1539,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Color must be a valid hex color (6 characters)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El color tiene que ser un valor hexadecimal válido (6 caracteres)"
           }
         }
       }
@@ -993,6 +1557,12 @@
             "state" : "translated",
             "value" : "Comment message cannot be empty"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El comentario no puede estar vacío"
+          }
         }
       }
     },
@@ -1003,6 +1573,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Comment message cannot exceed %1$@ characters"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El comentario no puede tener más de %1$@ caracteres"
           }
         }
       }
@@ -1015,6 +1591,12 @@
             "state" : "translated",
             "value" : "Couldn't resolve the conflict"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido resolver el conflicto"
+          }
         }
       }
     },
@@ -1025,6 +1607,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "at %1$@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "a las %1$@"
           }
         }
       }
@@ -1045,6 +1633,24 @@
                 "stringUnit" : {
                   "state" : "translated",
                   "value" : "%1$lld days ago"
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "hace %1$lld día"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "hace %1$lld días"
                 }
               }
             }
@@ -1072,6 +1678,24 @@
               }
             }
           }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "en %1$lld día"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "en %1$lld días"
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -1091,6 +1715,24 @@
                 "stringUnit" : {
                   "state" : "translated",
                   "value" : "in %1$lld months"
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "en %1$lld mes"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "en %1$lld meses"
                 }
               }
             }
@@ -1118,6 +1760,24 @@
               }
             }
           }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "en %1$lld semana"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "en %1$lld semanas"
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -1141,6 +1801,24 @@
               }
             }
           }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "hace %1$lld mes"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "hace %1$lld meses"
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -1151,6 +1829,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "tomorrow"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "mañana"
           }
         }
       }
@@ -1163,6 +1847,12 @@
             "state" : "translated",
             "value" : "The deletion is cancelled: it stays as it was."
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se cancela la eliminación: se queda como estaba."
+          }
         }
       }
     },
@@ -1173,6 +1863,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "The assignment change is dropped and never reaches the server."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El cambio de asignación se descarta y no llega al servidor."
           }
         }
       }
@@ -1185,6 +1881,12 @@
             "state" : "translated",
             "value" : "The label change is dropped and never reaches the server."
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El cambio de etiqueta se descarta y no llega al servidor."
+          }
         }
       }
     },
@@ -1195,6 +1897,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "It only exists on this device, so it will be lost."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo existe en este dispositivo, así que se perderá."
           }
         }
       }
@@ -1207,6 +1915,12 @@
             "state" : "translated",
             "value" : "Your change is dropped and the version on the server comes back."
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu cambio se descarta y vuelve la versión del servidor."
+          }
         }
       }
     },
@@ -1217,6 +1931,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Failed to create feed"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido crear el feed"
           }
         }
       }
@@ -1229,6 +1949,12 @@
             "state" : "translated",
             "value" : "Failed to delete feed"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido eliminar el feed"
+          }
         }
       }
     },
@@ -1239,6 +1965,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Failed to move feed"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido mover el feed"
           }
         }
       }
@@ -1251,6 +1983,12 @@
             "state" : "translated",
             "value" : "Failed to mark feed as read"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido marcar el feed como leído"
+          }
         }
       }
     },
@@ -1261,6 +1999,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Failed to rename feed"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido cambiar el nombre del feed"
           }
         }
       }
@@ -1273,6 +2017,12 @@
             "state" : "translated",
             "value" : "File data cannot be empty"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El archivo no puede estar vacío"
+          }
         }
       }
     },
@@ -1283,6 +2033,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "File name cannot be empty"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El nombre del archivo no puede estar vacío"
           }
         }
       }
@@ -1303,6 +2059,24 @@
                 "stringUnit" : {
                   "state" : "translated",
                   "value" : "%1$lld folders deleted"
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$lld carpeta eliminada"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$lld carpetas eliminadas"
                 }
               }
             }
@@ -1330,6 +2104,24 @@
               }
             }
           }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$lld carpeta movida"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$lld carpetas movidas"
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -1340,6 +2132,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Couldn't change the folder \"%1$@\": %2$@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido cambiar la carpeta «%1$@»: %2$@"
           }
         }
       }
@@ -1352,6 +2150,12 @@
             "state" : "translated",
             "value" : "Folder created"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carpeta creada"
+          }
         }
       }
     },
@@ -1362,6 +2166,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "\"%1$@\" is read-only: folder created in the root"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«%1$@» es de solo lectura: la carpeta se ha creado en la raíz"
           }
         }
       }
@@ -1374,6 +2184,12 @@
             "state" : "translated",
             "value" : "Couldn't create the folder \"%1$@\": the server doesn't allow it"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido crear la carpeta «%1$@»: el servidor no lo permite"
+          }
         }
       }
     },
@@ -1384,6 +2200,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Folder deleted"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carpeta eliminada"
           }
         }
       }
@@ -1396,6 +2218,12 @@
             "state" : "translated",
             "value" : "Folder permanently deleted"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carpeta eliminada definitivamente"
+          }
         }
       }
     },
@@ -1406,6 +2234,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Couldn't delete the folder \"%1$@\": the server doesn't allow it"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido eliminar la carpeta «%1$@»: el servidor no lo permite"
           }
         }
       }
@@ -1418,6 +2252,12 @@
             "state" : "translated",
             "value" : "Cannot move folder to itself"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se puede mover una carpeta a sí misma"
+          }
         }
       }
     },
@@ -1428,6 +2268,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cannot move a folder into its own descendant"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se puede mover una carpeta dentro de una de sus subcarpetas"
           }
         }
       }
@@ -1440,6 +2286,12 @@
             "state" : "translated",
             "value" : "Folder moved"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carpeta movida"
+          }
         }
       }
     },
@@ -1450,6 +2302,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Failed to create folder"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido crear la carpeta"
           }
         }
       }
@@ -1462,6 +2320,12 @@
             "state" : "translated",
             "value" : "Failed to delete folder"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido eliminar la carpeta"
+          }
         }
       }
     },
@@ -1472,6 +2336,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Failed to move folder"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido mover la carpeta"
           }
         }
       }
@@ -1484,6 +2354,12 @@
             "state" : "translated",
             "value" : "Failed to rename folder"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido cambiar el nombre de la carpeta"
+          }
         }
       }
     },
@@ -1494,6 +2370,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Failed to restore folder"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido restaurar la carpeta"
           }
         }
       }
@@ -1506,6 +2388,12 @@
             "state" : "translated",
             "value" : "Failed to share"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido compartir"
+          }
         }
       }
     },
@@ -1516,6 +2404,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "The folder \"%1$@\" is now in the root: the one it was in no longer exists"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La carpeta «%1$@» está ahora en la raíz: la que la contenía ya no existe"
           }
         }
       }
@@ -1528,6 +2422,12 @@
             "state" : "translated",
             "value" : "Failed to update permissions"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se han podido actualizar los permisos"
+          }
         }
       }
     },
@@ -1538,6 +2438,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Folder renamed"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nombre de la carpeta cambiado"
           }
         }
       }
@@ -1550,6 +2456,12 @@
             "state" : "translated",
             "value" : "Folder restored"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carpeta restaurada"
+          }
         }
       }
     },
@@ -1560,6 +2472,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cannot delete root folder"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se puede eliminar la carpeta raíz"
           }
         }
       }
@@ -1572,6 +2490,12 @@
             "state" : "translated",
             "value" : "Cannot move root folder"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se puede mover la carpeta raíz"
+          }
         }
       }
     },
@@ -1582,6 +2506,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Shared with %1$@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compartida con %1$@"
           }
         }
       }
@@ -1594,6 +2524,12 @@
             "state" : "translated",
             "value" : "Failed to remove share"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido dejar de compartir"
+          }
         }
       }
     },
@@ -1604,6 +2540,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Share removed"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se ha dejado de compartir"
           }
         }
       }
@@ -1616,6 +2558,12 @@
             "state" : "translated",
             "value" : "Username cannot be empty"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El usuario no puede estar vacío"
+          }
         }
       }
     },
@@ -1626,6 +2574,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Folder title cannot be empty"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El título de la carpeta no puede estar vacío"
           }
         }
       }
@@ -1638,6 +2592,12 @@
             "state" : "translated",
             "value" : "Folder title cannot exceed %1$@ characters"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El título de la carpeta no puede tener más de %1$@ caracteres"
+          }
         }
       }
     },
@@ -1648,6 +2608,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Couldn't create the label"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido crear la etiqueta"
           }
         }
       }
@@ -1660,6 +2626,12 @@
             "state" : "translated",
             "value" : "Couldn't delete the label"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido eliminar la etiqueta"
+          }
         }
       }
     },
@@ -1670,6 +2642,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Couldn't update the label"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido actualizar la etiqueta"
           }
         }
       }
@@ -1682,6 +2660,12 @@
             "state" : "translated",
             "value" : "Label title cannot be empty"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El título de la etiqueta no puede estar vacío"
+          }
         }
       }
     },
@@ -1692,6 +2676,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Couldn't reorder the lists"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se han podido reordenar las listas"
           }
         }
       }
@@ -1704,6 +2694,12 @@
             "state" : "translated",
             "value" : "Couldn't load the lists of that board"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se han podido cargar las listas de ese tablero"
+          }
         }
       }
     },
@@ -1714,6 +2710,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Clear the search to reorder lists"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Borra la búsqueda para reordenar las listas"
           }
         }
       }
@@ -1726,6 +2728,12 @@
             "state" : "translated",
             "value" : "Couldn't create the list"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido crear la lista"
+          }
         }
       }
     },
@@ -1736,6 +2744,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Couldn't delete the list"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido eliminar la lista"
           }
         }
       }
@@ -1748,6 +2762,12 @@
             "state" : "translated",
             "value" : "Couldn't rename the list"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido cambiar el nombre de la lista"
+          }
         }
       }
     },
@@ -1758,6 +2778,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "List title cannot be empty"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El título de la lista no puede estar vacío"
           }
         }
       }
@@ -1770,6 +2796,12 @@
             "state" : "translated",
             "value" : "List title cannot exceed %1$@ characters"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El título de la lista no puede tener más de %1$@ caracteres"
+          }
         }
       }
     },
@@ -1780,6 +2812,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "the app can't connect to \"%1$@\""
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "la app no puede conectar con «%1$@»"
           }
         }
       }
@@ -1792,6 +2830,12 @@
             "state" : "translated",
             "value" : "\"%1$@\" is not reachable"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "no se puede llegar a «%1$@»"
+          }
         }
       }
     },
@@ -1802,6 +2846,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "the app can't resolve the address \"%1$@\""
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "la app no puede resolver la dirección «%1$@»"
           }
         }
       }
@@ -1814,6 +2864,12 @@
             "state" : "translated",
             "value" : "the TLS handshake to \"%1$@\" failed"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ha fallado la conexión segura (TLS) con «%1$@»"
+          }
         }
       }
     },
@@ -1824,6 +2880,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "\"%1$@\" is not responding in time"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«%1$@» no responde a tiempo"
           }
         }
       }
@@ -1836,6 +2898,12 @@
             "state" : "translated",
             "value" : "The server asked for a second factor, which an app password shouldn't need. Sign in with the browser instead."
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El servidor ha pedido un segundo factor, y una contraseña de app no debería necesitarlo. Inicia sesión desde el navegador."
+          }
         }
       }
     },
@@ -1846,6 +2914,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "That Nextcloud login code is incomplete or damaged. Generate a new one and scan it again."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ese código de inicio de sesión de Nextcloud está incompleto o dañado. Genera otro y vuelve a escanearlo."
           }
         }
       }
@@ -1858,6 +2932,12 @@
             "state" : "translated",
             "value" : "Login failed. Please scan the code again."
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido iniciar sesión. Vuelve a escanear el código."
+          }
         }
       }
     },
@@ -1868,6 +2948,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "That code isn't a Nextcloud login code. On your server, open Settings → Security → Create new app password to get one."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ese código no es de inicio de sesión de Nextcloud. Para conseguir uno, abre en tu servidor Ajustes → Seguridad → Crear nueva contraseña de app."
           }
         }
       }
@@ -1880,6 +2966,12 @@
             "state" : "translated",
             "value" : "The server doesn't recognise that code (401)."
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El servidor no reconoce ese código (401)."
+          }
         }
       }
     },
@@ -1890,6 +2982,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Couldn't use that login code. Generate a new one and try again."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido usar ese código de inicio de sesión. Genera otro y vuelve a intentarlo."
           }
         }
       }
@@ -1902,6 +3000,12 @@
             "state" : "translated",
             "value" : "Couldn't redeem the code (%1$@)."
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido canjear el código (%1$@)."
+          }
         }
       }
     },
@@ -1912,6 +3016,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "The server rejected that login code. It may have already been used or revoked — generate a new one and scan it again."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El servidor ha rechazado ese código de inicio de sesión. Puede que ya se haya usado o revocado: genera otro y vuelve a escanearlo."
           }
         }
       }
@@ -1924,6 +3034,12 @@
             "state" : "translated",
             "value" : "That login code has already been used. Generate a new one on your server and scan it again."
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ese código de inicio de sesión ya se ha usado. Genera otro en tu servidor y vuelve a escanearlo."
+          }
         }
       }
     },
@@ -1934,6 +3050,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "The server says the sign-in continues at another address, but %1$@. Try again and, if it keeps happening, ask your server admin to check `overwrite.cli.url` in Nextcloud's config.php."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El servidor indica que el inicio de sesión continúa en otra dirección, pero %1$@. Vuelve a intentarlo y, si sigue pasando, pide a quien administra el servidor que revise `overwrite.cli.url` en el config.php de Nextcloud."
           }
         }
       }
@@ -1946,6 +3068,12 @@
             "state" : "translated",
             "value" : "Login failed. Please check your credentials."
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido iniciar sesión. Revisa tu usuario y contraseña."
+          }
         }
       }
     },
@@ -1956,6 +3084,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Login failed (%1$@)."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido iniciar sesión (%1$@)."
           }
         }
       }
@@ -1968,6 +3102,12 @@
             "state" : "translated",
             "value" : "This account requires 2FA. Please use the standard login flow."
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta cuenta usa verificación en dos pasos. Inicia sesión desde el navegador."
+          }
         }
       }
     },
@@ -1978,6 +3118,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Failed to start login flow"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido empezar el inicio de sesión"
           }
         }
       }
@@ -1990,6 +3136,12 @@
             "state" : "translated",
             "value" : "The login didn't complete in time. Check the server and try again."
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El inicio de sesión no se ha completado a tiempo. Revisa el servidor y vuelve a intentarlo."
+          }
         }
       }
     },
@@ -2000,6 +3152,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Invalid username or password."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El usuario o la contraseña no son correctos."
           }
         }
       }
@@ -2012,6 +3170,12 @@
             "state" : "translated",
             "value" : "Failed to mark folder as read"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido marcar la carpeta como leída"
+          }
         }
       }
     },
@@ -2022,6 +3186,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Failed to sync"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido sincronizar"
           }
         }
       }
@@ -2034,6 +3204,12 @@
             "state" : "translated",
             "value" : "Sync failed"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido sincronizar"
+          }
         }
       }
     },
@@ -2044,6 +3220,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Failed to load notes"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se han podido cargar las notas"
           }
         }
       }
@@ -2056,6 +3238,12 @@
             "state" : "translated",
             "value" : "The note changed on the server. Check the sync conflicts."
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La nota ha cambiado en el servidor. Revisa los conflictos de sincronización."
+          }
         }
       }
     },
@@ -2066,6 +3254,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Note created"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nota creada"
           }
         }
       }
@@ -2078,6 +3272,12 @@
             "state" : "translated",
             "value" : "Note deleted"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nota eliminada"
+          }
         }
       }
     },
@@ -2088,6 +3288,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "This note was deleted on the server"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta nota se ha eliminado en el servidor"
           }
         }
       }
@@ -2100,6 +3306,12 @@
             "state" : "translated",
             "value" : "The server doesn't let you delete “%1$@”, so it's back in the list."
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El servidor no te deja eliminar «%1$@», así que ha vuelto a la lista."
+          }
         }
       }
     },
@@ -2110,6 +3322,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Note must have a title or content"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La nota tiene que tener título o contenido"
           }
         }
       }
@@ -2122,6 +3340,12 @@
             "state" : "translated",
             "value" : "“%1$@” is shared with you as read-only. What you wrote is in a new note, “%1$@ (copy)”."
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«%1$@» está compartida contigo como solo lectura. Lo que has escrito está en una nota nueva, «%1$@ (copy)»."
+          }
         }
       }
     },
@@ -2132,6 +3356,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "The note is locked on the server right now. Your change is saved here and will sync."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La nota está bloqueada ahora mismo en el servidor. Tu cambio está guardado aquí y se sincronizará."
           }
         }
       }
@@ -2144,6 +3374,12 @@
             "state" : "translated",
             "value" : "The note is locked on the server right now. Nothing was lost — try again in a moment."
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La nota está bloqueada ahora mismo en el servidor. No se ha perdido nada: vuelve a intentarlo en un momento."
+          }
         }
       }
     },
@@ -2154,6 +3390,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Couldn't delete the note"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido eliminar la nota"
           }
         }
       }
@@ -2166,6 +3408,12 @@
             "state" : "translated",
             "value" : "Couldn't save the note"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido guardar la nota"
+          }
         }
       }
     },
@@ -2176,6 +3424,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Couldn't update the note"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido actualizar la nota"
           }
         }
       }
@@ -2188,6 +3442,12 @@
             "state" : "translated",
             "value" : "You don't have permission to edit this note — it's shared with you as read-only."
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No tienes permiso para editar esta nota: la han compartido contigo como solo lectura."
+          }
         }
       }
     },
@@ -2198,6 +3458,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Saved on this device — it also changed on the server. Resolve the conflict"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guardada en este dispositivo, pero también ha cambiado en el servidor. Resuelve el conflicto"
           }
         }
       }
@@ -2210,6 +3476,12 @@
             "state" : "translated",
             "value" : "Note updated"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nota actualizada"
+          }
         }
       }
     },
@@ -2220,6 +3492,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "You're not signed in."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No has iniciado sesión."
           }
         }
       }
@@ -2232,6 +3510,12 @@
             "state" : "translated",
             "value" : "Couldn't sync"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido sincronizar"
+          }
         }
       }
     },
@@ -2242,6 +3526,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No folder"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin carpeta"
           }
         }
       }
@@ -2254,6 +3544,12 @@
             "state" : "translated",
             "value" : "Password is required"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Falta la contraseña"
+          }
         }
       }
     },
@@ -2264,6 +3560,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Create board: %1$@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crear tablero: %1$@"
           }
         }
       }
@@ -2276,6 +3578,12 @@
             "state" : "translated",
             "value" : "Creating new board"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se crea el tablero nuevo"
+          }
         }
       }
     },
@@ -2286,6 +3594,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Delete board: %1$@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eliminar tablero: %1$@"
           }
         }
       }
@@ -2298,6 +3612,12 @@
             "state" : "translated",
             "value" : "Removing board from server"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se quita el tablero del servidor"
+          }
         }
       }
     },
@@ -2308,6 +3628,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Update board: %1$@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actualizar tablero: %1$@"
           }
         }
       }
@@ -2320,6 +3646,12 @@
             "state" : "translated",
             "value" : "Saving changes to board"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se guardan los cambios del tablero"
+          }
         }
       }
     },
@@ -2330,6 +3662,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Copy card: %1$@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copiar tarjeta: %1$@"
           }
         }
       }
@@ -2342,6 +3680,12 @@
             "state" : "translated",
             "value" : "Copying card to another board"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se copia la tarjeta a otro tablero"
+          }
         }
       }
     },
@@ -2352,6 +3696,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Create card: %1$@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crear tarjeta: %1$@"
           }
         }
       }
@@ -2364,6 +3714,12 @@
             "state" : "translated",
             "value" : "Creating new card"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se crea la tarjeta nueva"
+          }
         }
       }
     },
@@ -2374,6 +3730,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Delete card: %1$@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eliminar tarjeta: %1$@"
           }
         }
       }
@@ -2386,6 +3748,12 @@
             "state" : "translated",
             "value" : "Removing card from server"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se quita la tarjeta del servidor"
+          }
         }
       }
     },
@@ -2396,6 +3764,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Update card: %1$@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actualizar tarjeta: %1$@"
           }
         }
       }
@@ -2408,6 +3782,12 @@
             "state" : "translated",
             "value" : "Saving changes to card"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se guardan los cambios de la tarjeta"
+          }
         }
       }
     },
@@ -2418,6 +3798,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Create comment"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crear comentario"
           }
         }
       }
@@ -2430,6 +3816,12 @@
             "state" : "translated",
             "value" : "Delete comment"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eliminar comentario"
+          }
         }
       }
     },
@@ -2440,6 +3832,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Update comment"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actualizar comentario"
           }
         }
       }
@@ -2452,6 +3850,12 @@
             "state" : "translated",
             "value" : "Add label: %1$@"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añadir etiqueta: %1$@"
+          }
         }
       }
     },
@@ -2462,6 +3866,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Create label: %1$@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crear etiqueta: %1$@"
           }
         }
       }
@@ -2474,6 +3884,12 @@
             "state" : "translated",
             "value" : "Creating new label"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se crea la etiqueta nueva"
+          }
         }
       }
     },
@@ -2484,6 +3900,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Delete label: %1$@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eliminar etiqueta: %1$@"
           }
         }
       }
@@ -2496,6 +3918,12 @@
             "state" : "translated",
             "value" : "Removing label from server"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se quita la etiqueta del servidor"
+          }
         }
       }
     },
@@ -2506,6 +3934,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Remove label: %1$@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quitar etiqueta: %1$@"
           }
         }
       }
@@ -2518,6 +3952,12 @@
             "state" : "translated",
             "value" : "Update label: %1$@"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actualizar etiqueta: %1$@"
+          }
         }
       }
     },
@@ -2528,6 +3968,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Saving changes to label"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se guardan los cambios de la etiqueta"
           }
         }
       }
@@ -2540,6 +3986,12 @@
             "state" : "translated",
             "value" : "List: %1$@"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lista: %1$@"
+          }
         }
       }
     },
@@ -2550,6 +4002,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Creating new list"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se crea la lista nueva"
           }
         }
       }
@@ -2562,6 +4020,12 @@
             "state" : "translated",
             "value" : "Deleting list"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se elimina la lista"
+          }
         }
       }
     },
@@ -2572,6 +4036,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Updating list"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se actualiza la lista"
           }
         }
       }
@@ -2584,6 +4054,12 @@
             "state" : "translated",
             "value" : "Assign user"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Asignar usuario"
+          }
         }
       }
     },
@@ -2594,6 +4070,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Unassign user"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quitar usuario asignado"
           }
         }
       }
@@ -2606,6 +4088,12 @@
             "state" : "translated",
             "value" : "Public link created"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enlace público creado"
+          }
         }
       }
     },
@@ -2616,6 +4104,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Couldn't change the public link"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido cambiar el enlace público"
           }
         }
       }
@@ -2628,6 +4122,12 @@
             "state" : "translated",
             "value" : "Public link removed"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enlace público eliminado"
+          }
         }
       }
     },
@@ -2638,6 +4138,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "it is being deleted"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "se está eliminando"
           }
         }
       }
@@ -2650,6 +4156,12 @@
             "state" : "translated",
             "value" : "that folder no longer exists"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "esa carpeta ya no existe"
+          }
         }
       }
     },
@@ -2660,6 +4172,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "it no longer exists on the server"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ya no existe en el servidor"
           }
         }
       }
@@ -2672,6 +4190,12 @@
             "state" : "translated",
             "value" : "it can't go inside itself"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "no puede ir dentro de sí misma"
+          }
         }
       }
     },
@@ -2682,6 +4206,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "the server doesn't allow it"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "el servidor no lo permite"
           }
         }
       }
@@ -2694,6 +4224,12 @@
             "state" : "translated",
             "value" : "it was copied, but the original can't be removed"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "se ha copiado, pero el original no se puede quitar"
+          }
         }
       }
     },
@@ -2704,6 +4240,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "the folder to put it in no longer exists"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "la carpeta donde iba ya no existe"
           }
         }
       }
@@ -2716,6 +4258,12 @@
             "state" : "translated",
             "value" : "refresh the list and try again"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "actualiza la lista y vuelve a intentarlo"
+          }
         }
       }
     },
@@ -2726,6 +4274,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "the address isn't valid, or another bookmark already has it"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "la dirección no es válida o ya la tiene otro marcador"
           }
         }
       }
@@ -2738,6 +4292,12 @@
             "state" : "translated",
             "value" : "the server answered %1$@"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "el servidor ha respondido %1$@"
+          }
         }
       }
     },
@@ -2748,6 +4308,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Connected to Nextcloud %1$@."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conectado a Nextcloud %1$@."
           }
         }
       }
@@ -2760,6 +4326,12 @@
             "state" : "translated",
             "value" : "The server returned an error (%1$@). Try again in a moment."
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El servidor ha devuelto un error (%1$@). Vuelve a intentarlo en un momento."
+          }
         }
       }
     },
@@ -2770,6 +4342,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "The server is in maintenance mode. Try again later."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El servidor está en modo mantenimiento. Inténtalo más tarde."
           }
         }
       }
@@ -2782,6 +4360,12 @@
             "state" : "translated",
             "value" : "We can't find that server address. Check the URL or your network."
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se encuentra esa dirección de servidor. Revisa la URL o tu red."
+          }
         }
       }
     },
@@ -2792,6 +4376,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nextcloud is reachable but not fully installed yet. Finish the web installer first."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se llega a Nextcloud, pero aún no está instalado del todo. Termina antes el instalador web."
           }
         }
       }
@@ -2804,6 +4394,12 @@
             "state" : "translated",
             "value" : "That address doesn't look like a Nextcloud server."
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esa dirección no parece la de un servidor Nextcloud."
+          }
         }
       }
     },
@@ -2814,6 +4410,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "The server isn't responding. Is it online and reachable from this network?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El servidor no responde. ¿Está encendido y se puede llegar a él desde esta red?"
           }
         }
       }
@@ -2826,6 +4428,12 @@
             "state" : "translated",
             "value" : "Secure connection failed. The server's certificate may be self-signed or expired."
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido establecer una conexión segura. Puede que el certificado del servidor sea autofirmado o haya caducado."
+          }
         }
       }
     },
@@ -2836,6 +4444,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Couldn't verify the server."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido comprobar el servidor."
           }
         }
       }
@@ -2848,6 +4462,12 @@
             "state" : "translated",
             "value" : "Couldn't verify the server. %1$@"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido comprobar el servidor. %1$@"
+          }
         }
       }
     },
@@ -2858,6 +4478,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "The server rejected the request (%1$@). Check the URL or ask your admin."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El servidor ha rechazado la petición (%1$@). Revisa la URL o consulta con quien lo administra."
           }
         }
       }
@@ -2870,6 +4496,12 @@
             "state" : "translated",
             "value" : "Server URL is required"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Falta la dirección del servidor"
+          }
         }
       }
     },
@@ -2880,6 +4512,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "The server is taking too long to respond. Try again in a moment."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El servidor tarda demasiado en responder. Vuelve a intentarlo en un momento."
           }
         }
       }
@@ -2892,6 +4530,12 @@
             "state" : "translated",
             "value" : "Please enter a valid server URL."
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escribe una dirección de servidor válida."
+          }
         }
       }
     },
@@ -2902,6 +4546,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Signed in, but the session couldn't be saved on this device. Please try again."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Has iniciado sesión, pero no se ha podido guardar en este dispositivo. Vuelve a intentarlo."
           }
         }
       }
@@ -2914,6 +4564,12 @@
             "state" : "translated",
             "value" : "Showing the first %1$@ — there are more"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se muestran los primeros %1$@: hay más"
+          }
         }
       }
     },
@@ -2924,6 +4580,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Couldn't sync — showing saved articles"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido sincronizar: se muestran los artículos guardados"
           }
         }
       }
@@ -2936,6 +4598,12 @@
             "state" : "translated",
             "value" : "Couldn't sync — showing saved bookmarks"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido sincronizar: se muestran los marcadores guardados"
+          }
         }
       }
     },
@@ -2946,6 +4614,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Couldn't sync — showing saved notes"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido sincronizar: se muestran las notas guardadas"
           }
         }
       }
@@ -2966,6 +4640,24 @@
                 "stringUnit" : {
                   "state" : "translated",
                   "value" : "%1$lld cards couldn't be archived"
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "No se ha podido archivar %1$lld tarjeta"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "No se han podido archivar %1$lld tarjetas"
                 }
               }
             }
@@ -2993,6 +4685,24 @@
               }
             }
           }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "No se ha podido reordenar %1$lld lista"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "No se han podido reordenar %1$lld listas"
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -3003,6 +4713,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@ deleted, %2$@ failed"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eliminados: %1$@. Con error: %2$@"
           }
         }
       }
@@ -3015,6 +4731,12 @@
             "state" : "translated",
             "value" : "%1$@ moved, %2$@ failed"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Movidos: %1$@. Con error: %2$@"
+          }
         }
       }
     },
@@ -3025,6 +4747,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@ tagged, %2$@ failed"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Etiquetados: %1$@. Con error: %2$@"
           }
         }
       }
@@ -3037,6 +4765,12 @@
             "state" : "translated",
             "value" : "Tag deleted"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Etiqueta eliminada"
+          }
         }
       }
     },
@@ -3047,6 +4781,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tag cannot be empty"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La etiqueta no puede estar vacía"
           }
         }
       }
@@ -3059,6 +4799,12 @@
             "state" : "translated",
             "value" : "Failed to delete tag"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido eliminar la etiqueta"
+          }
         }
       }
     },
@@ -3069,6 +4815,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Failed to rename tag"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido cambiar el nombre de la etiqueta"
           }
         }
       }
@@ -3081,6 +4833,12 @@
             "state" : "translated",
             "value" : "Tag renamed"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nombre de la etiqueta cambiado"
+          }
         }
       }
     },
@@ -3091,6 +4849,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Old and new tags are the same"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La etiqueta nueva es igual que la anterior"
           }
         }
       }
@@ -3103,6 +4867,12 @@
             "state" : "translated",
             "value" : "The server accepted the rename but the tag is still called \"%1$@\". Tags can only be renamed on bookmarks you own."
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El servidor ha aceptado el cambio de nombre, pero la etiqueta se sigue llamando «%1$@». Solo se puede cambiar el nombre de las etiquetas en tus propios marcadores."
+          }
         }
       }
     },
@@ -3114,6 +4884,12 @@
             "state" : "translated",
             "value" : "Tag name cannot exceed %1$@ characters"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El nombre de la etiqueta no puede tener más de %1$@ caracteres"
+          }
         }
       }
     },
@@ -3124,6 +4900,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Trash emptied"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Papelera vaciada"
           }
         }
       }
@@ -3148,6 +4930,24 @@
               }
             }
           }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "El servidor ha dejado %1$lld elemento en la papelera"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "El servidor ha dejado %1$lld elementos en la papelera"
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -3158,6 +4958,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Failed to empty trash"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido vaciar la papelera"
           }
         }
       }
@@ -3170,6 +4976,12 @@
             "state" : "translated",
             "value" : "unknown error"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "error desconocido"
+          }
         }
       }
     },
@@ -3180,6 +4992,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Username is required"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Falta el usuario"
           }
         }
       }
@@ -3192,6 +5010,12 @@
             "state" : "translated",
             "value" : "Couldn't search for users"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se han podido buscar usuarios"
+          }
         }
       }
     },
@@ -3199,6 +5023,12 @@
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: %2$@"
+          }
+        },
+        "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@: %2$@"

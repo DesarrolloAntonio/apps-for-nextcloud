@@ -280,7 +280,7 @@ struct FolderDetailsSheet: View {
                     }
                 }
                 Section("Contents") {
-                    LabeledContent("Bookmarks", value: "\(count ?? 0)")
+                    LabeledContent(String(localized: "folder.bookmarks", defaultValue: "Bookmarks"), value: "\(count ?? 0)")
                     LabeledContent("Subfolders", value: "\(folder.children?.count ?? 0)")
                 }
             }

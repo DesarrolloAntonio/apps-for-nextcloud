@@ -402,7 +402,7 @@ private fun CardContentSection(
                 color = Color(0xFFFF9800).copy(alpha = 0.15f)
             ) {
                 Text(
-                    text = stringResource(UiR.string.common_archived),
+                    text = stringResource(R.string.deck_card_archived),
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Medium,
                     color = Color(0xFFFF9800),

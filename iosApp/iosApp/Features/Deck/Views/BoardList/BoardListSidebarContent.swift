@@ -38,7 +38,7 @@ struct BoardListSidebarContent: View {
                 }
             }
             .deleteConfirmation(String(localized: "Delete board?"), item: $boardToDelete) { board in
-                String(localized: "\"\(board.title)\" and all its lists and cards will be deleted. For a while you can still restore it from Deck in the browser (Deleted boards).")
+                String(localized: "\"\(board.title)\" and all its lists and cards will be deleted. You can't undo this from the app.")
             } onDelete: { board in
                 viewModel.deleteBoard(boardId: board.id)
             }

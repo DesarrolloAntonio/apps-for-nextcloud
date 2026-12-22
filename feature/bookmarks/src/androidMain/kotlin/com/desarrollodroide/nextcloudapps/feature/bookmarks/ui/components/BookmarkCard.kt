@@ -207,7 +207,7 @@ fun BookmarkCard(
                         if (bookmark.archivedFile != null) {
                             Icon(
                                 imageVector = Icons.Default.Archive,
-                                contentDescription = stringResource(UiR.string.common_archived),
+                                contentDescription = stringResource(R.string.bookmarks_archived_mark),
                                 modifier = Modifier.size(14.dp),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
                             )

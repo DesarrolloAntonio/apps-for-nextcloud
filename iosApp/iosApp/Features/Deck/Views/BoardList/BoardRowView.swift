@@ -52,7 +52,7 @@ struct BoardRowView: View {
                     }
 
                     if isArchived {
-                        MistChip(String(localized: "Archived"), accent: .coral)
+                        MistChip(String(localized: "board.archived", defaultValue: "Archived"), accent: .coral)
                     }
                 }
             }

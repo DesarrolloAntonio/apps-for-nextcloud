@@ -109,7 +109,7 @@ struct NotesListView: View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
                 // Quick filters — tinted so they read as special, not as categories
-                quickFilterChip(label: String(localized: "All"), icon: "note.text", tint: accent,
+                quickFilterChip(label: String(localized: "notes.all", defaultValue: "All"), icon: "note.text", tint: accent,
                                 isSelected: !viewModel.showFavoritesOnly && viewModel.selectedCategory == nil) {
                     viewModel.selectCategory(nil)
                 }

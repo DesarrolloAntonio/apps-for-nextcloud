@@ -1,0 +1,35 @@
+<resources>
+    <string name="login_loading">Cargando…</string>
+    <string name="login_close_scanner">Cerrar escáner</string>
+    <string name="login_point_the_camera_at_the_qr_code_from">Apunta con la cámara al código QR de\nAjustes → Seguridad → Crear nueva contraseña de app</string>
+    <string name="login_camera_access_is_needed_to_scan_the_login">Hace falta la cámara para escanear el código de inicio de sesión. Puedes dar permiso en los ajustes de Android → Aplicaciones → Apps for Nextcloud → Permisos, o iniciar sesión con la dirección de tu servidor.</string>
+    <string name="login_open_app_settings">Abrir ajustes de la app</string>
+    <string name="login_back_to_login">Volver al inicio de sesión</string>
+    <string name="login_connecting_to_server">Conectando con el servidor…</string>
+    <string name="login_nextcloud">Nextcloud</string>
+    <string name="login_deck_bookmarks_news_notes">Deck · Bookmarks · News · Notes</string>
+    <string name="login_connect_to_server">Conectar con tu servidor</string>
+    <string name="login_enter_your_nextcloud_server_address">Escribe la dirección de tu servidor Nextcloud</string>
+    <string name="login_e_g_cloud_yourdomain_com">p. ej., cloud.tudominio.com</string>
+    <string name="login_please_enter_a_valid_server_url">Escribe una dirección de servidor válida</string>
+    <string name="login_this_connection_isnt_encrypted_anyone_on">Esta conexión no está cifrada. Cualquiera que esté en la red entre tú y el servidor puede leer tu contraseña y tus datos. Usa https:// si tu servidor lo admite.</string>
+    <string name="login_connect">Conectar</string>
+    <string name="login_login_with_credentials">Entrar con usuario y contraseña</string>
+    <string name="login_scan_qr_code">Escanear código QR</string>
+    <string name="login_enter_your_username_and_password_for">Escribe tu usuario y contraseña de %1$s</string>
+    <string name="login_username">Usuario</string>
+    <string name="login_password">Contraseña</string>
+    <string name="login_remember_username_and_server">Recordar usuario y servidor</string>
+    <string name="login_your_password_is_never_saved_here_your">Tu contraseña nunca se guarda aquí: puede guardarla el gestor de contraseñas de tu dispositivo</string>
+    <string name="login_sign_in">Iniciar sesión</string>
+    <string name="login_hide_password">Ocultar contraseña</string>
+    <string name="login_show_password">Mostrar contraseña</string>
+    <string name="login_server_reachable">El servidor responde</string>
+    <string name="login_server_unreachable">El servidor no responde</string>
+    <string name="login_nextcloud_version">Nextcloud %1$s</string>
+    <string name="login_nextcloud_server_detected">Servidor Nextcloud detectado</string>
+    <string name="login_your_data_stays_on_your_server">Tus datos se quedan en tu servidor</string>
+    <string name="login_login_to_nextcloud">Iniciar sesión en Nextcloud</string>
+    <string name="login_couldnt_load_the_login_page_check_your">No se ha podido cargar la página de inicio de sesión. Comprueba la conexión.</string>
+    <string name="login_or">o</string>
+</resources>

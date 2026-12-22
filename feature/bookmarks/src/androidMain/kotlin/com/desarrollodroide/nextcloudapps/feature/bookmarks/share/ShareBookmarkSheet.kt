@@ -49,7 +49,7 @@ fun ShareBookmarkSheet(
             ShareBookmarkState.Loading, is ShareBookmarkState.Saved -> ShareLoading()
             ShareBookmarkState.NotSignedIn -> ShareMessage(
                 text = stringResource(R.string.bookmarks_sign_in_to_apps_for_nextcloud_first_to_save),
-                action = "Open app",
+                action = stringResource(UiR.string.common_open_app),
                 onAction = onOpenApp,
                 onDismiss = onDismiss
             )

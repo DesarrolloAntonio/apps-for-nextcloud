@@ -571,7 +571,7 @@ private fun NoteCategoryChips(
             FilterChip(
                 selected = !showFavoritesOnly && selectedCategory == null,
                 onClick = onAllClick,
-                label = { Text(stringResource(UiR.string.common_all)) }
+                label = { Text(stringResource(R.string.notes_all)) }
             )
         }
         item(key = "chip_favorites") {

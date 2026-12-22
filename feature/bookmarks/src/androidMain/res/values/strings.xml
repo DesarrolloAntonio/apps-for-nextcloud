@@ -143,4 +143,13 @@
         <item quantity="one">%1$d selected</item>
         <item quantity="other">%1$d selected</item>
     </plurals>
+    <!-- The same word for different things: a language with genders needs them apart. -->
+    <string name="bookmarks_archived">Archived</string>
+    <string name="bookmarks_archived_mark">Archived</string>
+    <string name="bookmarks_in_this_folder">Bookmarks</string>
+    <string name="bookmarks_notes">Notes</string>
+    <plurals name="bookmarks_folder_count">
+        <item quantity="one">%1$d folder</item>
+        <item quantity="other">%1$d folders</item>
+    </plurals>
 </resources>

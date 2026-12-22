@@ -128,7 +128,7 @@ struct DetailsTab: View {
             HStack(spacing: 9) {
                 Image(systemName: isDone ? "checkmark.circle.fill" : "circle")
                     .font(.system(size: 19))
-                Text(isDone ? "Completed" : "Mark as done")
+                Text(isDone ? String(localized: "card.completed", defaultValue: "Completed") : String(localized: "Mark as done"))
                     .font(.system(size: 17, weight: .semibold))
                 if isDone, let doneDate = card.done, !doneDate.isEmpty {
                     Text("· \(DateUtils.formatDateTime(doneDate))")
@@ -264,7 +264,7 @@ struct DetailsTab: View {
         } label: {
             CardPropertyRow(icon: "person", title: String(localized: "Assigned to"), showsChevron: !isReadOnly) {
                 if assignedUsers.isEmpty {
-                    CardPropertyPlaceholder(availableUsers.isEmpty ? String(localized: "No members") : String(localized: "None"))
+                    CardPropertyPlaceholder(availableUsers.isEmpty ? String(localized: "No members") : String(localized: "assignees.none", defaultValue: "None"))
                 } else {
                     HStack(spacing: -6) {
                         ForEach(assignedUsers.prefix(3), id: \.participant.uid) { assigned in

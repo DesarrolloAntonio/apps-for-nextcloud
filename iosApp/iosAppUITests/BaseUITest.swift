@@ -16,11 +16,15 @@ class BaseUITest: XCTestCase {
 
     var app: XCUIApplication!
 
+    /// The tests look for the texts in English, whatever the language of the simulator is.
+    static let inEnglish = ["-AppleLanguages", "(en)"]
+
     // MARK: - Setup / Teardown
 
     override func setUpWithError() throws {
         continueAfterFailure = false
         app = XCUIApplication()
+        app.launchArguments = Self.inEnglish
     }
 
     override func tearDownWithError() throws {
@@ -45,7 +49,7 @@ class BaseUITest: XCTestCase {
         if offline {
             args.append("--simulate-offline")
         }
-        app.launchArguments = args
+        app.launchArguments = args + Self.inEnglish
         app.launch()
         waitFor(shortWait)
 
@@ -289,7 +293,7 @@ class BaseUITest: XCTestCase {
     /// across relaunch.
     func goOffline() {
         app.terminate()
-        app.launchArguments = ["--simulate-offline"]
+        app.launchArguments = ["--simulate-offline"] + Self.inEnglish
         app.launch()
         waitFor(shortWait)
     }
@@ -300,7 +304,7 @@ class BaseUITest: XCTestCase {
     /// intercepting requests (or doesn't register at all).
     func goOnline() {
         app.terminate()
-        app.launchArguments = ["--simulate-online"]
+        app.launchArguments = ["--simulate-online"] + Self.inEnglish
         app.launch()
         waitFor(mediumWait) // Extra time for reconnection
     }

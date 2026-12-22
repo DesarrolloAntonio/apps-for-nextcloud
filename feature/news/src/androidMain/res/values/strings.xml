@@ -109,4 +109,5 @@
     <string name="news_entire_row">Entire row</string>
     <string name="news_newest_first">Newest First</string>
     <string name="news_oldest_first">Oldest First</string>
+    <string name="news_all">All</string>
 </resources>

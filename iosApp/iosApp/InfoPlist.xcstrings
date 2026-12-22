@@ -1,0 +1,24 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "NSCameraUsageDescription" : {
+      "comment" : "Why the app asks for the camera",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "To sign in by scanning the QR code from your Nextcloud server's app password screen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Para iniciar sesión escaneando el código QR de la pantalla de contraseñas de app de tu servidor Nextcloud."
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

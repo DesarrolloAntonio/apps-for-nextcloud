@@ -288,7 +288,7 @@ fun NewsArticlesPaneContent(
                                 FilterEntry(
                                     NewsFilter.ALL,
                                     Icons.Outlined.Inbox,
-                                    stringResource(UiR.string.common_all)
+                                    stringResource(R.string.news_all)
                                 ),
                                 FilterEntry(
                                     NewsFilter.UNREAD,
