@@ -13,12 +13,15 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.desarrollodroide.nextcloudapps.deck.R
 import com.desarrollodroide.nextcloudapps.model.deck.PendingSyncOperation
 import com.desarrollodroide.nextcloudapps.model.deck.PendingSyncOperationType
-import com.desarrollodroide.nextcloudapps.common.utils.countOf
+import com.desarrollodroide.nextcloudapps.ui.R as UiR
 
 /**
  * The sheet with the changes pending upload.
@@ -67,13 +70,17 @@ fun PendingSyncSheet(
                 ) {
                     Column {
                         Text(
-                            text = "Pending Sync",
+                            text = stringResource(R.string.deck_pending_sync_title_case),
                             fontSize = 20.sp,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
-                            text = countOf(pendingItems.size, "item") + " waiting to sync",
+                            text = pluralStringResource(
+                                R.plurals.deck_items_waiting_to_sync,
+                                pendingItems.size,
+                                pendingItems.size
+                            ),
                             fontSize = 14.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -90,7 +97,7 @@ fun PendingSyncSheet(
                                 modifier = Modifier.size(18.dp)
                             )
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text("Sync All")
+                            Text(stringResource(R.string.deck_sync_all))
                         }
                     }
                 }
@@ -117,13 +124,13 @@ fun PendingSyncSheet(
                             )
                             Spacer(modifier = Modifier.height(16.dp))
                             Text(
-                                text = "All synced!",
+                                text = stringResource(R.string.deck_all_synced),
                                 fontSize = 18.sp,
                                 fontWeight = FontWeight.Medium,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
-                                text = "No pending operations",
+                                text = stringResource(R.string.deck_no_pending_operations),
                                 fontSize = 14.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -158,7 +165,7 @@ private fun PendingSyncItemCard(
     if (confirmingDiscard) {
         AlertDialog(
             onDismissRequest = { confirmingDiscard = false },
-            title = { Text("Discard this change?") },
+            title = { Text(stringResource(R.string.deck_discard_this_change)) },
             text = {
                 Text(
                     "${item.title} — ${item.description}\n\n" +
@@ -174,11 +181,11 @@ private fun PendingSyncItemCard(
                         onDiscard()
                     }
                 ) {
-                    Text("Discard", color = MaterialTheme.colorScheme.error)
+                    Text(stringResource(R.string.deck_discard), color = MaterialTheme.colorScheme.error)
                 }
             },
             dismissButton = {
-                TextButton(onClick = { confirmingDiscard = false }) { Text("Cancel") }
+                TextButton(onClick = { confirmingDiscard = false }) { Text(stringResource(UiR.string.common_cancel)) }
             }
         )
     }
@@ -234,7 +241,7 @@ private fun PendingSyncItemCard(
             IconButton(onClick = { confirmingDiscard = true }) {
                 Icon(
                     imageVector = Icons.Outlined.Delete,
-                    contentDescription = "Discard ${item.title}",
+                    contentDescription = stringResource(R.string.deck_discard_named, item.title),
                     tint = MaterialTheme.colorScheme.error,
                     modifier = Modifier.size(20.dp)
                 )

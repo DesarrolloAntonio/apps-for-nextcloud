@@ -1,6 +1,7 @@
 package com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.components
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material.icons.Icons
@@ -18,6 +19,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.desarrollodroide.nextcloudapps.bookmarks.R
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.models.BookmarkFilter
 
 @Composable
@@ -39,24 +41,29 @@ fun EmptyBookmarksContent(
         else -> Icons.Default.BookmarkBorder
     }
     val title = when {
-        isSearching -> "No results found"
-        activeFilter == BookmarkFilter.BROKEN_LINKS -> "No broken links"
-        activeFilter == BookmarkFilter.SHARED_WITH_YOU -> "Nothing shared yet"
-        activeFilter == BookmarkFilter.ARCHIVED -> "No archived bookmarks"
-        activeFilter == BookmarkFilter.DUPLICATED -> "No duplicated bookmarks"
-        activeFilter == BookmarkFilter.UNTAGGED -> "No untagged bookmarks"
-        activeFilter == BookmarkFilter.TRASH -> "The trash is empty"
-        else -> "No bookmarks yet"
+        isSearching -> stringResource(R.string.bookmarks_no_results_found)
+        activeFilter == BookmarkFilter.BROKEN_LINKS -> stringResource(R.string.bookmarks_no_broken_links)
+        activeFilter == BookmarkFilter.SHARED_WITH_YOU -> stringResource(R.string.bookmarks_nothing_shared_yet)
+        activeFilter == BookmarkFilter.ARCHIVED -> stringResource(R.string.bookmarks_no_archived_bookmarks)
+        activeFilter == BookmarkFilter.DUPLICATED -> stringResource(R.string.bookmarks_no_duplicated_bookmarks)
+        activeFilter == BookmarkFilter.UNTAGGED -> stringResource(R.string.bookmarks_no_untagged_bookmarks)
+        activeFilter == BookmarkFilter.TRASH -> stringResource(R.string.bookmarks_the_trash_is_empty)
+        else -> stringResource(R.string.bookmarks_no_bookmarks_yet)
     }
     val subtitle = when {
-        isSearching -> "Try a different search term"
-        activeFilter == BookmarkFilter.BROKEN_LINKS -> "All your bookmarks are healthy"
-        activeFilter == BookmarkFilter.SHARED_WITH_YOU -> "No bookmarks have been shared with you"
-        activeFilter == BookmarkFilter.ARCHIVED -> "Bookmarks with a saved page archive show up here"
-        activeFilter == BookmarkFilter.DUPLICATED -> "No bookmarks are in multiple folders"
-        activeFilter == BookmarkFilter.UNTAGGED -> "Every bookmark has at least one tag"
-        activeFilter == BookmarkFilter.TRASH -> "Deleted bookmarks and folders show up here"
-        else -> "Start saving your favorite websites and articles"
+        isSearching -> stringResource(R.string.bookmarks_try_a_different_search_term)
+        activeFilter == BookmarkFilter.BROKEN_LINKS -> stringResource(R.string.bookmarks_all_your_bookmarks_are_healthy)
+        activeFilter == BookmarkFilter.SHARED_WITH_YOU ->
+            stringResource(R.string.bookmarks_no_bookmarks_have_been_shared_with_you)
+        activeFilter == BookmarkFilter.ARCHIVED ->
+            stringResource(R.string.bookmarks_bookmarks_with_a_saved_page_archive_show_up)
+        activeFilter == BookmarkFilter.DUPLICATED ->
+            stringResource(R.string.bookmarks_no_bookmarks_are_in_multiple_folders)
+        activeFilter == BookmarkFilter.UNTAGGED ->
+            stringResource(R.string.bookmarks_every_bookmark_has_at_least_one_tag)
+        activeFilter == BookmarkFilter.TRASH ->
+            stringResource(R.string.bookmarks_deleted_bookmarks_and_folders_show_up_here)
+        else -> stringResource(R.string.bookmarks_start_saving_your_favorite_websites_and)
     }
     val showAddButton = !isSearching &&
             activeFilter != BookmarkFilter.BROKEN_LINKS &&
@@ -112,7 +119,7 @@ fun EmptyBookmarksContent(
                         containerColor = MaterialTheme.colorScheme.primary
                     )
                 ) {
-                    Text("Add your first bookmark")
+                    Text(stringResource(R.string.bookmarks_add_your_first_bookmark))
                 }
             }
         }

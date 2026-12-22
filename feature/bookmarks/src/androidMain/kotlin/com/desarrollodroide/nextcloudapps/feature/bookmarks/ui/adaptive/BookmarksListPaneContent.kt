@@ -31,6 +31,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
@@ -38,6 +39,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.desarrollodroide.nextcloudapps.bookmarks.R
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenu
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenuSelectableItem
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.components.BookmarkCard
@@ -58,6 +60,7 @@ import com.desarrollodroide.nextcloudapps.feature.ui.components.backdropBlurSour
 import com.desarrollodroide.nextcloudapps.feature.ui.components.rememberBackdropBlurState
 import com.desarrollodroide.nextcloudapps.model.bookmarks.Bookmark
 import com.desarrollodroide.nextcloudapps.model.bookmarks.Folder
+import com.desarrollodroide.nextcloudapps.ui.R as UiR
 
 /**
  * Content pane for the bookmarks adaptive layout.
@@ -161,19 +164,20 @@ fun BookmarksListPaneContent(
 
 
     val screenTitle = when {
-        activeFilter == BookmarkFilter.ROOT -> "No folder"
-        activeFilter == BookmarkFilter.RECENT -> "Recent"
-        activeFilter == BookmarkFilter.FREQUENTLY_CLICKED -> "Frequently Clicked"
-        activeFilter == BookmarkFilter.SHARED_WITH_YOU -> "Shared with You"
-        activeFilter == BookmarkFilter.ARCHIVED -> "Archived"
-        activeFilter == BookmarkFilter.DUPLICATED -> "Duplicated"
-        activeFilter == BookmarkFilter.BROKEN_LINKS -> "Broken Links"
+        activeFilter == BookmarkFilter.ROOT -> stringResource(UiR.string.common_no_folder)
+        activeFilter == BookmarkFilter.RECENT -> stringResource(R.string.bookmarks_recent)
+        activeFilter == BookmarkFilter.FREQUENTLY_CLICKED ->
+            stringResource(R.string.bookmarks_frequently_clicked_title_case)
+        activeFilter == BookmarkFilter.SHARED_WITH_YOU -> stringResource(R.string.bookmarks_shared_with_you_title_case)
+        activeFilter == BookmarkFilter.ARCHIVED -> stringResource(UiR.string.common_archived)
+        activeFilter == BookmarkFilter.DUPLICATED -> stringResource(R.string.bookmarks_duplicated)
+        activeFilter == BookmarkFilter.BROKEN_LINKS -> stringResource(R.string.bookmarks_broken_links_title_case)
         // Every filter needs its own title, otherwise the bar says "Bookmarks" and there is no way
         // to tell you are in a filtered view.
-        activeFilter == BookmarkFilter.UNTAGGED -> "Untagged"
-        activeFilter == BookmarkFilter.TRASH -> "Trash"
+        activeFilter == BookmarkFilter.UNTAGGED -> stringResource(R.string.bookmarks_untagged)
+        activeFilter == BookmarkFilter.TRASH -> stringResource(R.string.bookmarks_trash)
         selectedFolder != null -> selectedFolder.title
-        else -> "Bookmarks"
+        else -> stringResource(UiR.string.common_bookmarks)
     }
 
     Surface(
@@ -242,7 +246,7 @@ fun BookmarksListPaneContent(
                                     ) {
                                         Icon(
                                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                            contentDescription = "Back"
+                                            contentDescription = stringResource(UiR.string.common_back)
                                         )
                                     }
                                 } else if (selectedFolder == null && onBackClick != null) {
@@ -255,7 +259,7 @@ fun BookmarksListPaneContent(
                                     ) {
                                         Icon(
                                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                            contentDescription = "Back"
+                                            contentDescription = stringResource(UiR.string.common_back)
                                         )
                                     }
                                 }
@@ -268,6 +272,7 @@ fun BookmarksListPaneContent(
                                         badge = { Badge { Text(pendingSyncCount.toString()) } },
                                         modifier = Modifier.padding(end = 4.dp)
                                     ) {
+                                        val syncText = stringResource(UiR.string.common_sync_pending_changes)
                                         FilledIconButton(
                                             onClick = onRefresh,
                                             colors = IconButtonDefaults.filledIconButtonColors(
@@ -275,7 +280,7 @@ fun BookmarksListPaneContent(
                                                 contentColor = MaterialTheme.colorScheme.onSurfaceVariant
                                             ),
                                             modifier = Modifier.semantics {
-                                                contentDescription = "Sync pending changes"
+                                                contentDescription = syncText
                                                 role = Role.Button
                                             }
                                         ) {
@@ -291,6 +296,7 @@ fun BookmarksListPaneContent(
                                 if (activeFilter == BookmarkFilter.TRASH &&
                                     (bookmarks.isNotEmpty() || currentFolderChildren.isNotEmpty())
                                 ) {
+                                    val emptyTrashText = stringResource(R.string.bookmarks_empty_trash_permanently)
                                     FilledIconButton(
                                         onClick = { showEmptyTrashConfirm = true },
                                         colors = IconButtonDefaults.filledIconButtonColors(
@@ -300,7 +306,7 @@ fun BookmarksListPaneContent(
                                         // The description goes on the button so that TalkBack announces "Empty trash,
                                         // button" even if the inner Icon's description is not merged.
                                         modifier = Modifier.testTag("bm_empty_trash").semantics {
-                                            contentDescription = "Empty trash permanently"
+                                            contentDescription = emptyTrashText
                                             role = Role.Button
                                         }
                                     ) {
@@ -314,9 +320,9 @@ fun BookmarksListPaneContent(
                                 // tap will DO), not the current state, which is standard a11y
                                 // practice for toggle buttons.
                                 val viewToggleDescription = if (viewMode == BookmarkViewMode.GRID) {
-                                    "Switch to list view"
+                                    stringResource(R.string.bookmarks_switch_to_list_view)
                                 } else {
-                                    "Switch to grid view"
+                                    stringResource(R.string.bookmarks_switch_to_grid_view)
                                 }
                                 FilledIconButton(
                                     onClick = {
@@ -352,6 +358,7 @@ fun BookmarksListPaneContent(
                                 // clicked and the views that come straight from the server the menu
                                 // would open and the list would not change.
                                 if (activeFilter.supportsSorting) {
+                                val sortText = stringResource(R.string.bookmarks_sort_options)
                                 FilledIconButton(
                                     onClick = { showSortMenu = true },
                                     colors = IconButtonDefaults.filledIconButtonColors(
@@ -359,7 +366,7 @@ fun BookmarksListPaneContent(
                                         contentColor = MaterialTheme.colorScheme.onSurfaceVariant
                                     ),
                                     modifier = Modifier.testTag("bm_sort_menu").semantics {
-                                        contentDescription = "Sort options"
+                                        contentDescription = sortText
                                         role = Role.Button
                                     }
                                 ) {
@@ -382,11 +389,13 @@ fun BookmarksListPaneContent(
                                     BookmarkSortBy.entries.forEach { sort ->
                                         AppDropdownMenuSelectableItem(
                                             text = when (sort) {
-                                                BookmarkSortBy.LAST_MODIFIED -> "Last Modified"
-                                                BookmarkSortBy.TITLE -> "Title"
+                                                BookmarkSortBy.LAST_MODIFIED ->
+                                                    stringResource(UiR.string.common_last_modified)
+                                                BookmarkSortBy.TITLE -> stringResource(R.string.bookmarks_title)
                                                 BookmarkSortBy.URL -> "URL"
-                                                BookmarkSortBy.CLICK_COUNT -> "Most Visited"
-                                                BookmarkSortBy.ADDED -> "Date Added"
+                                                BookmarkSortBy.CLICK_COUNT ->
+                                                    stringResource(R.string.bookmarks_most_visited)
+                                                BookmarkSortBy.ADDED -> stringResource(R.string.bookmarks_date_added)
                                             },
                                             selected = effectiveSortBy == sort,
                                             onClick = {
@@ -420,14 +429,14 @@ fun BookmarksListPaneContent(
                                 .padding(bottom = 8.dp),
                             placeholder = {
                                 Text(
-                                    text = "Search bookmarks...",
+                                    text = stringResource(R.string.bookmarks_search_bookmarks),
                                     color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
                                 )
                             },
                             leadingIcon = {
                                 Icon(
                                     Icons.Default.Search,
-                                    contentDescription = "Search",
+                                    contentDescription = stringResource(UiR.string.common_search),
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
                                 )
                             },
@@ -438,7 +447,7 @@ fun BookmarksListPaneContent(
                                     ) {
                                         Icon(
                                             Icons.Default.Clear,
-                                            contentDescription = "Clear search",
+                                            contentDescription = stringResource(UiR.string.common_clear_search),
                                             tint = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
                                     }
@@ -503,7 +512,7 @@ fun BookmarksListPaneContent(
                     // The shared `AppCreateFab`, so that the button does not change color from screen to screen.
                     AppCreateFab(
                         modifier = Modifier.testTag("bm_fab_add"),
-                        contentDescription = "Add Bookmark",
+                        contentDescription = stringResource(R.string.bookmarks_add_bookmark),
                         onClick = onCreateBookmark
                     )
                 }
@@ -752,9 +761,9 @@ fun BookmarksListPaneContent(
     if (showEmptyTrashConfirm) {
         AlertDialog(
             onDismissRequest = { showEmptyTrashConfirm = false },
-            title = { Text("Empty trash?") },
+            title = { Text(stringResource(R.string.bookmarks_empty_trash_question)) },
             text = {
-                Text("This will permanently delete all items currently in the trash. This cannot be undone.")
+                Text(stringResource(R.string.bookmarks_this_will_permanently_delete_all_items))
             },
             confirmButton = {
                 TextButton(
@@ -762,10 +771,12 @@ fun BookmarksListPaneContent(
                         showEmptyTrashConfirm = false
                         onEmptyTrash()
                     }
-                ) { Text("Empty trash", color = MaterialTheme.colorScheme.error) }
+                ) { Text(stringResource(R.string.bookmarks_empty_trash), color = MaterialTheme.colorScheme.error) }
             },
             dismissButton = {
-                TextButton(onClick = { showEmptyTrashConfirm = false }) { Text("Cancel") }
+                TextButton(onClick = { showEmptyTrashConfirm = false }) {
+                    Text(stringResource(UiR.string.common_cancel))
+                }
             }
         )
     }

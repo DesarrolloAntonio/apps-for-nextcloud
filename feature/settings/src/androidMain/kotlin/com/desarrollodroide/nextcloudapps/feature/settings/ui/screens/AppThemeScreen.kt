@@ -55,6 +55,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -67,6 +68,8 @@ import com.desarrollodroide.nextcloudapps.feature.settings.viewmodel.SettingsVie
 import com.desarrollodroide.nextcloudapps.feature.ui.components.asShape
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.foundation.BorderStroke
+import com.desarrollodroide.nextcloudapps.settings.R
+import com.desarrollodroide.nextcloudapps.ui.R as UiR
 
 /**
  * *App Theme*: the mode, the wallpaper color and the nine palettes.
@@ -104,12 +107,12 @@ fun AppThemeScreen(
                 IconButton(onClick = onBackClick, modifier = Modifier.size(48.dp)) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = "Back",
+                        contentDescription = stringResource(UiR.string.common_back),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
                 Text(
-                    text = "App Theme",
+                    text = stringResource(R.string.settings_app_theme),
                     modifier = Modifier.padding(start = 8.dp),
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
@@ -125,14 +128,14 @@ fun AppThemeScreen(
                     .padding(top = 24.dp)
             ) {
                 Text(
-                    text = "Pick a palette",
+                    text = stringResource(R.string.settings_pick_a_palette),
                     style = MaterialTheme.typography.displaySmall,
                     fontWeight = FontWeight.ExtraBold,
                     letterSpacing = (-0.8).sp,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
                 Text(
-                    text = "Every surface, label and board color comes from one source",
+                    text = stringResource(R.string.settings_every_surface_label_and_board_color_comes),
                     modifier = Modifier.padding(top = 8.dp),
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -145,11 +148,11 @@ fun AppThemeScreen(
             )
 
             Column(modifier = Modifier.padding(horizontal = 16.dp)) {
-                SettingsSectionHeader(icon = Icons.Outlined.Brightness4, label = "Mode")
+                SettingsSectionHeader(icon = Icons.Outlined.Brightness4, label = stringResource(R.string.settings_mode))
                 ThemeModeGroup(current = themeMode, onSelect = onThemeModeChanged)
                 if (themeMode == ThemeMode.AUTO) {
                     Text(
-                        text = "Follows the system theme.",
+                        text = stringResource(R.string.settings_follows_the_system_theme),
                         modifier = Modifier.padding(start = 10.dp, top = 12.dp),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -163,7 +166,7 @@ fun AppThemeScreen(
                     .padding(horizontal = 16.dp)
                     .padding(top = 32.dp)
             ) {
-                SettingsSectionHeader(icon = Icons.Outlined.Wallpaper, label = "Wallpaper")
+                SettingsSectionHeader(icon = Icons.Outlined.Wallpaper, label = stringResource(R.string.settings_wallpaper))
                 WallpaperTile(
                     checked = useDynamicColors,
                     onCheckedChange = onDynamicColorsChanged,
@@ -175,10 +178,10 @@ fun AppThemeScreen(
                     modifier = Modifier.padding(horizontal = 16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    SettingsSectionHeader(icon = Icons.Outlined.Palette, label = "Palette")
+                    SettingsSectionHeader(icon = Icons.Outlined.Palette, label = stringResource(R.string.settings_palette))
                     if (useDynamicColors) {
                         Text(
-                            text = "Off while wallpaper colors are on",
+                            text = stringResource(R.string.settings_off_while_wallpaper_colors_are_on),
                             modifier = Modifier.padding(start = 10.dp, bottom = 12.dp),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -204,15 +207,18 @@ fun AppThemeScreen(
 }
 
 /** "Auto · Light · Terracotta" — what is being shown exactly, in one line. */
+@Composable
 private fun themeCaption(mode: ThemeMode, seedColor: Int?, dynamic: Boolean): String {
     val modeText = when (mode) {
-        ThemeMode.AUTO -> "Auto"
-        ThemeMode.LIGHT -> "Light"
-        ThemeMode.DARK -> "Dark"
+        ThemeMode.AUTO -> stringResource(R.string.settings_auto)
+        ThemeMode.LIGHT -> stringResource(R.string.settings_light)
+        ThemeMode.DARK -> stringResource(R.string.settings_dark)
     }
     val paletteText = when {
-        dynamic -> "Wallpaper colors"
-        else -> ThemeColors.firstOrNull { it.seed == seedColor }?.name ?: "Custom"
+        dynamic -> stringResource(R.string.settings_wallpaper_colors)
+        else -> stringResource(
+            ThemeColors.firstOrNull { it.seed == seedColor }?.name ?: R.string.settings_custom
+        )
     }
     return "$modeText · $paletteText"
 }
@@ -257,13 +263,13 @@ private fun ThemePreview(caption: String, modifier: Modifier = Modifier) {
                         .padding(start = 12.dp)
                 ) {
                     Text(
-                        text = "Turismo",
+                        text = stringResource(R.string.settings_turismo),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
                     Text(
-                        text = "1 member",
+                        text = stringResource(R.string.settings_1_member),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -297,7 +303,7 @@ private fun ThemePreview(caption: String, modifier: Modifier = Modifier) {
                     }
                 }
                 Text(
-                    text = "Laguardia",
+                    text = stringResource(R.string.settings_laguardia),
                     modifier = Modifier.padding(top = 9.dp),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
@@ -307,7 +313,7 @@ private fun ThemePreview(caption: String, modifier: Modifier = Modifier) {
                     modifier = Modifier.padding(top = 9.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    PreviewMeta(Icons.Outlined.Event, "13 Nov")
+                    PreviewMeta(Icons.Outlined.Event, stringResource(R.string.settings_13_nov))
                     PreviewMeta(Icons.Outlined.ChatBubbleOutline, "5")
                     PreviewMeta(Icons.Outlined.AttachFile, "2")
                 }
@@ -328,17 +334,19 @@ private fun ThemePreview(caption: String, modifier: Modifier = Modifier) {
                     colors = ButtonDefaults.buttonColors(
                         disabledContainerColor = MaterialTheme.colorScheme.primary,
                         disabledContentColor = MaterialTheme.colorScheme.onPrimary,
-                    )) { Text("Filled") }
+                    )) { Text(stringResource(R.string.settings_filled)) }
                 FilledTonalButton(onClick = {}, enabled = false, modifier = Modifier.weight(1f),
                     colors = ButtonDefaults.filledTonalButtonColors(
                         disabledContainerColor = MaterialTheme.colorScheme.secondaryContainer,
                         disabledContentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                    )) { Text("Tonal") }
+                    )) { Text(stringResource(R.string.settings_tonal)) }
                 OutlinedButton(onClick = {}, enabled = false, modifier = Modifier.weight(1f),
                     colors = ButtonDefaults.outlinedButtonColors(
                         disabledContentColor = MaterialTheme.colorScheme.primary,
                     ),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)) { Text("Text") }
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)) {
+                        Text(stringResource(R.string.settings_text))
+                    }
             }
 
             Text(
@@ -377,9 +385,9 @@ private fun PreviewMeta(icon: ImageVector, text: String) {
 @Composable
 private fun ThemeModeGroup(current: ThemeMode, onSelect: (ThemeMode) -> Unit) {
     val entries = listOf(
-        Triple(ThemeMode.AUTO, "Auto", Icons.Outlined.Brightness4),
-        Triple(ThemeMode.LIGHT, "Light", Icons.Outlined.LightMode),
-        Triple(ThemeMode.DARK, "Dark", Icons.Outlined.DarkMode),
+        Triple(ThemeMode.AUTO, stringResource(R.string.settings_auto), Icons.Outlined.Brightness4),
+        Triple(ThemeMode.LIGHT, stringResource(R.string.settings_light), Icons.Outlined.LightMode),
+        Triple(ThemeMode.DARK, stringResource(R.string.settings_dark), Icons.Outlined.DarkMode),
     )
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -502,13 +510,13 @@ private fun WallpaperTile(checked: Boolean, onCheckedChange: (Boolean) -> Unit) 
                 .padding(horizontal = 16.dp)
         ) {
             Text(
-                text = "Wallpaper colors",
+                text = stringResource(R.string.settings_wallpaper_colors),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
                 color = content,
             )
             Text(
-                text = "Takes the palette from your wallpaper",
+                text = stringResource(R.string.settings_takes_the_palette_from_your_wallpaper),
                 modifier = Modifier.padding(top = 2.dp),
                 style = MaterialTheme.typography.bodyMedium,
                 color = content.copy(alpha = 0.82f),
@@ -566,7 +574,7 @@ private fun PaletteSwatch(
     )
     Column(
         modifier = Modifier
-            .testTag("theme_seed_${themeColor.name.lowercase()}")
+            .testTag("theme_seed_${themeColor.key}")
             // Dimmed but NOT disabled. If they were disabled while the wallpaper color is on, the
             // rule "choosing a palette IS the intent to use it, so it turns off dynamic color" could
             // never fire: the user would see nine dead palettes and no hint of how to revive them.
@@ -609,7 +617,7 @@ private fun PaletteSwatch(
                 if (selected) {
                     Icon(
                         imageVector = Icons.Default.Check,
-                        contentDescription = "Selected",
+                        contentDescription = stringResource(UiR.string.common_selected),
                         modifier = Modifier.size(24.dp),
                         tint = MaterialTheme.colorScheme.surface,
                     )
@@ -618,7 +626,7 @@ private fun PaletteSwatch(
         }
         Spacer(modifier = Modifier.height(8.dp))
         Text(
-            text = themeColor.name,
+            text = stringResource(themeColor.name),
             modifier = Modifier.width(78.dp),
             style = MaterialTheme.typography.labelLarge,
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,

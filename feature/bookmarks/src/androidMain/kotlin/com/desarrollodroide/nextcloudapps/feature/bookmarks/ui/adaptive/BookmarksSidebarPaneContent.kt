@@ -25,8 +25,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.desarrollodroide.nextcloudapps.bookmarks.R
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenu
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenuDivider
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenuItem
@@ -41,6 +44,7 @@ import com.desarrollodroide.nextcloudapps.feature.ui.components.connectedListIte
 import com.desarrollodroide.nextcloudapps.feature.ui.components.rememberBackdropBlurState
 import com.desarrollodroide.nextcloudapps.feature.ui.components.SectionLabel
 import com.desarrollodroide.nextcloudapps.model.bookmarks.Folder
+import com.desarrollodroide.nextcloudapps.ui.R as UiR
 
 /** Sidebar pane for the bookmarks adaptive layout. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -113,7 +117,7 @@ fun BookmarksSidebarPaneContent(
                 TopAppBar(
                     title = {
                         Text(
-                            text = "Bookmarks",
+                            text = stringResource(UiR.string.common_bookmarks),
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onBackground
                         )
@@ -129,7 +133,7 @@ fun BookmarksSidebarPaneContent(
                             ) {
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                                    contentDescription = "Back"
+                                    contentDescription = stringResource(UiR.string.common_back)
                                 )
                             }
                         }
@@ -146,7 +150,9 @@ fun BookmarksSidebarPaneContent(
                                         contentColor = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 ) {
-                                    Icon(imageVector = Icons.Default.Add, contentDescription = "Add")
+                                    Icon(
+                                        imageVector = Icons.Default.Add, contentDescription = stringResource(UiR.string.common_add)
+                                    )
                                 }
                                 AppDropdownMenu(
                                     expanded = showAddMenu,
@@ -170,7 +176,7 @@ fun BookmarksSidebarPaneContent(
             floatingActionButton = {
                 if (!isExpanded) {
                     AppCreateFab(
-                        contentDescription = "Add",
+                        contentDescription = stringResource(UiR.string.common_add),
                         modifier = Modifier.testTag("bm_new_folder")
                     ) { expanded, dismiss ->
                         AppDropdownMenu(expanded = expanded, onDismissRequest = dismiss) {
@@ -231,13 +237,13 @@ fun BookmarksSidebarPaneContent(
                 ) {
                     // Quick Access section
                     item {
-                        SectionLabel("Quick Access")
+                        SectionLabel(stringResource(UiR.string.common_quick_access))
                     }
 
                     item {
                         SidebarFilterItem(
                             icon = Icons.Default.Bookmark,
-                            title = "All bookmarks",
+                            title = stringResource(R.string.bookmarks_all_bookmarks),
                             testTag = "bm_filter_all",
                             isSelected = activeFilter == BookmarkFilter.ALL && selectedFolder == null,
                             onClick = onNavigateToRoot,
@@ -249,7 +255,7 @@ fun BookmarksSidebarPaneContent(
                     item {
                         SidebarFilterItem(
                             icon = Icons.Default.AccessTime,
-                            title = "Recent",
+                            title = stringResource(R.string.bookmarks_recent),
                             testTag = "bm_filter_recent",
                             isSelected = activeFilter == BookmarkFilter.RECENT,
                             onClick = { onFilterSelected(BookmarkFilter.RECENT) },
@@ -260,7 +266,7 @@ fun BookmarksSidebarPaneContent(
                     item {
                         SidebarFilterItem(
                             icon = Icons.AutoMirrored.Filled.TrendingUp,
-                            title = "Frequently clicked",
+                            title = stringResource(R.string.bookmarks_frequently_clicked),
                             testTag = "bm_filter_frequent",
                             isSelected = activeFilter == BookmarkFilter.FREQUENTLY_CLICKED,
                             onClick = { onFilterSelected(BookmarkFilter.FREQUENTLY_CLICKED) },
@@ -271,7 +277,7 @@ fun BookmarksSidebarPaneContent(
                     item {
                         SidebarFilterItem(
                             icon = Icons.Default.Share,
-                            title = "Shared with you",
+                            title = stringResource(R.string.bookmarks_shared_with_you),
                             testTag = "bm_filter_shared",
                             isSelected = activeFilter == BookmarkFilter.SHARED_WITH_YOU,
                             onClick = { onFilterSelected(BookmarkFilter.SHARED_WITH_YOU) },
@@ -282,7 +288,7 @@ fun BookmarksSidebarPaneContent(
                     item {
                         SidebarFilterItem(
                             icon = Icons.Default.Archive,
-                            title = "Archived",
+                            title = stringResource(UiR.string.common_archived),
                             testTag = "bm_filter_archived",
                             isSelected = activeFilter == BookmarkFilter.ARCHIVED,
                             onClick = { onFilterSelected(BookmarkFilter.ARCHIVED) },
@@ -293,7 +299,7 @@ fun BookmarksSidebarPaneContent(
                     item {
                         SidebarFilterItem(
                             icon = Icons.Default.ContentCopy,
-                            title = "Duplicated",
+                            title = stringResource(R.string.bookmarks_duplicated),
                             testTag = "bm_filter_duplicated",
                             isSelected = activeFilter == BookmarkFilter.DUPLICATED,
                             onClick = { onFilterSelected(BookmarkFilter.DUPLICATED) },
@@ -305,7 +311,7 @@ fun BookmarksSidebarPaneContent(
                     item {
                         SidebarFilterItem(
                             icon = Icons.AutoMirrored.Filled.Label,
-                            title = "Untagged",
+                            title = stringResource(R.string.bookmarks_untagged),
                             testTag = "bm_filter_untagged",
                             isSelected = activeFilter == BookmarkFilter.UNTAGGED,
                             onClick = { onFilterSelected(BookmarkFilter.UNTAGGED) },
@@ -316,7 +322,7 @@ fun BookmarksSidebarPaneContent(
                     item {
                         SidebarFilterItem(
                             icon = Icons.Default.LinkOff,
-                            title = "Broken links",
+                            title = stringResource(R.string.bookmarks_broken_links),
                             testTag = "bm_filter_broken",
                             isSelected = activeFilter == BookmarkFilter.BROKEN_LINKS,
                             onClick = { onFilterSelected(BookmarkFilter.BROKEN_LINKS) },
@@ -327,7 +333,7 @@ fun BookmarksSidebarPaneContent(
                     item {
                         SidebarFilterItem(
                             icon = Icons.Default.Delete,
-                            title = "Trash",
+                            title = stringResource(R.string.bookmarks_trash),
                             testTag = "bm_filter_trash",
                             isSelected = activeFilter == BookmarkFilter.TRASH,
                             onClick = { onFilterSelected(BookmarkFilter.TRASH) },
@@ -352,7 +358,11 @@ fun BookmarksSidebarPaneContent(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Text(
-                                        text = "${selectedFolders.size} selected",
+                                        text = pluralStringResource(
+                                            R.plurals.bookmarks_selected_count,
+                                            selectedFolders.size,
+                                            selectedFolders.size
+                                        ),
                                         style = MaterialTheme.typography.titleSmall,
                                         color = MaterialTheme.colorScheme.onPrimaryContainer,
                                         modifier = Modifier.weight(1f)
@@ -360,28 +370,28 @@ fun BookmarksSidebarPaneContent(
                                     IconButton(onClick = onMoveSelectedFolders) {
                                         Icon(
                                             Icons.AutoMirrored.Filled.DriveFileMove,
-                                            contentDescription = "Move",
+                                            contentDescription = stringResource(UiR.string.common_move),
                                             tint = MaterialTheme.colorScheme.onPrimaryContainer
                                         )
                                     }
                                     IconButton(onClick = onDeleteSelectedFolders) {
                                         Icon(
                                             Icons.Default.Delete,
-                                            contentDescription = "Delete",
+                                            contentDescription = stringResource(UiR.string.common_delete),
                                             tint = MaterialTheme.colorScheme.error
                                         )
                                     }
                                     IconButton(onClick = onClearFolderSelection) {
                                         Icon(
                                             Icons.Default.Close,
-                                            contentDescription = "Cancel",
+                                            contentDescription = stringResource(UiR.string.common_cancel),
                                             tint = MaterialTheme.colorScheme.onPrimaryContainer
                                         )
                                     }
                                 }
                             }
                         } else {
-                            SectionLabel("Folders")
+                            SectionLabel(stringResource(UiR.string.common_folders))
                         }
                     }
 
@@ -390,7 +400,7 @@ fun BookmarksSidebarPaneContent(
                     item {
                         SidebarFilterItem(
                             icon = Icons.Default.FolderOff,
-                            title = "No folder",
+                            title = stringResource(UiR.string.common_no_folder),
                             testTag = "bm_filter_root",
                             isSelected = activeFilter == BookmarkFilter.ROOT,
                             onClick = { onFilterSelected(BookmarkFilter.ROOT) },
@@ -450,7 +460,7 @@ fun BookmarksSidebarPaneContent(
                     if (tags.isNotEmpty()) {
                         item {
                             Spacer(modifier = Modifier.height(16.dp))
-                            SectionLabel("Tags")
+                            SectionLabel(stringResource(UiR.string.common_tags))
                         }
 
                         item {
@@ -462,7 +472,7 @@ fun BookmarksSidebarPaneContent(
                                     onValueChange = { tagSearch = it },
                                     placeholder = {
                                         Text(
-                                            "Search tags...",
+                                            stringResource(R.string.bookmarks_search_tags),
                                             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
                                         )
                                     },
@@ -484,7 +494,7 @@ fun BookmarksSidebarPaneContent(
                                             ) {
                                                 Icon(
                                                     Icons.Default.Clear,
-                                                    contentDescription = "Clear",
+                                                    contentDescription = stringResource(UiR.string.common_clear),
                                                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                                                 )
                                             }
@@ -725,7 +735,9 @@ private fun SidebarFolderTreeItem(
                     Icon(
                         imageVector = if (expanded) Icons.Default.ExpandMore
                         else Icons.Default.ChevronRight,
-                        contentDescription = if (expanded) "Collapse" else "Expand",
+                        contentDescription = stringResource(
+                            if (expanded) UiR.string.common_collapse else UiR.string.common_expand
+                        ),
                         modifier = Modifier.size(18.dp),
                         tint = if (isSelected)
                             MaterialTheme.colorScheme.onPrimaryContainer
@@ -770,7 +782,7 @@ private fun SidebarFolderTreeItem(
                 ) {
                     Icon(
                         imageVector = Icons.Default.MoreVert,
-                        contentDescription = "More options",
+                        contentDescription = stringResource(UiR.string.common_more_options),
                         modifier = Modifier.size(18.dp),
                         tint = if (isSelected)
                             MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f)
@@ -786,8 +798,8 @@ private fun SidebarFolderTreeItem(
                     // When actions are missing, say WHY: otherwise the app looks broken.
                     if (!canManage) {
                         AppDropdownMenuItem(
-                            text = folder.userDisplayName?.let { "Shared by $it · read-only" }
-                                ?: "Shared with you · read-only",
+                            text = folder.userDisplayName?.let { stringResource(R.string.bookmarks_shared_by_read_only, it) }
+                                ?: stringResource(R.string.bookmarks_shared_with_you_read_only),
                             icon = Icons.Default.Lock,
                             accent = AppMenuAccent.Blue,
                             enabled = false,
@@ -796,7 +808,7 @@ private fun SidebarFolderTreeItem(
                         AppDropdownMenuDivider()
                     }
                     AppDropdownMenuItem(
-                        text = "Details",
+                        text = stringResource(UiR.string.common_details),
                         icon = Icons.Default.Info,
                         accent = AppMenuAccent.Blue,
                         onClick = {
@@ -806,7 +818,7 @@ private fun SidebarFolderTreeItem(
                     )
                     if (canManage) {
                         AppDropdownMenuItem(
-                            text = "Select",
+                            text = stringResource(R.string.bookmarks_select),
                             icon = Icons.Default.CheckBox,
                             accent = AppMenuAccent.Teal,
                             onClick = {
@@ -815,7 +827,7 @@ private fun SidebarFolderTreeItem(
                             }
                         )
                         AppDropdownMenuItem(
-                            text = "Share",
+                            text = stringResource(UiR.string.common_share),
                             icon = Icons.Default.Share,
                             accent = AppMenuAccent.Purple,
                             onClick = {
@@ -825,7 +837,7 @@ private fun SidebarFolderTreeItem(
                         )
                         AppDropdownMenuDivider()
                         AppDropdownMenuItem(
-                            text = "Rename",
+                            text = stringResource(UiR.string.common_rename),
                             icon = Icons.Default.Edit,
                             accent = AppMenuAccent.Green,
                             onClick = {
@@ -834,7 +846,7 @@ private fun SidebarFolderTreeItem(
                             }
                         )
                         AppDropdownMenuItem(
-                            text = "Move",
+                            text = stringResource(UiR.string.common_move),
                             icon = Icons.AutoMirrored.Filled.DriveFileMove,
                             accent = AppMenuAccent.Orange,
                             onClick = {
@@ -844,7 +856,7 @@ private fun SidebarFolderTreeItem(
                         )
                         AppDropdownMenuDivider()
                         AppDropdownMenuItem(
-                            text = "Delete",
+                            text = stringResource(UiR.string.common_delete),
                             icon = Icons.Default.Delete,
                             isDestructive = true,
                             onClick = {
@@ -987,7 +999,7 @@ private fun SidebarTagItem(
                 ) {
                     Icon(
                         imageVector = Icons.Default.MoreVert,
-                        contentDescription = "More options",
+                        contentDescription = stringResource(UiR.string.common_more_options),
                         modifier = Modifier.size(18.dp),
                         tint = if (isSelected)
                             MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f)
@@ -1001,7 +1013,7 @@ private fun SidebarTagItem(
                     onDismissRequest = { showMenu = false }
                 ) {
                     AppDropdownMenuItem(
-                        text = "Rename",
+                        text = stringResource(UiR.string.common_rename),
                         icon = Icons.Default.Edit,
                         accent = AppMenuAccent.Green,
                         onClick = {
@@ -1011,7 +1023,7 @@ private fun SidebarTagItem(
                     )
                     AppDropdownMenuDivider()
                     AppDropdownMenuItem(
-                        text = "Delete",
+                        text = stringResource(UiR.string.common_delete),
                         icon = Icons.Default.Delete,
                         isDestructive = true,
                         onClick = {
@@ -1032,13 +1044,13 @@ private fun ColumnScope.BookmarksAddMenuItems(
     onNewFolder: () -> Unit,
 ) {
     AppDropdownMenuItem(
-        text = "New bookmark",
+        text = stringResource(R.string.bookmarks_new_bookmark),
         icon = Icons.Default.Bookmark,
         accent = AppMenuAccent.Blue,
         onClick = onNewBookmark
     )
     AppDropdownMenuItem(
-        text = "New folder",
+        text = stringResource(UiR.string.common_new_folder),
         icon = Icons.Outlined.CreateNewFolder,
         accent = AppMenuAccent.Orange,
         onClick = onNewFolder

@@ -26,6 +26,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenu
@@ -45,6 +46,8 @@ import com.desarrollodroide.nextcloudapps.feature.ui.components.backdropBlurSour
 import com.desarrollodroide.nextcloudapps.feature.ui.components.rememberBackdropBlurState
 import androidx.compose.ui.tooling.preview.Preview
 import com.desarrollodroide.nextcloudapps.model.notes.Note
+import com.desarrollodroide.nextcloudapps.notes.R
+import com.desarrollodroide.nextcloudapps.ui.R as UiR
 
 /**
  * Content pane for the notes adaptive layout.
@@ -102,13 +105,13 @@ fun NotesListPaneContent(
     LaunchedEffect(isRefreshing) { if (!isRefreshing) refreshStartedHere = false }
 
     val screenTitle = when {
-        showFavoritesOnly -> "Favorites"
-        selectedCategory == "" -> "Uncategorized"
+        showFavoritesOnly -> stringResource(R.string.notes_favorites)
+        selectedCategory == "" -> stringResource(R.string.notes_uncategorized)
         selectedCategory != null -> selectedCategory
         // On a tablet the sidebar is in view and already says "Notes". This pane is the content of the chosen filter,
         // so it is named like the filter, the same as on iOS.
-        isExpanded -> "All notes"
-        else -> "Notes"
+        isExpanded -> stringResource(R.string.notes_all_notes)
+        else -> stringResource(UiR.string.common_notes)
     }
 
     val backdropBlur = rememberBackdropBlurState()
@@ -147,7 +150,7 @@ fun NotesListPaneContent(
                                 ) {
                                     Icon(
                                         imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                        contentDescription = "Back"
+                                        contentDescription = stringResource(UiR.string.common_back)
                                     )
                                 }
                             }
@@ -165,7 +168,7 @@ fun NotesListPaneContent(
                                 ) {
                                     Icon(
                                         imageVector = Icons.AutoMirrored.Filled.ViewSidebar,
-                                        contentDescription = "Switch to sidebar view"
+                                        contentDescription = stringResource(R.string.notes_switch_to_sidebar_view)
                                     )
                                 }
                             }
@@ -190,7 +193,7 @@ fun NotesListPaneContent(
                                         Icons.AutoMirrored.Filled.ViewList
                                     else
                                         Icons.Default.GridView,
-                                    contentDescription = "Toggle view"
+                                    contentDescription = stringResource(R.string.notes_toggle_view)
                                 )
                             }
 
@@ -204,7 +207,7 @@ fun NotesListPaneContent(
                             ) {
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Filled.Sort,
-                                    contentDescription = "Sort"
+                                    contentDescription = stringResource(UiR.string.common_sort)
                                 )
                             }
 
@@ -215,9 +218,9 @@ fun NotesListPaneContent(
                                 NoteSortBy.entries.forEach { sort ->
                                     AppDropdownMenuSelectableItem(
                                         text = when (sort) {
-                                            NoteSortBy.LAST_MODIFIED -> "Last Modified"
-                                            NoteSortBy.TITLE_ASC -> "Title (A-Z)"
-                                            NoteSortBy.TITLE_DESC -> "Title (Z-A)"
+                                            NoteSortBy.LAST_MODIFIED -> stringResource(UiR.string.common_last_modified)
+                                            NoteSortBy.TITLE_ASC -> stringResource(R.string.notes_title_a_z)
+                                            NoteSortBy.TITLE_DESC -> stringResource(R.string.notes_title_z_a)
                                         },
                                         selected = sortBy == sort,
                                         onClick = {
@@ -240,7 +243,7 @@ fun NotesListPaneContent(
                                     ) {
                                         Icon(
                                             imageVector = Icons.Default.Sync,
-                                            contentDescription = "Sync pending changes"
+                                            contentDescription = stringResource(UiR.string.common_sync_pending_changes)
                                         )
                                     }
                                 }
@@ -256,7 +259,7 @@ fun NotesListPaneContent(
                                     ) {
                                         Icon(
                                             imageVector = Icons.Default.Warning,
-                                            contentDescription = "Sync conflicts"
+                                            contentDescription = stringResource(R.string.notes_sync_conflicts)
                                         )
                                     }
                                 }
@@ -275,7 +278,7 @@ fun NotesListPaneContent(
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.Add,
-                                        contentDescription = "New note"
+                                        contentDescription = stringResource(R.string.notes_new_note)
                                     )
                                 }
                             }
@@ -295,14 +298,14 @@ fun NotesListPaneContent(
                             .padding(bottom = 8.dp),
                         placeholder = {
                             Text(
-                                text = "Search notes...",
+                                text = stringResource(R.string.notes_search_notes_hint),
                                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
                             )
                         },
                         leadingIcon = {
                             Icon(
                                 Icons.Default.Search,
-                                contentDescription = "Search",
+                                contentDescription = stringResource(UiR.string.common_search),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
                             )
                         },
@@ -313,7 +316,7 @@ fun NotesListPaneContent(
                                 ) {
                                     Icon(
                                         Icons.Default.Clear,
-                                        contentDescription = "Clear search",
+                                        contentDescription = stringResource(UiR.string.common_clear_search),
                                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
@@ -352,7 +355,7 @@ fun NotesListPaneContent(
             // is no FAB: the "+" is in the bar.
             floatingActionButton = {
                 if (!isExpanded) {
-                    AppCreateFab(contentDescription = "New note", onClick = onNewNote)
+                    AppCreateFab(contentDescription = stringResource(R.string.notes_new_note), onClick = onNewNote)
                 }
             }
         ) { paddingValues ->
@@ -568,14 +571,14 @@ private fun NoteCategoryChips(
             FilterChip(
                 selected = !showFavoritesOnly && selectedCategory == null,
                 onClick = onAllClick,
-                label = { Text("All") }
+                label = { Text(stringResource(UiR.string.common_all)) }
             )
         }
         item(key = "chip_favorites") {
             FilterChip(
                 selected = showFavoritesOnly,
                 onClick = onFavoritesClick,
-                label = { Text("Favorites") },
+                label = { Text(stringResource(R.string.notes_favorites)) },
                 leadingIcon = {
                     Icon(
                         imageVector = Icons.Default.Star,
@@ -606,7 +609,7 @@ private fun NoteCategoryChips(
                     // "" is the sentinel for "no category"; null is "all".
                     selected = !showFavoritesOnly && selectedCategory == "",
                     onClick = { onCategoryClick("") },
-                    label = { Text("Uncategorized") },
+                    label = { Text(stringResource(R.string.notes_uncategorized)) },
                     leadingIcon = {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.LabelOff,

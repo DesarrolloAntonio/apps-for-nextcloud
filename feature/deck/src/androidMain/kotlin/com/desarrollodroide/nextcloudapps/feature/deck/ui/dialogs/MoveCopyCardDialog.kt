@@ -16,17 +16,20 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import com.desarrollodroide.nextcloudapps.deck.R
 import com.desarrollodroide.nextcloudapps.feature.deck.utils.ColorUtils
 import com.desarrollodroide.nextcloudapps.model.deck.Board
 import com.desarrollodroide.nextcloudapps.model.deck.Card
 import com.desarrollodroide.nextcloudapps.model.deck.Stack
-import com.desarrollodroide.nextcloudapps.common.utils.countOf
+import com.desarrollodroide.nextcloudapps.ui.R as UiR
 
 @Composable
 fun MoveCopyCardDialog(
@@ -109,7 +112,7 @@ fun MoveCopyCardDialog(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Move/copy card",
+                        text = stringResource(R.string.deck_move_copy_card),
                         style = MaterialTheme.typography.headlineSmall,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface
@@ -121,7 +124,7 @@ fun MoveCopyCardDialog(
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.Close,
-                            contentDescription = "Close",
+                            contentDescription = stringResource(UiR.string.common_close),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
@@ -131,7 +134,7 @@ fun MoveCopyCardDialog(
 
                 // Board selection dropdown
                 Text(
-                    text = "Select a board",
+                    text = stringResource(R.string.deck_select_a_board),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(bottom = 8.dp)
@@ -142,11 +145,12 @@ fun MoveCopyCardDialog(
                         .fillMaxWidth()
                         .onSizeChanged { boardAnchorWidthPx = it.width }
                 ) {
+                    val boardDropdownText = stringResource(R.string.deck_board_dropdown)
                     OutlinedCard(
                         onClick = { expandedBoardDropdown = true },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .semantics { contentDescription = "Board dropdown" },
+                            .semantics { contentDescription = boardDropdownText },
                         shape = RoundedCornerShape(12.dp),
                         colors = CardDefaults.outlinedCardColors(
                             containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
@@ -160,7 +164,7 @@ fun MoveCopyCardDialog(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = selectedBoard?.title ?: "Select a board",
+                                text = selectedBoard?.title ?: stringResource(R.string.deck_select_a_board),
                                 style = MaterialTheme.typography.bodyLarge,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
@@ -179,7 +183,7 @@ fun MoveCopyCardDialog(
                                     ) {
                                         Icon(
                                             imageVector = Icons.Outlined.Close,
-                                            contentDescription = "Clear selection",
+                                            contentDescription = stringResource(R.string.deck_clear_selection),
                                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                             modifier = Modifier.size(18.dp)
                                         )
@@ -188,7 +192,7 @@ fun MoveCopyCardDialog(
                                 
                                 Icon(
                                     imageVector = Icons.Outlined.ArrowDropDown,
-                                    contentDescription = "Dropdown",
+                                    contentDescription = stringResource(R.string.deck_dropdown),
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
@@ -272,7 +276,7 @@ fun MoveCopyCardDialog(
 
                 // Stack selection dropdown
                 Text(
-                    text = "Select a list",
+                    text = stringResource(R.string.deck_select_a_list),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(bottom = 8.dp)
@@ -283,6 +287,7 @@ fun MoveCopyCardDialog(
                         .fillMaxWidth()
                         .onSizeChanged { stackAnchorWidthPx = it.width }
                 ) {
+                    val stackDropdownText = stringResource(R.string.deck_stack_dropdown)
                     OutlinedCard(
                         onClick = {
                             if (selectedBoard != null) {
@@ -291,7 +296,7 @@ fun MoveCopyCardDialog(
                         },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .semantics { contentDescription = "Stack dropdown" },
+                            .semantics { contentDescription = stackDropdownText },
                         shape = RoundedCornerShape(12.dp),
                         colors = CardDefaults.outlinedCardColors(
                             containerColor = if (selectedBoard != null) {
@@ -309,7 +314,7 @@ fun MoveCopyCardDialog(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = selectedStack?.title ?: "Select a list",
+                                text = selectedStack?.title ?: stringResource(R.string.deck_select_a_list),
                                 style = MaterialTheme.typography.bodyLarge,
                                 color = if (selectedBoard != null) {
                                     MaterialTheme.colorScheme.onSurface
@@ -320,7 +325,7 @@ fun MoveCopyCardDialog(
                             
                             Icon(
                                 imageVector = Icons.Outlined.ArrowDropDown,
-                                contentDescription = "Dropdown",
+                                contentDescription = stringResource(R.string.deck_dropdown),
                                 tint = if (selectedBoard != null) {
                                     MaterialTheme.colorScheme.onSurfaceVariant
                                 } else {
@@ -377,7 +382,11 @@ fun MoveCopyCardDialog(
                                         )
                                         if (stack.cards.isNotEmpty()) {
                                             Text(
-                                                text = countOf(stack.cards.size, "card"),
+                                                text = pluralStringResource(
+                                                    R.plurals.deck_cards,
+                                                    stack.cards.size,
+                                                    stack.cards.size
+                                                ),
                                                 style = MaterialTheme.typography.bodySmall,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                                             )
@@ -418,7 +427,7 @@ fun MoveCopyCardDialog(
                         )
                     ) {
                         Text(
-                            text = "Move card",
+                            text = stringResource(R.string.deck_move_card),
                             modifier = Modifier.padding(vertical = 4.dp)
                         )
                     }
@@ -441,7 +450,7 @@ fun MoveCopyCardDialog(
                         )
                     ) {
                         Text(
-                            text = "Copy card",
+                            text = stringResource(R.string.deck_copy_card),
                             modifier = Modifier.padding(vertical = 4.dp)
                         )
                     }

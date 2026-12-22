@@ -10,8 +10,10 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.desarrollodroide.nextcloudapps.deck.R
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.board.BoardMenuAction
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.content.BoardListContent
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.dialogs.CloneBoardDialog
@@ -26,6 +28,7 @@ import com.desarrollodroide.nextcloudapps.feature.ui.components.BackdropBlurTopB
 import com.desarrollodroide.nextcloudapps.feature.ui.components.backdropBlurSource
 import com.desarrollodroide.nextcloudapps.feature.ui.components.rememberBackdropBlurState
 import com.desarrollodroide.nextcloudapps.model.deck.Board
+import com.desarrollodroide.nextcloudapps.ui.R as UiR
 
 /**
  * Content for the list pane in the adaptive layout.
@@ -88,7 +91,7 @@ fun BoardListPaneContent(
                     TopAppBar(
                         title = {
                             Text(
-                                text = "Boards",
+                                text = stringResource(R.string.deck_boards),
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onBackground
                             )
@@ -103,7 +106,7 @@ fun BoardListPaneContent(
                             ) {
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                                    contentDescription = "Back"
+                                    contentDescription = stringResource(UiR.string.common_back)
                                 )
                             }
                         },
@@ -132,7 +135,7 @@ fun BoardListPaneContent(
                                     ) {
                                         Icon(
                                             imageVector = Icons.Outlined.CloudSync,
-                                            contentDescription = "Pending sync"
+                                            contentDescription = stringResource(R.string.deck_pending_sync)
                                         )
                                     }
                                 }
@@ -150,7 +153,7 @@ fun BoardListPaneContent(
                                 ) {
                                     Icon(
                                         imageVector = Icons.Outlined.Add,
-                                        contentDescription = "Add board"
+                                        contentDescription = stringResource(R.string.deck_add_board)
                                     )
                                 }
                             }
@@ -166,7 +169,7 @@ fun BoardListPaneContent(
             floatingActionButton = {
                 if (!isExpanded) {
                     AppCreateFab(
-                        contentDescription = "Add board",
+                        contentDescription = stringResource(R.string.deck_add_board),
                         onClick = { showCreateBoardDialog = true }
                     )
                 }

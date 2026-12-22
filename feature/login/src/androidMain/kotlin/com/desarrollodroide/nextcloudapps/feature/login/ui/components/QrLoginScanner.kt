@@ -1,5 +1,6 @@
 package com.desarrollodroide.nextcloudapps.feature.login.ui.components
 
+import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.Lifecycle
 import android.content.Context
@@ -52,6 +53,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import co.touchlab.kermit.Logger
+import com.desarrollodroide.nextcloudapps.login.R
 import com.google.zxing.BinaryBitmap
 import com.google.zxing.DecodeHintType
 import com.google.zxing.PlanarYUVLuminanceSource
@@ -115,7 +117,7 @@ fun QrLoginScanner(
         ) {
             Icon(
                 imageVector = Icons.Default.Close,
-                contentDescription = "Close scanner",
+                contentDescription = stringResource(R.string.login_close_scanner),
                 tint = Color.White
             )
         }
@@ -269,8 +271,7 @@ private fun ScannerOverlay() {
                     .border(2.dp, Color.White.copy(alpha = 0.9f), RoundedCornerShape(24.dp))
             )
             Text(
-                text = "Point the camera at the QR code from\nSettings → Security → " +
-                    "Create new app password",
+                text = stringResource(R.string.login_point_the_camera_at_the_qr_code_from),
                 color = Color.White,
                 textAlign = TextAlign.Center,
                 style = MaterialTheme.typography.bodyMedium,
@@ -295,9 +296,7 @@ private fun CameraPermissionDenied(onDismiss: () -> Unit) {
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(
-            text = "Camera access is needed to scan the login code. You can grant it in " +
-                "Android Settings → Apps → Apps for Nextcloud → Permissions, or sign in with your " +
-                "server address instead.",
+            text = stringResource(R.string.login_camera_access_is_needed_to_scan_the_login),
             color = Color.White,
             textAlign = TextAlign.Center,
             style = MaterialTheme.typography.bodyLarge
@@ -310,7 +309,7 @@ private fun CameraPermissionDenied(onDismiss: () -> Unit) {
                 .fillMaxWidth()
                 .height(50.dp)
         ) {
-            Text("Open app settings")
+            Text(stringResource(R.string.login_open_app_settings))
         }
         TextButton(
             onClick = onDismiss,
@@ -318,7 +317,7 @@ private fun CameraPermissionDenied(onDismiss: () -> Unit) {
                 .padding(top = 8.dp)
                 .fillMaxWidth()
         ) {
-            Text("Back to login", color = Color.White)
+            Text(stringResource(R.string.login_back_to_login), color = Color.White)
         }
     }
 }

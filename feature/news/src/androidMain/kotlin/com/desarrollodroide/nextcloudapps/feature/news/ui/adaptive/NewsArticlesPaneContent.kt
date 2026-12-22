@@ -1,5 +1,7 @@
 package com.desarrollodroide.nextcloudapps.feature.news.ui.adaptive
 
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import com.desarrollodroide.nextcloudapps.feature.news.ui.components.NewsErrorBanner
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.*
@@ -30,6 +32,8 @@ import com.desarrollodroide.nextcloudapps.feature.news.ui.content.NewsListConten
 import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsFilter
 import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsSettings
 import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsSortOption
+import com.desarrollodroide.nextcloudapps.news.R
+import com.desarrollodroide.nextcloudapps.ui.R as UiR
 import kotlinx.coroutines.launch
 import com.desarrollodroide.nextcloudapps.feature.ui.components.BackdropBlurTopBar
 import com.desarrollodroide.nextcloudapps.feature.ui.components.backdropBlurSource
@@ -144,9 +148,9 @@ fun NewsArticlesPaneContent(
     val title = when {
         selectedFeed != null -> selectedFeed.title
         selectedFolder != null -> selectedFolder.name
-        currentFilter == NewsFilter.STARRED -> "Starred"
-        currentFilter == NewsFilter.UNREAD -> "Unread"
-        else -> "Articles"
+        currentFilter == NewsFilter.STARRED -> stringResource(R.string.news_starred)
+        currentFilter == NewsFilter.UNREAD -> stringResource(R.string.news_unread)
+        else -> stringResource(R.string.news_articles)
     }
 
     val backdropBlur = rememberBackdropBlurState()
@@ -173,7 +177,7 @@ fun NewsArticlesPaneContent(
                             )
                             if (unreadCount > 0) {
                                 Text(
-                                    text = "$unreadCount unread",
+                                    text = pluralStringResource(R.plurals.news_unread_count, unreadCount, unreadCount),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f)
                                 )
@@ -191,7 +195,7 @@ fun NewsArticlesPaneContent(
                             ) {
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                                    contentDescription = "Back"
+                                    contentDescription = stringResource(UiR.string.common_back)
                                 )
                             }
                         }
@@ -206,7 +210,7 @@ fun NewsArticlesPaneContent(
                                 isSyncing = isSyncing,
                                 onClick = onSyncPendingChanges,
                                 icon = Icons.Outlined.Sync,
-                                contentDescription = "Sync pending changes",
+                                contentDescription = stringResource(UiR.string.common_sync_pending_changes),
                                 count = pendingSyncCount
                             )
                         }
@@ -223,7 +227,7 @@ fun NewsArticlesPaneContent(
                             ) {
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowLeft,
-                                    contentDescription = "Previous feed"
+                                    contentDescription = stringResource(R.string.news_previous_feed)
                                 )
                             }
                             FilledIconButton(
@@ -236,7 +240,7 @@ fun NewsArticlesPaneContent(
                             ) {
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
-                                    contentDescription = "Next feed"
+                                    contentDescription = stringResource(R.string.news_next_feed)
                                 )
                             }
                         }
@@ -279,16 +283,16 @@ fun NewsArticlesPaneContent(
                                 val label: String
                             )
                             val entries = listOf(
-                                FilterEntry(NewsFilter.ALL, Icons.Outlined.Inbox, "All"),
+                                FilterEntry(NewsFilter.ALL, Icons.Outlined.Inbox, stringResource(UiR.string.common_all)),
                                 FilterEntry(
                                     NewsFilter.UNREAD,
                                     Icons.Outlined.MarkEmailUnread,
-                                    if (unreadCount > 0) "Unread ${compactCount(unreadCount)}" else "Unread"
+                                    if (unreadCount > 0) stringResource(R.string.news_unread_with_count, compactCount(unreadCount)) else stringResource(R.string.news_unread)
                                 ),
                                 FilterEntry(
                                     NewsFilter.STARRED,
                                     Icons.Outlined.StarOutline,
-                                    if (starredCount > 0) "Starred ${compactCount(starredCount)}" else "Starred"
+                                    if (starredCount > 0) stringResource(R.string.news_starred_with_count, compactCount(starredCount)) else stringResource(R.string.news_starred)
                                 )
                             )
                             entries.forEach { entry ->
@@ -336,7 +340,7 @@ fun NewsArticlesPaneContent(
                                 IconButton(onClick = { showSortMenu = true }) {
                                     Icon(
                                         imageVector = Icons.Outlined.SwapVert,
-                                        contentDescription = "Sort"
+                                        contentDescription = stringResource(UiR.string.common_sort)
                                     )
                                 }
                                 AppDropdownMenu(
@@ -362,7 +366,7 @@ fun NewsArticlesPaneContent(
                             ) {
                                 Icon(
                                     imageVector = Icons.Outlined.DoneAll,
-                                    contentDescription = "Mark all as read"
+                                    contentDescription = stringResource(R.string.news_mark_all_as_read)
                                 )
                             }
                         }
@@ -432,17 +436,17 @@ fun NewsArticlesPaneContent(
 
     if (showMarkAllReadDialog) {
         val scope = when {
-            searchQuery.isNotBlank() -> "this list"
+            searchQuery.isNotBlank() -> stringResource(R.string.news_this_list)
             selectedFeed != null -> "\"${selectedFeed.title}\""
             selectedFolder != null -> "\"${selectedFolder.name}\""
-            currentFilter == NewsFilter.STARRED -> "\"Starred\""
-            else -> "all feeds"
+            currentFilter == NewsFilter.STARRED -> stringResource(R.string.news_starred_quoted)
+            else -> stringResource(R.string.news_all_feeds)
         }
         AlertDialog(
             onDismissRequest = { showMarkAllReadDialog = false },
             icon = { Icon(Icons.Outlined.DoneAll, contentDescription = null) },
-            title = { Text("Mark all as read?") },
-            text = { Text("This marks every article in $scope as read. This can't be undone.") },
+            title = { Text(stringResource(R.string.news_mark_all_as_read_question)) },
+            text = { Text(stringResource(R.string.news_this_marks_every_article_in_as_read_this, scope)) },
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -450,12 +454,12 @@ fun NewsArticlesPaneContent(
                         onMarkAllRead()
                     }
                 ) {
-                    Text("Mark all read")
+                    Text(stringResource(R.string.news_mark_all_read))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showMarkAllReadDialog = false }) {
-                    Text("Cancel")
+                    Text(stringResource(UiR.string.common_cancel))
                 }
             }
         )

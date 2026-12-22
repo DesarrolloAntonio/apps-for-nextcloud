@@ -62,7 +62,7 @@
         <activity
             android:name=".share.ShareToBookmarksActivity"
             android:exported="true"
-            android:label="Save to Bookmarks"
+            android:label="@string/common_save_to_bookmarks"
             android:icon="@mipmap/ic_launcher"
             android:theme="@style/Theme.NextcloudApps.Share"
             android:taskAffinity=""
@@ -78,7 +78,7 @@
         <activity
             android:name=".share.ShareToNotesActivity"
             android:exported="true"
-            android:label="Save to Notes"
+            android:label="@string/common_save_to_notes"
             android:icon="@mipmap/ic_launcher"
             android:theme="@style/Theme.NextcloudApps.Share"
             android:taskAffinity=""
@@ -94,7 +94,7 @@
         <activity
             android:name=".share.ShareToDeckActivity"
             android:exported="true"
-            android:label="Add to Deck"
+            android:label="@string/common_add_to_deck"
             android:icon="@mipmap/ic_launcher"
             android:theme="@style/Theme.NextcloudApps.Share"
             android:taskAffinity=""

@@ -10,9 +10,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.desarrollodroide.nextcloudapps.bookmarks.R
+import com.desarrollodroide.nextcloudapps.ui.R as UiR
 
 @Composable
 fun BulkEditingBar(
@@ -43,12 +47,12 @@ fun BulkEditingBar(
             IconButton(onClick = onClearSelection, modifier = Modifier.testTag("bm_bulk_cancel")) {
                 Icon(
                     imageVector = Icons.Default.Close,
-                    contentDescription = "Cancel selection"
+                    contentDescription = stringResource(R.string.bookmarks_cancel_selection)
                 )
             }
 
             Text(
-                text = "$selectedCount selected",
+                text = pluralStringResource(R.plurals.bookmarks_selected_count, selectedCount, selectedCount),
                 fontWeight = FontWeight.Medium,
                 fontSize = 16.sp,
                 modifier = Modifier.weight(1f)
@@ -57,7 +61,7 @@ fun BulkEditingBar(
             IconButton(onClick = onSelectAll, modifier = Modifier.testTag("bm_bulk_select_all")) {
                 Icon(
                     imageVector = Icons.Default.SelectAll,
-                    contentDescription = "Select all"
+                    contentDescription = stringResource(R.string.bookmarks_select_all)
                 )
             }
 
@@ -65,21 +69,21 @@ fun BulkEditingBar(
                 IconButton(onClick = onAddTags, modifier = Modifier.testTag("bm_bulk_add_tags")) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.Label,
-                        contentDescription = "Add tags"
+                        contentDescription = stringResource(R.string.bookmarks_add_tags)
                     )
                 }
 
                 IconButton(onClick = onMoveToFolder, modifier = Modifier.testTag("bm_bulk_move")) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.DriveFileMove,
-                        contentDescription = "Move to folder"
+                        contentDescription = stringResource(UiR.string.common_move_to_folder)
                     )
                 }
 
                 IconButton(onClick = onDelete, modifier = Modifier.testTag("bm_bulk_delete")) {
                     Icon(
                         imageVector = Icons.Default.Delete,
-                        contentDescription = "Delete selected",
+                        contentDescription = stringResource(R.string.bookmarks_delete_selected),
                         tint = MaterialTheme.colorScheme.error
                     )
                 }

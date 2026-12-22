@@ -7,9 +7,11 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.desarrollodroide.nextcloudapps.ui.R
 
 @Composable
 fun ErrorContent(
@@ -38,7 +40,7 @@ fun ErrorContent(
             Spacer(modifier = Modifier.height(16.dp))
             
             Text(
-                text = "Something went wrong",
+                text = stringResource(R.string.ui_something_went_wrong),
                 fontSize = 18.sp,
                 color = MaterialTheme.colorScheme.onSurface
             )
@@ -60,7 +62,7 @@ fun ErrorContent(
                     containerColor = MaterialTheme.colorScheme.primary
                 )
             ) {
-                Text("Try again")
+                Text(stringResource(R.string.common_try_again))
             }
         }
     }

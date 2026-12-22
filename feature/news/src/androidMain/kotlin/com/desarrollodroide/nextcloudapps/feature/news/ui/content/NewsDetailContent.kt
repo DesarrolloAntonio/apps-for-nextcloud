@@ -14,6 +14,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.stringResource
 import coil3.compose.SubcomposeAsyncImage
 import coil3.compose.SubcomposeAsyncImageContent
 import androidx.compose.ui.text.font.FontWeight
@@ -22,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import com.desarrollodroide.nextcloudapps.common.utils.HtmlUtils
 import com.desarrollodroide.nextcloudapps.feature.news.ui.components.HtmlText
 import com.desarrollodroide.nextcloudapps.model.news.NewsItem
+import com.desarrollodroide.nextcloudapps.news.R
 
 /**
  * Reusable content for article detail.
@@ -110,7 +112,7 @@ fun NewsDetailContent(
             // Date on its own line below
             item.pubDate?.let { timestamp ->
                 Text(
-                    text = formatArticleDate(timestamp),
+                    text = articleDate(timestamp),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -121,7 +123,7 @@ fun NewsDetailContent(
             // Title
             SelectionContainer {
                 Text(
-                    text = HtmlUtils.decodeHtmlEntities(item.title ?: "No title"),
+                    text = HtmlUtils.decodeHtmlEntities(item.title ?: stringResource(R.string.news_no_title)),
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold
                 )
@@ -130,7 +132,7 @@ fun NewsDetailContent(
 
         SelectionContainer {
             HtmlText(
-                html = item.body ?: "<p>No content</p>",
+                html = item.body ?: stringResource(R.string.news_p_no_content_p),
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp),
@@ -156,7 +158,7 @@ fun NewsDetailContent(
                         .padding(16.dp)
                 ) {
                     Text(
-                        text = "Attachment",
+                        text = stringResource(R.string.news_attachment),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold
                     )
@@ -180,8 +182,8 @@ fun NewsDetailContent(
                             text = when {
                                 item.enclosureMime?.startsWith("audio") == true -> "Play Audio"
                                 item.enclosureMime?.startsWith("video") == true -> "Play Video"
-                                isImage -> "Open Image"
-                                else -> "Open Attachment"
+                                isImage -> stringResource(R.string.news_open_image)
+                                else -> stringResource(R.string.news_open_attachment)
                             }
                         )
                     }

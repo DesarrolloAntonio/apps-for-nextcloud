@@ -1,5 +1,8 @@
 package com.desarrollodroide.nextcloudapps.feature.deck.ui.content
 
+import androidx.compose.ui.res.stringResource
+import com.desarrollodroide.nextcloudapps.deck.R
+import com.desarrollodroide.nextcloudapps.ui.R as UiR
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
@@ -162,18 +165,18 @@ fun CardDetailsContent(
     if (askToDiscard) {
         AlertDialog(
             onDismissRequest = { askToDiscard = false },
-            title = { Text("Discard changes?") },
-            text = { Text("The description has changes that haven't been saved.") },
+            title = { Text(stringResource(R.string.deck_discard_changes)) },
+            text = { Text(stringResource(R.string.deck_the_description_has_changes_that_havent)) },
             confirmButton = {
                 TextButton(
                     onClick = {
                         descriptionDraft = null
                         askToDiscard = false
                     }
-                ) { Text("Discard") }
+                ) { Text(stringResource(R.string.deck_discard)) }
             },
             dismissButton = {
-                TextButton(onClick = { askToDiscard = false }) { Text("Keep editing") }
+                TextButton(onClick = { askToDiscard = false }) { Text(stringResource(R.string.deck_keep_editing)) }
             }
         )
     }
@@ -193,7 +196,7 @@ fun CardDetailsContent(
 
             // Modified and Created info
             Text(
-            text = "Modified ${DateUtils.formatTimestamp(card.lastModified)} · Created ${DateUtils.formatTimestamp(card.createdAt)}",
+            text = stringResource(R.string.deck_modified_created, DateUtils.formatTimestamp(card.lastModified), DateUtils.formatTimestamp(card.createdAt)),
             fontSize = 11.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
@@ -312,10 +315,10 @@ private fun CardDetailTabs(
     onSelect: (Int) -> Unit,
 ) {
     val tabs = listOf(
-        CardTab(Icons.AutoMirrored.Outlined.Article, "Details"),
-        CardTab(Icons.Outlined.AttachFile, "Files", attachmentCount.takeIf { it > 0 }),
-        CardTab(Icons.AutoMirrored.Outlined.Comment, "Comments", commentCount.takeIf { it > 0 }),
-        CardTab(Icons.Outlined.Bolt, "Activity"),
+        CardTab(Icons.AutoMirrored.Outlined.Article, stringResource(UiR.string.common_details)),
+        CardTab(Icons.Outlined.AttachFile, stringResource(R.string.deck_files), attachmentCount.takeIf { it > 0 }),
+        CardTab(Icons.AutoMirrored.Outlined.Comment, stringResource(R.string.deck_comments), commentCount.takeIf { it > 0 }),
+        CardTab(Icons.Outlined.Bolt, stringResource(R.string.deck_activity)),
     )
 
     Row(
@@ -447,7 +450,7 @@ private fun MarkAsDoneButton(
                 tint = content,
             )
             Text(
-                text = if (isDone) "Completed" else "Mark as done",
+                text = stringResource(if (isDone) R.string.deck_completed else R.string.deck_mark_as_done),
                 modifier = Modifier.padding(start = 10.dp),
                 style = MaterialTheme.typography.titleMedium,
                 fontSize = 16.sp,
@@ -465,13 +468,13 @@ private fun MarkAsDoneButton(
             ) {
                 Icon(
                     imageVector = Icons.Outlined.KeyboardArrowDown,
-                    contentDescription = "More actions",
+                    contentDescription = stringResource(R.string.deck_more_actions),
                     tint = content,
                 )
             }
             AppDropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                 AppDropdownMenuItem(
-                    text = "Archive card",
+                    text = stringResource(R.string.deck_archive_card),
                     icon = Icons.Outlined.Archive,
                     onClick = {
                         menuOpen = false

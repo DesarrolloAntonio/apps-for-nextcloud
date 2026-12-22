@@ -16,6 +16,7 @@ import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.desarrollodroide.nextcloudapps.feature.news.ui.components.ScrollMarkAsReadHandler
 import com.desarrollodroide.nextcloudapps.feature.news.ui.components.SwipeableNewsItemCard
@@ -23,6 +24,7 @@ import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsFilter
 import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsSettings
 import com.desarrollodroide.nextcloudapps.model.news.NewsFeed
 import com.desarrollodroide.nextcloudapps.model.news.NewsItem
+import com.desarrollodroide.nextcloudapps.news.R
 
 /**
  * Reusable content for the articles list.
@@ -125,10 +127,10 @@ fun NewsListContent(
                         Spacer(modifier = Modifier.height(16.dp))
                         Text(
                             text = when {
-                                searchQuery.isNotEmpty() -> "No results for \"$searchQuery\""
-                                currentFilter == NewsFilter.UNREAD -> "No unread articles"
-                                currentFilter == NewsFilter.STARRED -> "No starred articles"
-                                else -> "No articles yet"
+                                searchQuery.isNotEmpty() -> stringResource(R.string.news_no_results_for, searchQuery)
+                                currentFilter == NewsFilter.UNREAD -> stringResource(R.string.news_no_unread_articles)
+                                currentFilter == NewsFilter.STARRED -> stringResource(R.string.news_no_starred_articles)
+                                else -> stringResource(R.string.news_no_articles_yet)
                             },
                             style = MaterialTheme.typography.bodyLarge,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -136,7 +138,7 @@ fun NewsListContent(
                         if (feeds.isEmpty() && searchQuery.isEmpty()) {
                             Spacer(modifier = Modifier.height(8.dp))
                             Text(
-                                text = "Add a feed to get started",
+                                text = stringResource(R.string.news_add_a_feed_to_get_started),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )

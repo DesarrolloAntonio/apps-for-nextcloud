@@ -10,9 +10,11 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.tooling.preview.Preview
+import com.desarrollodroide.nextcloudapps.notes.R
 
 enum class EmptyNotesReason {
     NO_NOTES,
@@ -35,17 +37,17 @@ fun EmptyNotesContent(
     }
 
     val title = when (reason) {
-        EmptyNotesReason.NO_NOTES -> "No notes yet"
-        EmptyNotesReason.NO_SEARCH_RESULTS -> "No results"
-        EmptyNotesReason.NO_CATEGORY_NOTES -> "No notes in \"$categoryName\""
-        EmptyNotesReason.NO_FAVORITES -> "No favorites yet"
+        EmptyNotesReason.NO_NOTES -> stringResource(R.string.notes_no_notes_yet)
+        EmptyNotesReason.NO_SEARCH_RESULTS -> stringResource(R.string.notes_no_results)
+        EmptyNotesReason.NO_CATEGORY_NOTES -> stringResource(R.string.notes_no_notes_in, categoryName)
+        EmptyNotesReason.NO_FAVORITES -> stringResource(R.string.notes_no_favorites_yet)
     }
 
     val subtitle = when (reason) {
-        EmptyNotesReason.NO_NOTES -> "Create your first note"
-        EmptyNotesReason.NO_SEARCH_RESULTS -> "Try a different search"
-        EmptyNotesReason.NO_CATEGORY_NOTES -> "Notes in this category will appear here"
-        EmptyNotesReason.NO_FAVORITES -> "Mark notes as favorite to see them here"
+        EmptyNotesReason.NO_NOTES -> stringResource(R.string.notes_create_your_first_note)
+        EmptyNotesReason.NO_SEARCH_RESULTS -> stringResource(R.string.notes_try_a_different_search)
+        EmptyNotesReason.NO_CATEGORY_NOTES -> stringResource(R.string.notes_notes_in_this_category_will_appear_here)
+        EmptyNotesReason.NO_FAVORITES -> stringResource(R.string.notes_mark_notes_as_favorite_to_see_them_here)
     }
 
     Box(
@@ -98,7 +100,7 @@ fun EmptyNotesContent(
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Create your first note")
+                    Text(stringResource(R.string.notes_create_your_first_note))
                 }
             }
         }

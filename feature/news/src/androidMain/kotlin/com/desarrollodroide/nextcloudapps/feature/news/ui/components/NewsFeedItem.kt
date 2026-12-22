@@ -32,6 +32,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import com.desarrollodroide.nextcloudapps.feature.news.ui.models.FolderTapBehavior
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenu
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenuItem
@@ -47,6 +49,8 @@ import coil3.compose.SubcomposeAsyncImageContent
 import com.desarrollodroide.nextcloudapps.model.news.NewsFeed
 import com.desarrollodroide.nextcloudapps.model.news.NewsFolder
 import com.desarrollodroide.nextcloudapps.common.utils.compactCount
+import com.desarrollodroide.nextcloudapps.news.R
+import com.desarrollodroide.nextcloudapps.ui.R as UiR
 
 /**
  * @param feed The feed to display
@@ -147,7 +151,7 @@ fun NewsFeedItem(
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.MoreVert,
-                                        contentDescription = "Feed options",
+                                        contentDescription = stringResource(R.string.news_feed_options),
                                         modifier = Modifier.size(18.dp),
                                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -158,7 +162,7 @@ fun NewsFeedItem(
                                 ) {
                                     if (onRename != null) {
                                         AppDropdownMenuItem(
-                                            text = "Rename",
+                                            text = stringResource(UiR.string.common_rename),
                                             icon = Icons.Outlined.DriveFileRenameOutline,
                                             accent = AppMenuAccent.Green,
                                             onClick = {
@@ -169,7 +173,7 @@ fun NewsFeedItem(
                                     }
                                     if (onMove != null) {
                                         AppDropdownMenuItem(
-                                            text = "Move to folder",
+                                            text = stringResource(UiR.string.common_move_to_folder),
                                             icon = Icons.AutoMirrored.Filled.DriveFileMove,
                                             onClick = {
                                                 menuExpanded = false
@@ -179,7 +183,7 @@ fun NewsFeedItem(
                                     }
                                     if (onDelete != null) {
                                         AppDropdownMenuItem(
-                                            text = "Unsubscribe",
+                                            text = stringResource(R.string.news_unsubscribe),
                                             icon = Icons.Default.Delete,
                                             isDestructive = true,
                                             onClick = {
@@ -284,7 +288,7 @@ fun NewsFolderItem(
                     } else {
                         onFolderLongClick
                     },
-                    onLongClickLabel = "Open folder"
+                    onLongClickLabel = stringResource(UiR.string.common_open_folder)
                 ),
             // M3 Expressive "connected list" group shape: full corners on
             // the outer edges of the group, tight corners where it meets
@@ -333,7 +337,11 @@ fun NewsFolderItem(
                         )
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(
-                            text = if (countStillLoading) "Syncing…" else "$feedCount ${if (feedCount == 1) "feed" else "feeds"}",
+                            text = if (countStillLoading) stringResource(R.string.news_syncing) else pluralStringResource(
+                                R.plurals.news_feed_count,
+                                feedCount,
+                                feedCount
+                            ),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -375,7 +383,7 @@ fun NewsFolderItem(
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.MoreVert,
-                                        contentDescription = "Folder options",
+                                        contentDescription = stringResource(R.string.news_folder_options),
                                         modifier = Modifier.size(18.dp),
                                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -386,7 +394,7 @@ fun NewsFolderItem(
                                 ) {
                                     if (onRename != null) {
                                         AppDropdownMenuItem(
-                                            text = "Rename",
+                                            text = stringResource(UiR.string.common_rename),
                                             icon = Icons.Outlined.DriveFileRenameOutline,
                                             accent = AppMenuAccent.Green,
                                             onClick = {
@@ -397,7 +405,7 @@ fun NewsFolderItem(
                                     }
                                     if (onDelete != null) {
                                         AppDropdownMenuItem(
-                                            text = "Delete",
+                                            text = stringResource(UiR.string.common_delete),
                                             icon = Icons.Default.Delete,
                                             isDestructive = true,
                                             onClick = {
@@ -414,7 +422,9 @@ fun NewsFolderItem(
                             IconButton(onClick = onFolderClick) {
                                 Icon(
                                     imageVector = Icons.Default.KeyboardArrowDown,
-                                    contentDescription = if (isExpanded) "Collapse" else "Expand",
+                                    contentDescription = stringResource(
+                                        if (isExpanded) UiR.string.common_collapse else UiR.string.common_expand
+                                    ),
                                     modifier = Modifier.rotate(chevronRotation),
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -422,7 +432,9 @@ fun NewsFolderItem(
                         } else {
                             Icon(
                                 imageVector = Icons.Default.KeyboardArrowDown,
-                                contentDescription = if (isExpanded) "Collapse" else "Expand",
+                                contentDescription = stringResource(
+                                    if (isExpanded) UiR.string.common_collapse else UiR.string.common_expand
+                                ),
                                 modifier = Modifier.rotate(chevronRotation),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant
                             )

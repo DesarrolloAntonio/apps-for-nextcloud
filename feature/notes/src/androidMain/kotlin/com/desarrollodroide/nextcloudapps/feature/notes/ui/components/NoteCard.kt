@@ -14,6 +14,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -22,7 +23,10 @@ import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenu
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenuDivider
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenuItem
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppMenuAccent
+import com.desarrollodroide.nextcloudapps.feature.ui.components.format
 import com.desarrollodroide.nextcloudapps.model.notes.Note
+import com.desarrollodroide.nextcloudapps.notes.R
+import com.desarrollodroide.nextcloudapps.ui.R as UiR
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.ExperimentalTime
@@ -75,7 +79,7 @@ fun NoteCard(
                 // Two lines, not one: in a note the title IS the content, and cutting it forces you to open the note
                 // to know which one it is.
                 Text(
-                    text = note.title.ifBlank { "Untitled" },
+                    text = note.title.ifBlank { stringResource(R.string.notes_untitled) },
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 2,
@@ -98,9 +102,9 @@ fun NoteCard(
                                 Icons.Outlined.StarBorder
                             },
                             contentDescription = if (note.favorite) {
-                                "Remove from favorites"
+                                stringResource(R.string.notes_remove_from_favorites)
                             } else {
-                                "Add to favorites"
+                                stringResource(R.string.notes_add_to_favorites)
                             },
                             tint = if (note.favorite) {
                                 MaterialTheme.colorScheme.primary
@@ -118,7 +122,7 @@ fun NoteCard(
                         ) {
                             Icon(
                                 imageVector = Icons.Default.MoreVert,
-                                contentDescription = "More options",
+                                contentDescription = stringResource(UiR.string.common_more_options),
                                 modifier = Modifier.size(20.dp)
                             )
                         }
@@ -128,7 +132,7 @@ fun NoteCard(
                             onDismissRequest = { showMenu = false }
                         ) {
                             AppDropdownMenuItem(
-                                text = "Edit",
+                                text = stringResource(UiR.string.common_edit),
                                 icon = Icons.Default.Edit,
                                 accent = AppMenuAccent.Green,
                                 onClick = {
@@ -140,7 +144,7 @@ fun NoteCard(
                             // say "Note deleted" anyway.
                             if (!note.readonly) {
                                 AppDropdownMenuItem(
-                                    text = "Change category",
+                                    text = stringResource(R.string.notes_change_category),
                                     icon = Icons.AutoMirrored.Filled.Label,
                                     accent = AppMenuAccent.Blue,
                                     onClick = {
@@ -150,7 +154,9 @@ fun NoteCard(
                                 )
                             }
                             AppDropdownMenuItem(
-                                text = if (note.favorite) "Remove favorite" else "Add favorite",
+                                text = stringResource(
+                                    if (note.favorite) R.string.notes_remove_favorite else R.string.notes_add_favorite
+                                ),
                                 icon = if (note.favorite) {
                                     Icons.Default.StarBorder
                                 } else {
@@ -165,7 +171,7 @@ fun NoteCard(
                             if (!note.readonly) {
                                 AppDropdownMenuDivider()
                                 AppDropdownMenuItem(
-                                    text = "Delete",
+                                    text = stringResource(UiR.string.common_delete),
                                     icon = Icons.Default.Delete,
                                     isDestructive = true,
                                     onClick = {
@@ -216,7 +222,7 @@ fun NoteCard(
                             tint = MaterialTheme.colorScheme.onErrorContainer,
                         )
                         Text(
-                            text = "Conflict",
+                            text = stringResource(R.string.notes_conflict),
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onErrorContainer,
                             modifier = Modifier.padding(start = 5.dp),
@@ -235,12 +241,12 @@ fun NoteCard(
                     ) {
                         Icon(
                             imageVector = Icons.Default.CloudOff,
-                            contentDescription = "Not synchronized",
+                            contentDescription = stringResource(UiR.string.common_not_synchronized),
                             modifier = Modifier.size(15.dp),
                             tint = MaterialTheme.colorScheme.onTertiaryContainer,
                         )
                         Text(
-                            text = "Pending",
+                            text = stringResource(UiR.string.common_pending),
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onTertiaryContainer,
                             modifier = Modifier.padding(start = 5.dp),
@@ -264,7 +270,7 @@ fun NoteCard(
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         Text(
-                            text = "Read-only",
+                            text = stringResource(R.string.notes_read_only),
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(start = 5.dp),
@@ -394,6 +400,5 @@ internal fun stripMarkdown(content: String): String {
 internal fun formatNoteDate(epochSeconds: Long): String {
     if (epochSeconds <= 0) return ""
     val date = Instant.fromEpochSeconds(epochSeconds).toLocalDateTime(TimeZone.currentSystemDefault())
-    val month = date.month.name.take(3).lowercase().replaceFirstChar { it.uppercase() }
-    return "$month ${date.day}, ${date.year}"
+    return date.date.format("MMM d, yyyy")
 }

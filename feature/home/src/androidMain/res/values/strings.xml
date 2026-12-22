@@ -1,0 +1,12 @@
+<resources>
+    <string name="home_welcome">"Welcome "</string>
+    <string name="home_choose_an_app_to_get_started">Choose an app to get started</string>
+    <string name="home_kanban_project_management">Kanban project management</string>
+    <string name="home_save_your_favorite_links">Save your favorite links</string>
+    <string name="home_rss_feed_reader">RSS feed reader</string>
+    <string name="home_markdown_notes">Markdown notes</string>
+    <string name="home_more_apps">More apps</string>
+    <string name="home_coming_soon">Coming soon</string>
+    <string name="home_soon">SOON</string>
+    <string name="home_back">back!</string>
+</resources>

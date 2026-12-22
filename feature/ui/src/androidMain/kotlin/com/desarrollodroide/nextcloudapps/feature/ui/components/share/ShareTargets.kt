@@ -5,9 +5,11 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
 import androidx.core.content.pm.ShortcutInfoCompat
 import androidx.core.content.pm.ShortcutManagerCompat
 import androidx.core.graphics.drawable.IconCompat
+import com.desarrollodroide.nextcloudapps.ui.R
 
 /*
  * The three entries of the system share sheet and their Direct Share shortcuts.
@@ -21,22 +23,27 @@ import androidx.core.graphics.drawable.IconCompat
  * A destination of the share sheet. [category] has to match the one in the `share-target` of
  * composeApp's `res/xml/shortcuts.xml`: it is what links the shortcut to its activity.
  */
-enum class ShareTarget(val key: String, val label: String, val activityClass: String, val category: String) {
+enum class ShareTarget(
+    val key: String,
+    @param:StringRes val label: Int,
+    val activityClass: String,
+    val category: String
+) {
     BOOKMARKS(
         key = "bookmarks",
-        label = "Save to Bookmarks",
+        label = R.string.common_save_to_bookmarks,
         activityClass = "com.desarrollodroide.nextcloudapps.share.ShareToBookmarksActivity",
         category = "com.desarrollodroide.nextcloudapps.share.category.BOOKMARKS"
     ),
     NOTES(
         key = "notes",
-        label = "Save to Notes",
+        label = R.string.common_save_to_notes,
         activityClass = "com.desarrollodroide.nextcloudapps.share.ShareToNotesActivity",
         category = "com.desarrollodroide.nextcloudapps.share.category.NOTES"
     ),
     DECK(
         key = "deck",
-        label = "Add to Deck",
+        label = R.string.common_add_to_deck,
         activityClass = "com.desarrollodroide.nextcloudapps.share.ShareToDeckActivity",
         category = "com.desarrollodroide.nextcloudapps.share.category.DECK"
     )
@@ -93,8 +100,8 @@ fun publishShareShortcut(
     if (stale.isNotEmpty()) ShortcutManagerCompat.removeLongLivedShortcuts(context, stale)
 
     val shortcut = ShortcutInfoCompat.Builder(context, id)
-        .setShortLabel(shortLabel.ifBlank { target.label })
-        .setLongLabel(longLabel.ifBlank { target.label })
+        .setShortLabel(shortLabel.ifBlank { context.getString(target.label) })
+        .setLongLabel(longLabel.ifBlank { context.getString(target.label) })
         .setIcon(IconCompat.createWithResource(context, icon))
         .setCategories(setOf(target.category))
         // Mandatory even though the share sheet does not use it (it opens the `share-target`

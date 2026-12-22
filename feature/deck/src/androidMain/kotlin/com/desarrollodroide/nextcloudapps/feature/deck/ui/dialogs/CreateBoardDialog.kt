@@ -17,12 +17,15 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.desarrollodroide.nextcloudapps.deck.R
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.SimpleColorPicker
 import com.desarrollodroide.nextcloudapps.feature.deck.utils.ColorUtils
+import com.desarrollodroide.nextcloudapps.ui.R as UiR
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalAnimationApi::class)
 @Composable
@@ -85,7 +88,7 @@ fun CreateBoardDialog(
             ) {
                 // Title
                 Text(
-                    text = "Create New Board",
+                    text = stringResource(R.string.deck_create_new_board),
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold
                 )
@@ -96,8 +99,8 @@ fun CreateBoardDialog(
                 OutlinedTextField(
                     value = title,
                     onValueChange = { title = it },
-                    label = { Text("Board Name") },
-                    placeholder = { Text("Enter board name") },
+                    label = { Text(stringResource(R.string.deck_board_name)) },
+                    placeholder = { Text(stringResource(R.string.deck_enter_board_name)) },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true
                 )
@@ -122,7 +125,7 @@ fun CreateBoardDialog(
                                 tint = MaterialTheme.colorScheme.primary
                             )
                             Text(
-                                text = "Board Color",
+                                text = stringResource(R.string.deck_board_color),
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Medium
                             )
@@ -133,7 +136,9 @@ fun CreateBoardDialog(
                             onClick = { showAdvancedPicker = !showAdvancedPicker }
                         ) {
                             Text(
-                                text = if (showAdvancedPicker) "Presets" else "Custom",
+                                text = stringResource(
+                                    if (showAdvancedPicker) R.string.deck_presets else R.string.deck_custom
+                                ),
                                 style = MaterialTheme.typography.labelLarge
                             )
                         }
@@ -197,7 +202,7 @@ fun CreateBoardDialog(
                     horizontalArrangement = Arrangement.End
                 ) {
                     TextButton(onClick = onDismiss) {
-                        Text("Cancel")
+                        Text(stringResource(UiR.string.common_cancel))
                     }
                     Spacer(modifier = Modifier.width(8.dp))
                     Button(
@@ -206,7 +211,7 @@ fun CreateBoardDialog(
                         },
                         enabled = title.trim().isNotBlank()
                     ) {
-                        Text("Create")
+                        Text(stringResource(UiR.string.common_create))
                     }
                 }
             }

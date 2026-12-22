@@ -34,14 +34,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.desarrollodroide.nextcloudapps.deck.R
 import com.desarrollodroide.nextcloudapps.feature.deck.utils.ColorUtils
 import com.desarrollodroide.nextcloudapps.feature.ui.components.exposeTestTags
 import com.desarrollodroide.nextcloudapps.model.deck.AssignedUser
 import com.desarrollodroide.nextcloudapps.model.deck.Label
 import com.desarrollodroide.nextcloudapps.model.deck.Owner
+import com.desarrollodroide.nextcloudapps.ui.R as UiR
 
 /** Deck's standard palette (hex without '#'), the same one the web shows for cards and labels. */
 val cardColorPalette = listOf(
@@ -72,8 +75,8 @@ fun CardLabelsDialog(
     onDismiss: () -> Unit,
 ) {
     AttributePickerDialog(
-        title = "Labels",
-        emptyText = "This board has no labels yet.",
+        title = stringResource(R.string.deck_labels),
+        emptyText = stringResource(R.string.deck_this_board_has_no_labels_yet),
         isEmpty = availableLabels.isEmpty(),
         testTag = "card_labels_dialog",
         onDismiss = onDismiss,
@@ -107,8 +110,8 @@ fun CardAssigneesDialog(
     onDismiss: () -> Unit,
 ) {
     AttributePickerDialog(
-        title = "Assigned to",
-        emptyText = "Nobody else has access to this board.",
+        title = stringResource(R.string.deck_assigned_to),
+        emptyText = stringResource(R.string.deck_nobody_else_has_access_to_this_board),
         isEmpty = availableUsers.isEmpty(),
         testTag = "card_assignees_dialog",
         onDismiss = onDismiss,
@@ -155,7 +158,7 @@ fun CardColorDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Color") },
+        title = { Text(stringResource(R.string.deck_color)) },
         text = {
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -176,7 +179,7 @@ fun CardColorDialog(
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.FormatColorReset,
-                        contentDescription = "No color",
+                        contentDescription = stringResource(R.string.deck_no_color),
                         modifier = Modifier.size(20.dp),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -195,7 +198,7 @@ fun CardColorDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text("Close") }
+            TextButton(onClick = onDismiss) { Text(stringResource(UiR.string.common_close)) }
         },
     )
 }
@@ -235,7 +238,7 @@ private fun AttributePickerDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text("Done") }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.deck_done)) }
         },
     )
 }

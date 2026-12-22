@@ -6,7 +6,10 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import com.desarrollodroide.nextcloudapps.bookmarks.R
 import com.desarrollodroide.nextcloudapps.feature.ui.components.exposeTestTags
+import com.desarrollodroide.nextcloudapps.ui.R as UiR
 
 @Composable
 fun DeleteBookmarkDialog(
@@ -27,18 +30,18 @@ fun DeleteBookmarkDialog(
                 tint = MaterialTheme.colorScheme.error
             )
         },
-        title = { Text("Move to trash") },
+        title = { Text(stringResource(R.string.bookmarks_move_to_trash)) },
         text = {
-            Text("\"$bookmarkTitle\" will be moved to the trash. You can restore it from there.")
+            Text(stringResource(R.string.bookmarks_will_be_moved_to_the_trash_you_can_restore, bookmarkTitle))
         },
         confirmButton = {
             TextButton(onClick = onConfirm, modifier = Modifier.testTag("bm_dlg_delete_bookmark_confirm")) {
-                Text("Move to trash")
+                Text(stringResource(R.string.bookmarks_move_to_trash))
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss, modifier = Modifier.testTag("bm_dlg_delete_bookmark_cancel")) {
-                Text("Cancel")
+                Text(stringResource(UiR.string.common_cancel))
             }
         }
     )

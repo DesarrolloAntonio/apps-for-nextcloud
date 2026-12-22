@@ -9,6 +9,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
+import com.desarrollodroide.nextcloudapps.deck.R
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenu
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenuItem
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppMenuAccent
@@ -80,25 +82,25 @@ private fun getMenuItems(
     // Simplified menu for archived boards
     listOf(
         MenuItem(
-            text = "Open board",
+            text = stringResource(R.string.deck_open_board),
             icon = Icons.AutoMirrored.Outlined.OpenInNew,
             iconBackgroundColor = MaterialTheme.colorScheme.primary,
             action = BoardMenuAction.Details
         ),
         MenuItem(
-            text = "Show details",
+            text = stringResource(R.string.deck_show_details),
             icon = Icons.Outlined.Info,
             iconBackgroundColor = AppMenuAccent.Grey,
             action = BoardMenuAction.ShowDetails
         ),
         MenuItem(
-            text = "Unarchive board",
+            text = stringResource(R.string.deck_unarchive_board),
             icon = Icons.Outlined.Unarchive,
             iconBackgroundColor = AppMenuAccent.Green,
             action = BoardMenuAction.Unarchive
         ),
         MenuItem(
-            text = "Delete board",
+            text = stringResource(R.string.deck_delete_board),
             icon = Icons.Outlined.Delete,
             iconBackgroundColor = MaterialTheme.colorScheme.error,
             action = BoardMenuAction.Delete,
@@ -110,37 +112,37 @@ private fun getMenuItems(
     // Full menu for active boards
     listOf(
         MenuItem(
-            text = "Open board",
+            text = stringResource(R.string.deck_open_board),
             icon = Icons.AutoMirrored.Outlined.OpenInNew,
             iconBackgroundColor = MaterialTheme.colorScheme.primary,
             action = BoardMenuAction.Details
         ),
         MenuItem(
-            text = "Show details",
+            text = stringResource(R.string.deck_show_details),
             icon = Icons.Outlined.Info,
             iconBackgroundColor = AppMenuAccent.Grey,
             action = BoardMenuAction.ShowDetails
         ),
         MenuItem(
-            text = "Edit board",
+            text = stringResource(R.string.deck_edit_board),
             icon = Icons.Outlined.Edit,
             iconBackgroundColor = AppMenuAccent.Green,
             action = BoardMenuAction.Edit
         ),
         MenuItem(
-            text = "Clone board",
+            text = stringResource(R.string.deck_clone_board),
             icon = Icons.Outlined.ContentCopy,
             iconBackgroundColor = AppMenuAccent.Blue,
             action = BoardMenuAction.Clone
         ),
         MenuItem(
-            text = "Archive board",
+            text = stringResource(R.string.deck_archive_board),
             icon = Icons.Outlined.Archive,
             iconBackgroundColor = AppMenuAccent.Orange,
             action = BoardMenuAction.Archive
         ),
         MenuItem(
-            text = "Delete board",
+            text = stringResource(R.string.deck_delete_board),
             icon = Icons.Outlined.Delete,
             iconBackgroundColor = MaterialTheme.colorScheme.error,
             action = BoardMenuAction.Delete,

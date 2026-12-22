@@ -7,7 +7,9 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.desarrollodroide.nextcloudapps.deck.R
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.board.BoardTabsContent
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.card.CardMenuActions
 import com.desarrollodroide.nextcloudapps.model.deck.Board
@@ -109,7 +111,7 @@ fun BoardWorkspaceContent(
                     )
                     Spacer(modifier = Modifier.height(16.dp))
                     Text(
-                        text = "Board not found",
+                        text = stringResource(R.string.deck_board_not_found),
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onBackground
                     )

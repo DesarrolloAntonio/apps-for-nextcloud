@@ -6,7 +6,10 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import com.desarrollodroide.nextcloudapps.bookmarks.R
 import com.desarrollodroide.nextcloudapps.feature.ui.components.exposeTestTags
+import com.desarrollodroide.nextcloudapps.ui.R as UiR
 
 @Composable
 fun DeleteFolderDialog(
@@ -29,11 +32,10 @@ fun DeleteFolderDialog(
         },
         // Deleting a folder sends it to the trash with everything inside. The bookmarks do not show up there on their
         // own, but they come back when the folder is restored.
-        title = { Text("Move folder to trash") },
+        title = { Text(stringResource(R.string.bookmarks_move_folder_to_trash)) },
         text = {
             Text(
-                "\"$folderTitle\" goes to the trash with its subfolders and bookmarks. " +
-                    "Restoring the folder brings them back."
+                stringResource(R.string.bookmarks_goes_to_the_trash_with_its_subfolders_and, folderTitle)
             )
         },
         confirmButton = {
@@ -44,12 +46,12 @@ fun DeleteFolderDialog(
                     contentColor = MaterialTheme.colorScheme.error
                 )
             ) {
-                Text("Move to trash")
+                Text(stringResource(R.string.bookmarks_move_to_trash))
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss, modifier = Modifier.testTag("bm_dlg_delete_folder_cancel")) {
-                Text("Cancel")
+                Text(stringResource(UiR.string.common_cancel))
             }
         }
     )

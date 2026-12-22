@@ -1,5 +1,6 @@
 package com.desarrollodroide.nextcloudapps.feature.news.ui.content
 
+import androidx.compose.ui.res.stringResource
 import com.desarrollodroide.nextcloudapps.feature.news.ui.components.NewsErrorBanner
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -34,6 +35,8 @@ import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsFilter
 import com.desarrollodroide.nextcloudapps.model.news.NewsFeed
 import com.desarrollodroide.nextcloudapps.model.news.NewsFolder
 import com.desarrollodroide.nextcloudapps.common.utils.compactCount
+import com.desarrollodroide.nextcloudapps.news.R
+import com.desarrollodroide.nextcloudapps.ui.R as UiR
 
 /**
  * Reusable content for the feeds list.
@@ -210,9 +213,9 @@ private fun NewsFeedsInnerContent(
                 Spacer(modifier = Modifier.height(16.dp))
                 Text(
                     text = if (initialSyncProgress != null) {
-                        "Syncing articles… $initialSyncProgress"
+                        stringResource(R.string.news_syncing_articles, initialSyncProgress)
                     } else {
-                        "Loading feeds..."
+                        stringResource(R.string.news_loading_feeds)
                     },
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -259,14 +262,14 @@ private fun NewsFeedsInnerContent(
                         .padding(bottom = 8.dp),
                     placeholder = {
                         Text(
-                            text = "Search all articles...",
+                            text = stringResource(R.string.news_search_all_articles),
                             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
                         )
                     },
                     leadingIcon = {
                         Icon(
                             Icons.Outlined.Search,
-                            contentDescription = "Search",
+                            contentDescription = stringResource(UiR.string.common_search),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
                         )
                     },
@@ -278,7 +281,7 @@ private fun NewsFeedsInnerContent(
                             }) {
                                 Icon(
                                     Icons.Outlined.Close,
-                                    contentDescription = "Clear search",
+                                    contentDescription = stringResource(UiR.string.common_clear_search),
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
@@ -301,13 +304,13 @@ private fun NewsFeedsInnerContent(
 
             // Quick filters
             item {
-                SectionLabel("Quick Access")
+                SectionLabel(stringResource(UiR.string.common_quick_access))
             }
 
             item {
                 QuickFilterItem(
                     icon = Icons.Default.MarkEmailUnread,
-                    title = "Unread",
+                    title = stringResource(R.string.news_unread),
                     count = if (isSearching) searchResultUnreadCount else totalUnreadCount,
                     isSelected = currentFilter == NewsFilter.UNREAD,
                     isSearching = isSearching,
@@ -318,7 +321,7 @@ private fun NewsFeedsInnerContent(
             item {
                 QuickFilterItem(
                     icon = Icons.Default.Star,
-                    title = "Starred",
+                    title = stringResource(R.string.news_starred),
                     count = if (isSearching) searchResultStarredCount else totalStarredCount,
                     isSelected = currentFilter == NewsFilter.STARRED,
                     isSearching = isSearching,
@@ -336,7 +339,9 @@ private fun NewsFeedsInnerContent(
                         modifier = Modifier.padding(top = 4.dp, bottom = 12.dp)
                     ) {
                         Text(
-                            text = if (isLoading || isRefreshing) "Syncing feeds…" else "Folders",
+                            text = stringResource(
+                                if (isLoading || isRefreshing) R.string.news_syncing_feeds else UiR.string.common_folders
+                            ),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.onSurface
@@ -395,7 +400,7 @@ private fun NewsFeedsInnerContent(
             if (feedsWithoutFolder.isNotEmpty()) {
                 item {
                     Spacer(modifier = Modifier.height(16.dp))
-                    SectionLabel("Feeds")
+                    SectionLabel(stringResource(R.string.news_feeds))
                 }
 
                 items(feedsWithoutFolder, key = { "feed_${it.id}" }) { feed ->
@@ -428,7 +433,7 @@ private fun NewsFeedsInnerContent(
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        text = "Couldn't load your feeds",
+                        text = stringResource(R.string.news_couldnt_load_your_feeds),
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurface
                     )
@@ -439,7 +444,7 @@ private fun NewsFeedsInnerContent(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Spacer(modifier = Modifier.height(12.dp))
-                    Button(onClick = onRefresh) { Text("Retry") }
+                    Button(onClick = onRefresh) { Text(stringResource(UiR.string.common_retry)) }
                 }
             }
         }
@@ -460,12 +465,12 @@ private fun NewsFeedsInnerContent(
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        text = "No feeds yet",
+                        text = stringResource(R.string.news_no_feeds_yet),
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Text(
-                        text = "Add your first RSS feed to get started",
+                        text = stringResource(R.string.news_add_your_first_rss_feed_to_get_started),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

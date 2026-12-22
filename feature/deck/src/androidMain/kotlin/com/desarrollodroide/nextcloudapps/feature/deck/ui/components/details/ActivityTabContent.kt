@@ -41,10 +41,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.graphics.vector.ImageVector
+import com.desarrollodroide.nextcloudapps.deck.R
 import com.desarrollodroide.nextcloudapps.feature.deck.utils.DateUtils
 import com.desarrollodroide.nextcloudapps.feature.ui.components.ExpressiveShape
 import com.desarrollodroide.nextcloudapps.feature.ui.components.asShape
@@ -92,7 +94,7 @@ fun ActivityTabContent(
             else -> {
                 item {
                     Text(
-                        text = "Recent activity",
+                        text = stringResource(R.string.deck_recent_activity),
                         fontSize = 13.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp)
@@ -146,12 +148,16 @@ private fun EmptyActivityState(loadFailed: Boolean = false) {
                 )
                 Spacer(modifier = Modifier.height(16.dp))
                 Text(
-                    text = if (loadFailed) "Couldn't load activity" else "No activity yet",
+                    text = stringResource(
+                        if (loadFailed) R.string.deck_couldnt_load_activity else R.string.deck_no_activity_yet
+                    ),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontWeight = FontWeight.Medium
                 )
                 Text(
-                    text = if (loadFailed) "Check your connection and open this tab again" else "Board activity will appear here",
+                    text = stringResource(
+                        if (loadFailed) R.string.deck_check_your_connection_and_open_this_tab else R.string.deck_board_activity_will_appear_here
+                    ),
                     fontSize = 13.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
                 )

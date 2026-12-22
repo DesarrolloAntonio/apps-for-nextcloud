@@ -4,7 +4,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
+import com.desarrollodroide.nextcloudapps.notes.R
+import com.desarrollodroide.nextcloudapps.ui.R as UiR
 
 @Composable
 fun DeleteNoteDialog(
@@ -22,12 +25,15 @@ fun DeleteNoteDialog(
             )
         },
         title = {
-            Text("Delete note?")
+            Text(stringResource(R.string.notes_delete_note_question))
         },
         text = {
             Text(
                 // Not "permanently": Nextcloud sends the note to the Files trash, and from there it can be recovered.
-                text = "\"${noteTitle.ifBlank { "Untitled" }}\" will be moved to the server's trash.",
+                text = stringResource(
+                    R.string.notes_will_be_moved_to_the_servers_trash,
+                    noteTitle.ifBlank { stringResource(R.string.notes_untitled) }
+                ),
                 maxLines = 3,
                 overflow = TextOverflow.Ellipsis
             )
@@ -39,12 +45,12 @@ fun DeleteNoteDialog(
                     contentColor = MaterialTheme.colorScheme.error
                 )
             ) {
-                Text("Delete")
+                Text(stringResource(UiR.string.common_delete))
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel")
+                Text(stringResource(UiR.string.common_cancel))
             }
         }
     )

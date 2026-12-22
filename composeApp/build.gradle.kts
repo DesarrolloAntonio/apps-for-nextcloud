@@ -181,6 +181,8 @@ android {
         getByName("debug") {
             applicationIdSuffix = ".debug"
             versionNameSuffix = "-DEBUG"
+            // The language en-XA ("[Ĥéļļö one]"): any text without accents on screen is still in the code.
+            isPseudoLocalesEnabled = true
             resValue("string", "app_name", "Apps for Nextcloud (Dev)")
         }
         getByName("release") {

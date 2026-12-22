@@ -55,14 +55,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.desarrollodroide.nextcloudapps.deck.R
 import com.desarrollodroide.nextcloudapps.model.deck.AclRule
 import com.desarrollodroide.nextcloudapps.model.deck.Board
 import com.desarrollodroide.nextcloudapps.model.deck.Owner
+import com.desarrollodroide.nextcloudapps.ui.R as UiR
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -103,7 +106,7 @@ fun ShareTabContent(
             Spacer(modifier = Modifier.height(8.dp))
 
             Text(
-                text = "Share board with a user, group or team",
+                text = stringResource(R.string.deck_share_board_with_a_user_group_or_team),
                 fontSize = 13.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(bottom = 12.dp)
@@ -126,7 +129,7 @@ fun ShareTabContent(
                         modifier = Modifier.size(20.dp)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Add user")
+                    Text(stringResource(R.string.deck_add_user))
                 }
             }
 
@@ -146,7 +149,7 @@ fun ShareTabContent(
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = "No shared users yet",
+                        text = stringResource(R.string.deck_no_shared_users_yet),
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
@@ -175,14 +178,14 @@ fun ShareTabContent(
             Spacer(modifier = Modifier.height(24.dp))
 
             Text(
-                text = "Related resources",
+                text = stringResource(R.string.deck_related_resources),
                 fontWeight = FontWeight.Bold,
                 fontSize = 16.sp,
                 modifier = Modifier.padding(vertical = 8.dp)
             )
 
             Text(
-                text = "Anything shared with the same group of people will show up here",
+                text = stringResource(R.string.deck_anything_shared_with_the_same_group_of),
                 fontSize = 14.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(bottom = 12.dp)
@@ -221,7 +224,7 @@ fun ShareTabContent(
                     .padding(start = 24.dp, end = 24.dp, bottom = 48.dp)
             ) {
                 Text(
-                    text = "Add user",
+                    text = stringResource(R.string.deck_add_user),
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.padding(bottom = 16.dp)
@@ -234,7 +237,7 @@ fun ShareTabContent(
                         .fillMaxWidth()
                         .padding(bottom = 16.dp),
                     placeholder = {
-                        Text("Search by name or email")
+                        Text(stringResource(R.string.deck_search_by_name_or_email))
                     },
                     trailingIcon = {
                         if (isSearchingUsers) {
@@ -265,7 +268,7 @@ fun ShareTabContent(
                             )
                             Spacer(modifier = Modifier.height(12.dp))
                             Text(
-                                text = "Start typing to search users",
+                                text = stringResource(R.string.deck_start_typing_to_search_users),
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
@@ -278,7 +281,7 @@ fun ShareTabContent(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = "No users found",
+                            text = stringResource(R.string.deck_no_users_found),
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
@@ -333,7 +336,7 @@ fun ShareTabContent(
                                             fontSize = 16.sp,
                                             fontWeight = FontWeight.Medium
                                         )
-                                        val subtitle = if (user.isGroup) "Group" else user.email
+                                        val subtitle = if (user.isGroup) stringResource(R.string.deck_group) else user.email
                                         if (subtitle != null) {
                                             Text(
                                                 text = subtitle,
@@ -351,7 +354,7 @@ fun ShareTabContent(
                                     } else {
                                         Icon(
                                             imageVector = Icons.Outlined.PersonAdd,
-                                            contentDescription = "Add user",
+                                            contentDescription = stringResource(R.string.deck_add_user),
                                             tint = MaterialTheme.colorScheme.primary,
                                             modifier = Modifier.size(24.dp)
                                         )
@@ -412,7 +415,7 @@ private fun OwnerItem(
                     fontWeight = FontWeight.Medium
                 )
                 Text(
-                    text = "Board owner",
+                    text = stringResource(R.string.deck_board_owner),
                     fontSize = 13.sp,
                     color = MaterialTheme.colorScheme.primary,
                     fontWeight = FontWeight.Medium
@@ -495,7 +498,7 @@ private fun SharedUserItem(
 
             Text(
                 text = if (isGroup)
-                    "${acl.participant.displayname ?: acl.participant.uid} (Group)"
+                    stringResource(R.string.deck_group_named, acl.participant.displayname ?: acl.participant.uid)
                 else
                     acl.participant.displayname ?: acl.participant.uid,
                 modifier = Modifier.weight(1f),
@@ -529,7 +532,7 @@ private fun SharedUserItem(
                     )
 
                     Text(
-                        text = "Can edit",
+                        text = stringResource(UiR.string.common_can_edit),
                         fontSize = 14.sp,
                         color = MaterialTheme.colorScheme.onSurface
                     )
@@ -539,7 +542,7 @@ private fun SharedUserItem(
                     IconButton(onClick = { showBottomSheet = true }) {
                         Icon(
                             imageVector = Icons.Outlined.MoreVert,
-                            contentDescription = "More options"
+                            contentDescription = stringResource(UiR.string.common_more_options)
                         )
                     }
                 }
@@ -611,7 +614,9 @@ private fun SharedUserItem(
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = if (isGroup) "Group permissions" else "User permissions",
+                            text = stringResource(
+                                if (isGroup) R.string.deck_group_permissions else R.string.deck_user_permissions
+                            ),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -662,12 +667,12 @@ private fun SharedUserItem(
 
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "Can share",
+                                    text = stringResource(UiR.string.common_can_share),
                                     style = MaterialTheme.typography.bodyLarge,
                                     fontWeight = FontWeight.Medium
                                 )
                                 Text(
-                                    text = "Allow sharing board with others",
+                                    text = stringResource(R.string.deck_allow_sharing_board_with_others),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -713,12 +718,12 @@ private fun SharedUserItem(
 
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "Can manage",
+                                    text = stringResource(R.string.deck_can_manage),
                                     style = MaterialTheme.typography.bodyLarge,
                                     fontWeight = FontWeight.Medium
                                 )
                                 Text(
-                                    text = "Full access to board settings",
+                                    text = stringResource(R.string.deck_full_access_to_board_settings),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -758,13 +763,13 @@ private fun SharedUserItem(
 
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "Transfer ownership",
+                                    text = stringResource(R.string.deck_transfer_ownership),
                                     style = MaterialTheme.typography.bodyLarge,
                                     fontWeight = FontWeight.Medium,
                                     color = MaterialTheme.colorScheme.primary
                                 )
                                 Text(
-                                    text = "Make this user the board owner",
+                                    text = stringResource(R.string.deck_make_this_user_the_board_owner),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -810,13 +815,13 @@ private fun SharedUserItem(
 
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "Remove user",
+                                text = stringResource(R.string.deck_remove_user),
                                 style = MaterialTheme.typography.bodyLarge,
                                 fontWeight = FontWeight.Medium,
                                 color = MaterialTheme.colorScheme.error
                             )
                             Text(
-                                text = "Revoke all access to this board",
+                                text = stringResource(R.string.deck_revoke_all_access_to_this_board),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -830,13 +835,15 @@ private fun SharedUserItem(
     if (showTransferDialog) {
         AlertDialog(
             onDismissRequest = { showTransferDialog = false },
-            title = { Text("Transfer the board") },
+            title = { Text(stringResource(R.string.deck_transfer_the_board)) },
             text = {
-                Text("Are you sure you want to transfer the board to ${acl.participant.displayname ?: acl.participant.uid}?")
+                Text(
+                    stringResource(R.string.deck_are_you_sure_you_want_to_transfer_the_board, acl.participant.displayname ?: acl.participant.uid)
+                )
             },
             dismissButton = {
                 TextButton(onClick = { showTransferDialog = false }) {
-                    Text("Cancel")
+                    Text(stringResource(UiR.string.common_cancel))
                 }
             },
             confirmButton = {
@@ -846,7 +853,7 @@ private fun SharedUserItem(
                         onTransferOwnership?.invoke()
                     }
                 ) {
-                    Text("Transfer")
+                    Text(stringResource(R.string.deck_transfer))
                 }
             }
         )

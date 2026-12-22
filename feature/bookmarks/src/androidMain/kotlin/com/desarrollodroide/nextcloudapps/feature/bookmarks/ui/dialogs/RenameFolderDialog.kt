@@ -8,7 +8,10 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import com.desarrollodroide.nextcloudapps.bookmarks.R
 import com.desarrollodroide.nextcloudapps.feature.ui.components.exposeTestTags
+import com.desarrollodroide.nextcloudapps.ui.R as UiR
 
 @Composable
 fun RenameFolderDialog(
@@ -32,7 +35,7 @@ fun RenameFolderDialog(
                 tint = MaterialTheme.colorScheme.primary
             )
         },
-        title = { Text("Rename Folder") },
+        title = { Text(stringResource(R.string.bookmarks_rename_folder)) },
         text = {
             OutlinedTextField(
                 value = title,
@@ -40,10 +43,10 @@ fun RenameFolderDialog(
                     title = it
                     titleError = false
                 },
-                label = { Text("Folder name") },
+                label = { Text(stringResource(UiR.string.common_folder_name)) },
                 isError = titleError,
                 supportingText = if (titleError) {
-                    { Text("Folder name cannot be empty") }
+                    { Text(stringResource(R.string.bookmarks_folder_name_cannot_be_empty)) }
                 } else null,
                 modifier = Modifier.fillMaxWidth().testTag("bm_dlg_rename_folder_name"),
                 singleLine = true
@@ -61,12 +64,12 @@ fun RenameFolderDialog(
                 },
                 enabled = title.trim() != currentTitle
             ) {
-                Text("Rename")
+                Text(stringResource(UiR.string.common_rename))
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss, modifier = Modifier.testTag("bm_dlg_rename_folder_cancel")) {
-                Text("Cancel")
+                Text(stringResource(UiR.string.common_cancel))
             }
         }
     )

@@ -10,7 +10,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.desarrollodroide.nextcloudapps.notes.R
+import com.desarrollodroide.nextcloudapps.ui.R as UiR
 
 @Composable
 fun CategoryDialog(
@@ -32,7 +35,7 @@ fun CategoryDialog(
             )
         },
         title = {
-            Text("Set category")
+            Text(stringResource(R.string.notes_set_category))
         },
         text = {
             // With the keyboard open and several categories, the field at the bottom does not fit in the dialog. The
@@ -41,7 +44,7 @@ fun CategoryDialog(
                 // Existing categories as chips
                 if (existingCategories.isNotEmpty()) {
                     Text(
-                        text = "Existing categories",
+                        text = stringResource(R.string.notes_existing_categories),
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -64,8 +67,8 @@ fun CategoryDialog(
                 OutlinedTextField(
                     value = newCategory,
                     onValueChange = { newCategory = it },
-                    label = { Text("Category name") },
-                    placeholder = { Text("Enter category") },
+                    label = { Text(stringResource(R.string.notes_category_name)) },
+                    placeholder = { Text(stringResource(R.string.notes_enter_category)) },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true
                 )
@@ -75,7 +78,7 @@ fun CategoryDialog(
             TextButton(
                 onClick = { onCategorySelected(newCategory.trim()) }
             ) {
-                Text("Apply")
+                Text(stringResource(UiR.string.common_apply))
             }
         },
         dismissButton = {
@@ -84,11 +87,11 @@ fun CategoryDialog(
                     TextButton(
                         onClick = { onCategorySelected("") }
                     ) {
-                        Text("Remove")
+                        Text(stringResource(UiR.string.common_remove))
                     }
                 }
                 TextButton(onClick = onDismiss) {
-                    Text("Cancel")
+                    Text(stringResource(UiR.string.common_cancel))
                 }
             }
         }

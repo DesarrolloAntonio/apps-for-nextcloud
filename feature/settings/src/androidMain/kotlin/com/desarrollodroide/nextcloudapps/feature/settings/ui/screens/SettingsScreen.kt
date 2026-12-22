@@ -1,5 +1,7 @@
 package com.desarrollodroide.nextcloudapps.feature.settings.ui.screens
 
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import com.desarrollodroide.nextcloudapps.feature.settings.ui.models.SettingsState
 import com.desarrollodroide.nextcloudapps.common.utils.openUrl
 import android.content.ActivityNotFoundException
@@ -80,7 +82,8 @@ import com.desarrollodroide.nextcloudapps.feature.ui.components.SettingsGroup
 import com.desarrollodroide.nextcloudapps.feature.ui.components.SettingsRow
 import com.desarrollodroide.nextcloudapps.feature.ui.components.SettingsSectionHeader
 import com.desarrollodroide.nextcloudapps.feature.ui.components.ExpressiveShape
-import com.desarrollodroide.nextcloudapps.common.utils.countOf
+import com.desarrollodroide.nextcloudapps.settings.R
+import com.desarrollodroide.nextcloudapps.ui.R as UiR
 
 @Composable
 fun SettingsScreen(
@@ -126,7 +129,7 @@ fun SettingsScreen(
         },
         onClearShareSuggestions = {
             removeShareShortcuts(context)
-            Toast.makeText(context, "Share suggestions cleared", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, R.string.settings_share_suggestions_cleared, Toast.LENGTH_SHORT).show()
         },
         onReportProblem = { openReportProblemEmail(context, appVersion) },
         onRateApp = { openPlayStoreListing(context) },
@@ -147,7 +150,7 @@ fun SettingsScreen(
     if (state.isLoading) {
         AlertDialog(
             onDismissRequest = { },
-            title = { Text("Logging out...") },
+            title = { Text(stringResource(R.string.settings_logging_out)) },
             text = {
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -203,12 +206,12 @@ fun SettingsContent(
                 IconButton(onClick = onBackPress, modifier = Modifier.size(48.dp)) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = "Back",
+                        contentDescription = stringResource(UiR.string.common_back),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
                 Text(
-                    text = "Settings",
+                    text = stringResource(UiR.string.common_settings),
                     modifier = Modifier.padding(start = 8.dp),
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
@@ -224,14 +227,14 @@ fun SettingsContent(
                     .padding(top = 24.dp)
             ) {
                 Text(
-                    text = "Customize your experience",
+                    text = stringResource(R.string.settings_customize_your_experience),
                     style = MaterialTheme.typography.displaySmall,
                     fontWeight = FontWeight.ExtraBold,
                     letterSpacing = (-0.8).sp,
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 Text(
-                    text = "Manage your preferences and account",
+                    text = stringResource(R.string.settings_manage_your_preferences_and_account),
                     modifier = Modifier.padding(top = 8.dp),
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -244,12 +247,12 @@ fun SettingsContent(
                     .padding(horizontal = 16.dp)
                     .padding(top = 40.dp)
             ) {
-                SettingsSectionHeader(icon = Icons.Default.Palette, label = "Appearance")
+                SettingsSectionHeader(icon = Icons.Default.Palette, label = stringResource(R.string.settings_appearance))
                 SettingsGroup {
                     SettingsRow(
                         icon = Icons.Default.Palette,
-                        title = "App Theme",
-                        subtitle = "Customize colors and appearance",
+                        title = stringResource(R.string.settings_app_theme),
+                        subtitle = stringResource(R.string.settings_customize_colors_and_appearance),
                         restShape = ExpressiveShape.Clover,
                         pressShape = ExpressiveShape.Squircle,
                         onClick = onThemeClick,
@@ -276,11 +279,11 @@ fun SettingsContent(
                     }
                     SettingsRow(
                         icon = Icons.Default.DarkMode,
-                        title = "Dark theme",
+                        title = stringResource(R.string.settings_dark_theme),
                         subtitle = when (state.themeMode) {
-                            ThemeMode.AUTO -> "Follows the system"
-                            ThemeMode.DARK -> "On"
-                            ThemeMode.LIGHT -> "Off"
+                            ThemeMode.AUTO -> stringResource(R.string.settings_follows_the_system)
+                            ThemeMode.DARK -> stringResource(R.string.settings_on)
+                            ThemeMode.LIGHT -> stringResource(R.string.settings_off)
                         },
                         restShape = ExpressiveShape.Cookie,
                         pressShape = ExpressiveShape.Clover,
@@ -293,11 +296,11 @@ fun SettingsContent(
                     )
                     SettingsRow(
                         icon = Icons.Default.BlurOn,
-                        title = "Blurred bars",
+                        title = stringResource(R.string.settings_blurred_bars),
                         subtitle = if (state.useBlurEffects) {
-                            "Top and bottom bars blur the content behind them"
+                            stringResource(R.string.settings_top_and_bottom_bars_blur_the_content_behind)
                         } else {
-                            "Bars are solid — lighter on the battery"
+                            stringResource(R.string.settings_bars_are_solid_lighter_on_the_battery)
                         },
                         restShape = ExpressiveShape.Sunny,
                         pressShape = ExpressiveShape.Burst,
@@ -311,7 +314,7 @@ fun SettingsContent(
                 }
 
                 if (shareTargets.isNotEmpty()) {
-                    SettingsSectionHeader(icon = Icons.Default.Share, label = "Share from other apps")
+                    SettingsSectionHeader(icon = Icons.Default.Share, label = stringResource(R.string.settings_share_from_other_apps))
                     SettingsGroup {
                         shareTargets.forEach { (target, enabled) ->
                             SettingsRow(
@@ -320,8 +323,10 @@ fun SettingsContent(
                                     ShareTarget.NOTES -> Icons.AutoMirrored.Filled.StickyNote2
                                     ShareTarget.DECK -> Icons.Default.ViewKanban
                                 },
-                                title = target.label,
-                                subtitle = if (enabled) "Shown in the share menu" else "Hidden from the share menu",
+                                title = stringResource(target.label),
+                                subtitle = stringResource(
+                                    if (enabled) R.string.settings_shown_in_the_share_menu else R.string.settings_hidden_from_the_share_menu
+                                ),
                                 restShape = ExpressiveShape.Cookie,
                                 pressShape = ExpressiveShape.Clover,
                                 onClick = { onShareTargetChanged(target, !enabled) },
@@ -331,8 +336,8 @@ fun SettingsContent(
                         }
                         SettingsRow(
                             icon = Icons.Default.ClearAll,
-                            title = "Clear share suggestions",
-                            subtitle = "Remove the last places you shared to from the top of the share menu",
+                            title = stringResource(R.string.settings_clear_share_suggestions),
+                            subtitle = stringResource(R.string.settings_remove_the_last_places_you_shared_to_from),
                             restShape = ExpressiveShape.Sunny,
                             pressShape = ExpressiveShape.Burst,
                             onClick = onClearShareSuggestions,
@@ -341,7 +346,7 @@ fun SettingsContent(
                     }
                 }
 
-                SettingsSectionHeader(icon = Icons.Default.Person, label = "Account")
+                SettingsSectionHeader(icon = Icons.Default.Person, label = stringResource(R.string.settings_account))
                 SettingsGroup {
                     if (state.username.isNotBlank()) {
                         // The server URL and the username are exactly what one wants to copy when
@@ -367,8 +372,8 @@ fun SettingsContent(
                     }
                     SettingsRow(
                         icon = Icons.AutoMirrored.Filled.ExitToApp,
-                        title = "Logout",
-                        subtitle = "Sign out from your Nextcloud account",
+                        title = stringResource(R.string.settings_logout),
+                        subtitle = stringResource(R.string.settings_sign_out_from_your_nextcloud_account),
                         restShape = ExpressiveShape.Burst,
                         pressShape = ExpressiveShape.Clover,
                         onClick = onLogoutClick,
@@ -377,11 +382,11 @@ fun SettingsContent(
                     )
                 }
 
-                SettingsSectionHeader(icon = Icons.Default.Info, label = "About")
+                SettingsSectionHeader(icon = Icons.Default.Info, label = stringResource(UiR.string.common_about))
                 SettingsGroup {
                     SettingsRow(
                         icon = Icons.Default.Info,
-                        title = "Version",
+                        title = stringResource(UiR.string.common_version),
                         subtitle = appVersion,
                         restShape = ExpressiveShape.Flower,
                         pressShape = ExpressiveShape.Squircle,
@@ -409,7 +414,7 @@ fun SettingsContent(
                     if (AppLinks.hasPrivacyPolicy) {
                         SettingsRow(
                             icon = Icons.Default.Policy,
-                            title = "Privacy Policy",
+                            title = stringResource(UiR.string.common_privacy_policy),
                             restShape = ExpressiveShape.Flower,
                             pressShape = ExpressiveShape.Squircle,
                             onClick = { openUrl(AppLinks.PRIVACY_POLICY) },
@@ -419,7 +424,7 @@ fun SettingsContent(
                     if (AppLinks.hasHelp) {
                         SettingsRow(
                             icon = Icons.AutoMirrored.Filled.HelpOutline,
-                            title = "Help",
+                            title = stringResource(UiR.string.common_help),
                             restShape = ExpressiveShape.Flower,
                             pressShape = ExpressiveShape.Squircle,
                             onClick = { openUrl(AppLinks.HELP) },
@@ -429,8 +434,8 @@ fun SettingsContent(
                     if (AppLinks.hasSupportEmail) {
                         SettingsRow(
                             icon = Icons.Default.BugReport,
-                            title = "Report a problem",
-                            subtitle = "Opens an email with your app and device version",
+                            title = stringResource(R.string.settings_report_a_problem),
+                            subtitle = stringResource(R.string.settings_opens_an_email_with_your_app_and_device),
                             restShape = ExpressiveShape.Flower,
                             pressShape = ExpressiveShape.Squircle,
                             onClick = onReportProblem,
@@ -441,8 +446,8 @@ fun SettingsContent(
                     // should ask for them somewhere.
                     SettingsRow(
                         icon = Icons.Default.Star,
-                        title = "Rate on Google Play",
-                        subtitle = "A review helps other Nextcloud users find the app",
+                        title = stringResource(R.string.settings_rate_on_google_play),
+                        subtitle = stringResource(R.string.settings_a_review_helps_other_nextcloud_users_find),
                         restShape = ExpressiveShape.Flower,
                         pressShape = ExpressiveShape.Squircle,
                         onClick = onRateApp,
@@ -450,8 +455,8 @@ fun SettingsContent(
                     )
                     SettingsRow(
                         icon = Icons.Default.Share,
-                        title = "Share app",
-                        subtitle = "Send the Google Play link to someone",
+                        title = stringResource(R.string.settings_share_app),
+                        subtitle = stringResource(R.string.settings_send_the_google_play_link_to_someone),
                         restShape = ExpressiveShape.Flower,
                         pressShape = ExpressiveShape.Squircle,
                         onClick = onShareApp,
@@ -461,7 +466,7 @@ fun SettingsContent(
                 // Nextcloud's brand guidelines ask to make clear this is not their app. Same text as
                 // iOS.
                 Text(
-                    text = APP_DISCLAIMER,
+                    text = stringResource(R.string.settings_disclaimer),
                     modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -484,9 +489,6 @@ private const val PLAY_PACKAGE = "com.desarrollodroide.nextcloudapps"
 
 private const val PLAY_STORE_URL = "https://play.google.com/store/apps/details?id=$PLAY_PACKAGE"
 
-private const val APP_DISCLAIMER = "Apps for Nextcloud is an independent app, not affiliated with or " +
-    "endorsed by Nextcloud GmbH. Nextcloud is a trademark of Nextcloud GmbH."
-
 /**
  * *Rate on Google Play*: the listing in the Play app (`market://`) and, if there is no Play Store
  * (a phone without Google services), the same listing in the browser.
@@ -498,7 +500,7 @@ private fun openPlayStoreListing(context: android.content.Context) {
         try {
             context.startActivity(Intent(Intent.ACTION_VIEW, PLAY_STORE_URL.toUri()))
         } catch (e: ActivityNotFoundException) {
-            Toast.makeText(context, "No app found to open Google Play", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, R.string.settings_no_app_found_to_open_google_play, Toast.LENGTH_SHORT).show()
         }
     }
 }
@@ -507,13 +509,13 @@ private fun openPlayStoreListing(context: android.content.Context) {
 private fun shareApp(context: android.content.Context) {
     val send = Intent(Intent.ACTION_SEND).apply {
         type = "text/plain"
-        putExtra(Intent.EXTRA_SUBJECT, "Apps for Nextcloud")
+        putExtra(Intent.EXTRA_SUBJECT, context.getString(UiR.string.common_apps_for_nextcloud))
         putExtra(
             Intent.EXTRA_TEXT,
-            "Deck, Notes, News and Bookmarks for your Nextcloud, in one app: $PLAY_STORE_URL"
+            context.getString(R.string.settings_share_app_text, PLAY_STORE_URL)
         )
     }
-    context.startActivity(Intent.createChooser(send, "Share app"))
+    context.startActivity(Intent.createChooser(send, context.getString(R.string.settings_share_app)))
 }
 
 /**
@@ -533,7 +535,7 @@ private fun openReportProblemEmail(context: android.content.Context, appVersion:
         if (AppLinks.hasHelp) {
             openUrl(AppLinks.HELP)
         } else {
-            Toast.makeText(context, "No email app found", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, R.string.settings_no_email_app_found, Toast.LENGTH_SHORT).show()
         }
     }
 }
@@ -564,7 +566,7 @@ fun LogoutConfirmationDialog(
         },
         title = { 
             Text(
-                text = "Logout",
+                text = stringResource(R.string.settings_logout),
                 style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.Bold
             )
@@ -574,16 +576,14 @@ fun LogoutConfirmationDialog(
             // uploaded, they go with them and cannot be recovered, so the dialog says how many there
             // are and what to do before continuing.
             Text(
-                text = if (pendingOfflineChanges == 1) {
-                    "You have 1 change made offline that hasn't reached the server yet. Logging out " +
-                        "deletes it for good. Connect and let it sync first, or log out and lose it."
-                } else if (pendingOfflineChanges > 1) {
-                    "You have ${countOf(pendingOfflineChanges, "change")} made offline that haven't reached " +
-                        "the server yet. Logging out deletes them for good. Connect and let them " +
-                        "sync first, or log out and lose them."
+                text = if (pendingOfflineChanges > 0) {
+                    pluralStringResource(
+                        R.plurals.settings_offline_changes_would_be_lost,
+                        pendingOfflineChanges,
+                        pendingOfflineChanges
+                    )
                 } else {
-                    "Are you sure you want to logout from Nextcloud? You will need to login " +
-                        "again to access your apps."
+                    stringResource(R.string.settings_are_you_sure_you_want_to_logout_from)
                 },
                 style = MaterialTheme.typography.bodyMedium
             )
@@ -593,10 +593,10 @@ fun LogoutConfirmationDialog(
                 onClick = onConfirm
             ) {
                 Text(
-                    when {
-                        pendingOfflineChanges == 1 -> "Log out and lose it"
-                        pendingOfflineChanges > 1 -> "Log out and lose them"
-                        else -> "Logout"
+                    if (pendingOfflineChanges > 0) {
+                        pluralStringResource(R.plurals.settings_log_out_and_lose, pendingOfflineChanges)
+                    } else {
+                        stringResource(R.string.settings_logout)
                     },
                     color = MaterialTheme.colorScheme.error,
                     fontWeight = FontWeight.SemiBold
@@ -608,7 +608,7 @@ fun LogoutConfirmationDialog(
                 onClick = onDismiss
             ) {
                 Text(
-                    "Cancel",
+                    stringResource(UiR.string.common_cancel),
                     fontWeight = FontWeight.SemiBold
                 )
             }

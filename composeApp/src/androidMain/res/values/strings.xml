@@ -1,3 +1,18 @@
 <resources>
     <string name="app_name">Apps for Nextcloud</string>
+    <string name="app_your_session_has_ended">Your session has ended</string>
+    <string name="app_the_server_no_longer_accepts_this_devices">The server no longer accepts this device\'s sign-in: its app password was revoked or has expired. Sign in again to keep syncing. Nothing on this device is deleted, unless you sign in with another account.</string>
+    <string name="app_sign_in_again">Sign in again</string>
+    <string name="app_not_now">Not now</string>
+    <string name="app_shortcut_bookmarks">Bookmarks · %1$s</string>
+    <string name="app_shortcut_deck">Deck · %1$s</string>
+    <string name="app_shortcut_notes">Notes · %1$s</string>
+    <string name="app_saved_to_bookmarks">Saved to Bookmarks</string>
+    <string name="app_saved_to_bookmarks_in">Saved to Bookmarks in %1$s</string>
+    <string name="app_saved_to_notes">Saved to Notes</string>
+    <string name="app_saved_to_notes_in">Saved to Notes in %1$s</string>
+    <string name="app_added_to_deck">Added to Deck</string>
+    <string name="app_added_to_deck_in">Added to Deck in %1$s</string>
+    <string name="app_added_to">Added to \'%1$s\'</string>
+    <string name="app_will_sync_later">%1$s. It will sync when you\'re back online.</string>
 </resources>

@@ -24,11 +24,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.desarrollodroide.nextcloudapps.deck.R
 import com.desarrollodroide.nextcloudapps.feature.deck.utils.AttachmentUtils
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AuthenticatedAsyncImage as AuthImage
 import com.desarrollodroide.nextcloudapps.model.deck.Attachment
+import com.desarrollodroide.nextcloudapps.ui.R as UiR
 
 @Composable
 fun AttachmentsTabContent(
@@ -108,7 +111,9 @@ fun AttachmentsTabContent(
                             )
                             Spacer(modifier = Modifier.height(16.dp))
                             Text(
-                                text = if (loadFailed) "Couldn't load attachments. Check your connection and open this tab again." else "No attachments yet",
+                                text = stringResource(
+                                    if (loadFailed) R.string.deck_couldnt_load_attachments_check_your else R.string.deck_no_attachments_yet
+                                ),
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             Spacer(modifier = Modifier.height(16.dp))
@@ -178,7 +183,7 @@ private fun AttachmentActions(
                 modifier = Modifier.size(18.dp)
             )
             Spacer(modifier = Modifier.width(8.dp))
-            Text("Add attachment")
+            Text(stringResource(R.string.deck_add_attachment))
         }
         if (onPasteImage != null) {
             OutlinedButton(
@@ -193,7 +198,9 @@ private fun AttachmentActions(
                     modifier = Modifier.size(18.dp)
                 )
                 Spacer(modifier = Modifier.width(8.dp))
-                Text(if (canPasteImage) "Paste image" else "No image in clipboard")
+                Text(
+                    stringResource(if (canPasteImage) R.string.deck_paste_image else R.string.deck_no_image_in_clipboard)
+                )
             }
         }
     }
@@ -295,7 +302,7 @@ private fun AttachmentItem(
                 IconButton(onClick = { confirmingDelete = true }) {
                     Icon(
                         imageVector = Icons.Outlined.Delete,
-                        contentDescription = "Delete",
+                        contentDescription = stringResource(UiR.string.common_delete),
                         tint = MaterialTheme.colorScheme.error
                     )
                 }
@@ -313,12 +320,12 @@ private fun AttachmentItem(
                     tint = MaterialTheme.colorScheme.error
                 )
             },
-            title = { Text("Delete attachment?") },
+            title = { Text(stringResource(R.string.deck_delete_attachment)) },
             text = {
                 Text(
                     // No half measures: the attachment leaves the server and is in no trash it could be restored
                     // from.
-                    text = "\"$fileName\" will be removed from the card. This can't be undone.",
+                    text = stringResource(R.string.deck_will_be_removed_from_the_card_this_cant_be, fileName),
                     maxLines = 3,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -333,12 +340,12 @@ private fun AttachmentItem(
                         contentColor = MaterialTheme.colorScheme.error
                     )
                 ) {
-                    Text("Delete")
+                    Text(stringResource(UiR.string.common_delete))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { confirmingDelete = false }) {
-                    Text("Cancel")
+                    Text(stringResource(UiR.string.common_cancel))
                 }
             }
         )

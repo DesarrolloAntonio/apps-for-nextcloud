@@ -37,17 +37,20 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.desarrollodroide.nextcloudapps.common.utils.countOf
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.background
+import com.desarrollodroide.nextcloudapps.deck.R
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.card.CardItem
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.card.CardMenuActions
 import com.desarrollodroide.nextcloudapps.feature.deck.utils.DateUtils
 import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.UpcomingCardsUiState
 import com.desarrollodroide.nextcloudapps.model.deck.Card
+import com.desarrollodroide.nextcloudapps.ui.R as UiR
 
 /**
  * Displays the upcoming cards organized by due date categories.
@@ -116,7 +119,7 @@ fun UpcomingCardsContent(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = countOf(totalCards, "card"),
+                            text = pluralStringResource(R.plurals.deck_cards, totalCards, totalCards),
                             style = MaterialTheme.typography.bodyLarge,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -127,7 +130,11 @@ fun UpcomingCardsContent(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             Text(
-                                text = "${uiState.overdueCards.size} overdue",
+                                text = pluralStringResource(
+                                    R.plurals.deck_overdue_count,
+                                    uiState.overdueCards.size,
+                                    uiState.overdueCards.size
+                                ),
                                 style = MaterialTheme.typography.bodyLarge,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.error
@@ -141,7 +148,7 @@ fun UpcomingCardsContent(
                 if (uiState.overdueCards.isNotEmpty()) {
                     item {
                         CollapsibleSection(
-                            title = "Overdue",
+                            title = stringResource(R.string.deck_overdue),
                             icon = Icons.Outlined.Warning,
                             iconTint = MaterialTheme.colorScheme.error,
                             count = uiState.overdueCards.size,
@@ -161,7 +168,7 @@ fun UpcomingCardsContent(
                 if (uiState.todayCards.isNotEmpty()) {
                     item {
                         CollapsibleSection(
-                            title = "Today",
+                            title = stringResource(UiR.string.common_today),
                             icon = Icons.Outlined.Schedule,
                             iconTint = MaterialTheme.colorScheme.primary,
                             count = uiState.todayCards.size,
@@ -181,7 +188,7 @@ fun UpcomingCardsContent(
                 if (uiState.tomorrowCards.isNotEmpty()) {
                     item {
                         CollapsibleSection(
-                            title = "Tomorrow",
+                            title = stringResource(R.string.deck_tomorrow),
                             icon = Icons.Outlined.CalendarToday,
                             iconTint = MaterialTheme.colorScheme.tertiary,
                             count = uiState.tomorrowCards.size,
@@ -201,7 +208,7 @@ fun UpcomingCardsContent(
                 if (uiState.next7DaysCards.isNotEmpty()) {
                     item {
                         CollapsibleSection(
-                            title = "Next 7 days",
+                            title = stringResource(R.string.deck_next_7_days),
                             icon = Icons.Outlined.Event,
                             iconTint = MaterialTheme.colorScheme.secondary,
                             count = uiState.next7DaysCards.size,
@@ -221,7 +228,7 @@ fun UpcomingCardsContent(
                 if (uiState.laterCards.isNotEmpty()) {
                     item {
                         CollapsibleSection(
-                            title = "Later",
+                            title = stringResource(R.string.deck_later),
                             icon = Icons.Outlined.Event,
                             iconTint = MaterialTheme.colorScheme.onSurfaceVariant,
                             count = uiState.laterCards.size,
@@ -241,7 +248,7 @@ fun UpcomingCardsContent(
                 if (uiState.noDueDateCards.isNotEmpty()) {
                     item {
                         CollapsibleSection(
-                            title = "No due date",
+                            title = stringResource(R.string.deck_no_due_date),
                             icon = Icons.Outlined.Event,
                             iconTint = MaterialTheme.colorScheme.outline,
                             count = uiState.noDueDateCards.size,
@@ -325,7 +332,9 @@ private fun CollapsibleSection(
             Spacer(modifier = Modifier.width(10.dp))
             Icon(
                 imageVector = Icons.Default.KeyboardArrowDown,
-                contentDescription = if (isExpanded) "Collapse" else "Expand",
+                contentDescription = stringResource(
+                    if (isExpanded) UiR.string.common_collapse else UiR.string.common_expand
+                ),
                 modifier = Modifier
                     .size(20.dp)
                     .rotate(rotationAngle),
@@ -378,13 +387,13 @@ private fun EmptyUpcomingContent(modifier: Modifier = Modifier) {
             )
             Spacer(modifier = Modifier.height(16.dp))
             Text(
-                text = "No upcoming cards",
+                text = stringResource(R.string.deck_no_upcoming_cards),
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Spacer(modifier = Modifier.height(8.dp))
             Text(
-                text = "Cards with due dates will appear here",
+                text = stringResource(R.string.deck_cards_with_due_dates_will_appear_here),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
             )

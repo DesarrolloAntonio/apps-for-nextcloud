@@ -34,9 +34,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.desarrollodroide.nextcloudapps.deck.R
 import com.desarrollodroide.nextcloudapps.feature.ui.components.ExpressiveShape
 import com.desarrollodroide.nextcloudapps.feature.ui.components.MorphingShape
 
@@ -146,7 +148,7 @@ fun CardAttributeRow(
         if (onEdit != null) {
             Icon(
                 imageVector = Icons.Outlined.Edit,
-                contentDescription = "Edit $label",
+                contentDescription = stringResource(R.string.deck_edit, label),
                 modifier = Modifier
                     .padding(start = 8.dp)
                     .size(19.dp),
@@ -163,7 +165,7 @@ fun CardAttributeRow(
 @Composable
 fun CardAttributeActionsLabel(modifier: Modifier = Modifier) {
     Text(
-        text = "ADD TO CARD",
+        text = stringResource(R.string.deck_add_to_card_upper),
         modifier = modifier,
         style = MaterialTheme.typography.labelMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,

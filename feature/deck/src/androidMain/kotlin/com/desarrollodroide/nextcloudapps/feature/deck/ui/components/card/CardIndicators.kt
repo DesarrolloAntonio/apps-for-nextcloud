@@ -14,9 +14,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.desarrollodroide.nextcloudapps.deck.R
 import com.desarrollodroide.nextcloudapps.feature.deck.previewdata.DeckPreviewData
 import com.desarrollodroide.nextcloudapps.feature.deck.utils.DateColors
 import com.desarrollodroide.nextcloudapps.feature.deck.utils.DateUtils
@@ -69,7 +71,7 @@ private fun RegularCardIndicatorsContent(
             ) {
                 Icon(
                     imageVector = Icons.Outlined.CheckCircle,
-                    contentDescription = "Completed",
+                    contentDescription = stringResource(R.string.deck_completed),
                     modifier = Modifier.size(14.dp),
                     tint = Color(0xFF4CAF50)
                 )
@@ -122,7 +124,7 @@ private fun RegularCardIndicatorsContent(
                 if (!card.description.isNullOrBlank()) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Outlined.Subject,
-                        contentDescription = "Has description",
+                        contentDescription = stringResource(R.string.deck_has_description),
                         modifier = Modifier.size(14.dp),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -171,7 +173,7 @@ private fun CompactCardIndicatorsContent(
             ) {
                 Icon(
                     imageVector = Icons.Outlined.CheckCircle,
-                    contentDescription = "Completed",
+                    contentDescription = stringResource(R.string.deck_completed),
                     modifier = Modifier.size(12.dp),
                     tint = Color(0xFF4CAF50)
                 )
@@ -297,7 +299,7 @@ private fun RegularDueDateIndicator(
 
         Icon(
             imageVector = dateIcon,
-            contentDescription = "Due date",
+            contentDescription = stringResource(R.string.deck_due_date),
             modifier = Modifier.size(14.dp),
             tint = textColor
         )
@@ -348,7 +350,7 @@ private fun CompactDueDateIndicator(
     ) {
         Icon(
             imageVector = dateIcon,
-            contentDescription = "Due date",
+            contentDescription = stringResource(R.string.deck_due_date),
             modifier = Modifier.size(10.dp),
             tint = textColor
         )
@@ -372,7 +374,7 @@ private fun ChecklistIndicator(progress: com.desarrollodroide.nextcloudapps.mode
     ) {
         Icon(
             imageVector = Icons.Outlined.CheckBox,
-            contentDescription = "Checklist",
+            contentDescription = stringResource(R.string.deck_checklist),
             modifier = Modifier.size(14.dp),
             tint = tint
         )
@@ -393,7 +395,7 @@ private fun AttachmentIndicator(count: Int) {
     ) {
         Icon(
             imageVector = Icons.Outlined.AttachFile,
-            contentDescription = "Attachments",
+            contentDescription = stringResource(R.string.deck_attachments),
             modifier = Modifier.size(14.dp),
             tint = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -414,7 +416,7 @@ private fun CommentsIndicator(count: Int) {
     ) {
         Icon(
             imageVector = Icons.Outlined.ChatBubbleOutline,
-            contentDescription = "Comments",
+            contentDescription = stringResource(R.string.deck_comments),
             modifier = Modifier.size(14.dp),
             tint = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -481,7 +483,7 @@ private fun AssignedUsersIndicator(
             ) {
                 Icon(
                     imageVector = Icons.Outlined.Group,
-                    contentDescription = "More users",
+                    contentDescription = stringResource(R.string.deck_more_users),
                     modifier = Modifier.size(12.dp),
                     tint = Color.White
                 )

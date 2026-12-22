@@ -20,6 +20,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -31,6 +32,8 @@ import com.desarrollodroide.nextcloudapps.feature.ui.components.connectedListIte
 import com.desarrollodroide.nextcloudapps.feature.ui.components.rememberBackdropBlurState
 import com.desarrollodroide.nextcloudapps.feature.ui.components.SectionLabel
 import com.desarrollodroide.nextcloudapps.model.notes.Note
+import com.desarrollodroide.nextcloudapps.notes.R
+import com.desarrollodroide.nextcloudapps.ui.R as UiR
 
 /**
  * Sidebar pane for the notes adaptive layout.
@@ -78,7 +81,7 @@ fun NotesSidebarPaneContent(
                 TopAppBar(
                     title = {
                         Text(
-                            text = "Notes",
+                            text = stringResource(UiR.string.common_notes),
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onBackground
                         )
@@ -94,7 +97,7 @@ fun NotesSidebarPaneContent(
                             ) {
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                                    contentDescription = "Back"
+                                    contentDescription = stringResource(UiR.string.common_back)
                                 )
                             }
                         }
@@ -112,7 +115,7 @@ fun NotesSidebarPaneContent(
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.ViewAgenda,
-                                    contentDescription = "Switch to compact view"
+                                    contentDescription = stringResource(R.string.notes_switch_to_compact_view)
                                 )
                             }
                         }
@@ -130,7 +133,7 @@ fun NotesSidebarPaneContent(
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.Sync,
-                                        contentDescription = "Sync pending changes"
+                                        contentDescription = stringResource(UiR.string.common_sync_pending_changes)
                                     )
                                 }
                             }
@@ -146,7 +149,7 @@ fun NotesSidebarPaneContent(
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.Warning,
-                                        contentDescription = "Sync conflicts"
+                                        contentDescription = stringResource(R.string.notes_sync_conflicts)
                                     )
                                 }
                             }
@@ -165,7 +168,7 @@ fun NotesSidebarPaneContent(
             },
             floatingActionButton = {
                 if (!isExpanded) {
-                    AppCreateFab(contentDescription = "New note", onClick = onNewNote)
+                    AppCreateFab(contentDescription = stringResource(R.string.notes_new_note), onClick = onNewNote)
                 }
             }
         ) { paddingValues ->
@@ -211,14 +214,14 @@ fun NotesSidebarPaneContent(
                 ) {
                     // Quick Access section
                     item {
-                        SectionLabel("Quick Access")
+                        SectionLabel(stringResource(UiR.string.common_quick_access))
                     }
 
                     // All Notes
                     item {
                         SidebarFilterItem(
                             icon = Icons.AutoMirrored.Filled.Notes,
-                            title = "All Notes",
+                            title = stringResource(R.string.notes_all_notes_title_case),
                             isSelected = selectedCategory == null && !showFavoritesOnly,
                             onClick = onAllNotesClick,
                             count = if (totalCount > 0) totalCount else null,
@@ -231,7 +234,7 @@ fun NotesSidebarPaneContent(
                         SidebarFilterItem(
                             icon = if (showFavoritesOnly) Icons.Default.Star
                             else Icons.Outlined.StarBorder,
-                            title = "Favorites",
+                            title = stringResource(R.string.notes_favorites),
                             isSelected = showFavoritesOnly,
                             onClick = onFavoritesClick,
                             count = if (favoritesCount > 0) favoritesCount else null,
@@ -248,7 +251,7 @@ fun NotesSidebarPaneContent(
                     if (categories.isNotEmpty() || showUncategorized) {
                         item {
                             Spacer(modifier = Modifier.height(16.dp))
-                            SectionLabel("Categories")
+                            SectionLabel(stringResource(R.string.notes_categories))
                         }
 
                         val rowCount = categories.size + if (showUncategorized) 1 else 0
@@ -274,7 +277,7 @@ fun NotesSidebarPaneContent(
                             item(key = "category_uncategorized") {
                                 SidebarFilterItem(
                                     icon = Icons.AutoMirrored.Filled.LabelOff,
-                                    title = "Uncategorized",
+                                    title = stringResource(R.string.notes_uncategorized),
                                     // "" is the uncategorized sentinel (null = all notes)
                                     isSelected = selectedCategory == "" && !showFavoritesOnly,
                                     onClick = { onCategoryClick("") },

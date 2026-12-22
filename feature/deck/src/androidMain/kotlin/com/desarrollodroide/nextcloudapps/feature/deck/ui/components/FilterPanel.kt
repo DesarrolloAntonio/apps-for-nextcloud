@@ -16,15 +16,19 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.desarrollodroide.nextcloudapps.deck.R
 import com.desarrollodroide.nextcloudapps.feature.deck.utils.ColorUtils
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.models.CardFilterStatus
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.models.DueDateFilter
 import com.desarrollodroide.nextcloudapps.model.deck.Label
 import com.desarrollodroide.nextcloudapps.model.deck.Owner
 import androidx.compose.ui.tooling.preview.Preview
+import com.desarrollodroide.nextcloudapps.ui.R as UiR
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -69,7 +73,7 @@ fun FilterPanel(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Filters",
+                        text = stringResource(R.string.deck_filters),
                         style = MaterialTheme.typography.headlineSmall,
                         fontWeight = FontWeight.Bold
                     )
@@ -85,7 +89,11 @@ fun FilterPanel(
                             shape = RoundedCornerShape(12.dp)
                         ) {
                             Text(
-                                text = "$activeFiltersCount active",
+                                text = pluralStringResource(
+                                    R.plurals.deck_active_filters,
+                                    activeFiltersCount,
+                                    activeFiltersCount
+                                ),
                                 color = MaterialTheme.colorScheme.primary,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Medium,
@@ -104,7 +112,7 @@ fun FilterPanel(
                     // Filter by Tags
                     if (availableTags.isNotEmpty()) {
                         FilterSection(
-                            title = "Tags",
+                            title = stringResource(UiR.string.common_tags),
                             icon = Icons.AutoMirrored.Outlined.Label,
                             iconColor = Color(0xFF9C27B0)
                         ) {
@@ -125,7 +133,7 @@ fun FilterPanel(
                     // Filter by Users
                     if (availableUsers.isNotEmpty()) {
                         FilterSection(
-                            title = "Assigned Users",
+                            title = stringResource(R.string.deck_assigned_users),
                             icon = Icons.Outlined.Person,
                             iconColor = Color(0xFF2196F3)
                         ) {
@@ -145,28 +153,28 @@ fun FilterPanel(
                     
                     // Filter by Status
                     FilterSection(
-                        title = "Status",
+                        title = stringResource(R.string.deck_status),
                         icon = Icons.Outlined.CheckCircle,
                         iconColor = Color(0xFF4CAF50)
                     ) {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             StatusFilterChip(
-                                label = "All",
+                                label = stringResource(UiR.string.common_all),
                                 isSelected = statusFilter == CardFilterStatus.ALL,
                                 onClick = { onStatusFilterChange(CardFilterStatus.ALL) }
                             )
                             StatusFilterChip(
-                                label = "Active",
+                                label = stringResource(R.string.deck_active),
                                 isSelected = statusFilter == CardFilterStatus.ACTIVE,
                                 onClick = { onStatusFilterChange(CardFilterStatus.ACTIVE) }
                             )
                             StatusFilterChip(
-                                label = "Completed",
+                                label = stringResource(R.string.deck_completed),
                                 isSelected = statusFilter == CardFilterStatus.COMPLETED,
                                 onClick = { onStatusFilterChange(CardFilterStatus.COMPLETED) }
                             )
                             StatusFilterChip(
-                                label = "Archived",
+                                label = stringResource(UiR.string.common_archived),
                                 isSelected = statusFilter == CardFilterStatus.ARCHIVED,
                                 onClick = { onStatusFilterChange(CardFilterStatus.ARCHIVED) }
                             )
@@ -177,39 +185,39 @@ fun FilterPanel(
                     
                     // Filter by Due Date
                     FilterSection(
-                        title = "Due Date",
+                        title = stringResource(R.string.deck_due_date_title_case),
                         icon = Icons.Outlined.CalendarToday,
                         iconColor = Color(0xFFFF9800)
                     ) {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             DueDateFilterChip(
-                                label = "All dates",
+                                label = stringResource(R.string.deck_all_dates),
                                 isSelected = dueDateFilter == DueDateFilter.ALL,
                                 onClick = { onDueDateFilterChange(DueDateFilter.ALL) }
                             )
                             DueDateFilterChip(
-                                label = "Overdue",
+                                label = stringResource(R.string.deck_overdue),
                                 isSelected = dueDateFilter == DueDateFilter.OVERDUE,
                                 onClick = { onDueDateFilterChange(DueDateFilter.OVERDUE) },
                                 color = MaterialTheme.colorScheme.error
                             )
                             DueDateFilterChip(
-                                label = "Today",
+                                label = stringResource(UiR.string.common_today),
                                 isSelected = dueDateFilter == DueDateFilter.TODAY,
                                 onClick = { onDueDateFilterChange(DueDateFilter.TODAY) }
                             )
                             DueDateFilterChip(
-                                label = "This week",
+                                label = stringResource(R.string.deck_this_week),
                                 isSelected = dueDateFilter == DueDateFilter.WEEK,
                                 onClick = { onDueDateFilterChange(DueDateFilter.WEEK) }
                             )
                             DueDateFilterChip(
-                                label = "This month",
+                                label = stringResource(R.string.deck_this_month),
                                 isSelected = dueDateFilter == DueDateFilter.MONTH,
                                 onClick = { onDueDateFilterChange(DueDateFilter.MONTH) }
                             )
                             DueDateFilterChip(
-                                label = "No due date",
+                                label = stringResource(R.string.deck_no_due_date),
                                 isSelected = dueDateFilter == DueDateFilter.NO_DUE_DATE,
                                 onClick = { onDueDateFilterChange(DueDateFilter.NO_DUE_DATE) }
                             )
@@ -241,7 +249,7 @@ fun FilterPanel(
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("Clear all")
+                        Text(stringResource(R.string.deck_clear_all))
                     }
                     
                     Button(
@@ -257,7 +265,7 @@ fun FilterPanel(
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("Apply")
+                        Text(stringResource(UiR.string.common_apply))
                     }
                 }
             }
@@ -466,7 +474,7 @@ private fun DueDateFilterChip(
             }
         } else null,
         shape = RoundedCornerShape(12.dp),
-        colors = if (label == "Overdue" && isSelected) {
+        colors = if (label == stringResource(R.string.deck_overdue) && isSelected) {
             FilterChipDefaults.filterChipColors(
                 selectedContainerColor = color.copy(alpha = 0.15f),
                 selectedLabelColor = color,
@@ -478,7 +486,7 @@ private fun DueDateFilterChip(
         border = FilterChipDefaults.filterChipBorder(
             enabled = true,
             selected = isSelected,
-            borderColor = if (label == "Overdue" && isSelected) 
+            borderColor = if (label == stringResource(R.string.deck_overdue) && isSelected) 
                 color.copy(alpha = 0.3f) 
             else 
                 MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)

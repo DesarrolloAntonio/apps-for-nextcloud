@@ -14,14 +14,17 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.desarrollodroide.nextcloudapps.bookmarks.R
 import com.desarrollodroide.nextcloudapps.feature.ui.components.share.ShareActions
 import com.desarrollodroide.nextcloudapps.feature.ui.components.share.ShareLoading
 import com.desarrollodroide.nextcloudapps.feature.ui.components.share.ShareMessage
 import com.desarrollodroide.nextcloudapps.feature.ui.components.share.SharePickerRow
 import com.desarrollodroide.nextcloudapps.feature.ui.components.share.ShareSectionLabel
 import com.desarrollodroide.nextcloudapps.feature.ui.components.share.ShareSheet
+import com.desarrollodroide.nextcloudapps.ui.R as UiR
 
 /**
  * The sheet shown on top of the app the link is shared from (Chrome, for example): editable
@@ -36,24 +39,24 @@ fun ShareBookmarkSheet(
     onOpenApp: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    ShareSheet(title = "Save to Bookmarks", icon = Icons.Default.Bookmark, onDismiss = onDismiss) {
+    ShareSheet(title = stringResource(UiR.string.common_save_to_bookmarks), icon = Icons.Default.Bookmark, onDismiss = onDismiss) {
         when (state) {
             ShareBookmarkState.Loading, is ShareBookmarkState.Saved -> ShareLoading()
             ShareBookmarkState.NotSignedIn -> ShareMessage(
-                text = "Sign in to Apps for Nextcloud first to save bookmarks.",
+                text = stringResource(R.string.bookmarks_sign_in_to_apps_for_nextcloud_first_to_save),
                 action = "Open app",
                 onAction = onOpenApp,
                 onDismiss = onDismiss
             )
             ShareBookmarkState.NoLink -> ShareMessage(
-                text = "There's no link in what you shared.",
+                text = stringResource(R.string.bookmarks_theres_no_link_in_what_you_shared),
                 onDismiss = onDismiss
             )
             is ShareBookmarkState.Ready -> {
                 OutlinedTextField(
                     value = state.title,
                     onValueChange = onTitleChange,
-                    label = { Text("Title") },
+                    label = { Text(stringResource(R.string.bookmarks_title)) },
                     placeholder = { Text(state.url, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
@@ -69,18 +72,18 @@ fun ShareBookmarkSheet(
 
                 state.alreadySavedIn?.let { where ->
                     Text(
-                        text = "Already saved in ${where.joinToString(", ")}.",
+                        text = stringResource(R.string.bookmarks_already_saved_in, where.joinToString(", ")),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.tertiary,
                         modifier = Modifier.padding(start = 4.dp, top = 10.dp)
                     )
                 }
 
-                ShareSectionLabel("Folder")
+                ShareSectionLabel(stringResource(R.string.bookmarks_folder))
                 LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 320.dp)) {
                     item(key = ROOT_FOLDER_ID) {
                         SharePickerRow(
-                            title = "No folder",
+                            title = stringResource(UiR.string.common_no_folder),
                             icon = Icons.Default.FolderOff,
                             selected = state.selectedFolderId == ROOT_FOLDER_ID,
                             onClick = { onFolderSelected(ROOT_FOLDER_ID) }

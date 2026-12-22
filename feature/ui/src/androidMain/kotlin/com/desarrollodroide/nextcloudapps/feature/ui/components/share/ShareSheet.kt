@@ -48,9 +48,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.desarrollodroide.nextcloudapps.ui.R
 
 /*
  * Common pieces of the share sheets ("Save to Bookmarks", "Save to Notes", "Add to Deck"): they
@@ -177,7 +179,7 @@ fun ShareMessage(text: String, action: String? = null, onAction: () -> Unit = {}
     Text(text, style = MaterialTheme.typography.bodyLarge)
     Spacer(Modifier.size(16.dp))
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-        TextButton(onClick = onDismiss) { Text("Close") }
+        TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_close)) }
         if (action != null) {
             Spacer(Modifier.width(8.dp))
             Button(onClick = onAction) { Text(action) }
@@ -235,7 +237,9 @@ fun SharePickerRow(
             overflow = TextOverflow.Ellipsis
         )
         if (selected) {
-            Icon(Icons.Default.Check, contentDescription = "Selected", tint = MaterialTheme.colorScheme.primary)
+            Icon(
+                Icons.Default.Check, contentDescription = stringResource(R.string.common_selected), tint = MaterialTheme.colorScheme.primary
+            )
         }
     }
 }
@@ -255,13 +259,13 @@ fun ShareActions(
     }
     Spacer(Modifier.size(16.dp))
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-        TextButton(onClick = onDismiss) { Text("Cancel") }
+        TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_cancel)) }
         Spacer(Modifier.width(8.dp))
         Button(onClick = onSave, enabled = saveEnabled && !isSaving) {
             if (isSaving) {
                 CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
             } else {
-                Text("Save")
+                Text(stringResource(R.string.common_save))
             }
         }
     }

@@ -12,12 +12,15 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.desarrollodroide.nextcloudapps.bookmarks.R
 import com.desarrollodroide.nextcloudapps.model.bookmarks.Folder as BookmarkFolder
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.components.TagChip
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.models.normalizeUrl
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.models.parseTags
 import com.desarrollodroide.nextcloudapps.feature.ui.components.exposeTestTags
+import com.desarrollodroide.nextcloudapps.ui.R as UiR
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -65,7 +68,7 @@ fun CreateBookmarkDialog(
                 tint = MaterialTheme.colorScheme.primary
             )
         },
-        title = { Text("Add Bookmark") },
+        title = { Text(stringResource(R.string.bookmarks_add_bookmark)) },
         text = {
             Column(
                 modifier = Modifier
@@ -82,13 +85,13 @@ fun CreateBookmarkDialog(
                         url = it
                         urlError = false
                     },
-                    label = { Text("URL *") },
+                    label = { Text(stringResource(R.string.bookmarks_url)) },
                     placeholder = { Text("example.com") },
                     isError = urlError,
                     supportingText = when {
-                        urlError -> { { Text("Please enter a valid URL") } }
+                        urlError -> { { Text(stringResource(R.string.bookmarks_please_enter_a_valid_url)) } }
                         url.isNotBlank() && !Regex("^[a-zA-Z][a-zA-Z0-9+.-]*://").containsMatchIn(url.trim()) ->
-                            { { Text("https:// will be added automatically") } }
+                            { { Text(stringResource(R.string.bookmarks_https_will_be_added_automatically)) } }
                         else -> null
                     },
                     modifier = Modifier.fillMaxWidth().testTag("bm_dlg_create_bookmark_url"),
@@ -98,8 +101,8 @@ fun CreateBookmarkDialog(
                 OutlinedTextField(
                     value = title,
                     onValueChange = { title = it },
-                    label = { Text("Title") },
-                    placeholder = { Text("Bookmark title") },
+                    label = { Text(stringResource(R.string.bookmarks_title)) },
+                    placeholder = { Text(stringResource(R.string.bookmarks_bookmark_title)) },
                     modifier = Modifier.fillMaxWidth().testTag("bm_dlg_create_bookmark_title"),
                     singleLine = true
                 )
@@ -107,8 +110,8 @@ fun CreateBookmarkDialog(
                 OutlinedTextField(
                     value = description,
                     onValueChange = { description = it },
-                    label = { Text("Description") },
-                    placeholder = { Text("Optional description") },
+                    label = { Text(stringResource(UiR.string.common_description)) },
+                    placeholder = { Text(stringResource(R.string.bookmarks_optional_description)) },
                     modifier = Modifier.fillMaxWidth().testTag("bm_dlg_create_bookmark_description"),
                     minLines = 2,
                     maxLines = 3
@@ -117,9 +120,9 @@ fun CreateBookmarkDialog(
                 OutlinedTextField(
                     value = tagsText,
                     onValueChange = { tagsText = it },
-                    label = { Text("Tags") },
-                    placeholder = { Text("Separate with commas") },
-                    supportingText = { Text("e.g., work, important, reading") },
+                    label = { Text(stringResource(UiR.string.common_tags)) },
+                    placeholder = { Text(stringResource(R.string.bookmarks_separate_with_commas)) },
+                    supportingText = { Text(stringResource(R.string.bookmarks_e_g_work_important_reading)) },
                     modifier = Modifier.fillMaxWidth().testTag("bm_dlg_create_bookmark_tags"),
                     singleLine = true
                 )
@@ -142,10 +145,10 @@ fun CreateBookmarkDialog(
                     onExpandedChange = { folderMenuExpanded = it }
                 ) {
                     OutlinedTextField(
-                        value = destination?.title ?: "No folder (root)",
+                        value = destination?.title ?: stringResource(R.string.bookmarks_no_folder_root),
                         onValueChange = {},
                         readOnly = true,
-                        label = { Text("Save to") },
+                        label = { Text(stringResource(R.string.bookmarks_save_to)) },
                         leadingIcon = {
                             Icon(
                                 imageVector = if (destination == null) Icons.Default.FolderOff
@@ -165,7 +168,7 @@ fun CreateBookmarkDialog(
                         onDismissRequest = { folderMenuExpanded = false }
                     ) {
                         DropdownMenuItem(
-                            text = { Text("No folder (root)") },
+                            text = { Text(stringResource(R.string.bookmarks_no_folder_root)) },
                             leadingIcon = { Icon(Icons.Default.FolderOff, contentDescription = null) },
                             onClick = {
                                 selectedFolderId = null
@@ -212,12 +215,12 @@ fun CreateBookmarkDialog(
                     }
                 }
             ) {
-                Text("Add")
+                Text(stringResource(UiR.string.common_add))
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss, modifier = Modifier.testTag("bm_dlg_create_bookmark_cancel")) {
-                Text("Cancel")
+                Text(stringResource(UiR.string.common_cancel))
             }
         }
     )

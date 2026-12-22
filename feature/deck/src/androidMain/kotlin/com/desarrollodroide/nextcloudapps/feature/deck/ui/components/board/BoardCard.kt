@@ -37,17 +37,20 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.desarrollodroide.nextcloudapps.common.utils.countOf
+import com.desarrollodroide.nextcloudapps.deck.R
 import com.desarrollodroide.nextcloudapps.feature.deck.previewdata.DeckPreviewData
 import com.desarrollodroide.nextcloudapps.feature.deck.utils.ColorUtils
 import com.desarrollodroide.nextcloudapps.feature.ui.components.ExpressiveShape
 import com.desarrollodroide.nextcloudapps.feature.ui.components.MorphingShape
 import com.desarrollodroide.nextcloudapps.model.deck.Board
+import com.desarrollodroide.nextcloudapps.ui.R as UiR
 
 /**
  * Expressive shapes shared among the boards, and the one each morphs into on press.
@@ -183,7 +186,7 @@ fun BoardCard(
                     )
                     Spacer(modifier = Modifier.width(5.dp))
                     Text(
-                        text = countOf(board.users.size, "member"),
+                        text = pluralStringResource(R.plurals.deck_members, board.users.size, board.users.size),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -202,13 +205,13 @@ fun BoardCard(
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.CloudOff,
-                            contentDescription = "Not synchronized",
+                            contentDescription = stringResource(UiR.string.common_not_synchronized),
                             modifier = Modifier.size(14.dp),
                             tint = MaterialTheme.colorScheme.onTertiaryContainer,
                         )
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(
-                            text = "Pending",
+                            text = stringResource(UiR.string.common_pending),
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Medium,
                             color = MaterialTheme.colorScheme.onTertiaryContainer,
@@ -226,7 +229,7 @@ fun BoardCard(
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.MoreVert,
-                        contentDescription = "Board menu",
+                        contentDescription = stringResource(R.string.deck_board_menu),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }

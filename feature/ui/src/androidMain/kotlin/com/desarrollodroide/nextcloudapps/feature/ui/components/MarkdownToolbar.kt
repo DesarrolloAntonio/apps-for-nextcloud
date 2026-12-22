@@ -23,9 +23,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
+import com.desarrollodroide.nextcloudapps.ui.R
 
 /**
  * What each button of the markdown toolbar does.
@@ -88,47 +90,47 @@ fun MarkdownToolbar(
     ) {
         MarkdownToolbarButton(
             icon = Icons.Outlined.FormatBold,
-            contentDescription = "Bold",
+            contentDescription = stringResource(R.string.ui_bold),
             onClick = { onAction(MarkdownAction.Wrap("**", "**", "text")) }
         )
         MarkdownToolbarButton(
             icon = Icons.Outlined.FormatItalic,
-            contentDescription = "Italic",
+            contentDescription = stringResource(R.string.ui_italic),
             onClick = { onAction(MarkdownAction.Wrap("*", "*", "text")) }
         )
         MarkdownToolbarButton(
             icon = Icons.Outlined.FormatStrikethrough,
-            contentDescription = "Strikethrough",
+            contentDescription = stringResource(R.string.ui_strikethrough),
             onClick = { onAction(MarkdownAction.Wrap("~~", "~~", "text")) }
         )
         MarkdownToolbarButton(
             icon = Icons.Outlined.Title,
-            contentDescription = "Heading",
+            contentDescription = stringResource(R.string.ui_heading),
             onClick = { onAction(MarkdownAction.LinePrefix("# ")) }
         )
         MarkdownToolbarButton(
             icon = Icons.AutoMirrored.Outlined.FormatListBulleted,
-            contentDescription = "Bullet list",
+            contentDescription = stringResource(R.string.ui_bullet_list),
             onClick = { onAction(MarkdownAction.LinePrefix("- ")) }
         )
         MarkdownToolbarButton(
             icon = Icons.Outlined.FormatListNumbered,
-            contentDescription = "Numbered list",
+            contentDescription = stringResource(R.string.ui_numbered_list),
             onClick = { onAction(MarkdownAction.LinePrefix("1. ")) }
         )
         MarkdownToolbarButton(
             icon = Icons.Outlined.Code,
-            contentDescription = "Code",
+            contentDescription = stringResource(R.string.ui_code),
             onClick = { onAction(MarkdownAction.Wrap("`", "`", "code")) }
         )
         MarkdownToolbarButton(
             icon = Icons.Outlined.Link,
-            contentDescription = "Link",
+            contentDescription = stringResource(R.string.ui_link),
             onClick = { onAction(MarkdownAction.Wrap("[", "](url)", "text")) }
         )
         MarkdownToolbarButton(
             icon = Icons.Outlined.CheckBox,
-            contentDescription = "Checkbox",
+            contentDescription = stringResource(R.string.ui_checkbox),
             onClick = { onAction(MarkdownAction.LinePrefix("- [ ] ")) }
         )
     }

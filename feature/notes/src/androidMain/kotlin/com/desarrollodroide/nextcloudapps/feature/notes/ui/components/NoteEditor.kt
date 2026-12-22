@@ -1,5 +1,6 @@
 package com.desarrollodroide.nextcloudapps.feature.notes.ui.components
 
+import androidx.compose.ui.res.stringResource
 import com.desarrollodroide.nextcloudapps.feature.ui.components.applyMarkdown
 import com.desarrollodroide.nextcloudapps.feature.ui.components.MarkdownToolbar
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -32,6 +33,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.sp
 import com.desarrollodroide.nextcloudapps.feature.ui.components.FocusSink
+import com.desarrollodroide.nextcloudapps.notes.R
+import com.desarrollodroide.nextcloudapps.ui.R as UiR
 import com.mikepenz.markdown.m3.Markdown
 import com.desarrollodroide.nextcloudapps.feature.ui.components.TaskListMarkdown
 import com.mikepenz.markdown.m3.markdownTypography
@@ -136,7 +139,7 @@ fun NoteEditor(
                         // Only a new note has a label, which makes it noticeable that something was just created. For
                         // an existing one it would be redundant: its title is right below, and the category is in its
                         // chip.
-                        if (isNewNote) Text("New Note")
+                        if (isNewNote) Text(stringResource(R.string.notes_new_note_title_case))
                     },
                     colors = TopAppBarDefaults.topAppBarColors(
                         containerColor = androidx.compose.ui.graphics.Color.Transparent,
@@ -152,7 +155,7 @@ fun NoteEditor(
                         ) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = "Back"
+                                contentDescription = stringResource(UiR.string.common_back)
                             )
                         }
                     },
@@ -162,7 +165,7 @@ fun NoteEditor(
                             AssistChip(
                                 onClick = { },
                                 enabled = false,
-                                label = { Text("Read-only") },
+                                label = { Text(stringResource(R.string.notes_read_only)) },
                                 leadingIcon = {
                                     Icon(
                                         imageVector = Icons.Default.Lock,
@@ -182,7 +185,9 @@ fun NoteEditor(
                                 Icon(
                                     imageVector = if (isPreviewMode) Icons.Default.Edit
                                     else Icons.Default.Visibility,
-                                    contentDescription = if (isPreviewMode) "Edit" else "Preview"
+                                    contentDescription = stringResource(
+                                        if (isPreviewMode) UiR.string.common_edit else UiR.string.common_preview
+                                    )
                                 )
                             }
                         }
@@ -198,8 +203,8 @@ fun NoteEditor(
                                 Icon(
                                     imageVector = if (isFavorite) Icons.Default.Star
                                     else Icons.Outlined.StarBorder,
-                                    contentDescription = if (isFavorite) "Remove from favorites"
-                                    else "Add to favorites"
+                                    contentDescription = if (isFavorite) stringResource(R.string.notes_remove_from_favorites)
+                                    else stringResource(R.string.notes_add_to_favorites)
                                 )
                             }
                         }
@@ -215,7 +220,7 @@ fun NoteEditor(
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.Delete,
-                                    contentDescription = "Delete note"
+                                    contentDescription = stringResource(R.string.notes_delete_note)
                                 )
                             }
                         }
@@ -233,7 +238,7 @@ fun NoteEditor(
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Check,
-                                contentDescription = "Save note"
+                                contentDescription = stringResource(R.string.notes_save_note)
                             )
                         }
                     }
@@ -260,7 +265,7 @@ fun NoteEditor(
             // In READING mode the title is drawn as a title, not as a form field with its outline.
             if (isPreviewMode) {
                 Text(
-                    text = title.ifBlank { "Untitled" },
+                    text = title.ifBlank { stringResource(R.string.notes_untitled) },
                     style = TextStyle(fontSize = 22.sp, fontWeight = FontWeight.SemiBold),
                     color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier
@@ -271,7 +276,7 @@ fun NoteEditor(
                 val modifiedDate = formatNoteDate(modified)
                 if (modifiedDate.isNotBlank()) {
                     Text(
-                        text = "Modified $modifiedDate",
+                        text = stringResource(R.string.notes_modified, modifiedDate),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp)
@@ -284,7 +289,7 @@ fun NoteEditor(
                 onValueChange = onTitleChange,
                 placeholder = {
                     Text(
-                        "Title",
+                        stringResource(R.string.notes_title),
                         style = TextStyle(
                             fontSize = 22.sp,
                             fontWeight = FontWeight.SemiBold
@@ -318,7 +323,7 @@ fun NoteEditor(
                 onClick = onCategoryClick,
                 label = {
                     Text(
-                        text = category.ifBlank { "No category" },
+                        text = category.ifBlank { stringResource(UiR.string.common_no_category) },
                         style = MaterialTheme.typography.labelMedium
                     )
                 },
@@ -356,7 +361,7 @@ fun NoteEditor(
                         )
                     } else {
                         Text(
-                            text = "This note is empty",
+                            text = stringResource(R.string.notes_this_note_is_empty),
                             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
                             style = MaterialTheme.typography.bodyLarge
                         )
@@ -379,7 +384,7 @@ fun NoteEditor(
                     value = contentField,
                     onValueChange = { setContent(it) },
                     placeholder = {
-                        Text("Write your note (supports Markdown)...")
+                        Text(stringResource(R.string.notes_write_your_note_supports_markdown))
                     },
                     modifier = Modifier
                         .fillMaxWidth()

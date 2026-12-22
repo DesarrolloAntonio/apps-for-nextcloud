@@ -9,7 +9,9 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.desarrollodroide.nextcloudapps.deck.R
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenu
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenuDivider
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenuItem
@@ -39,7 +41,7 @@ fun BoardDisplayOptionsMenu(
             IconButton(onClick = { expanded = true }) {
                 Icon(
                     imageVector = Icons.Outlined.MoreVert,
-                    contentDescription = "View options",
+                    contentDescription = stringResource(R.string.deck_view_options),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
@@ -53,7 +55,7 @@ fun BoardDisplayOptionsMenu(
             ) {
                 Icon(
                     imageVector = Icons.Outlined.MoreVert,
-                    contentDescription = "View options"
+                    contentDescription = stringResource(R.string.deck_view_options)
                 )
             }
         }
@@ -100,7 +102,7 @@ private fun ColumnScope.ViewMenuContent(
 ) {
     // Show archived cards
     ViewMenuItem(
-        text = "Show archived cards",
+        text = stringResource(R.string.deck_show_archived_cards),
         icon = Icons.Outlined.Archive,
         accent = AppMenuAccent.Orange,
         onClick = onToggleArchivedCards,
@@ -119,7 +121,7 @@ private fun ColumnScope.ViewMenuContent(
     
     // Compact mode
     ViewMenuItem(
-        text = "Compact mode",
+        text = stringResource(R.string.deck_compact_mode),
         icon = Icons.Outlined.ViewCompact,
         accent = AppMenuAccent.Blue,
         onClick = onToggleCompactMode,
@@ -138,7 +140,7 @@ private fun ColumnScope.ViewMenuContent(
     
     // Show card cover images
     ViewMenuItem(
-        text = "Show cover images",
+        text = stringResource(R.string.deck_show_cover_images),
         icon = Icons.Outlined.Image,
         accent = AppMenuAccent.Green,
         onClick = onToggleCardCoverImages,
@@ -160,7 +162,7 @@ private fun ColumnScope.ViewMenuContent(
     // Reorder lists
     if (onReorderStacks != null) {
         ViewMenuItem(
-            text = "Reorder lists",
+            text = stringResource(R.string.deck_reorder_lists),
             icon = Icons.Outlined.SwapVert,
             accent = AppMenuAccent.Purple,
             onClick = onReorderStacks
@@ -171,7 +173,7 @@ private fun ColumnScope.ViewMenuContent(
     // gesture already belongs to the board columns and the card drag & drop.
     onRefresh?.let { refresh ->
         ViewMenuItem(
-            text = "Refresh board",
+            text = stringResource(R.string.deck_refresh_board),
             icon = Icons.Outlined.Refresh,
             accent = AppMenuAccent.Teal,
             onClick = refresh

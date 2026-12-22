@@ -17,6 +17,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.desarrollodroide.nextcloudapps.feature.ui.components.share.ShareActions
 import com.desarrollodroide.nextcloudapps.feature.ui.components.share.ShareLoading
@@ -25,6 +26,8 @@ import com.desarrollodroide.nextcloudapps.feature.ui.components.share.ShareModeS
 import com.desarrollodroide.nextcloudapps.feature.ui.components.share.SharePickerRow
 import com.desarrollodroide.nextcloudapps.feature.ui.components.share.ShareSectionLabel
 import com.desarrollodroide.nextcloudapps.feature.ui.components.share.ShareSheet
+import com.desarrollodroide.nextcloudapps.notes.R
+import com.desarrollodroide.nextcloudapps.ui.R as UiR
 
 /**
  * "Save to Notes": editable title and text, and the category. Saving closes; it does not open the app.
@@ -45,20 +48,20 @@ fun ShareNoteSheet(
     onOpenApp: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    ShareSheet(title = "Save to Notes", icon = Icons.AutoMirrored.Filled.StickyNote2, onDismiss = onDismiss) {
+    ShareSheet(title = stringResource(UiR.string.common_save_to_notes), icon = Icons.AutoMirrored.Filled.StickyNote2, onDismiss = onDismiss) {
         when (state) {
             ShareNoteState.Loading, is ShareNoteState.Saved -> ShareLoading()
             ShareNoteState.NotSignedIn -> ShareMessage(
-                text = "Sign in to Apps for Nextcloud first to save notes.",
+                text = stringResource(R.string.notes_sign_in_to_apps_for_nextcloud_first_to_save),
                 action = "Open app",
                 onAction = onOpenApp,
                 onDismiss = onDismiss
             )
-            ShareNoteState.NothingToSave -> ShareMessage(text = "There's nothing to save.", onDismiss = onDismiss)
+            ShareNoteState.NothingToSave -> ShareMessage(text = stringResource(R.string.notes_theres_nothing_to_save), onDismiss = onDismiss)
             is ShareNoteState.Ready -> {
                 ShareModeSwitch(
-                    newLabel = "New note",
-                    appendLabel = "Add to note",
+                    newLabel = stringResource(R.string.notes_new_note),
+                    appendLabel = stringResource(R.string.notes_add_to_note),
                     appending = state.appending,
                     onAppendingChange = onAppendingChange
                 )
@@ -66,7 +69,7 @@ fun ShareNoteSheet(
                     OutlinedTextField(
                         value = state.title,
                         onValueChange = onTitleChange,
-                        label = { Text("Title") },
+                        label = { Text(stringResource(R.string.notes_title)) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -75,19 +78,21 @@ fun ShareNoteSheet(
                 OutlinedTextField(
                     value = state.content,
                     onValueChange = onContentChange,
-                    label = { Text(if (state.appending) "Text to add" else "Text") },
+                    label = {
+                        Text(stringResource(if (state.appending) UiR.string.common_text_to_add else R.string.notes_text))
+                    },
                     minLines = 2,
                     maxLines = 5,
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                ShareSectionLabel("Category")
+                ShareSectionLabel(stringResource(R.string.notes_category))
                 LazyColumn(
                     modifier = Modifier.fillMaxWidth().heightIn(max = if (state.appending) 160.dp else 260.dp)
                 ) {
                     item(key = "__none") {
                         SharePickerRow(
-                            title = "No category",
+                            title = stringResource(UiR.string.common_no_category),
                             icon = Icons.AutoMirrored.Filled.LabelOff,
                             selected = state.selectedCategory == NO_CATEGORY,
                             onClick = { onCategorySelected(NO_CATEGORY) }
@@ -104,11 +109,11 @@ fun ShareNoteSheet(
                 }
 
                 if (state.appending) {
-                    ShareSectionLabel("Note")
+                    ShareSectionLabel(stringResource(R.string.notes_note))
                     OutlinedTextField(
                         value = state.query,
                         onValueChange = onQueryChange,
-                        placeholder = { Text("Search notes") },
+                        placeholder = { Text(stringResource(R.string.notes_search_notes)) },
                         leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
@@ -116,7 +121,9 @@ fun ShareNoteSheet(
                     Spacer(Modifier.size(8.dp))
                     if (state.notes.isEmpty()) {
                         Text(
-                            if (state.query.isBlank()) "No notes in this category." else "No notes match.",
+                            stringResource(
+                                if (state.query.isBlank()) R.string.notes_no_notes_in_this_category else R.string.notes_no_notes_match
+                            ),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )

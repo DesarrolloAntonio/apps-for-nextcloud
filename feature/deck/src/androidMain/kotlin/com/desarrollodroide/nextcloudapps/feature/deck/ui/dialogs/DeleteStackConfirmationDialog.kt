@@ -4,8 +4,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Warning
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
+import com.desarrollodroide.nextcloudapps.deck.R
+import com.desarrollodroide.nextcloudapps.ui.R as UiR
 
 @Composable
 fun DeleteStackConfirmationDialog(
@@ -24,14 +27,14 @@ fun DeleteStackConfirmationDialog(
         },
         title = {
             Text(
-                text = "Delete List",
+                text = stringResource(R.string.deck_delete_list_title_case),
                 fontSize = 20.sp,
                 fontWeight = FontWeight.Bold
             )
         },
         text = {
             Text(
-                text = "Are you sure you want to permanently delete \"$stackTitle\"? This action cannot be undone and will delete all cards within this list.",
+                text = stringResource(R.string.deck_are_you_sure_you_want_to_permanently_delete, stackTitle),
                 fontSize = 14.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -47,14 +50,14 @@ fun DeleteStackConfirmationDialog(
                 )
             ) {
                 Text(
-                    text = "Delete",
+                    text = stringResource(UiR.string.common_delete),
                     fontWeight = FontWeight.Bold
                 )
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel")
+                Text(stringResource(UiR.string.common_cancel))
             }
         }
     )

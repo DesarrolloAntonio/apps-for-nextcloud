@@ -29,6 +29,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
+import com.desarrollodroide.nextcloudapps.deck.R
 import com.desarrollodroide.nextcloudapps.model.deck.userColorHex
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -81,14 +83,14 @@ fun BoardActionToolbar(
                         onClick = onAddClick,
                         modifier = Modifier.testTag("board_action_add_stack"),
                     ) {
-                        Icon(Icons.Outlined.Add, contentDescription = "Add list")
+                        Icon(Icons.Outlined.Add, contentDescription = stringResource(R.string.deck_add_list))
                     }
                 }
             },
         ) {
             ToolbarAction(
                 icon = Icons.Outlined.Search,
-                label = "Search cards and lists",
+                label = stringResource(R.string.deck_search_cards_and_lists),
                 onClick = onSearchClick,
                 modifier = Modifier.testTag("board_action_search"),
             )
@@ -104,7 +106,7 @@ fun BoardActionToolbar(
             ) {
                 ToolbarAction(
                     icon = Icons.Outlined.FilterList,
-                    label = "Filters",
+                    label = stringResource(R.string.deck_filters),
                     onClick = onFilterClick,
                     modifier = Modifier.testTag("board_action_filter"),
                 )
@@ -112,7 +114,7 @@ fun BoardActionToolbar(
             if (onDetailsClick != null) {
                 ToolbarAction(
                     icon = Icons.Outlined.Info,
-                    label = "Board details",
+                    label = stringResource(R.string.deck_board_details),
                     onClick = onDetailsClick,
                     modifier = Modifier.testTag("board_action_details"),
                 )

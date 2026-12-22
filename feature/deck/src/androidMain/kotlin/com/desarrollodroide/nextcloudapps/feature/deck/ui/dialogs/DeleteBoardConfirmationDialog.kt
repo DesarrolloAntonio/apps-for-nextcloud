@@ -5,9 +5,12 @@ import androidx.compose.material.icons.outlined.Warning
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.tooling.preview.Preview
+import com.desarrollodroide.nextcloudapps.deck.R
+import com.desarrollodroide.nextcloudapps.ui.R as UiR
 
 @Composable
 fun DeleteBoardConfirmationDialog(
@@ -26,7 +29,7 @@ fun DeleteBoardConfirmationDialog(
         },
         title = {
             Text(
-                text = "Delete Board",
+                text = stringResource(R.string.deck_delete_board_title_case),
                 fontSize = 20.sp,
                 fontWeight = FontWeight.Bold
             )
@@ -36,7 +39,7 @@ fun DeleteBoardConfirmationDialog(
                 // Deck does not delete it for good: it marks it deleted (`deletedAt`) and the web shows it
                 // under "Deleted boards" so it can be undone. Saying "permanently / cannot be undone" would
                 // be false.
-                text = "Delete \"$boardTitle\" with all its lists and cards? For a while you can still restore it from Deck in the browser (Deleted boards).",
+                text = stringResource(R.string.deck_delete_with_all_its_lists_and_cards_for_a, boardTitle),
                 fontSize = 14.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -52,14 +55,14 @@ fun DeleteBoardConfirmationDialog(
                 )
             ) {
                 Text(
-                    text = "Delete",
+                    text = stringResource(UiR.string.common_delete),
                     fontWeight = FontWeight.Bold
                 )
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel")
+                Text(stringResource(UiR.string.common_cancel))
             }
         }
     )

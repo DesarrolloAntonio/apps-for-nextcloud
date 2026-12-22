@@ -1,6 +1,9 @@
 package com.desarrollodroide.nextcloudapps.feature.news.ui.components
 
+import android.content.res.Resources
 import androidx.compose.foundation.background
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.clickable
@@ -30,9 +33,12 @@ import coil3.compose.SubcomposeAsyncImageContent
 import com.desarrollodroide.nextcloudapps.common.utils.HtmlUtils
 import com.desarrollodroide.nextcloudapps.feature.news.ui.models.ImagePosition
 import com.desarrollodroide.nextcloudapps.feature.news.ui.models.ImageSize
+import com.desarrollodroide.nextcloudapps.feature.ui.components.format
 import com.desarrollodroide.nextcloudapps.feature.ui.image.OversizedImages
 import com.desarrollodroide.nextcloudapps.feature.ui.image.isImageTooLarge
 import com.desarrollodroide.nextcloudapps.model.news.NewsItem
+import com.desarrollodroide.nextcloudapps.news.R
+import com.desarrollodroide.nextcloudapps.ui.R as UiR
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.number
 import kotlinx.datetime.toLocalDateTime
@@ -142,7 +148,7 @@ fun NewsItemCard(
                             Spacer(modifier = Modifier.width(8.dp))
                         }
                         Text(
-                            text = item.title ?: "No title",
+                            text = item.title ?: stringResource(R.string.news_no_title),
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = if (item.unread) FontWeight.Bold else FontWeight.Normal,
                             color = if (isSelected) {
@@ -207,7 +213,7 @@ fun NewsItemCard(
 
                         item.pubDate?.let { timestamp ->
                             Text(
-                                text = formatRelativeDate(timestamp),
+                                text = formatRelativeDate(LocalResources.current, timestamp),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = if (isSelected) {
                                     MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f)
@@ -236,7 +242,7 @@ fun NewsItemCard(
                     Spacer(modifier = Modifier.width(8.dp))
                     Icon(
                         imageVector = Icons.Filled.Star,
-                        contentDescription = "Starred",
+                        contentDescription = stringResource(R.string.news_starred),
                         tint = Color(0xFFFFB300),
                         modifier = Modifier.size(16.dp)
                     )
@@ -315,7 +321,7 @@ private fun CompactLayoutCard(
                         Spacer(modifier = Modifier.width(8.dp))
                     }
                     Text(
-                        text = item.title ?: "No title",
+                        text = item.title ?: stringResource(R.string.news_no_title),
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = if (item.unread) FontWeight.Bold else FontWeight.Normal,
                         color = if (isSelected) {
@@ -361,7 +367,7 @@ private fun CompactLayoutCard(
 
                     item.pubDate?.let { timestamp ->
                         Text(
-                            text = formatRelativeDate(timestamp),
+                            text = formatRelativeDate(LocalResources.current, timestamp),
                             style = MaterialTheme.typography.bodySmall,
                             color = if (isSelected) {
                                 MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f)
@@ -441,7 +447,7 @@ private fun ThumbnailWithStarBadge(
             ) {
                 Icon(
                     imageVector = Icons.Filled.Star,
-                    contentDescription = "Starred",
+                    contentDescription = stringResource(R.string.news_starred),
                     tint = Color(0xFFFFB300),
                     modifier = Modifier.size(14.dp)
                 )
@@ -514,7 +520,7 @@ private fun ThumbnailImage(
  * Formats timestamp as relative date (e.g., "2 hours ago", "Yesterday")
  */
 @OptIn(ExperimentalTime::class)
-private fun formatRelativeDate(timestamp: Long): String {
+private fun formatRelativeDate(resources: Resources, timestamp: Long): String {
     return try {
         val instant = Instant.fromEpochSeconds(timestamp)
         val now = kotlin.time.Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault())
@@ -529,18 +535,18 @@ private fun formatRelativeDate(timestamp: Long): String {
             val minutesDiff = (now.hour * 60 + now.minute) - (localDateTime.hour * 60 + localDateTime.minute)
 
             return when {
-                minutesDiff < 1 -> "Just now"
-                minutesDiff < 60 -> "${minutesDiff}m ago"
-                hoursDiff < 24 -> "${hoursDiff}h ago"
-                else -> "Today"
+                minutesDiff < 1 -> resources.getString(R.string.news_just_now)
+                minutesDiff < 60 -> resources.getString(R.string.news_minutes_ago, minutesDiff)
+                hoursDiff < 24 -> resources.getString(R.string.news_hours_ago, hoursDiff)
+                else -> resources.getString(UiR.string.common_today)
             }
         }
 
         when {
-            daysDiff == 1L -> "Yesterday"
-            daysDiff < 7L -> "${daysDiff}d ago"
+            daysDiff == 1L -> resources.getString(R.string.news_yesterday)
+            daysDiff < 7L -> resources.getString(R.string.news_days_ago, daysDiff)
             localDateTime.year == now.year -> {
-                "${localDateTime.day} ${localDateTime.month.name.take(3).lowercase().replaceFirstChar { it.uppercase() }}"
+                localDateTime.date.format("d MMM")
             }
             else -> {
                 "${localDateTime.day}/${localDateTime.month.number}/${localDateTime.year}"

@@ -6,6 +6,7 @@ plugins {
 kotlin {
     sourceSets {
         androidMain.dependencies {
+            implementation(libs.kotlinx.datetime)
             api(projects.core.domain)
             implementation(projects.core.model)
             api(libs.haze)

@@ -9,9 +9,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.desarrollodroide.nextcloudapps.deck.R
+import com.desarrollodroide.nextcloudapps.ui.R as UiR
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -33,7 +36,7 @@ fun EditBoardDialog(
         onDismissRequest = onDismiss,
         title = {
             Text(
-                text = "Edit board title",
+                text = stringResource(R.string.deck_edit_board_title),
                 fontWeight = FontWeight.Bold,
                 fontSize = 20.sp
             )
@@ -49,7 +52,7 @@ fun EditBoardDialog(
                     modifier = Modifier
                         .fillMaxWidth()
                         .focusRequester(focusRequester),
-                    label = { Text("Board title") },
+                    label = { Text(stringResource(R.string.deck_board_title)) },
                     singleLine = true,
                     shape = RoundedCornerShape(12.dp)
                 )
@@ -65,14 +68,14 @@ fun EditBoardDialog(
                 enabled = title.isNotBlank() && title != currentTitle
             ) {
                 Text(
-                    text = "Save",
+                    text = stringResource(UiR.string.common_save),
                     fontWeight = FontWeight.Medium
                 )
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel")
+                Text(stringResource(UiR.string.common_cancel))
             }
         },
         shape = RoundedCornerShape(16.dp)

@@ -1,5 +1,6 @@
 package com.desarrollodroide.nextcloudapps.feature.news.ui.adaptive
 
+import androidx.compose.ui.res.stringResource
 import com.desarrollodroide.nextcloudapps.common.utils.openUrl
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -47,6 +48,8 @@ import com.desarrollodroide.nextcloudapps.feature.ui.components.SettingsRow
 import com.desarrollodroide.nextcloudapps.feature.ui.components.SettingsSectionHeader
 import com.desarrollodroide.nextcloudapps.feature.ui.components.backdropBlurSource
 import com.desarrollodroide.nextcloudapps.feature.ui.components.rememberBackdropBlurState
+import com.desarrollodroide.nextcloudapps.news.R
+import com.desarrollodroide.nextcloudapps.ui.R as UiR
 
 /**
  * Content for the settings pane in the adaptive layout.
@@ -76,7 +79,7 @@ fun NewsSettingsPaneContent(
                 TopAppBar(
                     title = {
                         Text(
-                            text = "News Settings",
+                            text = stringResource(R.string.news_news_settings),
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onBackground
                         )
@@ -92,7 +95,7 @@ fun NewsSettingsPaneContent(
                             ) {
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                                    contentDescription = "Back"
+                                    contentDescription = stringResource(UiR.string.common_back)
                                 )
                             }
                         }
@@ -124,12 +127,12 @@ fun NewsSettingsPaneContent(
                     Spacer(modifier = Modifier.height(topInset))
                 }
                 // The same pieces as the app's Settings, from `feature/ui`, so that both look the same.
-                SettingsSectionHeader(icon = Icons.Outlined.Visibility, label = "Display")
+                SettingsSectionHeader(icon = Icons.Outlined.Visibility, label = stringResource(R.string.news_display))
                 SettingsGroup {
                     SettingsRow(
                         icon = Icons.Outlined.Image,
-                        title = "Show thumbnails",
-                        subtitle = "Display article images in the list",
+                        title = stringResource(R.string.news_show_thumbnails),
+                        subtitle = stringResource(R.string.news_display_article_images_in_the_list),
                         restShape = ExpressiveShape.Cookie,
                         pressShape = ExpressiveShape.Clover,
                         onClick = { onSettingsChange(settings.copy(showThumbnails = !settings.showThumbnails)) },
@@ -144,7 +147,7 @@ fun NewsSettingsPaneContent(
                     if (settings.showThumbnails) {
                         NewsChoiceRow(
                             icon = Icons.AutoMirrored.Outlined.AlignHorizontalRight,
-                            title = "Image position",
+                            title = stringResource(R.string.news_image_position),
                             restShape = ExpressiveShape.Clover,
                             pressShape = ExpressiveShape.Squircle,
                             options = ImagePosition.entries,
@@ -154,7 +157,7 @@ fun NewsSettingsPaneContent(
                         )
                         NewsChoiceRow(
                             icon = Icons.Outlined.PhotoSizeSelectLarge,
-                            title = "Image size",
+                            title = stringResource(R.string.news_image_size),
                             restShape = ExpressiveShape.Sunny,
                             pressShape = ExpressiveShape.Burst,
                             options = ImageSize.entries,
@@ -166,8 +169,8 @@ fun NewsSettingsPaneContent(
 
                     SettingsRow(
                         icon = Icons.Outlined.Opacity,
-                        title = "Dim read articles",
-                        subtitle = "Reduce opacity of read articles",
+                        title = stringResource(R.string.news_dim_read_articles),
+                        subtitle = stringResource(R.string.news_reduce_opacity_of_read_articles),
                         restShape = ExpressiveShape.Cookie,
                         pressShape = ExpressiveShape.Clover,
                         onClick = { onSettingsChange(settings.copy(dimReadArticles = !settings.dimReadArticles)) },
@@ -181,8 +184,8 @@ fun NewsSettingsPaneContent(
 
                     SettingsRow(
                         icon = Icons.Outlined.FolderOff,
-                        title = "Hide empty folders",
-                        subtitle = "Don't show folders without feeds",
+                        title = stringResource(R.string.news_hide_empty_folders),
+                        subtitle = stringResource(R.string.news_dont_show_folders_without_feeds),
                         restShape = ExpressiveShape.Flower,
                         pressShape = ExpressiveShape.Clover,
                         showDivider = false,
@@ -196,15 +199,14 @@ fun NewsSettingsPaneContent(
                     )
                 }
 
-                SettingsSectionHeader(icon = Icons.Outlined.TouchApp, label = "Navigation")
+                SettingsSectionHeader(icon = Icons.Outlined.TouchApp, label = stringResource(R.string.news_navigation))
                 SettingsGroup {
                     // The explanation goes as the row's SUBTITLE: in a loose paragraph below the group it would be
                     // unclear which setting it refers to.
                     NewsChoiceRow(
                         icon = Icons.Outlined.UnfoldMore,
-                        title = "Expand folder by tapping",
-                        subtitle = "Tap anywhere on the folder row to expand it. Long press to " +
-                            "view all its articles.",
+                        title = stringResource(R.string.news_expand_folder_by_tapping),
+                        subtitle = stringResource(R.string.news_tap_anywhere_on_the_folder_row_to_expand_it),
                         restShape = ExpressiveShape.Clover,
                         pressShape = ExpressiveShape.Squircle,
                         showDivider = false,
@@ -215,12 +217,12 @@ fun NewsSettingsPaneContent(
                     )
                 }
 
-                SettingsSectionHeader(icon = Icons.AutoMirrored.Outlined.MenuBook, label = "Reading")
+                SettingsSectionHeader(icon = Icons.AutoMirrored.Outlined.MenuBook, label = stringResource(R.string.news_reading))
                 SettingsGroup {
                     SettingsRow(
                         icon = Icons.Outlined.Drafts,
-                        title = "Mark as read when opened",
-                        subtitle = "Automatically mark articles as read",
+                        title = stringResource(R.string.news_mark_as_read_when_opened),
+                        subtitle = stringResource(R.string.news_automatically_mark_articles_as_read),
                         restShape = ExpressiveShape.Cookie,
                         pressShape = ExpressiveShape.Clover,
                         onClick = { onSettingsChange(settings.copy(markReadOnOpen = !settings.markReadOnOpen)) },
@@ -233,8 +235,8 @@ fun NewsSettingsPaneContent(
                     )
                     SettingsRow(
                         icon = Icons.Outlined.SwipeVertical,
-                        title = "Mark as read on scroll",
-                        subtitle = "Mark articles as read when scrolling past them",
+                        title = stringResource(R.string.news_mark_as_read_on_scroll),
+                        subtitle = stringResource(R.string.news_mark_articles_as_read_when_scrolling_past),
                         restShape = ExpressiveShape.Clover,
                         pressShape = ExpressiveShape.Squircle,
                         onClick = { onSettingsChange(settings.copy(markReadOnScroll = !settings.markReadOnScroll)) },
@@ -248,12 +250,12 @@ fun NewsSettingsPaneContent(
                     )
                 }
 
-                SettingsSectionHeader(icon = Icons.Outlined.Sync, label = "Sync")
+                SettingsSectionHeader(icon = Icons.Outlined.Sync, label = stringResource(R.string.news_sync))
                 SettingsGroup {
                     SettingsRow(
                         icon = Icons.Outlined.Refresh,
-                        title = "Refresh on app open",
-                        subtitle = "Sync articles when opening the app",
+                        title = stringResource(R.string.news_refresh_on_app_open),
+                        subtitle = stringResource(R.string.news_sync_articles_when_opening_the_app),
                         restShape = ExpressiveShape.Flower,
                         pressShape = ExpressiveShape.Clover,
                         showDivider = false,
@@ -267,11 +269,11 @@ fun NewsSettingsPaneContent(
                     )
                 }
 
-                SettingsSectionHeader(icon = Icons.AutoMirrored.Outlined.Article, label = "Articles")
+                SettingsSectionHeader(icon = Icons.AutoMirrored.Outlined.Article, label = stringResource(R.string.news_articles))
                 SettingsGroup {
                     NewsChoiceRow(
                         icon = Icons.AutoMirrored.Outlined.Sort,
-                        title = "Sort order",
+                        title = stringResource(R.string.news_sort_order),
                         restShape = ExpressiveShape.Cookie,
                         pressShape = ExpressiveShape.Clover,
                         options = NewsSortOption.entries,
@@ -283,7 +285,7 @@ fun NewsSettingsPaneContent(
                     )
                     NewsChoiceRow(
                         icon = Icons.Outlined.SwipeLeft,
-                        title = "Swipe left action",
+                        title = stringResource(R.string.news_swipe_left_action),
                         restShape = ExpressiveShape.Clover,
                         pressShape = ExpressiveShape.Squircle,
                         options = NewsSwipeAction.entries,
@@ -293,7 +295,7 @@ fun NewsSettingsPaneContent(
                     )
                     NewsChoiceRow(
                         icon = Icons.Outlined.SwipeRight,
-                        title = "Swipe right action",
+                        title = stringResource(R.string.news_swipe_right_action),
                         restShape = ExpressiveShape.Sunny,
                         pressShape = ExpressiveShape.Burst,
                         showDivider = false,
@@ -304,11 +306,11 @@ fun NewsSettingsPaneContent(
                     )
                 }
 
-                SettingsSectionHeader(icon = Icons.Outlined.Info, label = "About")
+                SettingsSectionHeader(icon = Icons.Outlined.Info, label = stringResource(UiR.string.common_about))
                 SettingsGroup {
                     SettingsRow(
                         icon = Icons.Outlined.Tag,
-                        title = "Version",
+                        title = stringResource(UiR.string.common_version),
                         restShape = ExpressiveShape.Cookie,
                         pressShape = ExpressiveShape.Clover,
                         trailing = {
@@ -321,7 +323,7 @@ fun NewsSettingsPaneContent(
                     )
                     SettingsRow(
                         icon = Icons.Outlined.RssFeed,
-                        title = "Nextcloud News",
+                        title = stringResource(R.string.news_nextcloud_news),
                         subtitle = "apps.nextcloud.com/apps/news",
                         restShape = ExpressiveShape.Sunny,
                         pressShape = ExpressiveShape.Burst,

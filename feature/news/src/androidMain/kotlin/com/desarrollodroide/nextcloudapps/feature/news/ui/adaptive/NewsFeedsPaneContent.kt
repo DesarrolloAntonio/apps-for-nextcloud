@@ -10,6 +10,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.Alignment
@@ -30,6 +31,8 @@ import com.desarrollodroide.nextcloudapps.feature.ui.components.backdropBlurSour
 import com.desarrollodroide.nextcloudapps.feature.ui.components.rememberBackdropBlurState
 import com.desarrollodroide.nextcloudapps.model.news.NewsFeed
 import com.desarrollodroide.nextcloudapps.model.news.NewsFolder
+import com.desarrollodroide.nextcloudapps.news.R
+import com.desarrollodroide.nextcloudapps.ui.R as UiR
 
 /**
  * Content for the feeds list pane in the adaptive layout.
@@ -108,7 +111,7 @@ fun NewsFeedsPaneContent(
                 TopAppBar(
                     title = {
                         Text(
-                            text = "News",
+                            text = stringResource(UiR.string.common_news),
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onBackground
                         )
@@ -123,7 +126,7 @@ fun NewsFeedsPaneContent(
                         ) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                                contentDescription = "Back"
+                                contentDescription = stringResource(UiR.string.common_back)
                             )
                         }
                     },
@@ -138,7 +141,7 @@ fun NewsFeedsPaneContent(
                                 isSyncing = isSyncing,
                                 onClick = onSyncClick,
                                 icon = Icons.Outlined.Sync,
-                                contentDescription = "Sync pending changes",
+                                contentDescription = stringResource(UiR.string.common_sync_pending_changes),
                                 count = pendingSyncCount
                             )
                         }
@@ -153,7 +156,9 @@ fun NewsFeedsPaneContent(
                                         contentColor = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 ) {
-                                    Icon(imageVector = Icons.Outlined.Add, contentDescription = "Add")
+                                    Icon(
+                                        imageVector = Icons.Outlined.Add, contentDescription = stringResource(UiR.string.common_add)
+                                    )
                                 }
                                 AppDropdownMenu(
                                     expanded = showAddMenu,
@@ -177,7 +182,7 @@ fun NewsFeedsPaneContent(
                         ) {
                             Icon(
                                 imageVector = Icons.Outlined.Settings,
-                                contentDescription = "Settings"
+                                contentDescription = stringResource(UiR.string.common_settings)
                             )
                         }
                     },
@@ -190,7 +195,7 @@ fun NewsFeedsPaneContent(
             },
             floatingActionButton = {
                 if (!isExpanded) {
-                    AppCreateFab(contentDescription = "Add") { expanded, dismiss ->
+                    AppCreateFab(contentDescription = stringResource(UiR.string.common_add)) { expanded, dismiss ->
                         AppDropdownMenu(expanded = expanded, onDismissRequest = dismiss) {
                             NewsAddMenuItems(
                                 onNewFeed = { dismiss(); showAddFeedDialog = true },
@@ -294,9 +299,9 @@ fun NewsFeedsPaneContent(
     folderToDelete?.let { folder ->
         AlertDialog(
             onDismissRequest = { folderToDelete = null },
-            title = { Text("Delete folder?") },
+            title = { Text(stringResource(R.string.news_delete_folder)) },
             text = {
-                Text("\"${folder.name}\" will be removed. Its feeds are kept, outside any folder.")
+                Text(stringResource(R.string.news_will_be_removed_its_feeds_are_kept_outside, folder.name))
             },
             confirmButton = {
                 TextButton(
@@ -305,12 +310,12 @@ fun NewsFeedsPaneContent(
                         folderToDelete = null
                     }
                 ) {
-                    Text("Delete", color = MaterialTheme.colorScheme.error)
+                    Text(stringResource(UiR.string.common_delete), color = MaterialTheme.colorScheme.error)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { folderToDelete = null }) {
-                    Text("Cancel")
+                    Text(stringResource(UiR.string.common_cancel))
                 }
             }
         )
@@ -346,11 +351,10 @@ fun NewsFeedsPaneContent(
     feedToDelete?.let { feed ->
         AlertDialog(
             onDismissRequest = { feedToDelete = null },
-            title = { Text("Unsubscribe?") },
+            title = { Text(stringResource(R.string.news_unsubscribe_question)) },
             text = {
                 Text(
-                    "\"${feed.title}\" and its articles will be removed from the server. " +
-                        "You can subscribe again with the same URL."
+                    stringResource(R.string.news_and_its_articles_will_be_removed_from_the, feed.title)
                 )
             },
             confirmButton = {
@@ -360,12 +364,12 @@ fun NewsFeedsPaneContent(
                         feedToDelete = null
                     }
                 ) {
-                    Text("Unsubscribe", color = MaterialTheme.colorScheme.error)
+                    Text(stringResource(R.string.news_unsubscribe), color = MaterialTheme.colorScheme.error)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { feedToDelete = null }) {
-                    Text("Cancel")
+                    Text(stringResource(UiR.string.common_cancel))
                 }
             }
         )
@@ -382,12 +386,12 @@ private fun RenameFeedDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Rename feed") },
+        title = { Text(stringResource(R.string.news_rename_feed)) },
         text = {
             OutlinedTextField(
                 value = title,
                 onValueChange = { title = it },
-                label = { Text("Feed name") },
+                label = { Text(stringResource(R.string.news_feed_name)) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
@@ -397,11 +401,11 @@ private fun RenameFeedDialog(
                 onClick = { onConfirm(title.trim()) },
                 enabled = title.isNotBlank() && title.trim() != initialTitle
             ) {
-                Text("Save")
+                Text(stringResource(UiR.string.common_save))
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+            TextButton(onClick = onDismiss) { Text(stringResource(UiR.string.common_cancel)) }
         }
     )
 }
@@ -419,7 +423,7 @@ private fun MoveFeedDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Move feed") },
+        title = { Text(stringResource(R.string.news_move_feed)) },
         text = {
             Column {
                 Text(
@@ -432,11 +436,11 @@ private fun MoveFeedDialog(
                 Spacer(modifier = Modifier.height(12.dp))
                 // With no folders the only option would be the one it already has, so just say so.
                 if (folders.isEmpty()) {
-                    Text("You don't have any folders yet. Create one first.")
+                    Text(stringResource(R.string.news_you_dont_have_any_folders_yet_create_one))
                 } else {
                     Column(modifier = Modifier.selectableGroup()) {
                         MoveFeedOption(
-                            label = "No folder",
+                            label = stringResource(UiR.string.common_no_folder),
                             selected = selected == null,
                             onClick = { selected = null }
                         )
@@ -456,11 +460,11 @@ private fun MoveFeedDialog(
                 onClick = { onConfirm(selected) },
                 enabled = folders.isNotEmpty() && selected != currentFolderId
             ) {
-                Text("Move")
+                Text(stringResource(UiR.string.common_move))
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+            TextButton(onClick = onDismiss) { Text(stringResource(UiR.string.common_cancel)) }
         }
     )
 }
@@ -501,13 +505,13 @@ private fun AddFeedDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Add Feed") },
+        title = { Text(stringResource(R.string.news_add_feed)) },
         text = {
             Column {
                 OutlinedTextField(
                     value = feedUrl,
                     onValueChange = { feedUrl = it },
-                    label = { Text("Feed URL") },
+                    label = { Text(stringResource(R.string.news_feed_url)) },
                     placeholder = { Text("https://example.com/feed.xml") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
@@ -518,10 +522,10 @@ private fun AddFeedDialog(
 
                     Box {
                         OutlinedTextField(
-                            value = folders.find { it.id == selectedFolderId }?.name ?: "No folder",
+                            value = folders.find { it.id == selectedFolderId }?.name ?: stringResource(UiR.string.common_no_folder),
                             onValueChange = {},
                             readOnly = true,
-                            label = { Text("Folder (optional)") },
+                            label = { Text(stringResource(R.string.news_folder_optional)) },
                             trailingIcon = {
                                 IconButton(onClick = { showFolderDropdown = true }) {
                                     Icon(Icons.Outlined.ArrowDropDown, contentDescription = null)
@@ -535,7 +539,7 @@ private fun AddFeedDialog(
                             onDismissRequest = { showFolderDropdown = false }
                         ) {
                             DropdownMenuItem(
-                                text = { Text("No folder") },
+                                text = { Text(stringResource(UiR.string.common_no_folder)) },
                                 onClick = {
                                     selectedFolderId = null
                                     showFolderDropdown = false
@@ -560,12 +564,12 @@ private fun AddFeedDialog(
                 onClick = { onConfirm(feedUrl, selectedFolderId) },
                 enabled = feedUrl.isNotBlank()
             ) {
-                Text("Add")
+                Text(stringResource(UiR.string.common_add))
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel")
+                Text(stringResource(UiR.string.common_cancel))
             }
         }
     )
@@ -580,12 +584,12 @@ private fun AddFolderDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Add Folder") },
+        title = { Text(stringResource(R.string.news_add_folder)) },
         text = {
             OutlinedTextField(
                 value = folderName,
                 onValueChange = { folderName = it },
-                label = { Text("Folder Name") },
+                label = { Text(stringResource(R.string.news_folder_name)) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
@@ -595,12 +599,12 @@ private fun AddFolderDialog(
                 onClick = { onConfirm(folderName) },
                 enabled = folderName.isNotBlank()
             ) {
-                Text("Add")
+                Text(stringResource(UiR.string.common_add))
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel")
+                Text(stringResource(UiR.string.common_cancel))
             }
         }
     )
@@ -616,12 +620,12 @@ private fun RenameFolderDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Rename folder") },
+        title = { Text(stringResource(R.string.news_rename_folder)) },
         text = {
             OutlinedTextField(
                 value = folderName,
                 onValueChange = { folderName = it },
-                label = { Text("Folder name") },
+                label = { Text(stringResource(UiR.string.common_folder_name)) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
@@ -631,12 +635,12 @@ private fun RenameFolderDialog(
                 onClick = { onConfirm(folderName.trim()) },
                 enabled = folderName.isNotBlank() && folderName.trim() != initialName
             ) {
-                Text("Save")
+                Text(stringResource(UiR.string.common_save))
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel")
+                Text(stringResource(UiR.string.common_cancel))
             }
         }
     )
@@ -649,13 +653,13 @@ private fun ColumnScope.NewsAddMenuItems(
     onNewFolder: () -> Unit,
 ) {
     AppDropdownMenuItem(
-        text = "New feed",
+        text = stringResource(R.string.news_new_feed),
         icon = Icons.Outlined.RssFeed,
         accent = AppMenuAccent.Orange,
         onClick = onNewFeed
     )
     AppDropdownMenuItem(
-        text = "New folder",
+        text = stringResource(UiR.string.common_new_folder),
         icon = Icons.Outlined.CreateNewFolder,
         accent = AppMenuAccent.Blue,
         onClick = onNewFolder

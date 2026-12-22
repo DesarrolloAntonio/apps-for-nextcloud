@@ -1,6 +1,8 @@
 package com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.components
 
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.background
@@ -25,10 +27,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.desarrollodroide.nextcloudapps.bookmarks.R
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenu
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.models.BookmarkAction
 import com.desarrollodroide.nextcloudapps.model.bookmarks.Bookmark
-import com.desarrollodroide.nextcloudapps.common.utils.countOf
+import com.desarrollodroide.nextcloudapps.ui.R as UiR
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -179,12 +182,12 @@ fun BookmarkCard(
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.CloudOff,
-                                    contentDescription = "Not synchronized",
+                                    contentDescription = stringResource(UiR.string.common_not_synchronized),
                                     modifier = Modifier.size(12.dp),
                                     tint = MaterialTheme.colorScheme.onTertiaryContainer
                                 )
                                 Text(
-                                    text = "Pending",
+                                    text = stringResource(UiR.string.common_pending),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onTertiaryContainer,
                                     modifier = Modifier.padding(start = 4.dp)
@@ -195,7 +198,7 @@ fun BookmarkCard(
                         if (!bookmark.available) {
                             Icon(
                                 imageVector = Icons.Default.LinkOff,
-                                contentDescription = "Unavailable",
+                                contentDescription = stringResource(R.string.bookmarks_unavailable),
                                 modifier = Modifier.size(14.dp),
                                 tint = MaterialTheme.colorScheme.error
                             )
@@ -204,7 +207,7 @@ fun BookmarkCard(
                         if (bookmark.archivedFile != null) {
                             Icon(
                                 imageVector = Icons.Default.Archive,
-                                contentDescription = "Archived",
+                                contentDescription = stringResource(UiR.string.common_archived),
                                 modifier = Modifier.size(14.dp),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
                             )
@@ -213,7 +216,11 @@ fun BookmarkCard(
                         if (bookmark.folders.size > 1) {
                             Icon(
                                 imageVector = Icons.Default.FolderCopy,
-                                contentDescription = "In " + countOf(bookmark.folders.size, "folder"),
+                                contentDescription = pluralStringResource(
+                                    R.plurals.bookmarks_in_folder_count,
+                                    bookmark.folders.size,
+                                    bookmark.folders.size
+                                ),
                                 modifier = Modifier.size(14.dp),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
                             )
@@ -241,7 +248,7 @@ fun BookmarkCard(
                         ) {
                             Icon(
                                 imageVector = Icons.Default.MoreVert,
-                                contentDescription = "More options",
+                                contentDescription = stringResource(UiR.string.common_more_options),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }

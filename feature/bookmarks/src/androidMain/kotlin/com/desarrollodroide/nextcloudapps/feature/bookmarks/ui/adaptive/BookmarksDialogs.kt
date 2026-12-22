@@ -17,8 +17,11 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.desarrollodroide.nextcloudapps.bookmarks.R
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.components.BookmarkDetailSheet
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.dialogs.*
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.models.parseTags
@@ -26,7 +29,7 @@ import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.models.BookmarksU
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.viewmodel.BookmarksViewModel
 import com.desarrollodroide.nextcloudapps.model.bookmarks.Bookmark
 import com.desarrollodroide.nextcloudapps.model.bookmarks.Folder
-import com.desarrollodroide.nextcloudapps.common.utils.countOf
+import com.desarrollodroide.nextcloudapps.ui.R as UiR
 import kotlinx.coroutines.launch
 
 /** All the dialogs shared between the panes of the adaptive screen. */
@@ -100,7 +103,7 @@ fun BookmarksDialogs(
 
     bookmarkToMove?.let { bookmark ->
         FolderPickerDialog(
-            title = "Move bookmark",
+            title = stringResource(R.string.bookmarks_move_bookmark),
             folders = uiState.folders,
             currentUserId = uiState.currentUserId,
             writableSharedFolders = uiState.writableSharedFolders,
@@ -139,7 +142,7 @@ fun BookmarksDialogs(
     if (uiState.showMoveFolderPicker) {
         uiState.movingFolder?.let { folder ->
             FolderPickerDialog(
-                title = "Move folder",
+                title = stringResource(R.string.bookmarks_move_folder),
                 folders = uiState.folders,
                 currentUserId = uiState.currentUserId,
                 writableSharedFolders = uiState.writableSharedFolders,
@@ -175,8 +178,8 @@ fun BookmarksDialogs(
                     tint = MaterialTheme.colorScheme.error
                 )
             },
-            title = { Text("Delete Tag") },
-            text = { Text("Are you sure you want to delete the tag \"$tag\"? It will be removed from all bookmarks.") },
+            title = { Text(stringResource(R.string.bookmarks_delete_tag)) },
+            text = { Text(stringResource(R.string.bookmarks_are_you_sure_you_want_to_delete_the_tag_it, tag)) },
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -187,12 +190,12 @@ fun BookmarksDialogs(
                         contentColor = MaterialTheme.colorScheme.error
                     )
                 ) {
-                    Text("Delete")
+                    Text(stringResource(UiR.string.common_delete))
                 }
             },
             dismissButton = {
                 TextButton(onClick = onDismissTagDelete) {
-                    Text("Cancel")
+                    Text(stringResource(UiR.string.common_cancel))
                 }
             }
         )
@@ -267,16 +270,19 @@ SelectionContainer {
                     tint = MaterialTheme.colorScheme.error
                 )
             },
-            title = { Text("Move " + countOf(uiState.selectedBookmarks.size, "bookmark") + " to trash?") },
+            title = { Text(pluralStringResource(
+                R.plurals.bookmarks_move_bookmarks_to_trash,
+                uiState.selectedBookmarks.size,
+                uiState.selectedBookmarks.size
+            )) },
             // With one bookmark selected, both the title and the body must be singular.
             text = {
                 val one = uiState.selectedBookmarks.size == 1
                 Text(
                     if (one) {
-                        "This bookmark will be moved to the trash. You can restore it from there."
+                        stringResource(R.string.bookmarks_this_bookmark_will_be_moved_to_the_trash)
                     } else {
-                        "Selected bookmarks will be moved to the trash. " +
-                            "You can restore them from there."
+                        stringResource(R.string.bookmarks_selected_bookmarks_will_be_moved_to_the)
                     }
                 )
             },
@@ -287,12 +293,12 @@ SelectionContainer {
                         onDismissBulkDelete()
                     }
                 ) {
-                    Text("Move to trash")
+                    Text(stringResource(R.string.bookmarks_move_to_trash))
                 }
             },
             dismissButton = {
                 TextButton(onClick = onDismissBulkDelete) {
-                    Text("Cancel")
+                    Text(stringResource(UiR.string.common_cancel))
                 }
             }
         )
@@ -310,14 +316,18 @@ SelectionContainer {
                     tint = MaterialTheme.colorScheme.error
                 )
             },
-            title = { Text("Delete " + countOf(uiState.selectedFolders.size, "folder") + "?") },
+            title = { Text(pluralStringResource(
+                R.plurals.bookmarks_delete_folders,
+                uiState.selectedFolders.size,
+                uiState.selectedFolders.size
+            )) },
             text = {
                 val single = uiState.selectedFolders.size == 1
                 Text(
                     if (single) {
-                        "The folder and the bookmarks inside it will be moved to the trash."
+                        stringResource(R.string.bookmarks_the_folder_and_the_bookmarks_inside_it_will)
                     } else {
-                        "The folders and the bookmarks inside them will be moved to the trash."
+                        stringResource(R.string.bookmarks_the_folders_and_the_bookmarks_inside_them)
                     }
                 )
             },
@@ -328,12 +338,12 @@ SelectionContainer {
                         onDismissBulkFolderDelete()
                     }
                 ) {
-                    Text("Delete")
+                    Text(stringResource(UiR.string.common_delete))
                 }
             },
             dismissButton = {
                 TextButton(onClick = onDismissBulkFolderDelete) {
-                    Text("Cancel")
+                    Text(stringResource(UiR.string.common_cancel))
                 }
             }
         )
@@ -341,7 +351,11 @@ SelectionContainer {
 
     if (showBulkMoveDialog) {
         FolderPickerDialog(
-            title = "Move " + countOf(uiState.selectedBookmarks.size, "bookmark"),
+            title = pluralStringResource(
+                R.plurals.bookmarks_move_bookmarks,
+                uiState.selectedBookmarks.size,
+                uiState.selectedBookmarks.size
+            ),
             folders = uiState.folders,
             currentUserId = uiState.currentUserId,
             writableSharedFolders = uiState.writableSharedFolders,
@@ -355,7 +369,11 @@ SelectionContainer {
 
     if (showBulkFolderMoveDialog) {
         FolderPickerDialog(
-            title = "Move " + countOf(uiState.selectedFolders.size, "folder"),
+            title = pluralStringResource(
+                R.plurals.bookmarks_move_folders,
+                uiState.selectedFolders.size,
+                uiState.selectedFolders.size
+            ),
             folders = uiState.folders,
             currentUserId = uiState.currentUserId,
             writableSharedFolders = uiState.writableSharedFolders,
@@ -392,19 +410,19 @@ private fun BulkTagDialog(
         // Without `imePadding` the buttons are hidden UNDER the keyboard.
         modifier = Modifier.imePadding(),
         onDismissRequest = onDismiss,
-        title = { Text("Add Tags") },
+        title = { Text(stringResource(R.string.bookmarks_add_tags_title_case)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedTextField(
                     value = tagsText,
                     onValueChange = { tagsText = it },
-                    label = { Text("Tags (comma separated)") },
+                    label = { Text(stringResource(R.string.bookmarks_tags_comma_separated)) },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true
                 )
                 if (availableTags.isNotEmpty()) {
                     Text(
-                        "Suggestions:",
+                        stringResource(R.string.bookmarks_suggestions),
                         fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
                     )
@@ -433,12 +451,12 @@ private fun BulkTagDialog(
                 },
                 enabled = tagsText.isNotBlank()
             ) {
-                Text("Apply")
+                Text(stringResource(UiR.string.common_apply))
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel")
+                Text(stringResource(UiR.string.common_cancel))
             }
         }
     )

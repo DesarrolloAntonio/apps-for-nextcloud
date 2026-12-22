@@ -1,5 +1,6 @@
 package com.desarrollodroide.nextcloudapps.feature.login.ui.screens
 
+import androidx.compose.ui.res.stringResource
 import com.desarrollodroide.nextcloudapps.common.utils.openUrl
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.foundation.background
@@ -39,6 +40,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
+import com.desarrollodroide.nextcloudapps.login.R
 import com.desarrollodroide.nextcloudapps.model.AppLinks
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -62,6 +64,7 @@ import com.desarrollodroide.nextcloudapps.feature.login.ui.components.LoadingDia
 import com.desarrollodroide.nextcloudapps.feature.login.ui.components.QrLoginScanner
 import com.desarrollodroide.nextcloudapps.feature.login.navigation.LoginNavigator
 import com.desarrollodroide.nextcloudapps.feature.login.viewmodel.LoginViewModel
+import com.desarrollodroide.nextcloudapps.ui.R as UiR
 import kotlinx.coroutines.launch
 import androidx.compose.ui.tooling.preview.Preview
 import org.koin.compose.viewmodel.koinViewModel
@@ -231,7 +234,7 @@ internal fun LoginScreen(
         if (loginUiState is LoginUiState.CheckingServer) {
             LoadingDialog(
                 isLoading = true,
-                message = "Connecting to server..."
+                message = stringResource(R.string.login_connecting_to_server)
             )
         }
 
@@ -386,21 +389,21 @@ private fun LogoSection() {
             // Cloud icon
             Icon(
                 imageVector = Icons.Default.Cloud,
-                contentDescription = "Nextcloud",
+                contentDescription = stringResource(R.string.login_nextcloud),
                 modifier = Modifier.size(80.dp),
                 tint = Color.White
             )
         }
 
         Text(
-            text = "Apps for Nextcloud",
+            text = stringResource(UiR.string.common_apps_for_nextcloud),
             fontSize = 32.sp,
             fontWeight = FontWeight.Bold,
             color = Color.White
         )
 
         Text(
-            text = "Deck · Bookmarks · News · Notes",
+            text = stringResource(R.string.login_deck_bookmarks_news_notes),
             fontSize = 14.sp,
             color = Color.White.copy(alpha = 0.8f)
         )
@@ -450,14 +453,14 @@ private fun LoginCard(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text(
-                    text = "Connect to Server",
+                    text = stringResource(R.string.login_connect_to_server),
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = "Enter your Nextcloud server address",
+                    text = stringResource(R.string.login_enter_your_nextcloud_server_address),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center
@@ -468,10 +471,10 @@ private fun LoginCard(
             StyledTextField(
                 value = loginFormState.serverUrl,
                 onValueChange = onServerUrlChange,
-                placeholder = "e.g. cloud.yourdomain.com",
+                placeholder = stringResource(R.string.login_e_g_cloud_yourdomain_com),
                 leadingIcon = Icons.Default.Link,
                 isError = loginFormState.urlError,
-                errorMessage = if (loginFormState.urlError) "Please enter a valid server URL" else null,
+                errorMessage = if (loginFormState.urlError) stringResource(R.string.login_please_enter_a_valid_server_url) else null,
                 validationState = inlineValidation,
                 keyboardOptions = KeyboardOptions(
                     keyboardType = KeyboardType.Uri,
@@ -500,9 +503,7 @@ private fun LoginCard(
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "This connection isn't encrypted. Anyone on the network " +
-                            "between you and the server can read your password and your data. " +
-                            "Use https:// if your server supports it.",
+                        text = stringResource(R.string.login_this_connection_isnt_encrypted_anyone_on),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error
                     )
@@ -538,7 +539,7 @@ private fun LoginCard(
                 } else {
                     // No color of its own, so the disabled state looks dimmed (the button's contentColor).
                     Text(
-                        text = "Connect",
+                        text = stringResource(R.string.login_connect),
                         fontWeight = FontWeight.SemiBold
                     )
                     Spacer(modifier = Modifier.width(8.dp))
@@ -559,7 +560,7 @@ private fun LoginCard(
                     color = MaterialTheme.colorScheme.outlineVariant
                 )
                 Text(
-                    text = "or",
+                    text = stringResource(R.string.login_or),
                     modifier = Modifier.padding(horizontal = 16.dp),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -587,7 +588,7 @@ private fun LoginCard(
                     modifier = Modifier.size(20.dp)
                 )
                 Spacer(modifier = Modifier.width(8.dp))
-                Text(text = "Login with Credentials")
+                Text(text = stringResource(R.string.login_login_with_credentials))
             }
 
             OutlinedButton(
@@ -606,7 +607,7 @@ private fun LoginCard(
                     modifier = Modifier.size(20.dp)
                 )
                 Spacer(modifier = Modifier.width(8.dp))
-                Text(text = "Scan QR Code")
+                Text(text = stringResource(R.string.login_scan_qr_code))
             }
         }
     }
@@ -664,7 +665,7 @@ private fun CredentialsBottomSheet(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "Login with Credentials",
+                    text = stringResource(R.string.login_login_with_credentials),
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold
                 )
@@ -678,14 +679,14 @@ private fun CredentialsBottomSheet(
                 ) {
                     Icon(
                         imageVector = Icons.Default.Close,
-                        contentDescription = "Close",
+                        contentDescription = stringResource(UiR.string.common_close),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
 
             Text(
-                text = "Enter your username and password for $serverUrl",
+                text = stringResource(R.string.login_enter_your_username_and_password_for, serverUrl),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -696,7 +697,7 @@ private fun CredentialsBottomSheet(
             StyledTextField(
                 value = manualLoginState.username,
                 onValueChange = onManualUsernameChange,
-                placeholder = "Username",
+                placeholder = stringResource(R.string.login_username),
                 leadingIcon = Icons.Default.Person,
                 contentType = ContentType.Username,
                 isError = manualLoginState.usernameError != null,
@@ -715,7 +716,7 @@ private fun CredentialsBottomSheet(
             StyledTextField(
                 value = manualLoginState.password,
                 onValueChange = onManualPasswordChange,
-                placeholder = "Password",
+                placeholder = stringResource(R.string.login_password),
                 leadingIcon = Icons.Default.Lock,
                 contentType = ContentType.Password,
                 isError = manualLoginState.passwordError != null,
@@ -749,13 +750,12 @@ private fun CredentialsBottomSheet(
                 Spacer(modifier = Modifier.width(12.dp))
                 Column {
                     Text(
-                        text = "Remember username and server",
+                        text = stringResource(R.string.login_remember_username_and_server),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Text(
-                        text = "Your password is never saved here — your device's " +
-                            "password manager can store it",
+                        text = stringResource(R.string.login_your_password_is_never_saved_here_your),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -815,7 +815,7 @@ private fun CredentialsBottomSheet(
                 } else {
                     // No color of its own, so the disabled state looks dimmed (the button's contentColor).
                     Text(
-                        text = "Sign In",
+                        text = stringResource(R.string.login_sign_in),
                         fontWeight = FontWeight.SemiBold
                     )
                     Spacer(modifier = Modifier.width(8.dp))
@@ -882,7 +882,9 @@ private fun StyledTextField(
                         IconButton(onClick = onTogglePasswordVisibility) {
                             Icon(
                                 imageVector = if (passwordVisible) Icons.Default.Visibility else Icons.Default.VisibilityOff,
-                                contentDescription = if (passwordVisible) "Hide password" else "Show password"
+                                contentDescription = stringResource(
+                                    if (passwordVisible) R.string.login_hide_password else R.string.login_show_password
+                                )
                             )
                         }
                     }
@@ -903,7 +905,7 @@ private fun StyledTextField(
                     {
                         Icon(
                             imageVector = Icons.Default.CheckCircle,
-                            contentDescription = "Server reachable",
+                            contentDescription = stringResource(R.string.login_server_reachable),
                             tint = Color(0xFF2E7D32)
                         )
                     }
@@ -912,7 +914,7 @@ private fun StyledTextField(
                     {
                         Icon(
                             imageVector = Icons.Default.ErrorOutline,
-                            contentDescription = "Server unreachable",
+                            contentDescription = stringResource(R.string.login_server_unreachable),
                             tint = MaterialTheme.colorScheme.error
                         )
                     }
@@ -970,9 +972,9 @@ private fun StyledTextField(
             validationState is ServerValidationUiState.Valid -> {
                 Text(
                     text = if (validationState.version.isNotBlank()) {
-                        "Nextcloud ${validationState.version}"
+                        stringResource(R.string.login_nextcloud_version, validationState.version)
                     } else {
-                        "Nextcloud server detected"
+                        stringResource(R.string.login_nextcloud_server_detected)
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = Color(0xFF2E7D32),
@@ -1008,7 +1010,7 @@ private fun FooterSection() {
                 tint = Color.White.copy(alpha = 0.7f)
             )
             Text(
-                text = "Your data stays on your server",
+                text = stringResource(R.string.login_your_data_stays_on_your_server),
                 style = MaterialTheme.typography.bodySmall,
                 color = Color.White.copy(alpha = 0.7f)
             )
@@ -1029,7 +1031,7 @@ private fun FooterSection() {
                         modifier = Modifier.testTag("login_privacy")
                     ) {
                         Text(
-                            text = "Privacy Policy",
+                            text = stringResource(UiR.string.common_privacy_policy),
                             style = MaterialTheme.typography.bodySmall,
                             color = Color.White.copy(alpha = 0.6f)
                         )
@@ -1048,7 +1050,7 @@ private fun FooterSection() {
                         modifier = Modifier.testTag("login_help")
                     ) {
                         Text(
-                            text = "Help",
+                            text = stringResource(UiR.string.common_help),
                             style = MaterialTheme.typography.bodySmall,
                             color = Color.White.copy(alpha = 0.6f)
                         )

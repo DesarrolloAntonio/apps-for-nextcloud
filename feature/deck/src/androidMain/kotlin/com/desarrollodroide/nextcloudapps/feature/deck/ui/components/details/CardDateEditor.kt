@@ -26,10 +26,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.desarrollodroide.nextcloudapps.deck.R
 import com.desarrollodroide.nextcloudapps.feature.deck.utils.DateColors
 import com.desarrollodroide.nextcloudapps.feature.deck.utils.DateUtils
+import com.desarrollodroide.nextcloudapps.ui.R as UiR
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.TimeZone
@@ -123,7 +126,7 @@ fun CardDateTimePickerDialog(
                         }
                     }
                 ) {
-                    Text("Next")
+                    Text(stringResource(R.string.deck_next))
                 }
             },
             dismissButton = {
@@ -135,10 +138,10 @@ fun CardDateTimePickerDialog(
                                 onDismiss()
                             }
                         ) {
-                            Text("Clear")
+                            Text(stringResource(UiR.string.common_clear))
                         }
                     }
-                    TextButton(onClick = onDismiss) { Text("Cancel") }
+                    TextButton(onClick = onDismiss) { Text(stringResource(UiR.string.common_cancel)) }
                 }
             }
         ) {
@@ -154,7 +157,7 @@ fun CardDateTimePickerDialog(
 
         AlertDialog(
             onDismissRequest = onDismiss,
-            title = { Text("Select time") },
+            title = { Text(stringResource(R.string.deck_select_time)) },
             text = {
                 Box(
                     modifier = Modifier.fillMaxWidth(),
@@ -175,11 +178,11 @@ fun CardDateTimePickerDialog(
                         onDismiss()
                     }
                 ) {
-                    Text("Confirm")
+                    Text(stringResource(R.string.deck_confirm))
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showTimePicker = false }) { Text("Back") }
+                TextButton(onClick = { showTimePicker = false }) { Text(stringResource(UiR.string.common_back)) }
             }
         )
     }

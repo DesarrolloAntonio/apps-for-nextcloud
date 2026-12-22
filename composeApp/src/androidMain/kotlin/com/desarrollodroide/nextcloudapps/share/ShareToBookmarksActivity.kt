@@ -24,6 +24,7 @@ import com.desarrollodroide.nextcloudapps.feature.ui.components.share.removeShar
 import com.desarrollodroide.nextcloudapps.feature.ui.components.share.shareShortcutDestination
 import com.desarrollodroide.nextcloudapps.feature.ui.components.share.shareShortcutId
 import com.desarrollodroide.nextcloudapps.theme.AppTheme
+import com.desarrollodroide.nextcloudapps.ui.R as UiR
 import org.koin.android.ext.android.get
 
 /**
@@ -86,12 +87,16 @@ class ShareToBookmarksActivity : ShareSheetActivity() {
                         context = this@ShareToBookmarksActivity,
                         target = ShareTarget.BOOKMARKS,
                         destination = saved.folderId.toString(),
-                        shortLabel = saved.folderTitle ?: "Bookmarks",
-                        longLabel = "Bookmarks · " + (saved.folderTitle ?: "No folder"),
+                        shortLabel = saved.folderTitle ?: getString(UiR.string.common_bookmarks),
+                        longLabel = getString(
+                            R.string.app_shortcut_bookmarks,
+                            saved.folderTitle ?: getString(UiR.string.common_no_folder)
+                        ),
                         icon = R.drawable.ic_share_target_bookmarks
                     )
-                    val where = saved.folderTitle?.let { " in $it" }.orEmpty()
-                    confirmAndFinish("Saved to Bookmarks$where", saved.pending)
+                    val message = saved.folderTitle?.let { getString(R.string.app_saved_to_bookmarks_in, it) }
+                        ?: getString(R.string.app_saved_to_bookmarks)
+                    confirmAndFinish(message, saved.pending)
                 }
 
                 ShareBookmarkSheet(

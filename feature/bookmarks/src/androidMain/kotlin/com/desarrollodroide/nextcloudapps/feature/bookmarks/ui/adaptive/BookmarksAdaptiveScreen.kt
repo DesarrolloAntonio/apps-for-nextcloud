@@ -25,11 +25,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.platform.Clipboard
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.toClipEntry
+import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.window.core.layout.WindowSizeClass
+import com.desarrollodroide.nextcloudapps.bookmarks.R
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.models.BookmarkAction
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.viewmodel.BookmarksViewModel
 import com.desarrollodroide.nextcloudapps.model.bookmarks.Bookmark
+import com.desarrollodroide.nextcloudapps.ui.R as UiR
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
@@ -362,9 +365,11 @@ fun BookmarksAdaptiveScreen(
                     tint = MaterialTheme.colorScheme.error
                 )
             },
-            title = { Text("Delete permanently?") },
+            title = { Text(stringResource(R.string.bookmarks_delete_permanently_question)) },
             text = {
-                Text("\"${bm.title.ifBlank { bm.url }}\" will be permanently deleted. This action cannot be undone.")
+                Text(
+                    stringResource(R.string.bookmarks_will_be_permanently_deleted_this_action, bm.title.ifBlank { bm.url })
+                )
             },
             confirmButton = {
                 TextButton(
@@ -373,11 +378,13 @@ fun BookmarksAdaptiveScreen(
                         bookmarkToPermanentlyDeleteId = null
                     }
                 ) {
-                    Text("Delete", color = MaterialTheme.colorScheme.error)
+                    Text(stringResource(UiR.string.common_delete), color = MaterialTheme.colorScheme.error)
                 }
             },
             dismissButton = {
-                TextButton(onClick = { bookmarkToPermanentlyDeleteId = null }) { Text("Cancel") }
+                TextButton(onClick = { bookmarkToPermanentlyDeleteId = null }) {
+                    Text(stringResource(UiR.string.common_cancel))
+                }
             }
         )
     }

@@ -1,0 +1,35 @@
+<resources>
+    <string name="login_loading">Loading...</string>
+    <string name="login_close_scanner">Close scanner</string>
+    <string name="login_point_the_camera_at_the_qr_code_from">Point the camera at the QR code from\nSettings → Security → Create new app password</string>
+    <string name="login_camera_access_is_needed_to_scan_the_login">Camera access is needed to scan the login code. You can grant it in Android Settings → Apps → Apps for Nextcloud → Permissions, or sign in with your server address instead.</string>
+    <string name="login_open_app_settings">Open app settings</string>
+    <string name="login_back_to_login">Back to login</string>
+    <string name="login_connecting_to_server">Connecting to server...</string>
+    <string name="login_nextcloud">Nextcloud</string>
+    <string name="login_deck_bookmarks_news_notes">Deck · Bookmarks · News · Notes</string>
+    <string name="login_connect_to_server">Connect to Server</string>
+    <string name="login_enter_your_nextcloud_server_address">Enter your Nextcloud server address</string>
+    <string name="login_e_g_cloud_yourdomain_com">e.g. cloud.yourdomain.com</string>
+    <string name="login_please_enter_a_valid_server_url">Please enter a valid server URL</string>
+    <string name="login_this_connection_isnt_encrypted_anyone_on">This connection isn\'t encrypted. Anyone on the network between you and the server can read your password and your data. Use https:// if your server supports it.</string>
+    <string name="login_connect">Connect</string>
+    <string name="login_login_with_credentials">Login with Credentials</string>
+    <string name="login_scan_qr_code">Scan QR Code</string>
+    <string name="login_enter_your_username_and_password_for">Enter your username and password for %1$s</string>
+    <string name="login_username">Username</string>
+    <string name="login_password">Password</string>
+    <string name="login_remember_username_and_server">Remember username and server</string>
+    <string name="login_your_password_is_never_saved_here_your">Your password is never saved here — your device\'s password manager can store it</string>
+    <string name="login_sign_in">Sign In</string>
+    <string name="login_hide_password">Hide password</string>
+    <string name="login_show_password">Show password</string>
+    <string name="login_server_reachable">Server reachable</string>
+    <string name="login_server_unreachable">Server unreachable</string>
+    <string name="login_nextcloud_version">Nextcloud %1$s</string>
+    <string name="login_nextcloud_server_detected">Nextcloud server detected</string>
+    <string name="login_your_data_stays_on_your_server">Your data stays on your server</string>
+    <string name="login_login_to_nextcloud">Login to Nextcloud</string>
+    <string name="login_couldnt_load_the_login_page_check_your">Couldn\'t load the login page. Check your connection.</string>
+    <string name="login_or">or</string>
+</resources>

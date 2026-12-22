@@ -31,6 +31,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -39,6 +40,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.desarrollodroide.nextcloudapps.deck.R
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.content.UpcomingCardsContent
 import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.BoardContentViewModel
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.card.CardMenuActions
@@ -50,6 +52,7 @@ import com.desarrollodroide.nextcloudapps.feature.ui.components.BackdropBlurTopB
 import com.desarrollodroide.nextcloudapps.feature.ui.components.backdropBlurSource
 import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.SessionUseCase
 import com.desarrollodroide.nextcloudapps.feature.ui.components.rememberBackdropBlurState
+import com.desarrollodroide.nextcloudapps.ui.R as UiR
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 
@@ -184,7 +187,7 @@ private fun UpcomingCardsListContent(
                     TopAppBar(
                         title = {
                             Text(
-                                text = "Upcoming cards",
+                                text = stringResource(R.string.deck_upcoming_cards),
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onBackground
                             )
@@ -200,7 +203,7 @@ private fun UpcomingCardsListContent(
                                 ) {
                                     Icon(
                                         imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                                        contentDescription = "Back"
+                                        contentDescription = stringResource(UiR.string.common_back)
                                     )
                                 }
                             }
@@ -295,18 +298,18 @@ private fun UpcomingCardsListContent(
     deletingCard?.let { card ->
         AlertDialog(
             onDismissRequest = { deletingCard = null },
-            title = { Text("Delete card") },
-            text = { Text("Delete \"${card.title}\"? This can't be undone.") },
+            title = { Text(stringResource(R.string.deck_delete_card)) },
+            text = { Text(stringResource(R.string.deck_delete_this_cant_be_undone, card.title)) },
             confirmButton = {
                 TextButton(onClick = {
                     viewModel.deleteCard(card)
                     deletingCard = null
                 }) {
-                    Text("Delete", color = MaterialTheme.colorScheme.error)
+                    Text(stringResource(UiR.string.common_delete), color = MaterialTheme.colorScheme.error)
                 }
             },
             dismissButton = {
-                TextButton(onClick = { deletingCard = null }) { Text("Cancel") }
+                TextButton(onClick = { deletingCard = null }) { Text(stringResource(UiR.string.common_cancel)) }
             }
         )
     }

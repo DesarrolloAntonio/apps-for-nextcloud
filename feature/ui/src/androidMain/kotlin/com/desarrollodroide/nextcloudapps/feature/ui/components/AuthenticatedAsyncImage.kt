@@ -16,6 +16,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.stringResource
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
 import coil3.compose.AsyncImagePainter
@@ -25,6 +26,7 @@ import coil3.compose.SubcomposeAsyncImageContent
 import coil3.network.ktor3.KtorNetworkFetcherFactory
 import coil3.request.CachePolicy
 import coil3.request.crossfade
+import com.desarrollodroide.nextcloudapps.ui.R
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.cookies.HttpCookies
@@ -149,7 +151,7 @@ fun AuthenticatedAsyncImage(
                 ) {
                     Icon(
                         imageVector = Icons.Default.BrokenImage,
-                        contentDescription = "Error loading image",
+                        contentDescription = stringResource(R.string.ui_error_loading_image),
                         tint = MaterialTheme.colorScheme.error
                     )
                 }

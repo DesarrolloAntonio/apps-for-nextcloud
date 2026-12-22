@@ -11,11 +11,13 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.desarrollodroide.nextcloudapps.model.notes.Note
+import com.desarrollodroide.nextcloudapps.notes.R
 
 @Composable
 fun NoteGridCard(
@@ -52,7 +54,7 @@ fun NoteGridCard(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = note.title.ifBlank { "Untitled" },
+                        text = note.title.ifBlank { stringResource(R.string.notes_untitled) },
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 2,
@@ -67,8 +69,8 @@ fun NoteGridCard(
                             imageVector = if (note.favorite) Icons.Default.Star
                             else Icons.Outlined.StarBorder,
                             // Without a name, TalkBack reads just "button". Same text as the list card.
-                            contentDescription = if (note.favorite) "Remove from favorites"
-                            else "Add to favorites",
+                            contentDescription = if (note.favorite) stringResource(R.string.notes_remove_from_favorites)
+                            else stringResource(R.string.notes_add_to_favorites),
                             tint = if (note.favorite) MaterialTheme.colorScheme.primary
                             else MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(16.dp)
@@ -114,7 +116,7 @@ fun NoteGridCard(
                 if (note.readonly) {
                     Icon(
                         imageVector = Icons.Default.Lock,
-                        contentDescription = "Read-only",
+                        contentDescription = stringResource(R.string.notes_read_only),
                         modifier = Modifier.size(13.dp).padding(end = 1.dp),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )

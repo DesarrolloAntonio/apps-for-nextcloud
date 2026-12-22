@@ -13,6 +13,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringResource
+import com.desarrollodroide.nextcloudapps.deck.R
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.details.CardDetailHero
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.content.CardDetailsContent
 import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.BoardContentViewModel
@@ -84,7 +87,7 @@ fun CardDetailsPaneContent(
             modifier = Modifier.fillMaxSize(),
             contentAlignment = Alignment.Center
         ) {
-            Text("Card not found")
+            Text(stringResource(R.string.deck_card_not_found))
         }
         return
     }
@@ -93,15 +96,16 @@ fun CardDetailsPaneContent(
 
     // Upload a file as an attachment. Shared between the clipboard and the system picker because
     // the only difference between the two is where the bytes come from.
+    val resources = LocalResources.current
     val uploadAttachment: (PickedFile?) -> Unit = { picked ->
         if (picked == null) {
-            failure = "Couldn't read that file"
+            failure = resources.getString(R.string.deck_couldnt_read_that_file)
         } else {
             isUploadingAttachment = true
             coroutineScope.launch {
                 viewModel.uploadAttachment(cardId, card.stackId, picked.fileName, picked.bytes)
                     .onSuccess { attachments = attachments + it }
-                    .onFailure { failure = it.message ?: "Upload failed" }
+                    .onFailure { failure = it.message ?: resources.getString(R.string.deck_upload_failed) }
                 isUploadingAttachment = false
             }
         }
@@ -240,7 +244,7 @@ fun CardDetailsPaneContent(
                             coroutineScope.launch {
                                 viewModel.deleteAttachment(cardId, card.stackId, attachmentId, attachmentType)
                                     .onSuccess { attachments = attachments.filter { it.id != attachmentId } }
-                                    .onFailure { failure = it.message ?: "Couldn't delete the attachment" }
+                                    .onFailure { failure = it.message ?: resources.getString(R.string.deck_couldnt_delete_the_attachment) }
                             }
                         },
                         onAddComment = { message, parentId ->
@@ -248,7 +252,7 @@ fun CardDetailsPaneContent(
                             try {
                                 viewModel.createComment(cardId, message, parentId)
                                     .onSuccess { comments = listOf(it) + comments }
-                                    .onFailure { failure = it.message ?: "Couldn't add the comment" }
+                                    .onFailure { failure = it.message ?: resources.getString(R.string.deck_couldnt_add_the_comment) }
                                     .isSuccess
                             } finally {
                                 commentWrites--
@@ -260,7 +264,7 @@ fun CardDetailsPaneContent(
                                 try {
                                     viewModel.deleteComment(cardId, commentId)
                                         .onSuccess { comments = comments.filter { it.id != commentId } }
-                                        .onFailure { failure = it.message ?: "Couldn't delete the comment" }
+                                        .onFailure { failure = it.message ?: resources.getString(R.string.deck_couldnt_delete_the_comment) }
                                 } finally {
                                     commentWrites--
                                 }

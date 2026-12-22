@@ -24,6 +24,7 @@ import com.desarrollodroide.nextcloudapps.feature.ui.components.share.removeShar
 import com.desarrollodroide.nextcloudapps.feature.ui.components.share.shareShortcutDestination
 import com.desarrollodroide.nextcloudapps.feature.ui.components.share.shareShortcutId
 import com.desarrollodroide.nextcloudapps.theme.AppTheme
+import com.desarrollodroide.nextcloudapps.ui.R as UiR
 import org.koin.android.ext.android.get
 
 /** "Add to Deck" in the share sheet. See ShareToBookmarksActivity. */
@@ -81,14 +82,16 @@ class ShareToDeckActivity : ShareSheetActivity() {
                         context = this@ShareToDeckActivity,
                         target = ShareTarget.DECK,
                         destination = deckShortcutDestination(saved.boardId, saved.stackId),
-                        shortLabel = saved.stackTitle ?: "Deck",
-                        longLabel = "Deck · $where",
+                        shortLabel = saved.stackTitle ?: getString(UiR.string.common_deck),
+                        longLabel = getString(R.string.app_shortcut_deck, where),
                         icon = R.drawable.ic_share_target_deck
                     )
                     val message = if (saved.cardTitle != null) {
-                        "Added to '${saved.cardTitle}'"
+                        getString(R.string.app_added_to, saved.cardTitle)
+                    } else if (where.isNotEmpty()) {
+                        getString(R.string.app_added_to_deck_in, where)
                     } else {
-                        "Added to Deck" + where.takeIf { it.isNotEmpty() }?.let { " in $it" }.orEmpty()
+                        getString(R.string.app_added_to_deck)
                     }
                     confirmAndFinish(message, saved.pending)
                 }

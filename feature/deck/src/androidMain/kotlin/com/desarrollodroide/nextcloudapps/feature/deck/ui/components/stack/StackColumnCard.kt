@@ -18,6 +18,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -34,6 +35,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
+import com.desarrollodroide.nextcloudapps.deck.R
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenu
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenuDivider
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenuHeader
@@ -48,6 +50,7 @@ import com.desarrollodroide.nextcloudapps.feature.deck.ui.reorder.reorderableCar
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.reorder.reorderableColumn
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.reorder.reorderableColumnHeader
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.reorder.reorderableColumnList
+import com.desarrollodroide.nextcloudapps.ui.R as UiR
 
 /**
  * A stack column card component that displays a stack with its header, cards list, and add button.
@@ -294,7 +297,7 @@ private fun StackHeader(
                     imageVector = Icons.Outlined.MoreVert,
                     // With the list name: otherwise TalkBack reads "Stack options" for every column, and tests cannot
                     // tell the ⋯ of one column from its neighbor's.
-                    contentDescription = "Stack options: ${stack.title}",
+                    contentDescription = stringResource(R.string.deck_stack_options, stack.title),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(20.dp)
                 )
@@ -307,7 +310,7 @@ private fun StackHeader(
                 AppDropdownMenuHeader(text = stack.title)
                 if (canManage) {
                     AppDropdownMenuItem(
-                        text = "Rename",
+                        text = stringResource(UiR.string.common_rename),
                         icon = Icons.Outlined.Edit,
                         accent = AppMenuAccent.Green,
                         onClick = {
@@ -317,7 +320,7 @@ private fun StackHeader(
                     )
                 }
                 AppDropdownMenuItem(
-                    text = "Archive all cards",
+                    text = stringResource(R.string.deck_archive_all_cards),
                     icon = Icons.Outlined.Archive,
                     accent = AppMenuAccent.Orange,
                     onClick = {
@@ -328,7 +331,7 @@ private fun StackHeader(
                 if (canManage) {
                     AppDropdownMenuDivider()
                     AppDropdownMenuItem(
-                        text = "Delete list",
+                        text = stringResource(R.string.deck_delete_list),
                         icon = Icons.Outlined.Delete,
                         isDestructive = true,
                         onClick = {
@@ -363,14 +366,14 @@ private fun EmptyStackContent(
             )
             Spacer(modifier = Modifier.height(12.dp))
             Text(
-                text = "No cards yet",
+                text = stringResource(R.string.deck_no_cards_yet),
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             if (onAddCard != null) {
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = "Add your first card to get started",
+                    text = stringResource(R.string.deck_add_your_first_card_to_get_started),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
                 )
@@ -389,7 +392,7 @@ private fun EmptyStackContent(
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text("Add card")
+                    Text(stringResource(R.string.deck_add_card))
                 }
             }
         }
@@ -559,7 +562,7 @@ private fun AddCardButton(onAddCard: () -> Unit) {
             )
             Spacer(modifier = Modifier.width(6.dp))
             Text(
-                text = "Add card",
+                text = stringResource(R.string.deck_add_card),
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

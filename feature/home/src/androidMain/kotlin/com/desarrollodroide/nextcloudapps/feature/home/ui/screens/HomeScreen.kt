@@ -1,5 +1,6 @@
 package com.desarrollodroide.nextcloudapps.feature.home.ui.screens
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -32,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -44,6 +46,8 @@ import com.desarrollodroide.nextcloudapps.feature.ui.components.ExpressiveAccent
 import com.desarrollodroide.nextcloudapps.feature.ui.components.ExpressiveShape
 import com.desarrollodroide.nextcloudapps.feature.ui.components.asShape
 import com.desarrollodroide.nextcloudapps.feature.ui.components.colors
+import com.desarrollodroide.nextcloudapps.home.R
+import com.desarrollodroide.nextcloudapps.ui.R as UiR
 
 /**
  * How each tile is drawn: accent, resting shape and pressed shape.
@@ -54,14 +58,14 @@ import com.desarrollodroide.nextcloudapps.feature.ui.components.colors
  */
 private data class HomeTile(
     val key: String,
-    val label: String,
-    val description: String,
+    @param:StringRes val label: Int,
+    @param:StringRes val description: Int,
     val icon: ImageVector,
     val accent: ExpressiveAccent,
     val restShape: ExpressiveShape,
     val pressShape: ExpressiveShape,
     val app: NextcloudApp? = null,
-    val badgeLabel: String? = null,
+    @param:StringRes val badgeLabel: Int? = null,
     val dimmed: Boolean = false,
 ) {
     /** `home_tile_deck`, `home_tile_more`…: the identifiers of the UI tests. */
@@ -71,8 +75,8 @@ private data class HomeTile(
 private val HOME_TILES = listOf(
     HomeTile(
         key = "deck",
-        label = "Deck",
-        description = "Kanban project management",
+        label = UiR.string.common_deck,
+        description = R.string.home_kanban_project_management,
         // A kanban board says what Deck is much better than the generic Dashboard square.
         icon = Icons.Filled.ViewKanban,
         accent = ExpressiveAccent.Coral,
@@ -82,8 +86,8 @@ private val HOME_TILES = listOf(
     ),
     HomeTile(
         key = "bookmarks",
-        label = "Bookmarks",
-        description = "Save your favorite links",
+        label = UiR.string.common_bookmarks,
+        description = R.string.home_save_your_favorite_links,
         icon = Icons.Filled.Bookmark,
         accent = ExpressiveAccent.Sky,
         restShape = ExpressiveShape.Cookie,
@@ -92,8 +96,8 @@ private val HOME_TILES = listOf(
     ),
     HomeTile(
         key = "news",
-        label = "News",
-        description = "RSS feed reader",
+        label = UiR.string.common_news,
+        description = R.string.home_rss_feed_reader,
         icon = Icons.Filled.RssFeed,
         accent = ExpressiveAccent.Gold,
         restShape = ExpressiveShape.Sunny,
@@ -102,8 +106,8 @@ private val HOME_TILES = listOf(
     ),
     HomeTile(
         key = "notes",
-        label = "Notes",
-        description = "Markdown notes",
+        label = UiR.string.common_notes,
+        description = R.string.home_markdown_notes,
         icon = Icons.AutoMirrored.Filled.StickyNote2,
         accent = ExpressiveAccent.Sage,
         restShape = ExpressiveShape.Flower,
@@ -112,13 +116,13 @@ private val HOME_TILES = listOf(
     ),
     HomeTile(
         key = "more",
-        label = "More apps",
-        description = "Coming soon",
+        label = R.string.home_more_apps,
+        description = R.string.home_coming_soon,
         icon = Icons.Outlined.Apps,
         accent = ExpressiveAccent.Lilac,
         restShape = ExpressiveShape.Pentagon,
         pressShape = ExpressiveShape.Clover,
-        badgeLabel = "SOON",
+        badgeLabel = R.string.home_soon,
         dimmed = true,
     ),
 )
@@ -160,8 +164,8 @@ fun HomeScreen(
             for (tile in HOME_TILES) {
                 item(key = tile.key) {
                     AppTile(
-                        label = tile.label,
-                        description = tile.description,
+                        label = stringResource(tile.label),
+                        description = stringResource(tile.description),
                         icon = tile.icon,
                         accent = tile.accent.colors(),
                         restShape = tile.restShape,
@@ -170,7 +174,7 @@ fun HomeScreen(
                         // "More apps" has no onClick: with nowhere to go, a button that
                         // sinks and does nothing is worse than a tile that cannot be pressed.
                         onClick = tile.app?.let { app -> { onAppClick(app) } },
-                        badgeLabel = tile.badgeLabel,
+                        badgeLabel = tile.badgeLabel?.let { stringResource(it) },
                         dimmed = tile.dimmed,
                     )
                 }
@@ -217,7 +221,7 @@ private fun HomeHeader(onSettingsClick: () -> Unit) {
             ) {
                 Icon(
                     imageVector = Icons.Filled.Settings,
-                    contentDescription = "Settings",
+                    contentDescription = stringResource(UiR.string.common_settings),
                     modifier = Modifier.size(23.dp),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -225,16 +229,16 @@ private fun HomeHeader(onSettingsClick: () -> Unit) {
         }
 
         Text(
-            text = "Apps for Nextcloud",
+            text = stringResource(UiR.string.common_apps_for_nextcloud),
             modifier = Modifier.padding(top = 20.dp),
             style = MaterialTheme.typography.headlineMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Text(
             text = buildAnnotatedString {
-                append("Welcome ")
+                append(stringResource(R.string.home_welcome))
                 withStyle(SpanStyle(color = MaterialTheme.colorScheme.primary)) {
-                    append("back!")
+                    append(stringResource(R.string.home_back))
                 }
             },
             modifier = Modifier.padding(top = 14.dp),
@@ -244,7 +248,7 @@ private fun HomeHeader(onSettingsClick: () -> Unit) {
             color = MaterialTheme.colorScheme.onSurface,
         )
         Text(
-            text = "Choose an app to get started",
+            text = stringResource(R.string.home_choose_an_app_to_get_started),
             // No `bottom`: the grid already puts 32dp between rows and the header is one of them, so adding it here
             // would leave 64dp of dead space under the greeting.
             modifier = Modifier.padding(top = 8.dp),

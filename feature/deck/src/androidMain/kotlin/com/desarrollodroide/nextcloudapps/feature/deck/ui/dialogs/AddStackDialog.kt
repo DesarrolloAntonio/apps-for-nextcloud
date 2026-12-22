@@ -6,6 +6,9 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import com.desarrollodroide.nextcloudapps.deck.R
+import com.desarrollodroide.nextcloudapps.ui.R as UiR
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -19,12 +22,12 @@ fun AddStackDialog(
         // `imePadding`: without it the buttons end up BEHIND the keyboard.
         modifier = Modifier.imePadding(),
         onDismissRequest = onDismiss,
-        title = { Text("Add List") },
+        title = { Text(stringResource(R.string.deck_add_list_title_case)) },
         text = {
             OutlinedTextField(
                 value = title,
                 onValueChange = { title = it },
-                label = { Text("List Title") },
+                label = { Text(stringResource(R.string.deck_list_title_title_case)) },
                 modifier = Modifier.fillMaxWidth(),
                 // Without this, Enter ADDS A NEWLINE to the title and the column is created with it.
                 singleLine = true
@@ -35,12 +38,12 @@ fun AddStackDialog(
                 onClick = { onAdd(title.trim()) },
                 enabled = title.isNotBlank()
             ) {
-                Text("Add")
+                Text(stringResource(UiR.string.common_add))
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel")
+                Text(stringResource(UiR.string.common_cancel))
             }
         }
     )

@@ -19,9 +19,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.tooling.preview.Preview
+import com.desarrollodroide.nextcloudapps.deck.R
 
 @Composable
 fun EmptyListsContent(
@@ -45,17 +47,17 @@ fun EmptyListsContent(
             )
             Spacer(modifier = Modifier.height(16.dp))
             Text(
-                text = "No lists yet",
+                text = stringResource(R.string.deck_no_lists_yet),
                 style = MaterialTheme.typography.headlineSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Spacer(modifier = Modifier.height(8.dp))
             Text(
                 text = if (canManage) {
-                    "Create your first list to start adding cards"
+                    stringResource(R.string.deck_create_your_first_list_to_start_adding)
                 } else {
                     // Without `manage` they cannot create it: saying "create the first one" would lead to a 403.
-                    "This board has no lists yet, and you don't have permission to add one"
+                    stringResource(R.string.deck_this_board_has_no_lists_yet_and_you_dont)
                 },
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -71,7 +73,7 @@ fun EmptyListsContent(
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Add List")
+                    Text(stringResource(R.string.deck_add_list_title_case))
                 }
             }
         }
@@ -101,13 +103,13 @@ fun NoSearchResultsContent(query: String) {
             )
             Spacer(modifier = Modifier.height(16.dp))
             Text(
-                text = "No matches",
+                text = stringResource(R.string.deck_no_matches),
                 style = MaterialTheme.typography.headlineSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Spacer(modifier = Modifier.height(8.dp))
             Text(
-                text = "Nothing on this board matches \"$query\"",
+                text = stringResource(R.string.deck_nothing_on_this_board_matches, query),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center

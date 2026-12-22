@@ -52,11 +52,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.desarrollodroide.nextcloudapps.deck.R
 import com.desarrollodroide.nextcloudapps.feature.deck.utils.ColorUtils
 import com.desarrollodroide.nextcloudapps.model.deck.Label
+import com.desarrollodroide.nextcloudapps.ui.R as UiR
 
 private val predefinedColors = listOf(
     "31CC7C", // Green
@@ -93,7 +96,9 @@ fun LabelsTabContent(
             Spacer(modifier = Modifier.height(8.dp))
 
             Text(
-                text = if (canManage) "Manage labels for this board" else "Labels for this board",
+                text = stringResource(
+                    if (canManage) R.string.deck_manage_labels_for_this_board else R.string.deck_labels_for_this_board
+                ),
                 fontSize = 13.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(bottom = 12.dp)
@@ -116,7 +121,7 @@ fun LabelsTabContent(
                         modifier = Modifier.size(20.dp)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Create label")
+                    Text(stringResource(R.string.deck_create_label))
                 }
             }
 
@@ -142,11 +147,11 @@ fun LabelsTabContent(
                         )
                         Spacer(modifier = Modifier.height(16.dp))
                         Text(
-                            text = "No labels yet",
+                            text = stringResource(R.string.deck_no_labels_yet),
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Text(
-                            text = "Create labels to organize your cards",
+                            text = stringResource(R.string.deck_create_labels_to_organize_your_cards),
                             fontSize = 13.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
                         )
@@ -201,13 +206,13 @@ fun LabelsTabContent(
     showDeleteConfirmation?.let { label ->
         AlertDialog(
             onDismissRequest = { showDeleteConfirmation = null },
-            title = { Text("Delete label") },
+            title = { Text(stringResource(R.string.deck_delete_label)) },
             text = {
-                Text("Are you sure you want to delete \"${label.title}\"? This will remove the label from all cards.")
+                Text(stringResource(R.string.deck_are_you_sure_you_want_to_delete_this_will, label.title))
             },
             dismissButton = {
                 TextButton(onClick = { showDeleteConfirmation = null }) {
-                    Text("Cancel")
+                    Text(stringResource(UiR.string.common_cancel))
                 }
             },
             confirmButton = {
@@ -217,7 +222,7 @@ fun LabelsTabContent(
                         showDeleteConfirmation = null
                     }
                 ) {
-                    Text("Delete", color = MaterialTheme.colorScheme.error)
+                    Text(stringResource(UiR.string.common_delete), color = MaterialTheme.colorScheme.error)
                 }
             }
         )
@@ -283,7 +288,7 @@ private fun LabelItem(
                 IconButton(onClick = onEdit) {
                     Icon(
                         imageVector = Icons.Outlined.Edit,
-                        contentDescription = "Edit",
+                        contentDescription = stringResource(UiR.string.common_edit),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
@@ -291,7 +296,7 @@ private fun LabelItem(
                 IconButton(onClick = onDelete) {
                     Icon(
                         imageVector = Icons.Outlined.Delete,
-                        contentDescription = "Delete",
+                        contentDescription = stringResource(UiR.string.common_delete),
                         tint = MaterialTheme.colorScheme.error.copy(alpha = 0.7f)
                     )
                 }
@@ -323,7 +328,7 @@ private fun LabelEditorSheet(
                 .padding(start = 24.dp, end = 24.dp, bottom = 48.dp)
         ) {
             Text(
-                text = if (label == null) "Create label" else "Edit label",
+                text = stringResource(if (label == null) R.string.deck_create_label else R.string.deck_edit_label),
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.padding(bottom = 24.dp)
@@ -336,14 +341,14 @@ private fun LabelEditorSheet(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(bottom = 24.dp),
-                label = { Text("Label name") },
-                placeholder = { Text("Enter label name") },
+                label = { Text(stringResource(R.string.deck_label_name)) },
+                placeholder = { Text(stringResource(R.string.deck_enter_label_name)) },
                 singleLine = true
             )
 
             // Color selection
             Text(
-                text = "Color",
+                text = stringResource(R.string.deck_color),
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.Medium,
                 modifier = Modifier.padding(bottom = 12.dp)
@@ -368,7 +373,7 @@ private fun LabelEditorSheet(
 
             // Preview
             Text(
-                text = "Preview",
+                text = stringResource(UiR.string.common_preview),
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.Medium,
                 modifier = Modifier.padding(bottom = 12.dp)
@@ -384,7 +389,7 @@ private fun LabelEditorSheet(
                     .padding(horizontal = 12.dp, vertical = 8.dp)
             ) {
                 Text(
-                    text = title.ifEmpty { "Label preview" },
+                    text = title.ifEmpty { stringResource(R.string.deck_label_preview) },
                     color = previewTextColor,
                     fontWeight = FontWeight.Medium
                 )
@@ -402,7 +407,7 @@ private fun LabelEditorSheet(
                 modifier = Modifier.fillMaxWidth(),
                 enabled = title.isNotBlank()
             ) {
-                Text(if (label == null) "Create" else "Save")
+                Text(stringResource(if (label == null) UiR.string.common_create else UiR.string.common_save))
             }
         }
     }
@@ -434,7 +439,7 @@ private fun ColorOption(
         if (isSelected) {
             Icon(
                 imageVector = Icons.Outlined.Check,
-                contentDescription = "Selected",
+                contentDescription = stringResource(UiR.string.common_selected),
                 tint = if (colorHex == "000000") Color.White else Color.White,
                 modifier = Modifier.size(24.dp)
             )

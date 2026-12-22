@@ -36,6 +36,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.Placeholder
 import androidx.compose.ui.text.PlaceholderVerticalAlign
 import androidx.compose.ui.text.buildAnnotatedString
@@ -45,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.desarrollodroide.nextcloudapps.common.utils.openUrl
+import com.desarrollodroide.nextcloudapps.deck.R
 import com.desarrollodroide.nextcloudapps.feature.deck.utils.AttachmentUtils
 import com.desarrollodroide.nextcloudapps.feature.deck.utils.ColorUtils
 import com.desarrollodroide.nextcloudapps.feature.deck.utils.DateColors
@@ -56,6 +58,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import com.desarrollodroide.nextcloudapps.feature.deck.previewdata.DeckPreviewData
 import com.desarrollodroide.nextcloudapps.model.deck.Attachment
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AuthenticatedAsyncImage as AuthImage
+import com.desarrollodroide.nextcloudapps.ui.R as UiR
 
 /**
  * Alpha of the card-colour tint painted over the card surface. Kept low so body text stays on a
@@ -241,7 +244,7 @@ private fun ImagePreviewPlaceholder(
 
                     AuthImage(
                         url = imageUrl,
-                        contentDescription = "Card attachment",
+                        contentDescription = stringResource(R.string.deck_card_attachment),
                         authToken = authHeader,
                         contentScale = ContentScale.Crop,
                         alignment = Alignment.TopCenter,
@@ -318,7 +321,7 @@ private fun CardContentSection(
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.Link,
-                            contentDescription = "Open link",
+                            contentDescription = stringResource(R.string.deck_open_link),
                             modifier = Modifier.fillMaxSize(0.62f),
                             tint = MaterialTheme.colorScheme.onSecondaryContainer
                         )
@@ -363,7 +366,7 @@ private fun CardContentSection(
 
                 Icon(
                     imageVector = if (isToday) Icons.Outlined.Schedule else Icons.Outlined.Event,
-                    contentDescription = "Due date",
+                    contentDescription = stringResource(R.string.deck_due_date),
                     modifier = Modifier
                         .size(20.dp)
                         .padding(end = 6.dp),
@@ -399,7 +402,7 @@ private fun CardContentSection(
                 color = Color(0xFFFF9800).copy(alpha = 0.15f)
             ) {
                 Text(
-                    text = "Archived",
+                    text = stringResource(UiR.string.common_archived),
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Medium,
                     color = Color(0xFFFF9800),

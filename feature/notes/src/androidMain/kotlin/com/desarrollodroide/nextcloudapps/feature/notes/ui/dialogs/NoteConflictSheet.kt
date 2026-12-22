@@ -36,6 +36,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -43,6 +44,8 @@ import androidx.compose.ui.unit.dp
 import com.desarrollodroide.nextcloudapps.model.notes.Note
 import com.desarrollodroide.nextcloudapps.model.notes.NoteConflict
 import com.desarrollodroide.nextcloudapps.model.notes.NoteConflictResolution
+import com.desarrollodroide.nextcloudapps.notes.R
+import com.desarrollodroide.nextcloudapps.ui.R as UiR
 
 /**
  * Resolution tray for deferred 412s (offline-first).
@@ -84,14 +87,13 @@ fun NoteConflictSheet(
         ) {
             item {
                 Text(
-                    text = "Sync conflicts",
+                    text = stringResource(R.string.notes_sync_conflicts),
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.SemiBold
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    text = "These notes changed on the server and on this device. " +
-                        "Choose which version to keep for each.",
+                    text = stringResource(R.string.notes_these_notes_changed_on_the_server_and_on),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -125,15 +127,15 @@ private fun ConflictRow(
     onResolve: (NoteConflictResolution) -> Unit
 ) {
     Text(
-        text = conflict.title.ifBlank { "Untitled note" },
+        text = conflict.title.ifBlank { stringResource(R.string.notes_untitled_note) },
         style = MaterialTheme.typography.titleMedium,
         fontWeight = FontWeight.Medium
     )
     Spacer(Modifier.height(12.dp))
 
-    VersionPreview(label = "Yours", body = conflict.localContent)
+    VersionPreview(label = stringResource(R.string.notes_yours), body = conflict.localContent)
     Spacer(Modifier.height(8.dp))
-    VersionPreview(label = "Server", body = conflict.remoteContent)
+    VersionPreview(label = stringResource(R.string.notes_server), body = conflict.remoteContent)
 
     Spacer(Modifier.height(12.dp))
 
@@ -143,7 +145,7 @@ private fun ConflictRow(
             CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
             Spacer(Modifier.width(8.dp))
             Text(
-                text = "Resolving…",
+                text = stringResource(R.string.notes_resolving),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -176,22 +178,22 @@ private fun ConflictRow(
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 OutlinedButton(onClick = { pendingConfirmation = NoteConflictResolution.KEEP_LOCAL }) {
-                    Text("Keep mine")
+                    Text(stringResource(R.string.notes_keep_mine))
                 }
                 OutlinedButton(onClick = { pendingConfirmation = NoteConflictResolution.KEEP_REMOTE }) {
-                    Text("Keep server")
+                    Text(stringResource(R.string.notes_keep_server))
                 }
                 // "Keep both" is the non-destructive option, and that is why it is the highlighted one.
                 Button(onClick = { onResolve(NoteConflictResolution.KEEP_BOTH) }) {
-                    Text("Keep both")
+                    Text(stringResource(R.string.notes_keep_both))
                 }
             }
             else -> Column {
                 Text(
                     text = if (pendingResolution == NoteConflictResolution.KEEP_LOCAL) {
-                        "Keeping yours deletes the server version. This can't be undone."
+                        stringResource(R.string.notes_keeping_yours_deletes_the_server_version)
                     } else {
-                        "Keeping the server version deletes yours. This can't be undone."
+                        stringResource(R.string.notes_keeping_the_server_version_deletes_yours)
                     },
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.error
@@ -208,9 +210,13 @@ private fun ConflictRow(
                             contentColor = MaterialTheme.colorScheme.onError
                         )
                     ) {
-                        Text(if (pendingResolution == NoteConflictResolution.KEEP_LOCAL) "Delete server version" else "Delete mine")
+                        Text(
+                            stringResource(if (pendingResolution == NoteConflictResolution.KEEP_LOCAL) R.string.notes_delete_server_version else R.string.notes_delete_mine)
+                        )
                     }
-                    OutlinedButton(onClick = { pendingConfirmation = null }) { Text("Cancel") }
+                    OutlinedButton(onClick = { pendingConfirmation = null }) {
+                        Text(stringResource(UiR.string.common_cancel))
+                    }
                 }
             }
         }
@@ -233,7 +239,7 @@ private fun VersionPreview(label: String, body: String) {
             )
             Spacer(Modifier.height(2.dp))
             Text(
-                text = body.ifBlank { "(empty)" },
+                text = body.ifBlank { stringResource(R.string.notes_empty_body) },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 4,

@@ -1,5 +1,6 @@
 package com.desarrollodroide.nextcloudapps.navigation
 
+import androidx.compose.ui.res.stringResource
 import androidx.navigation.NavOptionsBuilder
 import androidx.lifecycle.Lifecycle
 import androidx.compose.material3.AlertDialog
@@ -17,6 +18,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.compose.currentBackStackEntryAsState
+import com.desarrollodroide.nextcloudapps.R
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import androidx.compose.ui.Modifier
@@ -255,12 +257,10 @@ private fun SessionEndedDialogHost(navController: NavHostController, sessionUseC
     val scope = rememberCoroutineScope()
     AlertDialog(
         onDismissRequest = { parked = true },
-        title = { Text("Your session has ended") },
+        title = { Text(stringResource(R.string.app_your_session_has_ended)) },
         text = {
             Text(
-                "The server no longer accepts this device's sign-in: its app password was revoked " +
-                    "or has expired. Sign in again to keep syncing. Nothing on this device is deleted, " +
-                    "unless you sign in with another account."
+                stringResource(R.string.app_the_server_no_longer_accepts_this_devices)
             )
         },
         confirmButton = {
@@ -271,10 +271,10 @@ private fun SessionEndedDialogHost(navController: NavHostController, sessionUseC
                         popUpTo(0) { inclusive = true }
                     }
                 }
-            }) { Text("Sign in again") }
+            }) { Text(stringResource(R.string.app_sign_in_again)) }
         },
         dismissButton = {
-            TextButton(onClick = { parked = true }) { Text("Not now") }
+            TextButton(onClick = { parked = true }) { Text(stringResource(R.string.app_not_now)) }
         }
     )
 }

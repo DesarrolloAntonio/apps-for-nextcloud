@@ -19,8 +19,11 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.desarrollodroide.nextcloudapps.feature.news.ui.models.SHOWING_SAVED_ARTICLES
+import com.desarrollodroide.nextcloudapps.news.R
+import com.desarrollodroide.nextcloudapps.ui.R as UiR
 
 /**
  * What failed, on top of the list and without covering what is stored, which is what the user still wants to read.
@@ -60,12 +63,12 @@ internal fun NewsErrorBanner(
                 modifier = Modifier.weight(1f)
             )
             if (isSyncError) {
-                TextButton(onClick = onRetry) { Text(text = "Retry", color = color) }
+                TextButton(onClick = onRetry) { Text(text = stringResource(UiR.string.common_retry), color = color) }
             }
             IconButton(onClick = onDismiss) {
                 Icon(
                     imageVector = Icons.Default.Close,
-                    contentDescription = "Dismiss",
+                    contentDescription = stringResource(R.string.news_dismiss),
                     modifier = Modifier.size(18.dp),
                     tint = color
                 )

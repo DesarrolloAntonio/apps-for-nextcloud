@@ -11,14 +11,17 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.desarrollodroide.nextcloudapps.bookmarks.R
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.models.joinTags
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.models.normalizeUrl
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.models.parseTags
 import com.desarrollodroide.nextcloudapps.model.bookmarks.Bookmark
 import com.desarrollodroide.nextcloudapps.model.bookmarks.Folder
+import com.desarrollodroide.nextcloudapps.ui.R as UiR
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.ExperimentalTime
@@ -62,7 +65,7 @@ fun BookmarkDetailSheet(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "Bookmark Details",
+                    text = stringResource(R.string.bookmarks_bookmark_details),
                     fontSize = 20.sp,
                     fontWeight = FontWeight.Bold
                 )
@@ -70,13 +73,15 @@ fun BookmarkDetailSheet(
                     IconButton(onClick = { isEditing = !isEditing }) {
                         Icon(
                             imageVector = if (isEditing) Icons.Default.Close else Icons.Default.Edit,
-                            contentDescription = if (isEditing) "Cancel edit" else "Edit"
+                            contentDescription = stringResource(
+                                if (isEditing) R.string.bookmarks_cancel_edit else UiR.string.common_edit
+                            )
                         )
                     }
                     IconButton(onClick = onOpenUrl) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.OpenInNew,
-                            contentDescription = "Open in browser"
+                            contentDescription = stringResource(UiR.string.common_open_in_browser)
                         )
                     }
                 }
@@ -87,7 +92,7 @@ fun BookmarkDetailSheet(
                 OutlinedTextField(
                     value = title,
                     onValueChange = { title = it },
-                    label = { Text("Title") },
+                    label = { Text(stringResource(R.string.bookmarks_title)) },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true
                 )
@@ -101,7 +106,7 @@ fun BookmarkDetailSheet(
                     label = { Text("URL") },
                     isError = urlError,
                     supportingText = if (urlError) {
-                        { Text("Enter a valid address, like example.com") }
+                        { Text(stringResource(R.string.bookmarks_enter_a_valid_address_like_example_com)) }
                     } else {
                         null
                     },
@@ -112,7 +117,7 @@ fun BookmarkDetailSheet(
                 OutlinedTextField(
                     value = description,
                     onValueChange = { description = it },
-                    label = { Text("Notes") },
+                    label = { Text(stringResource(UiR.string.common_notes)) },
                     modifier = Modifier.fillMaxWidth(),
                     minLines = 3,
                     maxLines = 6
@@ -121,7 +126,7 @@ fun BookmarkDetailSheet(
                 OutlinedTextField(
                     value = tagsText,
                     onValueChange = { tagsText = it },
-                    label = { Text("Tags (comma separated)") },
+                    label = { Text(stringResource(R.string.bookmarks_tags_comma_separated)) },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true
                 )
@@ -132,7 +137,7 @@ fun BookmarkDetailSheet(
                     val suggestions = availableTags.filter { it !in currentTags }.take(8)
                     if (suggestions.isNotEmpty()) {
                         Text(
-                            text = "Available tags:",
+                            text = stringResource(R.string.bookmarks_available_tags),
                             fontSize = 12.sp,
                             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
                         )
@@ -180,7 +185,7 @@ fun BookmarkDetailSheet(
                     },
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text("Save Changes")
+                    Text(stringResource(R.string.bookmarks_save_changes))
                 }
             } else {
                 // Read-only view
@@ -224,22 +229,26 @@ fun BookmarkDetailSheet(
 
                 // Info section
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    DetailInfoRow("Click count", "${bookmark.clickcount}")
-                    DetailInfoRow("Added", formatTimestamp(bookmark.added))
+                    DetailInfoRow(stringResource(R.string.bookmarks_click_count), "${bookmark.clickcount}")
+                    DetailInfoRow(stringResource(R.string.bookmarks_added), formatTimestamp(bookmark.added))
                     bookmark.lastmodified?.let {
-                        DetailInfoRow("Last modified", formatTimestamp(it))
+                        DetailInfoRow(stringResource(R.string.bookmarks_last_modified), formatTimestamp(it))
                     }
                     if (!bookmark.available) {
-                        DetailInfoRow("Status", "Unavailable", isError = true)
+                        DetailInfoRow(
+                            stringResource(R.string.bookmarks_status), stringResource(R.string.bookmarks_unavailable), isError = true
+                        )
                     }
                     if (bookmark.archivedFile != null) {
-                        DetailInfoRow("Archived", "Yes")
+                        DetailInfoRow(
+                            stringResource(UiR.string.common_archived), stringResource(R.string.bookmarks_yes)
+                        )
                     }
                     if (bookmark.folders.isNotEmpty()) {
                         val folderNames = bookmark.folders.mapNotNull { folderId ->
                             allFolders.findFolderById(folderId)?.title
                         }.ifEmpty { listOf("${bookmark.folders.size} folder(s)") }
-                        DetailInfoRow("In folders", folderNames.joinToString(", "))
+                        DetailInfoRow(stringResource(R.string.bookmarks_in_folders), folderNames.joinToString(", "))
                     }
                 }
 
@@ -257,7 +266,7 @@ fun BookmarkDetailSheet(
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Delete Bookmark")
+                    Text(stringResource(R.string.bookmarks_delete_bookmark))
                 }
             }
         }

@@ -22,6 +22,7 @@ import com.desarrollodroide.nextcloudapps.feature.ui.components.share.removeShar
 import com.desarrollodroide.nextcloudapps.feature.ui.components.share.shareShortcutDestination
 import com.desarrollodroide.nextcloudapps.feature.ui.components.share.shareShortcutId
 import com.desarrollodroide.nextcloudapps.theme.AppTheme
+import com.desarrollodroide.nextcloudapps.ui.R as UiR
 import org.koin.android.ext.android.get
 
 /** "Save to Notes" in the share sheet. See ShareToBookmarksActivity. */
@@ -70,14 +71,19 @@ class ShareToNotesActivity : ShareSheetActivity() {
                         context = this@ShareToNotesActivity,
                         target = ShareTarget.NOTES,
                         destination = saved.category,
-                        shortLabel = saved.category.ifEmpty { "Notes" },
-                        longLabel = "Notes · " + saved.category.ifEmpty { "No category" },
+                        shortLabel = saved.category.ifEmpty { getString(UiR.string.common_notes) },
+                        longLabel = getString(
+                            R.string.app_shortcut_notes,
+                            saved.category.ifEmpty { getString(UiR.string.common_no_category) }
+                        ),
                         icon = R.drawable.ic_share_target_notes
                     )
                     val message = if (saved.noteTitle != null) {
-                        "Added to '${saved.noteTitle}'"
+                        getString(R.string.app_added_to, saved.noteTitle)
+                    } else if (saved.category.isNotEmpty()) {
+                        getString(R.string.app_saved_to_notes_in, saved.category)
                     } else {
-                        "Saved to Notes" + saved.category.takeIf { it.isNotEmpty() }?.let { " in $it" }.orEmpty()
+                        getString(R.string.app_saved_to_notes)
                     }
                     confirmAndFinish(message, saved.pending)
                 }

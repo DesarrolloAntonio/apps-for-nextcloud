@@ -8,7 +8,10 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import com.desarrollodroide.nextcloudapps.bookmarks.R
 import com.desarrollodroide.nextcloudapps.feature.ui.components.exposeTestTags
+import com.desarrollodroide.nextcloudapps.ui.R as UiR
 
 @Composable
 fun RenameTagDialog(
@@ -32,7 +35,7 @@ fun RenameTagDialog(
                 tint = MaterialTheme.colorScheme.primary
             )
         },
-        title = { Text("Rename Tag") },
+        title = { Text(stringResource(R.string.bookmarks_rename_tag)) },
         text = {
             OutlinedTextField(
                 value = newTag,
@@ -40,10 +43,10 @@ fun RenameTagDialog(
                     newTag = it
                     tagError = false
                 },
-                label = { Text("Tag name") },
+                label = { Text(stringResource(R.string.bookmarks_tag_name)) },
                 isError = tagError,
                 supportingText = if (tagError) {
-                    { Text("Tag name cannot be empty") }
+                    { Text(stringResource(R.string.bookmarks_tag_name_cannot_be_empty)) }
                 } else null,
                 modifier = Modifier.fillMaxWidth().testTag("bm_dlg_rename_tag_name"),
                 singleLine = true
@@ -60,12 +63,12 @@ fun RenameTagDialog(
                 },
                 enabled = newTag.trim() != currentTag
             ) {
-                Text("Rename")
+                Text(stringResource(UiR.string.common_rename))
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss, modifier = Modifier.testTag("bm_dlg_rename_tag_cancel")) {
-                Text("Cancel")
+                Text(stringResource(UiR.string.common_cancel))
             }
         }
     )

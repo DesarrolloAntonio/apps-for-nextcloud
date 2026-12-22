@@ -1,5 +1,7 @@
 package com.desarrollodroide.nextcloudapps.feature.deck.ui.screens
 
+import androidx.compose.ui.res.stringResource
+import com.desarrollodroide.nextcloudapps.deck.R
 import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.SessionUseCase
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.background
@@ -23,6 +25,7 @@ import com.desarrollodroide.nextcloudapps.model.User
 import com.desarrollodroide.nextcloudapps.model.deck.AclRule
 import com.desarrollodroide.nextcloudapps.model.deck.Board
 import androidx.compose.ui.tooling.preview.Preview
+import com.desarrollodroide.nextcloudapps.ui.R as UiR
 import org.koin.compose.koinInject
 
 @Composable
@@ -101,10 +104,10 @@ fun BoardDetailsScreen(
             onDismissRequest = { viewModel.clearActionError() },
             confirmButton = {
                 TextButton(onClick = { viewModel.clearActionError() }) {
-                    Text("OK")
+                    Text(stringResource(R.string.deck_ok))
                 }
             },
-            title = { Text("Couldn't complete the action") },
+            title = { Text(stringResource(R.string.deck_couldnt_complete_the_action)) },
             text = { Text(errorMessage) }
         )
     }
@@ -154,7 +157,7 @@ internal fun BoardDetailsContent(
                         IconButton(onClick = onBackClick) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = "Back",
+                                contentDescription = stringResource(UiR.string.common_back),
                                 tint = MaterialTheme.colorScheme.onBackground
                             )
                         }
@@ -182,7 +185,7 @@ internal fun BoardDetailsContent(
                         icon = {
                             Icon(
                                 Icons.Outlined.Share,
-                                contentDescription = "Share",
+                                contentDescription = stringResource(UiR.string.common_share),
                                 modifier = Modifier.size(22.dp)
                             )
                         }
@@ -193,7 +196,7 @@ internal fun BoardDetailsContent(
                         icon = {
                             Icon(
                                 Icons.Outlined.LocalOffer,
-                                contentDescription = "Labels",
+                                contentDescription = stringResource(R.string.deck_labels),
                                 modifier = Modifier.size(22.dp)
                             )
                         }
@@ -204,7 +207,7 @@ internal fun BoardDetailsContent(
                         icon = {
                             Icon(
                                 Icons.Outlined.Bolt,
-                                contentDescription = "Activity",
+                                contentDescription = stringResource(R.string.deck_activity),
                                 modifier = Modifier.size(22.dp)
                             )
                         }

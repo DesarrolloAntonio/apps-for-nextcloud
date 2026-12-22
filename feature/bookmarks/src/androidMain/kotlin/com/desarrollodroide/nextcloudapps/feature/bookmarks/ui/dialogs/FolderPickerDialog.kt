@@ -13,16 +13,19 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.desarrollodroide.nextcloudapps.bookmarks.R
 import com.desarrollodroide.nextcloudapps.model.bookmarks.Folder
 import com.desarrollodroide.nextcloudapps.feature.ui.components.exposeTestTags
+import com.desarrollodroide.nextcloudapps.ui.R as UiR
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FolderPickerDialog(
-    title: String = "Move to folder",
+    title: String = stringResource(UiR.string.common_move_to_folder),
     folders: List<Folder>,
     excludeFolderId: Int? = null,
     /** Extra exclusions (e.g. the bulk-selected folders being moved — a folder can't be its own destination). */
@@ -72,7 +75,7 @@ fun FolderPickerDialog(
                     ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Back",
+                            contentDescription = stringResource(UiR.string.common_back),
                             modifier = Modifier.size(20.dp)
                         )
                     }
@@ -108,7 +111,7 @@ fun FolderPickerDialog(
                             )
                             Spacer(modifier = Modifier.width(12.dp))
                             Text(
-                                text = "Select this folder",
+                                text = stringResource(R.string.bookmarks_select_this_folder),
                                 color = MaterialTheme.colorScheme.primary,
                                 fontWeight = FontWeight.Medium
                             )
@@ -137,7 +140,7 @@ fun FolderPickerDialog(
                             )
                             Spacer(modifier = Modifier.width(12.dp))
                             Text(
-                                text = "Root folder",
+                                text = stringResource(R.string.bookmarks_root_folder),
                                 fontWeight = FontWeight.Medium
                             )
                         }
@@ -191,7 +194,7 @@ fun FolderPickerDialog(
                                 if (!folder.children.isNullOrEmpty()) {
                                     Icon(
                                         imageVector = Icons.Default.ChevronRight,
-                                        contentDescription = "Has subfolders",
+                                        contentDescription = stringResource(R.string.bookmarks_has_subfolders),
                                         modifier = Modifier.size(20.dp),
                                         tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f)
                                     )
@@ -203,7 +206,7 @@ fun FolderPickerDialog(
                     if (displayFolders.isEmpty() && currentParent != null) {
                         item {
                             Text(
-                                text = "No subfolders",
+                                text = stringResource(R.string.bookmarks_no_subfolders),
                                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f),
                                 modifier = Modifier.padding(12.dp),
                                 fontSize = 14.sp
@@ -216,7 +219,7 @@ fun FolderPickerDialog(
         confirmButton = {},
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel")
+                Text(stringResource(UiR.string.common_cancel))
             }
         }
     )

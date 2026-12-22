@@ -1,5 +1,7 @@
 package com.desarrollodroide.nextcloudapps.feature.deck.ui.components.details
 
+import androidx.compose.ui.res.stringResource
+import com.desarrollodroide.nextcloudapps.deck.R
 import com.desarrollodroide.nextcloudapps.feature.deck.utils.DateUtils as DeckDateUtils
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.parseUserColor
 import com.desarrollodroide.nextcloudapps.model.deck.userInitial
@@ -32,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import com.desarrollodroide.nextcloudapps.feature.ui.components.ExpressiveShape
 import com.desarrollodroide.nextcloudapps.feature.ui.components.asShape
 import com.desarrollodroide.nextcloudapps.model.deck.Comment
+import com.desarrollodroide.nextcloudapps.ui.R as UiR
 
 @Composable
 fun CommentsTabContent(
@@ -69,8 +72,8 @@ fun CommentsTabContent(
     commentToDelete?.let { comment ->
         AlertDialog(
             onDismissRequest = { commentToDelete = null },
-            title = { Text("Delete comment") },
-            text = { Text("Are you sure you want to delete this comment?") },
+            title = { Text(stringResource(R.string.deck_delete_comment)) },
+            text = { Text(stringResource(R.string.deck_are_you_sure_you_want_to_delete_this)) },
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -78,12 +81,12 @@ fun CommentsTabContent(
                         commentToDelete = null
                     }
                 ) {
-                    Text("Delete", color = MaterialTheme.colorScheme.error)
+                    Text(stringResource(UiR.string.common_delete), color = MaterialTheme.colorScheme.error)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { commentToDelete = null }) {
-                    Text("Cancel")
+                    Text(stringResource(UiR.string.common_cancel))
                 }
             }
         )
@@ -124,7 +127,9 @@ fun CommentsTabContent(
                     )
                     Spacer(modifier = Modifier.height(12.dp))
                     Text(
-                        text = if (loadFailed) "Couldn't load comments. Check your connection and open this tab again." else "No comments yet",
+                        text = stringResource(
+                            if (loadFailed) R.string.deck_couldnt_load_comments_check_your_connection else R.string.deck_no_comments_yet
+                        ),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
                     )
@@ -189,7 +194,7 @@ fun CommentsTabContent(
                                     ) {
                                         Icon(
                                             imageVector = Icons.Outlined.Close,
-                                            contentDescription = "Cancel reply",
+                                            contentDescription = stringResource(R.string.deck_cancel_reply),
                                             modifier = Modifier.size(16.dp),
                                             tint = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
@@ -213,14 +218,21 @@ fun CommentsTabContent(
                                 if (draft.isEmpty()) {
                                     Text(
                                         text = if (replyingTo != null) {
-                                            "Write a reply..."
+                                            stringResource(R.string.deck_write_a_reply)
                                         } else {
-                                            "Write a comment..."
+                                            stringResource(R.string.deck_write_a_comment)
                                         },
                                         style = MaterialTheme.typography.bodyLarge,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
+                                val fieldName = stringResource(
+                                    if (replyingTo != null) {
+                                        R.string.deck_write_a_reply_label
+                                    } else {
+                                        R.string.deck_write_a_comment_label
+                                    }
+                                )
                                 BasicTextField(
                                     value = draft,
                                     onValueChange = onDraftChange,
@@ -233,11 +245,7 @@ fun CommentsTabContent(
                                         // The hint text next to the field does not reach the accessibility tree:
                                         // without this, TalkBack says only "edit box".
                                         .semantics {
-                                            contentDescription = if (replyingTo != null) {
-                                                "Write a reply"
-                                            } else {
-                                                "Write a comment"
-                                            }
+                                            contentDescription = fieldName
                                         },
                                     textStyle = MaterialTheme.typography.bodyLarge.copy(
                                         color = MaterialTheme.colorScheme.onSurface
@@ -268,7 +276,7 @@ fun CommentsTabContent(
                             ) {
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Outlined.Send,
-                                    contentDescription = "Send",
+                                    contentDescription = stringResource(R.string.deck_send),
                                     modifier = Modifier.size(20.dp),
                                     tint = if (canSend) {
                                         MaterialTheme.colorScheme.onPrimary
@@ -354,7 +362,7 @@ private fun CommentItem(
                 IconButton(onClick = onReply, modifier = Modifier.size(30.dp)) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Outlined.Reply,
-                        contentDescription = "Reply",
+                        contentDescription = stringResource(R.string.deck_reply),
                         modifier = Modifier.size(17.dp),
                         tint = contentColor.copy(alpha = 0.7f),
                     )
@@ -362,7 +370,7 @@ private fun CommentItem(
                 IconButton(onClick = onDelete, modifier = Modifier.size(30.dp)) {
                     Icon(
                         imageVector = Icons.Outlined.Delete,
-                        contentDescription = "Delete",
+                        contentDescription = stringResource(UiR.string.common_delete),
                         modifier = Modifier.size(17.dp),
                         tint = contentColor.copy(alpha = 0.7f),
                     )

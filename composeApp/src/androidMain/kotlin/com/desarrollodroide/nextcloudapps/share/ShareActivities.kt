@@ -8,6 +8,7 @@ import android.net.NetworkCapabilities
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import com.desarrollodroide.nextcloudapps.MainActivity
+import com.desarrollodroide.nextcloudapps.R
 import com.desarrollodroide.nextcloudapps.sync.PendingSyncScheduler
 import com.desarrollodroide.nextcloudapps.feature.ui.components.share.SharedText
 import com.desarrollodroide.nextcloudapps.feature.ui.components.share.parseSharedText
@@ -49,7 +50,7 @@ internal fun Activity.openAppAndFinish() {
 internal fun Activity.confirmAndFinish(savedMessage: String, pending: Boolean) {
     // Without network: it uploads by itself as soon as it is back, without opening the app (see PendingSyncWorker).
     if (pending) PendingSyncScheduler.schedule(applicationContext)
-    val message = if (pending) "$savedMessage. It will sync when you're back online." else savedMessage
+    val message = if (pending) getString(R.string.app_will_sync_later, savedMessage) else savedMessage
     Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
     finish()
 }

@@ -14,6 +14,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -26,6 +27,7 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.AnimatedVisibility
+import com.desarrollodroide.nextcloudapps.deck.R
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.BoardMemberAvatars
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.BoardActionToolbar
 import androidx.compose.material.icons.outlined.Info
@@ -51,6 +53,7 @@ import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.SessionUseCas
 import com.desarrollodroide.nextcloudapps.feature.ui.components.rememberBackdropBlurState
 import com.desarrollodroide.nextcloudapps.model.deck.Card
 import com.desarrollodroide.nextcloudapps.model.deck.Stack
+import com.desarrollodroide.nextcloudapps.ui.R as UiR
 import org.koin.compose.koinInject
 
 /**
@@ -162,13 +165,14 @@ fun BoardWorkspacePaneContent(
     val snackbarHostState = remember { SnackbarHostState() }
 
     // Show error message when it changes
+    val retryText = stringResource(UiR.string.common_retry)
     LaunchedEffect(uiState.error) {
         uiState.error?.let { errorMessage ->
             // A board never downloaded and offline is not an empty board; say so and offer to retry.
             if (errorMessage == BoardContentViewModel.BOARD_NOT_DOWNLOADED) {
                 val result = snackbarHostState.showSnackbar(
                     message = errorMessage,
-                    actionLabel = "Retry",
+                    actionLabel = retryText,
                     duration = SnackbarDuration.Indefinite
                 )
                 if (result == androidx.compose.material3.SnackbarResult.ActionPerformed) {
@@ -241,7 +245,7 @@ fun BoardWorkspacePaneContent(
                 TopAppBar(
                     title = {
                         Text(
-                            text = board?.title ?: "Board",
+                            text = board?.title ?: stringResource(R.string.deck_board),
                             fontWeight = FontWeight.Bold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -259,7 +263,7 @@ fun BoardWorkspacePaneContent(
                             ) {
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                                    contentDescription = "Back"
+                                    contentDescription = stringResource(UiR.string.common_back)
                                 )
                             }
                         }
@@ -295,7 +299,7 @@ fun BoardWorkspacePaneContent(
                                 ) {
                                     Icon(
                                         imageVector = Icons.Outlined.CloudSync,
-                                        contentDescription = "Sync pending changes"
+                                        contentDescription = stringResource(UiR.string.common_sync_pending_changes)
                                     )
                                 }
                             }
@@ -315,7 +319,7 @@ fun BoardWorkspacePaneContent(
                             ) {
                                 Icon(
                                     imageVector = Icons.Outlined.Add,
-                                    contentDescription = "Add stack"
+                                    contentDescription = stringResource(R.string.deck_add_stack)
                                 )
                             }
                         }
@@ -333,7 +337,7 @@ fun BoardWorkspacePaneContent(
                             ) {
                                 Icon(
                                     imageVector = Icons.Outlined.Info,
-                                    contentDescription = "Board details"
+                                    contentDescription = stringResource(R.string.deck_board_details)
                                 )
                             }
                         }
@@ -358,7 +362,7 @@ fun BoardWorkspacePaneContent(
                             ) {
                                 Icon(
                                     imageVector = Icons.Outlined.FilterList,
-                                    contentDescription = "Filters"
+                                    contentDescription = stringResource(R.string.deck_filters)
                                 )
                             }
                         }
@@ -688,8 +692,8 @@ fun BoardWorkspacePaneContent(
     cardById(deletingCardId)?.let { card ->
         AlertDialog(
             onDismissRequest = { deletingCardId = null },
-            title = { Text("Delete card") },
-            text = { Text("Delete \"${card.title}\"? This can't be undone.") },
+            title = { Text(stringResource(R.string.deck_delete_card)) },
+            text = { Text(stringResource(R.string.deck_delete_this_cant_be_undone, card.title)) },
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -697,11 +701,11 @@ fun BoardWorkspacePaneContent(
                         deletingCardId = null
                     }
                 ) {
-                    Text("Delete", color = MaterialTheme.colorScheme.error)
+                    Text(stringResource(UiR.string.common_delete), color = MaterialTheme.colorScheme.error)
                 }
             },
             dismissButton = {
-                TextButton(onClick = { deletingCardId = null }) { Text("Cancel") }
+                TextButton(onClick = { deletingCardId = null }) { Text(stringResource(UiR.string.common_cancel)) }
             }
         )
     }
@@ -725,7 +729,7 @@ private fun BoardDockedSearch(
                 onSearch = {},
                 expanded = false,
                 onExpandedChange = {},
-                placeholder = { Text("Search cards and lists") },
+                placeholder = { Text(stringResource(R.string.deck_search_cards_and_lists)) },
                 leadingIcon = {
                     Icon(imageVector = Icons.Outlined.Search, contentDescription = null)
                 },
@@ -737,7 +741,7 @@ private fun BoardDockedSearch(
                         ) {
                             Icon(
                                 imageVector = Icons.Outlined.Close,
-                                contentDescription = "Clear search"
+                                contentDescription = stringResource(UiR.string.common_clear_search)
                             )
                         }
                     }
@@ -786,7 +790,7 @@ private fun BoardSearchInputBar(
             expanded = false,
             onExpandedChange = {},
             modifier = Modifier.fillMaxWidth(),
-            placeholder = { Text("Search cards and lists") },
+            placeholder = { Text(stringResource(R.string.deck_search_cards_and_lists)) },
             leadingIcon = {
                 Icon(
                     imageVector = Icons.Outlined.Search,
@@ -803,7 +807,7 @@ private fun BoardSearchInputBar(
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.Close,
-                        contentDescription = "Close search"
+                        contentDescription = stringResource(R.string.deck_close_search)
                     )
                 }
             }

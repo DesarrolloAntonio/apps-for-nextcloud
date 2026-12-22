@@ -28,7 +28,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.desarrollodroide.nextcloudapps.deck.R
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenu
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenuDivider
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenuItem
@@ -61,7 +63,7 @@ fun CardOptionsMenu(
         ) {
             Icon(
                 imageVector = Icons.Outlined.MoreVert,
-                contentDescription = "Card options",
+                contentDescription = stringResource(R.string.deck_card_options),
                 modifier = Modifier.size(18.dp),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -133,7 +135,7 @@ private fun CardMenuContent(
 ) {
     // Card details
     CardMenuItem(
-        text = "Card details",
+        text = stringResource(R.string.deck_card_details),
         icon = Icons.AutoMirrored.Outlined.Assignment,
         accent = AppMenuAccent.Blue,
         onClick = onCardDetails
@@ -141,7 +143,7 @@ private fun CardMenuContent(
 
     // Edit title
     CardMenuItem(
-        text = "Edit title",
+        text = stringResource(R.string.deck_edit_title),
         icon = Icons.Outlined.Edit,
         accent = AppMenuAccent.Green,
         onClick = onEditTitle
@@ -150,14 +152,14 @@ private fun CardMenuContent(
     // Assign to me / Unassign myself
     if (isCurrentUserAssigned) {
         CardMenuItem(
-            text = "Unassign myself",
+            text = stringResource(R.string.deck_unassign_myself),
             icon = Icons.Outlined.Person,
             accent = AppMenuAccent.Orange,
             onClick = onUnassignMyself
         )
     } else {
         CardMenuItem(
-            text = "Assign to me",
+            text = stringResource(R.string.deck_assign_to_me),
             icon = Icons.Outlined.Person,
             accent = AppMenuAccent.Purple,
             onClick = onAssignToMe
@@ -166,7 +168,7 @@ private fun CardMenuContent(
 
     // Mark as done/undone
     CardMenuItem(
-        text = if (isCardDone) "Mark as undone" else "Mark as done",
+        text = stringResource(if (isCardDone) R.string.deck_mark_as_undone else R.string.deck_mark_as_done),
         icon = Icons.Outlined.CheckCircle,
         accent = if (isCardDone) AppMenuAccent.Orange else AppMenuAccent.Green,
         onClick = onToggleMarkDone
@@ -176,7 +178,7 @@ private fun CardMenuContent(
 
     // Move/copy card
     CardMenuItem(
-        text = "Move/copy card",
+        text = stringResource(R.string.deck_move_copy_card),
         icon = Icons.Outlined.ContentCopy,
         accent = AppMenuAccent.Grey,
         onClick = onMoveCopyCard
@@ -185,14 +187,14 @@ private fun CardMenuContent(
     // Archive / Unarchive card
     if (isCardArchived) {
         CardMenuItem(
-            text = "Unarchive card",
+            text = stringResource(R.string.deck_unarchive_card),
             icon = Icons.Outlined.Unarchive,
             accent = AppMenuAccent.Green,
             onClick = onUnarchiveCard
         )
     } else {
         CardMenuItem(
-            text = "Archive card",
+            text = stringResource(R.string.deck_archive_card),
             icon = Icons.Outlined.Archive,
             accent = AppMenuAccent.Orange,
             onClick = onArchiveCard
@@ -201,7 +203,7 @@ private fun CardMenuContent(
 
     // Delete card
     CardMenuItem(
-        text = "Delete card",
+        text = stringResource(R.string.deck_delete_card),
         icon = Icons.Outlined.Delete,
         accent = AppMenuAccent.Red,
         isDestructive = true,

@@ -12,6 +12,8 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.ui.res.stringResource
+import com.desarrollodroide.nextcloudapps.deck.R
 import com.desarrollodroide.nextcloudapps.feature.ui.components.FocusSink
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -50,6 +52,7 @@ import androidx.compose.ui.text.style.TextAlign
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.board.EmptyBoardsContent
 import com.desarrollodroide.nextcloudapps.feature.ui.components.ErrorContent
 import com.desarrollodroide.nextcloudapps.model.deck.Board
+import com.desarrollodroide.nextcloudapps.ui.R as UiR
 
 /**
  * Displays a list of boards.
@@ -193,21 +196,21 @@ fun BoardListContent(
                     )
                     Spacer(modifier = Modifier.height(12.dp))
                     Text(
-                        text = "No boards match \"$searchQuery\"",
+                        text = stringResource(R.string.deck_no_boards_match, searchQuery),
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onSurface,
                         textAlign = TextAlign.Center
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = "Try a different search term.",
+                        text = stringResource(R.string.deck_try_a_different_search_term),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center
                     )
                     Spacer(modifier = Modifier.height(16.dp))
                     TextButton(onClick = { onSearchQueryChange?.invoke("") }) {
-                        Text("Clear search")
+                        Text(stringResource(UiR.string.common_clear_search))
                     }
                 }
             }
@@ -294,14 +297,14 @@ fun BoardListContent(
                             Spacer(modifier = Modifier.width(16.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "Upcoming cards",
+                                    text = stringResource(R.string.deck_upcoming_cards),
                                     color = MaterialTheme.colorScheme.onPrimary,
                                     style = MaterialTheme.typography.titleLarge,
                                     fontWeight = FontWeight.Bold,
                                     letterSpacing = (-0.2).sp
                                 )
                                 Text(
-                                    text = "View all upcoming cards",
+                                    text = stringResource(R.string.deck_view_all_upcoming_cards),
                                     color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.86f),
                                     style = MaterialTheme.typography.bodyMedium,
                                     modifier = Modifier.padding(top = 2.dp)
@@ -364,7 +367,7 @@ fun BoardListContent(
                                 )
                                 Spacer(modifier = Modifier.width(12.dp))
                                 Text(
-                                    text = "Archived (${archivedBoards.size})",
+                                    text = stringResource(R.string.deck_archived, archivedBoards.size),
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     style = MaterialTheme.typography.titleMedium,
                                     fontSize = 16.sp,
@@ -372,7 +375,9 @@ fun BoardListContent(
                                 )
                                 Icon(
                                     imageVector = Icons.Outlined.ExpandMore,
-                                    contentDescription = if (showArchived) "Collapse" else "Expand",
+                                    contentDescription = stringResource(
+                                        if (showArchived) UiR.string.common_collapse else UiR.string.common_expand
+                                    ),
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier
                                         .size(22.dp)
@@ -436,14 +441,14 @@ private fun BoardListSearchBar(
         modifier = modifier,
         placeholder = {
             Text(
-                text = "Search boards...",
+                text = stringResource(R.string.deck_search_boards),
                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
             )
         },
         leadingIcon = {
             Icon(
                 Icons.Outlined.Search,
-                contentDescription = "Search",
+                contentDescription = stringResource(UiR.string.common_search),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
             )
         },
@@ -455,7 +460,7 @@ private fun BoardListSearchBar(
                 }) {
                     Icon(
                         Icons.Outlined.Close,
-                        contentDescription = "Clear search",
+                        contentDescription = stringResource(UiR.string.common_clear_search),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }

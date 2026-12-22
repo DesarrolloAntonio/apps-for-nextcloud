@@ -28,8 +28,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.desarrollodroide.nextcloudapps.feature.login.ui.components.LoginWebView
+import com.desarrollodroide.nextcloudapps.login.R
+import com.desarrollodroide.nextcloudapps.ui.R as UiR
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -43,12 +46,12 @@ fun LoginWebViewSheet(
             .background(MaterialTheme.colorScheme.surface)
     ) {
         TopAppBar(
-            title = { Text("Login to Nextcloud") },
+            title = { Text(stringResource(R.string.login_login_to_nextcloud)) },
             navigationIcon = {
                 IconButton(onClick = onClose) {
                     Icon(
                         imageVector = Icons.Default.Close,
-                        contentDescription = "Close"
+                        contentDescription = stringResource(UiR.string.common_close)
                     )
                 }
             },
@@ -105,7 +108,7 @@ fun LoginWebViewSheet(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "Couldn't load the login page. Check your connection.",
+                                text = stringResource(R.string.login_couldnt_load_the_login_page_check_your),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onErrorContainer,
                             )
@@ -118,7 +121,7 @@ fun LoginWebViewSheet(
                             )
                         }
                         TextButton(onClick = { loadError = null; isLoading = true; retryCount++ }) {
-                            Text("Try again")
+                            Text(stringResource(UiR.string.common_try_again))
                         }
                     }
                 }

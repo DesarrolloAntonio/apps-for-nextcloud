@@ -16,11 +16,14 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.desarrollodroide.nextcloudapps.deck.R
+import com.desarrollodroide.nextcloudapps.ui.R as UiR
 
 
 @Composable
@@ -61,7 +64,7 @@ fun CloneBoardDialog(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Clone $boardTitle",
+                        text = stringResource(R.string.deck_clone_named, boardTitle),
                         style = MaterialTheme.typography.headlineSmall,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface
@@ -73,7 +76,7 @@ fun CloneBoardDialog(
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.Close,
-                            contentDescription = "Close",
+                            contentDescription = stringResource(UiR.string.common_close),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
@@ -98,7 +101,7 @@ fun CloneBoardDialog(
                         modifier = Modifier.size(18.dp)
                     )
                     Text(
-                        text = "Requires internet connection",
+                        text = stringResource(R.string.deck_requires_internet_connection),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSecondaryContainer
                     )
@@ -110,8 +113,8 @@ fun CloneBoardDialog(
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     CloneOption(
-                        label = "Clone cards",
-                        subtitle = "Include all cards with their descriptions",
+                        label = stringResource(R.string.deck_clone_cards),
+                        subtitle = stringResource(R.string.deck_include_all_cards_with_their_descriptions),
                         checked = options.cloneCards,
                         onCheckedChange = { 
                             options = options.copy(cloneCards = it)
@@ -128,7 +131,7 @@ fun CloneBoardDialog(
                     )
                     
                     CloneOption(
-                        label = "Clone user assignments",
+                        label = stringResource(R.string.deck_clone_user_assignments),
                         checked = options.cloneAssignments,
                         enabled = options.cloneCards,
                         onCheckedChange = { 
@@ -137,7 +140,7 @@ fun CloneBoardDialog(
                     )
                     
                     CloneOption(
-                        label = "Clone labels",
+                        label = stringResource(R.string.deck_clone_labels),
                         checked = options.cloneLabels,
                         enabled = options.cloneCards,
                         onCheckedChange = { 
@@ -146,7 +149,7 @@ fun CloneBoardDialog(
                     )
                     
                     CloneOption(
-                        label = "Clone due dates",
+                        label = stringResource(R.string.deck_clone_due_dates),
                         checked = options.cloneDueDates,
                         enabled = options.cloneCards,
                         onCheckedChange = { 
@@ -163,7 +166,9 @@ fun CloneBoardDialog(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
-                            text = if (showAdvancedOptions) "▼ Advanced options" else "▶ Advanced options",
+                            text = stringResource(
+                                if (showAdvancedOptions) R.string.deck_advanced_options_expanded else R.string.deck_advanced_options_collapsed
+                            ),
                             color = MaterialTheme.colorScheme.primary,
                             fontSize = 14.sp
                         )
@@ -181,8 +186,8 @@ fun CloneBoardDialog(
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             CloneOption(
-                                label = "Move all cards to first stack",
-                                subtitle = "All cards will be placed in the leftmost stack",
+                                label = stringResource(R.string.deck_move_all_cards_to_first_stack),
+                                subtitle = stringResource(R.string.deck_all_cards_will_be_placed_in_the_leftmost),
                                 checked = options.moveAllCardsToFirstStack,
                                 onCheckedChange = { 
                                     options = options.copy(moveAllCardsToFirstStack = it)
@@ -190,8 +195,8 @@ fun CloneBoardDialog(
                             )
                             
                             CloneOption(
-                                label = "Include archived cards",
-                                subtitle = "Restore archived cards as active in the clone",
+                                label = stringResource(R.string.deck_include_archived_cards),
+                                subtitle = stringResource(R.string.deck_restore_archived_cards_as_active_in_the),
                                 checked = options.includeArchivedCards,
                                 onCheckedChange = { 
                                     options = options.copy(includeArchivedCards = it)
@@ -216,7 +221,7 @@ fun CloneBoardDialog(
                         )
                     ) {
                         Text(
-                            text = "Cancel",
+                            text = stringResource(UiR.string.common_cancel),
                             modifier = Modifier.padding(vertical = 4.dp)
                         )
                     }
@@ -230,7 +235,7 @@ fun CloneBoardDialog(
                         )
                     ) {
                         Text(
-                            text = "Clone",
+                            text = stringResource(R.string.deck_clone),
                             modifier = Modifier.padding(vertical = 4.dp)
                         )
                     }

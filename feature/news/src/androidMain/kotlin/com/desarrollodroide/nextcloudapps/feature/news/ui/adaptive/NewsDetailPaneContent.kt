@@ -24,6 +24,8 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import com.desarrollodroide.nextcloudapps.common.utils.openUrl
@@ -33,6 +35,8 @@ import com.desarrollodroide.nextcloudapps.feature.ui.components.BackdropBlurTopB
 import com.desarrollodroide.nextcloudapps.feature.ui.components.backdropBlurSource
 import com.desarrollodroide.nextcloudapps.feature.ui.components.rememberBackdropBlurState
 import com.desarrollodroide.nextcloudapps.model.news.NewsItem
+import com.desarrollodroide.nextcloudapps.news.R
+import com.desarrollodroide.nextcloudapps.ui.R as UiR
 import kotlinx.coroutines.launch
 
 /**
@@ -53,6 +57,7 @@ fun ArticleDetailPane(
     onNextItem: () -> Unit = {}
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
     val backdropBlur = rememberBackdropBlurState()
@@ -156,7 +161,7 @@ fun ArticleDetailPane(
                                 ) {
                                     Icon(
                                         imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                                        contentDescription = "Back"
+                                        contentDescription = stringResource(UiR.string.common_back)
                                     )
                                 }
                             },
@@ -192,7 +197,9 @@ fun ArticleDetailPane(
                         IconButton(onClick = onToggleRead) {
                             Icon(
                                 imageVector = if (item.unread) Icons.Outlined.MarkEmailUnread else Icons.Outlined.Drafts,
-                                contentDescription = if (item.unread) "Mark as read" else "Mark as unread",
+                                contentDescription = stringResource(
+                                    if (item.unread) R.string.news_mark_as_read else R.string.news_mark_as_unread
+                                ),
                                 tint = if (!item.unread) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
@@ -201,7 +208,9 @@ fun ArticleDetailPane(
                         IconButton(onClick = onToggleStarred) {
                             Icon(
                                 imageVector = if (item.starred) Icons.Filled.Star else Icons.Outlined.StarBorder,
-                                contentDescription = if (item.starred) "Unstar" else "Star",
+                                contentDescription = stringResource(
+                                    if (item.starred) R.string.news_unstar else R.string.news_star
+                                ),
                                 tint = if (item.starred) Color(0xFFFFB300) else MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
@@ -213,7 +222,7 @@ fun ArticleDetailPane(
                         ) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowLeft,
-                                contentDescription = "Previous article",
+                                contentDescription = stringResource(R.string.news_previous_article),
                                 tint = if (hasPreviousItem) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f)
                             )
                         }
@@ -225,7 +234,7 @@ fun ArticleDetailPane(
                         ) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
-                                contentDescription = "Next article",
+                                contentDescription = stringResource(R.string.news_next_article),
                                 tint = if (hasNextItem) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f)
                             )
                         }
@@ -240,13 +249,13 @@ fun ArticleDetailPane(
                                         putExtra(Intent.EXTRA_SUBJECT, item.title ?: "")
                                         type = "text/plain"
                                     }
-                                    context.startActivity(Intent.createChooser(sendIntent, "Share article"))
+                                    context.startActivity(Intent.createChooser(sendIntent, resources.getString(R.string.news_share_article)))
                                 }
                             }
                         ) {
                             Icon(
                                 imageVector = Icons.Outlined.Share,
-                                contentDescription = "Share",
+                                contentDescription = stringResource(UiR.string.common_share),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
@@ -261,7 +270,7 @@ fun ArticleDetailPane(
                         ) {
                             Icon(
                                 imageVector = Icons.Outlined.OpenInBrowser,
-                                contentDescription = "Open in browser",
+                                contentDescription = stringResource(UiR.string.common_open_in_browser),
                                 tint = if (item.url != null) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f)
                             )
                         }

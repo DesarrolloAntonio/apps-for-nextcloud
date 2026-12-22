@@ -17,7 +17,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.desarrollodroide.nextcloudapps.deck.R
 import com.desarrollodroide.nextcloudapps.feature.ui.components.share.ShareActions
 import com.desarrollodroide.nextcloudapps.feature.ui.components.share.ShareLoading
 import com.desarrollodroide.nextcloudapps.feature.ui.components.share.ShareMessage
@@ -25,6 +27,7 @@ import com.desarrollodroide.nextcloudapps.feature.ui.components.share.ShareModeS
 import com.desarrollodroide.nextcloudapps.feature.ui.components.share.SharePickerRow
 import com.desarrollodroide.nextcloudapps.feature.ui.components.share.ShareSectionLabel
 import com.desarrollodroide.nextcloudapps.feature.ui.components.share.ShareSheet
+import com.desarrollodroide.nextcloudapps.ui.R as UiR
 
 /**
  * "Add to Deck": editable title and description, board and list. Saving closes the sheet; it does
@@ -46,20 +49,20 @@ fun ShareCardSheet(
     onOpenApp: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    ShareSheet(title = "Add to Deck", icon = Icons.Default.ViewKanban, onDismiss = onDismiss) {
+    ShareSheet(title = stringResource(UiR.string.common_add_to_deck), icon = Icons.Default.ViewKanban, onDismiss = onDismiss) {
         when (state) {
             ShareCardState.Loading, is ShareCardState.Saved -> ShareLoading()
             ShareCardState.NotSignedIn -> ShareMessage(
-                text = "Sign in to Apps for Nextcloud first to add cards.",
+                text = stringResource(R.string.deck_sign_in_to_apps_for_nextcloud_first_to_add),
                 action = "Open app",
                 onAction = onOpenApp,
                 onDismiss = onDismiss
             )
-            ShareCardState.NothingToSave -> ShareMessage(text = "There's nothing to add.", onDismiss = onDismiss)
+            ShareCardState.NothingToSave -> ShareMessage(text = stringResource(R.string.deck_theres_nothing_to_add), onDismiss = onDismiss)
             is ShareCardState.Ready -> {
                 ShareModeSwitch(
-                    newLabel = "New card",
-                    appendLabel = "Add to card",
+                    newLabel = stringResource(R.string.deck_new_card),
+                    appendLabel = stringResource(R.string.deck_add_to_card),
                     appending = state.appending,
                     onAppendingChange = onAppendingChange
                 )
@@ -67,7 +70,7 @@ fun ShareCardSheet(
                     OutlinedTextField(
                         value = state.title,
                         onValueChange = onTitleChange,
-                        label = { Text("Title") },
+                        label = { Text(stringResource(R.string.deck_title)) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -76,21 +79,23 @@ fun ShareCardSheet(
                 OutlinedTextField(
                     value = state.description,
                     onValueChange = onDescriptionChange,
-                    label = { Text(if (state.appending) "Text to add" else "Description") },
+                    label = {
+                        Text(stringResource(if (state.appending) UiR.string.common_text_to_add else UiR.string.common_description))
+                    },
                     minLines = 1,
                     maxLines = 3,
                     modifier = Modifier.fillMaxWidth()
                 )
 
                 if (state.boards.isEmpty()) {
-                    ShareSectionLabel("Board")
+                    ShareSectionLabel(stringResource(R.string.deck_board))
                     Text(
-                        "No boards you can add cards to. Open Deck in the app once to load them.",
+                        stringResource(R.string.deck_no_boards_you_can_add_cards_to_open_deck_in),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 } else {
-                    ShareSectionLabel("Board")
+                    ShareSectionLabel(stringResource(R.string.deck_board))
                     LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 200.dp)) {
                         items(state.boards, key = { it.id }) { board ->
                             SharePickerRow(
@@ -103,10 +108,10 @@ fun ShareCardSheet(
                         }
                     }
 
-                    ShareSectionLabel("List")
+                    ShareSectionLabel(stringResource(R.string.deck_list))
                     if (state.stacks.isEmpty()) {
                         Text(
-                            "This board has no lists yet.",
+                            stringResource(R.string.deck_this_board_has_no_lists_yet),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -125,10 +130,10 @@ fun ShareCardSheet(
                 }
 
                 if (state.appending && state.stacks.isNotEmpty()) {
-                    ShareSectionLabel("Card")
+                    ShareSectionLabel(stringResource(R.string.deck_card))
                     if (state.cards.isEmpty()) {
                         Text(
-                            "This list has no cards yet.",
+                            stringResource(R.string.deck_this_list_has_no_cards_yet),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )

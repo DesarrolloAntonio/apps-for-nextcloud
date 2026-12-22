@@ -14,14 +14,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.desarrollodroide.nextcloudapps.deck.R
 import com.desarrollodroide.nextcloudapps.model.deck.Stack
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.reorder.ReorderContainer
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.reorder.reorderableItem
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.reorder.rememberReorderState
-import com.desarrollodroide.nextcloudapps.common.utils.countOf
+import com.desarrollodroide.nextcloudapps.ui.R as UiR
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -82,13 +85,13 @@ fun ReorderStacksSheet(
                         )
                         Column {
                             Text(
-                                text = "Reorder Lists",
+                                text = stringResource(R.string.deck_reorder_lists_title_case),
                                 fontSize = 20.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
-                                text = "Drag to change order",
+                                text = stringResource(R.string.deck_drag_to_change_order),
                                 fontSize = 14.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -102,7 +105,7 @@ fun ReorderStacksSheet(
                                 onDismiss()
                             }
                         ) {
-                            Text("Save")
+                            Text(stringResource(UiR.string.common_save))
                         }
                     }
                 }
@@ -202,7 +205,7 @@ private fun StackItemContent(
     ) {
         Icon(
             imageVector = Icons.Outlined.DragIndicator,
-            contentDescription = "Drag to reorder",
+            contentDescription = stringResource(R.string.deck_drag_to_reorder),
             modifier = Modifier.size(24.dp),
             tint = if (isDragging) {
                 MaterialTheme.colorScheme.primary
@@ -221,7 +224,7 @@ private fun StackItemContent(
                 color = MaterialTheme.colorScheme.onSurface
             )
             Text(
-                text = countOf(stack.cards.size, "card"),
+                text = pluralStringResource(R.plurals.deck_cards, stack.cards.size, stack.cards.size),
                 fontSize = 13.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

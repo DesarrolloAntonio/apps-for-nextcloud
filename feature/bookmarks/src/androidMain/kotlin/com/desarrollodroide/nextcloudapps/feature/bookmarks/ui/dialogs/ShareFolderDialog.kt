@@ -11,10 +11,13 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.desarrollodroide.nextcloudapps.bookmarks.R
 import com.desarrollodroide.nextcloudapps.model.bookmarks.Share
 import com.desarrollodroide.nextcloudapps.feature.ui.components.exposeTestTags
+import com.desarrollodroide.nextcloudapps.ui.R as UiR
 
 @Composable
 fun ShareFolderDialog(
@@ -50,7 +53,7 @@ fun ShareFolderDialog(
                 tint = MaterialTheme.colorScheme.primary
             )
         },
-        title = { Text("Share: $folderTitle") },
+        title = { Text(stringResource(R.string.bookmarks_share, folderTitle)) },
         text = {
             LazyColumn(
                 modifier = Modifier
@@ -63,7 +66,7 @@ fun ShareFolderDialog(
                 OutlinedTextField(
                     value = username,
                     onValueChange = { username = it },
-                    label = { Text("Username or group") },
+                    label = { Text(stringResource(R.string.bookmarks_username_or_group)) },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
                     trailingIcon = {
@@ -74,7 +77,9 @@ fun ShareFolderDialog(
                                 newShareCanWrite = false
                                 newShareCanShare = false
                             }) {
-                                Icon(Icons.Default.PersonAdd, contentDescription = "Add share")
+                                Icon(
+                                    Icons.Default.PersonAdd, contentDescription = stringResource(R.string.bookmarks_add_share)
+                                )
                             }
                         }
                     }
@@ -90,14 +95,14 @@ fun ShareFolderDialog(
                             checked = newShareCanWrite,
                             onCheckedChange = { newShareCanWrite = it }
                         )
-                        Text("Can edit", style = MaterialTheme.typography.bodySmall)
+                        Text(stringResource(UiR.string.common_can_edit), style = MaterialTheme.typography.bodySmall)
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(
                             checked = newShareCanShare,
                             onCheckedChange = { newShareCanShare = it }
                         )
-                        Text("Can share", style = MaterialTheme.typography.bodySmall)
+                        Text(stringResource(UiR.string.common_can_share), style = MaterialTheme.typography.bodySmall)
                     }
                 }
                 }
@@ -121,7 +126,7 @@ fun ShareFolderDialog(
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "Public link",
+                        text = stringResource(R.string.bookmarks_public_link),
                         style = MaterialTheme.typography.bodyMedium,
                         modifier = Modifier.weight(1f)
                     )
@@ -132,7 +137,7 @@ fun ShareFolderDialog(
                         ) {
                             Icon(
                                 Icons.Default.ContentCopy,
-                                contentDescription = "Copy link",
+                                contentDescription = stringResource(R.string.bookmarks_copy_link),
                                 modifier = Modifier.size(18.dp)
                             )
                         }
@@ -161,7 +166,7 @@ fun ShareFolderDialog(
                     item { HorizontalDivider() }
                     item {
                         Text(
-                            text = "Shared with",
+                            text = stringResource(R.string.bookmarks_shared_with),
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             fontWeight = FontWeight.SemiBold
@@ -181,7 +186,7 @@ fun ShareFolderDialog(
         },
         confirmButton = {
             TextButton(onClick = onDismiss) {
-                Text("Close")
+                Text(stringResource(UiR.string.common_close))
             }
         }
     )
@@ -217,7 +222,9 @@ private fun ShareItem(
         ) {
             Icon(
                 imageVector = Icons.Default.Edit,
-                contentDescription = if (share.canWrite) "Can edit" else "Read only",
+                contentDescription = stringResource(
+                    if (share.canWrite) UiR.string.common_can_edit else R.string.bookmarks_read_only
+                ),
                 modifier = Modifier.size(16.dp),
                 tint = if (share.canWrite)
                     MaterialTheme.colorScheme.primary
@@ -231,7 +238,7 @@ private fun ShareItem(
         ) {
             Icon(
                 imageVector = Icons.Default.Close,
-                contentDescription = "Remove share",
+                contentDescription = stringResource(R.string.bookmarks_remove_share),
                 modifier = Modifier.size(16.dp),
                 tint = MaterialTheme.colorScheme.error
             )

@@ -4,7 +4,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.TextFieldValue
+import com.desarrollodroide.nextcloudapps.deck.R
 import com.desarrollodroide.nextcloudapps.feature.ui.components.applyMarkdown
 import com.desarrollodroide.nextcloudapps.feature.ui.components.MarkdownToolbar
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -41,6 +43,7 @@ import com.desarrollodroide.nextcloudapps.model.deck.AssignedUser
 import com.desarrollodroide.nextcloudapps.model.deck.Card
 import com.desarrollodroide.nextcloudapps.model.deck.Label
 import com.desarrollodroide.nextcloudapps.model.deck.Owner
+import com.desarrollodroide.nextcloudapps.ui.R as UiR
 import com.mikepenz.markdown.m3.Markdown
 import kotlin.math.abs
 
@@ -48,19 +51,20 @@ import kotlin.math.abs
 private enum class CardAttribute { Labels, Assignees, DueDate, StartDate, Color }
 
 /** The name of the Deck palette colour, so the user is not shown a hex. */
-private fun cardColorName(hex: String): String = when (hex.uppercase()) {
-    "31CC7C" -> "Green"
-    "317CCC" -> "Blue"
-    "FF7A66" -> "Coral"
-    "F1DB50" -> "Yellow"
-    "7C31CC" -> "Purple"
-    "CC317C" -> "Pink"
-    "31CCC7" -> "Cyan"
-    "CC7C31" -> "Orange"
-    "808080" -> "Gray"
-    "000000" -> "Black"
-    else -> "Custom"
-}
+@Composable
+private fun cardColorName(hex: String): String = stringResource(when (hex.uppercase()) {
+    "31CC7C" -> R.string.deck_color_green
+    "317CCC" -> R.string.deck_color_blue
+    "FF7A66" -> R.string.deck_color_coral
+    "F1DB50" -> R.string.deck_color_yellow
+    "7C31CC" -> R.string.deck_color_purple
+    "CC317C" -> R.string.deck_color_pink
+    "31CCC7" -> R.string.deck_color_cyan
+    "CC7C31" -> R.string.deck_color_orange
+    "808080" -> R.string.deck_color_gray
+    "000000" -> R.string.deck_color_black
+    else -> R.string.deck_color_custom
+})
 
 /**
  * The assignees as a row value: overlapping avatars with the names after them. Removing someone
@@ -169,11 +173,11 @@ fun DetailsTabContent(
 
             // The labels are shown in the header, so they get NO row here: only the chip that opens their dialog.
             val chips = buildList<Pair<String, CardAttribute>> {
-                if (editable) add("Add labels" to CardAttribute.Labels)
-                if (editable && assignedUsers.isEmpty()) add("Add assignee" to CardAttribute.Assignees)
-                if (editable && due == null) add("Add due date" to CardAttribute.DueDate)
-                if (editable && start == null) add("Add start date" to CardAttribute.StartDate)
-                if (editable && colorHex == null) add("Add color" to CardAttribute.Color)
+                if (editable) add(stringResource(R.string.deck_add_labels) to CardAttribute.Labels)
+                if (editable && assignedUsers.isEmpty()) add(stringResource(R.string.deck_add_assignee) to CardAttribute.Assignees)
+                if (editable && due == null) add(stringResource(R.string.deck_add_due_date) to CardAttribute.DueDate)
+                if (editable && start == null) add(stringResource(R.string.deck_add_start_date) to CardAttribute.StartDate)
+                if (editable && colorHex == null) add(stringResource(R.string.deck_add_color) to CardAttribute.Color)
             }
             val hasRows = assignedUsers.isNotEmpty() || due != null || start != null || colorHex != null
 
@@ -182,7 +186,7 @@ fun DetailsTabContent(
                     if (assignedUsers.isNotEmpty()) {
                         CardAttributeRow(
                             icon = Icons.Outlined.Group,
-                            label = "Assigned to",
+                            label = stringResource(R.string.deck_assigned_to),
                             testTag = "card_attr_assignees",
                             restShape = ExpressiveShape.Cookie,
                             pressShape = ExpressiveShape.Clover,
@@ -195,7 +199,7 @@ fun DetailsTabContent(
                     if (due != null) {
                         CardAttributeRow(
                             icon = Icons.Outlined.Event,
-                            label = "Due",
+                            label = stringResource(R.string.deck_due),
                             testTag = "card_attr_due",
                             restShape = ExpressiveShape.Clover,
                             pressShape = ExpressiveShape.Squircle,
@@ -208,7 +212,7 @@ fun DetailsTabContent(
                     if (start != null) {
                         CardAttributeRow(
                             icon = Icons.Outlined.Schedule,
-                            label = "Start",
+                            label = stringResource(R.string.deck_start),
                             testTag = "card_attr_start",
                             restShape = ExpressiveShape.Sunny,
                             pressShape = ExpressiveShape.Cookie,
@@ -221,7 +225,7 @@ fun DetailsTabContent(
                     if (colorHex != null) {
                         CardAttributeRow(
                             icon = Icons.Outlined.Palette,
-                            label = "Color",
+                            label = stringResource(R.string.deck_color),
                             testTag = "card_attr_color",
                             restShape = ExpressiveShape.Burst,
                             pressShape = ExpressiveShape.Clover,
@@ -333,7 +337,7 @@ fun DetailsTabContent(
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "This card is archived",
+                            text = stringResource(R.string.deck_this_card_is_archived),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             fontWeight = FontWeight.Medium,
                             fontSize = 14.sp
@@ -356,7 +360,7 @@ fun DetailsTabContent(
                         modifier = Modifier.size(20.dp)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Unarchive card")
+                    Text(stringResource(R.string.deck_unarchive_card))
                 }
             }
 
@@ -411,7 +415,7 @@ private fun DescriptionSection(
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        text = "Description",
+                        text = stringResource(UiR.string.common_description),
                         fontWeight = FontWeight.Bold,
                         fontSize = 14.sp
                     )
@@ -423,7 +427,7 @@ private fun DescriptionSection(
                             IconButton(onClick = onCancel, modifier = Modifier.size(32.dp)) {
                                 Icon(
                                     imageVector = Icons.Outlined.Close,
-                                    contentDescription = "Cancel",
+                                    contentDescription = stringResource(UiR.string.common_cancel),
                                     modifier = Modifier.size(18.dp),
                                     tint = MaterialTheme.colorScheme.error
                                 )
@@ -435,7 +439,9 @@ private fun DescriptionSection(
                         ) {
                             Icon(
                                 imageVector = if (draft != null) Icons.Outlined.Check else Icons.Outlined.Edit,
-                                contentDescription = if (draft != null) "Save" else "Edit",
+                                contentDescription = stringResource(
+                                    if (draft != null) UiR.string.common_save else UiR.string.common_edit
+                                ),
                                 modifier = Modifier.size(18.dp),
                                 tint = MaterialTheme.colorScheme.primary
                             )
@@ -462,6 +468,7 @@ private fun DescriptionSection(
                 LaunchedEffect(Unit) { descriptionFocus.requestFocus() }
 
                 // Edit mode - simple TextField without border
+                val fieldName = stringResource(UiR.string.common_description)
                 BasicTextField(
                     value = field,
                     onValueChange = setField,
@@ -472,7 +479,7 @@ private fun DescriptionSection(
                         // tree, and a test looking for "the first EditText" would type the description into the
                         // TITLE.
                         .testTag("card_description_input")
-                        .semantics { contentDescription = "Description" }
+                        .semantics { contentDescription = fieldName }
                         .heightIn(min = 150.dp)
                         .background(
                             MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -487,7 +494,7 @@ private fun DescriptionSection(
                         Box {
                             if (draft.isEmpty()) {
                                 Text(
-                                    text = "Add a description (supports Markdown)...",
+                                    text = stringResource(R.string.deck_add_a_description_supports_markdown),
                                     color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
                                     fontSize = 14.sp
                                 )
@@ -508,7 +515,9 @@ private fun DescriptionSection(
                     )
                 } else {
                     Text(
-                        text = if (readOnly) "No description" else "Tap edit to add a description...",
+                        text = stringResource(
+                            if (readOnly) R.string.deck_no_description else R.string.deck_tap_edit_to_add_a_description
+                        ),
                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
                         fontSize = 14.sp
                     )
