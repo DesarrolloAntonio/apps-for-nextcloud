@@ -20,6 +20,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   which depends on the change, as on Android.
 
 ### Fixed
+- On Android, the bar of the bookmarks selection (cancel, move, delete…) no longer hides under the status
+  bar on phones with a tall one, where it could not be tapped.
 - On iOS, changes made without a connection show up straight away instead of after about ten
   seconds: "not connected to the internet" is no longer retried, the same as a DNS failure on
   Android.

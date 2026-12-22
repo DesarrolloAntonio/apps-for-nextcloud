@@ -41,6 +41,8 @@ fun BulkEditingBar(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                // It takes the place of the top bar: the color goes under the status bar, the buttons do not.
+                .statusBarsPadding()
                 .padding(horizontal = 8.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
