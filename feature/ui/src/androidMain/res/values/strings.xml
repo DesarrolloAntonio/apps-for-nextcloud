@@ -71,4 +71,6 @@
     <string name="ui_code">Code</string>
     <string name="ui_link">Link</string>
     <string name="ui_checkbox">Checkbox</string>
+    <string name="ui_placeholder_text">text</string>
+    <string name="ui_placeholder_code">code</string>
 </resources>

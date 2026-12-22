@@ -11,9 +11,9 @@ struct CardDateRow: View {
         case due
         case start
 
-        var title: String { self == .due ? "Due date" : "Start date" }
+        var title: String { self == .due ? String(localized: "Due date") : String(localized: "Start date") }
         var icon: String { self == .due ? "clock" : "calendar.badge.clock" }
-        var sheetTitle: String { self == .due ? "Due Date" : "Start Date" }
+        var sheetTitle: String { self == .due ? String(localized: "Due Date") : String(localized: "Start Date") }
     }
 
     let kind: Kind
@@ -42,7 +42,7 @@ struct CardDateRow: View {
             showEditor = true
         } label: {
             if asPill {
-                MistAddPill(kind == .due ? "Add due date" : "Add start date")
+                MistAddPill(kind == .due ? String(localized: "Add due date") : String(localized: "Add start date"))
             } else {
                 CardPropertyRow(
                     icon: kind.icon,
@@ -54,7 +54,7 @@ struct CardDateRow: View {
                         Text(Self.format(currentDate))
                             .foregroundStyle(isOverdue ? Color.red : .primary)
                     } else {
-                        CardPropertyPlaceholder("None")
+                        CardPropertyPlaceholder(String(localized: "None"))
                     }
                 }
             }
@@ -98,9 +98,9 @@ private struct CardDateEditorSheet: View {
         let calendar = Calendar.current
         let today = calendar.date(bySettingHour: 18, minute: 0, second: 0, of: Date()) ?? Date()
         return [
-            ("Today", today),
-            ("Tomorrow", calendar.date(byAdding: .day, value: 1, to: today) ?? today),
-            ("Next week", calendar.date(byAdding: .day, value: 7, to: today) ?? today)
+            (String(localized: "Today"), today),
+            (String(localized: "Tomorrow"), calendar.date(byAdding: .day, value: 1, to: today) ?? today),
+            (String(localized: "Next week"), calendar.date(byAdding: .day, value: 7, to: today) ?? today)
         ]
     }
 

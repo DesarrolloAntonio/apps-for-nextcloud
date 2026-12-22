@@ -127,8 +127,10 @@ struct NewsSplitView: View {
             }
         } message: { feed in
             Text(
-                "\"\(feed.title)\" and its articles will be removed from the server. " +
-                "You can subscribe again with the same URL."
+                String(localized: """
+                    "\(feed.title)" and its articles will be removed from the server. \
+                    You can subscribe again with the same URL.
+                    """)
             )
         }
         .alert(
@@ -261,7 +263,7 @@ struct NewsSplitView: View {
         let loose = viewModel.feedsWithoutFolder
 
         if !folders.isEmpty {
-            MistGroupLabel("Folders") { syncingIndicator }
+            MistGroupLabel(String(localized: "Folders")) { syncingIndicator }
             MistGroup {
                 ForEach(Array(folders.enumerated()), id: \.element.id) { index, folder in
                     FolderRowView(
@@ -312,7 +314,7 @@ struct NewsSplitView: View {
         }
 
         if !loose.isEmpty {
-            MistGroupLabel("Feeds") {
+            MistGroupLabel(String(localized: "Feeds")) {
                 if folders.isEmpty { syncingIndicator }
             }
             MistGroup {

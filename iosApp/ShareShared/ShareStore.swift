@@ -33,9 +33,9 @@ enum ShareStore {
 
         var title: String {
             switch self {
-            case .deck: "Deck"
-            case .notes: "Notes"
-            case .bookmarks: "Bookmarks"
+            case .deck: String(localized: "Deck")
+            case .notes: String(localized: "Notes")
+            case .bookmarks: String(localized: "Bookmarks")
             }
         }
 

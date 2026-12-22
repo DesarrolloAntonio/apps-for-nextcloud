@@ -238,12 +238,12 @@ struct BookmarkListRow: View {
 
                     HStack(spacing: 8) {
                         if isPending {
-                            MistChip("Pending", accent: .gold)
+                            MistChip(String(localized: "Pending"), accent: .gold)
                         }
                         MistMetaLine(parts: [
                             MistSiteBadge.cleanHost(bookmark.url),
                             bookmark.clickcount > 0
-                                ? "\(bookmark.clickcount) click\(bookmark.clickcount == 1 ? "" : "s")"
+                                ? String(localized: "\(bookmark.clickcount) clicks")
                                 : ""
                         ])
                     }

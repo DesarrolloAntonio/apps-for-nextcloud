@@ -34,33 +34,33 @@ enum AppColors {
 /// Centralized strings for future localization
 enum AppStrings {
     // MARK: Loading Messages
-    static let loadingBoards = "Loading boards..."
-    static let loadingBookmarks = "Loading bookmarks..."
-    static let loadingCards = "Loading upcoming cards..."
-    static let loadingBoard = "Loading board..."
-    static let loadingNotes = "Loading notes..."
+    static let loadingBoards = String(localized: "Loading boards...")
+    static let loadingBookmarks = String(localized: "Loading bookmarks...")
+    static let loadingCards = String(localized: "Loading upcoming cards...")
+    static let loadingBoard = String(localized: "Loading board...")
+    static let loadingNotes = String(localized: "Loading notes...")
 
     // MARK: Empty State Titles
-    static let noBoards = "No Boards"
-    static let noBookmarks = "No Bookmarks"
-    static let noFeeds = "No Feeds"
-    static let noStacks = "No Lists"
-    static let noUpcomingCards = "No Upcoming Cards"
-    static let noNotes = "No Notes"
+    static let noBoards = String(localized: "No Boards")
+    static let noBookmarks = String(localized: "No Bookmarks")
+    static let noFeeds = String(localized: "No Feeds")
+    static let noStacks = String(localized: "No Lists")
+    static let noUpcomingCards = String(localized: "No Upcoming Cards")
+    static let noNotes = String(localized: "No Notes")
 
     // MARK: Empty State Descriptions
-    static let createFirstBoard = "Create your first board to get started organizing your tasks."
-    static let createFirstBookmark = "Add your first bookmark to get started."
-    static let addFirstFeed = "Add your first RSS feed to get started"
-    static let createFirstStack = "Create your first list to start adding cards."
-    static let noPermissionToAddStack = "This board has no lists yet, and you don't have permission to add one."
-    static let noCardsWithDueDates = "You don't have any cards with due dates.\nAdd due dates to your cards to see them here."
-    static let createFirstNote = "Tap the pencil button to create your first note."
+    static let createFirstBoard = String(localized: "Create your first board to get started organizing your tasks.")
+    static let createFirstBookmark = String(localized: "Add your first bookmark to get started.")
+    static let addFirstFeed = String(localized: "Add your first RSS feed to get started")
+    static let createFirstStack = String(localized: "Create your first list to start adding cards.")
+    static let noPermissionToAddStack = String(localized: "This board has no lists yet, and you don't have permission to add one.")
+    static let noCardsWithDueDates = String(localized: "You don't have any cards with due dates.\nAdd due dates to your cards to see them here.")
+    static let createFirstNote = String(localized: "Tap the pencil button to create your first note.")
 
     // MARK: Button Labels
-    static let createBoard = "Create Board"
-    static let addBookmark = "Add Bookmark"
-    static let addFeed = "Add Feed"
-    static let addStack = "Add List"
-    static let createNote = "Create Note"
+    static let createBoard = String(localized: "Create Board")
+    static let addBookmark = String(localized: "Add Bookmark")
+    static let addFeed = String(localized: "Add Feed")
+    static let addStack = String(localized: "Add List")
+    static let createNote = String(localized: "Create Note")
 }

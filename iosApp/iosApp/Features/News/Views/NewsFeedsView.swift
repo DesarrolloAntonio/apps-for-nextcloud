@@ -37,11 +37,15 @@ struct NewsFeedsView: View {
             switch self {
             case .feed:
                 // Same text as on Android and the iPad: a feed can be recovered by subscribing again.
-                return "\"\(name)\" and its articles will be removed from the server. " +
-                    "You can subscribe again with the same URL."
+                return String(localized: """
+                    "\(name)" and its articles will be removed from the server. \
+                    You can subscribe again with the same URL.
+                    """)
             case .folder:
-                return "\"\(name)\" will be deleted. Its feeds move to the top level. " +
-                    "This can't be undone."
+                return String(localized: """
+                    "\(name)" will be deleted. Its feeds move to the top level. \
+                    This can't be undone.
+                    """)
             }
         }
     }
@@ -254,7 +258,7 @@ struct NewsFeedsView: View {
         let loose = viewModel.feedsWithoutFolder
 
         if !folders.isEmpty {
-            MistGroupLabel("Folders") { syncingIndicator }
+            MistGroupLabel(String(localized: "Folders")) { syncingIndicator }
             MistGroup {
                 ForEach(Array(folders.enumerated()), id: \.element.id) { index, folder in
                     FolderRowView(
@@ -297,7 +301,7 @@ struct NewsFeedsView: View {
         }
 
         if !loose.isEmpty {
-            MistGroupLabel("Feeds") {
+            MistGroupLabel(String(localized: "Feeds")) {
                 if folders.isEmpty { syncingIndicator }
             }
             MistGroup {

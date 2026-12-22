@@ -54,8 +54,8 @@ struct UpcomingCardsView: View {
                 editingCard = nil
             }
         }
-        .deleteConfirmation("Delete card", item: $deletingCard) { card in
-            "Delete \"\(card.title)\"? This can't be undone."
+        .deleteConfirmation(String(localized: "Delete card"), item: $deletingCard) { card in
+            String(localized: "Delete \"\(card.title)\"? This can't be undone.")
         } onDelete: { card in
             viewModel.deleteCard(card)
         }
@@ -74,7 +74,7 @@ struct UpcomingCardsView: View {
                 // Overdue section
                 if !viewModel.overdueCards.isEmpty {
                     CollapsibleSection(
-                        title: "Overdue",
+                        title: String(localized: "Overdue"),
                         count: viewModel.overdueCards.count,
                         color: .red,
                         icon: "exclamationmark.circle.fill",
@@ -93,7 +93,7 @@ struct UpcomingCardsView: View {
                 // Today section
                 if !viewModel.todayCards.isEmpty {
                     CollapsibleSection(
-                        title: "Today",
+                        title: String(localized: "Today"),
                         count: viewModel.todayCards.count,
                         color: .orange,
                         icon: "sun.max.fill",
@@ -112,7 +112,7 @@ struct UpcomingCardsView: View {
                 // Tomorrow section
                 if !viewModel.tomorrowCards.isEmpty {
                     CollapsibleSection(
-                        title: "Tomorrow",
+                        title: String(localized: "Tomorrow"),
                         count: viewModel.tomorrowCards.count,
                         color: Color(hex: "FFB300"),
                         icon: "sunrise.fill",
@@ -131,7 +131,7 @@ struct UpcomingCardsView: View {
                 // Next 7 days section
                 if !viewModel.next7DaysCards.isEmpty {
                     CollapsibleSection(
-                        title: "Next 7 Days",
+                        title: String(localized: "Next 7 Days"),
                         count: viewModel.next7DaysCards.count,
                         color: .blue,
                         icon: "calendar",
@@ -150,7 +150,7 @@ struct UpcomingCardsView: View {
                 // Later section
                 if !viewModel.laterCards.isEmpty {
                     CollapsibleSection(
-                        title: "Later",
+                        title: String(localized: "Later"),
                         count: viewModel.laterCards.count,
                         color: .gray,
                         icon: "calendar.badge.clock",
@@ -169,7 +169,7 @@ struct UpcomingCardsView: View {
                 // No due date section
                 if !viewModel.noDueDateCards.isEmpty {
                     CollapsibleSection(
-                        title: "No Due Date",
+                        title: String(localized: "No Due Date"),
                         count: viewModel.noDueDateCards.count,
                         color: Color(.systemGray3),
                         icon: "calendar.badge.minus",

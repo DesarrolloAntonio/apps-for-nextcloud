@@ -28,7 +28,7 @@ struct BookmarksListPane: View {
                 // Subfolders in ONE group with their label, and the links below with theirs, so it is clear where the
                 // folders end.
                 if !folders.isEmpty {
-                    MistGroupLabel("Folders")
+                    MistGroupLabel(String(localized: "Folders"))
                     MistGroup {
                         ForEach(Array(folders.enumerated()), id: \.element.id) { index, folder in
                             BookmarksFolderCard(
@@ -51,7 +51,7 @@ struct BookmarksListPane: View {
                     .padding(.bottom, 24)
 
                     if !viewModel.bookmarks.isEmpty {
-                        MistGroupLabel("Links")
+                        MistGroupLabel(String(localized: "Links"))
                     }
                 }
 
@@ -64,7 +64,7 @@ struct BookmarksListPane: View {
             await viewModel.refresh()
         }
         .sheet(item: $movingBookmark) { bookmark in
-            FolderPickerSheet(title: "Move to folder", destinations: viewModel.folderDestinations()) { targetFolderId in
+            FolderPickerSheet(title: String(localized: "Move to folder"), destinations: viewModel.folderDestinations()) { targetFolderId in
                 viewModel.moveBookmarkToFolder(bookmark, targetFolderId: targetFolderId)
             }
         }

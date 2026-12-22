@@ -42,7 +42,7 @@ struct BookmarkDetailView: View {
                 // toString() under the Obj-C `description` selector, so `.description` returns the
                 // whole object dump instead of this field.
                 if !currentBookmark.descriptionText.isEmpty {
-                    sectionCard(title: "Description", icon: "text.alignleft") {
+                    sectionCard(title: String(localized: "Description"), icon: "text.alignleft") {
                         Text(currentBookmark.descriptionText)
                             .font(.body)
                             .foregroundStyle(.primary)
@@ -50,13 +50,13 @@ struct BookmarkDetailView: View {
                 }
 
                 if !currentBookmark.tags.isEmpty {
-                    sectionCard(title: "Tags", icon: "tag.fill") {
+                    sectionCard(title: String(localized: "Tags"), icon: "tag.fill") {
                         FlowLayoutTags(tags: Array(currentBookmark.tags))
                     }
                 }
 
                 if !parentFolders.isEmpty {
-                    sectionCard(title: "Folders", icon: "folder.fill") {
+                    sectionCard(title: String(localized: "Folders"), icon: "folder.fill") {
                         VStack(alignment: .leading, spacing: 6) {
                             ForEach(parentFolders, id: \.id) { folder in
                                 HStack(spacing: 6) {
@@ -252,16 +252,16 @@ struct BookmarkDetailView: View {
     // MARK: - Metadata
 
     private var metadataSection: some View {
-        sectionCard(title: "Information", icon: "info.circle") {
+        sectionCard(title: String(localized: "Information"), icon: "info.circle") {
             VStack(spacing: 8) {
-                metadataRow(label: "Clicks", value: "\(currentBookmark.clickcount)", icon: "hand.tap")
-                metadataRow(label: "Added", value: formatTimestamp(currentBookmark.added), icon: "calendar.badge.plus")
+                metadataRow(label: String(localized: "Clicks"), value: "\(currentBookmark.clickcount)", icon: "hand.tap")
+                metadataRow(label: String(localized: "Added"), value: formatTimestamp(currentBookmark.added), icon: "calendar.badge.plus")
                 if let modified = currentBookmark.lastmodified {
-                    metadataRow(label: "Last modified", value: formatTimestamp(modified.int64Value), icon: "clock.arrow.circlepath")
+                    metadataRow(label: String(localized: "Last modified"), value: formatTimestamp(modified.int64Value), icon: "clock.arrow.circlepath")
                 }
                 metadataRow(
-                    label: "Status",
-                    value: currentBookmark.available ? "Available" : "Unavailable",
+                    label: String(localized: "Status"),
+                    value: currentBookmark.available ? String(localized: "Available") : String(localized: "Unavailable"),
                     icon: currentBookmark.available ? "checkmark.circle" : "exclamationmark.triangle",
                     valueColor: currentBookmark.available ? .green : .orange
                 )

@@ -18,24 +18,26 @@ struct SettingsFullView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 0) {
-                MistGroupLabel("Appearance")
+                MistGroupLabel(String(localized: "Appearance"))
                 appearanceGroup
                     .padding(.bottom, 26)
 
-                MistGroupLabel("Share from other apps")
+                MistGroupLabel(String(localized: "Share from other apps"))
                 shareGroup
                     .padding(.bottom, 26)
 
-                MistGroupLabel("Account")
+                MistGroupLabel(String(localized: "Account"))
                 accountGroup
                     .padding(.bottom, 26)
 
-                MistGroupLabel("About")
+                MistGroupLabel(String(localized: "About"))
                 aboutGroup
                 // Nextcloud's brand guidelines ask to make clear this is not their app. Same text as
                 // Android.
-                MistGroupFooter("Apps for Nextcloud is an independent app, not affiliated with or "
-                    + "endorsed by Nextcloud GmbH. Nextcloud is a trademark of Nextcloud GmbH.")
+                MistGroupFooter(String(localized: """
+                    Apps for Nextcloud is an independent app, not affiliated with or \
+                    endorsed by Nextcloud GmbH. Nextcloud is a trademark of Nextcloud GmbH.
+                    """))
             }
             .padding(.top, 12)
             .padding(.bottom, 36)
@@ -53,9 +55,7 @@ struct SettingsFullView: View {
             // Same notice as Android when there are changes not yet uploaded.
             if authManager.pendingOfflineChanges > 0 {
                 let n = authManager.pendingOfflineChanges
-                Text(n == 1
-                     ? "You have 1 change made offline that hasn't reached the server yet. Signing out deletes it for good. Connect and let it sync first, or sign out and lose it."
-                     : "You have \(n) changes made offline that haven't reached the server yet. Signing out deletes them for good. Connect and let them sync first, or sign out and lose them.")
+                Text("You have \(n) changes made offline that haven't reached the server yet. Signing out deletes them for good. Connect and let them sync first, or sign out and lose them.")
             } else {
                 Text("Are you sure you want to sign out? You will need to log in again to access your data.")
             }
@@ -139,8 +139,8 @@ struct SettingsFullView: View {
     private var shareGroup: some View {
         MistGroup {
             ForEach(Array(ShareStore.Target.allCases.enumerated()), id: \.element) { index, target in
-                MistRow(title: "Save to \(target.title)",
-                        subtitle: shareTargets[target] == false ? "Hidden from the share sheet" : "Shown in the share sheet",
+                MistRow(title: String(localized: "Save to \(target.title)"),
+                        subtitle: shareTargets[target] == false ? String(localized: "Hidden from the share sheet") : String(localized: "Shown in the share sheet"),
                         systemImage: target.systemImage,
                         accent: .sky,
                         isLast: index == ShareStore.Target.allCases.count - 1) {
@@ -176,8 +176,8 @@ struct SettingsFullView: View {
                     .foregroundStyle(s.ok)
             }
 
-            MistRow(title: "Sign Out",
-                    subtitle: "Sign out from your Nextcloud account",
+            MistRow(title: String(localized: "Sign Out"),
+                    subtitle: String(localized: "Sign out from your Nextcloud account"),
                     systemImage: "rectangle.portrait.and.arrow.right",
                     danger: true,
                     isLast: true,
@@ -196,8 +196,8 @@ struct SettingsFullView: View {
 
     private var aboutGroup: some View {
         MistGroup {
-            MistRow(title: "Apps for Nextcloud",
-                    subtitle: "Version \(appVersion)",
+            MistRow(title: String(localized: "Apps for Nextcloud"),
+                    subtitle: String(localized: "Version \(appVersion)"),
                     systemImage: "info.circle.fill",
                     accent: .gold,
                     isLast: !AppLinks.shared.hasPrivacyPolicy && !AppLinks.shared.hasHelp
@@ -208,7 +208,7 @@ struct SettingsFullView: View {
             }
             // The same URLs as the login (`AppLinks`, in core/model).
             if AppLinks.shared.hasPrivacyPolicy, let url = URL(string: AppLinks.shared.PRIVACY_POLICY) {
-                MistRow(title: "Privacy Policy",
+                MistRow(title: String(localized: "Privacy Policy"),
                         systemImage: "hand.raised.fill",
                         accent: .gold,
                         isLast: !AppLinks.shared.hasHelp && !AppLinks.shared.hasSupportEmail,
@@ -217,7 +217,7 @@ struct SettingsFullView: View {
                 }
             }
             if AppLinks.shared.hasHelp, let url = URL(string: AppLinks.shared.HELP) {
-                MistRow(title: "Help",
+                MistRow(title: String(localized: "Help"),
                         systemImage: "questionmark.circle.fill",
                         accent: .gold,
                         isLast: !AppLinks.shared.hasSupportEmail,
@@ -227,8 +227,8 @@ struct SettingsFullView: View {
             }
             // Report a problem: the same `mailto:` as Android (`AppLinks.reportProblemMailto`).
             if AppLinks.shared.hasSupportEmail, let url = URL(string: reportProblemMailto) {
-                MistRow(title: "Report a problem",
-                        subtitle: "Opens an email with your app and device version",
+                MistRow(title: String(localized: "Report a problem"),
+                        subtitle: String(localized: "Opens an email with your app and device version"),
                         systemImage: "ladybug.fill",
                         accent: .gold,
                         isLast: true,
@@ -271,14 +271,14 @@ struct SettingsFullView: View {
 
     private var sessionUsername: String {
         let username = KoinIOSHelperKt.koinHelper.getSessionInfo().username
-        return username.isEmpty ? "Logged In" : username
+        return username.isEmpty ? String(localized: "Logged In") : username
     }
 
     /// The server without the scheme, as on Android (`AccountCard`): the `https://` adds nothing and
     /// takes the room that the host, the only thing the user recognises, needs on an iPhone.
     private var sessionServerUrl: String {
         let url = KoinIOSHelperKt.koinHelper.getSessionInfo().baseUrl
-        guard !url.isEmpty else { return "Connected to Nextcloud" }
+        guard !url.isEmpty else { return String(localized: "Connected to Nextcloud") }
         if url.hasPrefix("https://") { return String(url.dropFirst("https://".count)) }
         if url.hasPrefix("http://") { return String(url.dropFirst("http://".count)) }
         return url

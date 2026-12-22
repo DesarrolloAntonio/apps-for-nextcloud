@@ -145,14 +145,16 @@ final class AuthManager: ObservableObject {
         hasAskedToSignInAgain = true
 
         let alert = UIAlertController(
-            title: "Your session has ended",
-            message: "The server no longer accepts this device's sign-in: its app password was revoked "
-                + "or has expired. Sign in again to keep syncing. Nothing on this device is deleted, "
-                + "unless you sign in with another account.",
+            title: String(localized: "Your session has ended"),
+            message: String(localized: """
+                The server no longer accepts this device's sign-in: its app password was revoked \
+                or has expired. Sign in again to keep syncing. Nothing on this device is deleted, \
+                unless you sign in with another account.
+                """),
             preferredStyle: .alert
         )
-        alert.addAction(UIAlertAction(title: "Not now", style: .cancel))
-        alert.addAction(UIAlertAction(title: "Sign in again", style: .default) { [weak self] _ in
+        alert.addAction(UIAlertAction(title: String(localized: "Not now"), style: .cancel))
+        alert.addAction(UIAlertAction(title: String(localized: "Sign in again"), style: .default) { [weak self] _ in
             self?.signInAgain()
         })
         // From UIKit and not with `.alert`, which is presented by the view that declares it: on the iPad that view

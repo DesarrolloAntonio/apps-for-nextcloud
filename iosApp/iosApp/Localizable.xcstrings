@@ -1,0 +1,843 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "" : {
+      "shouldTranslate" : false
+    },
+    " · " : {
+      "shouldTranslate" : false
+    },
+    "·" : {
+      "shouldTranslate" : false
+    },
+    "· %@" : {
+      "shouldTranslate" : false
+    },
+    "\"%@\" and all its lists and cards will be deleted. For a while you can still restore it from Deck in the browser (Deleted boards)." : {},
+    "\"%@\" and its articles will be removed from the server. You can subscribe again with the same URL." : {},
+    "\"%@\" goes to the trash with its subfolders and bookmarks. Restoring the folder brings them back." : {},
+    "\"%@\" goes to the trash. You can restore it from there." : {},
+    "\"%@\" will be deleted. Its feeds move to the top level. This can't be undone." : {},
+    "\"%@\" will be moved to the server's trash." : {},
+    "\"%@\" will be permanently deleted. This action cannot be undone." : {},
+    "\"%@\" will be removed from all bookmarks. This can't be undone." : {},
+    "\"%@\" will be removed from the card. This can't be undone." : {},
+    "%@ — %@\n\nIt only exists on this device, so it will be lost." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ — %2$@\n\nIt only exists on this device, so it will be lost."
+          }
+        }
+      }
+    },
+    "%@ name" : {},
+    "%d" : {
+      "shouldTranslate" : false
+    },
+    "%d clicks" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%d click"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%d clicks"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%d/%d" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$d/%2$d"
+          }
+        }
+      },
+      "shouldTranslate" : false
+    },
+    "%lld" : {
+      "shouldTranslate" : false
+    },
+    "%lld articles downloaded" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld article downloaded"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld articles downloaded"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld cards" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld card"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld cards"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld feeds" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld feed"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld feeds"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld folders" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld folder"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld folders"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld items waiting to sync" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld item waiting to sync"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld items waiting to sync"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld links" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld link"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld links"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld members" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld member"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld members"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld of %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld of %2$lld"
+          }
+        }
+      }
+    },
+    "%lld selected" : {},
+    "%lld unread" : {},
+    "%lld." : {
+      "shouldTranslate" : false
+    },
+    "%lld/255" : {
+      "shouldTranslate" : false
+    },
+    "•" : {
+      "shouldTranslate" : false
+    },
+    "+%lld" : {
+      "shouldTranslate" : false
+    },
+    "999+" : {
+      "shouldTranslate" : false
+    },
+    "About" : {},
+    "Accent Color" : {},
+    "Account" : {},
+    "Active" : {},
+    "Activity" : {},
+    "Add" : {},
+    "Add a comment..." : {},
+    "Add a description…" : {},
+    "Add assignee" : {},
+    "Add Bookmark" : {},
+    "Add Card" : {},
+    "Add color" : {},
+    "Add due date" : {},
+    "Add favorite" : {},
+    "Add Feed" : {},
+    "Add labels" : {},
+    "Add list" : {},
+    "Add List" : {},
+    "Add person" : {},
+    "Add start date" : {},
+    "Add user" : {},
+    "Add your first bookmark to get started." : {},
+    "Add your first RSS feed to get started" : {},
+    "Added" : {},
+    "All" : {},
+    "All bookmarks" : {},
+    "All Cards" : {},
+    "all feeds" : {},
+    "All notes" : {},
+    "All Synced!" : {},
+    "All your bookmarks are healthy" : {},
+    "Anyone with the link" : {},
+    "Anything shared with the same group of people will show up here" : {},
+    "Appearance" : {},
+    "Apps for Nextcloud" : {},
+    "Apps for Nextcloud is an independent app, not affiliated with or endorsed by Nextcloud GmbH. Nextcloud is a trademark of Nextcloud GmbH." : {},
+    "Archive all cards" : {},
+    "Archive board" : {},
+    "Archive card" : {},
+    "Archived" : {},
+    "Archived — read only." : {},
+    "Archived — read only. Unarchive it from the ⋯ menu." : {},
+    "Archived (%lld)" : {},
+    "Are you sure you want to delete \"%@\"? This will remove the label from all cards." : {},
+    "Are you sure you want to sign out? You will need to log in again to access your data." : {},
+    "Articles" : {},
+    "Articles will be marked as read when scrolling past them" : {},
+    "Assign to me" : {},
+    "Assigned to" : {},
+    "Available" : {},
+    "Back" : {},
+    "Back to login" : {},
+    "Be the first to comment" : {},
+    "Board activity will appear here" : {},
+    "Board color cannot be changed" : {},
+    "Board Name" : {},
+    "Board owner" : {},
+    "Boards" : {},
+    "Bold" : {},
+    "Bookmark" : {},
+    "Bookmark title" : {},
+    "Bookmarks" : {},
+    "Bookmarks with a saved page archive show up here" : {},
+    "Broken Links" : {},
+    "Bullet list" : {},
+    "by %@" : {},
+    "by clicks" : {},
+    "by date added" : {},
+    "Camera access is needed to scan the login code. You can grant it in iOS Settings → Apps for Nextcloud → Camera, or sign in with your server address instead." : {},
+    "Can edit" : {},
+    "Can manage" : {},
+    "Can reshare" : {},
+    "Can share" : {},
+    "Cancel" : {},
+    "Card color" : {},
+    "Card details" : {},
+    "Card Options" : {},
+    "Card title" : {},
+    "Card Title" : {},
+    "Categories" : {},
+    "Category" : {},
+    "Category name" : {},
+    "Change category" : {},
+    "Check your connection and open this tab again" : {},
+    "Checkbox" : {},
+    "Chevron only" : {},
+    "Choose a board from the sidebar to view its cards" : {},
+    "Choose a feed or folder from the sidebar to view articles" : {},
+    "Choose an app to get started" : {},
+    "Clear All Filters" : {},
+    "Clicks" : {},
+    "Clone" : {},
+    "Clone \"%@\"" : {},
+    "Clone assignments" : {},
+    "Clone board" : {},
+    "Clone Board" : {},
+    "Clone cards" : {},
+    "Clone due dates" : {},
+    "Clone labels" : {},
+    "Clone Options" : {},
+    "Close" : {},
+    "Close scanner" : {},
+    "code" : {
+      "comment" : "Placeholder of the code format"
+    },
+    "Code" : {},
+    "Color" : {},
+    "Color %@" : {},
+    "Comments" : {},
+    "Compact" : {},
+    "Compact Mode" : {},
+    "Completed" : {},
+    "Conflict" : {},
+    "Connect" : {},
+    "Connect to Server" : {},
+    "Connected to Nextcloud" : {},
+    "Contents" : {},
+    "Copy" : {},
+    "Copy URL" : {},
+    "Couldn't delete the attachment: the server can't be reached. Try again later." : {},
+    "Couldn't do that" : {},
+    "Couldn't load attachments" : {},
+    "Couldn't load comments" : {},
+    "Couldn't load the activity" : {},
+    "Create" : {},
+    "Create a copy of this board" : {},
+    "Create Board" : {},
+    "Create label" : {},
+    "Create Note" : {},
+    "Create your first board to get started organizing your tasks." : {},
+    "Create your first list to start adding cards." : {},
+    "Created %@ · Modified %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Created %1$@ · Modified %2$@"
+          }
+        }
+      }
+    },
+    "Customize how articles appear in the list" : {},
+    "Dark" : {},
+    "Date Added" : {},
+    "Deck" : {},
+    "Deck · Bookmarks · News · Notes" : {},
+    "Delete" : {},
+    "Delete \"%@\" and all the cards in it? This can't be undone." : {},
+    "Delete \"%@\"? This can't be undone." : {},
+    "Delete attachment" : {},
+    "Delete attachment?" : {},
+    "Delete board" : {},
+    "Delete board?" : {},
+    "Delete card" : {},
+    "Delete folder" : {},
+    "Delete folder?" : {},
+    "Delete label" : {},
+    "Delete list" : {},
+    "Delete mine" : {},
+    "Delete note" : {},
+    "Delete note?" : {},
+    "Delete permanently" : {},
+    "Delete permanently?" : {},
+    "Delete server version" : {},
+    "Delete tag" : {},
+    "Deleted bookmarks land here for two months before being purged." : {},
+    "Description" : {},
+    "Description (Optional)" : {},
+    "Details" : {},
+    "Dim read articles" : {},
+    "Discard" : {},
+    "Discard %@" : {},
+    "Discard changes?" : {},
+    "Discard this change?" : {},
+    "Display" : {},
+    "Done" : {},
+    "Downloading feeds and articles" : {},
+    "Due %@" : {},
+    "Due date" : {},
+    "Due Date" : {},
+    "Duplicated" : {},
+    "e.g. cloud.yourdomain.com" : {},
+    "Edit" : {},
+    "Edit board" : {},
+    "Edit Board" : {},
+    "Edit Bookmark" : {},
+    "Edit Card" : {},
+    "Edit label" : {},
+    "Edit note" : {},
+    "Edit permissions" : {},
+    "Edit title" : {},
+    "Empty" : {},
+    "Empty trash" : {},
+    "Empty trash?" : {},
+    "Enter a name for the new folder" : {},
+    "Enter a valid address, like example.com" : {},
+    "Enter board name" : {},
+    "Enter card title" : {},
+    "Enter label name" : {},
+    "Enter list name" : {},
+    "Enter the URL of an RSS or Atom feed" : {},
+    "Enter your Nextcloud server address" : {},
+    "Entire row" : {},
+    "Error" : {},
+    "Every bookmark has at least one tag" : {},
+    "everything you've saved" : {},
+    "everything you've written" : {},
+    "Existing categories" : {},
+    "Expand folder by tapping" : {},
+    "Failed to load image" : {},
+    "Favorites" : {},
+    "Feed URL" : {},
+    "FeedRowView Preview" : {
+      "shouldTranslate" : false
+    },
+    "Feeds" : {},
+    "Files" : {},
+    "Files, Talk, Photos…" : {},
+    "Filters" : {},
+    "Folder" : {},
+    "Folder details" : {},
+    "Folder name" : {},
+    "FolderRowView Preview - needs mock data" : {
+      "shouldTranslate" : false
+    },
+    "Folders" : {},
+    "Frequent" : {},
+    "Frequently Clicked" : {},
+    "Grid view" : {},
+    "Group" : {},
+    "Heading" : {},
+    "Help" : {},
+    "Hidden from the share sheet" : {},
+    "Hide" : {},
+    "Hide Archived" : {},
+    "Hide Covers" : {},
+    "Hide empty folders" : {},
+    "Hide password" : {},
+    "https://example.com" : {},
+    "Image position" : {},
+    "Image size" : {},
+    "Include archived cards" : {},
+    "Information" : {},
+    "Italic" : {},
+    "Item" : {
+      "comment" : "Placeholder of a list"
+    },
+    "Kanban project management" : {},
+    "Keep both" : {},
+    "Keep editing" : {},
+    "Keep mine" : {},
+    "Keep server" : {},
+    "Keeping the server version deletes yours. This can't be undone." : {},
+    "Keeping yours deletes the server version. This can't be undone." : {},
+    "Label name" : {},
+    "Label preview" : {},
+    "Labels" : {},
+    "Large Rectangular" : {},
+    "Large Square" : {},
+    "Last modified" : {},
+    "Last Modified" : {},
+    "Later" : {},
+    "Leave" : {},
+    "Leave without saving?" : {},
+    "Left" : {},
+    "Light" : {},
+    "Link" : {},
+    "Link unavailable" : {},
+    "Links" : {},
+    "Links will open in Safari" : {},
+    "Links will open in the in-app browser" : {},
+    "List name" : {},
+    "List view" : {},
+    "Loading activity..." : {},
+    "Loading articles..." : {},
+    "Loading attachments..." : {},
+    "Loading board..." : {},
+    "Loading boards..." : {},
+    "Loading bookmarks..." : {},
+    "Loading comments..." : {},
+    "Loading feeds…" : {},
+    "Loading more boards" : {},
+    "Loading notes..." : {},
+    "Loading upcoming cards..." : {},
+    "Loading…" : {},
+    "Logged In" : {},
+    "Login via Browser" : {},
+    "Login with Credentials" : {},
+    "Manage" : {},
+    "Mark All as Read" : {},
+    "Mark All Read" : {},
+    "Mark as done" : {},
+    "Mark as not done" : {},
+    "Mark as read" : {},
+    "Mark as read on scroll" : {},
+    "Mark as read when opened" : {},
+    "Mark as undone" : {},
+    "Markdown notes" : {},
+    "Modified %@" : {},
+    "More apps" : {},
+    "More options" : {},
+    "Most Visited" : {},
+    "Move" : {},
+    "Move \"%@\"" : {},
+    "Move cards to first stack" : {},
+    "Move feed" : {},
+    "Move folder to trash" : {},
+    "Move selected folders" : {},
+    "Move selected folders to trash?" : {},
+    "Move to folder" : {},
+    "Move to trash" : {},
+    "Move to trash?" : {},
+    "Move/copy card" : {},
+    "Name" : {},
+    "Navigation" : {},
+    "New Board" : {},
+    "New bookmark" : {},
+    "New Bookmark" : {},
+    "New Card" : {},
+    "New category" : {},
+    "New folder" : {},
+    "New Folder" : {},
+    "New list" : {},
+    "New note" : {},
+    "Newest First" : {},
+    "News" : {},
+    "News Settings" : {},
+    "Next 7 Days" : {},
+    "Next week" : {},
+    "Nextcloud News" : {},
+    "No Activity" : {},
+    "No activity recorded for this card" : {},
+    "No activity yet" : {},
+    "No archived bookmarks" : {},
+    "No Articles" : {},
+    "No articles found in this feed" : {},
+    "No Attachments" : {},
+    "No Boards" : {},
+    "No Bookmarks" : {},
+    "No bookmarks are in multiple folders" : {},
+    "No bookmarks have been shared with you" : {},
+    "No broken links" : {},
+    "No categories yet" : {},
+    "No category" : {},
+    "No color" : {},
+    "No Comments" : {},
+    "No description" : {},
+    "No Due Date" : {},
+    "No duplicated bookmarks" : {},
+    "No Feeds" : {},
+    "No folder" : {},
+    "No folder (root)" : {},
+    "No labels yet. Create labels to organize your cards." : {},
+    "No Lists" : {},
+    "No lists available" : {},
+    "No matches" : {},
+    "No members" : {},
+    "No note selected" : {},
+    "No Notes" : {},
+    "No notes match your search" : {},
+    "No pending operations" : {},
+    "No results found" : {},
+    "No shared users yet" : {},
+    "No untagged bookmarks" : {},
+    "No Upcoming Cards" : {},
+    "No users found" : {},
+    "None" : {},
+    "Normal Mode" : {},
+    "Not now" : {},
+    "Not shared with anyone yet" : {},
+    "Note" : {},
+    "Notes" : {},
+    "Nothing on this board matches \"%@\"" : {},
+    "Nothing shared yet" : {},
+    "Numbered list" : {},
+    "OK" : {},
+    "Oldest First" : {},
+    "Open" : {},
+    "Open articles" : {},
+    "Open board" : {},
+    "Open in browser" : {},
+    "Open link: %@" : {},
+    "Open links in Safari" : {},
+    "Opens an email with your app and device version" : {},
+    "Optionally add this feed to a folder" : {},
+    "or" : {},
+    "Organization" : {},
+    "Overdue" : {},
+    "Owner" : {},
+    "Password" : {},
+    "Password is required" : {},
+    "Pending" : {},
+    "Pending Sync" : {},
+    "People" : {},
+    "Permissions" : {},
+    "Please enter a valid server URL" : {},
+    "Point the camera at the QR code from\nSettings → Security → Create new app password" : {},
+    "Preview" : {},
+    "Privacy Policy" : {},
+    "Public link" : {},
+    "Quick access" : {},
+    "Read" : {},
+    "Read-only" : {},
+    "Reading" : {},
+    "Recent" : {},
+    "Recent activity" : {},
+    "Refresh on app open" : {},
+    "Related resources" : {},
+    "Remember username and server" : {},
+    "Remove" : {},
+    "Remove %@ from this board?" : {},
+    "Remove date" : {},
+    "Remove favorite" : {},
+    "Remove user" : {},
+    "Rename" : {},
+    "Rename %@" : {},
+    "Rename Folder" : {},
+    "Rename list" : {},
+    "Rename tag" : {},
+    "Reorder Cards" : {},
+    "Reorder lists" : {},
+    "Report a problem" : {},
+    "Resolving…" : {},
+    "Restore" : {},
+    "Right" : {},
+    "RSS feed reader" : {},
+    "RSS Feed URL" : {},
+    "Save" : {},
+    "Save to" : {},
+    "Save to %@" : {},
+    "Save your favorite links" : {},
+    "Scan QR Code" : {},
+    "Search" : {},
+    "Search all articles..." : {},
+    "Search cards and lists" : {},
+    "Search notes" : {},
+    "Search tags..." : {},
+    "Search users..." : {},
+    "Select" : {},
+    "Select a board" : {},
+    "Select a Board" : {},
+    "Select a board first" : {},
+    "Select a Feed" : {},
+    "Select a list" : {},
+    "Select a note from the list or create a new one." : {},
+    "Server" : {},
+    "Settings" : {},
+    "Share" : {},
+    "Share \"%@\"" : {},
+    "Share from other apps" : {},
+    "Share with a user, group or team" : {},
+    "Shared" : {},
+    "Shared by %@ · read-only" : {},
+    "Shared with" : {},
+    "Shared with You" : {},
+    "Shared with you · read-only" : {},
+    "Sharing" : {},
+    "Show" : {},
+    "Show Archived" : {},
+    "Show Covers" : {},
+    "Show details" : {},
+    "Show password" : {},
+    "Show thumbnails" : {},
+    "Shown in the share sheet" : {},
+    "Sign In" : {},
+    "Sign in again" : {},
+    "Sign Out" : {},
+    "Sign out from your Nextcloud account" : {},
+    "SOON" : {},
+    "Sort" : {},
+    "Sort by" : {},
+    "Sort order" : {},
+    "Star" : {},
+    "Starred" : {},
+    "Start date" : {},
+    "Start Date" : {},
+    "Status" : {},
+    "Strikethrough" : {},
+    "Subfolders" : {},
+    "Swipe left" : {},
+    "Swipe right" : {},
+    "Switch to compact view" : {},
+    "Switch to sidebar view" : {},
+    "Sync" : {},
+    "Sync All" : {},
+    "Sync conflicts" : {},
+    "Sync pending changes" : {},
+    "Sync pending changes, %lld" : {},
+    "Syncing articles…" : {},
+    "Syncing…" : {},
+    "Syncs with your Nextcloud News server" : {},
+    "System" : {},
+    "Tag name" : {},
+    "tag1, tag2, tag3" : {},
+    "Tags" : {},
+    "Tags (Optional)" : {},
+    "Tap anywhere on the folder row to expand/collapse it. Long press (hold) the folder and choose Open articles to view all its articles." : {},
+    "Tap the chevron arrow to expand/collapse the folder. Tap anywhere else on the row to view all articles in the folder." : {},
+    "Tap the pencil button to create your first note." : {},
+    "Task" : {
+      "comment" : "Placeholder of a checkbox"
+    },
+    "text" : {
+      "comment" : "Placeholder inside bold, italic or a link"
+    },
+    "The description has changes that haven't been saved." : {},
+    "The new name applies to every bookmark with this tag." : {},
+    "The server no longer accepts this device's sign-in: its app password was revoked or has expired. Sign in again to keep syncing. Nothing on this device is deleted, unless you sign in with another account." : {},
+    "Theme" : {},
+    "These changes are saved on this device and will go up on the next sync. Discard one to throw it away instead." : {},
+    "These notes changed on the server and on this device. Choose which version to keep for each." : {},
+    "They go with their subfolders and bookmarks. Restoring a folder brings back what it had." : {},
+    "This board has no lists yet, and you don't have permission to add one." : {},
+    "This card has no attachments" : {},
+    "This connection isn't encrypted. Anyone on the network between you and the server can read your password and your data. Use https:// if your server supports it." : {},
+    "this list" : {},
+    "This marks every article in %@ as read. This can't be undone." : {},
+    "This note will be moved to the server's trash." : {},
+    "This permanently deletes every bookmark and folder in trash. This action cannot be undone." : {},
+    "Title" : {},
+    "Title (A-Z)" : {},
+    "Title (Optional)" : {},
+    "Title (Z-A)" : {},
+    "Today" : {},
+    "Tomorrow" : {},
+    "Trash" : {},
+    "Trash is empty" : {},
+    "Try a different search term" : {},
+    "Unarchive board" : {},
+    "Unarchive card" : {},
+    "Unassign from me" : {},
+    "Unassign myself" : {},
+    "Unavailable" : {},
+    "Uncategorized" : {},
+    "Unknown error" : {},
+    "Unread" : {},
+    "Unstar" : {},
+    "Unsubscribe" : {},
+    "Unsubscribe?" : {},
+    "Untagged" : {},
+    "Untitled" : {},
+    "Untitled note" : {},
+    "Upcoming cards" : {},
+    "Upcoming Cards" : {},
+    "URL" : {},
+    "Use" : {},
+    "Username" : {},
+    "Username is required" : {},
+    "Version" : {},
+    "Version %@" : {},
+    "View all upcoming cards" : {},
+    "View Details" : {},
+    "View formatted" : {},
+    "View only" : {},
+    "View source" : {},
+    "Welcome back!" : {},
+    "You don't have any cards with due dates.\nAdd due dates to your cards to see them here." : {},
+    "You don't have any folders yet. Create one first." : {},
+    "You have %lld changes made offline that haven't reached the server yet. Signing out deletes them for good. Connect and let them sync first, or sign out and lose them." : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "You have %lld change made offline that hasn't reached the server yet. Signing out deletes it for good. Connect and let it sync first, or sign out and lose it."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "You have %lld changes made offline that haven't reached the server yet. Signing out deletes them for good. Connect and let them sync first, or sign out and lose them."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "YOUR APPS" : {},
+    "Your data stays on your server" : {},
+    "Your password is never saved here — the iOS keychain can store it" : {},
+    "Your session has ended" : {},
+    "Yours" : {}
+  },
+  "version" : "1.0"
+}

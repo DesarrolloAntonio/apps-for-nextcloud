@@ -64,7 +64,7 @@ struct BookmarksSidebarContent: View {
                     .padding(.top, 0)
                     .padding(.bottom, 26)
 
-                MistGroupLabel("Quick access")
+                MistGroupLabel(String(localized: "Quick access"))
                 quickAccessGrid
                     .padding(.horizontal, MistScheme.pad)
                     .padding(.bottom, 26)
@@ -74,16 +74,16 @@ struct BookmarksSidebarContent: View {
                         .padding(.bottom, 26)
                 }
 
-                MistGroupLabel("Folders")
+                MistGroupLabel(String(localized: "Folders"))
                 foldersGroup
                     .padding(.bottom, 26)
 
-                MistGroupLabel("Manage")
+                MistGroupLabel(String(localized: "Manage"))
                 manageGroup
                     .padding(.bottom, 26)
 
                 if !viewModel.tags.isEmpty {
-                    MistGroupLabel("Tags")
+                    MistGroupLabel(String(localized: "Tags"))
                     tagsGroup
                 }
             }
@@ -172,14 +172,14 @@ struct BookmarksSidebarContent: View {
     private var librarySummary: String {
         let links = viewModel.totalBookmarkCount
         let folders = viewModel.folders.count
-        return "\(links) link\(links == 1 ? "" : "s") · \(folders) folder\(folders == 1 ? "" : "s")"
+        return String(localized: "\(links) links") + " · " + String(localized: "\(folders) folders")
     }
 
     private var hero: some View {
         MistHeroCard(
-            kicker: "All bookmarks",
+            kicker: String(localized: "All bookmarks"),
             count: viewModel.totalBookmarkCount,
-            subtitle: "everything you've saved",
+            subtitle: String(localized: "everything you've saved"),
             systemImage: "bookmark.fill",
             tint: accent,
             // Only on iPad, where the list sits next to it and the white edge shows which one is on screen. On
@@ -201,10 +201,10 @@ struct BookmarksSidebarContent: View {
     /// used in the list bar.
     private var quickAccessGrid: some View {
         let items: [(BookmarkFilterOption, String, String, Color)] = [
-            (.recent, "Recent", "clock.arrow.circlepath", Color(hex: "0A84FF")),
-            (.frequentlyClicked, "Frequent", "chart.line.uptrend.xyaxis", Color(hex: "FF375F")),
-            (.sharedWithYou, "Shared", "person.2.fill", Color(hex: "30B0C7")),
-            (.untagged, "Untagged", "tag.fill", Color(hex: "8E63E8"))
+            (.recent, String(localized: "Recent"), "clock.arrow.circlepath", Color(hex: "0A84FF")),
+            (.frequentlyClicked, String(localized: "Frequent"), "chart.line.uptrend.xyaxis", Color(hex: "FF375F")),
+            (.sharedWithYou, String(localized: "Shared"), "person.2.fill", Color(hex: "30B0C7")),
+            (.untagged, String(localized: "Untagged"), "tag.fill", Color(hex: "8E63E8"))
         ]
         // Two columns on iPhone; one in the iPad sidebar, which is narrow and would cut the labels.
         let columns: [GridItem] = usesTintedSidebarBackground
@@ -491,11 +491,11 @@ struct BookmarksBookmarkListContent: View {
         if viewModel.selectedFolder != nil || [.trash, .sharedWithYou].contains(viewModel.activeFilter) {
             let folders = folderCardsForActiveFilter.count
             return [
-                "\(folders) folder\(folders == 1 ? "" : "s")",
-                "\(links) link\(links == 1 ? "" : "s")"
+                String(localized: "\(folders) folders"),
+                String(localized: "\(links) links")
             ]
         }
-        return ["\(links) of \(viewModel.totalBookmarkCount)"] + [viewModel.effectiveOrderLabel].compactMap { $0 }
+        return [String(localized: "\(links) of \(viewModel.totalBookmarkCount)")] + [viewModel.effectiveOrderLabel].compactMap { $0 }
     }
 
     /// Folders to render as cards in the content pane:
@@ -539,47 +539,47 @@ struct BookmarksBookmarkListContent: View {
         case .brokenLinks:
             AppEmptyStateView(
                 icon: "link.badge.plus",
-                title: "No broken links",
-                description: "All your bookmarks are healthy"
+                title: String(localized: "No broken links"),
+                description: String(localized: "All your bookmarks are healthy")
             )
         case .sharedWithYou:
             AppEmptyStateView(
                 icon: "person.2",
-                title: "Nothing shared yet",
-                description: "No bookmarks have been shared with you"
+                title: String(localized: "Nothing shared yet"),
+                description: String(localized: "No bookmarks have been shared with you")
             )
         case .archived:
             AppEmptyStateView(
                 icon: "archivebox",
-                title: "No archived bookmarks",
-                description: "Bookmarks with a saved page archive show up here"
+                title: String(localized: "No archived bookmarks"),
+                description: String(localized: "Bookmarks with a saved page archive show up here")
             )
         case .duplicated:
             AppEmptyStateView(
                 icon: "doc.on.doc",
-                title: "No duplicated bookmarks",
-                description: "No bookmarks are in multiple folders"
+                title: String(localized: "No duplicated bookmarks"),
+                description: String(localized: "No bookmarks are in multiple folders")
             )
         case .untagged:
             // No add button, like the other views computed by the server: creating a bookmark here would not
             // necessarily make it appear.
             AppEmptyStateView(
                 icon: "tag.slash",
-                title: "No untagged bookmarks",
-                description: "Every bookmark has at least one tag"
+                title: String(localized: "No untagged bookmarks"),
+                description: String(localized: "Every bookmark has at least one tag")
             )
         case .trash:
             AppEmptyStateView(
                 icon: "trash",
-                title: "Trash is empty",
-                description: "Deleted bookmarks land here for two months before being purged."
+                title: String(localized: "Trash is empty"),
+                description: String(localized: "Deleted bookmarks land here for two months before being purged.")
             )
         default:
             if !viewModel.searchQuery.isEmpty {
                 AppEmptyStateView(
                     icon: "magnifyingglass",
-                    title: "No results found",
-                    description: "Try a different search term"
+                    title: String(localized: "No results found"),
+                    description: String(localized: "Try a different search term")
                 )
             } else {
                 AppEmptyStateView.noBookmarks {

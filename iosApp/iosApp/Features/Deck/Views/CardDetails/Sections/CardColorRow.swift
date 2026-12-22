@@ -36,11 +36,11 @@ struct CardColorRow: View {
             showPalette = true
         } label: {
             if asPill {
-                MistAddPill("Add color")
+                MistAddPill(String(localized: "Add color"))
             } else {
-                CardPropertyRow(icon: "paintpalette", title: "Color", showsChevron: !isReadOnly) {
+                CardPropertyRow(icon: "paintpalette", title: String(localized: "Color"), showsChevron: !isReadOnly) {
                     if hasNoColor {
-                        CardPropertyPlaceholder("None")
+                        CardPropertyPlaceholder(String(localized: "None"))
                     } else {
                         Circle()
                             .fill(Color(hex: color ?? ""))
@@ -72,7 +72,7 @@ struct CardColorRow: View {
                     fill: Color(.tertiarySystemFill),
                     isSelected: hasNoColor,
                     systemImage: "slash.circle",
-                    accessibilityLabel: "No color"
+                    accessibilityLabel: String(localized: "No color")
                 ) {
                     onColorChange(nil)
                     showPalette = false
@@ -83,7 +83,7 @@ struct CardColorRow: View {
                         fill: Color(hex: hex),
                         isSelected: color?.caseInsensitiveCompare(hex) == .orderedSame,
                         systemImage: nil,
-                        accessibilityLabel: "Color \(hex)"
+                        accessibilityLabel: String(localized: "Color \(hex)")
                     ) {
                         onColorChange(hex)
                         showPalette = false

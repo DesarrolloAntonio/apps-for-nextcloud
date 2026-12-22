@@ -30,9 +30,9 @@ struct NotesSidebarListView: View {
                     // No selected outline: on iPhone the hero is the entry point, not a state (same
                     // rule as Bookmarks).
                     MistHeroCard(
-                        kicker: "All notes",
+                        kicker: String(localized: "All notes"),
                         count: isInitialLoad ? 0 : Int(viewModel.allNotesCount),
-                        subtitle: "everything you've written",
+                        subtitle: String(localized: "everything you've written"),
                         systemImage: "note.text",
                         tint: accent,
                         isSelected: false
@@ -43,9 +43,9 @@ struct NotesSidebarListView: View {
                     .padding(.horizontal, MistScheme.pad)
                     .padding(.bottom, 26)
 
-                    MistGroupLabel("Quick access")
+                    MistGroupLabel(String(localized: "Quick access"))
                     MistQuickCard(
-                        title: "Favorites",
+                        title: String(localized: "Favorites"),
                         systemImage: "star.fill",
                         tint: .orange,
                         count: isInitialLoad ? nil : Int(viewModel.favoritesCount),
@@ -74,7 +74,7 @@ struct NotesSidebarListView: View {
                     // Same as on iPad: the guard also looks at notes without a category, or those notes
                     // get no entry of their own.
                     if !viewModel.categories.isEmpty || viewModel.uncategorizedCount > 0 {
-                        MistGroupLabel("Categories")
+                        MistGroupLabel(String(localized: "Categories"))
                         MistGroup {
                             ForEach(Array(viewModel.categories.enumerated()), id: \.element) { index, category in
                                 NotesSidebarCategoryRow(
@@ -90,7 +90,7 @@ struct NotesSidebarListView: View {
                             }
                             if viewModel.uncategorizedCount > 0 {
                                 NotesSidebarCategoryRow(
-                                    category: "Uncategorized",
+                                    category: String(localized: "Uncategorized"),
                                     isSelected: false,
                                     count: viewModel.uncategorizedCount,
                                     icon: "tag.slash.fill",

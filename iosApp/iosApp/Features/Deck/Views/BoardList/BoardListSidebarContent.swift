@@ -37,8 +37,8 @@ struct BoardListSidebarContent: View {
                     await onRefreshSelectedBoard?()
                 }
             }
-            .deleteConfirmation("Delete board?", item: $boardToDelete) { board in
-                "\"\(board.title)\" and all its lists and cards will be deleted. For a while you can still restore it from Deck in the browser (Deleted boards)."
+            .deleteConfirmation(String(localized: "Delete board?"), item: $boardToDelete) { board in
+                String(localized: "\"\(board.title)\" and all its lists and cards will be deleted. For a while you can still restore it from Deck in the browser (Deleted boards).")
             } onDelete: { board in
                 viewModel.deleteBoard(boardId: board.id)
             }
@@ -79,7 +79,7 @@ struct BoardListSidebarContent: View {
                         .padding(.top, 8)
                         .padding(.bottom, 26)
 
-                    MistGroupLabel("Boards")
+                    MistGroupLabel(String(localized: "Boards"))
                     activeBoardsSection
                         .padding(.bottom, 26)
 
@@ -94,8 +94,8 @@ struct BoardListSidebarContent: View {
 
     private var upcomingCardsSection: some View {
         AppHeroFilterCard(
-            title: "Upcoming cards",
-            subtitle: "View all upcoming cards",
+            title: String(localized: "Upcoming cards"),
+            subtitle: String(localized: "View all upcoming cards"),
             icon: "clock",
             tint: accent,
             isSelected: showUpcomingCards,
@@ -123,7 +123,7 @@ struct BoardListSidebarContent: View {
     @ViewBuilder
     private var archivedBoardsSection: some View {
         if !archivedBoards.isEmpty {
-            MistGroupLabel("Archived (\(archivedBoards.count))") {
+            MistGroupLabel(String(localized: "Archived (\(archivedBoards.count))")) {
                 // A "Show/Hide" in the header instead of a `DisclosureGroup`: the archive is a footnote,
                 // not another group with the same weight as "Boards".
                 Button {

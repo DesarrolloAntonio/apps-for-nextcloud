@@ -119,9 +119,9 @@ class BookmarksViewModelWrapper: ObservableObject {
     /// The REAL order of the list, for the subtitle, not the picker's when it is not used.
     var effectiveOrderLabel: String? {
         switch uiState.activeFilter {
-        case .recent: return "by date added"
-        case .frequentlyClicked: return "by clicks"
-        default: return activeFilterAdmitsSort ? "by \(sortBy.displayName.lowercased())" : nil
+        case .recent: return String(localized: "by date added")
+        case .frequentlyClicked: return String(localized: "by clicks")
+        default: return activeFilterAdmitsSort ? String(localized: "by \(sortBy.displayName.lowercased())") : nil
         }
     }
 
@@ -161,16 +161,16 @@ class BookmarksViewModelWrapper: ObservableObject {
             return folder.title
         }
         switch activeFilter {
-        case .all: return "Bookmarks"
-        case .noFolder: return "No folder"
-        case .recent: return "Recent"
-        case .frequentlyClicked: return "Frequently Clicked"
-        case .sharedWithYou: return "Shared with You"
-        case .archived: return "Archived"
-        case .duplicated: return "Duplicated"
-        case .brokenLinks: return "Broken Links"
-        case .untagged: return "Untagged"
-        case .trash: return "Trash"
+        case .all: return String(localized: "Bookmarks")
+        case .noFolder: return String(localized: "No folder")
+        case .recent: return String(localized: "Recent")
+        case .frequentlyClicked: return String(localized: "Frequently Clicked")
+        case .sharedWithYou: return String(localized: "Shared with You")
+        case .archived: return String(localized: "Archived")
+        case .duplicated: return String(localized: "Duplicated")
+        case .brokenLinks: return String(localized: "Broken Links")
+        case .untagged: return String(localized: "Untagged")
+        case .trash: return String(localized: "Trash")
         }
     }
 

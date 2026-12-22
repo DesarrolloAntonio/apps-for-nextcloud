@@ -42,17 +42,17 @@ struct BoardRowView: View {
                     .truncationMode(.tail)
 
                 HStack(spacing: 8) {
-                    Text(countOf(board.users.count, "member"))
+                    Text("\(board.users.count) members")
                         .font(.system(size: 13))
                         .foregroundStyle(s.secondary)
 
                     if hasPendingSync {
                         // Gold and not red: changes that are not uploaded yet are not an error.
-                        MistChip("Pending", accent: .gold)
+                        MistChip(String(localized: "Pending"), accent: .gold)
                     }
 
                     if isArchived {
-                        MistChip("Archived", accent: .coral)
+                        MistChip(String(localized: "Archived"), accent: .coral)
                     }
                 }
             }

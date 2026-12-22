@@ -99,9 +99,9 @@ enum BoardDetailsTab: CaseIterable, Hashable {
 
     var title: String {
         switch self {
-        case .sharing: return "Sharing"
-        case .labels: return "Labels"
-        case .activity: return "Activity"
+        case .sharing: return String(localized: "Sharing")
+        case .labels: return String(localized: "Labels")
+        case .activity: return String(localized: "Activity")
         }
     }
 }
@@ -328,11 +328,11 @@ struct ShareTabView: View {
         let acl = Array(board.acl)
         let ownerName = board.owner.displayname ?? board.owner.uid
         return VStack(spacing: 0) {
-            MistGroupLabel("People")
+            MistGroupLabel(String(localized: "People"))
             MistGroup {
                 if canShare {
-                    MistRow(title: "Add user",
-                            subtitle: "Share with a user, group or team",
+                    MistRow(title: String(localized: "Add user"),
+                            subtitle: String(localized: "Share with a user, group or team"),
                             systemImage: "person.badge.plus",
                             accent: .sky,
                             action: { showAddUserSheet = true }) {
@@ -341,7 +341,7 @@ struct ShareTabView: View {
                 }
 
                 MistRow(title: ownerName,
-                        subtitle: "Board owner",
+                        subtitle: String(localized: "Board owner"),
                         systemImage: "person.fill",
                         accent: .sage,
                         avatar: ownerName,
@@ -352,7 +352,7 @@ struct ShareTabView: View {
                 }
             }
             if acl.isEmpty {
-                MistGroupFooter("No shared users yet")
+                MistGroupFooter(String(localized: "No shared users yet"))
             }
         }
     }
@@ -360,13 +360,13 @@ struct ShareTabView: View {
     private func sharedUserRow(acl: AclRule, isLast: Bool) -> some View {
         let name = acl.participant.displayname ?? acl.participant.uid
         return MistRow(title: name,
-                       subtitle: acl.isGroup ? "Group" : nil,
+                       subtitle: acl.isGroup ? String(localized: "Group") : nil,
                        systemImage: acl.isGroup ? "person.2.fill" : "person.fill",
                        accent: .sky,
                        avatar: name,
                        isLast: isLast,
                        labelAction: canShare ? { userToEdit = acl } : nil) {
-            MistChip(acl.permissionEdit ? "Can edit" : "View only",
+            MistChip(acl.permissionEdit ? String(localized: "Can edit") : String(localized: "View only"),
                      accent: acl.permissionEdit ? .sage : .lilac)
             if canShare {
                 MistMoreMenu {
@@ -389,8 +389,8 @@ struct ShareTabView: View {
 
     private var relatedResourcesSection: some View {
         VStack(spacing: 0) {
-            MistGroupLabel("Related resources")
-            MistGroupFooter("Anything shared with the same group of people will show up here")
+            MistGroupLabel(String(localized: "Related resources"))
+            MistGroupFooter(String(localized: "Anything shared with the same group of people will show up here"))
                 .padding(.top, -8)
         }
     }
@@ -573,11 +573,11 @@ struct LabelsTabView: View {
         let canManage = board.permissions.manage
         return ScrollView {
             VStack(spacing: 0) {
-                MistGroupLabel("Labels")
+                MistGroupLabel(String(localized: "Labels"))
                 if canManage || !labels.isEmpty {
                     MistGroup {
                         if canManage {
-                            MistRow(title: "Create label",
+                            MistRow(title: String(localized: "Create label"),
                                     systemImage: "plus",
                                     accent: .lilac,
                                     isLast: labels.isEmpty,
@@ -591,7 +591,7 @@ struct LabelsTabView: View {
                     }
                 }
                 if labels.isEmpty {
-                    MistGroupFooter("No labels yet. Create labels to organize your cards.")
+                    MistGroupFooter(String(localized: "No labels yet. Create labels to organize your cards."))
                 }
             }
             .padding(.top, 4)
@@ -705,7 +705,7 @@ struct LabelEditorSheet: View {
                             Image(systemName: "tag.fill")
                                 .foregroundStyle(Color(hex: selectedColor))
                         }
-                        Text(title.isEmpty ? "Label preview" : title)
+                        Text(title.isEmpty ? String(localized: "Label preview") : title)
                             .foregroundStyle(Color(hex: selectedColor))
                     }
                 }
@@ -765,7 +765,7 @@ struct ActivityTabView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 0) {
-                MistGroupLabel("Recent activity")
+                MistGroupLabel(String(localized: "Recent activity"))
 
                 if isLoading {
                     ProgressView()

@@ -77,8 +77,8 @@ extension AppEmptyStateView {
     static func noSearchResults(query: String) -> AppEmptyStateView {
         AppEmptyStateView(
             icon: "magnifyingglass",
-            title: "No matches",
-            description: "Nothing on this board matches \"\(query)\""
+            title: String(localized: "No matches"),
+            description: String(localized: "Nothing on this board matches \"\(query)\"")
         )
     }
 

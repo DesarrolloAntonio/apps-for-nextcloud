@@ -86,10 +86,10 @@ enum CardFilterStatusOption: String, CaseIterable {
 
     var displayName: String {
         switch self {
-        case .all: return "All Cards"
-        case .active: return "Active"
-        case .completed: return "Completed"
-        case .archived: return "Archived"
+        case .all: return String(localized: "All Cards")
+        case .active: return String(localized: "Active")
+        case .completed: return String(localized: "Completed")
+        case .archived: return String(localized: "Archived")
         }
     }
 }

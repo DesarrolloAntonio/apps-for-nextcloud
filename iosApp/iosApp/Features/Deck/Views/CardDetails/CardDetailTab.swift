@@ -8,10 +8,10 @@ enum CardDetailTab: String, CaseIterable {
 
     var title: String {
         switch self {
-        case .details: return "Details"
-        case .attachments: return "Files"
-        case .comments: return "Comments"
-        case .activity: return "Activity"
+        case .details: return String(localized: "Details")
+        case .attachments: return String(localized: "Files")
+        case .comments: return String(localized: "Comments")
+        case .activity: return String(localized: "Activity")
         }
     }
 }

@@ -68,7 +68,7 @@ struct LoginView: View {
         .alert("Error", isPresented: $viewModel.showError) {
             Button("OK") { viewModel.clearError() }
         } message: {
-            Text(viewModel.error ?? "Unknown error")
+            Text(viewModel.error ?? String(localized: "Unknown error"))
         }
         // Note: Login success is auto-detected by AuthManager via LoginUiState watcher
     }
@@ -264,9 +264,11 @@ struct LoginView: View {
             // A warning, not an error. It does not appear for local network addresses.
             if viewModel.insecureConnectionWarning {
                 Label(
-                    "This connection isn't encrypted. Anyone on the network between you and "
-                        + "the server can read your password and your data. Use https:// if "
-                        + "your server supports it.",
+                    String(localized: """
+                        This connection isn't encrypted. Anyone on the network between you and \
+                        the server can read your password and your data. Use https:// if \
+                        your server supports it.
+                        """),
                     systemImage: "exclamationmark.shield"
                 )
                 .font(.caption)
@@ -695,14 +697,14 @@ class LoginViewModelWrapper: ObservableObject {
         }
 
         if username.isEmpty {
-            withAnimation { usernameError = "Username is required" }
+            withAnimation { usernameError = String(localized: "Username is required") }
             hasError = true
         } else {
             usernameError = nil
         }
 
         if password.isEmpty {
-            withAnimation { passwordError = "Password is required" }
+            withAnimation { passwordError = String(localized: "Password is required") }
             hasError = true
         } else {
             passwordError = nil

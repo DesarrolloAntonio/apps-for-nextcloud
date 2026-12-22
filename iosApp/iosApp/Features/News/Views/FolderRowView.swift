@@ -71,7 +71,7 @@ struct FolderRowView: View {
                     .foregroundStyle(isSelected ? accentColor.mistInk(dark: s.isDark) : s.label)
                     .lineLimit(1)
                     .truncationMode(.tail)
-                Text("\(feeds.count) feed\(feeds.count == 1 ? "" : "s")")
+                Text("\(feeds.count) feeds")
                     .font(.system(size: 13))
                     .foregroundStyle(s.secondary)
             }

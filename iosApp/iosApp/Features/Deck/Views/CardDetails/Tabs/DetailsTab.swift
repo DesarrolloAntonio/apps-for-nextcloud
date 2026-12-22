@@ -236,7 +236,7 @@ struct DetailsTab: View {
                 Toggle(isOn: labelBinding(label)) { Text(label.title) }
             }
         } label: {
-            MistAddPill("Add labels")
+            MistAddPill(String(localized: "Add labels"))
         }
         .disabled(availableLabels.isEmpty)
         .accessibilityIdentifier("card_add_labels")
@@ -248,7 +248,7 @@ struct DetailsTab: View {
                 Toggle(isOn: userBinding(user)) { Text(user.displayname ?? user.uid) }
             }
         } label: {
-            MistAddPill("Add assignee")
+            MistAddPill(String(localized: "Add assignee"))
         }
         .disabled(availableUsers.isEmpty)
         .accessibilityIdentifier("card_add_assignee")
@@ -262,9 +262,9 @@ struct DetailsTab: View {
                 }
             }
         } label: {
-            CardPropertyRow(icon: "person", title: "Assigned to", showsChevron: !isReadOnly) {
+            CardPropertyRow(icon: "person", title: String(localized: "Assigned to"), showsChevron: !isReadOnly) {
                 if assignedUsers.isEmpty {
-                    CardPropertyPlaceholder(availableUsers.isEmpty ? "No members" : "None")
+                    CardPropertyPlaceholder(availableUsers.isEmpty ? String(localized: "No members") : String(localized: "None"))
                 } else {
                     HStack(spacing: -6) {
                         ForEach(assignedUsers.prefix(3), id: \.participant.uid) { assigned in

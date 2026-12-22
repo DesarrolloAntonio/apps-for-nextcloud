@@ -12,11 +12,11 @@ enum NoteSortOption: String, CaseIterable, Identifiable {
 
     var displayName: String {
         switch self {
-        case .lastModified: return "Last Modified"
+        case .lastModified: return String(localized: "Last Modified")
         // The same strings as Android (`NoteSortBy` in NotesListPaneContent.kt): "A→Z" here and "A-Z"
         // there would be a pointless difference.
-        case .titleAsc: return "Title (A-Z)"
-        case .titleDesc: return "Title (Z-A)"
+        case .titleAsc: return String(localized: "Title (A-Z)")
+        case .titleDesc: return String(localized: "Title (Z-A)")
         }
     }
 }

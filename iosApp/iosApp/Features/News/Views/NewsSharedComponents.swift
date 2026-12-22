@@ -101,13 +101,13 @@ struct NewsQuickFiltersSection: View {
     /// sidebar to show two numbers.
     var body: some View {
         VStack(spacing: 0) {
-            MistGroupLabel("Quick access")
+            MistGroupLabel(String(localized: "Quick access"))
             MistGroup {
-                quickRow(title: "Unread", systemImage: "envelope.open.fill",
+                quickRow(title: String(localized: "Unread"), systemImage: "envelope.open.fill",
                          count: totalUnreadCount,
                          isSelected: showAllArticles && currentFilter == .unread,
                          showsTopSeparator: false, action: onUnread)
-                quickRow(title: "Starred", systemImage: "star.fill",
+                quickRow(title: String(localized: "Starred"), systemImage: "star.fill",
                          count: totalStarredCount,
                          isSelected: showAllArticles && currentFilter == .starred,
                          showsTopSeparator: true, action: onStarred)

@@ -4,7 +4,7 @@ import ComposeApp
 // MARK: - Error Alert
 
 extension View {
-    func errorAlert(error: Binding<String?>, title: String = "Error") -> some View {
+    func errorAlert(error: Binding<String?>, title: String = String(localized: "Error")) -> some View {
         // A real two-way binding instead of `.constant(...)`: with a constant one
         // SwiftUI can't write `isPresented = false` on dismiss, so the error would
         // never be cleared and a second identical one would not be presented.

@@ -46,7 +46,7 @@ struct NoteEditorView: View {
             }
         }
         .background { MistBackground(spansSplitView: true) }
-        .navigationTitle(showsEditor ? (isNew ? "New note" : "Edit") : viewModel.selectedNote?.title ?? "Note")
+        .navigationTitle(showsEditor ? (isNew ? String(localized: "New note") : String(localized: "Edit")) : viewModel.selectedNote?.title ?? String(localized: "Note"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { toolbarContent }
         .sheet(isPresented: $showCategorySheet) {
@@ -106,7 +106,7 @@ struct NoteEditorView: View {
                 } label: {
                     HStack(spacing: 6) {
                         Image(systemName: viewModel.editCategory.isEmpty ? "tag" : "tag.fill")
-                        Text(viewModel.editCategory.isEmpty ? "No category" : viewModel.editCategory)
+                        Text(viewModel.editCategory.isEmpty ? String(localized: "No category") : viewModel.editCategory)
                             .font(.caption)
                     }
                     .padding(.horizontal, 11)
@@ -150,7 +150,7 @@ struct NoteEditorView: View {
         let mist = MistScheme.current(colorScheme)
         return ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                Text(note.title.isEmpty ? "Untitled" : note.title)
+                Text(note.title.isEmpty ? String(localized: "Untitled") : note.title)
                     .font(.system(size: 30, weight: .bold))
                     .tracking(-1)
                     .foregroundStyle(mist.label)
@@ -162,7 +162,7 @@ struct NoteEditorView: View {
                         .font(.system(size: 13))
                         .foregroundStyle(mist.secondary)
                     if note.readonly {
-                        MistChip("Read-only", accent: .sky)
+                        MistChip(String(localized: "Read-only"), accent: .sky)
                     }
                     if !note.category.isEmpty {
                         MistChip(note.category, accent: .lilac)

@@ -134,7 +134,7 @@ final class ShareSheetModel: ObservableObject {
             ShareStore.remember("target", target.rawValue)
             return true
         } catch {
-            self.error = "Couldn't save it: \(error.localizedDescription)"
+            self.error = String(localized: "Couldn't save it: \(error.localizedDescription)")
             return false
         }
     }
@@ -149,13 +149,13 @@ struct ShareSheetView: View {
         NavigationStack {
             Group {
                 if model.destinations == nil {
-                    message("Open Apps for Nextcloud and sign in first. Then you can save from here.")
+                    message(String(localized: "Open Apps for Nextcloud and sign in first. Then you can save from here."))
                 } else if model.targets.isEmpty {
-                    message("Sharing is turned off for Deck, Notes and Bookmarks. Turn it on in Apps for Nextcloud › Settings.")
+                    message(String(localized: "Sharing is turned off for Deck, Notes and Bookmarks. Turn it on in Apps for Nextcloud › Settings."))
                 } else if model.shared.isEmpty {
-                    message("There's nothing to save.")
+                    message(String(localized: "There's nothing to save."))
                 } else if saved {
-                    message("Saved. It will upload the next time you open Apps for Nextcloud.", systemImage: "checkmark.circle.fill")
+                    message(String(localized: "Saved. It will upload the next time you open Apps for Nextcloud."), systemImage: "checkmark.circle.fill")
                 } else {
                     form
                 }
@@ -302,7 +302,7 @@ struct ShareSheetView: View {
                 } else {
                     Picker("Note", selection: $model.noteId) {
                         ForEach(model.notesInCategory) { note in
-                            Text(note.title.isEmpty ? "Untitled" : note.title).tag(Optional(note.id))
+                            Text(note.title.isEmpty ? String(localized: "Untitled") : note.title).tag(Optional(note.id))
                         }
                     }
                 }

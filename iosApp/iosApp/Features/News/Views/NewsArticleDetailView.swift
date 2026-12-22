@@ -127,7 +127,7 @@ struct NewsArticleDetailView: View {
                             .padding(.top, 5)
                     }
 
-                    Text(article.title ?? "Untitled")
+                    Text(article.title ?? String(localized: "Untitled"))
                         .font(.system(size: 30, weight: .bold))
                         .tracking(-1)
                         .foregroundStyle(mist.label)

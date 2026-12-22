@@ -175,13 +175,13 @@ struct BoardWorkspaceView: View {
             }
         }
         .errorAlert(errorToShow) { viewModel.dismissError() }
-        .deleteConfirmation("Delete card", item: $cardToDelete) { card in
-            "Delete \"\(card.title)\"? This can't be undone."
+        .deleteConfirmation(String(localized: "Delete card"), item: $cardToDelete) { card in
+            String(localized: "Delete \"\(card.title)\"? This can't be undone.")
         } onDelete: { card in
             viewModel.deleteCard(cardId: card.id, stackId: card.stackId)
         }
-        .deleteConfirmation("Delete list", item: $stackToDelete) { stack in
-            "Delete \"\(stack.title)\" and all the cards in it? This can't be undone."
+        .deleteConfirmation(String(localized: "Delete list"), item: $stackToDelete) { stack in
+            String(localized: "Delete \"\(stack.title)\" and all the cards in it? This can't be undone.")
         } onDelete: { stack in
             viewModel.deleteStack(stackId: stack.id)
         }
@@ -264,7 +264,7 @@ struct BoardWorkspaceView: View {
     private var fabButton: some View {
         if canManage {
             // "stack" is the API's internal name; the web and Android say "list".
-            AppFAB(icon: "plus.rectangle.portrait", accessibilityLabel: "Add list", tint: Color(hex: board.color)) {
+            AppFAB(icon: "plus.rectangle.portrait", accessibilityLabel: String(localized: "Add list"), tint: Color(hex: board.color)) {
                 showAddStackSheet = true
             }
         }

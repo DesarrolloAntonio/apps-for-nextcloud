@@ -43,7 +43,7 @@ struct NoteListRow: View {
                     }
 
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(note.title.isEmpty ? "Untitled" : note.title)
+                    Text(note.title.isEmpty ? String(localized: "Untitled") : note.title)
                         .font(.system(size: 15, weight: .semibold))
                         .foregroundStyle(s.label)
                         .lineLimit(1)
@@ -60,12 +60,12 @@ struct NoteListRow: View {
 
                     HStack(spacing: 8) {
                         if hasConflict {
-                            MistChip("Conflict", accent: .coral)
+                            MistChip(String(localized: "Conflict"), accent: .coral)
                         } else if isPending {
-                            MistChip("Pending", accent: .gold)
+                            MistChip(String(localized: "Pending"), accent: .gold)
                         }
                         if note.readonly {
-                            MistChip("Read-only", accent: .sky)
+                            MistChip(String(localized: "Read-only"), accent: .sky)
                         }
                         MistMetaLine(parts: [note.category, NoteContentUtils.formatTimestamp(note.modified)])
                     }
@@ -137,7 +137,7 @@ struct NoteGridCard: View {
         Button(action: onTap) {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(alignment: .top, spacing: 6) {
-                    Text(note.title.isEmpty ? "Untitled" : note.title)
+                    Text(note.title.isEmpty ? String(localized: "Untitled") : note.title)
                         .font(.headline)
                         .lineLimit(2)
                         .foregroundStyle(.primary)
@@ -163,12 +163,12 @@ struct NoteGridCard: View {
 
                 HStack {
                     if hasConflict {
-                        MistChip("Conflict", accent: .coral)
+                        MistChip(String(localized: "Conflict"), accent: .coral)
                     } else if isPending {
-                        MistChip("Pending", accent: .gold)
+                        MistChip(String(localized: "Pending"), accent: .gold)
                     }
                     if note.readonly {
-                        MistChip("Read-only", accent: .sky)
+                        MistChip(String(localized: "Read-only"), accent: .sky)
                     }
                     if !note.category.isEmpty {
                         // A single line: in the narrow iPhone column a long category would break in two with a hyphen

@@ -13,11 +13,11 @@ enum BookmarkSortOption: String, CaseIterable {
 
     var displayName: String {
         switch self {
-        case .lastModified: return "Last Modified"
-        case .title: return "Title"
+        case .lastModified: return String(localized: "Last Modified")
+        case .title: return String(localized: "Title")
         case .url: return "URL"
-        case .clickCount: return "Most Visited"
-        case .added: return "Date Added"
+        case .clickCount: return String(localized: "Most Visited")
+        case .added: return String(localized: "Date Added")
         }
     }
 
@@ -48,16 +48,16 @@ enum BookmarkFilterOption: String, CaseIterable {
 
     var displayName: String {
         switch self {
-        case .all: return "All"
-        case .noFolder: return "No folder"
-        case .recent: return "Recent"
-        case .frequentlyClicked: return "Frequently Clicked"
-        case .sharedWithYou: return "Shared with You"
-        case .archived: return "Archived"
-        case .duplicated: return "Duplicated"
-        case .brokenLinks: return "Broken Links"
-        case .untagged: return "Untagged"
-        case .trash: return "Trash"
+        case .all: return String(localized: "All")
+        case .noFolder: return String(localized: "No folder")
+        case .recent: return String(localized: "Recent")
+        case .frequentlyClicked: return String(localized: "Frequently Clicked")
+        case .sharedWithYou: return String(localized: "Shared with You")
+        case .archived: return String(localized: "Archived")
+        case .duplicated: return String(localized: "Duplicated")
+        case .brokenLinks: return String(localized: "Broken Links")
+        case .untagged: return String(localized: "Untagged")
+        case .trash: return String(localized: "Trash")
         }
     }
 

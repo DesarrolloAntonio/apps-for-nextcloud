@@ -101,12 +101,12 @@ struct BookmarksListView: View {
             }
         }
         .sheet(isPresented: $showCreateFolderSheet) {
-            FolderNameSheet(title: "New Folder", initialName: "") { name in
+            FolderNameSheet(title: String(localized: "New Folder"), initialName: "") { name in
                 viewModel.createFolder(title: name)
             }
         }
         .sheet(item: $folderToRename) { folder in
-            FolderNameSheet(title: "Rename Folder", initialName: folder.title) { name in
+            FolderNameSheet(title: String(localized: "Rename Folder"), initialName: folder.title) { name in
                 viewModel.renameFolder(folder, newTitle: name)
             }
         }
@@ -115,7 +115,7 @@ struct BookmarksListView: View {
         }
         .sheet(item: $folderToMove) { folder in
             FolderPickerSheet(
-                title: "Move \"\(folder.title)\"",
+                title: String(localized: "Move \"\(folder.title)\""),
                 destinations: viewModel.folderDestinations(excluding: [folder.id])
             ) { targetId in
                 viewModel.moveFolder(folder, targetFolderId: targetId)
@@ -128,7 +128,7 @@ struct BookmarksListView: View {
         }
         .sheet(isPresented: $showBulkMoveSheet) {
             FolderPickerSheet(
-                title: "Move selected folders",
+                title: String(localized: "Move selected folders"),
                 destinations: viewModel.folderDestinations(excluding: viewModel.selectedFolderIds)
             ) { targetId in
                 viewModel.moveSelectedFolders(targetFolderId: targetId)

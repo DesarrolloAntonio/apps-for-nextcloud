@@ -2,9 +2,16 @@ import SwiftUI
 import ComposeApp
 
 /// Sort options for articles
-enum ArticleSortOption: String, CaseIterable {
-    case newest = "Newest First"
-    case oldest = "Oldest First"
+enum ArticleSortOption: CaseIterable {
+    case newest
+    case oldest
+
+    var title: String {
+        switch self {
+        case .newest: return String(localized: "Newest First")
+        case .oldest: return String(localized: "Oldest First")
+        }
+    }
 
     init(_ kotlin: KotlinSortOption) {
         self = kotlin == .oldestFirst ? .oldest : .newest
@@ -19,10 +26,18 @@ enum ArticleSortOption: String, CaseIterable {
 }
 
 /// Filter options for articles with display properties
-enum ArticleFilterOption: String, CaseIterable {
-    case all = "All"
-    case unread = "Unread"
-    case starred = "Starred"
+enum ArticleFilterOption: CaseIterable {
+    case all
+    case unread
+    case starred
+
+    var title: String {
+        switch self {
+        case .all: return String(localized: "All")
+        case .unread: return String(localized: "Unread")
+        case .starred: return String(localized: "Starred")
+        }
+    }
 
     var symbol: String {
         switch self {
@@ -64,7 +79,7 @@ struct GlassSegmentedFilterBar<TabItemView: View>: UIViewRepresentable {
     func makeCoordinator() -> Coordinator { Coordinator(parent: self) }
 
     func makeUIView(context: Context) -> UISegmentedControl {
-        let items = ArticleFilterOption.allCases.map(\.rawValue)
+        let items = ArticleFilterOption.allCases.map(\.title)
         let control = UISegmentedControl(items: items)
         control.selectedSegmentIndex = activeFilter.index
 
@@ -196,19 +211,19 @@ struct NewsArticlesView: View {
     }
 
     var title: String {
-        feed?.title ?? folder?.name ?? "Articles"
+        feed?.title ?? folder?.name ?? String(localized: "Articles")
     }
 
     /// Human-readable scope for the "Mark all as read" confirmation. It has to be truthful: see `markAllRead`.
     private var markAllReadScope: String {
         if isPartialList {
-            return "this list"
+            return String(localized: "this list")
         } else if let feed = feed {
             return "\"\(feed.title)\""
         } else if let folder = folder {
             return "\"\(folder.name)\""
         } else {
-            return "all feeds"
+            return String(localized: "all feeds")
         }
     }
 
@@ -494,7 +509,7 @@ struct NewsArticlesView: View {
                 VStack(spacing: 2) {
                     Image(systemName: filter.symbol)
                         .font(.system(size: 14))
-                    Text(filter.rawValue)
+                    Text(filter.title)
                         .font(.system(size: 10))
                         .fontWeight(.medium)
                 }
@@ -508,7 +523,7 @@ struct NewsArticlesView: View {
             Menu {
                 Picker("Sort", selection: sortSelection) {
                     ForEach(ArticleSortOption.allCases, id: \.self) { option in
-                        Text(option.rawValue).tag(option)
+                        Text(option.title).tag(option)
                     }
                 }
             } label: {
@@ -881,7 +896,7 @@ struct ArticleRowView: View {
                             .fill(accent)
                             .frame(width: 8, height: 8)
                     }
-                    Text(article.title ?? "Untitled")
+                    Text(article.title ?? String(localized: "Untitled"))
                         .font(.subheadline)
                         .foregroundStyle(article.unread ? .primary : .secondary)
                         .lineLimit(2)
@@ -964,7 +979,7 @@ struct ArticleRowView: View {
                                 .fill(accent)
                                 .frame(width: 8, height: 8)
                         }
-                        Text(article.title ?? "Untitled")
+                        Text(article.title ?? String(localized: "Untitled"))
                             .font(.subheadline)
                             .foregroundStyle(article.unread ? .primary : .secondary)
                             .lineLimit(2)

@@ -78,6 +78,8 @@ fun MarkdownToolbar(
     onAction: (MarkdownAction) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val textPlaceholder = stringResource(R.string.ui_placeholder_text)
+    val codePlaceholder = stringResource(R.string.ui_placeholder_code)
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -91,17 +93,17 @@ fun MarkdownToolbar(
         MarkdownToolbarButton(
             icon = Icons.Outlined.FormatBold,
             contentDescription = stringResource(R.string.ui_bold),
-            onClick = { onAction(MarkdownAction.Wrap("**", "**", "text")) }
+            onClick = { onAction(MarkdownAction.Wrap("**", "**", textPlaceholder)) }
         )
         MarkdownToolbarButton(
             icon = Icons.Outlined.FormatItalic,
             contentDescription = stringResource(R.string.ui_italic),
-            onClick = { onAction(MarkdownAction.Wrap("*", "*", "text")) }
+            onClick = { onAction(MarkdownAction.Wrap("*", "*", textPlaceholder)) }
         )
         MarkdownToolbarButton(
             icon = Icons.Outlined.FormatStrikethrough,
             contentDescription = stringResource(R.string.ui_strikethrough),
-            onClick = { onAction(MarkdownAction.Wrap("~~", "~~", "text")) }
+            onClick = { onAction(MarkdownAction.Wrap("~~", "~~", textPlaceholder)) }
         )
         MarkdownToolbarButton(
             icon = Icons.Outlined.Title,
@@ -121,12 +123,12 @@ fun MarkdownToolbar(
         MarkdownToolbarButton(
             icon = Icons.Outlined.Code,
             contentDescription = stringResource(R.string.ui_code),
-            onClick = { onAction(MarkdownAction.Wrap("`", "`", "code")) }
+            onClick = { onAction(MarkdownAction.Wrap("`", "`", codePlaceholder)) }
         )
         MarkdownToolbarButton(
             icon = Icons.Outlined.Link,
             contentDescription = stringResource(R.string.ui_link),
-            onClick = { onAction(MarkdownAction.Wrap("[", "](url)", "text")) }
+            onClick = { onAction(MarkdownAction.Wrap("[", "](url)", textPlaceholder)) }
         )
         MarkdownToolbarButton(
             icon = Icons.Outlined.CheckBox,

@@ -75,7 +75,7 @@ struct FeedMoveSheet: View {
                     Text("You don't have any folders yet. Create one first.")
                         .foregroundStyle(.secondary)
                 } else {
-                    row(title: "No folder", id: nil)
+                    row(title: String(localized: "No folder"), id: nil)
                     ForEach(folders, id: \.id) { folder in
                         row(title: folder.name, id: folder.id)
                     }

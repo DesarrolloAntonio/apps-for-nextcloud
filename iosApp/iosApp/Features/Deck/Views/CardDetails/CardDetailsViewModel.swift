@@ -214,7 +214,7 @@ class CardDetailsViewModelWrapper: ObservableObject {
             } catch {
                 // It is not queued, so being offline has to be said too: it is still there and nothing will delete it.
                 self.error = NetworkErrorUtils.isNetworkError(error)
-                    ? "Couldn't delete the attachment: the server can't be reached. Try again later."
+                    ? String(localized: "Couldn't delete the attachment: the server can't be reached. Try again later.")
                     : error.localizedDescription
             }
         }

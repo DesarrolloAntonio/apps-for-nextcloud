@@ -81,8 +81,8 @@ struct NotesListPane<Header: View>: View {
                     } else {
                         AppEmptyStateView(
                             icon: "magnifyingglass",
-                            title: "No results found",
-                            description: "No notes match your search"
+                            title: String(localized: "No results found"),
+                            description: String(localized: "No notes match your search")
                         )
                     }
                     Spacer(minLength: 0)

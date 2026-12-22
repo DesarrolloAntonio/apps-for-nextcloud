@@ -78,11 +78,13 @@ struct PendingSyncSheet: View {
                     )
                 }
             } header: {
-                Text(countOf(pendingItems.count, "item") + " waiting to sync")
+                Text("\(pendingItems.count) items waiting to sync")
                     .textCase(nil)
             } footer: {
-                Text("These changes are saved on this device and will go up on the next sync. " +
-                     "Discard one to throw it away instead.")
+                Text(String(localized: """
+                    These changes are saved on this device and will go up on the next sync. \
+                    Discard one to throw it away instead.
+                    """))
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -152,8 +154,10 @@ private struct PendingSyncItemRow: View {
             Button("Discard", role: .destructive) { onDiscard() }
             Button("Cancel", role: .cancel) { }
         } message: {
-            Text("\(item.title) — \(item.description_)\n\nIt only exists on this device, so it " +
-                 "will be lost.")
+            Text(String(localized: """
+                \(item.title) — \(item.description_)\n\nIt only exists on this device, so it \
+                will be lost.
+                """))
         }
     }
 

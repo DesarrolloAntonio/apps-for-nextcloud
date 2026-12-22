@@ -96,7 +96,7 @@ struct ReorderStacksSheet: View {
                             Text(stack.title)
                                 .font(.body)
 
-                            Text(countOf(stack.cards.count, "card"))
+                            Text("\(stack.cards.count) cards")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }

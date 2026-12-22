@@ -12,7 +12,7 @@ struct NotesListView: View {
     var onToggleStyle: (() -> Void)? = nil
     /// Title when there is no filter. On iPhone the list **is** the section, so "Notes"; on iPad the
     /// sidebar is already called "Notes" and repeating it in the next pane looks odd.
-    var rootTitle: String = "Notes"
+    var rootTitle: String = String(localized: "Notes")
     /// The iPad already shows the conflicts ⚠️ in the sidebar, next to this list: without this, two
     /// identical warnings would show at once.
     var showConflictsButton: Bool = true
@@ -91,10 +91,10 @@ struct NotesListView: View {
     }
 
     private var navigationTitle: String {
-        if viewModel.showFavoritesOnly { return "Favorites" }
+        if viewModel.showFavoritesOnly { return String(localized: "Favorites") }
         // "" is the sentinel for "no category": without this case the title would be empty when coming
         // from the "Uncategorized" sidebar row.
-        if let cat = viewModel.selectedCategory { return cat.isEmpty ? "Uncategorized" : cat }
+        if let cat = viewModel.selectedCategory { return cat.isEmpty ? String(localized: "Uncategorized") : cat }
         return rootTitle
     }
 
@@ -109,11 +109,11 @@ struct NotesListView: View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
                 // Quick filters — tinted so they read as special, not as categories
-                quickFilterChip(label: "All", icon: "note.text", tint: accent,
+                quickFilterChip(label: String(localized: "All"), icon: "note.text", tint: accent,
                                 isSelected: !viewModel.showFavoritesOnly && viewModel.selectedCategory == nil) {
                     viewModel.selectCategory(nil)
                 }
-                quickFilterChip(label: "Favorites", icon: "star.fill", tint: .orange,
+                quickFilterChip(label: String(localized: "Favorites"), icon: "star.fill", tint: .orange,
                                 isSelected: viewModel.showFavoritesOnly) {
                     viewModel.toggleFavoritesFilter()
                 }
@@ -135,7 +135,7 @@ struct NotesListView: View {
                 // without it they are only reachable through "All".
                 if viewModel.uncategorizedCount > 0 {
                     // "" is the sentinel for "no category"; nil means "all".
-                    categoryChip(label: "Uncategorized", isSelected: viewModel.selectedCategory == "") {
+                    categoryChip(label: String(localized: "Uncategorized"), isSelected: viewModel.selectedCategory == "") {
                         viewModel.selectCategory("")
                     }
                 }
@@ -276,8 +276,10 @@ struct NoteConflictSheetView: View {
         NavigationStack {
             List {
                 Section {
-                    Text("These notes changed on the server and on this device. " +
-                         "Choose which version to keep for each.")
+                    Text(String(localized: """
+                        These notes changed on the server and on this device. \
+                        Choose which version to keep for each.
+                        """))
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                 }
@@ -290,10 +292,10 @@ struct NoteConflictSheetView: View {
                     }
                 }
                 ForEach(viewModel.conflicts, id: \.id) { conflict in
-                    Section(conflict.title.isEmpty ? "Untitled note" : conflict.title) {
+                    Section(conflict.title.isEmpty ? String(localized: "Untitled note") : conflict.title) {
                         // BOTH versions: choosing from the title alone would be blind, and this can destroy text.
-                        ConflictVersion(label: "Yours", body: conflict.localContent)
-                        ConflictVersion(label: "Server", body: conflict.remoteContent)
+                        ConflictVersion(label: String(localized: "Yours"), body: conflict.localContent)
+                        ConflictVersion(label: String(localized: "Server"), body: conflict.remoteContent)
 
                         // Resolving a conflict is a network call and can take 20-30 s: without an indicator the user
                         // can't tell whether the tap did anything. The ViewModel says when it ends: seen from here, a

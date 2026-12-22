@@ -12,10 +12,10 @@ enum SwiftNewsSwipeAction: String, CaseIterable, Identifiable {
 
     var displayName: String {
         switch self {
-        case .markRead: return "Mark as read"
-        case .star: return "Star"
-        case .share: return "Share"
-        case .none: return "None"
+        case .markRead: return String(localized: "Mark as read")
+        case .star: return String(localized: "Star")
+        case .share: return String(localized: "Share")
+        case .none: return String(localized: "None")
         }
     }
 
@@ -59,8 +59,8 @@ enum ArticleImagePosition: String, CaseIterable, Identifiable {
 
     var displayName: String {
         switch self {
-        case .right: return "Right"
-        case .left: return "Left"
+        case .right: return String(localized: "Right")
+        case .left: return String(localized: "Left")
         }
     }
 
@@ -99,9 +99,9 @@ enum ArticleImageSize: String, CaseIterable, Identifiable {
 
     var displayName: String {
         switch self {
-        case .compact: return "Compact"
-        case .large: return "Large Rectangular"
-        case .square: return "Large Square"
+        case .compact: return String(localized: "Compact")
+        case .large: return String(localized: "Large Rectangular")
+        case .square: return String(localized: "Large Square")
         }
     }
 
@@ -134,15 +134,15 @@ enum FolderTapBehavior: String, CaseIterable, Identifiable {
 
     var displayName: String {
         switch self {
-        case .chevronOnly: return "Chevron only"
-        case .entireRow: return "Entire row"
+        case .chevronOnly: return String(localized: "Chevron only")
+        case .entireRow: return String(localized: "Entire row")
         }
     }
 
     var description: String {
         switch self {
-        case .chevronOnly: return "Tap the chevron arrow to expand/collapse the folder. Tap anywhere else on the row to view all articles in the folder."
-        case .entireRow: return "Tap anywhere on the folder row to expand/collapse it. Long press (hold) the folder and choose Open articles to view all its articles."
+        case .chevronOnly: return String(localized: "Tap the chevron arrow to expand/collapse the folder. Tap anywhere else on the row to view all articles in the folder.")
+        case .entireRow: return String(localized: "Tap anywhere on the folder row to expand/collapse it. Long press (hold) the folder and choose Open articles to view all its articles.")
         }
     }
 
@@ -227,16 +227,16 @@ struct NewsSettingsSheet: View {
 
     private var displaySection: some View {
         VStack(spacing: 0) {
-            MistGroupLabel("Display")
+            MistGroupLabel(String(localized: "Display"))
             MistGroup {
-                MistToggleRow(title: "Show thumbnails", systemImage: "photo", accent: .sky,
+                MistToggleRow(title: String(localized: "Show thumbnails"), systemImage: "photo", accent: .sky,
                               isOn: Binding(
                                   get: { settings.showThumbnails },
                                   set: { viewModel.updateShowThumbnails($0) }
                               ))
 
                 if settings.showThumbnails {
-                    MistRow(title: "Image position", systemImage: "arrow.left.arrow.right", accent: .sky) {
+                    MistRow(title: String(localized: "Image position"), systemImage: "arrow.left.arrow.right", accent: .sky) {
                         Picker("Image position", selection: Binding(
                             get: { ArticleImagePosition.from(settings.imagePosition) },
                             set: { viewModel.updateImagePosition($0.kotlinValue) }
@@ -254,7 +254,7 @@ struct NewsSettingsSheet: View {
                     }
 
                     // Image size picker (Large hidden on iPhone - doesn't fit well)
-                    MistRow(title: "Image size", systemImage: "aspectratio", accent: .sky) {
+                    MistRow(title: String(localized: "Image size"), systemImage: "aspectratio", accent: .sky) {
                         Picker("Image size", selection: Binding(
                             get: { ArticleImageSize.from(settings.imageSize) },
                             set: { viewModel.updateImageSize($0.kotlinValue) }
@@ -269,28 +269,28 @@ struct NewsSettingsSheet: View {
                     }
                 }
 
-                MistToggleRow(title: "Dim read articles", systemImage: "circle.lefthalf.filled", accent: .lilac,
+                MistToggleRow(title: String(localized: "Dim read articles"), systemImage: "circle.lefthalf.filled", accent: .lilac,
                               isOn: Binding(
                                   get: { settings.dimReadArticles },
                                   set: { viewModel.updateDimReadArticles($0) }
                               ))
 
-                MistToggleRow(title: "Hide empty folders", systemImage: "folder.badge.minus", accent: .gold,
+                MistToggleRow(title: String(localized: "Hide empty folders"), systemImage: "folder.badge.minus", accent: .gold,
                               isLast: true,
                               isOn: Binding(
                                   get: { settings.hideEmptyFolders },
                                   set: { viewModel.updateHideEmptyFolders($0) }
                               ))
             }
-            MistGroupFooter("Customize how articles appear in the list")
+            MistGroupFooter(String(localized: "Customize how articles appear in the list"))
         }
     }
 
     private var navigationSection: some View {
         VStack(spacing: 0) {
-            MistGroupLabel("Navigation")
+            MistGroupLabel(String(localized: "Navigation"))
             MistGroup {
-                MistRow(title: "Expand folder by tapping", systemImage: "folder", accent: .gold, isLast: true) {
+                MistRow(title: String(localized: "Expand folder by tapping"), systemImage: "folder", accent: .gold, isLast: true) {
                     Picker("Expand folder by tapping", selection: Binding(
                         get: { FolderTapBehavior.from(settings.folderTapBehavior) },
                         set: { viewModel.updateFolderTapBehavior($0.kotlinValue) }
@@ -311,21 +311,21 @@ struct NewsSettingsSheet: View {
 
     private var readingSection: some View {
         VStack(spacing: 0) {
-            MistGroupLabel("Reading")
+            MistGroupLabel(String(localized: "Reading"))
             MistGroup {
-                MistToggleRow(title: "Mark as read when opened", systemImage: "envelope.open", accent: .sage,
+                MistToggleRow(title: String(localized: "Mark as read when opened"), systemImage: "envelope.open", accent: .sage,
                               isOn: Binding(
                                   get: { settings.markReadOnOpen },
                                   set: { viewModel.updateMarkReadOnOpen($0) }
                               ))
 
-                MistToggleRow(title: "Mark as read on scroll", systemImage: "scroll", accent: .sage,
+                MistToggleRow(title: String(localized: "Mark as read on scroll"), systemImage: "scroll", accent: .sage,
                               isOn: Binding(
                                   get: { settings.markReadOnScroll },
                                   set: { viewModel.updateMarkReadOnScroll($0) }
                               ))
 
-                MistToggleRow(title: "Open links in Safari", systemImage: "safari", accent: .sky,
+                MistToggleRow(title: String(localized: "Open links in Safari"), systemImage: "safari", accent: .sky,
                               isLast: true,
                               isOn: Binding(
                                   get: { settings.openInExternalBrowser },
@@ -333,39 +333,39 @@ struct NewsSettingsSheet: View {
                               ))
             }
             MistGroupFooter(settings.markReadOnScroll
-                            ? "Articles will be marked as read when scrolling past them"
+                            ? String(localized: "Articles will be marked as read when scrolling past them")
                             : settings.openInExternalBrowser
-                            ? "Links will open in Safari"
-                            : "Links will open in the in-app browser")
+                            ? String(localized: "Links will open in Safari")
+                            : String(localized: "Links will open in the in-app browser"))
         }
     }
 
     private var syncSection: some View {
         VStack(spacing: 0) {
-            MistGroupLabel("Sync")
+            MistGroupLabel(String(localized: "Sync"))
             MistGroup {
-                MistToggleRow(title: "Refresh on app open", systemImage: "arrow.triangle.2.circlepath",
+                MistToggleRow(title: String(localized: "Refresh on app open"), systemImage: "arrow.triangle.2.circlepath",
                               accent: .lilac, isLast: true,
                               isOn: Binding(
                                   get: { settings.refreshOnOpen },
                                   set: { viewModel.updateRefreshOnOpen($0) }
                               ))
             }
-            MistGroupFooter("Syncs with your Nextcloud News server")
+            MistGroupFooter(String(localized: "Syncs with your Nextcloud News server"))
         }
     }
 
     private var articlesSection: some View {
         VStack(spacing: 0) {
-            MistGroupLabel("Articles")
+            MistGroupLabel(String(localized: "Articles"))
             MistGroup {
-                MistRow(title: "Sort order", systemImage: "arrow.up.arrow.down", accent: .coral) {
+                MistRow(title: String(localized: "Sort order"), systemImage: "arrow.up.arrow.down", accent: .coral) {
                     Picker("Sort order", selection: Binding(
                         get: { ArticleSortOption(settings.sortOption) },
                         set: { viewModel.updateSortOption($0.kotlinValue) }
                     )) {
                         ForEach(ArticleSortOption.allCases, id: \.self) { option in
-                            Text(option.rawValue).tag(option)
+                            Text(option.title).tag(option)
                         }
                     }
                     .pickerStyle(.menu)
@@ -373,15 +373,15 @@ struct NewsSettingsSheet: View {
                     .fixedSize()
                 }
 
-                MistRow(title: "Swipe left", systemImage: "arrow.left", accent: .coral) {
-                    swipePicker("Swipe left", selection: Binding(
+                MistRow(title: String(localized: "Swipe left"), systemImage: "arrow.left", accent: .coral) {
+                    swipePicker(String(localized: "Swipe left"), selection: Binding(
                         get: { SwiftNewsSwipeAction.from(settings.swipeLeftAction) },
                         set: { viewModel.updateSwipeLeftAction($0.kotlinValue) }
                     ))
                 }
 
-                MistRow(title: "Swipe right", systemImage: "arrow.right", accent: .coral, isLast: true) {
-                    swipePicker("Swipe right", selection: Binding(
+                MistRow(title: String(localized: "Swipe right"), systemImage: "arrow.right", accent: .coral, isLast: true) {
+                    swipePicker(String(localized: "Swipe right"), selection: Binding(
                         get: { SwiftNewsSwipeAction.from(settings.swipeRightAction) },
                         set: { viewModel.updateSwipeRightAction($0.kotlinValue) }
                     ))
@@ -404,15 +404,15 @@ struct NewsSettingsSheet: View {
 
     private var aboutSection: some View {
         VStack(spacing: 0) {
-            MistGroupLabel("About")
+            MistGroupLabel(String(localized: "About"))
             MistGroup {
-                MistRow(title: "Version", systemImage: "info.circle.fill", accent: .gold) {
+                MistRow(title: String(localized: "Version"), systemImage: "info.circle.fill", accent: .gold) {
                     Text(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")
                         .font(.system(size: 15))
                         .foregroundStyle(MistScheme.current(colorScheme).secondary)
                 }
 
-                MistRow(title: "Nextcloud News", systemImage: "newspaper", accent: .coral, isLast: true,
+                MistRow(title: String(localized: "Nextcloud News"), systemImage: "newspaper", accent: .coral, isLast: true,
                         action: { openURL(URL(string: "https://apps.nextcloud.com/apps/news")!) }) {
                     Image(systemName: "arrow.up.right.square")
                         .foregroundStyle(MistScheme.current(colorScheme).tertiary)

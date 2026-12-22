@@ -14,19 +14,19 @@ enum NextcloudApp: String, CaseIterable, Identifiable {
 
     var displayName: String {
         switch self {
-        case .deck: return "Deck"
-        case .bookmarks: return "Bookmarks"
-        case .news: return "News"
-        case .notes: return "Notes"
+        case .deck: return String(localized: "Deck")
+        case .bookmarks: return String(localized: "Bookmarks")
+        case .news: return String(localized: "News")
+        case .notes: return String(localized: "Notes")
         }
     }
 
     var description: String {
         switch self {
-        case .deck: return "Kanban project management"
-        case .bookmarks: return "Save your favorite links"
-        case .news: return "RSS feed reader"
-        case .notes: return "Markdown notes"
+        case .deck: return String(localized: "Kanban project management")
+        case .bookmarks: return String(localized: "Save your favorite links")
+        case .news: return String(localized: "RSS feed reader")
+        case .notes: return String(localized: "Markdown notes")
         }
     }
 

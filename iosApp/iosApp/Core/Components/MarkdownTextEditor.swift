@@ -147,32 +147,32 @@ struct MarkdownFormattingToolbar: View {
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 2) {
-                button("bold", "Bold") {
-                    controller.insert(template: "**text**", placeholder: "text", wrap: ("**", "**"))
+                button("bold", String(localized: "Bold")) {
+                    controller.insert(template: "**\(text)**", placeholder: text, wrap: ("**", "**"))
                 }
-                button("italic", "Italic") {
-                    controller.insert(template: "*text*", placeholder: "text", wrap: ("*", "*"))
+                button("italic", String(localized: "Italic")) {
+                    controller.insert(template: "*\(text)*", placeholder: text, wrap: ("*", "*"))
                 }
-                button("strikethrough", "Strikethrough") {
-                    controller.insert(template: "~~text~~", placeholder: "text", wrap: ("~~", "~~"))
+                button("strikethrough", String(localized: "Strikethrough")) {
+                    controller.insert(template: "~~\(text)~~", placeholder: text, wrap: ("~~", "~~"))
                 }
-                button("textformat.size", "Heading") {
-                    controller.insert(template: "\n# Heading\n", placeholder: "Heading")
+                button("textformat.size", String(localized: "Heading")) {
+                    controller.insert(template: "\n# \(heading)\n", placeholder: heading)
                 }
-                button("list.bullet", "Bullet list") {
-                    controller.insert(template: "\n- Item\n", placeholder: "Item")
+                button("list.bullet", String(localized: "Bullet list")) {
+                    controller.insert(template: "\n- \(item)\n", placeholder: item)
                 }
-                button("list.number", "Numbered list") {
-                    controller.insert(template: "\n1. Item\n", placeholder: "Item")
+                button("list.number", String(localized: "Numbered list")) {
+                    controller.insert(template: "\n1. \(item)\n", placeholder: item)
                 }
-                button("checklist", "Checkbox") {
-                    controller.insert(template: "\n- [ ] Task\n", placeholder: "Task")
+                button("checklist", String(localized: "Checkbox")) {
+                    controller.insert(template: "\n- [ ] \(task)\n", placeholder: task)
                 }
-                button("curlybraces", "Code") {
-                    controller.insert(template: "`code`", placeholder: "code", wrap: ("`", "`"))
+                button("curlybraces", String(localized: "Code")) {
+                    controller.insert(template: "`\(code)`", placeholder: code, wrap: ("`", "`"))
                 }
-                button("link", "Link") {
-                    controller.insert(template: "[text](url)", placeholder: "text")
+                button("link", String(localized: "Link")) {
+                    controller.insert(template: "[\(text)](url)", placeholder: text)
                 }
             }
             .padding(.horizontal, 8)
@@ -180,6 +180,13 @@ struct MarkdownFormattingToolbar: View {
         .frame(height: 44)
         .background(Color(uiColor: .secondarySystemBackground).opacity(0.6))
     }
+
+    // What is written when there is no selection, already selected so that typing replaces it.
+    private var text: String { String(localized: "text", comment: "Placeholder inside bold, italic or a link") }
+    private var heading: String { String(localized: "Heading") }
+    private var item: String { String(localized: "Item", comment: "Placeholder of a list") }
+    private var task: String { String(localized: "Task", comment: "Placeholder of a checkbox") }
+    private var code: String { String(localized: "code", comment: "Placeholder of the code format") }
 
     private func button(_ systemImage: String, _ label: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {

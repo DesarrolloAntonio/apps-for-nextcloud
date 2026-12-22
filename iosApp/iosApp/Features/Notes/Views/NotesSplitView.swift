@@ -40,7 +40,7 @@ struct NotesSplitView: View {
                 NotesListView(
                     viewModel: viewModel,
                     showChips: false,
-                    rootTitle: "All notes",
+                    rootTitle: String(localized: "All notes"),
                     // The ⚠️ is already in the sidebar; here it would be the second one.
                     showConflictsButton: false,
                     usesLargeTitle: false
@@ -70,9 +70,9 @@ struct NotesSplitView: View {
         ScrollView {
             VStack(spacing: 0) {
                 MistHeroCard(
-                    kicker: "All notes",
+                    kicker: String(localized: "All notes"),
                     count: isInitialLoad ? 0 : Int(viewModel.allNotesCount),
-                    subtitle: "everything you've written",
+                    subtitle: String(localized: "everything you've written"),
                     systemImage: "note.text",
                     tint: accent,
                     isSelected: !viewModel.showFavoritesOnly && viewModel.selectedCategory == nil
@@ -83,9 +83,9 @@ struct NotesSplitView: View {
                 .padding(.top, 8)
                 .padding(.bottom, 26)
 
-                MistGroupLabel("Quick access")
+                MistGroupLabel(String(localized: "Quick access"))
                 MistQuickCard(
-                    title: "Favorites",
+                    title: String(localized: "Favorites"),
                     systemImage: "star.fill",
                     tint: .orange,
                     count: isInitialLoad ? nil : Int(viewModel.favoritesCount),
@@ -111,7 +111,7 @@ struct NotesSplitView: View {
                 // The guard ALSO looks at uncategorised notes: with no categories the whole section would
                 // disappear and those notes could only be reached through "All notes".
                 if !viewModel.categories.isEmpty || viewModel.uncategorizedCount > 0 {
-                    MistGroupLabel("Categories")
+                    MistGroupLabel(String(localized: "Categories"))
                     MistGroup {
                         ForEach(Array(viewModel.categories.enumerated()), id: \.element) { index, category in
                             NotesSidebarCategoryRow(
@@ -124,7 +124,7 @@ struct NotesSplitView: View {
                         }
                         if viewModel.uncategorizedCount > 0 {
                             NotesSidebarCategoryRow(
-                                category: "Uncategorized",
+                                category: String(localized: "Uncategorized"),
                                 // "" is the sentinel for "no category"; nil would be "all".
                                 isSelected: viewModel.selectedCategory == "",
                                 count: viewModel.uncategorizedCount,

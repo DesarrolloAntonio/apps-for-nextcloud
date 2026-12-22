@@ -75,7 +75,7 @@ struct MoveCopyCardSheet: View {
                                         Text(stack.title)
                                             .foregroundStyle(.primary)
                                         if !stack.cards.isEmpty {
-                                            Text(countOf(stack.cards.count, "card"))
+                                            Text("\(stack.cards.count) cards")
                                                 .font(.caption)
                                                 .foregroundStyle(.secondary)
                                         }
