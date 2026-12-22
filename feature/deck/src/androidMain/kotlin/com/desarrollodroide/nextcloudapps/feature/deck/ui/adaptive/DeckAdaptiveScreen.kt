@@ -228,7 +228,7 @@ fun DeckAdaptiveScreen(
                             uiState.boards.any { it.id == content.boardId }
 
                         if (!stillExists) {
-                            EmptyDetailPane()
+                            EmptyDeckDetailPane()
                             return@AnimatedPane
                         }
 
@@ -269,7 +269,7 @@ fun DeckAdaptiveScreen(
                     null -> {
                         // Empty state when no content is selected - only show on tablets
                         if (isExpanded) {
-                            EmptyDetailPane()
+                            EmptyDeckDetailPane()
                         }
                     }
                 }

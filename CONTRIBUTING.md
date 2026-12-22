@@ -53,6 +53,19 @@ one `feature/*` module per Nextcloud app. A few rules that keep it working:
   libraries.
 - Kotlin official style, 4 spaces, lines up to 120 characters. There's an `.editorconfig`.
 
+Every feature module has the same packages, so a file is easy to place:
+
+| Package | What goes in it |
+|---|---|
+| `navigation` | the routes and the navigation graph |
+| `viewmodel` | ViewModels |
+| `ui.models` | UI state and the types only the screens use |
+| `ui.screens` | full screens |
+| `ui.adaptive` | the panes of the list-detail layouts |
+| `ui.components`, `ui.dialogs` | smaller pieces; the ones two features need go in `feature/ui` |
+| `utils` | plain functions without UI |
+| `di` | the Koin module, named `<feature>FeatureModule` |
+
 ## Comments
 
 Comments explain why the code is the way it is, in English. Keep them about today's code: the

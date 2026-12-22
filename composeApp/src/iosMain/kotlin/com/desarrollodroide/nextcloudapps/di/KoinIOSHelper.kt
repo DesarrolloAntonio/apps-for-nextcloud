@@ -23,9 +23,9 @@ import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsSettings
 import com.desarrollodroide.nextcloudapps.model.news.NewsFeed
 import com.desarrollodroide.nextcloudapps.model.news.NewsFolder
 import com.desarrollodroide.nextcloudapps.model.news.NewsItem
-import com.desarrollodroide.nextcloudapps.feature.login.model.LoginFormState
-import com.desarrollodroide.nextcloudapps.feature.login.model.LoginUiState
-import com.desarrollodroide.nextcloudapps.feature.login.model.ManualLoginState
+import com.desarrollodroide.nextcloudapps.feature.login.ui.models.LoginFormState
+import com.desarrollodroide.nextcloudapps.feature.login.ui.models.LoginUiState
+import com.desarrollodroide.nextcloudapps.feature.login.ui.models.ManualLoginState
 import com.desarrollodroide.nextcloudapps.feature.login.viewmodel.LoginViewModel
 import com.desarrollodroide.nextcloudapps.feature.settings.ui.models.SettingsState
 import com.desarrollodroide.nextcloudapps.feature.settings.viewmodel.SettingsViewModel

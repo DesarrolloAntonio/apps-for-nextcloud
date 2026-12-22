@@ -3,7 +3,7 @@ package com.desarrollodroide.nextcloudapps.feature.login.viewmodel
 import kotlinx.coroutines.test.advanceTimeBy
 import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.LoginUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.SessionUseCase
-import com.desarrollodroide.nextcloudapps.feature.login.model.LoginUiState
+import com.desarrollodroide.nextcloudapps.feature.login.ui.models.LoginUiState
 import com.desarrollodroide.nextcloudapps.model.AuthResult
 import com.desarrollodroide.nextcloudapps.model.PollEndpoint
 import com.desarrollodroide.nextcloudapps.model.PollResponse

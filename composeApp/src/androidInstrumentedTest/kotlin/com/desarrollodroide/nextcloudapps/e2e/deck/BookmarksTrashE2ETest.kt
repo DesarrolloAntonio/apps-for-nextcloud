@@ -461,7 +461,7 @@ class BookmarksTrashE2ETest : BaseE2ETest() {
 
     /**
      * The Empty trash button in the top bar is visible only inside the TRASH filter — not in other filters.
-     * This sanity-checks the conditional in `BookmarksContentPaneContent.kt`.
+     * This sanity-checks the conditional in `BookmarksListPaneContent.kt`.
      */
     @Test
     fun emptyTrashButton_onlyVisibleInsideTrashFilter() {

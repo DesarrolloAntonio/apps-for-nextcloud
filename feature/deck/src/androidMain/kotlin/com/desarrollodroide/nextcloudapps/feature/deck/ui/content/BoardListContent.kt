@@ -48,7 +48,7 @@ import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.board.Board
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.board.BoardMenuAction
 import androidx.compose.ui.text.style.TextAlign
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.board.EmptyBoardsContent
-import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.ErrorContent
+import com.desarrollodroide.nextcloudapps.feature.ui.components.ErrorContent
 import com.desarrollodroide.nextcloudapps.model.deck.Board
 
 /**

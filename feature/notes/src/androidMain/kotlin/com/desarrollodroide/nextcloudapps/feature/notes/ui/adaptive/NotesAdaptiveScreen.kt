@@ -311,7 +311,7 @@ fun NotesAdaptiveScreen(
     // chips: the sidebar filters instead).
     val notesListPane: @Composable (showChips: Boolean, backHandler: (() -> Unit)?) -> Unit =
         { showChips, backHandler ->
-            NotesContentPaneContent(
+            NotesListPaneContent(
                 notes = uiState.notes,
                 conflictNoteIds = remember(uiState.conflicts) {
                     uiState.conflicts.map { it.id }.toSet()

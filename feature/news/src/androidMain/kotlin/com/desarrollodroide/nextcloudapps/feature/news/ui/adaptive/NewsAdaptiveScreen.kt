@@ -580,7 +580,7 @@ fun NewsAdaptiveScreen(
                                 }
                             ) }
                         } else {
-                            EmptyDetailPane()
+                            EmptyNewsDetailPane()
                         }
                     }
 
@@ -607,7 +607,7 @@ fun NewsAdaptiveScreen(
                     null -> {
                         // Empty state when no content is selected
                         // Always show something so BackHandler can properly navigate back to list pane
-                        EmptyDetailPane()
+                        EmptyNewsDetailPane()
                     }
                 }
             }

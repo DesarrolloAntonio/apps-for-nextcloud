@@ -2,7 +2,7 @@ package com.desarrollodroide.nextcloudapps.feature.login.viewmodel
 
 import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.LoginUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.SessionUseCase
-import com.desarrollodroide.nextcloudapps.feature.login.model.LoginUiState
+import com.desarrollodroide.nextcloudapps.feature.login.ui.models.LoginUiState
 import com.desarrollodroide.nextcloudapps.model.OneTimeCodeAlreadyUsedException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi

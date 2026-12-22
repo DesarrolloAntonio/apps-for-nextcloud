@@ -17,7 +17,6 @@ import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsSortOption
 import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsSwipeAction
 import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsUiAction
 import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsUiState
-import com.desarrollodroide.nextcloudapps.feature.news.data.NewsReadStateDiffHolder
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job

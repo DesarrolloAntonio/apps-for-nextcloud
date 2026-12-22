@@ -38,7 +38,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.desarrollodroide.nextcloudapps.feature.home.model.NextcloudApp
+import com.desarrollodroide.nextcloudapps.feature.home.ui.models.NextcloudApp
 import com.desarrollodroide.nextcloudapps.feature.home.ui.components.AppTile
 import com.desarrollodroide.nextcloudapps.feature.ui.components.ExpressiveAccent
 import com.desarrollodroide.nextcloudapps.feature.ui.components.ExpressiveShape

@@ -248,7 +248,7 @@ fun BookmarksAdaptiveScreen(
             AnimatedPane {
                 when (navigator.currentDestination?.contentKey) {
                     is BookmarksDetailPaneContent.BookmarksList -> {
-                        BookmarksContentPaneContent(
+                        BookmarksListPaneContent(
                             bookmarks = uiState.bookmarks,
                             pendingBookmarkIds = uiState.pendingBookmarkIds,
                             currentFolderChildren = uiState.currentFolderChildren,
