@@ -78,7 +78,8 @@ fun ShareFolderDialog(
                                 newShareCanShare = false
                             }) {
                                 Icon(
-                                    Icons.Default.PersonAdd, contentDescription = stringResource(R.string.bookmarks_add_share)
+                                    Icons.Default.PersonAdd,
+                                    contentDescription = stringResource(R.string.bookmarks_add_share)
                                 )
                             }
                         }

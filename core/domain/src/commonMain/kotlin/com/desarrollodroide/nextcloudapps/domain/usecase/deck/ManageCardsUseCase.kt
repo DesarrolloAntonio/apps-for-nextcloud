@@ -3,6 +3,9 @@ package com.desarrollodroide.nextcloudapps.domain.usecase.deck
 import com.desarrollodroide.nextcloudapps.domain.repository.deck.card.CardRepository
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.deck.*
+import com.desarrollodroide.nextcloudapps.model.text.InvalidInputException
+import com.desarrollodroide.nextcloudapps.model.text.UiMessage
+import com.desarrollodroide.nextcloudapps.model.text.text
 import kotlin.time.Clock
 import kotlin.time.ExperimentalTime
 
@@ -18,10 +21,10 @@ class ManageCardsUseCase(
         dueDate: String? = null
     ): Result<Card> {
         if (title.isBlank()) {
-            return Result.failure(IllegalArgumentException("Card title cannot be empty"))
+            return Result.failure(InvalidInputException(UiMessage.CARD_TITLE_EMPTY))
         }
         if (title.length > 255) {
-            return Result.failure(IllegalArgumentException("Card title cannot exceed 255 characters"))
+            return Result.failure(InvalidInputException(UiMessage.CARD_TITLE_TOO_LONG.text(255)))
         }
 
         val request = CreateCardRequest(
@@ -49,10 +52,10 @@ class ManageCardsUseCase(
     ): Result<Card> {
         title.orNull()?.let {
             if (it.isBlank()) {
-                return Result.failure(IllegalArgumentException("Card title cannot be empty"))
+                return Result.failure(InvalidInputException(UiMessage.CARD_TITLE_EMPTY))
             }
             if (it.length > 255) {
-                return Result.failure(IllegalArgumentException("Card title cannot exceed 255 characters"))
+                return Result.failure(InvalidInputException(UiMessage.CARD_TITLE_TOO_LONG.text(255)))
             }
         }
 

@@ -5,6 +5,8 @@ import com.desarrollodroide.nextcloudapps.domain.repository.deck.attachment.Atta
 import com.desarrollodroide.nextcloudapps.domain.repository.nextcloud.AuthRepository
 import com.desarrollodroide.nextcloudapps.model.deck.Attachment
 import com.desarrollodroide.nextcloudapps.model.deck.Card
+import com.desarrollodroide.nextcloudapps.model.text.NotPossibleException
+import com.desarrollodroide.nextcloudapps.model.text.UiMessage
 
 class LoadCardImagesUseCase(
     private val authRepository: AuthRepository,
@@ -18,7 +20,7 @@ class LoadCardImagesUseCase(
         cards: List<Card>
     ): Result<Map<Int, List<Attachment>>> {
         val account = authRepository.getCurrentSession()
-            ?: return Result.failure(Exception("No active session"))
+            ?: return Result.failure(NotPossibleException(UiMessage.NOT_SIGNED_IN))
 
         val cardsWithAttachments = cards.filter {
             (it.attachmentCount ?: 0) > 0 && it.attachments.isNullOrEmpty()

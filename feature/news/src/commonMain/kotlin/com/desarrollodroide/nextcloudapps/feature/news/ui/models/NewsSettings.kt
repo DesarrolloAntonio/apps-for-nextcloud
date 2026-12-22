@@ -33,46 +33,41 @@ enum class NewsSwipeAction {
     MARK_READ,
     STAR,
     SHARE,
-    NONE;
-
-    val displayName: String
-        get() = when (this) {
-            MARK_READ -> "Mark as read"
-            STAR -> "Star"
-            SHARE -> "Share"
-            NONE -> "None"
-        }
+    NONE
 }
 
 /**
  * Image position in article row
  */
-enum class ImagePosition(val displayName: String) {
-    RIGHT("Right"),
-    LEFT("Left");
+enum class ImagePosition {
+    RIGHT,
+    LEFT
 }
 
 /**
  * Image size in article row
  */
-enum class ImageSize(val displayName: String, val description: String) {
-    COMPACT("Compact", "Small"),
-    LARGE("Large", "Rectangular"),
-    SQUARE("Square", "Square");
+enum class ImageSize {
+    COMPACT,
+    LARGE,
+    SQUARE
 }
 
 /**
  * Folder tap behavior options
  */
-enum class FolderTapBehavior(val displayName: String, val description: String) {
-    CHEVRON_ONLY("Chevron only", "Tap the chevron arrow to expand/collapse the folder. Tap anywhere else on the row to view all articles in the folder."),
-    ENTIRE_ROW("Entire row", "Tap anywhere on the folder row to expand/collapse it. Long press (hold) on the folder to view all its articles.");
+enum class FolderTapBehavior {
+    /** The arrow opens and closes the folder; the rest of the row shows its articles. */
+    CHEVRON_ONLY,
+
+    /** The whole row opens and closes the folder; holding it shows its articles. */
+    ENTIRE_ROW
 }
 
 /**
  * Sort options for article list
  */
-enum class NewsSortOption(val displayName: String) {
-    NEWEST_FIRST("Newest First"),
-    OLDEST_FIRST("Oldest First");
+enum class NewsSortOption {
+    NEWEST_FIRST,
+    OLDEST_FIRST
 }

@@ -4,6 +4,9 @@ import com.desarrollodroide.nextcloudapps.domain.repository.bookmarks.BookmarksR
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.bookmarks.Bookmark
 import com.desarrollodroide.nextcloudapps.model.bookmarks.UpdateBookmarkRequest
+import com.desarrollodroide.nextcloudapps.model.text.InvalidInputException
+import com.desarrollodroide.nextcloudapps.model.text.UiMessage
+import com.desarrollodroide.nextcloudapps.model.text.text
 
 class ManageBookmarksUseCase(
     private val bookmarksRepository: BookmarksRepository
@@ -18,17 +21,17 @@ class ManageBookmarksUseCase(
     ): Result<Bookmark> {
         // Validate URL
         if (url.isBlank()) {
-            return Result.failure(IllegalArgumentException("URL cannot be empty"))
+            return Result.failure(InvalidInputException(UiMessage.BOOKMARK_URL_EMPTY))
         }
         
         if (!isValidUrl(url)) {
-            return Result.failure(IllegalArgumentException("Invalid URL format"))
+            return Result.failure(InvalidInputException(UiMessage.BOOKMARK_URL_NOT_VALID))
         }
         
         // Title validation
         title?.let {
             if (it.length > 1024) {
-                return Result.failure(IllegalArgumentException("Title cannot exceed 1024 characters"))
+                return Result.failure(InvalidInputException(UiMessage.BOOKMARK_TITLE_TOO_LONG.text(1024)))
             }
         }
         
@@ -54,17 +57,17 @@ class ManageBookmarksUseCase(
         // Validate URL if provided
         url?.let {
             if (it.isBlank()) {
-                return Result.failure(IllegalArgumentException("URL cannot be empty"))
+                return Result.failure(InvalidInputException(UiMessage.BOOKMARK_URL_EMPTY))
             }
             if (!isValidUrl(it)) {
-                return Result.failure(IllegalArgumentException("Invalid URL format"))
+                return Result.failure(InvalidInputException(UiMessage.BOOKMARK_URL_NOT_VALID))
             }
         }
         
         // Title validation if provided
         title?.let {
             if (it.length > 1024) {
-                return Result.failure(IllegalArgumentException("Title cannot exceed 1024 characters"))
+                return Result.failure(InvalidInputException(UiMessage.BOOKMARK_TITLE_TOO_LONG.text(1024)))
             }
         }
         

@@ -61,8 +61,8 @@ class CardDetailsViewModelWrapper: ObservableObject {
 
                 // Without network the change is queued, so it is not an error. Only what comes from the state is
                 // replaced here: the failure of a comment or an attachment is not in it.
-                if let message = state.error, !NetworkErrorUtils.isNetworkError(message), self.error != message {
-                    self.error = message
+                if let text = state.error, !NetworkErrorUtils.isNetworkError(text), self.error != text.localized {
+                    self.error = text.localized
                 }
             }
         }
@@ -194,7 +194,7 @@ class CardDetailsViewModelWrapper: ObservableObject {
                 self.attachmentsLoadFailed = true
                 // Don't show network/offline errors as alerts
                 if !NetworkErrorUtils.isNetworkError(error) {
-                    self.error = error.localizedDescription
+                    self.error = error.userMessage
                 }
             }
             self.isLoadingAttachments = false
@@ -215,7 +215,7 @@ class CardDetailsViewModelWrapper: ObservableObject {
                 // It is not queued, so being offline has to be said too: it is still there and nothing will delete it.
                 self.error = NetworkErrorUtils.isNetworkError(error)
                     ? String(localized: "Couldn't delete the attachment: the server can't be reached. Try again later.")
-                    : error.localizedDescription
+                    : error.userMessage
             }
         }
     }
@@ -234,7 +234,7 @@ class CardDetailsViewModelWrapper: ObservableObject {
                 self.commentsLoadFailed = true
                 // Don't show network/offline errors as alerts
                 if !NetworkErrorUtils.isNetworkError(error) {
-                    self.error = error.localizedDescription
+                    self.error = error.userMessage
                 }
             }
             self.isLoadingComments = false
@@ -254,7 +254,7 @@ class CardDetailsViewModelWrapper: ObservableObject {
                 self.activityLoadFailed = true
                 // Don't show network/offline errors as alerts
                 if !NetworkErrorUtils.isNetworkError(error) {
-                    self.error = error.localizedDescription
+                    self.error = error.userMessage
                 }
             }
             self.isLoadingActivity = false
@@ -276,7 +276,7 @@ class CardDetailsViewModelWrapper: ObservableObject {
                 }
             } catch {
                 if newCommentText.isEmpty { newCommentText = text }
-                self.error = error.localizedDescription
+                self.error = error.userMessage
             }
         }
     }

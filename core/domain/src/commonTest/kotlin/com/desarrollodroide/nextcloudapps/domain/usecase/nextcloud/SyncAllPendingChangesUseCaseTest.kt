@@ -8,6 +8,7 @@ import com.desarrollodroide.nextcloudapps.domain.sync.SyncManager
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.deck.Board
 import com.desarrollodroide.nextcloudapps.model.deck.PendingSyncOperation
+import com.desarrollodroide.nextcloudapps.model.text.UiText
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
@@ -124,8 +125,8 @@ private class RecordingNotesSync(private val r: PushRecorder) : NotesSyncManager
 private class RecordingBookmarksSync(private val r: PushRecorder) : BookmarksSyncManagerContract {
     override fun observePendingBookmarkIds(account: NextcloudAccount): Flow<Set<Int>> = flowOf(emptySet())
     override suspend fun pushPending(account: NextcloudAccount) = r.push()
-    override val notices = MutableStateFlow<List<String>>(emptyList())
-    override fun noticesShown(shown: List<String>) { notices.value -= shown }
+    override val notices = MutableStateFlow<List<UiText>>(emptyList())
+    override fun noticesShown(shown: List<UiText>) { notices.value -= shown }
 
     override fun observePendingSyncCount(account: NextcloudAccount): Flow<Int> = flowOf(r.pending)
 }

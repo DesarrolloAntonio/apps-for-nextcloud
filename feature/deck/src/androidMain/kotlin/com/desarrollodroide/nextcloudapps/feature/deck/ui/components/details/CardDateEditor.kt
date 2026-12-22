@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import com.desarrollodroide.nextcloudapps.deck.R
 import com.desarrollodroide.nextcloudapps.feature.deck.utils.DateColors
 import com.desarrollodroide.nextcloudapps.feature.deck.utils.DateUtils
+import com.desarrollodroide.nextcloudapps.feature.ui.text.asString
 import com.desarrollodroide.nextcloudapps.ui.R as UiR
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
@@ -55,7 +56,7 @@ fun CardDateValue(
     modifier: Modifier = Modifier,
 ) {
     val (backgroundColor, textColor) = DateColors.getDateColors(value)
-    val relative = DateUtils.formatRelativeTime(value)
+    val relative = DateUtils.formatRelativeTime(value)?.asString()
 
     // FlowRow and the pill without cuts: with a large font scale both do not fit on one line and the pill would split
     // the word ("tomor / row"). This way it drops whole to the next line.
@@ -71,7 +72,7 @@ fun CardDateValue(
             color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.align(Alignment.CenterVertically),
         )
-        if (relative.isNotBlank()) {
+        if (relative != null) {
             Text(
                 text = relative,
                 style = MaterialTheme.typography.labelMedium,

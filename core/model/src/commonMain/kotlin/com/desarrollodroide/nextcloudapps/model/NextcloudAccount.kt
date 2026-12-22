@@ -1,5 +1,6 @@
 package com.desarrollodroide.nextcloudapps.model
 
+import com.desarrollodroide.nextcloudapps.model.text.UiText
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -46,5 +47,5 @@ data class AppPasswordResponse(
 sealed class AuthResult {
     data class Success(val account: NextcloudAccount) : AuthResult()
     data class Requires2FA(val loginFlowUrl: String, val pollData: PollEndpoint) : AuthResult()
-    data class Error(val message: String) : AuthResult()
+    data class Error(val message: UiText) : AuthResult()
 }

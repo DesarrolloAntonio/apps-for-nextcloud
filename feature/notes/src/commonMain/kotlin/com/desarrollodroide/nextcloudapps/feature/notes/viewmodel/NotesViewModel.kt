@@ -1,31 +1,33 @@
 package com.desarrollodroide.nextcloudapps.feature.notes.viewmodel
 
-import com.desarrollodroide.nextcloudapps.model.notes.NoteDraft
-import kotlinx.coroutines.withContext
-import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.NonCancellable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import co.touchlab.kermit.Logger
-import com.desarrollodroide.nextcloudapps.model.notes.Note
-import com.desarrollodroide.nextcloudapps.model.notes.NotesListStyle
-import com.desarrollodroide.nextcloudapps.model.HttpException
 import com.desarrollodroide.nextcloudapps.domain.repository.nextcloud.SettingsRepository
 import com.desarrollodroide.nextcloudapps.domain.sync.RefusedNoteChange
+import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.SessionUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.notes.GetNotesUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.notes.ManageNotesUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.notes.ResolveNoteConflictUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.notes.SyncNotesUseCase
-import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.SessionUseCase
 import com.desarrollodroide.nextcloudapps.feature.notes.ui.models.NoteSortBy
 import com.desarrollodroide.nextcloudapps.feature.notes.ui.models.NoteViewMode
 import com.desarrollodroide.nextcloudapps.feature.notes.ui.models.NotesUiState
+import com.desarrollodroide.nextcloudapps.model.HttpException
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
+import com.desarrollodroide.nextcloudapps.model.notes.Note
 import com.desarrollodroide.nextcloudapps.model.notes.NoteConflictResolution
+import com.desarrollodroide.nextcloudapps.model.notes.NoteDraft
+import com.desarrollodroide.nextcloudapps.model.notes.NotesListStyle
+import com.desarrollodroide.nextcloudapps.model.text.NotPossibleException
+import com.desarrollodroide.nextcloudapps.model.text.UiMessage
+import com.desarrollodroide.nextcloudapps.model.text.UiText
+import com.desarrollodroide.nextcloudapps.model.text.text
+import com.desarrollodroide.nextcloudapps.model.text.uiText
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -33,6 +35,9 @@ import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 class NotesViewModel(
     private val getNotesUseCase: GetNotesUseCase,
@@ -120,17 +125,16 @@ class NotesViewModel(
     private fun observeRefusedChanges() {
         viewModelScope.launch {
             syncNotesUseCase.refusedChanges.filter { it.isNotEmpty() }.collect { refused ->
-                _uiState.update { it.copy(snackbarMessage = refused.joinToString("\n") { change -> change.message() }) }
+                _uiState.update { it.copy(snackbarMessage = UiText.Lines(refused.map { change -> change.message() })) }
                 syncNotesUseCase.refusedChangesShown(refused)
             }
         }
     }
 
-    private fun RefusedNoteChange.message(): String = when (kind) {
-        RefusedNoteChange.Kind.EDIT -> READ_ONLY_MESSAGE
-        RefusedNoteChange.Kind.EDIT_KEPT_IN_COPY ->
-            "“$title” is shared with you as read-only. What you wrote is in a new note, “$title (copy)”."
-        RefusedNoteChange.Kind.DELETE -> "The server doesn't let you delete “$title”, so it's back in the list."
+    private fun RefusedNoteChange.message(): UiText = when (kind) {
+        RefusedNoteChange.Kind.EDIT -> UiMessage.NOTE_READ_ONLY.text()
+        RefusedNoteChange.Kind.EDIT_KEPT_IN_COPY -> UiMessage.NOTE_KEPT_IN_COPY.text(title)
+        RefusedNoteChange.Kind.DELETE -> UiMessage.NOTE_DELETE_REFUSED.text(title)
     }
 
     /**
@@ -154,7 +158,7 @@ class NotesViewModel(
         _uiState.update { it.copy(isLoading = true) }
         firstLoadJob = viewModelScope.launch {
             if (ensureAccount() == null) {
-                _uiState.update { it.copy(isLoading = false, error = "No active session found") }
+                _uiState.update { it.copy(isLoading = false, error = UiMessage.NOT_SIGNED_IN.text()) }
             } else {
                 syncFromNetwork()
             }
@@ -240,7 +244,7 @@ class NotesViewModel(
         _uiState.update {
             it.withoutEditor().copy(
                 selectedNote = if (it.selectedNote?.id == noteId) null else it.selectedNote,
-                snackbarMessage = NOTE_DELETED_ON_SERVER
+                snackbarMessage = UiMessage.NOTE_DELETED_ON_SERVER.text()
             )
         }
     }
@@ -280,7 +284,7 @@ class NotesViewModel(
             }
             resolveNoteConflictUseCase(account, noteId, resolution).onFailure { error ->
                 logger.e(error) { "Failed to resolve conflict for note $noteId" }
-                val message = errorMessage(error, "Couldn't resolve the conflict", isConflictResolution = true)
+                val message = errorMessage(error, UiMessage.CONFLICT_NOT_RESOLVED, isConflictResolution = true)
                 // In both places: the snackbar for when the tray is already closed, and the own field to draw it
                 // INSIDE the sheet, which is where the user is looking.
                 _uiState.update { it.copy(snackbarMessage = message, resolveConflictError = message) }
@@ -324,9 +328,9 @@ class NotesViewModel(
                     it.copy(
                         isLoading = false,
                         isRefreshing = false,
-                        error = if (it.allNotes.isEmpty()) "No active session found" else it.error,
+                        error = if (it.allNotes.isEmpty()) UiMessage.NOT_SIGNED_IN.text() else it.error,
                         snackbarMessage = if (it.allNotes.isEmpty()) it.snackbarMessage
-                            else "No active session found"
+                            else UiMessage.NOT_SIGNED_IN.text()
                     )
                 }
                 return@launch
@@ -353,11 +357,11 @@ class NotesViewModel(
                         isLoading = false,
                         isRefreshing = false,
                         error = if (hasCachedData) null
-                            else (error.message ?: "Failed to load notes"),
+                            else error.uiText(UiMessage.NOTES_NOT_LOADED),
                         // Keeping the cache is fine; saying nothing about it is not. It warns without covering the
                         // cached content, which is what the user still wants to read, like the other sections.
                         snackbarMessage = if (hasCachedData) {
-                            "Couldn't sync — showing saved notes"
+                            UiMessage.SHOWING_SAVED_NOTES.text()
                         } else {
                             it.snackbarMessage
                         }
@@ -460,7 +464,7 @@ class NotesViewModel(
     private suspend fun saveDraftIfDirty(): Result<Note?> {
         val state = _uiState.value
         if (!state.hasUnsavedChanges()) return Result.success(null)
-        val account = currentAccount ?: return Result.failure(IllegalStateException("No active session"))
+        val account = currentAccount ?: return Result.failure(NotPossibleException(UiMessage.NOT_SIGNED_IN))
         val draft = state.draft()
         // It only writes on the device, but leaving the screen cancels this scope and it cannot stop halfway.
         return withContext(NonCancellable) {
@@ -585,8 +589,8 @@ class NotesViewModel(
                                 ?: it.allNotes.find { note -> note.id == it.editingNoteId },
                             snackbarMessage = when {
                                 saved == null -> it.snackbarMessage
-                                noteId != null -> "Note updated"
-                                else -> "Note created"
+                                noteId != null -> UiMessage.NOTE_UPDATED.text()
+                                else -> UiMessage.NOTE_CREATED.text()
                             }
                         )
                     }
@@ -599,7 +603,7 @@ class NotesViewModel(
 
     private fun reportSaveFailure(error: Throwable) {
         logger.w(error) { "Could not save the draft" }
-        _uiState.update { it.copy(snackbarMessage = errorMessage(error, "Couldn't save the note")) }
+        _uiState.update { it.copy(snackbarMessage = errorMessage(error, UiMessage.NOTE_NOT_SAVED)) }
     }
 
     /** The note was saved on the device and the upload found that it also changed on the server. */
@@ -607,7 +611,7 @@ class NotesViewModel(
         val account = currentAccount ?: return
         val id = manageNotesUseCase.uploadedNoteId(savedId) ?: savedId
         if (resolveNoteConflictUseCase.observeConflicts(account).first().any { it.note.id == id }) {
-            _uiState.update { it.copy(snackbarMessage = SAVED_IN_CONFLICT_MESSAGE) }
+            _uiState.update { it.copy(snackbarMessage = UiMessage.NOTE_SAVED_IN_CONFLICT.text()) }
         }
     }
 
@@ -636,14 +640,14 @@ class NotesViewModel(
                         it.copy(
                             selectedNote = if (it.selectedNote?.id == noteId) null else it.selectedNote,
                             isLoading = false,
-                            snackbarMessage = "Note deleted"
+                            snackbarMessage = UiMessage.NOTE_DELETED.text()
                         )
                     }
                 }
                 .onFailure { error ->
                     logger.e(error) { "Failed to delete note" }
                     _uiState.update {
-                        it.copy(isLoading = false, snackbarMessage = errorMessage(error, "Couldn't delete the note"))
+                        it.copy(isLoading = false, snackbarMessage = errorMessage(error, UiMessage.NOTE_NOT_DELETED))
                     }
                 }
             upload()
@@ -659,9 +663,9 @@ class NotesViewModel(
      */
     private fun errorMessage(
         error: Throwable,
-        fallback: String,
+        fallback: UiMessage,
         isConflictResolution: Boolean = false
-    ): String {
+    ): UiText {
         // Only the codes the user cannot understand are translated. For everything else the original message is kept:
         // saying "could not delete" and swallowing the reason the server gave would be worse.
         return when ((error as? HttpException)?.statusCode) {
@@ -670,15 +674,15 @@ class NotesViewModel(
             // conflict** it is not: the note stays in CONFLICT and nobody retries it, so the user has
             // to be asked to try again. Promising it will sync would be lying.
             423 -> if (isConflictResolution) {
-                "The note is locked on the server right now. Nothing was lost — try again in a moment."
+                UiMessage.NOTE_LOCKED_IN_CONFLICT.text()
             } else {
-                "The note is locked on the server right now. Your change is saved here and will sync."
+                UiMessage.NOTE_LOCKED.text()
             }
-            412 -> "The note changed on the server. Check the sync conflicts."
+            412 -> UiMessage.NOTE_CHANGED_ON_SERVER.text()
             // No permission to write that file (a note shared with you as read-only, for example). Retrying will
             // never help, so it is said as it is.
-            403 -> READ_ONLY_MESSAGE
-            else -> error.message ?: fallback
+            403 -> UiMessage.NOTE_READ_ONLY.text()
+            else -> error.uiText(fallback)
         }
     }
 
@@ -700,7 +704,7 @@ class NotesViewModel(
                     }
                     .onFailure { error ->
                         logger.e(error) { "Failed to change the note" }
-                        _uiState.update { it.copy(snackbarMessage = errorMessage(error, "Couldn't update the note")) }
+                        _uiState.update { it.copy(snackbarMessage = errorMessage(error, UiMessage.NOTE_NOT_UPDATED)) }
                     }
             }
             upload()
@@ -721,14 +725,6 @@ class NotesViewModel(
     }
 
     companion object {
-        /** The notice of [closeEditorOfDeletedNote]; the screen uses it to go back to the list. */
-        const val NOTE_DELETED_ON_SERVER = "This note was deleted on the server"
-        const val READ_ONLY_MESSAGE =
-            "You don't have permission to edit this note — it's shared with you as read-only."
-
-        /** Saved on the phone, but the server had another version. */
-        const val SAVED_IN_CONFLICT_MESSAGE = "Saved on this device — it also changed on the server. Resolve the conflict"
-
         /**
          * Pause in typing that triggers the autosave. 2 s is what Nextcloud Notes and
          * Google Keep use: short enough that a process death loses at most one

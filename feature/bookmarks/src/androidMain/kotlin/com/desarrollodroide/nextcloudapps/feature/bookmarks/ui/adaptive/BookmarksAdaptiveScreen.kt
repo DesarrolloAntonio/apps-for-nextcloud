@@ -31,6 +31,7 @@ import androidx.window.core.layout.WindowSizeClass
 import com.desarrollodroide.nextcloudapps.bookmarks.R
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.models.BookmarkAction
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.viewmodel.BookmarksViewModel
+import com.desarrollodroide.nextcloudapps.feature.ui.text.asString
 import com.desarrollodroide.nextcloudapps.model.bookmarks.Bookmark
 import com.desarrollodroide.nextcloudapps.ui.R as UiR
 import kotlinx.coroutines.CoroutineScope
@@ -234,7 +235,7 @@ fun BookmarksAdaptiveScreen(
                     currentUserId = uiState.currentUserId,
                     writableSharedFolders = uiState.writableSharedFolders,
                     // On tablets the content pane draws the notice, since it is visible at the same time.
-                    snackbarMessage = if (isExpanded) null else uiState.snackbarMessage,
+                    snackbarMessage = if (isExpanded) null else uiState.snackbarMessage?.asString(),
                     onSnackbarShown = { viewModel.clearSnackbar() },
                     onClearFolderSelection = { viewModel.clearFolderSelection() },
                     onDeleteSelectedFolders = { showBulkFolderDeleteConfirm = true },
@@ -265,7 +266,7 @@ fun BookmarksAdaptiveScreen(
                             viewMode = uiState.viewMode,
                             isLoading = uiState.isLoading,
                             isRefreshing = uiState.isRefreshing,
-                            error = uiState.error,
+                            error = uiState.error?.asString(),
                             pendingSyncCount = uiState.pendingSyncCount,
                             isBulkMode = uiState.isBulkMode,
                             selectedBookmarks = uiState.selectedBookmarks,
@@ -311,7 +312,7 @@ fun BookmarksAdaptiveScreen(
                             },
                             onRestoreFolder = { viewModel.restoreTrashedFolder(it) },
                             onEmptyTrash = { viewModel.emptyTrash() },
-                            snackbarMessage = uiState.snackbarMessage,
+                            snackbarMessage = uiState.snackbarMessage?.asString(),
                             onSnackbarShown = { viewModel.clearSnackbar() },
                             scrollToTopEvent = uiState.scrollToTopEvent
                         )
@@ -368,7 +369,10 @@ fun BookmarksAdaptiveScreen(
             title = { Text(stringResource(R.string.bookmarks_delete_permanently_question)) },
             text = {
                 Text(
-                    stringResource(R.string.bookmarks_will_be_permanently_deleted_this_action, bm.title.ifBlank { bm.url })
+                    stringResource(
+                        R.string.bookmarks_will_be_permanently_deleted_this_action,
+                        bm.title.ifBlank { bm.url }
+                    )
                 )
             },
             confirmButton = {

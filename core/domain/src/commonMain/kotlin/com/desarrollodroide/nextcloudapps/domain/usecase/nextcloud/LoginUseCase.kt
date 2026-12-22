@@ -8,6 +8,9 @@ import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.PollResponse
 import com.desarrollodroide.nextcloudapps.model.SavedCredentials
 import com.desarrollodroide.nextcloudapps.model.ServerValidationResult
+import com.desarrollodroide.nextcloudapps.model.text.InvalidInputException
+import com.desarrollodroide.nextcloudapps.model.text.UiMessage
+import com.desarrollodroide.nextcloudapps.model.text.text
 
 class LoginUseCase(
     private val authRepository: AuthRepository
@@ -23,7 +26,7 @@ class LoginUseCase(
         loginName: String,
         oneTimePassword: String
     ): Result<String> {
-        if (serverUrl.isBlank()) return Result.failure(IllegalArgumentException("Server URL is required"))
+        if (serverUrl.isBlank()) return Result.failure(InvalidInputException(UiMessage.SERVER_REQUIRED))
         return authRepository.exchangeOneTimePassword(
             serverUrl = serverUrl.normalizeServerUrl(),
             loginName = loginName,
@@ -39,13 +42,13 @@ class LoginUseCase(
         logger.d { "Attempting direct login for user: $username" }
         
         if (serverUrl.isBlank()) {
-            return AuthResult.Error("Server URL is required")
+            return AuthResult.Error(UiMessage.SERVER_REQUIRED.text())
         }
         if (username.isBlank()) {
-            return AuthResult.Error("Username is required")
+            return AuthResult.Error(UiMessage.USERNAME_REQUIRED.text())
         }
         if (password.isBlank()) {
-            return AuthResult.Error("Password is required")
+            return AuthResult.Error(UiMessage.PASSWORD_REQUIRED.text())
         }
         
         val normalizedUrl = serverUrl.normalizeServerUrl()
@@ -61,7 +64,7 @@ class LoginUseCase(
         logger.d { "Starting login flow for server: $serverUrl" }
         
         if (serverUrl.isBlank()) {
-            return AuthResult.Error("Server URL is required")
+            return AuthResult.Error(UiMessage.SERVER_REQUIRED.text())
         }
         
         val normalizedUrl = serverUrl.normalizeServerUrl()

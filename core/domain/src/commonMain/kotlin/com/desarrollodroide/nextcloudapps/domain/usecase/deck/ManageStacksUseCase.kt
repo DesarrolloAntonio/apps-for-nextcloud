@@ -3,6 +3,9 @@ package com.desarrollodroide.nextcloudapps.domain.usecase.deck
 import com.desarrollodroide.nextcloudapps.domain.repository.deck.stack.StackRepository
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.deck.*
+import com.desarrollodroide.nextcloudapps.model.text.InvalidInputException
+import com.desarrollodroide.nextcloudapps.model.text.UiMessage
+import com.desarrollodroide.nextcloudapps.model.text.text
 
 class ManageStacksUseCase(
     private val stackRepository: StackRepository
@@ -21,10 +24,10 @@ class ManageStacksUseCase(
         order: Int = 999
     ): Result<Stack> {
         if (title.isBlank()) {
-            return Result.failure(IllegalArgumentException("Stack title cannot be empty"))
+            return Result.failure(InvalidInputException(UiMessage.LIST_TITLE_EMPTY))
         }
         if (title.length > 100) {
-            return Result.failure(IllegalArgumentException("Stack title cannot exceed 100 characters"))
+            return Result.failure(InvalidInputException(UiMessage.LIST_TITLE_TOO_LONG.text(100)))
         }
 
         return stackRepository.createStack(account, boardId, title, order)
@@ -32,10 +35,10 @@ class ManageStacksUseCase(
 
     suspend fun renameStack(account: NextcloudAccount, boardId: Int, stackId: Int, title: String): Result<Stack> {
         if (title.isBlank()) {
-            return Result.failure(IllegalArgumentException("Stack title cannot be empty"))
+            return Result.failure(InvalidInputException(UiMessage.LIST_TITLE_EMPTY))
         }
         if (title.length > 100) {
-            return Result.failure(IllegalArgumentException("Stack title cannot exceed 100 characters"))
+            return Result.failure(InvalidInputException(UiMessage.LIST_TITLE_TOO_LONG.text(100)))
         }
         return stackRepository.updateStack(account, boardId, stackId, UpdateStackRequest(title = title))
     }

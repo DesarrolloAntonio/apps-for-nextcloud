@@ -615,7 +615,7 @@ class LoginViewModelWrapper: ObservableObject {
         case let errorState as LoginUiState.Error:
             isLoading = false
             webViewURL = nil
-            error = errorState.message
+            error = errorState.message.localized
             showError = true
             debugLog("🍎 [LoginView] Error: \(errorState.message)")
 
@@ -662,10 +662,10 @@ class LoginViewModelWrapper: ObservableObject {
         }
         // Sync errors
         if let error = state.usernameError {
-            usernameError = error
+            usernameError = error.localized
         }
         if let error = state.passwordError {
-            passwordError = error
+            passwordError = error.localized
         }
     }
 

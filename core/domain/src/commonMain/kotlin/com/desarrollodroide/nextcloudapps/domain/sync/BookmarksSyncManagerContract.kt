@@ -1,6 +1,7 @@
 package com.desarrollodroide.nextcloudapps.domain.sync
 
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
+import com.desarrollodroide.nextcloudapps.model.text.UiText
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -16,8 +17,8 @@ interface BookmarksSyncManagerContract {
      * What the user has to know about the changes uploaded so far: the ones the server refused, or could not take as they
      * were. They wait here until [noticesShown], because the queue is usually drained with Bookmarks closed.
      */
-    val notices: StateFlow<List<String>>
-    fun noticesShown(shown: List<String>)
+    val notices: StateFlow<List<UiText>>
+    fun noticesShown(shown: List<UiText>)
 
     fun observePendingSyncCount(account: NextcloudAccount): Flow<Int>
 

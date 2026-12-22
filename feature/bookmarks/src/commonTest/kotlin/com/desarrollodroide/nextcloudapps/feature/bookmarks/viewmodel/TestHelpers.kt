@@ -8,6 +8,7 @@ import com.desarrollodroide.nextcloudapps.domain.sync.BookmarksSyncManagerContra
 import com.desarrollodroide.nextcloudapps.model.*
 import com.desarrollodroide.nextcloudapps.model.bookmarks.*
 import com.desarrollodroide.nextcloudapps.model.news.*
+import com.desarrollodroide.nextcloudapps.model.text.UiText
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -473,8 +474,8 @@ class MinimalFakeBoardRepository : BoardRepository {
 class FakeBookmarksSyncManager : BookmarksSyncManagerContract {
     override fun observePendingBookmarkIds(account: NextcloudAccount): Flow<Set<Int>> = flowOf(emptySet())
     var pushCalls = 0
-    override val notices = MutableStateFlow<List<String>>(emptyList())
-    override fun noticesShown(shown: List<String>) { notices.value -= shown }
+    override val notices = MutableStateFlow<List<UiText>>(emptyList())
+    override fun noticesShown(shown: List<UiText>) { notices.value -= shown }
     var fullSyncCalls = 0
     val pendingCount = MutableStateFlow(0)
 

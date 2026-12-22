@@ -1,6 +1,7 @@
 package com.desarrollodroide.nextcloudapps.feature.login.ui.models
 
 import com.desarrollodroide.nextcloudapps.model.ServerValidationResult
+import com.desarrollodroide.nextcloudapps.model.text.UiText
 
 /**
  * Inline validation state shown with the server field, driven by the
@@ -29,7 +30,7 @@ sealed class ServerValidationUiState {
      *   because tapping it validates again. If it were disabled, validation would only repeat when the text changes,
      *   and after the network comes back the user would have to edit the URL.
      */
-    data class Invalid(val message: String, val retryable: Boolean = false) : ServerValidationUiState()
+    data class Invalid(val message: UiText, val retryable: Boolean = false) : ServerValidationUiState()
 }
 
 /**

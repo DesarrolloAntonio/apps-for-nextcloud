@@ -22,16 +22,6 @@
     "\"%@\" will be permanently deleted. This action cannot be undone." : {},
     "\"%@\" will be removed from all bookmarks. This can't be undone." : {},
     "\"%@\" will be removed from the card. This can't be undone." : {},
-    "%@ — %@\n\nIt only exists on this device, so it will be lost." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@ — %2$@\n\nIt only exists on this device, so it will be lost."
-          }
-        }
-      }
-    },
     "%@ name" : {},
     "%d" : {
       "shouldTranslate" : false

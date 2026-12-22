@@ -154,7 +154,7 @@ class NewsViewModelWrapper: ObservableObject {
         uiStateCancellable = uiStateWrapper.watch { [weak self] state in
             Task { @MainActor in
                 self?.uiState = state
-                self?.error = state.error
+                self?.error = state.error?.localized
                 // Compared with what the ViewModel has NOW and not with this state, which is already late: taking
                 // back the echo of what was typed would eat letters.
                 if let query = uiStateWrapper.currentValue()?.searchQuery, query != self?.searchQuery {

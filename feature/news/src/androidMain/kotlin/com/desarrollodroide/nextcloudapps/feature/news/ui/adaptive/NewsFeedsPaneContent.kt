@@ -31,6 +31,7 @@ import com.desarrollodroide.nextcloudapps.feature.ui.components.backdropBlurSour
 import com.desarrollodroide.nextcloudapps.feature.ui.components.rememberBackdropBlurState
 import com.desarrollodroide.nextcloudapps.model.news.NewsFeed
 import com.desarrollodroide.nextcloudapps.model.news.NewsFolder
+import com.desarrollodroide.nextcloudapps.model.text.UiText
 import com.desarrollodroide.nextcloudapps.news.R
 import com.desarrollodroide.nextcloudapps.ui.R as UiR
 
@@ -55,7 +56,7 @@ fun NewsFeedsPaneContent(
     totalStarredCount: Int,
     isLoading: Boolean,
     isRefreshing: Boolean,
-    error: String? = null,
+    error: UiText? = null,
     onDismissError: () -> Unit = {},
     expandedFolders: Set<Long>,
     isExpanded: Boolean = false,
@@ -157,7 +158,8 @@ fun NewsFeedsPaneContent(
                                     )
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Outlined.Add, contentDescription = stringResource(UiR.string.common_add)
+                                        imageVector = Icons.Outlined.Add,
+                                        contentDescription = stringResource(UiR.string.common_add)
                                     )
                                 }
                                 AppDropdownMenu(

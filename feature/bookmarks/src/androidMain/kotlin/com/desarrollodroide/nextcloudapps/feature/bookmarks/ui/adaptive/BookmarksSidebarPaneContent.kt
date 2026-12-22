@@ -151,7 +151,8 @@ fun BookmarksSidebarPaneContent(
                                     )
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Default.Add, contentDescription = stringResource(UiR.string.common_add)
+                                        imageVector = Icons.Default.Add,
+                                        contentDescription = stringResource(UiR.string.common_add)
                                     )
                                 }
                                 AppDropdownMenu(

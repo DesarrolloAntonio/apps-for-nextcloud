@@ -58,7 +58,7 @@ class BoardListViewModelWrapper: ObservableObject {
                 self?.uiState = state
                 // Don't show network/offline errors as alerts - these are expected when offline
                 // and pending sync will handle them silently
-                let shown = state.error.flatMap { NetworkErrorUtils.isNetworkError($0) ? nil : $0 }
+                let shown = state.error.flatMap { NetworkErrorUtils.isNetworkError($0) ? nil : $0.localized }
                 if self?.error != shown { self?.error = shown }
             }
         }

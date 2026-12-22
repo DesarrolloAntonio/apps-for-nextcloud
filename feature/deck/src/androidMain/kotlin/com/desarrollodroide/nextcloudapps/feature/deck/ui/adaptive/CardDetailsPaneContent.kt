@@ -19,10 +19,12 @@ import com.desarrollodroide.nextcloudapps.deck.R
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.details.CardDetailHero
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.content.CardDetailsContent
 import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.BoardContentViewModel
+import com.desarrollodroide.nextcloudapps.feature.ui.text.asString
 import com.desarrollodroide.nextcloudapps.model.deck.Activity
 import com.desarrollodroide.nextcloudapps.model.deck.Attachment
 import com.desarrollodroide.nextcloudapps.model.deck.Comment
 import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.SessionUseCase
+import com.desarrollodroide.nextcloudapps.model.text.uiText
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 
@@ -105,7 +107,7 @@ fun CardDetailsPaneContent(
             coroutineScope.launch {
                 viewModel.uploadAttachment(cardId, card.stackId, picked.fileName, picked.bytes)
                     .onSuccess { attachments = attachments + it }
-                    .onFailure { failure = it.message ?: resources.getString(R.string.deck_upload_failed) }
+                    .onFailure { failure = it.uiText()?.asString(resources) ?: resources.getString(R.string.deck_upload_failed) }
                 isUploadingAttachment = false
             }
         }
@@ -140,7 +142,7 @@ fun CardDetailsPaneContent(
         val snackbarHostState = remember { SnackbarHostState() }
         LaunchedEffect(uiState.error) {
             uiState.error?.let { message ->
-                snackbarHostState.showSnackbar(message = message, duration = SnackbarDuration.Long)
+                snackbarHostState.showSnackbar(message = message.asString(resources), duration = SnackbarDuration.Long)
                 viewModel.clearError()
             }
         }
@@ -244,7 +246,7 @@ fun CardDetailsPaneContent(
                             coroutineScope.launch {
                                 viewModel.deleteAttachment(cardId, card.stackId, attachmentId, attachmentType)
                                     .onSuccess { attachments = attachments.filter { it.id != attachmentId } }
-                                    .onFailure { failure = it.message ?: resources.getString(R.string.deck_couldnt_delete_the_attachment) }
+                                    .onFailure { failure = it.uiText()?.asString(resources) ?: resources.getString(R.string.deck_couldnt_delete_the_attachment) }
                             }
                         },
                         onAddComment = { message, parentId ->
@@ -252,7 +254,7 @@ fun CardDetailsPaneContent(
                             try {
                                 viewModel.createComment(cardId, message, parentId)
                                     .onSuccess { comments = listOf(it) + comments }
-                                    .onFailure { failure = it.message ?: resources.getString(R.string.deck_couldnt_add_the_comment) }
+                                    .onFailure { failure = it.uiText()?.asString(resources) ?: resources.getString(R.string.deck_couldnt_add_the_comment) }
                                     .isSuccess
                             } finally {
                                 commentWrites--
@@ -264,7 +266,7 @@ fun CardDetailsPaneContent(
                                 try {
                                     viewModel.deleteComment(cardId, commentId)
                                         .onSuccess { comments = comments.filter { it.id != commentId } }
-                                        .onFailure { failure = it.message ?: resources.getString(R.string.deck_couldnt_delete_the_comment) }
+                                        .onFailure { failure = it.uiText()?.asString(resources) ?: resources.getString(R.string.deck_couldnt_delete_the_comment) }
                                 } finally {
                                     commentWrites--
                                 }

@@ -1,5 +1,8 @@
 package com.desarrollodroide.nextcloudapps.domain.usecase.deck
 
+import com.desarrollodroide.nextcloudapps.model.text.UiMessage
+import com.desarrollodroide.nextcloudapps.model.text.text
+import com.desarrollodroide.nextcloudapps.model.text.uiText
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runTest
 import kotlin.test.BeforeTest
@@ -57,7 +60,7 @@ class ManageCommentsUseCaseTest {
 
         assertTrue(result.isFailure)
         assertTrue(result.exceptionOrNull() is IllegalArgumentException)
-        assertEquals("Comment message cannot be empty", result.exceptionOrNull()?.message)
+        assertEquals(UiMessage.COMMENT_EMPTY.text(), result.exceptionOrNull()?.uiText())
     }
 
     @Test
@@ -72,7 +75,7 @@ class ManageCommentsUseCaseTest {
         val result = useCase.createComment(account, cardId = 1, message = "A".repeat(1001))
 
         assertTrue(result.isFailure)
-        assertEquals("Comment message cannot exceed 1000 characters", result.exceptionOrNull()?.message)
+        assertEquals(UiMessage.COMMENT_TOO_LONG.text(1000), result.exceptionOrNull()?.uiText())
     }
 
     @Test

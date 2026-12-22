@@ -1,51 +1,36 @@
 package com.desarrollodroide.nextcloudapps.feature.deck.viewmodel
 
-import com.desarrollodroide.nextcloudapps.feature.deck.utils.cleanCardTitle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import co.touchlab.kermit.Logger
+import com.desarrollodroide.nextcloudapps.domain.repository.nextcloud.SettingsRepository
 import com.desarrollodroide.nextcloudapps.domain.usecase.deck.GetUpcomingCardsUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.deck.ManageCardsUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.deck.ObserveBoardsUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.SessionUseCase
+import com.desarrollodroide.nextcloudapps.feature.deck.ui.models.UpcomingCardsUiState
 import com.desarrollodroide.nextcloudapps.feature.deck.utils.DateUtils
+import com.desarrollodroide.nextcloudapps.feature.deck.utils.cleanCardTitle
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.deck.Board
 import com.desarrollodroide.nextcloudapps.model.deck.Card
 import com.desarrollodroide.nextcloudapps.model.deck.Patch
 import com.desarrollodroide.nextcloudapps.model.deck.Stack
-import kotlinx.coroutines.launch
+import com.desarrollodroide.nextcloudapps.model.text.UiMessage
+import com.desarrollodroide.nextcloudapps.model.text.UiText
+import com.desarrollodroide.nextcloudapps.model.text.because
+import com.desarrollodroide.nextcloudapps.model.text.text
+import com.desarrollodroide.nextcloudapps.model.text.uiText
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
-
-data class UpcomingCardsUiState(
-    val overdueCards: List<Card> = emptyList(),
-    val todayCards: List<Card> = emptyList(),
-    val tomorrowCards: List<Card> = emptyList(),
-    val next7DaysCards: List<Card> = emptyList(),
-    val laterCards: List<Card> = emptyList(),
-    val noDueDateCards: List<Card> = emptyList(),
-    val isLoading: Boolean = true,
-    val expandedSections: Set<DateUtils.UpcomingCategory> = DateUtils.UpcomingCategory.entries.toSet(),
-    /**
-     * Message for the user, or null.
-     *
-     * What is done from the ⋮ of *Upcoming* (mark done, assign to me, archive) can fail, and without a message the
-     * card just stays the same with no explanation.
-     */
-    val actionError: String? = null,
-    /**
-     * The boards are fetched one by one and the list grows meanwhile. While it lasts, a progress bar says that more
-     * are coming.
-     */
-    val isFetchingBoards: Boolean = false
-)
+import kotlinx.coroutines.launch
 
 class UpcomingCardsViewModel(
     private val getUpcomingCardsUseCase: GetUpcomingCardsUseCase,
@@ -53,7 +38,7 @@ class UpcomingCardsViewModel(
     private val manageCardsUseCase: ManageCardsUseCase,
     private val observeBoardsUseCase: ObserveBoardsUseCase,
     /** Where the collapsed sections are remembered. Null = in memory only, for tests. */
-    private val settingsRepository: com.desarrollodroide.nextcloudapps.domain.repository.nextcloud.SettingsRepository? = null
+    private val settingsRepository: SettingsRepository? = null
 ) : ViewModel() {
 
     private val logger = Logger.withTag("UpcomingCardsViewModel")
@@ -68,7 +53,7 @@ class UpcomingCardsViewModel(
     /** The boards are being fetched one by one; the list keeps growing meanwhile. */
     private val _isFetchingBoards = MutableStateFlow(false)
     /** Message for the last ⋮ action that failed. */
-    private val _actionError = MutableStateFlow<String?>(null)
+    private val _actionError = MutableStateFlow<UiText?>(null)
 
     private val upcomingCardsFlow = getUpcomingCardsUseCase.observeUpcomingCards()
         .onEach { cards ->
@@ -129,7 +114,7 @@ class UpcomingCardsViewModel(
      * self-hosted Nextcloud, which is often short on resources. The list does not wait for it to finish: what is
      * already in Room is shown right away and the rest appears as it arrives.
      */
-    private var loadEveryBoardJob: kotlinx.coroutines.Job? = null
+    private var loadEveryBoardJob: Job? = null
 
     /** When the screen opens and on pull-to-refresh: this ViewModel outlives the screen. */
     fun refresh() {
@@ -192,22 +177,26 @@ class UpcomingCardsViewModel(
      * by hand: the list comes from `observeVisibleCards()`, i.e. from Room, so the write
      * re-emits it on its own. Refreshing here would duplicate the request.
      */
-    private fun onCard(card: Card, what: String, action: suspend (account: NextcloudAccount, boardId: Int) -> Result<*>) {
+    private fun onCard(
+        card: Card,
+        what: UiMessage,
+        action: suspend (account: NextcloudAccount, boardId: Int) -> Result<*>
+    ) {
         viewModelScope.launch {
             val account = sessionUseCase.getCurrentSession() ?: run {
                 logger.w { "$what: no session, ignored" }
-                _actionError.value = "$what: you're not signed in"
+                _actionError.value = UiMessage.ACTION_NOT_SIGNED_IN.text(what.text())
                 return@launch
             }
             val boardId = findBoardIdOfStack(card.stackId) ?: run {
                 logger.w { "$what: could not resolve the board of stack ${card.stackId}" }
-                _actionError.value = "$what: couldn't find the card's board"
+                _actionError.value = UiMessage.ACTION_BOARD_NOT_FOUND.text(what.text())
                 return@launch
             }
             action(account, boardId)
                 .onFailure { e ->
                     logger.e(e) { "$what failed for card ${card.id}" }
-                    _actionError.value = "$what failed: ${e.message ?: "unknown error"}"
+                    _actionError.value = UiMessage.ACTION_FAILED.text(what.text(), e.uiText(UiMessage.UNKNOWN_ERROR))
                 }
         }
     }
@@ -217,7 +206,7 @@ class UpcomingCardsViewModel(
         _actionError.value = null
     }
 
-    fun toggleMarkDone(card: Card) = onCard(card, "Mark as done") { account, boardId ->
+    fun toggleMarkDone(card: Card) = onCard(card, UiMessage.ACTION_MARK_AS_DONE) { account, boardId ->
         manageCardsUseCase.toggleCardDone(
             account = account,
             boardId = boardId,
@@ -228,19 +217,19 @@ class UpcomingCardsViewModel(
         )
     }
 
-    fun archiveCard(card: Card) = onCard(card, "Archive") { account, boardId ->
+    fun archiveCard(card: Card) = onCard(card, UiMessage.ACTION_ARCHIVE) { account, boardId ->
         manageCardsUseCase.archiveCard(account, boardId, card.stackId, card.id)
     }
 
-    fun assignToMe(card: Card) = onCard(card, "Assign to me") { account, boardId ->
+    fun assignToMe(card: Card) = onCard(card, UiMessage.ACTION_ASSIGN_TO_ME) { account, boardId ->
         manageCardsUseCase.assignUser(account, boardId, card.stackId, card.id, account.username)
     }
 
-    fun unassignMyself(card: Card) = onCard(card, "Unassign me") { account, boardId ->
+    fun unassignMyself(card: Card) = onCard(card, UiMessage.ACTION_UNASSIGN_ME) { account, boardId ->
         manageCardsUseCase.unassignUser(account, boardId, card.stackId, card.id, account.username)
     }
 
-    fun updateCardTitle(card: Card, newTitle: String) = onCard(card, "Rename") { account, boardId ->
+    fun updateCardTitle(card: Card, newTitle: String) = onCard(card, UiMessage.ACTION_RENAME) { account, boardId ->
         manageCardsUseCase.updateCard(
             account = account,
             boardId = boardId,
@@ -250,12 +239,12 @@ class UpcomingCardsViewModel(
         )
     }
 
-    fun deleteCard(card: Card) = onCard(card, "Delete") { account, boardId ->
+    fun deleteCard(card: Card) = onCard(card, UiMessage.ACTION_DELETE) { account, boardId ->
         manageCardsUseCase.deleteCard(account, boardId, card.stackId, card.id)
     }
 
     fun moveCardToBoard(card: Card, targetBoardId: Int, targetStackId: Int) =
-        onCard(card, "Move") { account, boardId ->
+        onCard(card, UiMessage.ACTION_MOVE) { account, boardId ->
             manageCardsUseCase.moveCardToBoard(
                 account = account,
                 card = card,
@@ -266,7 +255,7 @@ class UpcomingCardsViewModel(
         }
 
     fun copyCardToBoard(card: Card, targetBoardId: Int, targetStackId: Int) =
-        onCard(card, "Copy") { account, _ ->
+        onCard(card, UiMessage.ACTION_COPY) { account, _ ->
             manageCardsUseCase.copyCardToBoard(account, card, targetBoardId, targetStackId)
         }
 
@@ -282,7 +271,7 @@ class UpcomingCardsViewModel(
             .onFailure { e ->
                 logger.e(e) { "Could not read the lists of board $boardId" }
                 // Also show it to the user: otherwise the dialog would show a board without lists.
-                _actionError.value = "Couldn't load that board's lists: ${e.message ?: "network error"}"
+                _actionError.value = UiMessage.LISTS_OF_BOARD_NOT_LOADED.because(e)
             }
             .getOrDefault(emptyList())
 }

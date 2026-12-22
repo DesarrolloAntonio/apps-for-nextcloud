@@ -136,7 +136,7 @@ class BoardDetailsViewModelWrapper: ObservableObject {
     private func observeState() {
         let actionErrorWrapper = KoinIOSHelperKt.koinHelper.observeBoardActionError()
         actionErrorCancellable = actionErrorWrapper.watch { [weak self] message in
-            let shown = message as String
+            let shown = message.localized
             Task { @MainActor in
                 self?.actionError = shown.isEmpty ? nil : shown
             }

@@ -9,14 +9,10 @@ import com.desarrollodroide.nextcloudapps.domain.usecase.deck.SyncPendingOperati
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.dialogs.CloneBoardOptions
 import com.desarrollodroide.nextcloudapps.model.HttpException
 import com.desarrollodroide.nextcloudapps.model.User
-import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.test.UnconfinedTestDispatcher
-import kotlinx.coroutines.test.resetMain
-import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.test.setMain
+import com.desarrollodroide.nextcloudapps.model.text.UiMessage
+import com.desarrollodroide.nextcloudapps.model.text.UiText
+import com.desarrollodroide.nextcloudapps.model.text.count
+import com.desarrollodroide.nextcloudapps.model.text.text
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -25,6 +21,14 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class BoardsListViewModelTest {
@@ -147,7 +151,7 @@ class BoardsListViewModelTest {
 
         runWithSubscription(viewModel) {
             viewModel.loadBoards()
-            assertEquals("No active account found. Please login first.", viewModel.uiState.value.error)
+            assertEquals(UiMessage.NOT_SIGNED_IN.text(), viewModel.uiState.value.error)
         }
     }
 
@@ -209,7 +213,7 @@ class BoardsListViewModelTest {
         runWithSubscription(viewModel) {
             viewModel.createNewBoard("Test", "FF0000")
 
-            assertEquals("No active account found", viewModel.uiState.value.error)
+            assertEquals(UiMessage.NOT_SIGNED_IN.text(), viewModel.uiState.value.error)
         }
     }
 
@@ -259,7 +263,7 @@ class BoardsListViewModelTest {
         runWithSubscription(viewModel) {
             viewModel.cloneBoard(1, CloneBoardOptions())
 
-            assertEquals(BoardsListViewModel.CLONE_NEEDS_SERVER, viewModel.uiState.value.error)
+            assertEquals(UiMessage.CLONE_NEEDS_SERVER.text(), viewModel.uiState.value.error)
             assertFalse(viewModel.uiState.value.isLoading)
         }
     }
@@ -273,7 +277,7 @@ class BoardsListViewModelTest {
         runWithSubscription(viewModel) {
             viewModel.cloneBoard(1, CloneBoardOptions())
 
-            assertEquals("Permission denied", viewModel.uiState.value.error)
+            assertEquals(UiText.Raw("Permission denied"), viewModel.uiState.value.error)
         }
     }
 
@@ -478,11 +482,7 @@ class BoardsListViewModelTest {
 
         runWithSubscription(viewModel) {
             viewModel.syncAll()
-            val error = viewModel.uiState.value.error
-            assertTrue(
-                error != null && error.contains("12"),
-                "a sync that left 12 operations unsent was reported as successful: $error"
-            )
+            assertEquals(UiMessage.CHANGES_STILL_QUEUED.count(12), viewModel.uiState.value.error)
         }
     }
 

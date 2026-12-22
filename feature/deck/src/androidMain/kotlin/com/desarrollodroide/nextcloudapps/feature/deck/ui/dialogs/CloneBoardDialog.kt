@@ -167,7 +167,11 @@ fun CloneBoardDialog(
                     ) {
                         Text(
                             text = stringResource(
-                                if (showAdvancedOptions) R.string.deck_advanced_options_expanded else R.string.deck_advanced_options_collapsed
+                                if (showAdvancedOptions) {
+                                    R.string.deck_advanced_options_expanded
+                                } else {
+                                    R.string.deck_advanced_options_collapsed
+                                }
                             ),
                             color = MaterialTheme.colorScheme.primary,
                             fontSize = 14.sp

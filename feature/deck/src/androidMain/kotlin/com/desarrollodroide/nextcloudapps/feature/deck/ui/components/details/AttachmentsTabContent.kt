@@ -112,7 +112,11 @@ fun AttachmentsTabContent(
                             Spacer(modifier = Modifier.height(16.dp))
                             Text(
                                 text = stringResource(
-                                    if (loadFailed) R.string.deck_couldnt_load_attachments_check_your else R.string.deck_no_attachments_yet
+                                    if (loadFailed) {
+                                        R.string.deck_couldnt_load_attachments_check_your
+                                    } else {
+                                        R.string.deck_no_attachments_yet
+                                    }
                                 ),
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -199,7 +203,13 @@ private fun AttachmentActions(
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    stringResource(if (canPasteImage) R.string.deck_paste_image else R.string.deck_no_image_in_clipboard)
+                    stringResource(
+                        if (canPasteImage) {
+                            R.string.deck_paste_image
+                        } else {
+                            R.string.deck_no_image_in_clipboard
+                        }
+                    )
                 )
             }
         }

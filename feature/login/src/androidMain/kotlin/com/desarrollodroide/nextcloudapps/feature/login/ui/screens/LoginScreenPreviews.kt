@@ -1,13 +1,17 @@
 package com.desarrollodroide.nextcloudapps.feature.login.ui.screens
 
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.tooling.preview.Devices
 import androidx.compose.ui.tooling.preview.Preview
 import com.desarrollodroide.nextcloudapps.feature.login.ui.models.LoginFormState
 import com.desarrollodroide.nextcloudapps.feature.login.ui.models.LoginUiState
 import com.desarrollodroide.nextcloudapps.feature.login.ui.models.ManualLoginState
+import com.desarrollodroide.nextcloudapps.ui.R as UiR
 
 // ============== TABLET PREVIEWS ==============
 
@@ -174,6 +178,130 @@ private fun LoginScreenPreviewSmallPhoneManualLogin() {
                 username = "admin",
                 password = "password123"
             ),
+            onNavigateToHome = {},
+            onServerUrlChange = {},
+            onStartLoginFlow = {},
+            onToggleManualLogin = {},
+            onManualUsernameChange = {},
+            onManualPasswordChange = {},
+            onRememberSessionChange = {},
+            onManualLogin = {},
+            onScannedLogin = {},
+            onDismissWebView = {},
+            clearErrors = {}
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Preview
+@Composable
+private fun LoginScreenPreviewEmpty() {
+    MaterialTheme {
+        LoginScreen(
+            loginUiState = LoginUiState.Empty,
+            loginFormState = LoginFormState(),
+            manualLoginState = ManualLoginState(),
+            onNavigateToHome = {},
+            onServerUrlChange = {},
+            onStartLoginFlow = {},
+            onToggleManualLogin = {},
+            onManualUsernameChange = {},
+            onManualPasswordChange = {},
+            onRememberSessionChange = {},
+            onManualLogin = {},
+            onScannedLogin = {},
+            onDismissWebView = {},
+            clearErrors = {}
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Preview
+@Composable
+private fun LoginScreenPreviewWithUrl() {
+    MaterialTheme {
+        LoginScreen(
+            loginUiState = LoginUiState.Empty,
+            loginFormState = LoginFormState(serverUrl = "cloud.example.com"),
+            manualLoginState = ManualLoginState(),
+            onNavigateToHome = {},
+            onServerUrlChange = {},
+            onStartLoginFlow = {},
+            onToggleManualLogin = {},
+            onManualUsernameChange = {},
+            onManualPasswordChange = {},
+            onRememberSessionChange = {},
+            onManualLogin = {},
+            onScannedLogin = {},
+            onDismissWebView = {},
+            clearErrors = {}
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Preview
+@Composable
+private fun LoginScreenPreviewManualLogin() {
+    MaterialTheme {
+        LoginScreen(
+            loginUiState = LoginUiState.Empty,
+            loginFormState = LoginFormState(serverUrl = "cloud.example.com"),
+            manualLoginState = ManualLoginState(
+                isVisible = true,
+                username = "admin",
+                password = "password123"
+            ),
+            onNavigateToHome = {},
+            onServerUrlChange = {},
+            onStartLoginFlow = {},
+            onToggleManualLogin = {},
+            onManualUsernameChange = {},
+            onManualPasswordChange = {},
+            onRememberSessionChange = {},
+            onManualLogin = {},
+            onScannedLogin = {},
+            onDismissWebView = {},
+            clearErrors = {}
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Preview
+@Composable
+private fun LoginScreenPreviewLoading() {
+    MaterialTheme {
+        LoginScreen(
+            loginUiState = LoginUiState.Loading,
+            loginFormState = LoginFormState(serverUrl = "cloud.example.com"),
+            manualLoginState = ManualLoginState(),
+            onNavigateToHome = {},
+            onServerUrlChange = {},
+            onStartLoginFlow = {},
+            onToggleManualLogin = {},
+            onManualUsernameChange = {},
+            onManualPasswordChange = {},
+            onRememberSessionChange = {},
+            onManualLogin = {},
+            onScannedLogin = {},
+            onDismissWebView = {},
+            clearErrors = {}
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Preview
+@Composable
+private fun LoginScreenPreviewError() {
+    MaterialTheme {
+        LoginScreen(
+            loginUiState = LoginUiState.Empty,
+            loginFormState = LoginFormState(serverUrl = "invalid", urlError = true),
+            manualLoginState = ManualLoginState(),
             onNavigateToHome = {},
             onServerUrlChange = {},
             onStartLoginFlow = {},

@@ -3,9 +3,9 @@ package com.desarrollodroide.nextcloudapps.feature.news.ui.models
 import com.desarrollodroide.nextcloudapps.model.news.NewsFeed
 import com.desarrollodroide.nextcloudapps.model.news.NewsFolder
 import com.desarrollodroide.nextcloudapps.model.news.NewsItem
-
-/** Same words as Notes and Bookmarks. */
-const val SHOWING_SAVED_ARTICLES = "Couldn't sync — showing saved articles"
+import com.desarrollodroide.nextcloudapps.model.text.UiMessage
+import com.desarrollodroide.nextcloudapps.model.text.UiText
+import com.desarrollodroide.nextcloudapps.model.text.text
 
 data class NewsUiState(
     val folders: List<NewsFolder> = emptyList(),
@@ -16,7 +16,7 @@ data class NewsUiState(
     val selectedItem: NewsItem? = null,
     val isLoading: Boolean = true,
     val isRefreshing: Boolean = false,
-    val error: String? = null,
+    val error: UiText? = null,
     /** The last sync could not reach the server, so what is on screen is what was stored before. */
     val showingSavedArticles: Boolean = false,
     val searchQuery: String = "",
@@ -65,7 +65,8 @@ data class NewsUiState(
     val initialSyncProgress: Int? = null
 ) {
     /** What the screen has to tell: an [error], or that the articles may be old. */
-    val notice: String? get() = error ?: SHOWING_SAVED_ARTICLES.takeIf { showingSavedArticles }
+    val notice: UiText?
+        get() = error ?: UiMessage.SHOWING_SAVED_ARTICLES.text().takeIf { showingSavedArticles }
 
     /** Folders filtered by hideEmptyFolders setting — use this instead of `folders` for display. */
     val visibleFolders: List<NewsFolder> by lazy {
@@ -131,3 +132,9 @@ sealed class NewsUiAction {
         val itemId: Long?
     ) : NewsUiAction()
 }
+
+/** A sync that failed: trying again makes sense. */
+fun UiText.isSyncFailure(): Boolean = this is UiText.Of && (
+    message == UiMessage.SHOWING_SAVED_ARTICLES || message == UiMessage.NEWS_NOT_SYNCED ||
+        args.firstOrNull() == UiMessage.NEWS_NOT_SYNCED.text()
+    )

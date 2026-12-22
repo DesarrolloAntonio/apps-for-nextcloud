@@ -2,6 +2,7 @@ package com.desarrollodroide.nextcloudapps.domain.usecase.bookmarks
 
 import com.desarrollodroide.nextcloudapps.domain.sync.BookmarksSyncManagerContract
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
+import com.desarrollodroide.nextcloudapps.model.text.UiText
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -18,9 +19,9 @@ class SyncPendingBookmarksUseCase(
         syncManager.pushPending(account)
 
     /** See [BookmarksSyncManagerContract.notices]. */
-    val notices: StateFlow<List<String>> get() = syncManager.notices
+    val notices: StateFlow<List<UiText>> get() = syncManager.notices
 
-    fun noticesShown(shown: List<String>) = syncManager.noticesShown(shown)
+    fun noticesShown(shown: List<UiText>) = syncManager.noticesShown(shown)
 
     fun observePendingSyncCount(account: NextcloudAccount): Flow<Int> =
         syncManager.observePendingSyncCount(account)

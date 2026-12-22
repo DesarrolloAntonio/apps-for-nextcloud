@@ -52,7 +52,7 @@ class NotesViewModelWrapper: ObservableObject {
             if error == nil && oldValue != nil { viewModel.clearError() }
         }
     }
-    var snackbarMessage: String? { uiState.snackbarMessage }
+    var snackbarMessage: String? { uiState.snackbarMessage?.localized }
     var showDeleteDialog: Bool { uiState.showDeleteDialog }
     var isGridView: Bool { uiState.viewMode == .grid }
 
@@ -82,7 +82,7 @@ class NotesViewModelWrapper: ObservableObject {
     /// Which note is being resolved right now.
     var resolvingConflictId: Int32? { uiState.resolvingConflictId?.int32Value }
     /// Error of the last resolution, to draw it INSIDE the sheet.
-    var resolveConflictError: String? { uiState.resolveConflictError }
+    var resolveConflictError: String? { uiState.resolveConflictError?.localized }
 
     /// Phone list style (Compact chips vs Sidebar categories), persisted in the shared VM.
     /// Kept apart from `uiState` ON PURPOSE: the change has to be synchronous so it can be wrapped in
@@ -149,8 +149,8 @@ class NotesViewModelWrapper: ObservableObject {
                 if let query = wrapper.currentValue()?.searchQuery, query != self?.searchQuery {
                     self?.searchQuery = query
                 }
-                if state.error != self?.error {
-                    self?.error = state.error
+                if state.error?.localized != self?.error {
+                    self?.error = state.error?.localized
                 }
                 // Normally it already matches, because `toggleListStyle()` changes it immediately. This only covers
                 // the style changing through another path (another screen, or startup).

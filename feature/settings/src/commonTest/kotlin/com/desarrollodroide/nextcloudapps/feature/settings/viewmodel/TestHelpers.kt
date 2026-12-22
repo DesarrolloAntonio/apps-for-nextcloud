@@ -16,6 +16,7 @@ import com.desarrollodroide.nextcloudapps.model.deck.PendingSyncOperation
 import com.desarrollodroide.nextcloudapps.model.news.*
 import com.desarrollodroide.nextcloudapps.model.notes.NotesListStyle
 import com.desarrollodroide.nextcloudapps.model.ServerValidationResult
+import com.desarrollodroide.nextcloudapps.model.text.UiText
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -130,9 +131,9 @@ class FakeAuthRepository : AuthRepository {
     override suspend fun exchangeOneTimePassword(serverUrl: String, loginName: String, oneTimePassword: String) =
         Result.failure<String>(NotImplementedError())
     override suspend fun loginDirect(serverUrl: String, username: String, password: String) =
-        AuthResult.Error("Not implemented in fake")
+        AuthResult.Error(UiText.Raw("Not implemented in fake"))
     override suspend fun startLoginFlow(serverUrl: String) =
-        AuthResult.Error("Not implemented in fake")
+        AuthResult.Error(UiText.Raw("Not implemented in fake"))
     override suspend fun pollLoginFlow(pollEndpoint: String, token: String): PollResponse? = null
     override suspend fun createAccountFromPollResponse(pollResponse: PollResponse, originalServerUrl: String, ownsAppPassword: Boolean) =
         testAccount()
@@ -322,8 +323,8 @@ class FakeNotesSyncManager : NotesSyncManagerContract {
 class FakeBookmarksSyncManager : BookmarksSyncManagerContract {
     override fun observePendingBookmarkIds(account: NextcloudAccount): Flow<Set<Int>> = flowOf(emptySet())
     val pendingCount = MutableStateFlow(0)
-    override val notices = MutableStateFlow<List<String>>(emptyList())
-    override fun noticesShown(shown: List<String>) { notices.value -= shown }
+    override val notices = MutableStateFlow<List<UiText>>(emptyList())
+    override fun noticesShown(shown: List<UiText>) { notices.value -= shown }
 
     override suspend fun pushPending(account: NextcloudAccount): Result<Int> = Result.success(0)
 

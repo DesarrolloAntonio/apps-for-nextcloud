@@ -4,6 +4,8 @@ import com.desarrollodroide.nextcloudapps.model.notes.NoteDraft
 import com.desarrollodroide.nextcloudapps.domain.repository.notes.NotesRepository
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.notes.Note
+import com.desarrollodroide.nextcloudapps.model.text.InvalidInputException
+import com.desarrollodroide.nextcloudapps.model.text.UiMessage
 
 class ManageNotesUseCase(
     private val notesRepository: NotesRepository
@@ -16,7 +18,7 @@ class ManageNotesUseCase(
         favorite: Boolean = false
     ): Result<Note> {
         if (title.isBlank() && content.isBlank()) {
-            return Result.failure(IllegalArgumentException("Note must have a title or content"))
+            return Result.failure(InvalidInputException(UiMessage.NOTE_EMPTY))
         }
 
         return notesRepository.createNote(
@@ -61,7 +63,7 @@ class ManageNotesUseCase(
         opened: NoteDraft?
     ): Result<Note> {
         if (noteId == null && draft.title.isBlank() && draft.content.isBlank()) {
-            return Result.failure(IllegalArgumentException("Note must have a title or content"))
+            return Result.failure(InvalidInputException(UiMessage.NOTE_EMPTY))
         }
         return notesRepository.saveDraft(account, noteId, draft, opened)
     }

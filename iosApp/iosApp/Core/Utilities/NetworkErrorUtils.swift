@@ -1,3 +1,4 @@
+import ComposeApp
 import Foundation
 
 /// Utility for detecting network-related errors that should be handled silently.
@@ -25,6 +26,15 @@ enum NetworkErrorUtils {
         let lowercased = message.lowercased()
         return networkErrorPatterns.contains { pattern in
             lowercased.contains(pattern.lowercased())
+        }
+    }
+
+    /// The same for a text of the shared code: only what came from the system or the server can be one.
+    static func isNetworkError(_ text: UiText) -> Bool {
+        switch text {
+        case let raw as UiText.Raw: return isNetworkError(raw.value)
+        case let own as UiText.Of: return own.args.contains { isNetworkError($0) }
+        default: return false
         }
     }
 

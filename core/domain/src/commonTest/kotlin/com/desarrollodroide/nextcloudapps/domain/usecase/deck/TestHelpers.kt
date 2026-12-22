@@ -14,6 +14,7 @@ import com.desarrollodroide.nextcloudapps.model.SessionInfo
 import com.desarrollodroide.nextcloudapps.model.PollResponse
 import com.desarrollodroide.nextcloudapps.model.SavedCredentials
 import com.desarrollodroide.nextcloudapps.model.deck.*
+import com.desarrollodroide.nextcloudapps.model.text.UiText
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -498,8 +499,8 @@ class FakeAuthRepository : AuthRepository {
     override suspend fun exchangeOneTimePassword(serverUrl: String, loginName: String, oneTimePassword: String) =
         Result.failure<String>(NotImplementedError())
 
-    override suspend fun loginDirect(serverUrl: String, username: String, password: String) = AuthResult.Error("Not implemented")
-    override suspend fun startLoginFlow(serverUrl: String) = AuthResult.Error("Not implemented")
+    override suspend fun loginDirect(serverUrl: String, username: String, password: String) = AuthResult.Error(UiText.Raw("Not implemented"))
+    override suspend fun startLoginFlow(serverUrl: String) = AuthResult.Error(UiText.Raw("Not implemented"))
     override suspend fun pollLoginFlow(pollEndpoint: String, token: String): PollResponse? = null
     override suspend fun createAccountFromPollResponse(pollResponse: PollResponse, originalServerUrl: String, ownsAppPassword: Boolean) = testAccount()
 

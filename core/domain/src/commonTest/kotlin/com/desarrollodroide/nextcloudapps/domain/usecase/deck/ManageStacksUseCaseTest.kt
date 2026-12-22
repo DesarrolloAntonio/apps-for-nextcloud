@@ -1,6 +1,9 @@
 package com.desarrollodroide.nextcloudapps.domain.usecase.deck
 
 import com.desarrollodroide.nextcloudapps.model.deck.UpdateStackRequest
+import com.desarrollodroide.nextcloudapps.model.text.UiMessage
+import com.desarrollodroide.nextcloudapps.model.text.text
+import com.desarrollodroide.nextcloudapps.model.text.uiText
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runTest
 import kotlin.test.BeforeTest
@@ -62,7 +65,7 @@ class ManageStacksUseCaseTest {
 
         assertTrue(result.isFailure)
         assertTrue(result.exceptionOrNull() is IllegalArgumentException)
-        assertEquals("Stack title cannot be empty", result.exceptionOrNull()?.message)
+        assertEquals(UiMessage.LIST_TITLE_EMPTY.text(), result.exceptionOrNull()?.uiText())
     }
 
     @Test
@@ -77,7 +80,7 @@ class ManageStacksUseCaseTest {
         val result = useCase.createStack(account, boardId = 1, title = "A".repeat(101))
 
         assertTrue(result.isFailure)
-        assertEquals("Stack title cannot exceed 100 characters", result.exceptionOrNull()?.message)
+        assertEquals(UiMessage.LIST_TITLE_TOO_LONG.text(100), result.exceptionOrNull()?.uiText())
     }
 
     @Test

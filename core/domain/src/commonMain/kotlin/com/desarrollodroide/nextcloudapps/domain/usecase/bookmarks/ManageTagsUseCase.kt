@@ -1,9 +1,12 @@
 package com.desarrollodroide.nextcloudapps.domain.usecase.bookmarks
 
-import com.desarrollodroide.nextcloudapps.model.bookmarks.UpdateBookmarkRequest
-import com.desarrollodroide.nextcloudapps.model.bookmarks.Bookmark
 import com.desarrollodroide.nextcloudapps.domain.repository.bookmarks.BookmarksRepository
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
+import com.desarrollodroide.nextcloudapps.model.bookmarks.Bookmark
+import com.desarrollodroide.nextcloudapps.model.bookmarks.UpdateBookmarkRequest
+import com.desarrollodroide.nextcloudapps.model.text.InvalidInputException
+import com.desarrollodroide.nextcloudapps.model.text.UiMessage
+import com.desarrollodroide.nextcloudapps.model.text.text
 import kotlinx.coroutines.flow.Flow
 
 class ManageTagsUseCase(
@@ -26,7 +29,7 @@ class ManageTagsUseCase(
         tag: String
     ): Result<Unit> {
         if (tag.isBlank()) {
-            return Result.failure(IllegalArgumentException("Tag cannot be empty"))
+            return Result.failure(InvalidInputException(UiMessage.TAG_EMPTY))
         }
         
         return bookmarksRepository.deleteTag(account, tag)
@@ -39,19 +42,19 @@ class ManageTagsUseCase(
     ): Result<Unit> {
         // Validate tags
         if (oldTag.isBlank()) {
-            return Result.failure(IllegalArgumentException("Old tag cannot be empty"))
+            return Result.failure(InvalidInputException(UiMessage.TAG_EMPTY))
         }
         
         if (newTag.isBlank()) {
-            return Result.failure(IllegalArgumentException("New tag cannot be empty"))
+            return Result.failure(InvalidInputException(UiMessage.TAG_EMPTY))
         }
         
         if (oldTag == newTag) {
-            return Result.failure(IllegalArgumentException("Old and new tags are the same"))
+            return Result.failure(InvalidInputException(UiMessage.TAG_SAME))
         }
         
         if (newTag.length > 255) {
-            return Result.failure(IllegalArgumentException("Tag name cannot exceed 255 characters"))
+            return Result.failure(InvalidInputException(UiMessage.TAG_TOO_LONG.text(255)))
         }
         
         return bookmarksRepository.renameTag(account, oldTag, newTag)
@@ -63,7 +66,7 @@ class ManageTagsUseCase(
         tags: List<String>
     ): Result<Bookmark> {
         if (tags.isEmpty()) {
-            return Result.failure(IllegalArgumentException("Tags list cannot be empty"))
+            return Result.failure(InvalidInputException(UiMessage.TAG_EMPTY))
         }
         
         // First, get the current bookmark

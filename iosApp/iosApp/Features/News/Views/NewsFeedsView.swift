@@ -131,7 +131,7 @@ struct NewsFeedsView: View {
                         NewsSyncBanner(progress: viewModel.initialSyncProgress)
                             .padding(.bottom, 20)
                     }
-                    if viewModel.uiState.showingSavedArticles, let notice = viewModel.uiState.notice {
+                    if viewModel.uiState.showingSavedArticles, let notice = viewModel.uiState.notice?.localized {
                         NewsSavedArticlesNotice(text: notice)
                             .padding(.bottom, 14)
                     }

@@ -38,7 +38,7 @@ object AppLinks {
      *
      * It carries the version, the OS and the device so nobody has to ask for them. **Never** the
      * server or the user: the privacy policy says the developer receives nothing, and the user sees
-     * the whole email before sending it.
+     * the whole email before sending it. It is in English in every language: it is the developer who reads it.
      */
     fun reportProblemMailto(appVersion: String, os: String, device: String): String {
         val subject = "Apps for Nextcloud — problem report"

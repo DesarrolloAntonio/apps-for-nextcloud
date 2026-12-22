@@ -8,6 +8,7 @@ import com.desarrollodroide.nextcloudapps.domain.sync.SyncManager
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.deck.Board
 import com.desarrollodroide.nextcloudapps.model.deck.PendingSyncOperation
+import com.desarrollodroide.nextcloudapps.model.text.UiText
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -89,8 +90,8 @@ private class FakeNotesSync(private val pending: Int) : NotesSyncManagerContract
 private class FakeBookmarksSync(private val pending: Int) : BookmarksSyncManagerContract {
     override fun observePendingBookmarkIds(account: NextcloudAccount): Flow<Set<Int>> = flowOf(emptySet())
     override suspend fun pushPending(account: NextcloudAccount) = Result.success(0)
-    override val notices = MutableStateFlow<List<String>>(emptyList())
-    override fun noticesShown(shown: List<String>) { notices.value -= shown }
+    override val notices = MutableStateFlow<List<UiText>>(emptyList())
+    override fun noticesShown(shown: List<UiText>) { notices.value -= shown }
 
     override fun observePendingSyncCount(account: NextcloudAccount): Flow<Int> = flowOf(pending)
 }

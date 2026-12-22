@@ -20,6 +20,7 @@ import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.details.Act
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.details.LabelsTabContent
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.details.ShareTabContent
 import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.BoardsListViewModel
+import com.desarrollodroide.nextcloudapps.feature.ui.text.asString
 import com.desarrollodroide.nextcloudapps.model.deck.Activity
 import com.desarrollodroide.nextcloudapps.model.User
 import com.desarrollodroide.nextcloudapps.model.deck.AclRule
@@ -108,7 +109,7 @@ fun BoardDetailsScreen(
                 }
             },
             title = { Text(stringResource(R.string.deck_couldnt_complete_the_action)) },
-            text = { Text(errorMessage) }
+            text = { Text(errorMessage.asString()) }
         )
     }
 }

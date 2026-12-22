@@ -2,6 +2,9 @@ package com.desarrollodroide.nextcloudapps.domain.usecase.deck
 
 import com.desarrollodroide.nextcloudapps.model.User
 import com.desarrollodroide.nextcloudapps.model.deck.UpdateBoardRequest
+import com.desarrollodroide.nextcloudapps.model.text.UiMessage
+import com.desarrollodroide.nextcloudapps.model.text.text
+import com.desarrollodroide.nextcloudapps.model.text.uiText
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.test.runTest
@@ -81,7 +84,7 @@ class ManageBoardUseCaseTest {
 
         assertTrue(result.isFailure)
         assertTrue(result.exceptionOrNull() is IllegalArgumentException)
-        assertEquals("Board title cannot be empty", result.exceptionOrNull()?.message)
+        assertEquals(UiMessage.BOARD_TITLE_EMPTY.text(), result.exceptionOrNull()?.uiText())
         assertEquals(0, boardRepository.updateBoardCalls.size)
     }
 
@@ -90,7 +93,7 @@ class ManageBoardUseCaseTest {
         val result = useCase.updateBoardTitle(account, 1, "A".repeat(101))
 
         assertTrue(result.isFailure)
-        assertEquals("Board title cannot exceed 100 characters", result.exceptionOrNull()?.message)
+        assertEquals(UiMessage.BOARD_TITLE_TOO_LONG.text(100), result.exceptionOrNull()?.uiText())
         assertEquals(0, boardRepository.updateBoardCalls.size)
     }
 
@@ -127,7 +130,7 @@ class ManageBoardUseCaseTest {
 
         assertTrue(result.isFailure)
         assertTrue(result.exceptionOrNull() is IllegalStateException)
-        assertEquals("Board is already archived", result.exceptionOrNull()?.message)
+        assertEquals(UiMessage.BOARD_ALREADY_ARCHIVED.text(), result.exceptionOrNull()?.uiText())
         assertEquals(0, boardRepository.updateBoardCalls.size)
     }
 
@@ -152,7 +155,7 @@ class ManageBoardUseCaseTest {
 
         assertTrue(result.isFailure)
         assertTrue(result.exceptionOrNull() is IllegalStateException)
-        assertEquals("Board is not archived", result.exceptionOrNull()?.message)
+        assertEquals(UiMessage.BOARD_NOT_IN_ARCHIVE.text(), result.exceptionOrNull()?.uiText())
         assertEquals(0, boardRepository.updateBoardCalls.size)
     }
 
@@ -212,7 +215,7 @@ class ManageBoardUseCaseTest {
         val result = useCase.createLabel(account, 1, "   ", "FF0000")
 
         assertTrue(result.isFailure)
-        assertEquals("Label title cannot be empty", result.exceptionOrNull()?.message)
+        assertEquals(UiMessage.LABEL_TITLE_EMPTY.text(), result.exceptionOrNull()?.uiText())
     }
 
     @Test
@@ -220,7 +223,7 @@ class ManageBoardUseCaseTest {
         val result = useCase.createLabel(account, 1, "Bug", "NOTACOLOR")
 
         assertTrue(result.isFailure)
-        assertEquals("Color must be a valid hex color (6 characters)", result.exceptionOrNull()?.message)
+        assertEquals(UiMessage.COLOR_NOT_VALID.text(), result.exceptionOrNull()?.uiText())
     }
 
     @Test

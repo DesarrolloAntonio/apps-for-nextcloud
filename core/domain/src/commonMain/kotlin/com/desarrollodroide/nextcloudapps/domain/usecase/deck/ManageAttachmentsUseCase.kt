@@ -3,6 +3,8 @@ package com.desarrollodroide.nextcloudapps.domain.usecase.deck
 import com.desarrollodroide.nextcloudapps.domain.repository.deck.attachment.AttachmentRepository
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.deck.Attachment
+import com.desarrollodroide.nextcloudapps.model.text.InvalidInputException
+import com.desarrollodroide.nextcloudapps.model.text.UiMessage
 
 class ManageAttachmentsUseCase(
     private val attachmentRepository: AttachmentRepository
@@ -25,10 +27,10 @@ class ManageAttachmentsUseCase(
         fileData: ByteArray
     ): Result<Attachment> {
         if (fileName.isBlank()) {
-            return Result.failure(IllegalArgumentException("File name cannot be empty"))
+            return Result.failure(InvalidInputException(UiMessage.FILE_NAME_EMPTY))
         }
         if (fileData.isEmpty()) {
-            return Result.failure(IllegalArgumentException("File data cannot be empty"))
+            return Result.failure(InvalidInputException(UiMessage.FILE_EMPTY))
         }
         return attachmentRepository.uploadAttachment(account, boardId, stackId, cardId, fileName, fileData)
     }

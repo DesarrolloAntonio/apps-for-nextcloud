@@ -15,6 +15,8 @@ import com.desarrollodroide.nextcloudapps.model.notes.Note
 import com.desarrollodroide.nextcloudapps.model.notes.NoteConflict
 import com.desarrollodroide.nextcloudapps.model.notes.NoteConflictResolution
 import com.desarrollodroide.nextcloudapps.model.notes.NotesSyncStatus
+import com.desarrollodroide.nextcloudapps.model.text.NotPossibleException
+import com.desarrollodroide.nextcloudapps.model.text.UiMessage
 import com.desarrollodroide.nextcloudapps.network.api.notes.NotesApi
 import com.desarrollodroide.nextcloudapps.model.HttpException
 import kotlinx.coroutines.withContext
@@ -334,7 +336,7 @@ class NotesRepositoryImpl(
     private fun NoteEntity.reasonNotToEdit(): Exception? = when {
         readonly -> readOnlyNote()
         // Don't resurrect a note already queued for deletion via a stale reference.
-        syncStatus == NotesSyncStatus.PENDING_DELETE -> IllegalStateException("This note is pending deletion")
+        syncStatus == NotesSyncStatus.PENDING_DELETE -> NotPossibleException(UiMessage.REASON_BEING_DELETED)
         else -> null
     }
 
@@ -402,9 +404,7 @@ class NotesRepositoryImpl(
     }
 
     /** The same text for the three ways of finding out: the local guard, a 403 and a 412. */
-    private fun readOnlyNote() = IllegalStateException(
-        "You don't have permission to edit this note — it's shared with you as read-only."
-    )
+    private fun readOnlyNote() = NotPossibleException(UiMessage.NOTE_READ_ONLY)
 
     /**
      * Decides what to do with an edit the server answered with 412, which is **not** always a conflict.

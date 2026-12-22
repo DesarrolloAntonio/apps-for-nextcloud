@@ -17,6 +17,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.BoardContentViewModel
 import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.BoardsListViewModel
 import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.UpcomingCardsViewModel
+import com.desarrollodroide.nextcloudapps.feature.ui.text.asString
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
@@ -162,7 +163,7 @@ fun DeckAdaptiveScreen(
                     searchQuery = uiState.searchQuery,
                     isLoading = uiState.isLoading,
                     isRefreshing = uiState.isRefreshing,
-                    error = uiState.error,
+                    error = uiState.error?.asString(),
                     showArchived = uiState.showArchived,
                     pendingSyncCount = pendingSyncCount,
                     boardsWithPendingSync = boardsWithPendingSync,

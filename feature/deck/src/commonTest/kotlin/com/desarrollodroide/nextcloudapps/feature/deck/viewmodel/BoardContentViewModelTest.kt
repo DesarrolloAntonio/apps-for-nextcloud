@@ -1,5 +1,10 @@
 package com.desarrollodroide.nextcloudapps.feature.deck.viewmodel
 
+import com.desarrollodroide.nextcloudapps.feature.deck.ui.models.BoardUiState
+import com.desarrollodroide.nextcloudapps.model.text.UiMessage
+import com.desarrollodroide.nextcloudapps.model.text.UiText
+import com.desarrollodroide.nextcloudapps.model.text.count
+import com.desarrollodroide.nextcloudapps.model.text.text
 import kotlinx.coroutines.CompletableDeferred
 import com.desarrollodroide.nextcloudapps.domain.usecase.deck.DeckPreferencesUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.deck.LoadBoardUseCase
@@ -148,7 +153,7 @@ class BoardContentViewModelTest {
             viewModel.reorderStacks(onlyOne)
 
             assertTrue(stackRepo.updateStackCalls.isEmpty(), "a half-computed order is not sent")
-            assertEquals("Clear the search to reorder lists", viewModel.uiState.value.error)
+            assertEquals(UiMessage.LISTS_REORDER_NEEDS_NO_SEARCH.text(), viewModel.uiState.value.error)
         }
     }
 
@@ -235,7 +240,7 @@ class BoardContentViewModelTest {
         runWithSubscription(viewModel) {
             viewModel.loadBoard(1)
             viewModel.moveCard(cardWithId(5), fromStackId = 10, toStackId = 10, newIndex = 0)
-            assertEquals("Permission denied", viewModel.uiState.value.error)
+            assertEquals(UiText.Raw("Permission denied"), viewModel.uiState.value.error)
         }
     }
 
@@ -375,7 +380,7 @@ class BoardContentViewModelTest {
             viewModel.loadBoard(1)
             viewModel.setStatusFilter(CardFilterStatus.ARCHIVED)
 
-            assertEquals(BoardContentViewModel.ARCHIVED_NOT_LOADED, viewModel.uiState.value.error)
+            assertEquals(UiMessage.ARCHIVED_CARDS_NOT_LOADED.text(), viewModel.uiState.value.error)
         }
     }
 
@@ -457,9 +462,12 @@ class BoardContentViewModelTest {
             viewModel.loadBoard(1)
             viewModel.reorderStacks(viewModel.uiState.value.allStacks.reversed())
 
-            assertTrue(
-                viewModel.uiState.value.error?.startsWith("2 list(s) couldn't be reordered") == true,
-                "no warning: ${viewModel.uiState.value.error}"
+            assertEquals(
+                UiMessage.WITH_REASON.text(
+                    UiMessage.SOME_LISTS_NOT_REORDERED.count(2),
+                    UiText.Raw("Permission denied")
+                ),
+                viewModel.uiState.value.error
             )
         }
     }
@@ -587,7 +595,7 @@ class BoardContentViewModelTest {
         runWithSubscription(viewModel) {
             viewModel.loadBoard(1)
             viewModel.toggleShowArchivedCards()
-            assertEquals(BoardContentViewModel.ARCHIVED_NOT_LOADED, viewModel.uiState.value.error)
+            assertEquals(UiMessage.ARCHIVED_CARDS_NOT_LOADED.text(), viewModel.uiState.value.error)
         }
     }
 
@@ -867,7 +875,7 @@ class BoardContentViewModelTest {
             viewModel.loadBoard(1)
             viewModel.createCard(stackId = 10, title = "Fail")
 
-            assertEquals("Card creation failed", viewModel.uiState.value.error)
+            assertEquals(UiText.Raw("Card creation failed"), viewModel.uiState.value.error)
         }
     }
 
@@ -905,7 +913,7 @@ class BoardContentViewModelTest {
         runWithSubscription(viewModel) {
             viewModel.loadBoard(1)
             viewModel.createCard(stackId = 10, title = "fail")
-            assertEquals("Error", viewModel.uiState.value.error)
+            assertEquals(UiText.Raw("Error"), viewModel.uiState.value.error)
 
             viewModel.clearError()
             assertNull(viewModel.uiState.value.error)

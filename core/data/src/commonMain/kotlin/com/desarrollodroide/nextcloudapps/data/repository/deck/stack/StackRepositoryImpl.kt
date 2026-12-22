@@ -10,6 +10,8 @@ import com.desarrollodroide.nextcloudapps.data.database.DeckDatabase
 import com.desarrollodroide.nextcloudapps.data.database.entities.CardLabelCrossRef
 import com.desarrollodroide.nextcloudapps.domain.repository.deck.stack.StackRepository
 import com.desarrollodroide.nextcloudapps.model.HttpException
+import com.desarrollodroide.nextcloudapps.model.text.NotPossibleException
+import com.desarrollodroide.nextcloudapps.model.text.UiMessage
 import com.desarrollodroide.nextcloudapps.network.ktor.isAuthorizationFailure
 import com.desarrollodroide.nextcloudapps.data.database.entities.StackEntity
 import com.desarrollodroide.nextcloudapps.data.database.mappers.toDomain
@@ -93,7 +95,7 @@ class StackRepositoryImpl(
                 if (cachedStacks.isNotEmpty() && wasDownloaded) {
                     Result.success(cachedStacks)
                 } else {
-                    Result.failure(Exception("No cached stacks available"))
+                    Result.failure(NotPossibleException(UiMessage.BOARD_NOT_DOWNLOADED))
                 }
             } catch (dbError: Exception) {
                 logger.e(dbError) { "Failed to get stacks from cache" }

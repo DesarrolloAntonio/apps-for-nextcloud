@@ -453,7 +453,7 @@ class UpcomingCardsViewModelWrapper: ObservableObject {
     /// Boards are still being fetched; the list may grow.
     var isFetchingBoards: Bool { uiState.isFetchingBoards }
     /// The notice of a ⋮ action that failed.
-    var actionError: String? { uiState.actionError }
+    var actionError: String? { uiState.actionError?.localized }
     func clearActionError() { viewModel.clearActionError() }
     /// Fetch the boards again (the ViewModel lives as long as the app).
     func refresh() { viewModel.refresh() }

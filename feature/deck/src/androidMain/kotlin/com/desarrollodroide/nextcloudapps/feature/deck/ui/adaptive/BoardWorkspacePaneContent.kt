@@ -14,6 +14,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -51,8 +52,11 @@ import com.desarrollodroide.nextcloudapps.feature.ui.components.FocusSink
 import com.desarrollodroide.nextcloudapps.feature.ui.components.backdropBlurSource
 import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.SessionUseCase
 import com.desarrollodroide.nextcloudapps.feature.ui.components.rememberBackdropBlurState
+import com.desarrollodroide.nextcloudapps.feature.ui.text.asString
 import com.desarrollodroide.nextcloudapps.model.deck.Card
 import com.desarrollodroide.nextcloudapps.model.deck.Stack
+import com.desarrollodroide.nextcloudapps.model.text.UiMessage
+import com.desarrollodroide.nextcloudapps.model.text.text
 import com.desarrollodroide.nextcloudapps.ui.R as UiR
 import org.koin.compose.koinInject
 
@@ -165,13 +169,14 @@ fun BoardWorkspacePaneContent(
     val snackbarHostState = remember { SnackbarHostState() }
 
     // Show error message when it changes
+    val resources = LocalResources.current
     val retryText = stringResource(UiR.string.common_retry)
     LaunchedEffect(uiState.error) {
-        uiState.error?.let { errorMessage ->
+        uiState.error?.let { error ->
             // A board never downloaded and offline is not an empty board; say so and offer to retry.
-            if (errorMessage == BoardContentViewModel.BOARD_NOT_DOWNLOADED) {
+            if (error == UiMessage.BOARD_NOT_DOWNLOADED.text()) {
                 val result = snackbarHostState.showSnackbar(
-                    message = errorMessage,
+                    message = error.asString(resources),
                     actionLabel = retryText,
                     duration = SnackbarDuration.Indefinite
                 )
@@ -182,7 +187,7 @@ fun BoardWorkspacePaneContent(
                 return@let
             }
             snackbarHostState.showSnackbar(
-                message = errorMessage,
+                message = error.asString(resources),
                 duration = SnackbarDuration.Long
             )
             // Without clearing it, the same failure twice (e.g. "Show archived" offline) leaves `error` with the same

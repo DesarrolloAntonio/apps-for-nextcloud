@@ -21,6 +21,7 @@ import com.desarrollodroide.nextcloudapps.feature.ui.components.share.publishSha
 import com.desarrollodroide.nextcloudapps.feature.ui.components.share.removeShareShortcut
 import com.desarrollodroide.nextcloudapps.feature.ui.components.share.shareShortcutDestination
 import com.desarrollodroide.nextcloudapps.feature.ui.components.share.shareShortcutId
+import com.desarrollodroide.nextcloudapps.notes.R as NotesR
 import com.desarrollodroide.nextcloudapps.theme.AppTheme
 import com.desarrollodroide.nextcloudapps.ui.R as UiR
 import org.koin.android.ext.android.get
@@ -78,8 +79,12 @@ class ShareToNotesActivity : ShareSheetActivity() {
                         ),
                         icon = R.drawable.ic_share_target_notes
                     )
-                    val message = if (saved.noteTitle != null) {
-                        getString(R.string.app_added_to, saved.noteTitle)
+                    val noteTitle = saved.noteTitle
+                    val message = if (noteTitle != null) {
+                        getString(
+                            R.string.app_added_to,
+                            noteTitle.ifBlank { getString(NotesR.string.notes_untitled) }
+                        )
                     } else if (saved.category.isNotEmpty()) {
                         getString(R.string.app_saved_to_notes_in, saved.category)
                     } else {

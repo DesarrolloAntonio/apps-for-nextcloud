@@ -48,7 +48,11 @@ fun ShareNoteSheet(
     onOpenApp: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    ShareSheet(title = stringResource(UiR.string.common_save_to_notes), icon = Icons.AutoMirrored.Filled.StickyNote2, onDismiss = onDismiss) {
+    ShareSheet(
+        title = stringResource(UiR.string.common_save_to_notes),
+        icon = Icons.AutoMirrored.Filled.StickyNote2,
+        onDismiss = onDismiss
+    ) {
         when (state) {
             ShareNoteState.Loading, is ShareNoteState.Saved -> ShareLoading()
             ShareNoteState.NotSignedIn -> ShareMessage(
@@ -57,7 +61,10 @@ fun ShareNoteSheet(
                 onAction = onOpenApp,
                 onDismiss = onDismiss
             )
-            ShareNoteState.NothingToSave -> ShareMessage(text = stringResource(R.string.notes_theres_nothing_to_save), onDismiss = onDismiss)
+            ShareNoteState.NothingToSave -> ShareMessage(
+                text = stringResource(R.string.notes_theres_nothing_to_save),
+                onDismiss = onDismiss
+            )
             is ShareNoteState.Ready -> {
                 ShareModeSwitch(
                     newLabel = stringResource(R.string.notes_new_note),
@@ -79,7 +86,9 @@ fun ShareNoteSheet(
                     value = state.content,
                     onValueChange = onContentChange,
                     label = {
-                        Text(stringResource(if (state.appending) UiR.string.common_text_to_add else R.string.notes_text))
+                        Text(
+                            stringResource(if (state.appending) UiR.string.common_text_to_add else R.string.notes_text)
+                        )
                     },
                     minLines = 2,
                     maxLines = 5,
@@ -122,7 +131,11 @@ fun ShareNoteSheet(
                     if (state.notes.isEmpty()) {
                         Text(
                             stringResource(
-                                if (state.query.isBlank()) R.string.notes_no_notes_in_this_category else R.string.notes_no_notes_match
+                                if (state.query.isBlank()) {
+                                    R.string.notes_no_notes_in_this_category
+                                } else {
+                                    R.string.notes_no_notes_match
+                                }
                             ),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -131,7 +144,7 @@ fun ShareNoteSheet(
                         LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 220.dp)) {
                             items(state.notes, key = { it.id }) { note ->
                                 SharePickerRow(
-                                    title = note.title,
+                                    title = note.title.ifBlank { stringResource(R.string.notes_untitled) },
                                     icon = Icons.AutoMirrored.Filled.StickyNote2,
                                     selected = state.selectedNoteId == note.id,
                                     onClick = { onNoteSelected(note.id) }

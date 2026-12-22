@@ -21,7 +21,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import com.desarrollodroide.nextcloudapps.feature.news.ui.models.SHOWING_SAVED_ARTICLES
+import com.desarrollodroide.nextcloudapps.feature.news.ui.models.isSyncFailure
+import com.desarrollodroide.nextcloudapps.feature.ui.text.asString
+import com.desarrollodroide.nextcloudapps.model.text.UiMessage
+import com.desarrollodroide.nextcloudapps.model.text.UiText
+import com.desarrollodroide.nextcloudapps.model.text.text
 import com.desarrollodroide.nextcloudapps.news.R
 import com.desarrollodroide.nextcloudapps.ui.R as UiR
 
@@ -32,12 +36,12 @@ import com.desarrollodroide.nextcloudapps.ui.R as UiR
  */
 @Composable
 internal fun NewsErrorBanner(
-    error: String,
+    error: UiText,
     onRetry: () -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val isSyncError = error.startsWith("Failed to sync") || error == SHOWING_SAVED_ARTICLES
+    val isSyncError = error.isSyncFailure()
     val color = MaterialTheme.colorScheme.onErrorContainer
     Surface(
         modifier = modifier.fillMaxWidth(),
@@ -57,7 +61,7 @@ internal fun NewsErrorBanner(
             )
             Spacer(modifier = Modifier.width(8.dp))
             Text(
-                text = if (isSyncError) SHOWING_SAVED_ARTICLES else error,
+                text = (if (isSyncError) UiMessage.SHOWING_SAVED_ARTICLES.text() else error).asString(),
                 style = MaterialTheme.typography.bodySmall,
                 color = color,
                 modifier = Modifier.weight(1f)

@@ -3,6 +3,8 @@ package com.desarrollodroide.nextcloudapps.domain.usecase.bookmarks
 import com.desarrollodroide.nextcloudapps.domain.repository.bookmarks.BookmarksRepository
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.bookmarks.Share
+import com.desarrollodroide.nextcloudapps.model.text.InvalidInputException
+import com.desarrollodroide.nextcloudapps.model.text.UiMessage
 
 class ManageSharesUseCase(
     private val bookmarksRepository: BookmarksRepository
@@ -27,7 +29,7 @@ class ManageSharesUseCase(
         canShare: Boolean = false
     ): Result<Share> {
         if (username.isBlank()) {
-            return Result.failure(IllegalArgumentException("Username cannot be empty"))
+            return Result.failure(InvalidInputException(UiMessage.FOLDER_SHARE_USER_EMPTY))
         }
         
         return bookmarksRepository.createShare(

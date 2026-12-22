@@ -10,6 +10,10 @@ import com.desarrollodroide.nextcloudapps.model.deck.Activity
 import com.desarrollodroide.nextcloudapps.model.deck.Board
 import com.desarrollodroide.nextcloudapps.model.deck.Label
 import com.desarrollodroide.nextcloudapps.model.deck.UpdateBoardRequest
+import com.desarrollodroide.nextcloudapps.model.text.InvalidInputException
+import com.desarrollodroide.nextcloudapps.model.text.NotPossibleException
+import com.desarrollodroide.nextcloudapps.model.text.UiMessage
+import com.desarrollodroide.nextcloudapps.model.text.text
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -109,10 +113,10 @@ class ManageBoardUseCase(
     ): Result<Board> {
         // Validate title
         if (newTitle.isBlank()) {
-            return Result.failure(IllegalArgumentException("Board title cannot be empty"))
+            return Result.failure(InvalidInputException(UiMessage.BOARD_TITLE_EMPTY))
         }
         if (newTitle.length > 100) {
-            return Result.failure(IllegalArgumentException("Board title cannot exceed 100 characters"))
+            return Result.failure(InvalidInputException(UiMessage.BOARD_TITLE_TOO_LONG.text(100)))
         }
         
         return boardRepository.updateBoard(account, boardId, UpdateBoardRequest(title = newTitle))
@@ -127,7 +131,7 @@ class ManageBoardUseCase(
         board: Board
     ): Result<Board> {
         if (board.archived) {
-            return Result.failure(IllegalStateException("Board is already archived"))
+            return Result.failure(NotPossibleException(UiMessage.BOARD_ALREADY_ARCHIVED))
         }
         
         return boardRepository.updateBoard(account, boardId, UpdateBoardRequest(archived = true))
@@ -142,7 +146,7 @@ class ManageBoardUseCase(
         board: Board
     ): Result<Board> {
         if (!board.archived) {
-            return Result.failure(IllegalStateException("Board is not archived"))
+            return Result.failure(NotPossibleException(UiMessage.BOARD_NOT_IN_ARCHIVE))
         }
         
         return boardRepository.updateBoard(account, boardId, UpdateBoardRequest(archived = false))
@@ -253,10 +257,10 @@ class ManageBoardUseCase(
         color: String
     ): Result<Label> {
         if (title.isBlank()) {
-            return Result.failure(IllegalArgumentException("Label title cannot be empty"))
+            return Result.failure(InvalidInputException(UiMessage.LABEL_TITLE_EMPTY))
         }
         if (!color.matches(Regex("^[0-9A-Fa-f]{6}$"))) {
-            return Result.failure(IllegalArgumentException("Color must be a valid hex color (6 characters)"))
+            return Result.failure(InvalidInputException(UiMessage.COLOR_NOT_VALID))
         }
         return boardRepository.createLabel(account, boardId, title, color)
     }
@@ -269,10 +273,10 @@ class ManageBoardUseCase(
         color: String
     ): Result<Label> {
         if (title.isBlank()) {
-            return Result.failure(IllegalArgumentException("Label title cannot be empty"))
+            return Result.failure(InvalidInputException(UiMessage.LABEL_TITLE_EMPTY))
         }
         if (!color.matches(Regex("^[0-9A-Fa-f]{6}$"))) {
-            return Result.failure(IllegalArgumentException("Color must be a valid hex color (6 characters)"))
+            return Result.failure(InvalidInputException(UiMessage.COLOR_NOT_VALID))
         }
         return boardRepository.updateLabel(account, boardId, labelId, title, color)
     }

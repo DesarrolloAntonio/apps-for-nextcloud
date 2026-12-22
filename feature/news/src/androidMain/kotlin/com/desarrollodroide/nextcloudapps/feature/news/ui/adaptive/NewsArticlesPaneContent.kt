@@ -25,6 +25,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.desarrollodroide.nextcloudapps.feature.news.ui.components.label
 import com.desarrollodroide.nextcloudapps.feature.ui.components.SyncIconButton
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenu
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenuSelectableItem
@@ -32,6 +33,7 @@ import com.desarrollodroide.nextcloudapps.feature.news.ui.content.NewsListConten
 import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsFilter
 import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsSettings
 import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsSortOption
+import com.desarrollodroide.nextcloudapps.model.text.UiText
 import com.desarrollodroide.nextcloudapps.news.R
 import com.desarrollodroide.nextcloudapps.ui.R as UiR
 import kotlinx.coroutines.launch
@@ -89,7 +91,7 @@ fun NewsArticlesPaneContent(
     onSyncPendingChanges: () -> Unit = {},
     onFeedChange: ((NewsFeed) -> Unit)? = null,
     /** What failed, or null. On a phone the feeds pane, which also says it, is not on screen. */
-    error: String? = null,
+    error: UiText? = null,
     onDismissError: () -> Unit = {}
 ) {
     var showSortMenu by remember { mutableStateOf(false) }
@@ -283,16 +285,28 @@ fun NewsArticlesPaneContent(
                                 val label: String
                             )
                             val entries = listOf(
-                                FilterEntry(NewsFilter.ALL, Icons.Outlined.Inbox, stringResource(UiR.string.common_all)),
+                                FilterEntry(
+                                    NewsFilter.ALL,
+                                    Icons.Outlined.Inbox,
+                                    stringResource(UiR.string.common_all)
+                                ),
                                 FilterEntry(
                                     NewsFilter.UNREAD,
                                     Icons.Outlined.MarkEmailUnread,
-                                    if (unreadCount > 0) stringResource(R.string.news_unread_with_count, compactCount(unreadCount)) else stringResource(R.string.news_unread)
+                                    if (unreadCount > 0) {
+                                        stringResource(R.string.news_unread_with_count, compactCount(unreadCount))
+                                    } else {
+                                        stringResource(R.string.news_unread)
+                                    }
                                 ),
                                 FilterEntry(
                                     NewsFilter.STARRED,
                                     Icons.Outlined.StarOutline,
-                                    if (starredCount > 0) stringResource(R.string.news_starred_with_count, compactCount(starredCount)) else stringResource(R.string.news_starred)
+                                    if (starredCount > 0) {
+                                        stringResource(R.string.news_starred_with_count, compactCount(starredCount))
+                                    } else {
+                                        stringResource(R.string.news_starred)
+                                    }
                                 )
                             )
                             entries.forEach { entry ->
@@ -349,7 +363,7 @@ fun NewsArticlesPaneContent(
                                 ) {
                                     NewsSortOption.entries.forEach { option ->
                                         AppDropdownMenuSelectableItem(
-                                            text = option.displayName,
+                                            text = stringResource(option.label),
                                             selected = currentSortOption == option,
                                             onClick = {
                                                 onSortChange(option)

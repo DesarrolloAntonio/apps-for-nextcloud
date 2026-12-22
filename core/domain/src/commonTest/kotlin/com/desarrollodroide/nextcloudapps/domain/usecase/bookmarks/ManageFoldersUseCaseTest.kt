@@ -1,5 +1,8 @@
 package com.desarrollodroide.nextcloudapps.domain.usecase.bookmarks
 
+import com.desarrollodroide.nextcloudapps.model.text.UiMessage
+import com.desarrollodroide.nextcloudapps.model.text.text
+import com.desarrollodroide.nextcloudapps.model.text.uiText
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
@@ -66,7 +69,7 @@ class ManageFoldersUseCaseTest {
         val result = useCase.createFolder(account, title = "")
 
         assertTrue(result.isFailure)
-        assertEquals("Folder title cannot be empty", result.exceptionOrNull()?.message)
+        assertEquals(UiMessage.FOLDER_TITLE_EMPTY.text(), result.exceptionOrNull()?.uiText())
         assertEquals(0, repository.createFolderCalls.size)
     }
 
@@ -77,7 +80,7 @@ class ManageFoldersUseCaseTest {
         val result = useCase.createFolder(account, title = longTitle)
 
         assertTrue(result.isFailure)
-        assertEquals("Folder title cannot exceed 255 characters", result.exceptionOrNull()?.message)
+        assertEquals(UiMessage.FOLDER_TITLE_TOO_LONG.text(255), result.exceptionOrNull()?.uiText())
     }
 
     // MARK: - updateFolder
@@ -97,7 +100,7 @@ class ManageFoldersUseCaseTest {
         val result = useCase.updateFolder(account, folderId = 1, title = "")
 
         assertTrue(result.isFailure)
-        assertEquals("Folder title cannot be empty", result.exceptionOrNull()?.message)
+        assertEquals(UiMessage.FOLDER_TITLE_EMPTY.text(), result.exceptionOrNull()?.uiText())
     }
 
     @Test
@@ -105,7 +108,7 @@ class ManageFoldersUseCaseTest {
         val result = useCase.updateFolder(account, folderId = 1, title = "a".repeat(256))
 
         assertTrue(result.isFailure)
-        assertEquals("Folder title cannot exceed 255 characters", result.exceptionOrNull()?.message)
+        assertEquals(UiMessage.FOLDER_TITLE_TOO_LONG.text(255), result.exceptionOrNull()?.uiText())
     }
 
     @Test
@@ -113,7 +116,7 @@ class ManageFoldersUseCaseTest {
         val result = useCase.updateFolder(account, folderId = 5, parentFolder = 5)
 
         assertTrue(result.isFailure)
-        assertEquals("Cannot move folder to itself", result.exceptionOrNull()?.message)
+        assertEquals(UiMessage.FOLDER_INTO_ITSELF.text(), result.exceptionOrNull()?.uiText())
     }
 
     // MARK: - deleteFolder
@@ -131,7 +134,7 @@ class ManageFoldersUseCaseTest {
         val result = useCase.deleteFolder(account, folderId = -1)
 
         assertTrue(result.isFailure)
-        assertEquals("Cannot delete root folder", result.exceptionOrNull()?.message)
+        assertEquals(UiMessage.FOLDER_ROOT_NOT_DELETED.text(), result.exceptionOrNull()?.uiText())
         assertEquals(0, repository.deleteFolderCalls.size)
     }
 
@@ -152,7 +155,7 @@ class ManageFoldersUseCaseTest {
         val result = useCase.moveFolder(account, folderId = -1, newParentId = 5)
 
         assertTrue(result.isFailure)
-        assertEquals("Cannot move root folder", result.exceptionOrNull()?.message)
+        assertEquals(UiMessage.FOLDER_ROOT_NOT_MOVED.text(), result.exceptionOrNull()?.uiText())
     }
 
     @Test
@@ -160,7 +163,7 @@ class ManageFoldersUseCaseTest {
         val result = useCase.moveFolder(account, folderId = 3, newParentId = 3)
 
         assertTrue(result.isFailure)
-        assertEquals("Cannot move folder to itself", result.exceptionOrNull()?.message)
+        assertEquals(UiMessage.FOLDER_INTO_ITSELF.text(), result.exceptionOrNull()?.uiText())
     }
 
     @Test
@@ -172,7 +175,7 @@ class ManageFoldersUseCaseTest {
         val result = useCase.moveFolder(account, folderId = 3, newParentId = 9)
 
         assertTrue(result.isFailure)
-        assertEquals("Cannot move a folder into its own descendant", result.exceptionOrNull()?.message)
+        assertEquals(UiMessage.FOLDER_INTO_ITS_CHILD.text(), result.exceptionOrNull()?.uiText())
         assertEquals(0, repository.updateFolderCalls.size)
     }
 

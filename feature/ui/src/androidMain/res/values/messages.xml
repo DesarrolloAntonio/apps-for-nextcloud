@@ -1,0 +1,356 @@
+<!-- The texts of `UiMessage`, which shared code chooses. -->
+<resources>
+    <!-- General -->
+    <string name="message_not_signed_in">You\'re not signed in.</string>
+    <string name="message_unknown_error">unknown error</string>
+    <string name="message_with_reason">%1$s: %2$s</string>
+    <string name="message_server_answered">the server answered %1$s</string>
+
+    <!-- Boards -->
+    <string name="message_boards_not_synced">Couldn\'t sync the boards</string>
+    <string name="message_boards_not_refreshed">Couldn\'t refresh the boards</string>
+    <string name="message_board_not_loaded">Couldn\'t load the board</string>
+    <string name="message_board_not_downloaded">This board hasn\'t been downloaded yet. Connect and try again.</string>
+    <string name="message_archived_cards_not_loaded">Couldn\'t load the archived cards — they\'re only on the server. Check your connection.</string>
+    <string name="message_board_not_created">Couldn\'t create the board</string>
+    <string name="message_board_not_renamed">Couldn\'t rename the board</string>
+    <string name="message_board_not_archived">Couldn\'t archive the board</string>
+    <string name="message_board_not_unarchived">Couldn\'t unarchive the board</string>
+    <string name="message_board_not_deleted">Couldn\'t delete the board</string>
+    <string name="message_board_not_cloned">Couldn\'t clone the board</string>
+    <string name="message_clone_needs_server">Couldn\'t clone the board: the server can\'t be reached. Try again later.</string>
+    <string name="message_board_not_shared">Couldn\'t share the board</string>
+    <string name="message_board_user_not_removed">Couldn\'t remove the user</string>
+    <string name="message_board_permissions_not_updated">Couldn\'t update the permissions</string>
+    <string name="message_board_not_transferred">Couldn\'t transfer the ownership</string>
+    <string name="message_users_not_searched">Couldn\'t search for users</string>
+    <string name="message_activity_not_loaded">Failed to load activity</string>
+    <string name="message_board_title_empty">Board title cannot be empty</string>
+    <string name="message_board_title_too_long">Board title cannot exceed %1$s characters</string>
+    <string name="message_board_already_archived">Board is already archived</string>
+    <string name="message_board_not_in_archive">Board is not archived</string>
+    <string name="message_color_not_valid">Color must be a valid hex color (6 characters)</string>
+
+    <!-- Lists of a board -->
+    <string name="message_list_not_created">Couldn\'t create the list</string>
+    <string name="message_list_not_renamed">Couldn\'t rename the list</string>
+    <string name="message_list_not_deleted">Couldn\'t delete the list</string>
+    <string name="message_lists_not_reordered">Couldn\'t reorder the lists</string>
+    <plurals name="message_some_lists_not_reordered">
+        <item quantity="one">%1$d list couldn\'t be reordered</item>
+        <item quantity="other">%1$d lists couldn\'t be reordered</item>
+    </plurals>
+    <string name="message_lists_reorder_needs_no_search">Clear the search to reorder lists</string>
+    <string name="message_lists_of_board_not_loaded">Couldn\'t load the lists of that board</string>
+    <string name="message_list_title_empty">List title cannot be empty</string>
+    <string name="message_list_title_too_long">List title cannot exceed %1$s characters</string>
+
+    <!-- Cards -->
+    <string name="message_card_not_created">Couldn\'t create the card</string>
+    <string name="message_card_not_moved">Couldn\'t move the card</string>
+    <string name="message_card_not_copied">Couldn\'t copy the card</string>
+    <string name="message_cards_not_reordered">Couldn\'t reorder the cards</string>
+    <string name="message_card_not_deleted">Couldn\'t delete the card</string>
+    <string name="message_card_not_updated">Couldn\'t update the card</string>
+    <string name="message_card_title_not_saved">Couldn\'t save the title</string>
+    <string name="message_card_color_not_changed">Couldn\'t change the color</string>
+    <string name="message_card_due_date_not_changed">Couldn\'t change the due date</string>
+    <string name="message_card_start_date_not_changed">Couldn\'t change the start date</string>
+    <string name="message_card_description_not_saved">Couldn\'t save the description</string>
+    <string name="message_card_not_archived">Couldn\'t archive the card</string>
+    <string name="message_card_not_unarchived">Couldn\'t unarchive the card</string>
+    <string name="message_cards_not_archived">Couldn\'t archive the cards</string>
+    <plurals name="message_some_cards_not_archived">
+        <item quantity="one">%1$d card couldn\'t be archived</item>
+        <item quantity="other">%1$d cards couldn\'t be archived</item>
+    </plurals>
+    <string name="message_card_not_assigned">Couldn\'t assign the card</string>
+    <string name="message_card_not_unassigned">Couldn\'t unassign the card</string>
+    <string name="message_card_label_not_added">Couldn\'t add the label</string>
+    <string name="message_card_label_not_removed">Couldn\'t remove the label</string>
+    <string name="message_card_title_empty">Card title cannot be empty</string>
+    <string name="message_card_title_too_long">Card title cannot exceed %1$s characters</string>
+    <string name="message_comment_empty">Comment message cannot be empty</string>
+    <string name="message_comment_too_long">Comment message cannot exceed %1$s characters</string>
+    <string name="message_file_name_empty">File name cannot be empty</string>
+    <string name="message_file_empty">File data cannot be empty</string>
+
+    <!-- Labels of a board -->
+    <string name="message_label_not_created">Couldn\'t create the label</string>
+    <string name="message_label_not_updated">Couldn\'t update the label</string>
+    <string name="message_label_not_deleted">Couldn\'t delete the label</string>
+    <string name="message_label_title_empty">Label title cannot be empty</string>
+
+    <!-- Upcoming cards -->
+    <string name="message_action_not_signed_in">%1$s: you\'re not signed in</string>
+    <string name="message_action_board_not_found">%1$s: couldn\'t find the card\'s board</string>
+    <string name="message_action_failed">%1$s failed: %2$s</string>
+    <string name="message_action_mark_as_done">Mark as done</string>
+    <string name="message_action_archive">Archive</string>
+    <string name="message_action_assign_to_me">Assign to me</string>
+    <string name="message_action_unassign_me">Unassign me</string>
+    <string name="message_action_rename">Rename</string>
+    <string name="message_action_delete">Delete</string>
+    <string name="message_action_move">Move</string>
+    <string name="message_action_copy">Copy</string>
+
+    <!-- Relative dates -->
+    <string name="message_date_at">at %1$s</string>
+    <string name="message_date_tomorrow">tomorrow</string>
+    <plurals name="message_date_months_ago">
+        <item quantity="one">%1$d month ago</item>
+        <item quantity="other">%1$d months ago</item>
+    </plurals>
+    <plurals name="message_date_days_ago">
+        <item quantity="one">%1$d day ago</item>
+        <item quantity="other">%1$d days ago</item>
+    </plurals>
+    <plurals name="message_date_in_days">
+        <item quantity="one">in %1$d day</item>
+        <item quantity="other">in %1$d days</item>
+    </plurals>
+    <plurals name="message_date_in_weeks">
+        <item quantity="one">in %1$d week</item>
+        <item quantity="other">in %1$d weeks</item>
+    </plurals>
+    <plurals name="message_date_in_months">
+        <item quantity="one">in %1$d month</item>
+        <item quantity="other">in %1$d months</item>
+    </plurals>
+
+    <!-- Changes waiting to be uploaded -->
+    <plurals name="message_changes_still_queued">
+        <item quantity="one">%1$d change could not be synced. It is still queued.</item>
+        <item quantity="other">%1$d changes could not be synced. They are still queued.</item>
+    </plurals>
+    <plurals name="message_changes_will_retry">
+        <item quantity="one">%1$d change couldn\'t sync yet — will retry</item>
+        <item quantity="other">%1$d changes couldn\'t sync yet — will retry</item>
+    </plurals>
+    <string name="message_not_synced">Couldn\'t sync</string>
+    <string name="message_change_not_discarded">Couldn\'t discard the change</string>
+    <string name="message_pending_board_create">Create board: %1$s</string>
+    <string name="message_pending_board_create_detail">Creating new board</string>
+    <string name="message_pending_board_update">Update board: %1$s</string>
+    <string name="message_pending_board_update_detail">Saving changes to board</string>
+    <string name="message_pending_board_delete">Delete board: %1$s</string>
+    <string name="message_pending_board_delete_detail">Removing board from server</string>
+    <string name="message_pending_list">List: %1$s</string>
+    <string name="message_pending_list_create_detail">Creating new list</string>
+    <string name="message_pending_list_update_detail">Updating list</string>
+    <string name="message_pending_list_delete_detail">Deleting list</string>
+    <string name="message_pending_card_create">Create card: %1$s</string>
+    <string name="message_pending_card_create_detail">Creating new card</string>
+    <string name="message_pending_card_update">Update card: %1$s</string>
+    <string name="message_pending_card_update_detail">Saving changes to card</string>
+    <string name="message_pending_card_delete">Delete card: %1$s</string>
+    <string name="message_pending_card_delete_detail">Removing card from server</string>
+    <string name="message_pending_card_copy">Copy card: %1$s</string>
+    <string name="message_pending_card_copy_detail">Copying card to another board</string>
+    <string name="message_pending_label_create">Create label: %1$s</string>
+    <string name="message_pending_label_create_detail">Creating new label</string>
+    <string name="message_pending_label_update">Update label: %1$s</string>
+    <string name="message_pending_label_update_detail">Saving changes to label</string>
+    <string name="message_pending_label_delete">Delete label: %1$s</string>
+    <string name="message_pending_label_delete_detail">Removing label from server</string>
+    <string name="message_pending_comment_create">Create comment</string>
+    <string name="message_pending_comment_update">Update comment</string>
+    <string name="message_pending_comment_delete">Delete comment</string>
+    <string name="message_pending_user_assign">Assign user</string>
+    <string name="message_pending_user_unassign">Unassign user</string>
+    <string name="message_pending_label_assign">Add label: %1$s</string>
+    <string name="message_pending_label_unassign">Remove label: %1$s</string>
+    <string name="message_discard_loses_it">It only exists on this device, so it will be lost.</string>
+    <string name="message_discard_cancels_deletion">The deletion is cancelled: it stays as it was.</string>
+    <string name="message_discard_drops_assignment">The assignment change is dropped and never reaches the server.</string>
+    <string name="message_discard_drops_label">The label change is dropped and never reaches the server.</string>
+    <string name="message_discard_restores_server">Your change is dropped and the version on the server comes back.</string>
+
+    <!-- Bookmarks -->
+    <string name="message_showing_saved_bookmarks">Couldn\'t sync — showing saved bookmarks</string>
+    <string name="message_showing_first_bookmarks">Showing the first %1$s — there are more</string>
+    <string name="message_bookmark_created">Bookmark created</string>
+    <string name="message_bookmark_created_without_folder">Bookmark created without a folder: that one no longer exists</string>
+    <string name="message_bookmark_not_created">Failed to create bookmark</string>
+    <string name="message_bookmark_updated">Bookmark updated</string>
+    <string name="message_bookmark_not_updated">Failed to update bookmark</string>
+    <string name="message_bookmark_in_trash">Moved to trash</string>
+    <string name="message_bookmark_not_deleted">Failed to delete bookmark</string>
+    <string name="message_bookmark_moved">Bookmark moved</string>
+    <string name="message_bookmark_not_moved">Failed to move bookmark</string>
+    <string name="message_bookmark_restored">Bookmark restored</string>
+    <string name="message_bookmark_not_restored">Failed to restore bookmark</string>
+    <string name="message_bookmark_deleted_forever">Bookmark permanently deleted</string>
+    <plurals name="message_bookmarks_deleted">
+        <item quantity="one">%1$d bookmark deleted</item>
+        <item quantity="other">%1$d bookmarks deleted</item>
+    </plurals>
+    <plurals name="message_bookmarks_moved">
+        <item quantity="one">%1$d bookmark moved</item>
+        <item quantity="other">%1$d bookmarks moved</item>
+    </plurals>
+    <plurals name="message_bookmarks_tagged">
+        <item quantity="one">%1$d bookmark tagged</item>
+        <item quantity="other">%1$d bookmarks tagged</item>
+    </plurals>
+    <string name="message_some_not_deleted">%1$s deleted, %2$s failed</string>
+    <string name="message_some_not_moved">%1$s moved, %2$s failed</string>
+    <string name="message_some_not_tagged">%1$s tagged, %2$s failed</string>
+    <string name="message_bookmark_url_empty">URL cannot be empty</string>
+    <string name="message_bookmark_url_not_valid">Invalid URL format</string>
+    <string name="message_bookmark_title_too_long">Title cannot exceed %1$s characters</string>
+    <string name="message_bookmark_not_saved">Couldn\'t save the bookmark</string>
+
+    <!-- Folders of bookmarks -->
+    <string name="message_folder_created">Folder created</string>
+    <string name="message_folder_created_in_root">\"%1$s\" is read-only: folder created in the root</string>
+    <string name="message_folder_not_created">Failed to create folder</string>
+    <string name="message_folder_renamed">Folder renamed</string>
+    <string name="message_folder_not_renamed">Failed to rename folder</string>
+    <string name="message_folder_deleted">Folder deleted</string>
+    <string name="message_folder_not_deleted">Failed to delete folder</string>
+    <string name="message_folder_moved">Folder moved</string>
+    <string name="message_folder_not_moved">Failed to move folder</string>
+    <string name="message_folder_restored">Folder restored</string>
+    <string name="message_folder_not_restored">Failed to restore folder</string>
+    <string name="message_folder_deleted_forever">Folder permanently deleted</string>
+    <plurals name="message_folders_deleted">
+        <item quantity="one">%1$d folder deleted</item>
+        <item quantity="other">%1$d folders deleted</item>
+    </plurals>
+    <plurals name="message_folders_moved">
+        <item quantity="one">%1$d folder moved</item>
+        <item quantity="other">%1$d folders moved</item>
+    </plurals>
+    <string name="message_folder_title_empty">Folder title cannot be empty</string>
+    <string name="message_folder_title_too_long">Folder title cannot exceed %1$s characters</string>
+    <string name="message_folder_into_itself">Cannot move folder to itself</string>
+    <string name="message_folder_into_its_child">Cannot move a folder into its own descendant</string>
+    <string name="message_folder_root_not_deleted">Cannot delete root folder</string>
+    <string name="message_folder_root_not_moved">Cannot move root folder</string>
+    <string name="message_no_folder">No folder</string>
+    <string name="message_a_folder">a folder</string>
+    <string name="message_folder_shared">Shared with %1$s</string>
+    <string name="message_folder_not_shared">Failed to share</string>
+    <string name="message_folder_share_user_empty">Username cannot be empty</string>
+    <string name="message_folder_permissions_not_updated">Failed to update permissions</string>
+    <string name="message_folder_share_removed">Share removed</string>
+    <string name="message_folder_share_not_removed">Failed to remove share</string>
+    <string name="message_public_link_created">Public link created</string>
+    <string name="message_public_link_removed">Public link removed</string>
+    <string name="message_public_link_not_changed">Couldn\'t change the public link</string>
+
+    <!-- Tags -->
+    <string name="message_tag_renamed">Tag renamed</string>
+    <string name="message_tag_not_renamed">Failed to rename tag</string>
+    <string name="message_tag_deleted">Tag deleted</string>
+    <string name="message_tag_not_deleted">Failed to delete tag</string>
+    <string name="message_tag_empty">Tag cannot be empty</string>
+    <string name="message_tag_same">Old and new tags are the same</string>
+    <string name="message_tag_too_long">Tag name cannot exceed %1$s characters</string>
+
+    <!-- Trash -->
+    <string name="message_trash_emptied">Trash emptied</string>
+    <string name="message_trash_not_emptied">Failed to empty trash</string>
+    <plurals name="message_trash_kept_items">
+        <item quantity="one">The server kept %1$d item in the trash</item>
+        <item quantity="other">The server kept %1$d items in the trash</item>
+    </plurals>
+
+    <!-- Changes the server did not accept -->
+    <string name="message_folder_now_in_root">The folder \"%1$s\" is now in the root: the one it was in no longer exists</string>
+    <string name="message_folder_create_refused">Couldn\'t create the folder \"%1$s\": the server doesn\'t allow it</string>
+    <string name="message_bookmark_create_refused">Couldn\'t save \"%1$s\": the server doesn\'t allow it</string>
+    <string name="message_bookmark_left_without_folder">\"%1$s\" was saved without a folder: it can\'t be in the one it was in</string>
+    <string name="message_bookmark_change_refused">Couldn\'t change \"%1$s\": %2$s</string>
+    <string name="message_bookmark_delete_refused">Couldn\'t delete \"%1$s\": the server doesn\'t allow it</string>
+    <string name="message_folder_change_refused">Couldn\'t change the folder \"%1$s\": %2$s</string>
+    <string name="message_folder_delete_refused">Couldn\'t delete the folder \"%1$s\": the server doesn\'t allow it</string>
+
+    <!-- Why a change was undone -->
+    <string name="message_reason_not_allowed">the server doesn\'t allow it</string>
+    <string name="message_reason_gone">it no longer exists on the server</string>
+    <string name="message_reason_folder_gone">that folder no longer exists</string>
+    <string name="message_reason_parent_gone">the folder to put it in no longer exists</string>
+    <string name="message_reason_inside_itself">it can\'t go inside itself</string>
+    <string name="message_reason_original_stays">it was copied, but the original can\'t be removed</string>
+    <string name="message_reason_url_refused">the address isn\'t valid, or another bookmark already has it</string>
+    <string name="message_reason_refresh">refresh the list and try again</string>
+    <string name="message_reason_being_deleted">it is being deleted</string>
+    <string name="message_bookmark_not_on_device">Can\'t delete this bookmark right now — it isn\'t in the local cache. Refresh and try again.</string>
+    <string name="message_tag_still_there">The server accepted the rename but the tag is still called \"%1$s\". Tags can only be renamed on bookmarks you own.</string>
+
+    <!-- News -->
+    <string name="message_news_sync_failed">Sync failed</string>
+    <string name="message_news_not_synced">Failed to sync</string>
+    <string name="message_showing_saved_articles">Couldn\'t sync — showing saved articles</string>
+    <string name="message_article_not_updated">Failed to update item</string>
+    <string name="message_articles_not_read">Failed to mark all as read</string>
+    <string name="message_article_not_read">Failed to mark as read</string>
+    <string name="message_feed_not_read">Failed to mark feed as read</string>
+    <string name="message_news_folder_not_read">Failed to mark folder as read</string>
+    <string name="message_feed_not_created">Failed to create feed</string>
+    <string name="message_feed_not_deleted">Failed to delete feed</string>
+    <string name="message_feed_not_renamed">Failed to rename feed</string>
+    <string name="message_feed_not_moved">Failed to move feed</string>
+
+    <!-- Notes -->
+    <string name="message_showing_saved_notes">Couldn\'t sync — showing saved notes</string>
+    <string name="message_notes_not_loaded">Failed to load notes</string>
+    <string name="message_note_created">Note created</string>
+    <string name="message_note_updated">Note updated</string>
+    <string name="message_note_deleted">Note deleted</string>
+    <string name="message_note_not_saved">Couldn\'t save the note</string>
+    <string name="message_note_not_updated">Couldn\'t update the note</string>
+    <string name="message_note_not_deleted">Couldn\'t delete the note</string>
+    <string name="message_note_empty">Note must have a title or content</string>
+    <string name="message_note_deleted_on_server">This note was deleted on the server</string>
+    <string name="message_note_read_only">You don\'t have permission to edit this note — it\'s shared with you as read-only.</string>
+    <string name="message_note_kept_in_copy">“%1$s” is shared with you as read-only. What you wrote is in a new note, “%1$s (copy)”.</string>
+    <string name="message_note_delete_refused">The server doesn\'t let you delete “%1$s”, so it\'s back in the list.</string>
+    <string name="message_note_locked">The note is locked on the server right now. Your change is saved here and will sync.</string>
+    <string name="message_note_locked_in_conflict">The note is locked on the server right now. Nothing was lost — try again in a moment.</string>
+    <string name="message_note_changed_on_server">The note changed on the server. Check the sync conflicts.</string>
+    <string name="message_conflict_not_resolved">Couldn\'t resolve the conflict</string>
+    <string name="message_note_saved_in_conflict">Saved on this device — it also changed on the server. Resolve the conflict</string>
+
+    <!-- Sign in -->
+    <string name="message_server_required">Server URL is required</string>
+    <string name="message_username_required">Username is required</string>
+    <string name="message_password_required">Password is required</string>
+    <string name="message_server_connected">Connected to Nextcloud %1$s.</string>
+    <string name="message_server_url_not_valid">Please enter a valid server URL.</string>
+    <string name="message_server_not_found">We can\'t find that server address. Check the URL or your network.</string>
+    <string name="message_server_not_responding">The server isn\'t responding. Is it online and reachable from this network?</string>
+    <string name="message_server_too_slow">The server is taking too long to respond. Try again in a moment.</string>
+    <string name="message_server_not_secure">Secure connection failed. The server\'s certificate may be self-signed or expired.</string>
+    <string name="message_server_not_nextcloud">That address doesn\'t look like a Nextcloud server.</string>
+    <string name="message_server_not_installed">Nextcloud is reachable but not fully installed yet. Finish the web installer first.</string>
+    <string name="message_server_in_maintenance">The server is in maintenance mode. Try again later.</string>
+    <string name="message_server_error">The server returned an error (%1$s). Try again in a moment.</string>
+    <string name="message_server_rejected">The server rejected the request (%1$s). Check the URL or ask your admin.</string>
+    <string name="message_server_not_verified">Couldn\'t verify the server.</string>
+    <string name="message_server_not_verified_because">Couldn\'t verify the server. %1$s</string>
+    <string name="message_login_address_not_resolved">the app can\'t resolve the address \"%1$s\"</string>
+    <string name="message_login_address_not_connected">the app can\'t connect to \"%1$s\"</string>
+    <string name="message_login_address_too_slow">\"%1$s\" is not responding in time</string>
+    <string name="message_login_address_not_secure">the TLS handshake to \"%1$s\" failed</string>
+    <string name="message_login_address_not_reachable">\"%1$s\" is not reachable</string>
+    <string name="message_login_continues_elsewhere">The server says the sign-in continues at another address, but %1$s. Try again and, if it keeps happening, ask your server admin to check `overwrite.cli.url` in Nextcloud\'s config.php.</string>
+    <string name="message_login_timeout">The login didn\'t complete in time. Check the server and try again.</string>
+    <string name="message_login_failed">Login failed. Please check your credentials.</string>
+    <string name="message_login_failed_because">Login failed (%1$s).</string>
+    <string name="message_login_wrong_password">Invalid username or password.</string>
+    <string name="message_login_needs_2fa">This account requires 2FA. Please use the standard login flow.</string>
+    <string name="message_login_not_started">Failed to start login flow</string>
+    <string name="message_session_not_saved">Signed in, but the session couldn\'t be saved on this device. Please try again.</string>
+    <string name="message_login_code_not_nextcloud">That code isn\'t a Nextcloud login code. On your server, open Settings → Security → Create new app password to get one.</string>
+    <string name="message_login_code_damaged">That Nextcloud login code is incomplete or damaged. Generate a new one and scan it again.</string>
+    <string name="message_login_code_asked_2fa">The server asked for a second factor, which an app password shouldn\'t need. Sign in with the browser instead.</string>
+    <string name="message_login_code_rejected">The server rejected that login code. It may have already been used or revoked — generate a new one and scan it again.</string>
+    <string name="message_login_code_failed">Login failed. Please scan the code again.</string>
+    <string name="message_login_code_used">That login code has already been used. Generate a new one on your server and scan it again.</string>
+    <string name="message_login_code_not_redeemed">Couldn\'t use that login code. Generate a new one and try again.</string>
+    <string name="message_login_code_not_recognised">The server doesn\'t recognise that code (401).</string>
+    <string name="message_login_code_not_redeemed_because">Couldn\'t redeem the code (%1$s).</string>
+</resources>

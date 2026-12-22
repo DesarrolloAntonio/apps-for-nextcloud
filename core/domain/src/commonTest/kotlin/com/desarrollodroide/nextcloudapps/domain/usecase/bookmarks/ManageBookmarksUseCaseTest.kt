@@ -1,5 +1,8 @@
 package com.desarrollodroide.nextcloudapps.domain.usecase.bookmarks
 
+import com.desarrollodroide.nextcloudapps.model.text.UiMessage
+import com.desarrollodroide.nextcloudapps.model.text.text
+import com.desarrollodroide.nextcloudapps.model.text.uiText
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runTest
 import kotlin.test.BeforeTest
@@ -38,7 +41,7 @@ class ManageBookmarksUseCaseTest {
         val result = useCase.createBookmark(account, url = "")
 
         assertTrue(result.isFailure)
-        assertEquals("URL cannot be empty", result.exceptionOrNull()?.message)
+        assertEquals(UiMessage.BOOKMARK_URL_EMPTY.text(), result.exceptionOrNull()?.uiText())
         assertEquals(0, repository.createBookmarkCalls.size)
     }
 
@@ -47,7 +50,7 @@ class ManageBookmarksUseCaseTest {
         val result = useCase.createBookmark(account, url = "not-a-url")
 
         assertTrue(result.isFailure)
-        assertEquals("Invalid URL format", result.exceptionOrNull()?.message)
+        assertEquals(UiMessage.BOOKMARK_URL_NOT_VALID.text(), result.exceptionOrNull()?.uiText())
         assertEquals(0, repository.createBookmarkCalls.size)
     }
 
@@ -58,7 +61,7 @@ class ManageBookmarksUseCaseTest {
         val result = useCase.createBookmark(account, url = "https://example.com", title = longTitle)
 
         assertTrue(result.isFailure)
-        assertEquals("Title cannot exceed 1024 characters", result.exceptionOrNull()?.message)
+        assertEquals(UiMessage.BOOKMARK_TITLE_TOO_LONG.text(1024), result.exceptionOrNull()?.uiText())
     }
 
     @Test
@@ -89,7 +92,7 @@ class ManageBookmarksUseCaseTest {
         val result = useCase.updateBookmark(account, bookmarkId = 1, url = "")
 
         assertTrue(result.isFailure)
-        assertEquals("URL cannot be empty", result.exceptionOrNull()?.message)
+        assertEquals(UiMessage.BOOKMARK_URL_EMPTY.text(), result.exceptionOrNull()?.uiText())
     }
 
     @Test
@@ -97,7 +100,7 @@ class ManageBookmarksUseCaseTest {
         val result = useCase.updateBookmark(account, bookmarkId = 1, url = "bad-url")
 
         assertTrue(result.isFailure)
-        assertEquals("Invalid URL format", result.exceptionOrNull()?.message)
+        assertEquals(UiMessage.BOOKMARK_URL_NOT_VALID.text(), result.exceptionOrNull()?.uiText())
     }
 
     @Test
@@ -107,7 +110,7 @@ class ManageBookmarksUseCaseTest {
         val result = useCase.updateBookmark(account, bookmarkId = 1, title = longTitle)
 
         assertTrue(result.isFailure)
-        assertEquals("Title cannot exceed 1024 characters", result.exceptionOrNull()?.message)
+        assertEquals(UiMessage.BOOKMARK_TITLE_TOO_LONG.text(1024), result.exceptionOrNull()?.uiText())
     }
 
     // MARK: - deleteBookmark

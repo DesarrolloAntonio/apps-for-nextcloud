@@ -1,5 +1,8 @@
 package com.desarrollodroide.nextcloudapps.domain.usecase.deck
 
+import com.desarrollodroide.nextcloudapps.model.text.UiMessage
+import com.desarrollodroide.nextcloudapps.model.text.text
+import com.desarrollodroide.nextcloudapps.model.text.uiText
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runTest
 import kotlin.test.BeforeTest
@@ -63,7 +66,7 @@ class ManageAttachmentsUseCaseTest {
 
         assertTrue(result.isFailure)
         assertTrue(result.exceptionOrNull() is IllegalArgumentException)
-        assertEquals("File name cannot be empty", result.exceptionOrNull()?.message)
+        assertEquals(UiMessage.FILE_NAME_EMPTY.text(), result.exceptionOrNull()?.uiText())
     }
 
     @Test
@@ -85,7 +88,7 @@ class ManageAttachmentsUseCaseTest {
 
         assertTrue(result.isFailure)
         assertTrue(result.exceptionOrNull() is IllegalArgumentException)
-        assertEquals("File data cannot be empty", result.exceptionOrNull()?.message)
+        assertEquals(UiMessage.FILE_EMPTY.text(), result.exceptionOrNull()?.uiText())
     }
 
     @Test

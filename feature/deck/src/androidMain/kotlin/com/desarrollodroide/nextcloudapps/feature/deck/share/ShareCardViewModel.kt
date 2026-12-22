@@ -9,6 +9,9 @@ import com.desarrollodroide.nextcloudapps.feature.ui.components.share.SharedText
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.deck.Board
 import com.desarrollodroide.nextcloudapps.model.deck.Card
+import com.desarrollodroide.nextcloudapps.model.text.UiMessage
+import com.desarrollodroide.nextcloudapps.model.text.UiText
+import com.desarrollodroide.nextcloudapps.model.text.uiText
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -38,7 +41,7 @@ sealed interface ShareCardState {
         val cards: List<ShareDeckOption> = emptyList(),
         val selectedCardId: Int? = null,
         val isSaving: Boolean = false,
-        val error: String? = null
+        val error: UiText? = null
     ) : ShareCardState
 
     /**
@@ -240,7 +243,7 @@ class ShareCardViewModel(
                     pending = card.id < 0
                 )
             }.onFailure { e ->
-                updateReady { it.copy(isSaving = false, error = e.message ?: "Couldn't create the card") }
+                updateReady { it.copy(isSaving = false, error = e.uiText(UiMessage.CARD_NOT_CREATED)) }
             }
         }
     }
@@ -265,7 +268,7 @@ class ShareCardViewModel(
                     cardTitle = card.title
                 )
             }.onFailure { e ->
-                updateReady { it.copy(isSaving = false, error = e.message ?: "Couldn't update the card") }
+                updateReady { it.copy(isSaving = false, error = e.uiText(UiMessage.CARD_NOT_UPDATED)) }
             }
         }
     }

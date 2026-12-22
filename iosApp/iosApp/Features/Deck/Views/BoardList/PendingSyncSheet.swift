@@ -113,10 +113,10 @@ private struct PendingSyncItemRow: View {
 
             // Content
             VStack(alignment: .leading, spacing: 2) {
-                Text(item.title)
+                Text(item.title.localized)
                     .font(.body)
 
-                Text(item.description_)
+                Text(item.description_.localized)
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .lineLimit(2)
@@ -135,7 +135,7 @@ private struct PendingSyncItemRow: View {
                     .font(.body)
             }
             .buttonStyle(.borderless)
-            .accessibilityLabel("Discard \(item.title)")
+            .accessibilityLabel("Discard \(item.title.localized)")
         }
         .padding(.vertical, 4)
         .swipeActions(edge: .trailing, allowsFullSwipe: true) {
@@ -154,10 +154,12 @@ private struct PendingSyncItemRow: View {
             Button("Discard", role: .destructive) { onDiscard() }
             Button("Cancel", role: .cancel) { }
         } message: {
-            Text(String(localized: """
-                \(item.title) — \(item.description_)\n\nIt only exists on this device, so it \
-                will be lost.
-                """))
+            // What happens depends on the kind of change: only what was created offline is lost.
+            Text(verbatim: """
+                \(item.title.localized) — \(item.description_.localized)
+
+                \(UiText.Of(message: item.type.discardConsequence, args: [], count: nil).localized)
+                """)
         }
     }
 

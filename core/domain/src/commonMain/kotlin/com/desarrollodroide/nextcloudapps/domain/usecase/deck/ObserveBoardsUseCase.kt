@@ -5,6 +5,8 @@ import com.desarrollodroide.nextcloudapps.domain.repository.deck.stack.StackRepo
 import com.desarrollodroide.nextcloudapps.domain.repository.nextcloud.AuthRepository
 import com.desarrollodroide.nextcloudapps.model.deck.Board
 import com.desarrollodroide.nextcloudapps.model.deck.Stack
+import com.desarrollodroide.nextcloudapps.model.text.NotPossibleException
+import com.desarrollodroide.nextcloudapps.model.text.UiMessage
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
@@ -44,7 +46,7 @@ class ObserveBoardsUseCase(
      */
     suspend fun getStacksForBoard(boardId: Int): Result<List<Stack>> {
         val account = authRepository.getCurrentSession()
-            ?: return Result.failure(IllegalStateException("No active session"))
+            ?: return Result.failure(NotPossibleException(UiMessage.NOT_SIGNED_IN))
         return stackRepository.getStacks(account, boardId)
     }
 

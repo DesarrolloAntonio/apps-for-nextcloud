@@ -1,6 +1,10 @@
 package com.desarrollodroide.nextcloudapps.feature.deck.utils
 
 import com.desarrollodroide.nextcloudapps.feature.deck.utils.DateUtils.UpcomingCategory
+import com.desarrollodroide.nextcloudapps.model.text.UiMessage
+import com.desarrollodroide.nextcloudapps.model.text.count
+import com.desarrollodroide.nextcloudapps.model.text.text
+import kotlin.test.assertNull
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
@@ -58,20 +62,19 @@ class DateUtilsTest {
 
     @Test
     fun `the distance to the date is written with its plural`() {
-        assertEquals("1 day ago", DateUtils.formatRelativeTime(inDays(-1)))
-        assertEquals("2 days ago", DateUtils.formatRelativeTime(inDays(-2)))
-        assertEquals("1 month ago", DateUtils.formatRelativeTime(inDays(-31)))
-        assertEquals("tomorrow", DateUtils.formatRelativeTime(inDays(1)))
-        assertEquals("in 7 days", DateUtils.formatRelativeTime(inDays(7)))
-        assertEquals("in 1 week", DateUtils.formatRelativeTime(inDays(8)))
-        assertEquals("in 4 weeks", DateUtils.formatRelativeTime(inDays(30)))
-        assertEquals("in 2 months", DateUtils.formatRelativeTime(inDays(60)))
-        assertEquals("", DateUtils.formatRelativeTime("not a date"))
+        assertEquals(UiMessage.DATE_DAYS_AGO.count(1), DateUtils.formatRelativeTime(inDays(-1)))
+        assertEquals(UiMessage.DATE_DAYS_AGO.count(2), DateUtils.formatRelativeTime(inDays(-2)))
+        assertEquals(UiMessage.DATE_MONTHS_AGO.count(1), DateUtils.formatRelativeTime(inDays(-31)))
+        assertEquals(UiMessage.DATE_TOMORROW.text(), DateUtils.formatRelativeTime(inDays(1)))
+        assertEquals(UiMessage.DATE_IN_DAYS.count(7), DateUtils.formatRelativeTime(inDays(7)))
+        assertEquals(UiMessage.DATE_IN_WEEKS.count(1), DateUtils.formatRelativeTime(inDays(8)))
+        assertEquals(UiMessage.DATE_IN_WEEKS.count(4), DateUtils.formatRelativeTime(inDays(30)))
+        assertEquals(UiMessage.DATE_IN_MONTHS.count(2), DateUtils.formatRelativeTime(inDays(60)))
+        assertNull(DateUtils.formatRelativeTime("not a date"))
     }
 
     @Test
     fun `dates are written with two digits`() {
-        assertEquals("05/02/2020", DateUtils.formatDateTime("2020-02-05T12:00:00+00:00"))
         assertEquals("05/02", DateUtils.formatDueDate("2020-02-05T12:00:00+00:00"))
         assertEquals("05/02", DateUtils.formatTimestamp(1_580_904_000))
     }

@@ -1,9 +1,5 @@
 package com.desarrollodroide.nextcloudapps.feature.login.viewmodel
 
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.withTimeoutOrNull
-import kotlin.time.Clock
-import kotlin.time.ExperimentalTime
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import co.touchlab.kermit.Logger
@@ -11,19 +7,26 @@ import com.desarrollodroide.nextcloudapps.common.utils.isValidServerUrl
 import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.LoginUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.SessionUseCase
 import com.desarrollodroide.nextcloudapps.feature.login.ui.models.LoginFormState
-import com.desarrollodroide.nextcloudapps.feature.login.utils.isInsecurePublicServer
 import com.desarrollodroide.nextcloudapps.feature.login.ui.models.LoginUiState
 import com.desarrollodroide.nextcloudapps.feature.login.ui.models.ManualLoginState
-import com.desarrollodroide.nextcloudapps.feature.login.utils.NextcloudLoginLink
 import com.desarrollodroide.nextcloudapps.feature.login.ui.models.ServerValidationUiState
 import com.desarrollodroide.nextcloudapps.feature.login.ui.models.isRetryable
+import com.desarrollodroide.nextcloudapps.feature.login.utils.NextcloudLoginLink
+import com.desarrollodroide.nextcloudapps.feature.login.utils.isInsecurePublicServer
 import com.desarrollodroide.nextcloudapps.feature.login.utils.parseNextcloudLoginLink
+import com.desarrollodroide.nextcloudapps.feature.login.utils.toPollEndpointMessage
+import com.desarrollodroide.nextcloudapps.feature.login.utils.toUserMessage
 import com.desarrollodroide.nextcloudapps.model.AuthResult
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.OneTimeCodeAlreadyUsedException
 import com.desarrollodroide.nextcloudapps.model.PollResponse
 import com.desarrollodroide.nextcloudapps.model.SavedCredentials
 import com.desarrollodroide.nextcloudapps.model.ServerValidationResult
+import com.desarrollodroide.nextcloudapps.model.text.UiMessage
+import com.desarrollodroide.nextcloudapps.model.text.text
+import com.desarrollodroide.nextcloudapps.model.text.uiText
+import kotlin.time.Clock
+import kotlin.time.ExperimentalTime
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -32,9 +35,11 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 @OptIn(ExperimentalTime::class)
 class LoginViewModel(
@@ -273,7 +278,7 @@ class LoginViewModel(
                 val validation = validateServer(typedUrl)
                 if (validation !is ServerValidationResult.Valid) {
                     val message = validation.toUserMessage()
-                    logger.w { "Server validation failed: $validation -> \"$message\"" }
+                    logger.w { "Server validation failed: $validation" }
                     _uiState.update { LoginUiState.Error(message) }
                     return@launch
                 }
@@ -325,66 +330,9 @@ class LoginViewModel(
                 }
             } catch (e: Exception) {
                 logger.e(e) { "Error starting login flow: ${e.message}" }
-                _uiState.update { LoginUiState.Error(e.message ?: "Unknown error occurred") }
+                _uiState.update { LoginUiState.Error(e.uiText(UiMessage.UNKNOWN_ERROR)) }
             }
         }
-    }
-
-    /**
-     * Translates each [ServerValidationResult] case into a short,
-     * actionable message for the Snackbar on the login screen.
-     *
-     * TODO: extract into a shared `NetworkErrorClassifier` so
-     * the same logic can classify errors beyond the login flow, and route
-     * strings through Compose Resources for localisation.
-     */
-    private fun ServerValidationResult.toUserMessage(): String = when (this) {
-        is ServerValidationResult.Valid ->
-            "Connected to Nextcloud $versionString."
-        ServerValidationResult.InvalidUrl ->
-            "Please enter a valid server URL."
-        ServerValidationResult.UnknownHost ->
-            "We can't find that server address. Check the URL or your network."
-        ServerValidationResult.ConnectionTimeout ->
-            "The server isn't responding. Is it online and reachable from this network?"
-        ServerValidationResult.RequestTimeout ->
-            "The server is taking too long to respond. Try again in a moment."
-        is ServerValidationResult.TlsFailure ->
-            "Secure connection failed. The server's certificate may be self-signed or expired."
-        ServerValidationResult.NotNextcloud ->
-            "That address doesn't look like a Nextcloud server."
-        ServerValidationResult.NotInstalled ->
-            "Nextcloud is reachable but not fully installed yet. Finish the web installer first."
-        ServerValidationResult.MaintenanceMode ->
-            "The server is in maintenance mode. Try again later."
-        is ServerValidationResult.ServerError ->
-            "The server returned an error ($statusCode). Try again in a moment."
-        is ServerValidationResult.ClientError ->
-            "The server rejected the request ($statusCode). Check the URL or ask your admin."
-        is ServerValidationResult.Unknown ->
-            "Couldn't verify the server. ${cause.orEmpty()}".trim()
-    }
-
-    /**
-     * Tailored message for the post-`/login/v2` endpoint probe. The server
-     * is reachable (we just got a 200 back from it) but it told us to poll a
-     * URL we can't reach — almost always an `overwrite.cli.url` issue,
-     * unless the connection has just dropped. The browser has not been opened yet.
-     */
-    private fun ServerValidationResult.toPollEndpointMessage(pollUrl: String): String {
-        val reason = when (this) {
-            ServerValidationResult.UnknownHost ->
-                "the app can't resolve the address \"$pollUrl\""
-            ServerValidationResult.ConnectionTimeout ->
-                "the app can't connect to \"$pollUrl\""
-            ServerValidationResult.RequestTimeout ->
-                "\"$pollUrl\" is not responding in time"
-            is ServerValidationResult.TlsFailure ->
-                "the TLS handshake to \"$pollUrl\" failed"
-            else -> "\"$pollUrl\" is not reachable"
-        }
-        return "The server says the sign-in continues at another address, but $reason. Try again and, if it keeps " +
-            "happening, ask your server admin to check `overwrite.cli.url` in Nextcloud's config.php."
     }
 
     fun performManualLogin() {
@@ -401,12 +349,12 @@ class LoginViewModel(
         }
         
         if (username.isBlank()) {
-            _manualLoginState.update { it.copy(usernameError = "Username is required") }
+            _manualLoginState.update { it.copy(usernameError = UiMessage.USERNAME_REQUIRED.text()) }
             hasError = true
         }
         
         if (password.isBlank()) {
-            _manualLoginState.update { it.copy(passwordError = "Password is required") }
+            _manualLoginState.update { it.copy(passwordError = UiMessage.PASSWORD_REQUIRED.text()) }
             hasError = true
         }
         
@@ -440,12 +388,7 @@ class LoginViewModel(
                         val saved = sessionUseCase.startSession(result.account)
                         if (saved.isFailure) {
                             logger.e(saved.exceptionOrNull()) { "Could not save the session" }
-                            _uiState.update {
-                                LoginUiState.Error(
-                                    "Signed in, but the session couldn't be saved on this device. " +
-                                        "Please try again."
-                                )
-                            }
+                            _uiState.update { LoginUiState.Error(UiMessage.SESSION_NOT_SAVED.text()) }
                             _loginFormState.update { it.copy(isPolling = false) }
                             return@launch
                         }
@@ -470,14 +413,14 @@ class LoginViewModel(
                     }
                     is AuthResult.Requires2FA -> {
                         _uiState.update { 
-                            LoginUiState.Error("This account requires 2FA. Please use the standard login flow.")
+                            LoginUiState.Error(UiMessage.LOGIN_NEEDS_2FA.text())
                         }
                     }
                 }
             } catch (e: Exception) {
                 logger.e(e) { "Manual login failed: ${e.message}" }
                 _uiState.update { 
-                    LoginUiState.Error(e.message ?: "Login failed. Please check your credentials.")
+                    LoginUiState.Error(e.uiText(UiMessage.LOGIN_FAILED))
                 }
             }
         }
@@ -500,22 +443,12 @@ class LoginViewModel(
         when (val link = parseNextcloudLoginLink(raw)) {
             NextcloudLoginLink.NotALoginLink -> {
                 logger.d { "QR discarded: not a Nextcloud login link" }
-                _uiState.update {
-                    LoginUiState.Error(
-                        "That code isn't a Nextcloud login code. On your server, open " +
-                            "Settings → Security → Create new app password to get one."
-                    )
-                }
+                _uiState.update { LoginUiState.Error(UiMessage.LOGIN_CODE_NOT_NEXTCLOUD.text()) }
             }
 
             is NextcloudLoginLink.Malformed -> {
                 logger.w { "Unreadable Nextcloud QR: ${link.reason}" }
-                _uiState.update {
-                    LoginUiState.Error(
-                        "That Nextcloud login code is incomplete or damaged. Generate a new one " +
-                            "and scan it again."
-                    )
-                }
+                _uiState.update { LoginUiState.Error(UiMessage.LOGIN_CODE_DAMAGED.text()) }
             }
 
             is NextcloudLoginLink.Valid -> signInWithScannedCredentials(link)
@@ -558,12 +491,7 @@ class LoginViewModel(
                     is AuthResult.Requires2FA -> {
                         // Should not happen: an app password skips 2FA by design. If the server
                         // asks for it anyway, better to say so than to hang.
-                        _uiState.update {
-                            LoginUiState.Error(
-                                "The server asked for a second factor, which an app password " +
-                                    "shouldn't need. Sign in with the browser instead."
-                            )
-                        }
+                        _uiState.update { LoginUiState.Error(UiMessage.LOGIN_CODE_ASKED_2FA.text()) }
                         return@launch
                     }
                 }
@@ -577,24 +505,14 @@ class LoginViewModel(
                 // token was spent in the exchange.
                 if (!loginUseCase.isAccepted(account)) {
                     logger.w { "The server rejected the QR credentials" }
-                    _uiState.update {
-                        LoginUiState.Error(
-                            "The server rejected that login code. It may have already been used " +
-                                "or revoked — generate a new one and scan it again."
-                        )
-                    }
+                    _uiState.update { LoginUiState.Error(UiMessage.LOGIN_CODE_REJECTED.text()) }
                     return@launch
                 }
 
                 val saved = sessionUseCase.startSession(account)
                 if (saved.isFailure) {
                     logger.e(saved.exceptionOrNull()) { "Could not save the QR session" }
-                    _uiState.update {
-                        LoginUiState.Error(
-                            "Signed in, but the session couldn't be saved on this device. " +
-                                "Please try again."
-                        )
-                    }
+                    _uiState.update { LoginUiState.Error(UiMessage.SESSION_NOT_SAVED.text()) }
                     return@launch
                 }
 
@@ -612,7 +530,7 @@ class LoginViewModel(
             } catch (e: Exception) {
                 logger.e(e) { "QR login failed: ${e.message}" }
                 _uiState.update {
-                    LoginUiState.Error(e.message ?: "Login failed. Please scan the code again.")
+                    LoginUiState.Error(e.uiText(UiMessage.LOGIN_CODE_FAILED))
                 }
             }
         }
@@ -645,10 +563,9 @@ class LoginViewModel(
         _uiState.update {
             LoginUiState.Error(
                 if (cause is OneTimeCodeAlreadyUsedException) {
-                    "That login code has already been used. Generate a new one on your server and " +
-                        "scan it again."
+                    UiMessage.LOGIN_CODE_USED.text()
                 } else {
-                    cause?.message ?: "Couldn't use that login code. Generate a new one and try again."
+                    cause?.uiText() ?: UiMessage.LOGIN_CODE_NOT_REDEEMED.text()
                 }
             )
         }
@@ -682,11 +599,7 @@ class LoginViewModel(
             // spinning indefinitely without a single message.
             if (Clock.System.now().toEpochMilliseconds() > deadline) {
                 logger.w { "Login flow polling timed out after ${POLL_TIMEOUT_MS / 60_000} minutes" }
-                _uiState.update {
-                    LoginUiState.Error(
-                        "The login didn't complete in time. Check the server and try again."
-                    )
-                }
+                _uiState.update { LoginUiState.Error(UiMessage.LOGIN_TIMEOUT.text()) }
                 _loginFormState.update { it.copy(isPolling = false) }
                 return
             }
@@ -705,12 +618,7 @@ class LoginViewModel(
                         val saved = sessionUseCase.startSession(result.account)
                         if (saved.isFailure) {
                             logger.e(saved.exceptionOrNull()) { "Could not save the session" }
-                            _uiState.update {
-                                LoginUiState.Error(
-                                    "Signed in, but the session couldn't be saved on this device. " +
-                                        "Please try again."
-                                )
-                            }
+                            _uiState.update { LoginUiState.Error(UiMessage.SESSION_NOT_SAVED.text()) }
                             _loginFormState.update { it.copy(isPolling = false) }
                             return
                         }

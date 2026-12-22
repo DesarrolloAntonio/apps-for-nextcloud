@@ -1,6 +1,5 @@
 package com.desarrollodroide.nextcloudapps.feature.bookmarks.viewmodel
 
-import kotlinx.coroutines.CompletableDeferred
 import com.desarrollodroide.nextcloudapps.domain.usecase.bookmarks.GetBookmarksUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.bookmarks.ManageBookmarksUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.bookmarks.ManageFoldersUseCase
@@ -9,9 +8,23 @@ import com.desarrollodroide.nextcloudapps.domain.usecase.bookmarks.ManageTagsUse
 import com.desarrollodroide.nextcloudapps.domain.usecase.bookmarks.SyncPendingBookmarksUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.SessionUseCase
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.models.BookmarkFilter
-import com.desarrollodroide.nextcloudapps.model.bookmarks.Folder
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.models.BookmarkSortBy
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.models.BookmarkViewMode
+import com.desarrollodroide.nextcloudapps.model.bookmarks.Folder
+import com.desarrollodroide.nextcloudapps.model.text.UiMessage
+import com.desarrollodroide.nextcloudapps.model.text.UiText
+import com.desarrollodroide.nextcloudapps.model.text.because
+import com.desarrollodroide.nextcloudapps.model.text.count
+import com.desarrollodroide.nextcloudapps.model.text.text
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertIs
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -19,14 +32,6 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
-import kotlin.test.AfterTest
-import kotlin.test.BeforeTest
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertFalse
-import kotlin.test.assertNotNull
-import kotlin.test.assertNull
-import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class BookmarksViewModelTest {
@@ -149,7 +154,7 @@ class BookmarksViewModelTest {
     fun `init without session shows error`() = runTest {
         val viewModel = createViewModel(withAccount = false)
 
-        assertEquals("No active session found", viewModel.uiState.value.error)
+        assertEquals(UiMessage.NOT_SIGNED_IN.text(), viewModel.uiState.value.error)
     }
 
     @Test
@@ -190,7 +195,7 @@ class BookmarksViewModelTest {
 
         viewModel.loadBookmarks()
 
-        assertEquals("Network error", viewModel.uiState.value.error)
+        assertEquals(UiText.Raw("Network error"), viewModel.uiState.value.error)
         assertFalse(viewModel.uiState.value.isLoading)
     }
 
@@ -199,7 +204,7 @@ class BookmarksViewModelTest {
         bookmarksRepo.getBookmarksResult = Result.failure(Exception("No network"))
         val viewModel = createViewModel()
         advanceUntilIdle()
-        assertEquals("No network", viewModel.uiState.value.error)
+        assertEquals(UiText.Raw("No network"), viewModel.uiState.value.error)
 
         viewModel.clearError()
         viewModel.updateSearchQuery("kotlin")
@@ -260,8 +265,10 @@ class BookmarksViewModelTest {
 
         viewModel.createBookmark("https://fail.com", "Fail")
 
-        val snack = viewModel.uiState.value.snackbarMessage ?: ""
-        assertTrue(snack.contains("Failed"), "Expected snackbar to mention the failure, got: '$snack'")
+        assertEquals(
+            UiMessage.BOOKMARK_NOT_CREATED.because(RuntimeException("Failed")),
+            viewModel.uiState.value.snackbarMessage
+        )
     }
 
     // MARK: - deleteBookmark
@@ -283,7 +290,10 @@ class BookmarksViewModelTest {
 
         viewModel.deleteBookmark(1)
 
-        assertTrue(viewModel.uiState.value.snackbarMessage?.contains("Delete failed") == true)
+        assertEquals(
+            UiMessage.BOOKMARK_NOT_DELETED.because(Exception("Delete failed")),
+            viewModel.uiState.value.snackbarMessage
+        )
         assertNull(viewModel.uiState.value.error)
     }
 
@@ -600,15 +610,15 @@ class BookmarksViewModelTest {
     @Test
     fun `what the server refused is told also when the queue is drained from elsewhere`() = runTest {
         // As soon as there is network, the queue is drained in the background, with the list open or closed.
-        syncManager.notices.value = listOf("Couldn't change \"A\"")
+        syncManager.notices.value = listOf(UiText.Raw("A"))
         val viewModel = createViewModel()
         advanceUntilIdle()
-        assertEquals("Couldn't change \"A\"", viewModel.uiState.value.snackbarMessage)
+        assertEquals(UiText.Raw("A"), viewModel.uiState.value.snackbarMessage)
 
-        syncManager.notices.value = listOf("Couldn't change \"B\"", "Couldn't delete \"C\"")
+        syncManager.notices.value = listOf(UiText.Raw("B"), UiText.Raw("C"))
         advanceUntilIdle()
 
-        assertEquals("Couldn't change \"B\"\nCouldn't delete \"C\"", viewModel.uiState.value.snackbarMessage)
+        assertEquals(UiText.Lines(listOf(UiText.Raw("B"), UiText.Raw("C"))), viewModel.uiState.value.snackbarMessage)
         assertTrue(syncManager.notices.value.isEmpty(), "each one is told once")
     }
 
@@ -688,9 +698,9 @@ class BookmarksViewModelTest {
 
         assertEquals(1, bookmarksRepo.emptyTrashCalls)
         // The failure cannot go silent: a half-done deletion must not pass as a success.
-        assertTrue(
-            viewModel.uiState.value.snackbarMessage?.contains("Failed to empty trash") == true,
-            "the emptyTrash failure did not reach the user: ${viewModel.uiState.value.snackbarMessage}"
+        assertEquals(
+            UiMessage.TRASH_NOT_EMPTIED.because(RuntimeException("offline")),
+            viewModel.uiState.value.snackbarMessage
         )
         // And it refreshes anyway, to reflect what really remained in the trash.
         assertTrue(bookmarksRepo.getBookmarksCalls.size > loadsBefore)
@@ -715,9 +725,9 @@ class BookmarksViewModelTest {
         network.complete(Unit)                        // the reload answers late
         advanceUntilIdle()
 
-        assertTrue(
-            viewModel.uiState.value.snackbarMessage?.contains("Failed to empty trash") == true,
-            "the emptying notice was lost: ${viewModel.uiState.value.snackbarMessage}"
+        assertEquals(
+            UiMessage.TRASH_NOT_EMPTIED.because(RuntimeException("offline")),
+            viewModel.uiState.value.snackbarMessage
         )
     }
 
@@ -802,8 +812,10 @@ class BookmarksViewModelTest {
         viewModel.moveBookmarkToFolder(testBookmark(id = 7, folders = listOf(2)), targetFolderId = 9)
         advanceUntilIdle()
 
-        val message = viewModel.uiState.value.snackbarMessage.orEmpty()
-        assertTrue("that folder no longer exists" in message, message)
+        assertEquals(
+            UiMessage.BOOKMARK_NOT_MOVED.because(Exception("that folder no longer exists")),
+            viewModel.uiState.value.snackbarMessage
+        )
     }
 
     // MARK: - Do not prune on an incomplete paged fetch
@@ -1042,7 +1054,7 @@ class BookmarksViewModelTest {
         advanceUntilIdle()
 
         assertEquals(listOf(1, 5), bookmarksRepo.updateBookmarkCalls.map { it.second })
-        assertEquals("2 bookmarks moved", viewModel.uiState.value.snackbarMessage)
+        assertEquals(UiMessage.BOOKMARKS_MOVED.count(2), viewModel.uiState.value.snackbarMessage)
     }
 
     // ── Foreign folders must not enter a batch ──
@@ -1229,10 +1241,10 @@ class BookmarksViewModelTest {
         viewModel.deleteSelectedFolders()
         advanceUntilIdle()
 
-        val msg = viewModel.uiState.value.snackbarMessage
-        assertNotNull(msg)
-        assertTrue(msg.contains("2 deleted"), "it should say how many were deleted: $msg")
-        assertTrue(msg.contains("1 failed"), "and above all how many were NOT: $msg")
+        // How many were deleted and, above all, how many were NOT, with the reason of the last one.
+        val message = assertIs<UiText.Of>(viewModel.uiState.value.snackbarMessage)
+        assertEquals(UiMessage.WITH_REASON, message.message)
+        assertEquals(UiMessage.SOME_NOT_DELETED.text(2, 1), message.args.first())
     }
 
     @Test
@@ -1248,10 +1260,7 @@ class BookmarksViewModelTest {
         viewModel.deleteSelectedFolders()
         advanceUntilIdle()
 
-        val msg = viewModel.uiState.value.snackbarMessage
-        assertNotNull(msg)
-        assertEquals("2 folders deleted", msg)
-        assertFalse(msg.contains("failed"))
+        assertEquals(UiMessage.FOLDERS_DELETED.count(2), viewModel.uiState.value.snackbarMessage)
     }
 
     // ── If the list is cut, it says so ──
@@ -1267,9 +1276,7 @@ class BookmarksViewModelTest {
 
         assertEquals(101, bookmarksRepo.lastRequestedLimit, "one extra must be requested to know")
         assertEquals(100, viewModel.uiState.value.bookmarks.size)
-        val msg = viewModel.uiState.value.snackbarMessage
-        assertNotNull(msg)
-        assertTrue(msg.contains("there are more"), "the cut must not be silent: $msg")
+        assertEquals(UiMessage.SHOWING_FIRST_BOOKMARKS.text(100), viewModel.uiState.value.snackbarMessage)
     }
 
     @Test

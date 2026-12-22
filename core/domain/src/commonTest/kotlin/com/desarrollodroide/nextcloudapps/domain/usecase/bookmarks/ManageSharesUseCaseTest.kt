@@ -1,5 +1,8 @@
 package com.desarrollodroide.nextcloudapps.domain.usecase.bookmarks
 
+import com.desarrollodroide.nextcloudapps.model.text.UiMessage
+import com.desarrollodroide.nextcloudapps.model.text.text
+import com.desarrollodroide.nextcloudapps.model.text.uiText
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runTest
 import kotlin.test.BeforeTest
@@ -51,7 +54,7 @@ class ManageSharesUseCaseTest {
         val result = useCase.shareWithUser(account, folderId = 1, username = "")
 
         assertTrue(result.isFailure)
-        assertEquals("Username cannot be empty", result.exceptionOrNull()?.message)
+        assertEquals(UiMessage.FOLDER_SHARE_USER_EMPTY.text(), result.exceptionOrNull()?.uiText())
         assertEquals(0, repository.createShareCalls.size)
     }
 

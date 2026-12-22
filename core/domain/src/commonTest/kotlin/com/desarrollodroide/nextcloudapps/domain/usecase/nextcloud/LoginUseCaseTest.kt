@@ -2,6 +2,8 @@ package com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud
 
 import com.desarrollodroide.nextcloudapps.model.AuthResult
 import com.desarrollodroide.nextcloudapps.model.PollResponse
+import com.desarrollodroide.nextcloudapps.model.text.UiMessage
+import com.desarrollodroide.nextcloudapps.model.text.text
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runTest
 import kotlin.test.BeforeTest
@@ -53,7 +55,7 @@ class LoginUseCaseTest {
         val result = useCase.loginDirect("", "user", "pass")
 
         assertTrue(result is AuthResult.Error)
-        assertEquals("Server URL is required", (result as AuthResult.Error).message)
+        assertEquals(UiMessage.SERVER_REQUIRED.text(), (result as AuthResult.Error).message)
         assertEquals(0, authRepository.loginDirectCalls.size)
     }
 
@@ -62,7 +64,7 @@ class LoginUseCaseTest {
         val result = useCase.loginDirect("https://cloud.example.com", "", "pass")
 
         assertTrue(result is AuthResult.Error)
-        assertEquals("Username is required", (result as AuthResult.Error).message)
+        assertEquals(UiMessage.USERNAME_REQUIRED.text(), (result as AuthResult.Error).message)
     }
 
     @Test
@@ -70,7 +72,7 @@ class LoginUseCaseTest {
         val result = useCase.loginDirect("https://cloud.example.com", "user", "")
 
         assertTrue(result is AuthResult.Error)
-        assertEquals("Password is required", (result as AuthResult.Error).message)
+        assertEquals(UiMessage.PASSWORD_REQUIRED.text(), (result as AuthResult.Error).message)
     }
 
     // MARK: - startLoginFlow
@@ -90,7 +92,7 @@ class LoginUseCaseTest {
         val result = useCase.startLoginFlow("")
 
         assertTrue(result is AuthResult.Error)
-        assertEquals("Server URL is required", (result as AuthResult.Error).message)
+        assertEquals(UiMessage.SERVER_REQUIRED.text(), (result as AuthResult.Error).message)
     }
 
     // MARK: - pollLoginFlow

@@ -174,9 +174,13 @@ fun DetailsTabContent(
             // The labels are shown in the header, so they get NO row here: only the chip that opens their dialog.
             val chips = buildList<Pair<String, CardAttribute>> {
                 if (editable) add(stringResource(R.string.deck_add_labels) to CardAttribute.Labels)
-                if (editable && assignedUsers.isEmpty()) add(stringResource(R.string.deck_add_assignee) to CardAttribute.Assignees)
+                if (editable && assignedUsers.isEmpty()) add(
+                    stringResource(R.string.deck_add_assignee) to CardAttribute.Assignees
+                )
                 if (editable && due == null) add(stringResource(R.string.deck_add_due_date) to CardAttribute.DueDate)
-                if (editable && start == null) add(stringResource(R.string.deck_add_start_date) to CardAttribute.StartDate)
+                if (editable && start == null) add(
+                    stringResource(R.string.deck_add_start_date) to CardAttribute.StartDate
+                )
                 if (editable && colorHex == null) add(stringResource(R.string.deck_add_color) to CardAttribute.Color)
             }
             val hasRows = assignedUsers.isNotEmpty() || due != null || start != null || colorHex != null

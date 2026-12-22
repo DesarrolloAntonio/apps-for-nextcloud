@@ -3,6 +3,8 @@ package com.desarrollodroide.nextcloudapps.domain.usecase.deck
 import co.touchlab.kermit.Logger
 import com.desarrollodroide.nextcloudapps.domain.repository.deck.stack.StackRepository
 import com.desarrollodroide.nextcloudapps.domain.repository.nextcloud.AuthRepository
+import com.desarrollodroide.nextcloudapps.model.text.NotPossibleException
+import com.desarrollodroide.nextcloudapps.model.text.UiMessage
 
 class LoadBoardUseCase(
     private val authRepository: AuthRepository,
@@ -19,7 +21,7 @@ class LoadBoardUseCase(
      */
     suspend operator fun invoke(boardId: Int): Result<Unit> {
         val account = authRepository.getCurrentSession()
-            ?: return Result.failure(Exception("No active session"))
+            ?: return Result.failure(NotPossibleException(UiMessage.NOT_SIGNED_IN))
 
         // Decides below whether a network failure is propagated or there is local data to work with.
         val hasLocalCards = stackRepository.hasLocalCards(boardId)

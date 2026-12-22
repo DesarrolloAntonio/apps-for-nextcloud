@@ -1,0 +1,3211 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "ACTION_ARCHIVE" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Archive"
+          }
+        }
+      }
+    },
+    "ACTION_ASSIGN_TO_ME" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Assign to me"
+          }
+        }
+      }
+    },
+    "ACTION_BOARD_NOT_FOUND" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: couldn't find the card's board"
+          }
+        }
+      }
+    },
+    "ACTION_COPY" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copy"
+          }
+        }
+      }
+    },
+    "ACTION_DELETE" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete"
+          }
+        }
+      }
+    },
+    "ACTION_FAILED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ failed: %2$@"
+          }
+        }
+      }
+    },
+    "ACTION_MARK_AS_DONE" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mark as done"
+          }
+        }
+      }
+    },
+    "ACTION_MOVE" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Move"
+          }
+        }
+      }
+    },
+    "ACTION_NOT_SIGNED_IN" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: you're not signed in"
+          }
+        }
+      }
+    },
+    "ACTION_RENAME" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rename"
+          }
+        }
+      }
+    },
+    "ACTION_UNASSIGN_ME" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unassign me"
+          }
+        }
+      }
+    },
+    "ACTIVITY_NOT_LOADED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Failed to load activity"
+          }
+        }
+      }
+    },
+    "ARCHIVED_CARDS_NOT_LOADED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't load the archived cards — they're only on the server. Check your connection."
+          }
+        }
+      }
+    },
+    "ARTICLES_NOT_READ" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Failed to mark all as read"
+          }
+        }
+      }
+    },
+    "ARTICLE_NOT_READ" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Failed to mark as read"
+          }
+        }
+      }
+    },
+    "ARTICLE_NOT_UPDATED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Failed to update item"
+          }
+        }
+      }
+    },
+    "A_FOLDER" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "a folder"
+          }
+        }
+      }
+    },
+    "BOARDS_NOT_REFRESHED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't refresh the boards"
+          }
+        }
+      }
+    },
+    "BOARDS_NOT_SYNCED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't sync the boards"
+          }
+        }
+      }
+    },
+    "BOARD_ALREADY_ARCHIVED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Board is already archived"
+          }
+        }
+      }
+    },
+    "BOARD_NOT_ARCHIVED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't archive the board"
+          }
+        }
+      }
+    },
+    "BOARD_NOT_CLONED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't clone the board"
+          }
+        }
+      }
+    },
+    "BOARD_NOT_CREATED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't create the board"
+          }
+        }
+      }
+    },
+    "BOARD_NOT_DELETED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't delete the board"
+          }
+        }
+      }
+    },
+    "BOARD_NOT_DOWNLOADED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This board hasn't been downloaded yet. Connect and try again."
+          }
+        }
+      }
+    },
+    "BOARD_NOT_IN_ARCHIVE" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Board is not archived"
+          }
+        }
+      }
+    },
+    "BOARD_NOT_LOADED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't load the board"
+          }
+        }
+      }
+    },
+    "BOARD_NOT_RENAMED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't rename the board"
+          }
+        }
+      }
+    },
+    "BOARD_NOT_SHARED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't share the board"
+          }
+        }
+      }
+    },
+    "BOARD_NOT_TRANSFERRED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't transfer the ownership"
+          }
+        }
+      }
+    },
+    "BOARD_NOT_UNARCHIVED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't unarchive the board"
+          }
+        }
+      }
+    },
+    "BOARD_PERMISSIONS_NOT_UPDATED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't update the permissions"
+          }
+        }
+      }
+    },
+    "BOARD_TITLE_EMPTY" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Board title cannot be empty"
+          }
+        }
+      }
+    },
+    "BOARD_TITLE_TOO_LONG" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Board title cannot exceed %1$@ characters"
+          }
+        }
+      }
+    },
+    "BOARD_USER_NOT_REMOVED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't remove the user"
+          }
+        }
+      }
+    },
+    "BOOKMARKS_DELETED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$lld bookmark deleted"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$lld bookmarks deleted"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "BOOKMARKS_MOVED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$lld bookmark moved"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$lld bookmarks moved"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "BOOKMARKS_TAGGED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$lld bookmark tagged"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$lld bookmarks tagged"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "BOOKMARK_CHANGE_REFUSED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't change \"%1$@\": %2$@"
+          }
+        }
+      }
+    },
+    "BOOKMARK_CREATED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bookmark created"
+          }
+        }
+      }
+    },
+    "BOOKMARK_CREATED_WITHOUT_FOLDER" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bookmark created without a folder: that one no longer exists"
+          }
+        }
+      }
+    },
+    "BOOKMARK_CREATE_REFUSED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't save \"%1$@\": the server doesn't allow it"
+          }
+        }
+      }
+    },
+    "BOOKMARK_DELETED_FOREVER" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bookmark permanently deleted"
+          }
+        }
+      }
+    },
+    "BOOKMARK_DELETE_REFUSED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't delete \"%1$@\": the server doesn't allow it"
+          }
+        }
+      }
+    },
+    "BOOKMARK_IN_TRASH" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Moved to trash"
+          }
+        }
+      }
+    },
+    "BOOKMARK_LEFT_WITHOUT_FOLDER" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"%1$@\" was saved without a folder: it can't be in the one it was in"
+          }
+        }
+      }
+    },
+    "BOOKMARK_MOVED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bookmark moved"
+          }
+        }
+      }
+    },
+    "BOOKMARK_NOT_CREATED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Failed to create bookmark"
+          }
+        }
+      }
+    },
+    "BOOKMARK_NOT_DELETED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Failed to delete bookmark"
+          }
+        }
+      }
+    },
+    "BOOKMARK_NOT_MOVED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Failed to move bookmark"
+          }
+        }
+      }
+    },
+    "BOOKMARK_NOT_ON_DEVICE" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Can't delete this bookmark right now — it isn't in the local cache. Refresh and try again."
+          }
+        }
+      }
+    },
+    "BOOKMARK_NOT_RESTORED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Failed to restore bookmark"
+          }
+        }
+      }
+    },
+    "BOOKMARK_NOT_SAVED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't save the bookmark"
+          }
+        }
+      }
+    },
+    "BOOKMARK_NOT_UPDATED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Failed to update bookmark"
+          }
+        }
+      }
+    },
+    "BOOKMARK_RESTORED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bookmark restored"
+          }
+        }
+      }
+    },
+    "BOOKMARK_TITLE_TOO_LONG" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Title cannot exceed %1$@ characters"
+          }
+        }
+      }
+    },
+    "BOOKMARK_UPDATED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bookmark updated"
+          }
+        }
+      }
+    },
+    "BOOKMARK_URL_EMPTY" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "URL cannot be empty"
+          }
+        }
+      }
+    },
+    "BOOKMARK_URL_NOT_VALID" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invalid URL format"
+          }
+        }
+      }
+    },
+    "CARDS_NOT_ARCHIVED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't archive the cards"
+          }
+        }
+      }
+    },
+    "CARDS_NOT_REORDERED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't reorder the cards"
+          }
+        }
+      }
+    },
+    "CARD_COLOR_NOT_CHANGED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't change the color"
+          }
+        }
+      }
+    },
+    "CARD_DESCRIPTION_NOT_SAVED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't save the description"
+          }
+        }
+      }
+    },
+    "CARD_DUE_DATE_NOT_CHANGED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't change the due date"
+          }
+        }
+      }
+    },
+    "CARD_LABEL_NOT_ADDED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't add the label"
+          }
+        }
+      }
+    },
+    "CARD_LABEL_NOT_REMOVED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't remove the label"
+          }
+        }
+      }
+    },
+    "CARD_NOT_ARCHIVED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't archive the card"
+          }
+        }
+      }
+    },
+    "CARD_NOT_ASSIGNED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't assign the card"
+          }
+        }
+      }
+    },
+    "CARD_NOT_COPIED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't copy the card"
+          }
+        }
+      }
+    },
+    "CARD_NOT_CREATED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't create the card"
+          }
+        }
+      }
+    },
+    "CARD_NOT_DELETED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't delete the card"
+          }
+        }
+      }
+    },
+    "CARD_NOT_MOVED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't move the card"
+          }
+        }
+      }
+    },
+    "CARD_NOT_UNARCHIVED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't unarchive the card"
+          }
+        }
+      }
+    },
+    "CARD_NOT_UNASSIGNED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't unassign the card"
+          }
+        }
+      }
+    },
+    "CARD_NOT_UPDATED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't update the card"
+          }
+        }
+      }
+    },
+    "CARD_START_DATE_NOT_CHANGED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't change the start date"
+          }
+        }
+      }
+    },
+    "CARD_TITLE_EMPTY" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Card title cannot be empty"
+          }
+        }
+      }
+    },
+    "CARD_TITLE_NOT_SAVED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't save the title"
+          }
+        }
+      }
+    },
+    "CARD_TITLE_TOO_LONG" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Card title cannot exceed %1$@ characters"
+          }
+        }
+      }
+    },
+    "CHANGES_STILL_QUEUED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$lld change could not be synced. It is still queued."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$lld changes could not be synced. They are still queued."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "CHANGES_WILL_RETRY" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$lld change couldn't sync yet — will retry"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$lld changes couldn't sync yet — will retry"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "CHANGE_NOT_DISCARDED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't discard the change"
+          }
+        }
+      }
+    },
+    "CLONE_NEEDS_SERVER" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't clone the board: the server can't be reached. Try again later."
+          }
+        }
+      }
+    },
+    "COLOR_NOT_VALID" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Color must be a valid hex color (6 characters)"
+          }
+        }
+      }
+    },
+    "COMMENT_EMPTY" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comment message cannot be empty"
+          }
+        }
+      }
+    },
+    "COMMENT_TOO_LONG" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comment message cannot exceed %1$@ characters"
+          }
+        }
+      }
+    },
+    "CONFLICT_NOT_RESOLVED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't resolve the conflict"
+          }
+        }
+      }
+    },
+    "DATE_AT" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "at %1$@"
+          }
+        }
+      }
+    },
+    "DATE_DAYS_AGO" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$lld day ago"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$lld days ago"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "DATE_IN_DAYS" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "in %1$lld day"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "in %1$lld days"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "DATE_IN_MONTHS" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "in %1$lld month"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "in %1$lld months"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "DATE_IN_WEEKS" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "in %1$lld week"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "in %1$lld weeks"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "DATE_MONTHS_AGO" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$lld month ago"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$lld months ago"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "DATE_TOMORROW" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "tomorrow"
+          }
+        }
+      }
+    },
+    "DISCARD_CANCELS_DELETION" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The deletion is cancelled: it stays as it was."
+          }
+        }
+      }
+    },
+    "DISCARD_DROPS_ASSIGNMENT" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The assignment change is dropped and never reaches the server."
+          }
+        }
+      }
+    },
+    "DISCARD_DROPS_LABEL" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The label change is dropped and never reaches the server."
+          }
+        }
+      }
+    },
+    "DISCARD_LOSES_IT" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It only exists on this device, so it will be lost."
+          }
+        }
+      }
+    },
+    "DISCARD_RESTORES_SERVER" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your change is dropped and the version on the server comes back."
+          }
+        }
+      }
+    },
+    "FEED_NOT_CREATED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Failed to create feed"
+          }
+        }
+      }
+    },
+    "FEED_NOT_DELETED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Failed to delete feed"
+          }
+        }
+      }
+    },
+    "FEED_NOT_MOVED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Failed to move feed"
+          }
+        }
+      }
+    },
+    "FEED_NOT_READ" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Failed to mark feed as read"
+          }
+        }
+      }
+    },
+    "FEED_NOT_RENAMED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Failed to rename feed"
+          }
+        }
+      }
+    },
+    "FILE_EMPTY" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "File data cannot be empty"
+          }
+        }
+      }
+    },
+    "FILE_NAME_EMPTY" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "File name cannot be empty"
+          }
+        }
+      }
+    },
+    "FOLDERS_DELETED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$lld folder deleted"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$lld folders deleted"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "FOLDERS_MOVED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$lld folder moved"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$lld folders moved"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "FOLDER_CHANGE_REFUSED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't change the folder \"%1$@\": %2$@"
+          }
+        }
+      }
+    },
+    "FOLDER_CREATED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Folder created"
+          }
+        }
+      }
+    },
+    "FOLDER_CREATED_IN_ROOT" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"%1$@\" is read-only: folder created in the root"
+          }
+        }
+      }
+    },
+    "FOLDER_CREATE_REFUSED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't create the folder \"%1$@\": the server doesn't allow it"
+          }
+        }
+      }
+    },
+    "FOLDER_DELETED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Folder deleted"
+          }
+        }
+      }
+    },
+    "FOLDER_DELETED_FOREVER" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Folder permanently deleted"
+          }
+        }
+      }
+    },
+    "FOLDER_DELETE_REFUSED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't delete the folder \"%1$@\": the server doesn't allow it"
+          }
+        }
+      }
+    },
+    "FOLDER_INTO_ITSELF" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cannot move folder to itself"
+          }
+        }
+      }
+    },
+    "FOLDER_INTO_ITS_CHILD" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cannot move a folder into its own descendant"
+          }
+        }
+      }
+    },
+    "FOLDER_MOVED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Folder moved"
+          }
+        }
+      }
+    },
+    "FOLDER_NOT_CREATED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Failed to create folder"
+          }
+        }
+      }
+    },
+    "FOLDER_NOT_DELETED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Failed to delete folder"
+          }
+        }
+      }
+    },
+    "FOLDER_NOT_MOVED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Failed to move folder"
+          }
+        }
+      }
+    },
+    "FOLDER_NOT_RENAMED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Failed to rename folder"
+          }
+        }
+      }
+    },
+    "FOLDER_NOT_RESTORED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Failed to restore folder"
+          }
+        }
+      }
+    },
+    "FOLDER_NOT_SHARED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Failed to share"
+          }
+        }
+      }
+    },
+    "FOLDER_NOW_IN_ROOT" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The folder \"%1$@\" is now in the root: the one it was in no longer exists"
+          }
+        }
+      }
+    },
+    "FOLDER_PERMISSIONS_NOT_UPDATED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Failed to update permissions"
+          }
+        }
+      }
+    },
+    "FOLDER_RENAMED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Folder renamed"
+          }
+        }
+      }
+    },
+    "FOLDER_RESTORED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Folder restored"
+          }
+        }
+      }
+    },
+    "FOLDER_ROOT_NOT_DELETED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cannot delete root folder"
+          }
+        }
+      }
+    },
+    "FOLDER_ROOT_NOT_MOVED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cannot move root folder"
+          }
+        }
+      }
+    },
+    "FOLDER_SHARED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shared with %1$@"
+          }
+        }
+      }
+    },
+    "FOLDER_SHARE_NOT_REMOVED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Failed to remove share"
+          }
+        }
+      }
+    },
+    "FOLDER_SHARE_REMOVED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Share removed"
+          }
+        }
+      }
+    },
+    "FOLDER_SHARE_USER_EMPTY" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Username cannot be empty"
+          }
+        }
+      }
+    },
+    "FOLDER_TITLE_EMPTY" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Folder title cannot be empty"
+          }
+        }
+      }
+    },
+    "FOLDER_TITLE_TOO_LONG" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Folder title cannot exceed %1$@ characters"
+          }
+        }
+      }
+    },
+    "LABEL_NOT_CREATED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't create the label"
+          }
+        }
+      }
+    },
+    "LABEL_NOT_DELETED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't delete the label"
+          }
+        }
+      }
+    },
+    "LABEL_NOT_UPDATED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't update the label"
+          }
+        }
+      }
+    },
+    "LABEL_TITLE_EMPTY" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Label title cannot be empty"
+          }
+        }
+      }
+    },
+    "LISTS_NOT_REORDERED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't reorder the lists"
+          }
+        }
+      }
+    },
+    "LISTS_OF_BOARD_NOT_LOADED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't load the lists of that board"
+          }
+        }
+      }
+    },
+    "LISTS_REORDER_NEEDS_NO_SEARCH" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clear the search to reorder lists"
+          }
+        }
+      }
+    },
+    "LIST_NOT_CREATED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't create the list"
+          }
+        }
+      }
+    },
+    "LIST_NOT_DELETED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't delete the list"
+          }
+        }
+      }
+    },
+    "LIST_NOT_RENAMED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't rename the list"
+          }
+        }
+      }
+    },
+    "LIST_TITLE_EMPTY" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "List title cannot be empty"
+          }
+        }
+      }
+    },
+    "LIST_TITLE_TOO_LONG" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "List title cannot exceed %1$@ characters"
+          }
+        }
+      }
+    },
+    "LOGIN_ADDRESS_NOT_CONNECTED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "the app can't connect to \"%1$@\""
+          }
+        }
+      }
+    },
+    "LOGIN_ADDRESS_NOT_REACHABLE" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"%1$@\" is not reachable"
+          }
+        }
+      }
+    },
+    "LOGIN_ADDRESS_NOT_RESOLVED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "the app can't resolve the address \"%1$@\""
+          }
+        }
+      }
+    },
+    "LOGIN_ADDRESS_NOT_SECURE" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "the TLS handshake to \"%1$@\" failed"
+          }
+        }
+      }
+    },
+    "LOGIN_ADDRESS_TOO_SLOW" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"%1$@\" is not responding in time"
+          }
+        }
+      }
+    },
+    "LOGIN_CODE_ASKED_2FA" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The server asked for a second factor, which an app password shouldn't need. Sign in with the browser instead."
+          }
+        }
+      }
+    },
+    "LOGIN_CODE_DAMAGED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "That Nextcloud login code is incomplete or damaged. Generate a new one and scan it again."
+          }
+        }
+      }
+    },
+    "LOGIN_CODE_FAILED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Login failed. Please scan the code again."
+          }
+        }
+      }
+    },
+    "LOGIN_CODE_NOT_NEXTCLOUD" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "That code isn't a Nextcloud login code. On your server, open Settings → Security → Create new app password to get one."
+          }
+        }
+      }
+    },
+    "LOGIN_CODE_NOT_RECOGNISED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The server doesn't recognise that code (401)."
+          }
+        }
+      }
+    },
+    "LOGIN_CODE_NOT_REDEEMED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't use that login code. Generate a new one and try again."
+          }
+        }
+      }
+    },
+    "LOGIN_CODE_NOT_REDEEMED_BECAUSE" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't redeem the code (%1$@)."
+          }
+        }
+      }
+    },
+    "LOGIN_CODE_REJECTED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The server rejected that login code. It may have already been used or revoked — generate a new one and scan it again."
+          }
+        }
+      }
+    },
+    "LOGIN_CODE_USED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "That login code has already been used. Generate a new one on your server and scan it again."
+          }
+        }
+      }
+    },
+    "LOGIN_CONTINUES_ELSEWHERE" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The server says the sign-in continues at another address, but %1$@. Try again and, if it keeps happening, ask your server admin to check `overwrite.cli.url` in Nextcloud's config.php."
+          }
+        }
+      }
+    },
+    "LOGIN_FAILED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Login failed. Please check your credentials."
+          }
+        }
+      }
+    },
+    "LOGIN_FAILED_BECAUSE" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Login failed (%1$@)."
+          }
+        }
+      }
+    },
+    "LOGIN_NEEDS_2FA" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This account requires 2FA. Please use the standard login flow."
+          }
+        }
+      }
+    },
+    "LOGIN_NOT_STARTED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Failed to start login flow"
+          }
+        }
+      }
+    },
+    "LOGIN_TIMEOUT" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The login didn't complete in time. Check the server and try again."
+          }
+        }
+      }
+    },
+    "LOGIN_WRONG_PASSWORD" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invalid username or password."
+          }
+        }
+      }
+    },
+    "NEWS_FOLDER_NOT_READ" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Failed to mark folder as read"
+          }
+        }
+      }
+    },
+    "NEWS_NOT_SYNCED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Failed to sync"
+          }
+        }
+      }
+    },
+    "NEWS_SYNC_FAILED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sync failed"
+          }
+        }
+      }
+    },
+    "NOTES_NOT_LOADED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Failed to load notes"
+          }
+        }
+      }
+    },
+    "NOTE_CHANGED_ON_SERVER" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The note changed on the server. Check the sync conflicts."
+          }
+        }
+      }
+    },
+    "NOTE_CREATED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Note created"
+          }
+        }
+      }
+    },
+    "NOTE_DELETED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Note deleted"
+          }
+        }
+      }
+    },
+    "NOTE_DELETED_ON_SERVER" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This note was deleted on the server"
+          }
+        }
+      }
+    },
+    "NOTE_DELETE_REFUSED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The server doesn't let you delete “%1$@”, so it's back in the list."
+          }
+        }
+      }
+    },
+    "NOTE_EMPTY" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Note must have a title or content"
+          }
+        }
+      }
+    },
+    "NOTE_KEPT_IN_COPY" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%1$@” is shared with you as read-only. What you wrote is in a new note, “%1$@ (copy)”."
+          }
+        }
+      }
+    },
+    "NOTE_LOCKED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The note is locked on the server right now. Your change is saved here and will sync."
+          }
+        }
+      }
+    },
+    "NOTE_LOCKED_IN_CONFLICT" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The note is locked on the server right now. Nothing was lost — try again in a moment."
+          }
+        }
+      }
+    },
+    "NOTE_NOT_DELETED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't delete the note"
+          }
+        }
+      }
+    },
+    "NOTE_NOT_SAVED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't save the note"
+          }
+        }
+      }
+    },
+    "NOTE_NOT_UPDATED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't update the note"
+          }
+        }
+      }
+    },
+    "NOTE_READ_ONLY" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You don't have permission to edit this note — it's shared with you as read-only."
+          }
+        }
+      }
+    },
+    "NOTE_SAVED_IN_CONFLICT" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saved on this device — it also changed on the server. Resolve the conflict"
+          }
+        }
+      }
+    },
+    "NOTE_UPDATED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Note updated"
+          }
+        }
+      }
+    },
+    "NOT_SIGNED_IN" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You're not signed in."
+          }
+        }
+      }
+    },
+    "NOT_SYNCED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't sync"
+          }
+        }
+      }
+    },
+    "NO_FOLDER" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No folder"
+          }
+        }
+      }
+    },
+    "PASSWORD_REQUIRED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Password is required"
+          }
+        }
+      }
+    },
+    "PENDING_BOARD_CREATE" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Create board: %1$@"
+          }
+        }
+      }
+    },
+    "PENDING_BOARD_CREATE_DETAIL" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Creating new board"
+          }
+        }
+      }
+    },
+    "PENDING_BOARD_DELETE" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete board: %1$@"
+          }
+        }
+      }
+    },
+    "PENDING_BOARD_DELETE_DETAIL" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Removing board from server"
+          }
+        }
+      }
+    },
+    "PENDING_BOARD_UPDATE" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Update board: %1$@"
+          }
+        }
+      }
+    },
+    "PENDING_BOARD_UPDATE_DETAIL" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saving changes to board"
+          }
+        }
+      }
+    },
+    "PENDING_CARD_COPY" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copy card: %1$@"
+          }
+        }
+      }
+    },
+    "PENDING_CARD_COPY_DETAIL" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copying card to another board"
+          }
+        }
+      }
+    },
+    "PENDING_CARD_CREATE" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Create card: %1$@"
+          }
+        }
+      }
+    },
+    "PENDING_CARD_CREATE_DETAIL" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Creating new card"
+          }
+        }
+      }
+    },
+    "PENDING_CARD_DELETE" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete card: %1$@"
+          }
+        }
+      }
+    },
+    "PENDING_CARD_DELETE_DETAIL" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Removing card from server"
+          }
+        }
+      }
+    },
+    "PENDING_CARD_UPDATE" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Update card: %1$@"
+          }
+        }
+      }
+    },
+    "PENDING_CARD_UPDATE_DETAIL" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saving changes to card"
+          }
+        }
+      }
+    },
+    "PENDING_COMMENT_CREATE" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Create comment"
+          }
+        }
+      }
+    },
+    "PENDING_COMMENT_DELETE" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete comment"
+          }
+        }
+      }
+    },
+    "PENDING_COMMENT_UPDATE" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Update comment"
+          }
+        }
+      }
+    },
+    "PENDING_LABEL_ASSIGN" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add label: %1$@"
+          }
+        }
+      }
+    },
+    "PENDING_LABEL_CREATE" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Create label: %1$@"
+          }
+        }
+      }
+    },
+    "PENDING_LABEL_CREATE_DETAIL" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Creating new label"
+          }
+        }
+      }
+    },
+    "PENDING_LABEL_DELETE" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete label: %1$@"
+          }
+        }
+      }
+    },
+    "PENDING_LABEL_DELETE_DETAIL" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Removing label from server"
+          }
+        }
+      }
+    },
+    "PENDING_LABEL_UNASSIGN" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove label: %1$@"
+          }
+        }
+      }
+    },
+    "PENDING_LABEL_UPDATE" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Update label: %1$@"
+          }
+        }
+      }
+    },
+    "PENDING_LABEL_UPDATE_DETAIL" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saving changes to label"
+          }
+        }
+      }
+    },
+    "PENDING_LIST" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "List: %1$@"
+          }
+        }
+      }
+    },
+    "PENDING_LIST_CREATE_DETAIL" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Creating new list"
+          }
+        }
+      }
+    },
+    "PENDING_LIST_DELETE_DETAIL" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deleting list"
+          }
+        }
+      }
+    },
+    "PENDING_LIST_UPDATE_DETAIL" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Updating list"
+          }
+        }
+      }
+    },
+    "PENDING_USER_ASSIGN" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Assign user"
+          }
+        }
+      }
+    },
+    "PENDING_USER_UNASSIGN" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unassign user"
+          }
+        }
+      }
+    },
+    "PUBLIC_LINK_CREATED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Public link created"
+          }
+        }
+      }
+    },
+    "PUBLIC_LINK_NOT_CHANGED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't change the public link"
+          }
+        }
+      }
+    },
+    "PUBLIC_LINK_REMOVED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Public link removed"
+          }
+        }
+      }
+    },
+    "REASON_BEING_DELETED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "it is being deleted"
+          }
+        }
+      }
+    },
+    "REASON_FOLDER_GONE" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "that folder no longer exists"
+          }
+        }
+      }
+    },
+    "REASON_GONE" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "it no longer exists on the server"
+          }
+        }
+      }
+    },
+    "REASON_INSIDE_ITSELF" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "it can't go inside itself"
+          }
+        }
+      }
+    },
+    "REASON_NOT_ALLOWED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "the server doesn't allow it"
+          }
+        }
+      }
+    },
+    "REASON_ORIGINAL_STAYS" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "it was copied, but the original can't be removed"
+          }
+        }
+      }
+    },
+    "REASON_PARENT_GONE" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "the folder to put it in no longer exists"
+          }
+        }
+      }
+    },
+    "REASON_REFRESH" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "refresh the list and try again"
+          }
+        }
+      }
+    },
+    "REASON_URL_REFUSED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "the address isn't valid, or another bookmark already has it"
+          }
+        }
+      }
+    },
+    "SERVER_ANSWERED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "the server answered %1$@"
+          }
+        }
+      }
+    },
+    "SERVER_CONNECTED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connected to Nextcloud %1$@."
+          }
+        }
+      }
+    },
+    "SERVER_ERROR" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The server returned an error (%1$@). Try again in a moment."
+          }
+        }
+      }
+    },
+    "SERVER_IN_MAINTENANCE" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The server is in maintenance mode. Try again later."
+          }
+        }
+      }
+    },
+    "SERVER_NOT_FOUND" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "We can't find that server address. Check the URL or your network."
+          }
+        }
+      }
+    },
+    "SERVER_NOT_INSTALLED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nextcloud is reachable but not fully installed yet. Finish the web installer first."
+          }
+        }
+      }
+    },
+    "SERVER_NOT_NEXTCLOUD" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "That address doesn't look like a Nextcloud server."
+          }
+        }
+      }
+    },
+    "SERVER_NOT_RESPONDING" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The server isn't responding. Is it online and reachable from this network?"
+          }
+        }
+      }
+    },
+    "SERVER_NOT_SECURE" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Secure connection failed. The server's certificate may be self-signed or expired."
+          }
+        }
+      }
+    },
+    "SERVER_NOT_VERIFIED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't verify the server."
+          }
+        }
+      }
+    },
+    "SERVER_NOT_VERIFIED_BECAUSE" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't verify the server. %1$@"
+          }
+        }
+      }
+    },
+    "SERVER_REJECTED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The server rejected the request (%1$@). Check the URL or ask your admin."
+          }
+        }
+      }
+    },
+    "SERVER_REQUIRED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Server URL is required"
+          }
+        }
+      }
+    },
+    "SERVER_TOO_SLOW" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The server is taking too long to respond. Try again in a moment."
+          }
+        }
+      }
+    },
+    "SERVER_URL_NOT_VALID" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Please enter a valid server URL."
+          }
+        }
+      }
+    },
+    "SESSION_NOT_SAVED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Signed in, but the session couldn't be saved on this device. Please try again."
+          }
+        }
+      }
+    },
+    "SHOWING_FIRST_BOOKMARKS" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Showing the first %1$@ — there are more"
+          }
+        }
+      }
+    },
+    "SHOWING_SAVED_ARTICLES" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't sync — showing saved articles"
+          }
+        }
+      }
+    },
+    "SHOWING_SAVED_BOOKMARKS" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't sync — showing saved bookmarks"
+          }
+        }
+      }
+    },
+    "SHOWING_SAVED_NOTES" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't sync — showing saved notes"
+          }
+        }
+      }
+    },
+    "SOME_CARDS_NOT_ARCHIVED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$lld card couldn't be archived"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$lld cards couldn't be archived"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "SOME_LISTS_NOT_REORDERED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$lld list couldn't be reordered"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$lld lists couldn't be reordered"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "SOME_NOT_DELETED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ deleted, %2$@ failed"
+          }
+        }
+      }
+    },
+    "SOME_NOT_MOVED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ moved, %2$@ failed"
+          }
+        }
+      }
+    },
+    "SOME_NOT_TAGGED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ tagged, %2$@ failed"
+          }
+        }
+      }
+    },
+    "TAG_DELETED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tag deleted"
+          }
+        }
+      }
+    },
+    "TAG_EMPTY" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tag cannot be empty"
+          }
+        }
+      }
+    },
+    "TAG_NOT_DELETED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Failed to delete tag"
+          }
+        }
+      }
+    },
+    "TAG_NOT_RENAMED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Failed to rename tag"
+          }
+        }
+      }
+    },
+    "TAG_RENAMED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tag renamed"
+          }
+        }
+      }
+    },
+    "TAG_SAME" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Old and new tags are the same"
+          }
+        }
+      }
+    },
+    "TAG_STILL_THERE" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The server accepted the rename but the tag is still called \"%1$@\". Tags can only be renamed on bookmarks you own."
+          }
+        }
+      }
+    },
+    "TAG_TOO_LONG" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tag name cannot exceed %1$@ characters"
+          }
+        }
+      }
+    },
+    "TRASH_EMPTIED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trash emptied"
+          }
+        }
+      }
+    },
+    "TRASH_KEPT_ITEMS" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "The server kept %1$lld item in the trash"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "The server kept %1$lld items in the trash"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "TRASH_NOT_EMPTIED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Failed to empty trash"
+          }
+        }
+      }
+    },
+    "UNKNOWN_ERROR" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "unknown error"
+          }
+        }
+      }
+    },
+    "USERNAME_REQUIRED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Username is required"
+          }
+        }
+      }
+    },
+    "USERS_NOT_SEARCHED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't search for users"
+          }
+        }
+      }
+    },
+    "WITH_REASON" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: %2$@"
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

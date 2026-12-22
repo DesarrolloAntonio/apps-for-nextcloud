@@ -1,6 +1,5 @@
 package com.desarrollodroide.nextcloudapps.feature.news.viewmodel
 
-import kotlinx.coroutines.flow.MutableStateFlow
 import com.desarrollodroide.nextcloudapps.domain.usecase.news.GetNewsItemsUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.news.ManageNewsFeedsUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.news.ManageNewsFoldersUseCase
@@ -9,17 +8,10 @@ import com.desarrollodroide.nextcloudapps.domain.usecase.news.NewsPreferencesUse
 import com.desarrollodroide.nextcloudapps.domain.usecase.news.SyncNewsUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.SessionUseCase
 import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsFilter
-import com.desarrollodroide.nextcloudapps.feature.news.ui.models.SHOWING_SAVED_ARTICLES
 import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsUiAction
-import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.test.UnconfinedTestDispatcher
-import kotlinx.coroutines.test.advanceTimeBy
-import kotlinx.coroutines.test.advanceUntilIdle
-import kotlinx.coroutines.test.resetMain
-import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.test.setMain
+import com.desarrollodroide.nextcloudapps.model.text.UiMessage
+import com.desarrollodroide.nextcloudapps.model.text.UiText
+import com.desarrollodroide.nextcloudapps.model.text.text
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -28,6 +20,16 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class NewsViewModelTest {
@@ -98,7 +100,7 @@ class NewsViewModelTest {
 
         val viewModel = createViewModel()
 
-        assertEquals("No active session found", viewModel.uiState.value.error)
+        assertEquals(UiMessage.NOT_SIGNED_IN.text(), viewModel.uiState.value.error)
         assertFalse(viewModel.uiState.value.isLoading)
     }
 
@@ -126,7 +128,7 @@ class NewsViewModelTest {
         assertFalse(viewModel.uiState.value.isLoading)
         assertEquals(1, viewModel.uiState.value.feeds.size)
         // But saying so, or yesterday's articles would pass for today's.
-        assertEquals(SHOWING_SAVED_ARTICLES, viewModel.uiState.value.notice)
+        assertEquals(UiMessage.SHOWING_SAVED_ARTICLES.text(), viewModel.uiState.value.notice)
     }
 
     @Test
@@ -136,7 +138,7 @@ class NewsViewModelTest {
 
         val viewModel = createViewModel()
 
-        assertEquals("Failed to sync: Network error", viewModel.uiState.value.error)
+        assertEquals(failed(UiMessage.NEWS_NOT_SYNCED, "Network error"), viewModel.uiState.value.error)
     }
 
     @Test
@@ -290,7 +292,7 @@ class NewsViewModelTest {
 
         viewModel.onAction(NewsUiAction.ToggleItemRead(itemId = 5, isCurrentlyRead = false))
 
-        assertEquals("Failed to update item: Network error", viewModel.uiState.value.error)
+        assertEquals(failed(UiMessage.ARTICLE_NOT_UPDATED, "Network error"), viewModel.uiState.value.error)
     }
 
     // MARK: - ToggleItemStarred
@@ -492,7 +494,13 @@ class NewsViewModelTest {
 
         viewModel.onAction(NewsUiAction.CreateFeed("https://no-existe.example.com/rss", null))
 
-        assertEquals("Failed to create feed: 404 Not Found", viewModel.uiState.value.error)
+        assertEquals(
+            UiMessage.WITH_REASON.text(
+                UiMessage.FEED_NOT_CREATED.text(),
+                UiMessage.SERVER_ANSWERED.text("404 Not Found")
+            ),
+            viewModel.uiState.value.error
+        )
     }
 
     @Test
@@ -504,7 +512,7 @@ class NewsViewModelTest {
 
         viewModel.onAction(NewsUiAction.CreateFeed("https://no-existe.example.com/rss", null))
 
-        assertEquals("Failed to create feed: 404 Not Found", viewModel.uiState.value.error)
+        assertEquals(failed(UiMessage.FEED_NOT_CREATED, "404 Not Found"), viewModel.uiState.value.error)
     }
 
     // MARK: - UpdateSearchQuery
@@ -576,7 +584,7 @@ class NewsViewModelTest {
 
         viewModel.onAction(NewsUiAction.CreateFeed(url = "invalid", folderId = null))
 
-        assertEquals("Failed to create feed: Invalid feed URL", viewModel.uiState.value.error)
+        assertEquals(failed(UiMessage.FEED_NOT_CREATED, "Invalid feed URL"), viewModel.uiState.value.error)
         assertFalse(viewModel.uiState.value.isLoading)
     }
 
@@ -605,7 +613,7 @@ class NewsViewModelTest {
 
         viewModel.onAction(NewsUiAction.DeleteFeed(feedId = 1))
 
-        assertEquals("Failed to delete feed: Cannot delete", viewModel.uiState.value.error)
+        assertEquals(failed(UiMessage.FEED_NOT_DELETED, "Cannot delete"), viewModel.uiState.value.error)
     }
 
     // MARK: - RenameFeed
@@ -618,7 +626,7 @@ class NewsViewModelTest {
 
         viewModel.onAction(NewsUiAction.RenameFeed(feedId = 1, newTitle = "New Name"))
 
-        assertEquals("Failed to rename feed: Rename failed", viewModel.uiState.value.error)
+        assertEquals(failed(UiMessage.FEED_NOT_RENAMED, "Rename failed"), viewModel.uiState.value.error)
     }
 
     // MARK: - MoveFeed
@@ -654,7 +662,7 @@ class NewsViewModelTest {
 
         viewModel.onAction(NewsUiAction.MoveFeed(feedId = 1, folderId = 2))
 
-        assertEquals("Failed to move feed: Move failed", viewModel.uiState.value.error)
+        assertEquals(failed(UiMessage.FEED_NOT_MOVED, "Move failed"), viewModel.uiState.value.error)
     }
 
     // MARK: - CreateFolder
@@ -679,7 +687,7 @@ class NewsViewModelTest {
 
         viewModel.onAction(NewsUiAction.CreateFolder(name = "Duplicate"))
 
-        assertEquals("Failed to create folder: Folder exists", viewModel.uiState.value.error)
+        assertEquals(failed(UiMessage.FOLDER_NOT_CREATED, "Folder exists"), viewModel.uiState.value.error)
     }
 
     // MARK: - DeleteFolder
@@ -707,7 +715,7 @@ class NewsViewModelTest {
 
         viewModel.onAction(NewsUiAction.DeleteFolder(folderId = 1))
 
-        assertEquals("Failed to delete folder: Cannot delete", viewModel.uiState.value.error)
+        assertEquals(failed(UiMessage.FOLDER_NOT_DELETED, "Cannot delete"), viewModel.uiState.value.error)
     }
 
     // MARK: - RenameFolder
@@ -720,7 +728,7 @@ class NewsViewModelTest {
 
         viewModel.onAction(NewsUiAction.RenameFolder(folderId = 1, newName = "New Name"))
 
-        assertEquals("Failed to rename folder: Rename failed", viewModel.uiState.value.error)
+        assertEquals(failed(UiMessage.FOLDER_NOT_RENAMED, "Rename failed"), viewModel.uiState.value.error)
     }
 
     // MARK: - ClearError
@@ -764,7 +772,7 @@ class NewsViewModelTest {
         viewModel.onAction(NewsUiAction.SyncPendingChanges)
         advanceUntilIdle()
 
-        assertEquals("Sync failed: Sync failed", viewModel.uiState.value.error)
+        assertEquals(failed(UiMessage.NEWS_SYNC_FAILED, "Sync failed"), viewModel.uiState.value.error)
         assertFalse(viewModel.uiState.value.isSyncing)
     }
 
@@ -820,7 +828,7 @@ class NewsViewModelTest {
 
         viewModel.onAction(NewsUiAction.Refresh)
 
-        assertEquals("Failed to sync: No network", viewModel.uiState.value.error)
+        assertEquals(failed(UiMessage.NEWS_NOT_SYNCED, "No network"), viewModel.uiState.value.error)
         assertFalse(viewModel.uiState.value.isRefreshing)
     }
 
@@ -1207,4 +1215,7 @@ class NewsViewModelTest {
 
         assertEquals(listOf(1L, 2L), newsRepo.markedReadInBatch)
     }
+
+    private fun failed(what: UiMessage, reason: String) =
+        UiMessage.WITH_REASON.text(what.text(), UiText.Raw(reason))
 }

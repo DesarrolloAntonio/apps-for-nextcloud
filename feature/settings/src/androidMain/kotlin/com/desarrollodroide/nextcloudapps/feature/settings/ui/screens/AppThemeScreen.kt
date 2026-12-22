@@ -166,7 +166,10 @@ fun AppThemeScreen(
                     .padding(horizontal = 16.dp)
                     .padding(top = 32.dp)
             ) {
-                SettingsSectionHeader(icon = Icons.Outlined.Wallpaper, label = stringResource(R.string.settings_wallpaper))
+                SettingsSectionHeader(
+                    icon = Icons.Outlined.Wallpaper,
+                    label = stringResource(R.string.settings_wallpaper)
+                )
                 WallpaperTile(
                     checked = useDynamicColors,
                     onCheckedChange = onDynamicColorsChanged,
@@ -178,7 +181,10 @@ fun AppThemeScreen(
                     modifier = Modifier.padding(horizontal = 16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    SettingsSectionHeader(icon = Icons.Outlined.Palette, label = stringResource(R.string.settings_palette))
+                    SettingsSectionHeader(
+                        icon = Icons.Outlined.Palette,
+                        label = stringResource(R.string.settings_palette)
+                    )
                     if (useDynamicColors) {
                         Text(
                             text = stringResource(R.string.settings_off_while_wallpaper_colors_are_on),

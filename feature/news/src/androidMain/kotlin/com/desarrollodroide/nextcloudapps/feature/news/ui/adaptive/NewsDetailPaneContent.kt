@@ -249,7 +249,12 @@ fun ArticleDetailPane(
                                         putExtra(Intent.EXTRA_SUBJECT, item.title ?: "")
                                         type = "text/plain"
                                     }
-                                    context.startActivity(Intent.createChooser(sendIntent, resources.getString(R.string.news_share_article)))
+                                    context.startActivity(
+                                        Intent.createChooser(
+                                            sendIntent,
+                                            resources.getString(R.string.news_share_article)
+                                        )
+                                    )
                                 }
                             }
                         ) {

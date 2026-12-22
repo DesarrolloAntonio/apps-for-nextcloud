@@ -1,13 +1,13 @@
 package com.desarrollodroide.nextcloudapps.model.deck
 
-import kotlinx.serialization.Serializable
+import com.desarrollodroide.nextcloudapps.model.text.UiMessage
+import com.desarrollodroide.nextcloudapps.model.text.UiText
 
-@Serializable
 data class PendingSyncOperation(
     val id: String,
     val type: PendingSyncOperationType,
-    val title: String,
-    val description: String,
+    val title: UiText,
+    val description: UiText,
     val entityId: Int,
     val timestamp: Long
 )
@@ -38,18 +38,18 @@ enum class PendingSyncOperationType {
      * What happens when this operation is **discarded**, so the user can be told. It depends on the type: only
      * what was created offline is lost for good.
      */
-    val discardConsequence: String
+    val discardConsequence: UiMessage
         get() = when (this) {
             BOARD_CREATE, STACK_CREATE, CARD_CREATE, CARD_CLONE, LABEL_CREATE, COMMENT_CREATE ->
-                "It only exists on this device, so it will be lost."
+                UiMessage.DISCARD_LOSES_IT
             BOARD_DELETE, STACK_DELETE, CARD_DELETE, LABEL_DELETE, COMMENT_DELETE ->
-                "The deletion is cancelled: it stays as it was."
+                UiMessage.DISCARD_CANCELS_DELETION
             USER_ASSIGN, USER_UNASSIGN ->
-                "The assignment change is dropped and never reaches the server."
+                UiMessage.DISCARD_DROPS_ASSIGNMENT
             LABEL_ASSIGN, LABEL_UNASSIGN ->
-                "The label change is dropped and never reaches the server."
+                UiMessage.DISCARD_DROPS_LABEL
             BOARD_UPDATE, STACK_UPDATE, CARD_UPDATE, LABEL_UPDATE, COMMENT_UPDATE ->
-                "Your change is dropped and the version on the server comes back."
+                UiMessage.DISCARD_RESTORES_SERVER
         }
 }
 

@@ -1,5 +1,8 @@
 package com.desarrollodroide.nextcloudapps.feature.notes.viewmodel
 
+import com.desarrollodroide.nextcloudapps.model.text.UiMessage
+import com.desarrollodroide.nextcloudapps.model.text.UiText
+import com.desarrollodroide.nextcloudapps.model.text.text
 import kotlinx.coroutines.CompletableDeferred
 import com.desarrollodroide.nextcloudapps.domain.sync.RefusedNoteChange
 import com.desarrollodroide.nextcloudapps.domain.usecase.notes.GetNotesUseCase
@@ -75,7 +78,7 @@ class NotesViewModelTest {
     fun `init without session sets error`() = runTest {
         val viewModel = createViewModel()
 
-        assertEquals("No active session found", viewModel.uiState.value.error)
+        assertEquals(UiMessage.NOT_SIGNED_IN.text(), viewModel.uiState.value.error)
         assertFalse(viewModel.uiState.value.isLoading)
     }
 
@@ -150,7 +153,7 @@ class NotesViewModelTest {
 
         val viewModel = createViewModel()
 
-        assertEquals("No network", viewModel.uiState.value.error)
+        assertEquals(UiText.Raw("No network"), viewModel.uiState.value.error)
         assertFalse(viewModel.uiState.value.isLoading)
     }
 
@@ -171,7 +174,7 @@ class NotesViewModelTest {
         setupSession()
         notesRepo.getNotesResult = Result.failure(Exception("No network"))
         val viewModel = createViewModel()
-        assertEquals("No network", viewModel.uiState.value.error)
+        assertEquals(UiText.Raw("No network"), viewModel.uiState.value.error)
 
         viewModel.clearError()
         viewModel.startNewNote()
@@ -390,7 +393,7 @@ class NotesViewModelTest {
         assertEquals("work", call.category)
         val state = viewModel.uiState.value
         assertFalse(state.isEditing)
-        assertEquals("Note updated", state.snackbarMessage)
+        assertEquals(UiMessage.NOTE_UPDATED.text(), state.snackbarMessage)
     }
 
     @Test
@@ -404,7 +407,7 @@ class NotesViewModelTest {
 
         viewModel.saveNote()
 
-        assertEquals(NotesViewModel.SAVED_IN_CONFLICT_MESSAGE, viewModel.uiState.value.snackbarMessage)
+        assertEquals(UiMessage.NOTE_SAVED_IN_CONFLICT.text(), viewModel.uiState.value.snackbarMessage)
     }
 
     @Test
@@ -418,7 +421,7 @@ class NotesViewModelTest {
 
         assertEquals(listOf("Brand new"), notesRepo.createNoteCalls)
         assertTrue(notesRepo.updateNoteCalls.isEmpty())
-        assertEquals("Note created", viewModel.uiState.value.snackbarMessage)
+        assertEquals(UiMessage.NOTE_CREATED.text(), viewModel.uiState.value.snackbarMessage)
     }
 
     @Test
@@ -495,9 +498,12 @@ class NotesViewModelTest {
 
         val viewModel = createViewModel()
 
-        val message = viewModel.uiState.value.snackbarMessage.orEmpty()
-        assertTrue("Shopping (copy)" in message, "it has to say where the text is: $message")
-        assertTrue("Holidays" in message, "one notice hides the other: $message")
+        assertEquals(
+            UiText.Lines(
+                listOf(UiMessage.NOTE_KEPT_IN_COPY.text("Shopping"), UiMessage.NOTE_DELETE_REFUSED.text("Holidays"))
+            ),
+            viewModel.uiState.value.snackbarMessage
+        )
         assertTrue(syncManager.refusedChanges.value.isEmpty())
     }
 
@@ -754,7 +760,7 @@ class NotesViewModelTest {
         assertTrue(state.isEditing)
         assertEquals("important draft", state.editContent)
         assertEquals(
-            "This note was changed elsewhere. Reload it before saving again.",
+            UiText.Raw("This note was changed elsewhere. Reload it before saving again."),
             state.snackbarMessage
         )
     }
@@ -773,7 +779,7 @@ class NotesViewModelTest {
         val state = viewModel.uiState.value
         assertEquals(listOf(2), state.allNotes.map { it.id })
         assertNull(state.selectedNote)
-        assertEquals("Note deleted", state.snackbarMessage)
+        assertEquals(UiMessage.NOTE_DELETED.text(), state.snackbarMessage)
     }
 
     @Test
@@ -784,7 +790,7 @@ class NotesViewModelTest {
 
         viewModel.deleteNote(1)
 
-        assertEquals("Server says no", viewModel.uiState.value.snackbarMessage)
+        assertEquals(UiText.Raw("Server says no"), viewModel.uiState.value.snackbarMessage)
     }
 
     @Test
@@ -809,7 +815,7 @@ class NotesViewModelTest {
         setupSession()
         val viewModel = createViewModel()
         viewModel.deleteNote(1)
-        assertEquals("Note deleted", viewModel.uiState.value.snackbarMessage)
+        assertEquals(UiMessage.NOTE_DELETED.text(), viewModel.uiState.value.snackbarMessage)
 
         viewModel.clearSnackbar()
 

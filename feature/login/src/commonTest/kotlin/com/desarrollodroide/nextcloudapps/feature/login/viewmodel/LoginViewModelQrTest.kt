@@ -4,12 +4,8 @@ import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.LoginUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.SessionUseCase
 import com.desarrollodroide.nextcloudapps.feature.login.ui.models.LoginUiState
 import com.desarrollodroide.nextcloudapps.model.OneTimeCodeAlreadyUsedException
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.test.UnconfinedTestDispatcher
-import kotlinx.coroutines.test.resetMain
-import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.test.setMain
+import com.desarrollodroide.nextcloudapps.model.text.UiMessage
+import com.desarrollodroide.nextcloudapps.model.text.text
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -17,6 +13,12 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
 
 /**
  * QR login. The parser is tested separately (`NextcloudLoginLinkTest`); here we check what the
@@ -122,10 +124,8 @@ class LoginViewModelQrTest {
         )
 
         val error = assertIs<LoginUiState.Error>(viewModel.uiState.value)
-        assertTrue(
-            error.message.contains("already been used", ignoreCase = true),
-            "the message must point at the code: ${error.message}"
-        )
+        // The message must point at the code.
+        assertEquals(UiMessage.LOGIN_CODE_USED.text(), error.message)
         assertTrue(authRepo.saveSessionCalls.isEmpty(), "nothing can have been saved")
         assertTrue(authRepo.createAccountCalls.isEmpty(), "nor can an account have been built")
     }
@@ -143,10 +143,8 @@ class LoginViewModelQrTest {
         )
 
         val error = assertIs<LoginUiState.Error>(viewModel.uiState.value)
-        assertTrue(
-            error.message.contains("already been used", ignoreCase = true),
-            "the message must point at the code, not the account: ${error.message}"
-        )
+        // The message must point at the code, not the account.
+        assertEquals(UiMessage.LOGIN_CODE_REJECTED.text(), error.message)
         assertTrue(authRepo.saveSessionCalls.isEmpty(), "the bad session must not be stored")
     }
 
@@ -188,10 +186,8 @@ class LoginViewModelQrTest {
 
         assertTrue(authRepo.createAccountCalls.isEmpty(), "the server must not be called with this")
         val error = assertIs<LoginUiState.Error>(viewModel.uiState.value)
-        assertTrue(
-            error.message.contains("app password", ignoreCase = true),
-            "the message must say where to get the right code: ${error.message}"
-        )
+        // The message must say where to get the right code.
+        assertEquals(UiMessage.LOGIN_CODE_NOT_NEXTCLOUD.text(), error.message)
     }
 
     @Test
@@ -202,10 +198,8 @@ class LoginViewModelQrTest {
 
         assertTrue(authRepo.createAccountCalls.isEmpty())
         val error = assertIs<LoginUiState.Error>(viewModel.uiState.value)
-        assertTrue(
-            error.message.contains("incomplete", ignoreCase = true),
-            "here the QR is from Nextcloud, so the message cannot be the same: ${error.message}"
-        )
+        // Here the QR is from Nextcloud, so the message cannot be the same.
+        assertEquals(UiMessage.LOGIN_CODE_DAMAGED.text(), error.message)
     }
 
     @Test

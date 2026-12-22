@@ -2,6 +2,8 @@ package com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.models
 
 import com.desarrollodroide.nextcloudapps.model.bookmarks.Bookmark
 import com.desarrollodroide.nextcloudapps.model.bookmarks.Folder
+import com.desarrollodroide.nextcloudapps.model.bookmarks.Share
+import com.desarrollodroide.nextcloudapps.model.text.UiText
 
 data class BookmarksUiState(
     val bookmarks: List<Bookmark> = emptyList(),
@@ -16,7 +18,7 @@ data class BookmarksUiState(
     /** True only during a pull-to-refresh — drives the pull spinner reliably
      *  from the VM, separate from [isLoading] (full-screen loader). */
     val isRefreshing: Boolean = false,
-    val error: String? = null,
+    val error: UiText? = null,
     /** Number of bookmark mutations queued offline and waiting to sync (drives the sync badge). */
     val pendingSyncCount: Int = 0,
     /** Bookmarks that have not been uploaded yet; their card says "Pending". */
@@ -38,7 +40,7 @@ data class BookmarksUiState(
     val scrollToTopEvent: Int = 0,
     val sortBy: BookmarkSortBy = BookmarkSortBy.LAST_MODIFIED,
     val viewMode: BookmarkViewMode = BookmarkViewMode.LIST,
-    val snackbarMessage: String? = null,
+    val snackbarMessage: UiText? = null,
     // Folder management
     val showCreateFolderDialog: Boolean = false,
     val editingFolder: Folder? = null,
@@ -63,7 +65,7 @@ data class BookmarksUiState(
     val isFolderSelectionMode: Boolean = false,
     // Folder sharing
     val sharingFolder: Folder? = null,
-    val folderShares: List<com.desarrollodroide.nextcloudapps.model.bookmarks.Share> = emptyList(),
+    val folderShares: List<Share> = emptyList(),
     val folderPublicLink: String? = null,
     val isLoadingShares: Boolean = false,
     // Current account's username, to tell own folders from ones shared WITH me

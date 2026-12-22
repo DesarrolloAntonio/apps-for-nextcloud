@@ -3,6 +3,7 @@ package com.desarrollodroide.nextcloudapps.feature.notes.ui.models
 import com.desarrollodroide.nextcloudapps.model.notes.NotesListStyle
 import com.desarrollodroide.nextcloudapps.model.notes.Note
 import com.desarrollodroide.nextcloudapps.model.notes.NoteConflict
+import com.desarrollodroide.nextcloudapps.model.text.UiText
 
 data class NotesUiState(
     val notes: List<Note> = emptyList(),
@@ -16,7 +17,7 @@ data class NotesUiState(
      *  driven by the VM (separate from [isLoading], which shows the full-screen
      *  loader on the initial/empty load). */
     val isRefreshing: Boolean = false,
-    val error: String? = null,
+    val error: UiText? = null,
     val showFavoritesOnly: Boolean = false,
     val sortBy: NoteSortBy = NoteSortBy.LAST_MODIFIED,
     val viewMode: NoteViewMode = NoteViewMode.LIST,
@@ -40,7 +41,7 @@ data class NotesUiState(
     val editContent: String = "",
     val editCategory: String = "",
     val showDeleteDialog: Boolean = false,
-    val snackbarMessage: String? = null,
+    val snackbarMessage: UiText? = null,
     // Offline-first: notes queued for sync, and notes parked in a deferred 412 conflict.
     val pendingSyncCount: Int = 0,
     /** Which ones they are: the row of each one carries the "Pending" mark, like Deck boards. */
@@ -60,7 +61,7 @@ data class NotesUiState(
      *
      * `snackbarMessage` does not work here: the tray is a `ModalBottomSheet` and the snackbar appears below it.
      */
-    val resolveConflictError: String? = null,
+    val resolveConflictError: UiText? = null,
     // Phone list style (Compact chips vs Sidebar categories); ignored on tablet.
     val listStyle: NotesListStyle = NotesListStyle.COMPACT
 )

@@ -1,5 +1,8 @@
 package com.desarrollodroide.nextcloudapps.domain.usecase.bookmarks
 
+import com.desarrollodroide.nextcloudapps.model.text.UiMessage
+import com.desarrollodroide.nextcloudapps.model.text.text
+import com.desarrollodroide.nextcloudapps.model.text.uiText
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
@@ -60,7 +63,7 @@ class ManageTagsUseCaseTest {
         val result = useCase.deleteTag(account, tag = "")
 
         assertTrue(result.isFailure)
-        assertEquals("Tag cannot be empty", result.exceptionOrNull()?.message)
+        assertEquals(UiMessage.TAG_EMPTY.text(), result.exceptionOrNull()?.uiText())
         assertEquals(0, repository.deleteTagCalls.size)
     }
 
@@ -81,7 +84,7 @@ class ManageTagsUseCaseTest {
         val result = useCase.renameTag(account, oldTag = "", newTag = "new")
 
         assertTrue(result.isFailure)
-        assertEquals("Old tag cannot be empty", result.exceptionOrNull()?.message)
+        assertEquals(UiMessage.TAG_EMPTY.text(), result.exceptionOrNull()?.uiText())
     }
 
     @Test
@@ -89,7 +92,7 @@ class ManageTagsUseCaseTest {
         val result = useCase.renameTag(account, oldTag = "old", newTag = "")
 
         assertTrue(result.isFailure)
-        assertEquals("New tag cannot be empty", result.exceptionOrNull()?.message)
+        assertEquals(UiMessage.TAG_EMPTY.text(), result.exceptionOrNull()?.uiText())
     }
 
     @Test
@@ -97,7 +100,7 @@ class ManageTagsUseCaseTest {
         val result = useCase.renameTag(account, oldTag = "same", newTag = "same")
 
         assertTrue(result.isFailure)
-        assertEquals("Old and new tags are the same", result.exceptionOrNull()?.message)
+        assertEquals(UiMessage.TAG_SAME.text(), result.exceptionOrNull()?.uiText())
     }
 
     @Test
@@ -105,7 +108,7 @@ class ManageTagsUseCaseTest {
         val result = useCase.renameTag(account, oldTag = "old", newTag = "a".repeat(256))
 
         assertTrue(result.isFailure)
-        assertEquals("Tag name cannot exceed 255 characters", result.exceptionOrNull()?.message)
+        assertEquals(UiMessage.TAG_TOO_LONG.text(255), result.exceptionOrNull()?.uiText())
     }
 
     // MARK: - getBookmarksByTag
@@ -134,7 +137,7 @@ class ManageTagsUseCaseTest {
         val result = useCase.addTagsToBookmark(account, bookmarkId = 1, tags = emptyList())
 
         assertTrue(result.isFailure)
-        assertEquals("Tags list cannot be empty", result.exceptionOrNull()?.message)
+        assertEquals(UiMessage.TAG_EMPTY.text(), result.exceptionOrNull()?.uiText())
     }
 
     @Test

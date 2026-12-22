@@ -50,6 +50,7 @@ import com.desarrollodroide.nextcloudapps.deck.R
 import com.desarrollodroide.nextcloudapps.feature.deck.utils.DateUtils
 import com.desarrollodroide.nextcloudapps.feature.ui.components.ExpressiveShape
 import com.desarrollodroide.nextcloudapps.feature.ui.components.asShape
+import com.desarrollodroide.nextcloudapps.feature.ui.text.asString
 import com.desarrollodroide.nextcloudapps.model.deck.Activity
 
 @Composable
@@ -156,7 +157,11 @@ private fun EmptyActivityState(loadFailed: Boolean = false) {
                 )
                 Text(
                     text = stringResource(
-                        if (loadFailed) R.string.deck_check_your_connection_and_open_this_tab else R.string.deck_board_activity_will_appear_here
+                        if (loadFailed) {
+                            R.string.deck_check_your_connection_and_open_this_tab
+                        } else {
+                            R.string.deck_board_activity_will_appear_here
+                        }
                     ),
                     fontSize = 13.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
@@ -179,7 +184,7 @@ private fun ActivityItem(
     isLast: Boolean,
     modifier: Modifier = Modifier
 ) {
-    val whenText = remember(activity.datetime) { DateUtils.formatRelativeTime(activity.datetime) }
+    val whenText = remember(activity.datetime) { DateUtils.formatRelativeTime(activity.datetime) }?.asString().orEmpty()
     val icon = remember(activity.subject) { activityIcon(activity.subject) }
 
     // `IntrinsicSize.Min` so the left column knows the height of the text on the right: without it

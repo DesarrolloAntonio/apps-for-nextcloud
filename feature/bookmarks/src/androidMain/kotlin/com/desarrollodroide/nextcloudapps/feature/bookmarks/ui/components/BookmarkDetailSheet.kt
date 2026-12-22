@@ -236,7 +236,9 @@ fun BookmarkDetailSheet(
                     }
                     if (!bookmark.available) {
                         DetailInfoRow(
-                            stringResource(R.string.bookmarks_status), stringResource(R.string.bookmarks_unavailable), isError = true
+                            stringResource(R.string.bookmarks_status),
+                            stringResource(R.string.bookmarks_unavailable),
+                            isError = true
                         )
                     }
                     if (bookmark.archivedFile != null) {

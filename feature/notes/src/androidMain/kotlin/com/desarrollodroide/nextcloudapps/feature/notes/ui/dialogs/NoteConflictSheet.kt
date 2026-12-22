@@ -211,7 +211,13 @@ private fun ConflictRow(
                         )
                     ) {
                         Text(
-                            stringResource(if (pendingResolution == NoteConflictResolution.KEEP_LOCAL) R.string.notes_delete_server_version else R.string.notes_delete_mine)
+                            stringResource(
+                                if (pendingResolution == NoteConflictResolution.KEEP_LOCAL) {
+                                    R.string.notes_delete_server_version
+                                } else {
+                                    R.string.notes_delete_mine
+                                }
+                            )
                         )
                     }
                     OutlinedButton(onClick = { pendingConfirmation = null }) {

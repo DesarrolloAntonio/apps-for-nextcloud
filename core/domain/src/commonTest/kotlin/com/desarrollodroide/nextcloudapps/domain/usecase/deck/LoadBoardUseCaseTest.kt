@@ -1,5 +1,8 @@
 package com.desarrollodroide.nextcloudapps.domain.usecase.deck
 
+import com.desarrollodroide.nextcloudapps.model.text.UiMessage
+import com.desarrollodroide.nextcloudapps.model.text.text
+import com.desarrollodroide.nextcloudapps.model.text.uiText
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runTest
 import kotlin.test.BeforeTest
@@ -30,7 +33,7 @@ class LoadBoardUseCaseTest {
         val result = useCase(boardId = 1)
 
         assertTrue(result.isFailure)
-        assertEquals("No active session", result.exceptionOrNull()?.message)
+        assertEquals(UiMessage.NOT_SIGNED_IN.text(), result.exceptionOrNull()?.uiText())
     }
 
     @Test

@@ -4,6 +4,9 @@ import com.desarrollodroide.nextcloudapps.domain.repository.bookmarks.BookmarksR
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.bookmarks.Folder
 import com.desarrollodroide.nextcloudapps.model.bookmarks.UpdateFolderRequest
+import com.desarrollodroide.nextcloudapps.model.text.InvalidInputException
+import com.desarrollodroide.nextcloudapps.model.text.UiMessage
+import com.desarrollodroide.nextcloudapps.model.text.text
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 
@@ -31,11 +34,11 @@ class ManageFoldersUseCase(
     ): Result<Folder> {
         // Validate title
         if (title.isBlank()) {
-            return Result.failure(IllegalArgumentException("Folder title cannot be empty"))
+            return Result.failure(InvalidInputException(UiMessage.FOLDER_TITLE_EMPTY))
         }
         
         if (title.length > 255) {
-            return Result.failure(IllegalArgumentException("Folder title cannot exceed 255 characters"))
+            return Result.failure(InvalidInputException(UiMessage.FOLDER_TITLE_TOO_LONG.text(255)))
         }
         
         return bookmarksRepository.createFolder(account, title, parentFolder)
@@ -50,16 +53,16 @@ class ManageFoldersUseCase(
         // Validate title if provided
         title?.let {
             if (it.isBlank()) {
-                return Result.failure(IllegalArgumentException("Folder title cannot be empty"))
+                return Result.failure(InvalidInputException(UiMessage.FOLDER_TITLE_EMPTY))
             }
             if (it.length > 255) {
-                return Result.failure(IllegalArgumentException("Folder title cannot exceed 255 characters"))
+                return Result.failure(InvalidInputException(UiMessage.FOLDER_TITLE_TOO_LONG.text(255)))
             }
         }
         
         // Prevent moving folder to itself
         if (parentFolder == folderId) {
-            return Result.failure(IllegalArgumentException("Cannot move folder to itself"))
+            return Result.failure(InvalidInputException(UiMessage.FOLDER_INTO_ITSELF))
         }
         
         val request = UpdateFolderRequest(
@@ -76,7 +79,7 @@ class ManageFoldersUseCase(
     ): Result<Unit> {
         // Prevent deleting root folder
         if (folderId == -1) {
-            return Result.failure(IllegalArgumentException("Cannot delete root folder"))
+            return Result.failure(InvalidInputException(UiMessage.FOLDER_ROOT_NOT_DELETED))
         }
 
         return bookmarksRepository.deleteFolder(account, folderId)
@@ -101,19 +104,19 @@ class ManageFoldersUseCase(
     ): Result<Folder> {
         // Prevent moving root folder
         if (folderId == -1) {
-            return Result.failure(IllegalArgumentException("Cannot move root folder"))
+            return Result.failure(InvalidInputException(UiMessage.FOLDER_ROOT_NOT_MOVED))
         }
         
         // Prevent moving folder to itself
         if (folderId == newParentId) {
-            return Result.failure(IllegalArgumentException("Cannot move folder to itself"))
+            return Result.failure(InvalidInputException(UiMessage.FOLDER_INTO_ITSELF))
         }
         
         // Prevent moving a folder into one of its own descendants (would create a cycle in the tree). With the
         // folders of the device, so that it can be done offline; the ones of the server are checked on uploading it.
         val folder = bookmarksRepository.observeFolders(account).first().find(folderId)
         if (folder != null && newParentId in collectFolderIds(folder.children.orEmpty())) {
-            return Result.failure(IllegalArgumentException("Cannot move a folder into its own descendant"))
+            return Result.failure(InvalidInputException(UiMessage.FOLDER_INTO_ITS_CHILD))
         }
 
         return updateFolder(

@@ -1,5 +1,8 @@
 package com.desarrollodroide.nextcloudapps.domain.usecase.deck
 
+import com.desarrollodroide.nextcloudapps.model.text.UiMessage
+import com.desarrollodroide.nextcloudapps.model.text.text
+import com.desarrollodroide.nextcloudapps.model.text.uiText
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runTest
 import kotlin.test.BeforeTest
@@ -37,7 +40,7 @@ class CreateBoardUseCaseTest {
 
         assertTrue(result.isFailure)
         assertTrue(result.exceptionOrNull() is IllegalArgumentException)
-        assertEquals("Board title cannot be empty", result.exceptionOrNull()?.message)
+        assertEquals(UiMessage.BOARD_TITLE_EMPTY.text(), result.exceptionOrNull()?.uiText())
     }
 
     @Test
@@ -56,7 +59,7 @@ class CreateBoardUseCaseTest {
 
         assertTrue(result.isFailure)
         assertTrue(result.exceptionOrNull() is IllegalArgumentException)
-        assertEquals("Board title cannot exceed 100 characters", result.exceptionOrNull()?.message)
+        assertEquals(UiMessage.BOARD_TITLE_TOO_LONG.text(100), result.exceptionOrNull()?.uiText())
     }
 
     @Test
@@ -74,7 +77,7 @@ class CreateBoardUseCaseTest {
 
         assertTrue(result.isFailure)
         assertTrue(result.exceptionOrNull() is IllegalArgumentException)
-        assertEquals("Color must be a valid hex color (6 characters)", result.exceptionOrNull()?.message)
+        assertEquals(UiMessage.COLOR_NOT_VALID.text(), result.exceptionOrNull()?.uiText())
     }
 
     @Test

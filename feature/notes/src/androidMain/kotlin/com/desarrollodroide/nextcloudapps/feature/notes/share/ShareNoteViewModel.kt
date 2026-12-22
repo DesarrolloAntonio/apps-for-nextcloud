@@ -9,6 +9,9 @@ import com.desarrollodroide.nextcloudapps.feature.ui.components.share.SharedText
 import com.desarrollodroide.nextcloudapps.feature.ui.components.share.appendSharedText
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.notes.Note
+import com.desarrollodroide.nextcloudapps.model.text.UiMessage
+import com.desarrollodroide.nextcloudapps.model.text.UiText
+import com.desarrollodroide.nextcloudapps.model.text.uiText
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -39,7 +42,7 @@ sealed interface ShareNoteState {
         val selectedNoteId: Int? = null,
         val query: String = "",
         val isSaving: Boolean = false,
-        val error: String? = null
+        val error: UiText? = null
     ) : ShareNoteState
 
     /**
@@ -147,7 +150,7 @@ class ShareNoteViewModel(
             .filter { it.category == selectedCategory }
             .filter { words.isEmpty() || it.title.lowercase().contains(words) }
             .sortedByDescending { it.modified }
-            .map { ShareNoteOption(it.id, it.title.ifBlank { "Untitled" }) }
+            .map { ShareNoteOption(it.id, it.title) }
         return copy(
             notes = notes,
             selectedNoteId = selectedNoteId?.takeIf { id -> notes.any { it.id == id } } ?: notes.firstOrNull()?.id
@@ -192,7 +195,7 @@ class ShareNoteViewModel(
                 // Negative temporary id = still in the queue, not uploaded.
                 _state.value = ShareNoteState.Saved(ready.selectedCategory, pending = note.id < 0)
             }.onFailure { e ->
-                updateReady { it.copy(isSaving = false, error = e.message ?: "Couldn't save the note") }
+                updateReady { it.copy(isSaving = false, error = e.uiText(UiMessage.NOTE_NOT_SAVED)) }
             }
         }
     }
@@ -217,10 +220,10 @@ class ShareNoteViewModel(
                 _state.value = ShareNoteState.Saved(
                     category = ready.selectedCategory,
                     pending = noteId < 0 || !isOnline(),
-                    noteTitle = cached.title.ifBlank { "Untitled" }
+                    noteTitle = cached.title
                 )
             }.onFailure { e ->
-                updateReady { it.copy(isSaving = false, error = e.message ?: "Couldn't update the note") }
+                updateReady { it.copy(isSaving = false, error = e.uiText(UiMessage.NOTE_NOT_UPDATED)) }
             }
         }
     }

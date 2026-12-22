@@ -52,6 +52,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.desarrollodroide.nextcloudapps.feature.ui.text.asString
+import com.desarrollodroide.nextcloudapps.model.text.UiText
 import com.desarrollodroide.nextcloudapps.ui.R
 
 /*
@@ -238,7 +240,9 @@ fun SharePickerRow(
         )
         if (selected) {
             Icon(
-                Icons.Default.Check, contentDescription = stringResource(R.string.common_selected), tint = MaterialTheme.colorScheme.primary
+                Icons.Default.Check,
+                contentDescription = stringResource(R.string.common_selected),
+                tint = MaterialTheme.colorScheme.primary
             )
         }
     }
@@ -247,7 +251,7 @@ fun SharePickerRow(
 /** The error (if any) and the "Cancel" / "Save" buttons. */
 @Composable
 fun ShareActions(
-    error: String?,
+    error: UiText?,
     isSaving: Boolean,
     saveEnabled: Boolean = true,
     onSave: () -> Unit,
@@ -255,7 +259,7 @@ fun ShareActions(
 ) {
     error?.let {
         Spacer(Modifier.size(8.dp))
-        Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+        Text(it.asString(), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
     }
     Spacer(Modifier.size(16.dp))
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {

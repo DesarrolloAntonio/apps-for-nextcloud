@@ -19,8 +19,10 @@ import androidx.compose.material3.adaptive.navigation.BackNavigationBehavior
 import androidx.compose.material3.adaptive.navigation.NavigableListDetailPaneScaffold
 import androidx.compose.material3.adaptive.navigation.rememberListDetailPaneScaffoldNavigator
 import androidx.compose.runtime.*
+import androidx.compose.ui.platform.LocalResources
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.window.core.layout.WindowSizeClass
+import com.desarrollodroide.nextcloudapps.feature.ui.text.asString
 import com.desarrollodroide.nextcloudapps.model.notes.NotesListStyle
 import com.desarrollodroide.nextcloudapps.feature.notes.ui.components.NoteEditor
 import com.desarrollodroide.nextcloudapps.feature.notes.ui.dialogs.CategoryDialog
@@ -28,6 +30,8 @@ import com.desarrollodroide.nextcloudapps.feature.notes.ui.dialogs.DeleteNoteDia
 import com.desarrollodroide.nextcloudapps.feature.notes.ui.dialogs.NoteConflictSheet
 import com.desarrollodroide.nextcloudapps.feature.notes.viewmodel.NotesViewModel
 import com.desarrollodroide.nextcloudapps.model.notes.Note
+import com.desarrollodroide.nextcloudapps.model.text.UiMessage
+import com.desarrollodroide.nextcloudapps.model.text.text
 import kotlinx.coroutines.launch
 
 /**
@@ -167,7 +171,7 @@ fun NotesAdaptiveScreen(
         wasEditing = uiState.isEditing
         if (!justClosed || awaitingSaveResult) return@LaunchedEffect
         // And only when THIS closed it: our own delete already navigates in `onConfirm`.
-        if (uiState.snackbarMessage != NotesViewModel.NOTE_DELETED_ON_SERVER) return@LaunchedEffect
+        if (uiState.snackbarMessage != UiMessage.NOTE_DELETED_ON_SERVER.text()) return@LaunchedEffect
         if (navigator.currentDestination?.contentKey !is NotesDetailPaneContent.NoteDetail) return@LaunchedEffect
         navigator.navigateBack(BackNavigationBehavior.PopLatest)
     }
@@ -194,9 +198,10 @@ fun NotesAdaptiveScreen(
     // The SnackbarHost lives here and not in a pane: a phone composes one pane at a time, so with the editor open a
     // host in the list pane does not exist. The reason why a save failed would only show up later, back on the list.
     val snackbarHostState = remember { SnackbarHostState() }
+    val resources = LocalResources.current
     LaunchedEffect(uiState.snackbarMessage) {
         uiState.snackbarMessage?.let { message ->
-            snackbarHostState.showSnackbar(message)
+            snackbarHostState.showSnackbar(message.asString(resources))
             viewModel.clearSnackbar()
         }
     }
@@ -322,7 +327,7 @@ fun NotesAdaptiveScreen(
                 showFavoritesOnly = uiState.showFavoritesOnly,
                 isLoading = uiState.isLoading,
                 isRefreshing = uiState.isRefreshing,
-                error = uiState.error,
+                error = uiState.error?.asString(),
                 categories = uiState.categories,
                 sortBy = uiState.sortBy,
                 viewMode = uiState.viewMode,
@@ -515,7 +520,7 @@ fun NotesAdaptiveScreen(
             conflicts = uiState.conflicts,
             onResolve = viewModel::resolveConflict,
             resolvingId = uiState.resolvingConflictId,
-            resolveError = uiState.resolveConflictError,
+            resolveError = uiState.resolveConflictError?.asString(),
             onDismiss = { showConflicts = false }
         )
     }

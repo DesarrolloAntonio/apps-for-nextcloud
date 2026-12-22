@@ -35,6 +35,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.desarrollodroide.nextcloudapps.feature.news.ui.components.label
 import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsSortOption
 import com.desarrollodroide.nextcloudapps.feature.news.ui.models.FolderTapBehavior
 import com.desarrollodroide.nextcloudapps.feature.news.ui.models.ImagePosition
@@ -152,7 +153,7 @@ fun NewsSettingsPaneContent(
                             pressShape = ExpressiveShape.Squircle,
                             options = ImagePosition.entries,
                             selected = settings.imagePosition,
-                            label = { it.displayName },
+                            label = { stringResource(it.label) },
                             onSelect = { onSettingsChange(settings.copy(imagePosition = it)) },
                         )
                         NewsChoiceRow(
@@ -162,7 +163,7 @@ fun NewsSettingsPaneContent(
                             pressShape = ExpressiveShape.Burst,
                             options = ImageSize.entries,
                             selected = settings.imageSize,
-                            label = { it.displayName },
+                            label = { stringResource(it.label) },
                             onSelect = { onSettingsChange(settings.copy(imageSize = it)) },
                         )
                     }
@@ -212,12 +213,15 @@ fun NewsSettingsPaneContent(
                         showDivider = false,
                         options = FolderTapBehavior.entries,
                         selected = settings.folderTapBehavior,
-                        label = { it.displayName },
+                        label = { stringResource(it.label) },
                         onSelect = { onSettingsChange(settings.copy(folderTapBehavior = it)) },
                     )
                 }
 
-                SettingsSectionHeader(icon = Icons.AutoMirrored.Outlined.MenuBook, label = stringResource(R.string.news_reading))
+                SettingsSectionHeader(
+                    icon = Icons.AutoMirrored.Outlined.MenuBook,
+                    label = stringResource(R.string.news_reading)
+                )
                 SettingsGroup {
                     SettingsRow(
                         icon = Icons.Outlined.Drafts,
@@ -269,7 +273,10 @@ fun NewsSettingsPaneContent(
                     )
                 }
 
-                SettingsSectionHeader(icon = Icons.AutoMirrored.Outlined.Article, label = stringResource(R.string.news_articles))
+                SettingsSectionHeader(
+                    icon = Icons.AutoMirrored.Outlined.Article,
+                    label = stringResource(R.string.news_articles)
+                )
                 SettingsGroup {
                     NewsChoiceRow(
                         icon = Icons.AutoMirrored.Outlined.Sort,
@@ -278,7 +285,7 @@ fun NewsSettingsPaneContent(
                         pressShape = ExpressiveShape.Clover,
                         options = NewsSortOption.entries,
                         selected = settings.sortOption,
-                        label = { it.displayName },
+                        label = { stringResource(it.label) },
                         onSelect = { option ->
                             onSettingsChange(settings.copy(sortOption = option))
                         },
@@ -290,7 +297,7 @@ fun NewsSettingsPaneContent(
                         pressShape = ExpressiveShape.Squircle,
                         options = NewsSwipeAction.entries,
                         selected = settings.swipeLeftAction,
-                        label = { it.displayName },
+                        label = { stringResource(it.label) },
                         onSelect = { onSettingsChange(settings.copy(swipeLeftAction = it)) },
                     )
                     NewsChoiceRow(
@@ -301,7 +308,7 @@ fun NewsSettingsPaneContent(
                         showDivider = false,
                         options = NewsSwipeAction.entries,
                         selected = settings.swipeRightAction,
-                        label = { it.displayName },
+                        label = { stringResource(it.label) },
                         onSelect = { onSettingsChange(settings.copy(swipeRightAction = it)) },
                     )
                 }
@@ -359,7 +366,7 @@ private fun <T> NewsChoiceRow(
     title: String,
     options: List<T>,
     selected: T,
-    label: (T) -> String,
+    label: @Composable (T) -> String,
     onSelect: (T) -> Unit,
     subtitle: String? = null,
     // No limit: on narrow screens or with large fonts the help text would be cut off, and it is the

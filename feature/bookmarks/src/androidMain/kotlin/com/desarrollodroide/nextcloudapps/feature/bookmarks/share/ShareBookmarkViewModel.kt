@@ -8,6 +8,10 @@ import com.desarrollodroide.nextcloudapps.domain.usecase.bookmarks.ManageFolders
 import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.SessionUseCase
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.dialogs.flattenFolders
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
+import com.desarrollodroide.nextcloudapps.model.text.UiMessage
+import com.desarrollodroide.nextcloudapps.model.text.UiText
+import com.desarrollodroide.nextcloudapps.model.text.text
+import com.desarrollodroide.nextcloudapps.model.text.uiText
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -41,9 +45,9 @@ sealed interface ShareBookmarkState {
          * still allowed, e.g. to put it in another folder too, but with a warning: offline, the sync deduplication
          * can fail and create a duplicate.
          */
-        val alreadySavedIn: List<String>? = null,
+        val alreadySavedIn: List<UiText>? = null,
         val isSaving: Boolean = false,
-        val error: String? = null
+        val error: UiText? = null
     ) : ShareBookmarkState
 
     /** Saved. `pending` = offline: it will be uploaded the next time the app syncs. */
@@ -121,8 +125,13 @@ class ShareBookmarkViewModel(
                     )
                     else -> ShareBookmarkState.Ready(
                         alreadySavedIn = existing?.folders?.map { id ->
-                            if (id == ROOT_FOLDER_ID) "No folder" else folders.firstOrNull { it.id == id }?.title ?: "a folder"
-                        }?.distinct()?.ifEmpty { listOf("No folder") },
+                            if (id == ROOT_FOLDER_ID) {
+                                UiMessage.NO_FOLDER.text()
+                            } else {
+                                folders.firstOrNull { it.id == id }?.let { UiText.Raw(it.title) }
+                                    ?: UiMessage.A_FOLDER.text()
+                            }
+                        }?.distinct()?.ifEmpty { listOf(UiMessage.NO_FOLDER.text()) },
                         url = link.url,
                         title = link.title.orEmpty(),
                         folders = folders,
@@ -164,7 +173,7 @@ class ShareBookmarkViewModel(
                     pending = bookmark.id < 0
                 )
             }.onFailure { e ->
-                updateReady { it.copy(isSaving = false, error = e.message ?: "Couldn't save the bookmark") }
+                updateReady { it.copy(isSaving = false, error = e.uiText(UiMessage.BOOKMARK_NOT_SAVED)) }
             }
         }
     }

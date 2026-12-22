@@ -4,9 +4,14 @@ import co.touchlab.kermit.Logger
 import com.desarrollodroide.nextcloudapps.data.security.SecureSettings
 import com.desarrollodroide.nextcloudapps.domain.repository.nextcloud.AuthRepository
 import com.desarrollodroide.nextcloudapps.model.*
+import com.desarrollodroide.nextcloudapps.model.ServerValidationResult
+import com.desarrollodroide.nextcloudapps.model.text.NotPossibleException
+import com.desarrollodroide.nextcloudapps.model.text.UiMessage
+import com.desarrollodroide.nextcloudapps.model.text.because
+import com.desarrollodroide.nextcloudapps.model.text.text
+import com.desarrollodroide.nextcloudapps.model.text.uiText
 import com.desarrollodroide.nextcloudapps.network.api.nextcloud.AppPasswordResult
 import com.desarrollodroide.nextcloudapps.network.api.nextcloud.NextcloudAuthApi
-import com.desarrollodroide.nextcloudapps.model.ServerValidationResult
 import com.desarrollodroide.nextcloudapps.network.ktor.NextcloudNetworkSession
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -85,14 +90,14 @@ class AuthRepositoryImpl(
                 Result.success(result.response.apppassword)
             }
             AppPasswordResult.InvalidCredentials ->
-                Result.failure(IllegalStateException("The server doesn't recognise that code (401)."))
+                Result.failure(NotPossibleException(UiMessage.LOGIN_CODE_NOT_RECOGNISED))
             AppPasswordResult.TwoFactorRequired ->
                 // A 403 here is NOT 2FA: the server says the session does not come from a one-time token, so
                 // that code has already been spent.
                 Result.failure(OneTimeCodeAlreadyUsedException())
             is AppPasswordResult.Error -> {
-                val detail = result.cause ?: result.statusCode?.let { "HTTP $it" } ?: "unknown error"
-                Result.failure(IllegalStateException("Couldn't redeem the code ($detail)."))
+                val detail = result.cause ?: result.statusCode?.let { "HTTP $it" } ?: UiMessage.UNKNOWN_ERROR.text()
+                Result.failure(NotPossibleException(UiMessage.LOGIN_CODE_NOT_REDEEMED_BECAUSE.text(detail)))
             }
         }
     }
@@ -104,7 +109,7 @@ class AuthRepositoryImpl(
     ): AuthResult = withContext(ioDispatcher) {
         try {
             if (!authApi.verifyServer(serverUrl)) {
-                return@withContext AuthResult.Error("Not a valid Nextcloud server")
+                return@withContext AuthResult.Error(UiMessage.SERVER_NOT_NEXTCLOUD.text())
             }
             
             when (val passwordResult = authApi.getAppPassword(serverUrl, username, password)) {
@@ -134,23 +139,23 @@ class AuthRepositoryImpl(
                 }
                 AppPasswordResult.InvalidCredentials -> {
                     logger.d { "Direct login rejected (401) — wrong username or password" }
-                    AuthResult.Error("Invalid username or password.")
+                    AuthResult.Error(UiMessage.LOGIN_WRONG_PASSWORD.text())
                 }
                 AppPasswordResult.TwoFactorRequired -> {
                     logger.d { "Direct login refused (403) — 2FA required, user needs Login Flow v2" }
-                    AuthResult.Error("This account requires 2FA. Please use the standard login flow.")
+                    AuthResult.Error(UiMessage.LOGIN_NEEDS_2FA.text())
                 }
                 is AppPasswordResult.Error -> {
                     val detail = passwordResult.cause
                         ?: passwordResult.statusCode?.let { "HTTP $it" }
-                        ?: "unknown error"
+                        ?: UiMessage.UNKNOWN_ERROR.text()
                     logger.w { "Direct login failed: $detail" }
-                    AuthResult.Error("Login failed ($detail).")
+                    AuthResult.Error(UiMessage.LOGIN_FAILED_BECAUSE.text(detail))
                 }
             }
         } catch (e: Exception) {
             logger.e(e) { "Login error" }
-            AuthResult.Error(e.message ?: "Login failed")
+            AuthResult.Error(e.uiText(UiMessage.LOGIN_FAILED))
         }
     }
     
@@ -170,7 +175,7 @@ class AuthRepositoryImpl(
                 )
             } catch (e: Exception) {
                 logger.e(e) { "Failed to start login flow" }
-                AuthResult.Error("Failed to start login flow: ${e.message}")
+                AuthResult.Error(UiMessage.LOGIN_NOT_STARTED.because(e))
             }
         }
     

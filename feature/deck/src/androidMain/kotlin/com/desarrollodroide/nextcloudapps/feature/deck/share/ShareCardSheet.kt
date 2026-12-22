@@ -49,7 +49,11 @@ fun ShareCardSheet(
     onOpenApp: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    ShareSheet(title = stringResource(UiR.string.common_add_to_deck), icon = Icons.Default.ViewKanban, onDismiss = onDismiss) {
+    ShareSheet(
+        title = stringResource(UiR.string.common_add_to_deck),
+        icon = Icons.Default.ViewKanban,
+        onDismiss = onDismiss
+    ) {
         when (state) {
             ShareCardState.Loading, is ShareCardState.Saved -> ShareLoading()
             ShareCardState.NotSignedIn -> ShareMessage(
@@ -58,7 +62,10 @@ fun ShareCardSheet(
                 onAction = onOpenApp,
                 onDismiss = onDismiss
             )
-            ShareCardState.NothingToSave -> ShareMessage(text = stringResource(R.string.deck_theres_nothing_to_add), onDismiss = onDismiss)
+            ShareCardState.NothingToSave -> ShareMessage(
+                text = stringResource(R.string.deck_theres_nothing_to_add),
+                onDismiss = onDismiss
+            )
             is ShareCardState.Ready -> {
                 ShareModeSwitch(
                     newLabel = stringResource(R.string.deck_new_card),
@@ -80,7 +87,15 @@ fun ShareCardSheet(
                     value = state.description,
                     onValueChange = onDescriptionChange,
                     label = {
-                        Text(stringResource(if (state.appending) UiR.string.common_text_to_add else UiR.string.common_description))
+                        Text(
+                            stringResource(
+                                if (state.appending) {
+                                    UiR.string.common_text_to_add
+                                } else {
+                                    UiR.string.common_description
+                                }
+                            )
+                        )
                     },
                     minLines = 1,
                     maxLines = 3,

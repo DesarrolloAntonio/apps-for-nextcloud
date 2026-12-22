@@ -3,6 +3,9 @@ package com.desarrollodroide.nextcloudapps.domain.usecase.deck
 import com.desarrollodroide.nextcloudapps.domain.repository.deck.comment.CommentRepository
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.deck.Comment
+import com.desarrollodroide.nextcloudapps.model.text.InvalidInputException
+import com.desarrollodroide.nextcloudapps.model.text.UiMessage
+import com.desarrollodroide.nextcloudapps.model.text.text
 
 class ManageCommentsUseCase(
     private val commentRepository: CommentRepository
@@ -17,10 +20,10 @@ class ManageCommentsUseCase(
         parentId: Int? = null
     ): Result<Comment> {
         if (message.isBlank()) {
-            return Result.failure(IllegalArgumentException("Comment message cannot be empty"))
+            return Result.failure(InvalidInputException(UiMessage.COMMENT_EMPTY))
         }
         if (message.length > 1000) {
-            return Result.failure(IllegalArgumentException("Comment message cannot exceed 1000 characters"))
+            return Result.failure(InvalidInputException(UiMessage.COMMENT_TOO_LONG.text(1000)))
         }
         return commentRepository.createComment(account, cardId, message, parentId)
     }
@@ -32,10 +35,10 @@ class ManageCommentsUseCase(
         message: String
     ): Result<Comment> {
         if (message.isBlank()) {
-            return Result.failure(IllegalArgumentException("Comment message cannot be empty"))
+            return Result.failure(InvalidInputException(UiMessage.COMMENT_EMPTY))
         }
         if (message.length > 1000) {
-            return Result.failure(IllegalArgumentException("Comment message cannot exceed 1000 characters"))
+            return Result.failure(InvalidInputException(UiMessage.COMMENT_TOO_LONG.text(1000)))
         }
         return commentRepository.updateComment(account, cardId, commentId, message)
     }

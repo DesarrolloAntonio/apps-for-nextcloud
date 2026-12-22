@@ -1,56 +1,48 @@
 package com.desarrollodroide.nextcloudapps.feature.deck.viewmodel
 
-import com.desarrollodroide.nextcloudapps.model.HttpException
-import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
-import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.CancellationException
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import co.touchlab.kermit.Logger
 import com.desarrollodroide.nextcloudapps.domain.repository.deck.DeckPreferencesRepository
 import com.desarrollodroide.nextcloudapps.domain.repository.nextcloud.AuthRepository
+import com.desarrollodroide.nextcloudapps.domain.usecase.SearchUsersUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.deck.CreateBoardUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.deck.ManageBoardUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.deck.ManageCardsUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.deck.ManageStacksUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.deck.SyncPendingOperationsUseCase
-import com.desarrollodroide.nextcloudapps.domain.usecase.SearchUsersUseCase
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.dialogs.CloneBoardOptions
+import com.desarrollodroide.nextcloudapps.feature.deck.ui.models.DeckUiState
+import com.desarrollodroide.nextcloudapps.model.HttpException
+import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.User
 import com.desarrollodroide.nextcloudapps.model.deck.Activity
 import com.desarrollodroide.nextcloudapps.model.deck.Board
 import com.desarrollodroide.nextcloudapps.model.deck.PendingSyncOperation
 import com.desarrollodroide.nextcloudapps.model.deck.Stack
-import co.touchlab.kermit.Logger
+import com.desarrollodroide.nextcloudapps.model.text.NotPossibleException
+import com.desarrollodroide.nextcloudapps.model.text.UiMessage
+import com.desarrollodroide.nextcloudapps.model.text.UiText
+import com.desarrollodroide.nextcloudapps.model.text.because
+import com.desarrollodroide.nextcloudapps.model.text.count
+import com.desarrollodroide.nextcloudapps.model.text.text
+import com.desarrollodroide.nextcloudapps.model.text.uiText
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import com.desarrollodroide.nextcloudapps.common.utils.countOf
 
 /**
  * Helper data class for type-safe combine operations with 4 elements
  */
 private data class Tuple4<A, B, C, D>(val first: A, val second: B, val third: C, val fourth: D)
-
-/**
- * UI State for the board list screen
- */
-data class DeckUiState(
-    val boards: List<Board> = emptyList(),
-    val selectedBoard: Board? = null,
-    val isLoading: Boolean = false,
-    val isRefreshing: Boolean = false,
-    val error: String? = null,
-    val searchQuery: String = "",
-    val showArchived: Boolean = false,
-    val searchedUsers: List<User> = emptyList(),
-    val isSearchingUsers: Boolean = false
-)
 
 /**
  * ViewModel for managing the list of boards.
@@ -76,13 +68,13 @@ class BoardsListViewModel(
     private val _selectedBoard = MutableStateFlow<Board?>(null)
     private val _isLoading = MutableStateFlow(false)
     private val _isRefreshing = MutableStateFlow(false)
-    private val _error = MutableStateFlow<String?>(null)
+    private val _error = MutableStateFlow<UiText?>(null)
     // Error from an explicit share/remove-user/permission action the user just
     // triggered — kept separate from the generic _error (which also collects
     // background load failures like board refresh / activity), so the details
     // screen can show a modal ONLY for failed actions, not for failing
     // background loads when offline.
-    private val _actionError = MutableStateFlow<String?>(null)
+    private val _actionError = MutableStateFlow<UiText?>(null)
     private val _boards = MutableStateFlow<List<Board>>(emptyList())
     private val _searchedUsers = MutableStateFlow<List<User>>(emptyList())
     private val _isSearchingUsers = MutableStateFlow(false)
@@ -150,7 +142,7 @@ class BoardsListViewModel(
     // Activity public state
     val boardActivities: StateFlow<List<Activity>> = _boardActivities
     val isLoadingActivities: StateFlow<Boolean> = _isLoadingActivities
-    val actionError: StateFlow<String?> = _actionError
+    val actionError: StateFlow<UiText?> = _actionError
 
     // Use nested combine for type safety (avoids unchecked casts with vararg combine)
     val uiState: StateFlow<DeckUiState> = combine(
@@ -200,7 +192,7 @@ class BoardsListViewModel(
 
             val account = authRepository.getCurrentSession()
             if (account == null) {
-                _error.value = "No active account found. Please login first."
+                _error.value = UiMessage.NOT_SIGNED_IN.text()
                 _isLoading.value = false
                 _isRefreshing.value = false
                 return@launch
@@ -215,7 +207,7 @@ class BoardsListViewModel(
 
             try {
                 if (isRefresh) _isRefreshing.value = true else _isLoading.value = true
-                manageBoardUseCase.syncBoards(account).onFailure { showError(it, "Couldn't sync the boards") }
+                manageBoardUseCase.syncBoards(account).onFailure { showError(it, UiMessage.BOARDS_NOT_SYNCED) }
             } finally {
                 if (isRefresh) _isRefreshing.value = false else _isLoading.value = false
             }
@@ -229,8 +221,8 @@ class BoardsListViewModel(
      * one, [failure]. The lists observe Room, so nothing has to be reloaded.
      */
     private fun action(
-        failure: String,
-        errors: MutableStateFlow<String?> = _error,
+        failure: UiMessage,
+        errors: MutableStateFlow<UiText?> = _error,
         showsLoading: Boolean = false,
         block: suspend (NextcloudAccount) -> Result<*>
     ) {
@@ -238,7 +230,7 @@ class BoardsListViewModel(
             errors.value = null
             val account = authRepository.getCurrentSession()
             if (account == null) {
-                errors.value = "No active account found"
+                errors.value = UiMessage.NOT_SIGNED_IN.text()
                 return@launch
             }
             if (showsLoading) _isLoading.value = true
@@ -254,11 +246,11 @@ class BoardsListViewModel(
         }
     }
 
-    private fun showError(error: Throwable, failure: String, errors: MutableStateFlow<String?> = _error) {
+    private fun showError(error: Throwable, failure: UiMessage, errors: MutableStateFlow<UiText?> = _error) {
         // The repositories return the cancellation as one more failure.
         if (error is CancellationException) return
-        logger.w(error) { failure }
-        errors.value = error.message?.takeIf { it.isNotBlank() } ?: failure
+        logger.w(error) { failure.name }
+        errors.value = error.uiText(failure)
     }
 
     private var selectBoardJob: Job? = null
@@ -276,7 +268,7 @@ class BoardsListViewModel(
         selectBoardJob = viewModelScope.launch {
             val account = authRepository.getCurrentSession()
             if (account == null) {
-                _error.value = "No active account found"
+                _error.value = UiMessage.NOT_SIGNED_IN.text()
                 return@launch
             }
 
@@ -285,7 +277,7 @@ class BoardsListViewModel(
             _isLoading.value = true
             _error.value = null
 
-            manageBoardUseCase.refreshBoard(account, boardId).onFailure { showError(it, "Couldn't load the board") }
+            manageBoardUseCase.refreshBoard(account, boardId).onFailure { showError(it, UiMessage.BOARD_NOT_LOADED) }
             ensureActive()
 
             val board = manageBoardUseCase.getBoard(account, boardId)
@@ -303,36 +295,39 @@ class BoardsListViewModel(
     }
 
     fun createNewBoard(title: String, color: String) =
-        action("Couldn't create the board", showsLoading = true) { account -> createBoardUseCase(account, title, color) }
+        action(
+            UiMessage.BOARD_NOT_CREATED,
+            showsLoading = true
+        ) { account -> createBoardUseCase(account, title, color) }
 
-    fun updateBoardTitle(boardId: Int, newTitle: String) = action("Couldn't rename the board") { account ->
+    fun updateBoardTitle(boardId: Int, newTitle: String) = action(UiMessage.BOARD_NOT_RENAMED) { account ->
         manageBoardUseCase.updateBoardTitle(account, boardId, newTitle)
     }
 
-    fun archiveBoard(boardId: Int) = actionOn(boardId, "Couldn't archive the board") { account, board ->
+    fun archiveBoard(boardId: Int) = actionOn(boardId, UiMessage.BOARD_NOT_ARCHIVED) { account, board ->
         manageBoardUseCase.archiveBoard(account, boardId, board)
     }
 
-    fun unarchiveBoard(boardId: Int) = actionOn(boardId, "Couldn't unarchive the board") { account, board ->
+    fun unarchiveBoard(boardId: Int) = actionOn(boardId, UiMessage.BOARD_NOT_UNARCHIVED) { account, board ->
         manageBoardUseCase.unarchiveBoard(account, boardId, board)
     }
 
     /** For the changes that depend on how the board is now. */
-    private fun actionOn(boardId: Int, failure: String, block: suspend (NextcloudAccount, Board) -> Result<*>) {
+    private fun actionOn(boardId: Int, failure: UiMessage, block: suspend (NextcloudAccount, Board) -> Result<*>) {
         val board = _boards.value.find { it.id == boardId } ?: return
         action(failure) { account -> block(account, board) }
     }
 
-    fun deleteBoard(boardId: Int) = action("Couldn't delete the board") { account ->
+    fun deleteBoard(boardId: Int) = action(UiMessage.BOARD_NOT_DELETED) { account ->
         manageBoardUseCase.deleteBoard(account, boardId)
     }
 
     /**
      * The server makes the copy, so unlike the other changes this one is not queued: without reaching it nothing will
-     * happen later either, and [CLONE_NEEDS_SERVER] says so instead of the error of the HTTP client.
+     * happen later either, and [UiMessage.CLONE_NEEDS_SERVER] says so instead of the error of the HTTP client.
      */
     fun cloneBoard(boardId: Int, options: CloneBoardOptions) =
-        action("Couldn't clone the board", showsLoading = true) { account ->
+        action(UiMessage.BOARD_NOT_CLONED, showsLoading = true) { account ->
             manageBoardUseCase.cloneBoard(
                 account = account,
                 boardId = boardId,
@@ -346,7 +341,7 @@ class BoardsListViewModel(
                 // An `HttpException` is the server answering no, with its reason.
                 if (error is HttpException || error is CancellationException) throw error
                 logger.w(error) { "Could not reach the server to clone board $boardId" }
-                throw IllegalStateException(CLONE_NEEDS_SERVER)
+                throw NotPossibleException(UiMessage.CLONE_NEEDS_SERVER)
             }
         }
 
@@ -358,25 +353,25 @@ class BoardsListViewModel(
     }
 
     /** Reload from the server, without the ETag that would answer "nothing has changed". */
-    fun refreshBoards() = action("Couldn't refresh the boards", showsLoading = true) { account ->
+    fun refreshBoards() = action(UiMessage.BOARDS_NOT_REFRESHED, showsLoading = true) { account ->
         manageBoardUseCase.clearBoardsCache()
         manageBoardUseCase.syncBoards(account)
     }
 
-    fun syncAll() = action("Couldn't sync", showsLoading = true) { account ->
+    fun syncAll() = action(UiMessage.NOT_SYNCED, showsLoading = true) { account ->
         syncPendingOperationsUseCase.syncPendingOperations(account).onSuccess {
             manageBoardUseCase.syncBoards(account)
             // The drain carries on when an operation fails, so its result is a success even if none went up. What
             // is still in the queue is the only thing that tells.
             val leftover = syncPendingOperationsUseCase.getPendingSyncCount()
             if (leftover > 0) {
-                _error.value = "${countOf(leftover, "change")} could not be synced. They are still queued."
+                _error.value = UiMessage.CHANGES_STILL_QUEUED.count(leftover)
             }
         }
     }
 
     /** Throws away a pending change without uploading it. */
-    fun discardPendingOperation(operation: PendingSyncOperation) = action("Couldn't discard the change") { account ->
+    fun discardPendingOperation(operation: PendingSyncOperation) = action(UiMessage.CHANGE_NOT_DISCARDED) { account ->
         syncPendingOperationsUseCase.discardPendingOperation(operation)
             .onSuccess { manageBoardUseCase.syncBoards(account) }
     }
@@ -385,27 +380,27 @@ class BoardsListViewModel(
     suspend fun getStacksForBoard(boardId: Int): List<Stack> {
         val account = authRepository.getCurrentSession() ?: return emptyList()
         return manageStacksUseCase.getStacks(account, boardId)
-            .onFailure { showError(it, "Couldn't load the lists of that board") }
+            .onFailure { showError(it, UiMessage.LISTS_OF_BOARD_NOT_LOADED) }
             .getOrDefault(emptyList())
     }
 
     /** Actions of the details screen, which shows [actionError] in a dialog and reads the board again if they work. */
-    private fun detailAction(boardId: Int, failure: String, block: suspend (NextcloudAccount) -> Result<*>) =
+    private fun detailAction(boardId: Int, failure: UiMessage, block: suspend (NextcloudAccount) -> Result<*>) =
         action(failure, errors = _actionError, showsLoading = true) { account ->
             block(account).onSuccess { selectBoard(boardId) }
         }
 
-    fun shareBoard(boardId: Int, participant: User) = detailAction(boardId, "Couldn't share the board") { account ->
+    fun shareBoard(boardId: Int, participant: User) = detailAction(boardId, UiMessage.BOARD_NOT_SHARED) { account ->
         manageBoardUseCase.shareBoard(account = account, boardId = boardId, participant = participant)
     }
 
     fun removeUserFromBoard(boardId: Int, aclId: Int) =
-        detailAction(boardId, "Couldn't remove the user") { account ->
+        detailAction(boardId, UiMessage.BOARD_USER_NOT_REMOVED) { account ->
             manageBoardUseCase.removeUserFromBoard(account = account, boardId = boardId, aclId = aclId)
         }
 
     fun updateBoardPermissions(boardId: Int, aclId: Int, canEdit: Boolean, canShare: Boolean, canManage: Boolean) =
-        detailAction(boardId, "Couldn't update the permissions") { account ->
+        detailAction(boardId, UiMessage.BOARD_PERMISSIONS_NOT_UPDATED) { account ->
             manageBoardUseCase.updateBoardPermissions(
                 account = account,
                 boardId = boardId,
@@ -417,7 +412,7 @@ class BoardsListViewModel(
         }
 
     fun transferBoardOwnership(boardId: Int, newOwnerUid: String) =
-        detailAction(boardId, "Couldn't transfer the ownership") { account ->
+        detailAction(boardId, UiMessage.BOARD_NOT_TRANSFERRED) { account ->
             manageBoardUseCase.transferBoardOwnership(account = account, boardId = boardId, newOwnerUid = newOwnerUid)
         }
 
@@ -432,7 +427,7 @@ class BoardsListViewModel(
             ensureActive()
             _isSearchingUsers.value = false
             result.onSuccess { _searchedUsers.value = it }
-                .onFailure { showError(it, "Couldn't search for users", _actionError) }
+                .onFailure { showError(it, UiMessage.USERS_NOT_SEARCHED, _actionError) }
         }
     }
 
@@ -457,12 +452,12 @@ class BoardsListViewModel(
     }
 
     fun createLabel(boardId: Int, title: String, color: String) =
-        detailAction(boardId, "Couldn't create the label") { account ->
+        detailAction(boardId, UiMessage.LABEL_NOT_CREATED) { account ->
             manageBoardUseCase.createLabel(account = account, boardId = boardId, title = title, color = color)
         }
 
     fun updateLabel(boardId: Int, labelId: Int, title: String, color: String) =
-        detailAction(boardId, "Couldn't update the label") { account ->
+        detailAction(boardId, UiMessage.LABEL_NOT_UPDATED) { account ->
             manageBoardUseCase.updateLabel(
                 account = account,
                 boardId = boardId,
@@ -472,7 +467,7 @@ class BoardsListViewModel(
             )
         }
 
-    fun deleteLabel(boardId: Int, labelId: Int) = detailAction(boardId, "Couldn't delete the label") { account ->
+    fun deleteLabel(boardId: Int, labelId: Int) = detailAction(boardId, UiMessage.LABEL_NOT_DELETED) { account ->
         manageBoardUseCase.deleteLabel(account = account, boardId = boardId, labelId = labelId)
     }
 
@@ -487,7 +482,7 @@ class BoardsListViewModel(
                     _boardActivities.value = activities
                 }
                 .onFailure { error ->
-                    _error.value = "Failed to load activity: ${error.message}"
+                    _error.value = UiMessage.ACTIVITY_NOT_LOADED.because(error)
                 }
 
             _isLoadingActivities.value = false
@@ -496,9 +491,5 @@ class BoardsListViewModel(
 
     fun clearBoardActivity() {
         _boardActivities.value = emptyList()
-    }
-
-    companion object {
-        const val CLONE_NEEDS_SERVER = "Couldn't clone the board: the server can't be reached. Try again later."
     }
 }

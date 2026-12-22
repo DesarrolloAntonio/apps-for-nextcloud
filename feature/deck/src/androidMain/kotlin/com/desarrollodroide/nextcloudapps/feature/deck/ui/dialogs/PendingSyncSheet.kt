@@ -19,8 +19,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.desarrollodroide.nextcloudapps.deck.R
+import com.desarrollodroide.nextcloudapps.feature.ui.text.asString
 import com.desarrollodroide.nextcloudapps.model.deck.PendingSyncOperation
 import com.desarrollodroide.nextcloudapps.model.deck.PendingSyncOperationType
+import com.desarrollodroide.nextcloudapps.model.text.text
 import com.desarrollodroide.nextcloudapps.ui.R as UiR
 
 /**
@@ -168,10 +170,10 @@ private fun PendingSyncItemCard(
             title = { Text(stringResource(R.string.deck_discard_this_change)) },
             text = {
                 Text(
-                    "${item.title} — ${item.description}\n\n" +
+                    "${item.title.asString()} — ${item.description.asString()}\n\n" +
                         // What happens depends on the operation type: always saying "it is lost" would be false
                         // for edits and deletions.
-                        item.type.discardConsequence
+                        item.type.discardConsequence.text().asString()
                 )
             },
             confirmButton = {
@@ -226,13 +228,13 @@ private fun PendingSyncItemCard(
                 modifier = Modifier.weight(1f)
             ) {
                 Text(
-                    text = item.title,
+                    text = item.title.asString(),
                     fontSize = 16.sp,
                     fontWeight = FontWeight.Medium,
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 Text(
-                    text = item.description,
+                    text = item.description.asString(),
                     fontSize = 13.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

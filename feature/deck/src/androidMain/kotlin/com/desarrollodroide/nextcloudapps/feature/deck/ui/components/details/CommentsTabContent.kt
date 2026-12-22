@@ -4,6 +4,7 @@ import androidx.compose.ui.res.stringResource
 import com.desarrollodroide.nextcloudapps.deck.R
 import com.desarrollodroide.nextcloudapps.feature.deck.utils.DateUtils as DeckDateUtils
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.parseUserColor
+import com.desarrollodroide.nextcloudapps.feature.ui.text.asString
 import com.desarrollodroide.nextcloudapps.model.deck.userInitial
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -128,7 +129,11 @@ fun CommentsTabContent(
                     Spacer(modifier = Modifier.height(12.dp))
                     Text(
                         text = stringResource(
-                            if (loadFailed) R.string.deck_couldnt_load_comments_check_your_connection else R.string.deck_no_comments_yet
+                            if (loadFailed) {
+                                R.string.deck_couldnt_load_comments_check_your_connection
+                            } else {
+                                R.string.deck_no_comments_yet
+                            }
                         ),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
@@ -353,7 +358,7 @@ private fun CommentItem(
                     color = contentColor,
                 )
                 Text(
-                    text = formatRelativeTime(comment.creationDateTime),
+                    text = relativeTime(comment.creationDateTime),
                     modifier = Modifier.padding(start = 8.dp),
                     style = MaterialTheme.typography.bodySmall,
                     color = contentColor.copy(alpha = 0.65f),
@@ -446,5 +451,6 @@ private fun CommentAvatar(comment: Comment) {
  * "2 h ago" and not the exact time, which says nothing in a conversation: what you want to know is whether it is from
  * a moment ago or from last week.
  */
-private fun formatRelativeTime(isoDateTime: String): String =
-    DeckDateUtils.formatRelativeTime(isoDateTime)
+@Composable
+private fun relativeTime(isoDateTime: String): String =
+    DeckDateUtils.formatRelativeTime(isoDateTime)?.asString().orEmpty()

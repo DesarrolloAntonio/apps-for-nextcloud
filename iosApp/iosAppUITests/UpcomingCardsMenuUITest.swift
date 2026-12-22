@@ -33,8 +33,9 @@ final class UpcomingCardsMenuUITest: BaseUITest {
             "is only showing what was already in Room."
         )
 
-        // 2) The menu opens and has what the web has.
-        menuButton.tap()
+        // 2) The menu opens and has what the web has. The element is the whole row, whose center opens the card: the
+        // three dots are at its end.
+        menuButton.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
 
         for label in ["Card details", "Edit title", "Mark as done", "Archive card", "Delete card"] {
             XCTAssertTrue(

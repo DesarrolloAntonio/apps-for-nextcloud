@@ -203,7 +203,9 @@ fun NoteEditor(
                                 Icon(
                                     imageVector = if (isFavorite) Icons.Default.Star
                                     else Icons.Outlined.StarBorder,
-                                    contentDescription = if (isFavorite) stringResource(R.string.notes_remove_from_favorites)
+                                    contentDescription = if (isFavorite) stringResource(
+                                        R.string.notes_remove_from_favorites
+                                    )
                                     else stringResource(R.string.notes_add_to_favorites)
                                 )
                             }

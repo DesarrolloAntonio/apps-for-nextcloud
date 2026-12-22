@@ -24,6 +24,7 @@ import com.desarrollodroide.nextcloudapps.feature.ui.components.share.ShareMessa
 import com.desarrollodroide.nextcloudapps.feature.ui.components.share.SharePickerRow
 import com.desarrollodroide.nextcloudapps.feature.ui.components.share.ShareSectionLabel
 import com.desarrollodroide.nextcloudapps.feature.ui.components.share.ShareSheet
+import com.desarrollodroide.nextcloudapps.feature.ui.text.asString
 import com.desarrollodroide.nextcloudapps.ui.R as UiR
 
 /**
@@ -39,7 +40,11 @@ fun ShareBookmarkSheet(
     onOpenApp: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    ShareSheet(title = stringResource(UiR.string.common_save_to_bookmarks), icon = Icons.Default.Bookmark, onDismiss = onDismiss) {
+    ShareSheet(
+        title = stringResource(UiR.string.common_save_to_bookmarks),
+        icon = Icons.Default.Bookmark,
+        onDismiss = onDismiss
+    ) {
         when (state) {
             ShareBookmarkState.Loading, is ShareBookmarkState.Saved -> ShareLoading()
             ShareBookmarkState.NotSignedIn -> ShareMessage(
@@ -72,7 +77,10 @@ fun ShareBookmarkSheet(
 
                 state.alreadySavedIn?.let { where ->
                     Text(
-                        text = stringResource(R.string.bookmarks_already_saved_in, where.joinToString(", ")),
+                        text = stringResource(
+                            R.string.bookmarks_already_saved_in,
+                            where.map { it.asString() }.joinToString(", ")
+                        ),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.tertiary,
                         modifier = Modifier.padding(start = 4.dp, top = 10.dp)

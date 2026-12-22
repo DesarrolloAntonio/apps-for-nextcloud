@@ -15,6 +15,7 @@ import com.desarrollodroide.nextcloudapps.model.bookmarks.Bookmark
 import com.desarrollodroide.nextcloudapps.model.bookmarks.BookmarksSyncStatus
 import com.desarrollodroide.nextcloudapps.model.bookmarks.UpdateBookmarkRequest
 import com.desarrollodroide.nextcloudapps.model.bookmarks.UpdateFolderRequest
+import com.desarrollodroide.nextcloudapps.model.text.UiMessage
 import com.desarrollodroide.nextcloudapps.network.api.bookmarks.BookmarksApi
 import com.desarrollodroide.nextcloudapps.network.ktor.isServerRejection
 import com.desarrollodroide.nextcloudapps.network.mapper.toDTO
@@ -70,7 +71,7 @@ internal class BookmarkUploader(
     private val logger = Logger.withTag("BookmarkUploader")
 
     /** @param me the user name of the account. */
-    suspend fun uploadEdit(sent: BookmarkEntity, me: String, folders: ServerFolders): String? {
+    suspend fun uploadEdit(sent: BookmarkEntity, me: String, folders: ServerFolders): UiMessage? {
         val request = sent.pendingUpdateRequest()
         return try {
             val targets = request.folders
@@ -78,7 +79,7 @@ internal class BookmarkUploader(
                 targets == null -> save(sent, request)
                 // The server deletes FOR GOOD a bookmark that is taken to a folder that does not exist, and answers that
                 // all went well. To one that is in its trash it does take it, where nobody will see it.
-                targets.any { !folders.has(it) } -> undo(sent, request, "that folder no longer exists")
+                targets.any { !folders.has(it) } -> undo(sent, request, UiMessage.REASON_FOLDER_GONE)
                 targets.all { folders.ownerOf(it, me) == (sent.userId ?: me) } -> save(sent, request)
                 else -> moveToAnotherOwner(sent, request, targets)
             }
@@ -88,15 +89,15 @@ internal class BookmarkUploader(
             undo(
                 sent, request,
                 if (request.url != null && e.statusCode == 400) {
-                    "the address isn't valid, or another bookmark already has it"
+                    UiMessage.REASON_URL_REFUSED
                 } else {
-                    "the server doesn't allow it"
+                    UiMessage.REASON_NOT_ALLOWED
                 }
             )
         }
     }
 
-    private suspend fun save(sent: BookmarkEntity, request: UpdateBookmarkRequest): String? {
+    private suspend fun save(sent: BookmarkEntity, request: UpdateBookmarkRequest): UiMessage? {
         api.updateBookmark(sent.id, request.toDTO())
         bookmarkDao.markUploaded(sent)
         return null
@@ -111,7 +112,7 @@ internal class BookmarkUploader(
         sent: BookmarkEntity,
         request: UpdateBookmarkRequest,
         targets: List<Int>
-    ): String? {
+    ): UiMessage? {
         request.withoutFolders()?.let { api.updateBookmark(sent.id, it.toDTO()) }
         // Not the ones of the row, which are already the new ones.
         val current = api.getBookmark(sent.id).item?.toDomain()?.folders.orEmpty()
@@ -125,14 +126,14 @@ internal class BookmarkUploader(
                 e.statusCode != 404
             }
         }
-        if (stuck > 0) return undo(sent, request.copy(folders = null), "it was copied, but the original can't be removed")
+        if (stuck > 0) return undo(sent, request.copy(folders = null), UiMessage.REASON_ORIGINAL_STAYS)
         // The copy has another id: it comes with the next download of the list.
         bookmarkDao.undoRefused(sent, server = null)
         return null
     }
 
     /** Leaves the bookmark as the server has it. What it has no reason to refuse is saved anyway. */
-    private suspend fun undo(sent: BookmarkEntity, request: UpdateBookmarkRequest, reason: String): String {
+    private suspend fun undo(sent: BookmarkEntity, request: UpdateBookmarkRequest, reason: UiMessage): UiMessage {
         if (request.url != null || request.folders != null) {
             val text = request.withoutFolders()?.copy(url = null)?.takeIf { it != UpdateBookmarkRequest() }
             if (text != null) {
@@ -145,7 +146,7 @@ internal class BookmarkUploader(
         }
         val server = find(sent.id)
         bookmarkDao.undoRefused(sent, server?.toEntity(sent.accountId))
-        return if (server == null) "it no longer exists on the server" else reason
+        return if (server == null) UiMessage.REASON_GONE else reason
     }
 
     /** Null if it has been deleted. In the trash it is still found, but in no folder. */
@@ -176,12 +177,14 @@ internal class BookmarkUploader(
     }
 
     /** @param request what has to be changed; the row does not say which of the two things it was. */
-    suspend fun uploadEdit(sent: BookmarkFolderEntity, request: UpdateFolderRequest, folders: ServerFolders): String? {
+    suspend fun uploadEdit(sent: BookmarkFolderEntity, request: UpdateFolderRequest, folders: ServerFolders): UiMessage? {
         val parent = request.parentFolder
         // The server would take it to a folder that is in its trash, with everything inside.
-        if (parent != null && !folders.has(parent)) return undo(sent, folders, "the folder to put it in no longer exists")
+        if (parent != null && !folders.has(parent)) return undo(sent, folders, UiMessage.REASON_PARENT_GONE)
         // Only here if somebody has moved them on the web: the server would leave both out of the tree.
-        if (parent != null && folders.isInside(parent, sent.id)) return undo(sent, folders, "it can't go inside itself")
+        if (parent != null && folders.isInside(parent, sent.id)) {
+            return undo(sent, folders, UiMessage.REASON_INSIDE_ITSELF)
+        }
         return try {
             api.updateFolder(sent.id, request.toDTO())
             folderDao.markUploaded(sent)
@@ -189,16 +192,16 @@ internal class BookmarkUploader(
         } catch (e: HttpException) {
             if (!e.isServerRejection()) throw e
             logger.w(e) { "The server refuses the change of folder ${sent.id}" }
-            undo(sent, folders, "the server doesn't allow it")
+            undo(sent, folders, UiMessage.REASON_NOT_ALLOWED)
         }
     }
 
     /** Leaves the folder as the server has it. */
-    private suspend fun undo(sent: BookmarkFolderEntity, folders: ServerFolders, reason: String): String {
+    private suspend fun undo(sent: BookmarkFolderEntity, folders: ServerFolders, reason: UiMessage): UiMessage {
         val server = folders.find(sent.id)
         if (server == null) {
             forgetFolder(sent.accountId, sent.id)
-            return "it no longer exists on the server"
+            return UiMessage.REASON_GONE
         }
         folderDao.undoRefused(sent, server.copy(accountId = sent.accountId))
         return reason

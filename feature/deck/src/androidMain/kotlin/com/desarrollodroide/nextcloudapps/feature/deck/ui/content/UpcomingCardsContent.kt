@@ -48,7 +48,7 @@ import com.desarrollodroide.nextcloudapps.deck.R
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.card.CardItem
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.card.CardMenuActions
 import com.desarrollodroide.nextcloudapps.feature.deck.utils.DateUtils
-import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.UpcomingCardsUiState
+import com.desarrollodroide.nextcloudapps.feature.deck.ui.models.UpcomingCardsUiState
 import com.desarrollodroide.nextcloudapps.model.deck.Card
 import com.desarrollodroide.nextcloudapps.ui.R as UiR
 

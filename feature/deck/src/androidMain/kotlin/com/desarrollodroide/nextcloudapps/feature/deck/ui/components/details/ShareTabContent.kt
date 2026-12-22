@@ -838,7 +838,10 @@ private fun SharedUserItem(
             title = { Text(stringResource(R.string.deck_transfer_the_board)) },
             text = {
                 Text(
-                    stringResource(R.string.deck_are_you_sure_you_want_to_transfer_the_board, acl.participant.displayname ?: acl.participant.uid)
+                    stringResource(
+                        R.string.deck_are_you_sure_you_want_to_transfer_the_board,
+                        acl.participant.displayname ?: acl.participant.uid
+                    )
                 )
             },
             dismissButton = {

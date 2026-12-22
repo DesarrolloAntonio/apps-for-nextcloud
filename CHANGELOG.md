@@ -11,6 +11,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The code is open source under the GNU GPL v3.
 - An `fdroid` build variant with no proprietary dependencies, for F-Droid and IzzyOnDroid. The
   `play` variant keeps the Google Play in-app review prompt.
+- The texts of the app can be translated: they are in string resources on Android and in string
+  catalogs on iOS. There is only English for now.
+
+### Changed
+- On Android, the names of the months in News and Notes follow the language of the device, as on iOS.
+- On iOS, the dialog to discard a change that is waiting to be uploaded says what will happen to it,
+  which depends on the change, as on Android.
 
 ### Fixed
 - On iOS, changes made without a connection show up straight away instead of after about ten

@@ -39,7 +39,14 @@ data class ThemeColor(
  * chroma that fits in sRGB, which is why the cyans are less vivid: that hue cannot go further.
  */
 val ThemeColors = listOf(
-    ThemeColor("terracotta", R.string.settings_palette_terracotta, Color(0xFF9B4521), Color(0xFF77574A), Color(0xFF6A5D2F), isAppDefault = true),
+    ThemeColor(
+        "terracotta",
+        R.string.settings_palette_terracotta,
+        Color(0xFF9B4521),
+        Color(0xFF77574A),
+        Color(0xFF6A5D2F),
+        isAppDefault = true
+    ),
     ThemeColor("olive", R.string.settings_palette_olive, Color(0xFFA08002), Color(0xFFDBBE7A), Color(0xFF8DD09A)),
     ThemeColor("emerald", R.string.settings_palette_emerald, Color(0xFF499500), Color(0xFFA9CC88), Color(0xFF53D4C9)),
     ThemeColor("jade", R.string.settings_palette_jade, Color(0xFF059673), Color(0xFF70D3B1), Color(0xFF47D0F4)),

@@ -1,5 +1,8 @@
 package com.desarrollodroide.nextcloudapps.domain.usecase.deck
 
+import com.desarrollodroide.nextcloudapps.model.text.UiMessage
+import com.desarrollodroide.nextcloudapps.model.text.text
+import com.desarrollodroide.nextcloudapps.model.text.uiText
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runTest
 import kotlin.test.BeforeTest
@@ -44,7 +47,7 @@ class ManageCardsUseCaseTest {
 
         assertTrue(result.isFailure)
         assertTrue(result.exceptionOrNull() is IllegalArgumentException)
-        assertEquals("Card title cannot be empty", result.exceptionOrNull()?.message)
+        assertEquals(UiMessage.CARD_TITLE_EMPTY.text(), result.exceptionOrNull()?.uiText())
         assertEquals(0, cardRepository.createCardCalls.size)
     }
 
@@ -64,7 +67,7 @@ class ManageCardsUseCaseTest {
 
         assertTrue(result.isFailure)
         assertTrue(result.exceptionOrNull() is IllegalArgumentException)
-        assertEquals("Card title cannot exceed 255 characters", result.exceptionOrNull()?.message)
+        assertEquals(UiMessage.CARD_TITLE_TOO_LONG.text(255), result.exceptionOrNull()?.uiText())
         assertEquals(0, cardRepository.createCardCalls.size)
     }
 

@@ -247,7 +247,10 @@ fun SettingsContent(
                     .padding(horizontal = 16.dp)
                     .padding(top = 40.dp)
             ) {
-                SettingsSectionHeader(icon = Icons.Default.Palette, label = stringResource(R.string.settings_appearance))
+                SettingsSectionHeader(
+                    icon = Icons.Default.Palette,
+                    label = stringResource(R.string.settings_appearance)
+                )
                 SettingsGroup {
                     SettingsRow(
                         icon = Icons.Default.Palette,
@@ -314,7 +317,10 @@ fun SettingsContent(
                 }
 
                 if (shareTargets.isNotEmpty()) {
-                    SettingsSectionHeader(icon = Icons.Default.Share, label = stringResource(R.string.settings_share_from_other_apps))
+                    SettingsSectionHeader(
+                        icon = Icons.Default.Share,
+                        label = stringResource(R.string.settings_share_from_other_apps)
+                    )
                     SettingsGroup {
                         shareTargets.forEach { (target, enabled) ->
                             SettingsRow(
@@ -325,7 +331,11 @@ fun SettingsContent(
                                 },
                                 title = stringResource(target.label),
                                 subtitle = stringResource(
-                                    if (enabled) R.string.settings_shown_in_the_share_menu else R.string.settings_hidden_from_the_share_menu
+                                    if (enabled) {
+                                        R.string.settings_shown_in_the_share_menu
+                                    } else {
+                                        R.string.settings_hidden_from_the_share_menu
+                                    }
                                 ),
                                 restShape = ExpressiveShape.Cookie,
                                 pressShape = ExpressiveShape.Clover,

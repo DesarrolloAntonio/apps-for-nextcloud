@@ -32,9 +32,11 @@ import com.desarrollodroide.nextcloudapps.feature.news.ui.components.NewsFeedIte
 import com.desarrollodroide.nextcloudapps.feature.news.ui.components.NewsFolderItem
 import com.desarrollodroide.nextcloudapps.feature.news.ui.models.FolderTapBehavior
 import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsFilter
+import com.desarrollodroide.nextcloudapps.feature.ui.text.asString
 import com.desarrollodroide.nextcloudapps.model.news.NewsFeed
 import com.desarrollodroide.nextcloudapps.model.news.NewsFolder
 import com.desarrollodroide.nextcloudapps.common.utils.compactCount
+import com.desarrollodroide.nextcloudapps.model.text.UiText
 import com.desarrollodroide.nextcloudapps.news.R
 import com.desarrollodroide.nextcloudapps.ui.R as UiR
 
@@ -57,7 +59,7 @@ fun NewsFeedsContent(
     isLoading: Boolean,
     isRefreshing: Boolean,
     /** What failed, or null. Without it, "could not load" and "you have no feeds" would be drawn the same. */
-    error: String? = null,
+    error: UiText? = null,
     onDismissError: () -> Unit = {},
     expandedFolders: Set<Long>,
     searchQuery: String = "",
@@ -164,7 +166,7 @@ fun NewsFeedsContent(
 private fun NewsFeedsInnerContent(
     isLoading: Boolean,
     isSyncing: Boolean = false,
-    error: String?,
+    error: UiText?,
     onDismissError: () -> Unit,
     onRefresh: () -> Unit,
     feeds: List<NewsFeed>,
@@ -340,7 +342,11 @@ private fun NewsFeedsInnerContent(
                     ) {
                         Text(
                             text = stringResource(
-                                if (isLoading || isRefreshing) R.string.news_syncing_feeds else UiR.string.common_folders
+                                if (isLoading || isRefreshing) {
+                                    R.string.news_syncing_feeds
+                                } else {
+                                    UiR.string.common_folders
+                                }
                             ),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold,
@@ -439,7 +445,7 @@ private fun NewsFeedsInnerContent(
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = error,
+                        text = error.asString(),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

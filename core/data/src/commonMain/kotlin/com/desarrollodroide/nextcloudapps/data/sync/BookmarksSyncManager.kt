@@ -22,6 +22,9 @@ import com.desarrollodroide.nextcloudapps.model.bookmarks.CreateBookmarkRequest
 import com.desarrollodroide.nextcloudapps.model.bookmarks.CreateFolderRequest
 import com.desarrollodroide.nextcloudapps.model.bookmarks.RenameTagRequest
 import com.desarrollodroide.nextcloudapps.model.bookmarks.UpdateFolderRequest
+import com.desarrollodroide.nextcloudapps.model.text.UiMessage
+import com.desarrollodroide.nextcloudapps.model.text.UiText
+import com.desarrollodroide.nextcloudapps.model.text.text
 import com.desarrollodroide.nextcloudapps.network.api.bookmarks.BookmarksApi
 import com.desarrollodroide.nextcloudapps.network.ktor.isServerRejection
 import com.desarrollodroide.nextcloudapps.network.mapper.toDTO
@@ -83,15 +86,15 @@ class BookmarksSyncManager(
             }
         }
 
-    private val _notices = MutableStateFlow<List<String>>(emptyList())
-    override val notices: StateFlow<List<String>> = _notices.asStateFlow()
+    private val _notices = MutableStateFlow<List<UiText>>(emptyList())
+    override val notices: StateFlow<List<UiText>> = _notices.asStateFlow()
 
-    override fun noticesShown(shown: List<String>) = _notices.update { it - shown.toSet() }
+    override fun noticesShown(shown: List<UiText>) = _notices.update { it - shown.toSet() }
 
     /** The ones of the push that is running. They are told all together at the end, or one would hide another. */
-    private val noticesNow = mutableListOf<String>()
+    private val noticesNow = mutableListOf<UiText>()
 
-    private fun tell(notice: String) {
+    private fun tell(notice: UiText) {
         noticesNow += notice
     }
 
@@ -135,7 +138,7 @@ class BookmarksSyncManager(
                     folders.add(real.toEntity(id))
                     synced++
                     if (parent != folder.parentFolder) {
-                        tell("The folder \"${folder.title}\" is now in the root: the one it was in no longer exists")
+                        tell(UiMessage.FOLDER_NOW_IN_ROOT.text(folder.title))
                     }
                 }
             } catch (e: Exception) {
@@ -143,7 +146,7 @@ class BookmarksSyncManager(
                 // It will be refused every time (inside a read-only folder of somebody else, for example), so the user
                 // is told that the folder only exists on this device.
                 if (e.isServerRejection()) {
-                    tell("Couldn't create the folder \"${folder.title}\": the server doesn't allow it")
+                    tell(UiMessage.FOLDER_CREATE_REFUSED.text(folder.title))
                 }
             }
         }
@@ -156,7 +159,11 @@ class BookmarksSyncManager(
                 val refusal = uploader.uploadEdit(
                     folder, UpdateFolderRequest(title = folder.title, parentFolder = folder.parentFolder), folders
                 )
-                if (refusal == null) synced++ else tell("Couldn't change the folder \"${folder.title}\": $refusal")
+                if (refusal == null) {
+                    synced++
+                } else {
+                    tell(UiMessage.FOLDER_CHANGE_REFUSED.text(folder.title, refusal.text()))
+                }
             } catch (e: Exception) {
                 logger.e(e) { "Failed to push updated folder ${folder.id}" }
             }
@@ -169,7 +176,7 @@ class BookmarksSyncManager(
         if (deleted.isNotEmpty()) {
             try {
                 val refused = uploader.delete(deleted)
-                refused.forEach { tell("Couldn't delete the folder \"${it.title}\": the server doesn't allow it") }
+                refused.forEach { tell(UiMessage.FOLDER_DELETE_REFUSED.text(it.title)) }
                 synced += deleted.size - refused.size
             } catch (e: Exception) {
                 logger.e(e) { "Failed to push deleted folders" }
@@ -199,7 +206,7 @@ class BookmarksSyncManager(
                 if (pushCreatedBookmark(id, bookmark, folders)) synced++
             } catch (e: Exception) {
                 logger.e(e) { "Failed to push created bookmark ${bookmark.id}" }
-                if (e.isServerRejection()) tell("Couldn't save \"${bookmark.title}\": the server doesn't allow it")
+                if (e.isServerRejection()) tell(UiMessage.BOOKMARK_CREATE_REFUSED.text(bookmark.title))
             }
         }
 
@@ -210,7 +217,11 @@ class BookmarksSyncManager(
         pending.filter { it.syncStatus == BookmarksSyncStatus.PENDING_UPDATE }.forEach { bookmark ->
             try {
                 val refusal = uploader.uploadEdit(bookmark, me, folders)
-                if (refusal == null) synced++ else tell("Couldn't change \"${bookmark.title}\": $refusal")
+                if (refusal == null) {
+                    synced++
+                } else {
+                    tell(UiMessage.BOOKMARK_CHANGE_REFUSED.text(bookmark.title, refusal.text()))
+                }
             } catch (e: Exception) {
                 logger.e(e) { "Failed to push updated bookmark ${bookmark.id}" }
             }
@@ -227,7 +238,7 @@ class BookmarksSyncManager(
                     // A rejection (someone else's read-only folder, for example) is not fixed by retrying: it
                     // leaves the queue and the bookmark comes back.
                     bookmarkDao.upsertBookmark(bookmark.copy(syncStatus = BookmarksSyncStatus.SYNCED))
-                    tell("Couldn't delete \"${bookmark.title}\": the server doesn't allow it")
+                    tell(UiMessage.BOOKMARK_DELETE_REFUSED.text(bookmark.title))
                 }
             }
         }
@@ -247,7 +258,7 @@ class BookmarksSyncManager(
         if (real == null) return false
         UploadedIds.record(UploadedIds.BOOKMARKS, bookmark.id, real.id)
         bookmarkDao.replacePendingBookmark(bookmark, real.toEntity(id).copy(folders = encodeFolderIds(target)))
-        if (target != wanted) tell("\"${bookmark.title}\" was saved without a folder: it can't be in the one it was in")
+        if (target != wanted) tell(UiMessage.BOOKMARK_LEFT_WITHOUT_FOLDER.text(bookmark.title))
         return true
     }
 

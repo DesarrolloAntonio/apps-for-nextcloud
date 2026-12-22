@@ -3,6 +3,7 @@ package com.desarrollodroide.nextcloudapps.domain.usecase.deck
 import com.desarrollodroide.nextcloudapps.model.deck.PendingSyncOperation
 import com.desarrollodroide.nextcloudapps.model.deck.PendingSyncOperationType
 import com.desarrollodroide.nextcloudapps.model.deck.userAssignmentOperationId
+import com.desarrollodroide.nextcloudapps.model.text.UiText
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -81,7 +82,14 @@ class SyncPendingOperationsUseCaseTest {
 
         types.forEach { type ->
             useCase.discardPendingOperation(
-                PendingSyncOperation(id = "op", type = type, title = "", description = "", entityId = 9, timestamp = 1)
+                PendingSyncOperation(
+                    id = "op",
+                    type = type,
+                    title = UiText.Raw(""),
+                    description = UiText.Raw(""),
+                    entityId = 9,
+                    timestamp = 1
+                )
             ).getOrThrow()
         }
 
@@ -93,8 +101,8 @@ class SyncPendingOperationsUseCaseTest {
         val operation = PendingSyncOperation(
             id = "op1",
             type = PendingSyncOperationType.CARD_CREATE,
-            title = "New Card",
-            description = "Created offline",
+            title = UiText.Raw("New Card"),
+            description = UiText.Raw("Created offline"),
             entityId = 42,
             timestamp = 1000L
         )
@@ -113,8 +121,8 @@ class SyncPendingOperationsUseCaseTest {
         val operation = PendingSyncOperation(
             id = "op2",
             type = PendingSyncOperationType.CARD_UPDATE,
-            title = "Updated Card",
-            description = "Modified offline",
+            title = UiText.Raw("Updated Card"),
+            description = UiText.Raw("Modified offline"),
             entityId = 42,
             timestamp = 1000L
         )
@@ -134,8 +142,8 @@ class SyncPendingOperationsUseCaseTest {
         val operation = PendingSyncOperation(
             id = "op-board-del",
             type = PendingSyncOperationType.BOARD_DELETE,
-            title = "Board",
-            description = "Deleted offline",
+            title = UiText.Raw("Board"),
+            description = UiText.Raw("Deleted offline"),
             entityId = 7,
             timestamp = 1000L
         )
@@ -154,8 +162,8 @@ class SyncPendingOperationsUseCaseTest {
         val operation = PendingSyncOperation(
             id = "op-stack-del",
             type = PendingSyncOperationType.STACK_DELETE,
-            title = "List",
-            description = "Deleted offline",
+            title = UiText.Raw("List"),
+            description = UiText.Raw("Deleted offline"),
             entityId = 5,
             timestamp = 1000L
         )
@@ -173,8 +181,8 @@ class SyncPendingOperationsUseCaseTest {
         val operation = PendingSyncOperation(
             id = "op-board-upd",
             type = PendingSyncOperationType.BOARD_UPDATE,
-            title = "Board",
-            description = "Renamed offline",
+            title = UiText.Raw("Board"),
+            description = UiText.Raw("Renamed offline"),
             entityId = 7,
             timestamp = 1000L
         )
@@ -194,8 +202,8 @@ class SyncPendingOperationsUseCaseTest {
         val operation = PendingSyncOperation(
             id = "op3",
             type = PendingSyncOperationType.CARD_DELETE,
-            title = "Deleted Card",
-            description = "Marked for deletion",
+            title = UiText.Raw("Deleted Card"),
+            description = UiText.Raw("Marked for deletion"),
             entityId = 42,
             timestamp = 1000L
         )
@@ -212,8 +220,8 @@ class SyncPendingOperationsUseCaseTest {
         val operation = PendingSyncOperation(
             id = "op4",
             type = PendingSyncOperationType.STACK_CREATE,
-            title = "New Stack",
-            description = "Created offline",
+            title = UiText.Raw("New Stack"),
+            description = UiText.Raw("Created offline"),
             entityId = 99,
             timestamp = 1000L
         )
@@ -230,8 +238,8 @@ class SyncPendingOperationsUseCaseTest {
         val operation = PendingSyncOperation(
             id = "op5",
             type = PendingSyncOperationType.STACK_UPDATE,
-            title = "Updated Stack",
-            description = "Modified offline",
+            title = UiText.Raw("Updated Stack"),
+            description = UiText.Raw("Modified offline"),
             entityId = 99,
             timestamp = 1000L
         )
@@ -250,8 +258,8 @@ class SyncPendingOperationsUseCaseTest {
         val operation = PendingSyncOperation(
             id = "op6",
             type = PendingSyncOperationType.STACK_DELETE,
-            title = "Deleted Stack",
-            description = "Marked for deletion",
+            title = UiText.Raw("Deleted Stack"),
+            description = UiText.Raw("Marked for deletion"),
             entityId = 99,
             timestamp = 1000L
         )
@@ -290,8 +298,8 @@ class SyncPendingOperationsUseCaseTest {
     private fun userOperation(type: PendingSyncOperationType, cardId: Int, uid: String) = PendingSyncOperation(
         id = userAssignmentOperationId(type, cardId, uid),
         type = type,
-        title = "User",
-        description = uid,
+        title = UiText.Raw("User"),
+        description = UiText.Raw(uid),
         entityId = cardId,
         timestamp = 0L
     )
@@ -301,8 +309,8 @@ class SyncPendingOperationsUseCaseTest {
         val operation = PendingSyncOperation(
             id = "op7",
             type = PendingSyncOperationType.BOARD_CREATE,
-            title = "Board",
-            description = "Not handled yet",
+            title = UiText.Raw("Board"),
+            description = UiText.Raw("Not handled yet"),
             entityId = 1,
             timestamp = 1000L
         )

@@ -6,6 +6,7 @@ import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.SyncAllPendin
 import com.desarrollodroide.nextcloudapps.domain.usecase.share.ExportShareDestinationsUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.share.ImportSharedItemsUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.share.toJson
+import com.desarrollodroide.nextcloudapps.model.text.UiText
 import com.desarrollodroide.nextcloudapps.network.ktor.NextcloudNetworkSession
 import com.desarrollodroide.nextcloudapps.model.SessionInfo
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.viewmodel.BookmarksViewModel
@@ -13,7 +14,7 @@ import com.desarrollodroide.nextcloudapps.feature.notes.viewmodel.NotesViewModel
 import com.desarrollodroide.nextcloudapps.feature.notes.ui.models.NotesUiState
 import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.BoardContentViewModel
 import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.BoardsListViewModel
-import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.DeckUiState
+import com.desarrollodroide.nextcloudapps.feature.deck.ui.models.DeckUiState
 import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.UpcomingCardsViewModel
 import com.desarrollodroide.nextcloudapps.feature.news.viewmodel.NewsViewModel
 import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsUiState
@@ -29,8 +30,8 @@ import com.desarrollodroide.nextcloudapps.feature.login.ui.models.ManualLoginSta
 import com.desarrollodroide.nextcloudapps.feature.login.viewmodel.LoginViewModel
 import com.desarrollodroide.nextcloudapps.feature.settings.ui.models.SettingsState
 import com.desarrollodroide.nextcloudapps.feature.settings.viewmodel.SettingsViewModel
-import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.BoardUiState
-import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.UpcomingCardsUiState
+import com.desarrollodroide.nextcloudapps.feature.deck.ui.models.BoardUiState
+import com.desarrollodroide.nextcloudapps.feature.deck.ui.models.UpcomingCardsUiState
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.models.BookmarksUiState
 import com.desarrollodroide.nextcloudapps.model.deck.Activity
 import com.desarrollodroide.nextcloudapps.model.deck.Attachment
@@ -424,8 +425,8 @@ class KoinIOSHelper : KoinComponent {
      * The failure of the last action of the board details (sharing, permissions, labels). Empty = none: a
      * [FlowWrapper] cannot carry `null`.
      */
-    fun observeBoardActionError(): FlowWrapper<String> {
-        return getBoardsListViewModel().actionError.map { it.orEmpty() }.asWrapper()
+    fun observeBoardActionError(): FlowWrapper<UiText> {
+        return getBoardsListViewModel().actionError.map { it ?: UiText.Raw("") }.asWrapper()
     }
 
     /**

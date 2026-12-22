@@ -11,6 +11,9 @@ import com.desarrollodroide.nextcloudapps.feature.notes.viewmodel.testAccount
 import com.desarrollodroide.nextcloudapps.feature.notes.viewmodel.testNote
 import com.desarrollodroide.nextcloudapps.feature.ui.components.share.SharedText
 import com.desarrollodroide.nextcloudapps.feature.ui.components.share.parseSharedText
+import com.desarrollodroide.nextcloudapps.model.text.UiMessage
+import com.desarrollodroide.nextcloudapps.model.text.UiText
+import com.desarrollodroide.nextcloudapps.model.text.text
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -225,7 +228,7 @@ class ShareNoteViewModelTest {
         viewModel.save()
 
         val ready = viewModel.ready()
-        assertEquals("Note must have a title or content", ready.error)
+        assertEquals(UiMessage.NOTE_EMPTY.text(), ready.error)
         assertFalse(ready.isSaving)
         assertTrue(notesRepo.createNoteCalls.isEmpty())
         assertTrue(remembered.isEmpty())
@@ -239,7 +242,7 @@ class ShareNoteViewModelTest {
         viewModel.save()
 
         val ready = viewModel.ready()
-        assertEquals("Disk full", ready.error)
+        assertEquals(UiText.Raw("Disk full"), ready.error)
         assertFalse(ready.isSaving)
         assertTrue(remembered.isEmpty(), "only a category that worked is remembered")
     }
@@ -283,7 +286,7 @@ class ShareNoteViewModelTest {
         val ready = createViewModel().ready()
 
         assertEquals(listOf(2, 3, 1), ready.notes.map { it.id })
-        assertEquals("Untitled", ready.notes[1].title)
+        assertEquals("", ready.notes[1].title)
         assertEquals(2, ready.selectedNoteId)
     }
 
@@ -394,7 +397,7 @@ class ShareNoteViewModelTest {
         viewModel.save()
 
         val ready = viewModel.ready()
-        assertEquals("The note no longer exists", ready.error)
+        assertEquals(UiText.Raw("The note no longer exists"), ready.error)
         assertFalse(ready.isSaving)
         assertTrue(remembered.isEmpty())
     }

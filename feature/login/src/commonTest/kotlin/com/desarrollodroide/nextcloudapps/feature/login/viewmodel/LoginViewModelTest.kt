@@ -1,6 +1,5 @@
 package com.desarrollodroide.nextcloudapps.feature.login.viewmodel
 
-import kotlinx.coroutines.test.advanceTimeBy
 import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.LoginUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.SessionUseCase
 import com.desarrollodroide.nextcloudapps.feature.login.ui.models.LoginUiState
@@ -8,13 +7,9 @@ import com.desarrollodroide.nextcloudapps.model.AuthResult
 import com.desarrollodroide.nextcloudapps.model.PollEndpoint
 import com.desarrollodroide.nextcloudapps.model.PollResponse
 import com.desarrollodroide.nextcloudapps.model.ServerValidationResult
-import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.test.UnconfinedTestDispatcher
-import kotlinx.coroutines.test.resetMain
-import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.test.setMain
+import com.desarrollodroide.nextcloudapps.model.text.UiMessage
+import com.desarrollodroide.nextcloudapps.model.text.UiText
+import com.desarrollodroide.nextcloudapps.model.text.text
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -23,6 +18,14 @@ import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class LoginViewModelTest {
@@ -109,7 +112,7 @@ class LoginViewModelTest {
         // "Not a valid Nextcloud server".
         authRepo.currentSession = null
         authRepo.validateServerResult = ServerValidationResult.UnknownHost
-        authRepo.loginDirectResult = AuthResult.Error("Not a valid Nextcloud server")
+        authRepo.loginDirectResult = AuthResult.Error(UiText.Raw("Not a valid Nextcloud server"))
         val viewModel = createViewModel()
 
         viewModel.updateServerUrl("https://cloud.example.com")
@@ -118,8 +121,7 @@ class LoginViewModelTest {
         viewModel.performManualLogin()
 
         val state = assertIs<LoginUiState.Error>(viewModel.uiState.value)
-        assertTrue("network" in state.message, "it must talk about the network: \"${state.message}\"")
-        assertFalse("Not a valid" in state.message)
+        assertEquals(UiMessage.SERVER_NOT_FOUND.text(), state.message)
     }
 
     // ── If the session is not saved, the login is not declared successful ──
@@ -340,7 +342,7 @@ class LoginViewModelTest {
     fun `startLoginFlow with error result shows Error`() = runTest {
         authRepo.currentSession = null
         authRepo.verifyServerResult = true
-        authRepo.startLoginFlowResult = AuthResult.Error("Server error")
+        authRepo.startLoginFlowResult = AuthResult.Error(UiText.Raw("Server error"))
         val viewModel = createViewModel()
         viewModel.updateServerUrl("https://cloud.example.com")
 
@@ -348,7 +350,7 @@ class LoginViewModelTest {
 
         val state = viewModel.uiState.value
         assertIs<LoginUiState.Error>(state)
-        assertEquals("Server error", state.message)
+        assertEquals(UiText.Raw("Server error"), state.message)
     }
 
     // MARK: - performManualLogin
@@ -364,8 +366,8 @@ class LoginViewModelTest {
         viewModel.performManualLogin()
 
         assertTrue(viewModel.loginFormState.value.urlError)
-        assertEquals("Username is required", viewModel.manualLoginState.value.usernameError)
-        assertEquals("Password is required", viewModel.manualLoginState.value.passwordError)
+        assertEquals(UiMessage.USERNAME_REQUIRED.text(), viewModel.manualLoginState.value.usernameError)
+        assertEquals(UiMessage.PASSWORD_REQUIRED.text(), viewModel.manualLoginState.value.passwordError)
     }
 
     @Test
@@ -417,7 +419,7 @@ class LoginViewModelTest {
     @Test
     fun `performManualLogin with error shows Error state`() = runTest {
         authRepo.currentSession = null
-        authRepo.loginDirectResult = AuthResult.Error("Invalid credentials")
+        authRepo.loginDirectResult = AuthResult.Error(UiText.Raw("Invalid credentials"))
         val viewModel = createViewModel()
         viewModel.updateServerUrl("https://cloud.example.com")
         viewModel.updateUsername("user")
@@ -427,7 +429,7 @@ class LoginViewModelTest {
 
         val state = viewModel.uiState.value
         assertIs<LoginUiState.Error>(state)
-        assertEquals("Invalid credentials", state.message)
+        assertEquals(UiText.Raw("Invalid credentials"), state.message)
     }
 
     @Test
@@ -446,7 +448,7 @@ class LoginViewModelTest {
 
         val state = viewModel.uiState.value
         assertIs<LoginUiState.Error>(state)
-        assertTrue(state.message.contains("2FA"))
+        assertEquals(UiMessage.LOGIN_NEEDS_2FA.text(), state.message)
     }
 
     // MARK: - cancelPolling
@@ -467,7 +469,7 @@ class LoginViewModelTest {
     @Test
     fun `clearErrors clears error state`() = runTest {
         authRepo.currentSession = null
-        authRepo.loginDirectResult = AuthResult.Error("Some error")
+        authRepo.loginDirectResult = AuthResult.Error(UiText.Raw("Some error"))
         val viewModel = createViewModel()
         viewModel.updateServerUrl("https://cloud.example.com")
         viewModel.updateUsername("user")
@@ -582,8 +584,8 @@ class LoginViewModelTest {
         viewModel.startLoginFlow()
 
         val message = assertIs<LoginUiState.Error>(viewModel.uiState.value).message
-        assertTrue("https://nextcloud.lan/poll" in message && "overwrite.cli.url" in message, message)
-        assertFalse("browser" in message, message)
+        val reason = UiMessage.LOGIN_ADDRESS_NOT_RESOLVED.text("https://nextcloud.lan/poll")
+        assertEquals(UiMessage.LOGIN_CONTINUES_ELSEWHERE.text(reason), message)
     }
 
     // MARK: - Closing the browser window

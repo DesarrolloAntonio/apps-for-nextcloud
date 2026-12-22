@@ -196,7 +196,11 @@ fun CardDetailsContent(
 
             // Modified and Created info
             Text(
-            text = stringResource(R.string.deck_modified_created, DateUtils.formatTimestamp(card.lastModified), DateUtils.formatTimestamp(card.createdAt)),
+            text = stringResource(
+                R.string.deck_modified_created,
+                DateUtils.formatTimestamp(card.lastModified),
+                DateUtils.formatTimestamp(card.createdAt)
+            ),
             fontSize = 11.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
@@ -317,7 +321,11 @@ private fun CardDetailTabs(
     val tabs = listOf(
         CardTab(Icons.AutoMirrored.Outlined.Article, stringResource(UiR.string.common_details)),
         CardTab(Icons.Outlined.AttachFile, stringResource(R.string.deck_files), attachmentCount.takeIf { it > 0 }),
-        CardTab(Icons.AutoMirrored.Outlined.Comment, stringResource(R.string.deck_comments), commentCount.takeIf { it > 0 }),
+        CardTab(
+            Icons.AutoMirrored.Outlined.Comment,
+            stringResource(R.string.deck_comments),
+            commentCount.takeIf { it > 0 }
+        ),
         CardTab(Icons.Outlined.Bolt, stringResource(R.string.deck_activity)),
     )
 

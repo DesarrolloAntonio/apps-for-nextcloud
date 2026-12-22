@@ -84,7 +84,7 @@ class BoardWorkspaceViewModelWrapper: ObservableObject {
             Task { @MainActor in
                 self?.uiState = state
                 // Don't show network/offline errors as alerts - handled via pending sync
-                let shown = state.error.flatMap { NetworkErrorUtils.isNetworkError($0) ? nil : $0 }
+                let shown = state.error.flatMap { NetworkErrorUtils.isNetworkError($0) ? nil : $0.localized }
                 if self?.error != shown { self?.error = shown }
             }
         }

@@ -12,6 +12,9 @@ import com.desarrollodroide.nextcloudapps.feature.bookmarks.viewmodel.testAccoun
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.viewmodel.testBookmark
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.viewmodel.testFolder
 import com.desarrollodroide.nextcloudapps.model.bookmarks.Folder
+import com.desarrollodroide.nextcloudapps.model.text.UiMessage
+import com.desarrollodroide.nextcloudapps.model.text.UiText
+import com.desarrollodroide.nextcloudapps.model.text.text
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -192,7 +195,10 @@ class ShareBookmarkViewModelTest {
 
         val ready = createViewModel().ready()
 
-        assertEquals(listOf("No folder", "Work", "a folder"), ready.alreadySavedIn)
+        assertEquals(
+            listOf(UiMessage.NO_FOLDER.text(), UiText.Raw("Work"), UiMessage.A_FOLDER.text()),
+            ready.alreadySavedIn
+        )
     }
 
     @Test
@@ -201,7 +207,7 @@ class ShareBookmarkViewModelTest {
             testBookmark(id = 50, url = "https://example.com/article", folders = emptyList())
         )
 
-        assertEquals(listOf("No folder"), createViewModel().ready().alreadySavedIn)
+        assertEquals(listOf(UiMessage.NO_FOLDER.text()), createViewModel().ready().alreadySavedIn)
     }
 
     @Test
@@ -267,7 +273,7 @@ class ShareBookmarkViewModelTest {
         viewModel.save()
 
         val ready = viewModel.ready()
-        assertEquals("No permission on the folder", ready.error)
+        assertEquals(UiText.Raw("No permission on the folder"), ready.error)
         assertFalse(ready.isSaving)
         assertTrue(remembered.isEmpty(), "only a folder that worked is remembered")
     }

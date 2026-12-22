@@ -18,6 +18,9 @@ import com.desarrollodroide.nextcloudapps.model.deck.Owner
 import com.desarrollodroide.nextcloudapps.model.deck.Patch
 import com.desarrollodroide.nextcloudapps.model.deck.Permissions
 import com.desarrollodroide.nextcloudapps.model.deck.UpdateCardRequest
+import com.desarrollodroide.nextcloudapps.model.text.UiMessage
+import com.desarrollodroide.nextcloudapps.model.text.UiText
+import com.desarrollodroide.nextcloudapps.model.text.text
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -273,7 +276,7 @@ class ShareCardViewModelTest {
         viewModel.save()
 
         val ready = viewModel.ready()
-        assertEquals("Card title cannot be empty", ready.error)
+        assertEquals(UiMessage.CARD_TITLE_EMPTY.text(), ready.error)
         assertFalse(ready.isSaving)
         assertTrue(cardRepo.createCardCalls.isEmpty())
         assertTrue(remembered.isEmpty())
@@ -287,7 +290,7 @@ class ShareCardViewModelTest {
         viewModel.save()
 
         val ready = viewModel.ready()
-        assertEquals("No permission on this board", ready.error)
+        assertEquals(UiText.Raw("No permission on this board"), ready.error)
         assertFalse(ready.isSaving)
         assertTrue(remembered.isEmpty(), "only a destination that worked is remembered")
     }
@@ -437,7 +440,7 @@ class ShareCardViewModelTest {
         viewModel.save()
 
         val ready = viewModel.ready()
-        assertEquals("The card no longer exists", ready.error)
+        assertEquals(UiText.Raw("The card no longer exists"), ready.error)
         assertFalse(ready.isSaving)
         assertTrue(remembered.isEmpty())
     }

@@ -31,6 +31,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -47,6 +48,7 @@ import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.card.CardMe
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.dialogs.EditCardTitleDialog
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.dialogs.MoveCopyCardDialog
 import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.UpcomingCardsViewModel
+import com.desarrollodroide.nextcloudapps.feature.ui.text.asString
 import com.desarrollodroide.nextcloudapps.model.deck.Card
 import com.desarrollodroide.nextcloudapps.feature.ui.components.BackdropBlurTopBar
 import com.desarrollodroide.nextcloudapps.feature.ui.components.backdropBlurSource
@@ -171,9 +173,10 @@ private fun UpcomingCardsListContent(
         color = MaterialTheme.colorScheme.background
     ) {
         val snackbarHostState = remember { SnackbarHostState() }
+        val resources = LocalResources.current
         LaunchedEffect(uiState.actionError) {
             uiState.actionError?.let { message ->
-                snackbarHostState.showSnackbar(message)
+                snackbarHostState.showSnackbar(message.asString(resources))
                 viewModel.clearActionError()
             }
         }

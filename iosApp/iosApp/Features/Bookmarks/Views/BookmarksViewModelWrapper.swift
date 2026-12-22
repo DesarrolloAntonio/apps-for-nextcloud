@@ -110,7 +110,7 @@ class BookmarksViewModelWrapper: ObservableObject {
         return out
     }
 
-    var snackbarMessage: String? { uiState.snackbarMessage }
+    var snackbarMessage: String? { uiState.snackbarMessage?.localized }
 
     /// The active view honours the sort picker (Recent and Frequent have a fixed order; server views
     /// are drawn as they arrive).
@@ -236,8 +236,8 @@ class BookmarksViewModelWrapper: ObservableObject {
                 if let query = wrapper.currentValue()?.searchQuery, query != self?.searchQuery {
                     self?.searchQuery = query
                 }
-                if state.error != self?.error {
-                    self?.error = state.error
+                if state.error?.localized != self?.error {
+                    self?.error = state.error?.localized
                 }
             }
         }

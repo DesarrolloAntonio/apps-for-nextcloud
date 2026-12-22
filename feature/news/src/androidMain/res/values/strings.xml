@@ -99,4 +99,14 @@
         <item quantity="one">%1$d unread</item>
         <item quantity="other">%1$d unread</item>
     </plurals>
+    <string name="news_none">None</string>
+    <string name="news_right">Right</string>
+    <string name="news_left">Left</string>
+    <string name="news_size_compact">Compact</string>
+    <string name="news_size_large">Large</string>
+    <string name="news_size_square">Square</string>
+    <string name="news_chevron_only">Chevron only</string>
+    <string name="news_entire_row">Entire row</string>
+    <string name="news_newest_first">Newest First</string>
+    <string name="news_oldest_first">Oldest First</string>
 </resources>

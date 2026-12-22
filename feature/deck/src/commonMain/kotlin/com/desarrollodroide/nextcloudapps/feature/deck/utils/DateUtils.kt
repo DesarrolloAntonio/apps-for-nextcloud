@@ -1,5 +1,9 @@
 package com.desarrollodroide.nextcloudapps.feature.deck.utils
 
+import com.desarrollodroide.nextcloudapps.model.text.UiMessage
+import com.desarrollodroide.nextcloudapps.model.text.UiText
+import com.desarrollodroide.nextcloudapps.model.text.count
+import com.desarrollodroide.nextcloudapps.model.text.text
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
@@ -30,12 +34,6 @@ object DateUtils {
 
     /** The same for a date in epoch seconds. */
     fun formatTimestamp(timestamp: Long): String = Instant.fromEpochSeconds(timestamp).shortFormat()
-
-    /** "today at 14:30" or "25/12/2026". */
-    fun formatDateTime(dateString: String?): String {
-        val local = parse(dateString)?.toLocal() ?: return dateString.orEmpty()
-        return if (local.date == today()) "today at ${local.clock()}" else "${local.dayAndMonth()}/${local.year}"
-    }
 
     fun isOverdue(dateString: String?): Boolean = parse(dateString)?.let { it < Clock.System.now() } ?: false
 
@@ -68,18 +66,18 @@ object DateUtils {
         }
     }
 
-    /** "in 4 days", "2 months ago", "at 14:30" if it is today. */
-    fun formatRelativeTime(dateString: String?): String {
-        val local = parse(dateString)?.toLocal() ?: return ""
+    /** "in 4 days", "2 months ago", "at 14:30" if it is today. `null` if it is not a date. */
+    fun formatRelativeTime(dateString: String?): UiText? {
+        val local = parse(dateString)?.toLocal() ?: return null
         val days = (local.date.toEpochDays() - today().toEpochDays()).toInt()
         return when {
-            days < -30 -> "${count(-days / 30, "month")} ago"
-            days < 0 -> "${count(-days, "day")} ago"
-            days == 0 -> "at ${local.clock()}"
-            days == 1 -> "tomorrow"
-            days <= 7 -> "in $days days"
-            days <= 30 -> "in ${count(days / 7, "week")}"
-            else -> "in ${count(days / 30, "month")}"
+            days < -30 -> UiMessage.DATE_MONTHS_AGO.count(-days / 30)
+            days < 0 -> UiMessage.DATE_DAYS_AGO.count(-days)
+            days == 0 -> UiMessage.DATE_AT.text(local.clock())
+            days == 1 -> UiMessage.DATE_TOMORROW.text()
+            days <= 7 -> UiMessage.DATE_IN_DAYS.count(days)
+            days <= 30 -> UiMessage.DATE_IN_WEEKS.count(days / 7)
+            else -> UiMessage.DATE_IN_MONTHS.count(days / 30)
         }
     }
 
@@ -102,6 +100,4 @@ object DateUtils {
     private fun LocalDateTime.dayAndMonth(): String = "${day.twoDigits()}/${month.number.twoDigits()}"
 
     private fun Int.twoDigits(): String = toString().padStart(2, '0')
-
-    private fun count(n: Int, unit: String): String = if (n == 1) "1 $unit" else "$n ${unit}s"
 }

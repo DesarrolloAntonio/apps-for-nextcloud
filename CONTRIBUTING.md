@@ -66,6 +66,25 @@ Every feature module has the same packages, so a file is easy to place:
 | `utils` | plain functions without UI |
 | `di` | the Koin module, named `<feature>FeatureModule` |
 
+## Texts and translations
+
+No text for the user is written in the code:
+
+- **Android**: `src/androidMain/res/values/strings.xml` of each module, with the module name as a prefix. The words
+  several modules use are the `common_*` of `feature/ui`. Counts are `plurals`.
+- **iOS**: the string catalogs `iosApp/iosApp/Localizable.xcstrings` and `iosApp/ShareExtension/Localizable.xcstrings`.
+  Xcode fills them from the code when it builds; what goes through a `String` needs `String(localized: "…")`.
+- **Shared code** never writes the words. It chooses a `UiMessage`, whose text is in `messages.xml` (Android) and in
+  `Messages.xcstrings` (iOS) under the same name. A test checks that nothing is missing and that both say the same.
+  What the server answers is shown as it comes.
+
+To add a language, copy the `values/*.xml` files of each module to `values-<language>/` and translate them, and add the
+language to the three catalogs from Xcode. One platform at a time is fine.
+
+To find texts still in the code, use the debug build in the language `en-XA` on Android (`adb shell cmd locale
+set-app-locales com.desarrollodroide.nextcloudapps.debug --locales en-XA`), where everything has accents, and the launch
+argument `-NSDoubleLocalizedStrings YES` on iOS, where everything is written twice.
+
 ## Comments
 
 Comments explain why the code is the way it is, in English. Keep them about today's code: the
