@@ -1,11 +1,13 @@
 package com.desarrollodroide.nextcloudapps.e2e.deck
 
 import android.content.Intent
+import android.os.Build
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
+import androidx.test.uiautomator.BySelector
 import androidx.test.uiautomator.Direction
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
@@ -520,9 +522,11 @@ abstract class BaseE2ETest {
 
     protected fun findBoardScrolling(boardName: String, maxScrolls: Int = 12): UiObject2? {
         device.wait(Until.hasObject(By.textContains(boardName)), 3_000)
-        // A row under the top bar cannot be tapped: it does not count as found.
-        device.findObjects(By.textContains(boardName))
-            .firstOrNull { it.visibleBounds.centerY() > device.displayHeight * 0.14 }?.let { return it }
+        // A row under the top bar cannot be tapped: it does not count as found. Nor does one that the list has drawn
+        // again since it was found: measuring it throws.
+        device.findObjects(By.textContains(boardName)).firstOrNull {
+            runCatching { it.visibleBounds.centerY() }.getOrDefault(0) > device.displayHeight * 0.14
+        }?.let { return it }
         // An earlier search may have left the list at the end.
         repeat(maxScrolls) {
             if (device.hasObject(By.textContains("Search boards"))) return@repeat
@@ -586,6 +590,27 @@ abstract class BaseE2ETest {
      */
     protected fun waitFor(millis: Long) {
         Thread.sleep(millis)
+        readTheScreenAgain()
+    }
+
+    /**
+     * UiAutomator keeps a copy of what is on screen, and sometimes nobody tells it of a change: the screen shows the new
+     * name of a board and the copy still has the old one, however long the test waits.
+     */
+    private fun readTheScreenAgain() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            InstrumentationRegistry.getInstrumentation().uiAutomation.clearCache()
+        }
+    }
+
+    /** Like `device.wait(Until.hasObject(what), timeout)`, but it looks at the screen each time and not at the copy. */
+    protected fun waitUntilShown(what: BySelector, timeout: Long): Boolean {
+        val limit = System.currentTimeMillis() + timeout
+        while (!device.hasObject(what)) {
+            if (System.currentTimeMillis() > limit) return false
+            waitFor(500)
+        }
+        return true
     }
 
     /**

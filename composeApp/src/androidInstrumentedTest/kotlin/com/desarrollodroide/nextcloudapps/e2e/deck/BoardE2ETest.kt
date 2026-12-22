@@ -23,6 +23,9 @@ class BoardE2ETest : BaseE2ETest() {
 
     companion object {
         private const val TIMEOUT = 5_000L
+
+        /** For what waits for the answer of the server to a change. */
+        private const val SYNC_TIMEOUT = 30_000L
     }
 
     /** What a failed test leaves behind pushes the new items off the screen, and the next test fails too. */
@@ -218,10 +221,7 @@ class BoardE2ETest : BaseE2ETest() {
         device.findObject(By.text("Save"))?.click()
 
         // Wait for the renamed board to appear (active wait)
-        val renameSucceeded = device.wait(
-            Until.hasObject(By.textContains(renamedName.take(14))),
-            10_000
-        )
+        val renameSucceeded = waitUntilShown(By.textContains(renamedName.take(14)), SYNC_TIMEOUT)
         takeScreenshot("06_after_rename")
 
         assertTrue("Board should have new name (looking for: ${renamedName.take(14)})", renameSucceeded)
