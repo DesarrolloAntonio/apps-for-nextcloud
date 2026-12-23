@@ -59,6 +59,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   pending forever and out of sight.
 - Bookmarks: opening it no longer asks the server about every folder that others share with you at the same time. With
   many of them, a small server could stop answering.
+- Bookmarks: a slow server has more time to send the list, and the text of the saved pages, which nothing showed, is no
+  longer stored on the device.
 - Bookmarks: in the dialog to share a folder, the people and the link of the folder opened before no longer show up,
   where removing one of them removed it from the other folder.
 - Bookmarks: a tag that contains `|`, a backslash or a comma is no longer changed or split in two.
@@ -66,6 +68,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Bookmarks: a folder can be moved inside another one without a connection.
 - Deck: renaming, archiving or moving a board or a list no longer undoes the name, the colour or the place it was given
   on the web.
+- Deck: the cover of a card follows the server when its picture is replaced by another there.
 - Deck: sharing a board with a group works. It was shared with a person of that name, who does not exist, without saying
   anything. Groups are no longer offered as somebody to assign a card to.
 - Deck: discarding the pending delete or edit of a comment brings it back at once, with the text it had.
@@ -136,6 +139,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Sign-in: IPv6 addresses, names with an underscore or letters such as `ñ`, and `HTTP://` in capitals are accepted.
 - Sign-in: when the server sends the sign-in to an address that cannot be reached, the message no longer says that the
   browser part went well, and on iOS "could not connect" is said in plain words.
+- When the server cannot be reached the app says so, instead of showing the technical text with its address.
 - Creating something over a slow connection no longer leaves several copies on the server.
 - Deck: attachments that take more than 30 seconds to upload arrive.
 - Signing out also deletes the images that had been downloaded.
