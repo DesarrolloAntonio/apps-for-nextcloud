@@ -418,6 +418,11 @@ class StackRepositoryImpl(
                     } else {
                         // Card already exists, update it (preserves attachments/comments)
                         cardDao.updateCard(card.toEntity())
+                        // The answer only says how many attachments there are, and one replaced by another looks the
+                        // same. Without the old ones, they are asked for again.
+                        if (existing != null && existing.lastModified != card.lastModified) {
+                            database.attachmentDao().deleteAttachmentsForCard(card.id)
+                        }
                     }
                 }
                 // Prune the ones the server no longer has, leaving what is queued — same as the

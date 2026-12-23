@@ -1,5 +1,6 @@
 package com.desarrollodroide.nextcloudapps.data.repository.deck.stack
 
+import com.desarrollodroide.nextcloudapps.data.database.entities.AttachmentEntity
 import com.desarrollodroide.nextcloudapps.data.repository.deck.FakeDeckApi
 import com.desarrollodroide.nextcloudapps.data.repository.deck.FakeDeckDatabase
 import com.desarrollodroide.nextcloudapps.data.repository.deck.deckBoard
@@ -131,6 +132,34 @@ class StackRepositoryImplTest {
 
         assertTrue(created.isSuccess, "it is lost: ${created.exceptionOrNull()}")
         assertEquals(SyncStatus.PENDING_CREATE, db.store.stacks.values.single().syncStatus)
+    }
+
+    private fun attachment(id: Int, cardId: Int) = AttachmentEntity(
+        id = id, cardId = cardId, type = "file", data = "cover.png", lastModified = 1_000, createdAt = 0,
+        createdBy = "testuser"
+    )
+
+    /**
+     * The answer does not bring the attachments, only how many there are: one replaced by another looks the same. The
+     * ones on the device are asked for again when there are none.
+     */
+    @Test
+    fun `the attachments of a card changed on the server are asked for again`() = runTest {
+        db.store.boards[1] = deckBoard(1)
+        db.store.stacks[10] = deckStack(10, boardId = 1)
+        db.store.cards[100] = deckCard(100, stackId = 10, lastModified = 1_000)
+        db.store.cards[101] = deckCard(101, stackId = 10, lastModified = 2_000)
+        db.store.cards[102] =
+            deckCard(102, stackId = 10, lastModified = 1_000, syncStatus = SyncStatus.PENDING_UPDATE)
+        for (id in 100..102) db.store.attachments[id] = attachment(id, cardId = id)
+
+        // All three come with lastModified = 2000.
+        val fromServer = listOf(stackDto(10, 1, (100..102).map { cardDto(it, stackId = 10, title = "Card $it") }))
+        repository.saveStacksInTransaction(fromServer, boardId = 1, known = repository.localIdsOf(1))
+
+        assertNull(db.store.attachments[100], "the cover that was replaced is still shown")
+        assertNotNull(db.store.attachments[101], "the card has not changed: it is not worth another request")
+        assertNotNull(db.store.attachments[102], "the version of the server is not saved over a change of the user")
     }
 
     @Test
