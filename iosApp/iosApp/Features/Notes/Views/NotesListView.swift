@@ -374,7 +374,7 @@ private struct ConflictVersion: View {
             Text(label)
                 .font(.caption)
                 .foregroundStyle(.tint)
-            Text(body_.isEmpty ? "(empty)" : body_)
+            Text(body_.isEmpty ? String(localized: "(empty)") : body_)
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .lineLimit(4)

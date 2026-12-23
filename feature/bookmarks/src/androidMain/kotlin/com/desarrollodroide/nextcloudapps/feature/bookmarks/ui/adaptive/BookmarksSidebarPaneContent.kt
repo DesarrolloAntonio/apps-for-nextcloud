@@ -360,7 +360,7 @@ fun BookmarksSidebarPaneContent(
                                 ) {
                                     Text(
                                         text = pluralStringResource(
-                                            R.plurals.bookmarks_selected_count,
+                                            R.plurals.bookmarks_folders_selected_count,
                                             selectedFolders.size,
                                             selectedFolders.size
                                         ),

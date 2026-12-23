@@ -180,8 +180,10 @@ fun NewsDetailContent(
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             text = when {
-                                item.enclosureMime?.startsWith("audio") == true -> "Play Audio"
-                                item.enclosureMime?.startsWith("video") == true -> "Play Video"
+                                item.enclosureMime?.startsWith("audio") == true ->
+                                    stringResource(R.string.news_play_audio)
+                                item.enclosureMime?.startsWith("video") == true ->
+                                    stringResource(R.string.news_play_video)
                                 isImage -> stringResource(R.string.news_open_image)
                                 else -> stringResource(R.string.news_open_attachment)
                             }

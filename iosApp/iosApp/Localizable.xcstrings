@@ -103,6 +103,16 @@
         }
       }
     },
+    "(empty)" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "(vacía)"
+          }
+        }
+      }
+    },
     "%d" : {
       "shouldTranslate" : false
     },

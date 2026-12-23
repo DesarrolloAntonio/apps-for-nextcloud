@@ -71,6 +71,8 @@
     <string name="news_attachment">Attachment</string>
     <string name="news_open_image">Open Image</string>
     <string name="news_open_attachment">Open Attachment</string>
+    <string name="news_play_audio">Play Audio</string>
+    <string name="news_play_video">Play Video</string>
     <string name="news_syncing_articles">Syncing articles… %1$s</string>
     <string name="news_loading_feeds">Loading feeds...</string>
     <string name="news_search_all_articles">Search all articles...</string>

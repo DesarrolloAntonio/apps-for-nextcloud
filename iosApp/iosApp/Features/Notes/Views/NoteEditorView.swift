@@ -177,7 +177,7 @@ struct NoteEditorView: View {
                         HTMLContentView(html: note.content.markdownToHTML())
                             .frame(maxWidth: .infinity, alignment: .leading)
                     } else {
-                        Text(note.content.isEmpty ? "(empty)" : note.content)
+                        Text(note.content.isEmpty ? String(localized: "(empty)") : note.content)
                             .font(.system(size: 15, design: .monospaced))
                             .foregroundStyle(mist.label)
                             .frame(maxWidth: .infinity, alignment: .leading)

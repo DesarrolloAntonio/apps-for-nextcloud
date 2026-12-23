@@ -21,8 +21,10 @@ extension UiText {
 }
 
 extension Error {
-    /// What to tell the user: the app's own message if the failure comes from shared code with one.
+    /// What to tell the user. For a failure of shared code, the text that shared code chooses for it, as on Android: the
+    /// app's own message, or what the server answered.
     var userMessage: String {
-        ((self as NSError).kotlinException as? UserFacing)?.text.localized ?? localizedDescription
+        let failure = (self as NSError).kotlinException as? KotlinThrowable
+        return failure?.uiText()?.localized ?? localizedDescription
     }
 }
