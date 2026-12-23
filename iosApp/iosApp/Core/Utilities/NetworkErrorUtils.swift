@@ -29,11 +29,12 @@ enum NetworkErrorUtils {
         }
     }
 
-    /// The same for a text of the shared code: only what came from the system or the server can be one.
+    /// The same for a text of the shared code: the one that says so, or what came from the system or the server.
     static func isNetworkError(_ text: UiText) -> Bool {
         switch text {
         case let raw as UiText.Raw: return isNetworkError(raw.value)
-        case let own as UiText.Of: return own.args.contains { isNetworkError($0) }
+        case let own as UiText.Of:
+            return own.message == .serverNotReached || own.args.contains { isNetworkError($0) }
         default: return false
         }
     }

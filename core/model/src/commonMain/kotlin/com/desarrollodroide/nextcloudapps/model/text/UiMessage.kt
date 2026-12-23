@@ -10,6 +10,7 @@ enum class UiMessage {
     UNKNOWN_ERROR,
     WITH_REASON,
     SERVER_ANSWERED,
+    SERVER_NOT_REACHED,
 
     // Boards
     BOARDS_NOT_SYNCED,

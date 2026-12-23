@@ -5,6 +5,7 @@
     <string name="message_unknown_error">error desconocido</string>
     <string name="message_with_reason">%1$s: %2$s</string>
     <string name="message_server_answered">el servidor ha respondido %1$s</string>
+    <string name="message_server_not_reached">No se puede conectar con el servidor. Revisa tu conexión y vuelve a intentarlo.</string>
 
     <!-- Boards -->
     <string name="message_boards_not_synced">No se han podido sincronizar los tableros</string>

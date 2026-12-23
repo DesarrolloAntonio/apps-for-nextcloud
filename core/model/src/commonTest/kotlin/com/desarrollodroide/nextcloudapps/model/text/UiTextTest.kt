@@ -35,6 +35,39 @@ class UiTextTest {
         assertEquals(error.uiText(UiMessage.TAG_NOT_RENAMED), UiMessage.TAG_NOT_RENAMED.because(error))
     }
 
+    /** The engines tell it in English and with the address of the server. */
+    @Test
+    fun `when the server cannot be reached the technical text is not shown`() {
+        val notReached = UiMessage.SERVER_NOT_REACHED.text()
+
+        for (
+            message in listOf(
+                "Request timeout has expired [url=https://cloud.example.com/bookmark, request_timeout=30000 ms]",
+                "Connect timeout has expired [url=https://cloud.example.com, connect_timeout=10000 ms]",
+                "Socket timeout has expired [url=https://cloud.example.com, socket_timeout=20000] ms",
+                "Unable to resolve host \"cloud.example.com\": No address associated with hostname",
+                "Failed to connect to /192.168.1.50:443",
+                "Connection reset",
+                "Exception in http request: Error Domain=NSURLErrorDomain Code=-1003 \"No se ha encontrado…\""
+            )
+        ) assertEquals(notReached, Exception(message).uiText(), message)
+
+        assertEquals(
+            UiMessage.WITH_REASON.text(UiMessage.BOOKMARK_NOT_SAVED.text(), notReached),
+            Exception("Connection reset").uiText(UiMessage.BOOKMARK_NOT_SAVED)
+        )
+    }
+
+    /** The pair of the one above: a site that the server cannot reach, or a certificate, are other matters. */
+    @Test
+    fun `a failure of something else keeps its text`() {
+        val feed = "cURL error 7: Failed to connect to feeds.example.com port 443"
+        val certificate = "Exception in http request: Error Domain=NSURLErrorDomain Code=-1202 \"…\""
+
+        assertEquals(UiText.Raw(feed), HttpException(422, feed).uiText())
+        assertEquals(UiText.Raw(certificate), Exception(certificate).uiText())
+    }
+
     @Test
     fun `a failure that says nothing gives the fallback`() {
         assertNull(Exception().uiText())

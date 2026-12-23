@@ -5,6 +5,7 @@
     <string name="message_unknown_error">unknown error</string>
     <string name="message_with_reason">%1$s: %2$s</string>
     <string name="message_server_answered">the server answered %1$s</string>
+    <string name="message_server_not_reached">The server can\'t be reached. Check your connection and try again.</string>
 
     <!-- Boards -->
     <string name="message_boards_not_synced">Couldn\'t sync the boards</string>

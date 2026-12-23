@@ -1,5 +1,7 @@
 package com.desarrollodroide.nextcloudapps.model.text
 
+import com.desarrollodroide.nextcloudapps.model.HttpException
+
 /**
  * A text for the user that is decided in shared code. It says **which** text, not the words: each platform writes it
  * in the language of the device.
@@ -46,6 +48,8 @@ class NotPossibleException(override val text: UiText) : IllegalStateException(te
 fun Throwable.uiText(): UiText? {
     if (this is UserFacing) return text
     val message = message?.takeIf { it.isNotBlank() } ?: return null
+    // Not in what the server answers: it can be telling that it is the one that cannot reach another.
+    if (this !is HttpException && NOT_REACHED.containsMatchIn(message)) return UiMessage.SERVER_NOT_REACHED.text()
     val status = HTTP_STATUS.find(message)?.groupValues?.get(1) ?: return UiText.Raw(message)
     return UiMessage.SERVER_ANSWERED.text(status)
 }
@@ -53,12 +57,24 @@ fun Throwable.uiText(): UiText? {
 /** The same, with [fallback] for a failure that does not say what could not be done. */
 fun Throwable.uiText(fallback: UiMessage): UiText {
     val text = uiText() ?: return fallback.text()
-    val onlyStatus = text is UiText.Of && text.message == UiMessage.SERVER_ANSWERED
-    return if (onlyStatus) UiMessage.WITH_REASON.text(fallback.text(), text) else text
+    val onlyReason = text is UiText.Of &&
+        (text.message == UiMessage.SERVER_ANSWERED || text.message == UiMessage.SERVER_NOT_REACHED)
+    return if (onlyReason) UiMessage.WITH_REASON.text(fallback.text(), text) else text
 }
 
 /** How the network layer tells an HTTP error the server gave no text for: "Failed to fetch boards: 404 Not Found". */
 private val HTTP_STATUS = Regex("^Failed to [^:]+: (\\d{3}\\b[^.]*)")
+
+/**
+ * How the HTTP engines tell that there was no answer: Ktor its timeouts, Java its exceptions, and iOS an `NSError`, of
+ * which only the code is always the same. The ones of the certificate (-12xx) are another matter.
+ */
+private val NOT_REACHED = Regex(
+    "timeout has expired|timed out|Unable to resolve host|No address associated with hostname|Failed to connect|" +
+        "Connection refused|Connection reset|Software caused connection abort|unexpected end of stream|" +
+        "Network is unreachable|Domain=NSURLErrorDomain Code=-1(?!2)\\d{3}\\b",
+    RegexOption.IGNORE_CASE
+)
 
 /** What failed and why: "Failed to rename tag: 404 Not Found". */
 fun UiMessage.because(error: Throwable): UiText =

@@ -4403,6 +4403,23 @@
         }
       }
     },
+    "SERVER_NOT_REACHED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The server can't be reached. Check your connection and try again."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se puede conectar con el servidor. Revisa tu conexión y vuelve a intentarlo."
+          }
+        }
+      }
+    },
     "SERVER_NOT_RESPONDING" : {
       "extractionState" : "manual",
       "localizations" : {
