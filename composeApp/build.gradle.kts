@@ -221,6 +221,12 @@ android {
         }
     }
     
+    // The list of dependencies that AGP signs into the APK is encrypted for Google: nobody else can read it, and F-Droid
+    // and IzzyOnDroid do not accept it. The bundle for Play keeps it.
+    dependenciesInfo {
+        includeInApk = false
+    }
+
     // The languages of the app, taken from the `values-*` folders, so that Android offers them in the settings of the app.
     androidResources {
         generateLocaleConfig = true
