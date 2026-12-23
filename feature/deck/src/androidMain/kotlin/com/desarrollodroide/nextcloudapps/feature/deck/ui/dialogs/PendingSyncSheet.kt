@@ -243,7 +243,7 @@ private fun PendingSyncItemCard(
             IconButton(onClick = { confirmingDiscard = true }) {
                 Icon(
                     imageVector = Icons.Outlined.Delete,
-                    contentDescription = stringResource(R.string.deck_discard_named, item.title),
+                    contentDescription = stringResource(R.string.deck_discard_named, item.title.asString()),
                     tint = MaterialTheme.colorScheme.error,
                     modifier = Modifier.size(20.dp)
                 )
