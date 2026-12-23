@@ -57,6 +57,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Bookmarks: two quick changes to the same bookmark, or one made while it is being uploaded, are both kept.
 - Bookmarks: a folder created offline can have others inside, and deleting it no longer leaves its bookmarks
   pending forever and out of sight.
+- Bookmarks: opening it no longer asks the server about every folder that others share with you at the same time. With
+  many of them, a small server could stop answering.
+- Bookmarks: in the dialog to share a folder, the people and the link of the folder opened before no longer show up,
+  where removing one of them removed it from the other folder.
 - Bookmarks: a tag that contains `|`, a backslash or a comma is no longer changed or split in two.
 - Bookmarks: moving a folder that was renamed offline no longer loses the new name.
 - Bookmarks: a folder can be moved inside another one without a connection.

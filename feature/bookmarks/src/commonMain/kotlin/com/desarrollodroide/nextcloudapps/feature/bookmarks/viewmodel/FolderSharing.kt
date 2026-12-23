@@ -1,18 +1,26 @@
 package com.desarrollodroide.nextcloudapps.feature.bookmarks.viewmodel
 
 import com.desarrollodroide.nextcloudapps.domain.usecase.bookmarks.ManageSharesUseCase
+import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.models.BookmarksUiState
 import com.desarrollodroide.nextcloudapps.model.bookmarks.Folder
 import com.desarrollodroide.nextcloudapps.model.text.UiMessage
 import com.desarrollodroide.nextcloudapps.model.text.text
 import com.desarrollodroide.nextcloudapps.model.text.uiText
 
-/** The dialog to share a folder: with whom it is shared and its public link. */
+/**
+ * The dialog to share a folder: with whom it is shared and its public link. What the server answers is only drawn if
+ * the dialog is still on the folder it was asked for.
+ */
 internal class FolderSharing(
     private val screen: BookmarksScreen,
     private val manageShares: ManageSharesUseCase
 ) {
     fun open(folder: Folder) {
-        screen.update { it.copy(sharingFolder = folder, isLoadingShares = true) }
+        screen.update {
+            it.copy(
+                sharingFolder = folder, folderShares = emptyList(), folderPublicLink = null, isLoadingShares = true
+            )
+        }
         loadShares(folder.id)
         loadPublicLink(folder.id)
     }
@@ -23,13 +31,18 @@ internal class FolderSharing(
 
     private fun loadShares(folderId: Int) = screen.launch { account ->
         val shares = manageShares.getFolderShares(account, folderId)
-        screen.update { it.copy(folderShares = shares.getOrDefault(it.folderShares), isLoadingShares = false) }
+        updateIfOpen(folderId) {
+            it.copy(folderShares = shares.getOrDefault(it.folderShares), isLoadingShares = false)
+        }
     }
 
     private fun loadPublicLink(folderId: Int) = screen.launch { account ->
         val url = manageShares.getPublicLink(account, folderId).getOrNull()
-        screen.update { it.copy(folderPublicLink = url) }
+        updateIfOpen(folderId) { it.copy(folderPublicLink = url) }
     }
+
+    private fun updateIfOpen(folderId: Int, change: (BookmarksUiState) -> BookmarksUiState) =
+        screen.update { if (it.sharingFolder?.id == folderId) change(it) else it }
 
     fun shareWith(username: String, canWrite: Boolean, canShare: Boolean) {
         val folderId = screen.state.sharingFolder?.id ?: return
@@ -75,7 +88,7 @@ internal class FolderSharing(
                 manageShares.deletePublicLink(account, folderId).map { null }
             }
             url.onSuccess { link ->
-                screen.update { it.copy(folderPublicLink = link) }
+                updateIfOpen(folderId) { it.copy(folderPublicLink = link) }
                 screen.tell(if (creates) UiMessage.PUBLIC_LINK_CREATED else UiMessage.PUBLIC_LINK_REMOVED)
             }.onFailure { screen.tell(it.uiText(UiMessage.PUBLIC_LINK_NOT_CHANGED)) }
         }

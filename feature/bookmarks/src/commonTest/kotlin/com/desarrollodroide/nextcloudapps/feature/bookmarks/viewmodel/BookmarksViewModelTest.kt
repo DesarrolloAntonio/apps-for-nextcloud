@@ -1113,6 +1113,29 @@ class BookmarksViewModelTest {
         assertTrue(viewModel.uiState.value.selectedFolders.isEmpty())
     }
 
+    /** The shares of a folder closed while they were on their way were drawn, and could be removed, in the next one. */
+    @Test
+    fun `the shares of the previous folder do not show up in the one that is open`() = runTest {
+        val shareOf8 = testShare(folderId = 8, participant = "marta", canWrite = false)
+        bookmarksRepo.folderSharesById = mapOf(
+            7 to listOf(testShare(folderId = 7, participant = "otrousuario", canWrite = true)),
+            8 to listOf(shareOf8)
+        )
+        val slowAnswer = CompletableDeferred<Unit>()
+        bookmarksRepo.folderSharesGate[7] = slowAnswer
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+
+        viewModel.showShareFolder(testFolder(id = 7))
+        viewModel.dismissShareFolder()
+        viewModel.showShareFolder(testFolder(id = 8))
+        slowAnswer.complete(Unit)
+        advanceUntilIdle()
+
+        assertEquals(listOf(shareOf8), viewModel.uiState.value.folderShares)
+        assertFalse(viewModel.uiState.value.isLoadingShares)
+    }
+
     // ── canWrite: being the owner is not the only way to be able to touch a folder ──
 
     /**
@@ -1136,6 +1159,35 @@ class BookmarksViewModelTest {
         advanceUntilIdle()
 
         assertEquals(setOf(7), viewModel.uiState.value.selectedFolders)
+    }
+
+    /**
+     * It is one request per shared folder, as soon as the module opens: with fifty of them at once, a small server
+     * runs out of processes and stops answering everything else.
+     */
+    @Test
+    fun `the permissions of many shared folders are not asked for all at once`() = runTest {
+        val ids = 1..50
+        val answers = ids.associateWith { CompletableDeferred<Unit>() }
+        bookmarksRepo.sharedWithMeFoldersResult =
+            Result.success(ids.map { testFolder(id = it, userId = "otrousuario") })
+        bookmarksRepo.folderSharesById =
+            ids.associateWith { listOf(testShare(folderId = it, participant = "testuser", canWrite = true)) }
+        bookmarksRepo.folderSharesGate.putAll(answers)
+        val viewModel = createViewModel()
+        givenFolders(*ids.map { testFolder(id = it, userId = "otrousuario") }.toTypedArray())
+        advanceUntilIdle()
+
+        // What has already been answered can be used without waiting for the rest.
+        answers.getValue(1).complete(Unit)
+        advanceUntilIdle()
+        assertEquals(setOf(1), viewModel.uiState.value.writableSharedFolders)
+
+        answers.values.forEach { it.complete(Unit) }
+        advanceUntilIdle()
+
+        assertEquals(ids.toSet(), viewModel.uiState.value.writableSharedFolders)
+        assertEquals(3, bookmarksRepo.maxFolderSharesInFlight)
     }
 
     /**

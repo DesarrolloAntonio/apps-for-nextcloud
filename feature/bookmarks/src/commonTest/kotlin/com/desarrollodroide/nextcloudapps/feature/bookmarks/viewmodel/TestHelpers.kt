@@ -9,6 +9,7 @@ import com.desarrollodroide.nextcloudapps.model.*
 import com.desarrollodroide.nextcloudapps.model.bookmarks.*
 import com.desarrollodroide.nextcloudapps.model.news.*
 import com.desarrollodroide.nextcloudapps.model.text.UiText
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -118,6 +119,14 @@ class FakeBookmarksRepository : BookmarksRepository {
 
     /** Shares per folder, for [getFolderShares]. No entry = no shares. */
     var folderSharesById: Map<Int, List<Share>> = emptyMap()
+
+    /** Folders whose shares do not arrive until the gate is completed. */
+    val folderSharesGate = mutableMapOf<Int, CompletableDeferred<Unit>>()
+
+    /** Folders whose shares have been asked for and not answered yet, and the most there have been at once. */
+    private var folderSharesInFlight = 0
+    var maxFolderSharesInFlight = 0
+        private set
 
     /** Result returned by [getDeletedBookmarks]. Defaults to empty list. */
     var deletedBookmarksResult: Result<List<Bookmark>> = Result.success(emptyList())
@@ -264,8 +273,13 @@ class FakeBookmarksRepository : BookmarksRepository {
     override suspend fun deleteTag(account: NextcloudAccount, tag: String) = Result.success(Unit)
     override suspend fun renameTag(account: NextcloudAccount, oldTag: String, newTag: String) = Result.success(Unit)
 
-    override suspend fun getFolderShares(account: NextcloudAccount, folderId: Int) =
-        Result.success(folderSharesById[folderId].orEmpty())
+    override suspend fun getFolderShares(account: NextcloudAccount, folderId: Int): Result<List<Share>> {
+        folderSharesInFlight++
+        maxFolderSharesInFlight = maxOf(maxFolderSharesInFlight, folderSharesInFlight)
+        folderSharesGate[folderId]?.await()
+        folderSharesInFlight--
+        return Result.success(folderSharesById[folderId].orEmpty())
+    }
     override suspend fun createShare(account: NextcloudAccount, folderId: Int, participant: String, type: Int, canWrite: Boolean, canShare: Boolean) = Result.failure<Share>(NotImplementedError())
 
     override suspend fun updateShare(account: NextcloudAccount, shareId: Int, canWrite: Boolean, canShare: Boolean) = Result.failure<Share>(NotImplementedError())

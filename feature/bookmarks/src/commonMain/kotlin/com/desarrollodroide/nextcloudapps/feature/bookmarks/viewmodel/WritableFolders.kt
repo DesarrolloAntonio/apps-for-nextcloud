@@ -7,6 +7,8 @@ import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.models.BookmarksU
 import com.desarrollodroide.nextcloudapps.model.bookmarks.Folder
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 
 /** Which of the folders shared WITH me I can write to. */
 internal class WritableFolders(
@@ -30,18 +32,22 @@ internal class WritableFolders(
             logger.w(it) { "Could not read the folders shared with me" }
             return@launch
         }
-        // In PARALLEL: it is one request per folder, and until they all finish the menus say "read only".
-        roots = sharedIds.map { id ->
+        roots = roots intersect sharedIds.toSet()
+        // It is one request per folder. A few at a time: one after another the menus would say "read only" for too
+        // long, and all at once they take every process of a small server. Each answer is used as it arrives.
+        val slots = Semaphore(PARALLEL_REQUESTS)
+        sharedIds.map { id ->
             screen.scope.async {
-                val canWrite = manageShares.getFolderShares(account, id).fold(
-                    onSuccess = { shares -> shares.any { it.participant == account.username && it.canWrite } },
-                    onFailure = { id in roots }
-                )
-                id.takeIf { canWrite }
+                slots.withPermit { manageShares.getFolderShares(account, id) }.onSuccess { shares ->
+                    val canWrite = shares.any { it.participant == account.username && it.canWrite }
+                    roots = if (canWrite) roots + id else roots - id
+                    screen.update { it.copy(writableSharedFolders = writableIn(it.folders)) }
+                }
             }
-        }.awaitAll().filterNotNull().toSet()
+        }.awaitAll()
 
         logger.d { "Shared with ${account.username}: $sharedIds, writable: $roots" }
+        // Also when nothing is shared any more, or nothing could be read.
         screen.update { it.copy(writableSharedFolders = writableIn(it.folders)) }
     }
 
@@ -70,6 +76,9 @@ internal fun BookmarksUiState.isInside(folderId: Int): Boolean =
 /** The folder with that id, at any level of the tree. */
 internal fun List<Folder>.find(folderId: Int): Folder? =
     firstNotNullOfOrNull { if (it.id == folderId) it else it.children.orEmpty().find(folderId) }
+
+/** How many folders are asked about at the same time. */
+private const val PARALLEL_REQUESTS = 3
 
 /** A guard against a cycle in the tree, not a limit anybody reaches. */
 private const val MAX_FOLDER_DEPTH = 100
