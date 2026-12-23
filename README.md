@@ -1,6 +1,9 @@
 # Apps for Nextcloud
 
-![Apps for Nextcloud](art/feature-graphic.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="art/banner-dark.webp">
+  <img src="art/banner.webp" alt="Apps for Nextcloud on a tablet, a foldable, an Android phone and an iPhone">
+</picture>
 
 One app for four Nextcloud apps: **Deck**, **Notes**, **Bookmarks** and **News**. It talks to your
 own Nextcloud server, works offline and syncs when the connection comes back.
@@ -9,22 +12,53 @@ own Nextcloud server, works offline and syncs when the connection comes back.
 · F-Droid and IzzyOnDroid: on the way
 · [Website](https://nextcloudapps.desarrollodroide.es)
 
-| Deck | Notes | News | Bookmarks |
-|---|---|---|---|
-| ![Deck](art/deck.png) | ![Notes](art/notes.png) | ![News](art/news.png) | ![Bookmarks](art/bookmarks.png) |
-
 ## What it does
 
-- **Deck:** boards, lists and cards with labels, due dates, assignees, comments and attachments.
-  Drag cards between lists, filter, archive, and see everything that's due soon in one place.
-- **Notes:** Markdown notes with categories, search and a reading mode.
-- **Bookmarks:** folders, tags, search, the trash, and saving links from any app through the share
-  menu.
-- **News:** your RSS feeds and folders, unread and starred, read offline.
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="art/deck.webp" alt="A Deck board with cover pictures, and a card with its labels, due date and checklist">
+      <br><b>Deck.</b> Boards, lists and cards with labels, due dates, assignees, comments and attachments.
+      Drag cards between lists, filter, archive, and see everything that's due soon in one place.
+    </td>
+    <td width="50%" valign="top">
+      <img src="art/notes.webp" alt="The list of notes with its categories, and a checklist in Markdown">
+      <br><b>Notes.</b> Markdown notes with categories, search and a reading mode.
+    </td>
+  </tr>
+  <tr>
+    <td valign="top">
+      <img src="art/news.webp" alt="The articles of a feed with their pictures, and one of them open, in the dark theme">
+      <br><b>News.</b> Your RSS feeds and folders, unread and starred, read offline.
+    </td>
+    <td valign="top">
+      <img src="art/bookmarks.webp" alt="The bookmarks with the icon of each site and their tags, as a list and as a grid">
+      <br><b>Bookmarks.</b> Folders, tags, search, the trash, and saving links from any app through the share
+      menu.
+    </td>
+  </tr>
+</table>
 
 You can create and edit cards, notes and bookmarks without a connection; the changes upload when the
 network is back. Each module works on its own, so you only need the server apps you actually use.
-Tablets get two-pane layouts.
+
+### Tablets and foldables
+
+The list and what you opened, side by side.
+
+![News on a tablet and Deck on an open foldable](art/big-screens.webp)
+
+### iPhone and iPad
+
+A native app in SwiftUI. The storage and the sync are the same code as on Android, so it works offline too.
+
+![Deck on an iPad, with the home screen and the bookmarks on an iPhone at its sides](art/ios.webp)
+
+### Your colours
+
+Nine palettes on Android, or the colours of your wallpaper, in light and dark.
+
+![The same list of boards in six palettes](art/colours.webp)
 
 ## What you need
 
