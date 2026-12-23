@@ -38,9 +38,7 @@ class BookmarksMappersTest {
             archivedFile = 99,
             userId = "alice",
             tags = listOf("kotlin", "android"),
-            folders = listOf(1, 2),
-            htmlContent = "<p>x</p>",
-            textContent = "x"
+            folders = listOf(1, 2)
         )
 
         val domain = dto.toDomain()
@@ -58,8 +56,6 @@ class BookmarksMappersTest {
         assertEquals("alice", domain.userId)
         assertEquals(listOf("kotlin", "android"), domain.tags)
         assertEquals(listOf(1, 2), domain.folders)
-        assertEquals("<p>x</p>", domain.htmlContent)
-        assertEquals("x", domain.textContent)
     }
 
     @Test

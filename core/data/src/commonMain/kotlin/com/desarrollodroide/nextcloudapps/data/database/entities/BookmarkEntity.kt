@@ -29,6 +29,8 @@ data class BookmarkEntity @OptIn(ExperimentalTime::class) constructor(
     val userId: String? = null,
     val tags: String = "",
     val folders: String = "",
+    // The text of the saved page. Nothing shows it, so it is no longer stored: the two columns only stay because taking
+    // them away needs a migration.
     val htmlContent: String? = null,
     val textContent: String? = null,
     val accountId: String,

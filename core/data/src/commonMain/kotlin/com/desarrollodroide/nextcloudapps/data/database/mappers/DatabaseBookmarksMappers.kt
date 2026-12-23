@@ -23,9 +23,7 @@ fun BookmarkEntity.toDomain(): Bookmark = Bookmark(
     archivedFile = archivedFile,
     userId = userId,
     tags = tagList,
-    folders = folderIds,
-    htmlContent = htmlContent,
-    textContent = textContent
+    folders = folderIds
 )
 
 fun BookmarkFolderEntity.toDomain(): Folder = Folder(
@@ -53,8 +51,6 @@ fun Bookmark.toEntity(accountId: String): BookmarkEntity = BookmarkEntity(
     userId = userId,
     tags = encodeTags(tags),
     folders = encodeFolderIds(folders),
-    htmlContent = htmlContent,
-    textContent = textContent,
     accountId = accountId,
     cachedAt = Clock.System.now().toEpochMilliseconds()
 )

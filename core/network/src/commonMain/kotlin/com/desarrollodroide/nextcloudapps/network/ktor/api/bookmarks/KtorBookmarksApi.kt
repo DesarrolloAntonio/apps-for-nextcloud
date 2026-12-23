@@ -8,6 +8,7 @@ import com.desarrollodroide.nextcloudapps.network.ktor.nextcloudHeaders
 import com.desarrollodroide.nextcloudapps.network.model.response.bookmarks.*
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
+import io.ktor.client.plugins.timeout
 import io.ktor.client.request.*
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.*
@@ -23,6 +24,8 @@ internal class KtorBookmarksApi(
     
     companion object {
         private const val API_BASE_PATH = "/index.php/apps/bookmarks/public/rest/v2"
+        private const val LIST_REQUEST_TIMEOUT_MS = 120_000L
+        private const val LIST_SOCKET_TIMEOUT_MS = 60_000L
     }
     
     override suspend fun getBookmarks(
@@ -46,6 +49,12 @@ internal class KtorBookmarksApi(
 
         val response = httpClient.get(requestUrl) {
             nextcloudHeaders(session)
+            // Each bookmark comes with the whole text of its page, and the API has no way to leave it out: with the
+            // general timeouts, the list would never arrive from a slow server.
+            timeout {
+                requestTimeoutMillis = LIST_REQUEST_TIMEOUT_MS
+                socketTimeoutMillis = LIST_SOCKET_TIMEOUT_MS
+            }
 
             tags.forEach { parameter("tags[]", it) }
             // `folder=-1` asks for the root bookmarks only ("No folder"); leaving the parameter out asks for

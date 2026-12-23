@@ -2,6 +2,10 @@ package com.desarrollodroide.nextcloudapps.network.model.response.bookmarks
 
 import kotlinx.serialization.Serializable
 
+/**
+ * `htmlContent` and `textContent`, the text of the saved page, are left out on purpose: they are almost all of the answer
+ * and nothing shows them.
+ */
 @Serializable
 data class BookmarkDTO(
     val id: Int,
@@ -16,9 +20,7 @@ data class BookmarkDTO(
     val archivedFile: Int? = null,
     val userId: String? = null,
     val tags: List<String> = emptyList(),
-    val folders: List<Int> = emptyList(),
-    val htmlContent: String? = null,
-    val textContent: String? = null
+    val folders: List<Int> = emptyList()
 )
 
 @Serializable

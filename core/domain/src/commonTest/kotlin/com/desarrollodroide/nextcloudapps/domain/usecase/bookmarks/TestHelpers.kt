@@ -47,9 +47,7 @@ fun testBookmark(
     archivedFile = archivedFile,
     userId = "testuser",
     tags = tags,
-    folders = folders,
-    htmlContent = null,
-    textContent = null
+    folders = folders
 )
 
 fun testFolder(

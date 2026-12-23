@@ -17,9 +17,7 @@ fun BookmarkDTO.toDomain(): Bookmark = Bookmark(
     archivedFile = archivedFile,
     userId = userId,
     tags = tags,
-    folders = folders,
-    htmlContent = htmlContent,
-    textContent = textContent
+    folders = folders
 )
 
 fun CreateBookmarkRequest.toDTO(): CreateBookmarkRequestDTO = CreateBookmarkRequestDTO(

@@ -16,9 +16,7 @@ data class Bookmark(
     val archivedFile: Int? = null,
     val userId: String? = null,
     val tags: List<String> = emptyList(),
-    val folders: List<Int> = emptyList(),
-    val htmlContent: String? = null,
-    val textContent: String? = null
+    val folders: List<Int> = emptyList()
 ) {
     /**
      * Swift-safe alias for [description].
