@@ -1,6 +1,7 @@
 package com.desarrollodroide.nextcloudapps.feature.deck.viewmodel
 
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.models.BoardUiState
+import com.desarrollodroide.nextcloudapps.model.text.NotPossibleException
 import com.desarrollodroide.nextcloudapps.model.text.UiMessage
 import com.desarrollodroide.nextcloudapps.model.text.UiText
 import com.desarrollodroide.nextcloudapps.model.text.count
@@ -710,6 +711,43 @@ class BoardContentViewModelTest {
         advanceUntilIdle()
 
         assertTrue(viewModel.uiState.value.showsBoardNotFound(), "with no board, a finished load says \"not found\"")
+    }
+
+    // MARK: - Lists of another board, for the move and copy dialog
+
+    /** `BOARD_NOT_DOWNLOADED` alone is how the screen says that the OPEN board is missing, with a "Retry" for it. */
+    @Test
+    fun `the lists of a board that is not downloaded do not say that the open one is missing`() = runTest {
+        val viewModel = givenBoardWithStacks()
+        stackRepo.getStacksResult = Result.failure(NotPossibleException(UiMessage.BOARD_NOT_DOWNLOADED))
+
+        runWithSubscription(viewModel) {
+            launch { viewModel.getStacksForBoard(2) }
+            testScheduler.advanceUntilIdle()
+
+            assertEquals(
+                UiMessage.WITH_REASON.text(
+                    UiMessage.LISTS_OF_BOARD_NOT_LOADED.text(),
+                    UiMessage.BOARD_NOT_DOWNLOADED.text()
+                ),
+                viewModel.uiState.value.error
+            )
+        }
+    }
+
+    @Test
+    fun `choosing another board while the lists arrive is not a failure`() = runTest {
+        val viewModel = givenBoardWithStacks()
+        stackRepo.getStacksGate[2] = CompletableDeferred()
+
+        runWithSubscription(viewModel) {
+            val lists = launch { viewModel.getStacksForBoard(2) }
+            testScheduler.advanceUntilIdle()
+            lists.cancel()
+            testScheduler.advanceUntilIdle()
+
+            assertNull(viewModel.uiState.value.error)
+        }
     }
 
     // MARK: - Filters

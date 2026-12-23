@@ -21,6 +21,7 @@ import com.desarrollodroide.nextcloudapps.model.text.UiText
 import com.desarrollodroide.nextcloudapps.model.text.because
 import com.desarrollodroide.nextcloudapps.model.text.text
 import com.desarrollodroide.nextcloudapps.model.text.uiText
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -269,6 +270,8 @@ class UpcomingCardsViewModel(
     suspend fun getStacksForBoard(boardId: Int): List<Stack> =
         observeBoardsUseCase.getStacksForBoard(boardId)
             .onFailure { e ->
+                // Another board was chosen before the lists arrived.
+                if (e is CancellationException) return@onFailure
                 logger.e(e) { "Could not read the lists of board $boardId" }
                 // Also show it to the user: otherwise the dialog would show a board without lists.
                 _actionError.value = UiMessage.LISTS_OF_BOARD_NOT_LOADED.because(e)

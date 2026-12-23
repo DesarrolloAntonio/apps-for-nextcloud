@@ -714,7 +714,12 @@ class BoardContentViewModel(
      */
     suspend fun getStacksForBoard(boardId: Int): List<Stack> {
         return observeBoardsUseCase.getStacksForBoard(boardId)
-            .onFailure { e -> _error.value = e.uiText(UiMessage.LISTS_OF_BOARD_NOT_LOADED) }
+            .onFailure { e ->
+                // Another board was chosen before the lists arrived.
+                if (e is CancellationException) return@onFailure
+                // Never the bare reason: `BOARD_NOT_DOWNLOADED` alone says that the board on screen is missing.
+                _error.value = UiMessage.LISTS_OF_BOARD_NOT_LOADED.because(e)
+            }
             .getOrDefault(emptyList())
     }
 
