@@ -136,7 +136,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Está guardado en este dispositivo y se subirá la próxima vez que abras Apps for Nextcloud."
+            "value" : "Se guarda en este dispositivo y se sube la próxima vez que abras Apps for Nextcloud."
           }
         }
       }
