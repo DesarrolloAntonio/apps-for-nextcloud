@@ -51,13 +51,6 @@ class NetworkErrorClassifierTest {
     }
 
     @Test
-    fun givenDarwinHostMessage_whenClassified_returnsUnknownHost() {
-        // Darwin NSURLError doesn't match by class name, but the message does.
-        val e = RuntimeException("A server with the specified hostname could not be found.")
-        assertEquals(NetworkError.UnknownHost, NetworkErrorClassifier.classify(e))
-    }
-
-    @Test
     fun givenOkHttpNoAddressMessage_whenClassified_returnsUnknownHost() {
         val e = RuntimeException("No address associated with hostname")
         assertEquals(NetworkError.UnknownHost, NetworkErrorClassifier.classify(e))
@@ -107,21 +100,30 @@ class NetworkErrorClassifierTest {
         assertEquals(NetworkError.ConnectionTimeout, NetworkErrorClassifier.classify(e))
     }
 
-    /** The whole error of iOS must not reach the screen: it is several lines of technical text. */
+    /**
+     * The whole error of iOS must not reach the screen: it is several lines of technical text. iOS writes its words in
+     * the language of the app, so each one is tried in English and in Spanish.
+     */
     @Test
-    fun givenDarwinErrors_whenClassified_areNotUnknown() {
-        fun darwin(code: Int, text: String) =
+    fun givenDarwinErrorsInAnyLanguage_whenClassified_areNotUnknown() {
+        fun classify(code: Int, text: String) = NetworkErrorClassifier.classify(
             RuntimeException("Exception in http request: Error Domain=NSURLErrorDomain Code=$code \"$text\"")
+        )
 
+        assertEquals(NetworkError.UnknownHost, classify(-1009, "The Internet connection appears to be offline."))
+        assertEquals(NetworkError.UnknownHost, classify(-1009, "Parece que la conexión a Internet está desactivada."))
+        assertEquals(NetworkError.UnknownHost, classify(-1003, "A server with the specified hostname could not be found."))
         assertEquals(
             NetworkError.UnknownHost,
-            NetworkErrorClassifier.classify(darwin(-1009, "The Internet connection appears to be offline."))
+            classify(-1003, "No se ha encontrado ningún servidor con el nombre de host especificado.")
         )
-        for (
-            e in listOf(
-                darwin(-1004, "Could not connect to the server."), darwin(-1005, "The network connection was lost.")
-            )
-        ) assertEquals(NetworkError.ConnectionTimeout, NetworkErrorClassifier.classify(e))
+        assertEquals(NetworkError.ConnectionTimeout, classify(-1004, "Could not connect to the server."))
+        assertEquals(NetworkError.ConnectionTimeout, classify(-1004, "No se ha podido establecer conexión con el servidor."))
+        assertEquals(NetworkError.ConnectionTimeout, classify(-1005, "The network connection was lost."))
+        assertEquals(NetworkError.ConnectionTimeout, classify(-1005, "Se ha perdido la conexión de red."))
+        assertIs<NetworkError.TlsFailure>(classify(-1202, "El servidor no es válido."))
+        // The pair of the ones above: a code that says nothing about the connection stays unknown.
+        assertIs<NetworkError.Unknown>(classify(-1011, "Respuesta incorrecta del servidor."))
     }
 
     @Test

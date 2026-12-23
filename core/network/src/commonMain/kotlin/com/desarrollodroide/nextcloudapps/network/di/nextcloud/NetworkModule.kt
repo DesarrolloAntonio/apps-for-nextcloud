@@ -1,5 +1,7 @@
 package com.desarrollodroide.nextcloudapps.network.di.nextcloud
 
+import com.desarrollodroide.nextcloudapps.network.api.DarwinErrorCodes
+import com.desarrollodroide.nextcloudapps.network.api.darwinErrorCode
 import com.desarrollodroide.nextcloudapps.network.api.nextcloud.NextcloudUserApi
 import com.desarrollodroide.nextcloudapps.network.ktor.NextcloudNetworkSession
 import com.desarrollodroide.nextcloudapps.network.ktor.api.nextcloud.KtorNextcloudUserApi
@@ -191,14 +193,19 @@ internal fun isRetryableNetworkException(cause: Throwable): Boolean {
     if (cause is IllegalArgumentException) return false
     if (cause is IllegalStateException) return false
 
+    // iOS. A connection that was lost (-1005) is worth another try; the rest are the same cases as below.
+    cause.darwinErrorCode()?.let { code ->
+        return code !in DarwinErrorCodes.unknownHost && code !in DarwinErrorCodes.offline &&
+            code !in DarwinErrorCodes.tls && code != DarwinErrorCodes.CANNOT_CONNECT
+    }
+
     // DNS lookups and TLS handshakes are checked by class-name substring to avoid pulling
     // platform-specific Darwin/JVM types into commonMain (identical pattern to `classifyException`
     // in `KtorNextcloudAuthApi`).
     val name = cause::class.simpleName.orEmpty()
     val msg = cause.message.orEmpty()
     val isDnsFailure = name.contains("UnknownHost") ||
-        msg.contains("No address associated with hostname", true) ||
-        msg.contains("hostname could not be found", true)
+        msg.contains("No address associated with hostname", true)
     val isTlsFailure = name.contains("SSL") ||
         name.contains("Certificate") ||
         name.contains("Handshake")
@@ -207,10 +214,5 @@ internal fun isRetryableNetworkException(cause: Throwable): Boolean {
     val isConnectionRefused = name.contains("ConnectException") ||
         msg.contains("Failed to connect", true) ||
         msg.contains("Connection refused", true)
-    // iOS with no connection at all (airplane mode, Wi-Fi off): NSURLErrorNotConnectedToInternet,
-    // -1009, which Ktor's Darwin engine passes on in the message. Android fails with a DNS error in
-    // the same situation, already covered above.
-    val isOffline = msg.contains("Code=-1009") ||
-        msg.contains("appears to be offline", true)
-    return !(isDnsFailure || isTlsFailure || isConnectionRefused || isOffline)
+    return !(isDnsFailure || isTlsFailure || isConnectionRefused)
 }

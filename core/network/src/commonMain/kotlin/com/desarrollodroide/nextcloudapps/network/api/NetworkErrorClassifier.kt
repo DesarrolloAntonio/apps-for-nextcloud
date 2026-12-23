@@ -29,24 +29,28 @@ object NetworkErrorClassifier {
     fun classify(e: Throwable): NetworkError {
         val className = e::class.simpleName.orEmpty()
         val message = e.message.orEmpty()
+        val darwinCode = e.darwinErrorCode()
 
         return when {
             e is HttpRequestTimeoutException -> NetworkError.RequestTimeout
             e is ConnectTimeoutException -> NetworkError.ConnectionTimeout
             e is SocketTimeoutException -> NetworkError.RequestTimeout
 
-            // DNS failures bubble up as UnknownHostException on OkHttp and as
-            // an NSURLError on Darwin whose message mentions "hostname".
+            // With no connection at all, Darwin has its own errors; Android fails with a DNS error.
+            darwinCode in DarwinErrorCodes.unknownHost || darwinCode in DarwinErrorCodes.offline ->
+                NetworkError.UnknownHost
+            darwinCode in DarwinErrorCodes.tls ->
+                NetworkError.TlsFailure(reason = shortReason(e))
+            darwinCode == DarwinErrorCodes.CANNOT_CONNECT || darwinCode == DarwinErrorCodes.CONNECTION_LOST ->
+                NetworkError.ConnectionTimeout
+
+            // DNS failures bubble up as UnknownHostException on OkHttp.
             className.contains("UnknownHost") ||
-                message.contains("No address associated with hostname", true) ||
-                message.contains("hostname could not be found", true) ||
-                // Darwin with no connection at all; Android fails with a DNS error in the same situation.
-                message.contains("appears to be offline", true) ->
+                message.contains("No address associated with hostname", true) ->
                 NetworkError.UnknownHost
 
             // TLS failures: SSLHandshakeException, SSLPeerUnverifiedException,
-            // CertificateException on OkHttp; NSURLErrorSecureConnection on
-            // Darwin.
+            // CertificateException on OkHttp.
             className.contains("SSL") ||
                 className.contains("Certificate") ||
                 className.contains("Handshake") ||
@@ -60,15 +64,12 @@ object NetworkErrorClassifier {
             // vary:
             //   * OkHttp (Android): "Failed to connect to /192.0.2.1:9999"
             //   * JVM / JDK:        "Connection refused", "Connection reset"
-            //   * Darwin:           "Network is unreachable", "Could not connect to the server",
-            //                       "The network connection was lost"
+            //   * Sockets:          "Network is unreachable"
             className.contains("ConnectException") ||
                 message.contains("Failed to connect", true) ||
                 message.contains("Connection refused", true) ||
                 message.contains("Connection reset", true) ||
-                message.contains("Network is unreachable", true) ||
-                message.contains("Could not connect to the server", true) ||
-                message.contains("network connection was lost", true) ->
+                message.contains("Network is unreachable", true) ->
                 NetworkError.ConnectionTimeout
 
             e is ClientRequestException ->
@@ -89,4 +90,28 @@ object NetworkErrorClassifier {
      */
     private fun shortReason(e: Throwable): String =
         e.message?.take(200) ?: e::class.simpleName ?: "unknown"
+}
+
+/**
+ * The `NSURLError` code of a failure of the iOS engine, or `null` if it is not one. Ktor puts the whole `NSError` in the
+ * message, and only its code can be compared: iOS writes the words in the language of the app.
+ */
+internal fun Throwable.darwinErrorCode(): Int? =
+    DARWIN_ERROR.find(message.orEmpty())?.groupValues?.get(1)?.toIntOrNull()
+
+private val DARWIN_ERROR = Regex("Domain=NSURLErrorDomain Code=(-\\d+)")
+
+/** The codes of `NSURLError` that say why a request did not get through. */
+internal object DarwinErrorCodes {
+    /** `CannotFindHost`, `DNSLookupFailed`. */
+    val unknownHost = setOf(-1003, -1006)
+
+    /** `NotConnectedToInternet`, `InternationalRoamingOff`, `DataNotAllowed`. */
+    val offline = setOf(-1009, -1018, -1020)
+
+    /** From `SecureConnectionFailed` to `ClientCertificateRequired`. */
+    val tls = -1206..-1200
+
+    const val CANNOT_CONNECT = -1004
+    const val CONNECTION_LOST = -1005
 }
