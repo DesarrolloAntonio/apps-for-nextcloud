@@ -110,8 +110,12 @@ class FakeNotesRepository : NotesRepository {
     /** If set, [getNote] answers this (the server version) instead of the cache one. */
     var getNoteResult: Result<Note>? = null
 
+    /** What happens on the device while the server is being asked for the note. */
+    var duringGetNote: () -> Unit = {}
+
     override suspend fun getNote(account: NextcloudAccount, noteId: Int): Result<Note> {
         getNoteCalls.add(noteId)
+        duringGetNote()
         return getNoteResult
             ?: Result.success(notesFlow.value.firstOrNull { it.id == noteId } ?: testNote(id = noteId))
     }
@@ -234,6 +238,7 @@ class FakeNotesSyncManager : NotesSyncManagerContract {
 
     override fun observePendingSyncCount(account: NextcloudAccount): Flow<Int> = pendingCount
     val pendingNoteIds = MutableStateFlow<Set<Int>>(emptySet())
+    override fun observeConflictCount(account: NextcloudAccount): Flow<Int> = flowOf(0)
     override fun observePendingNoteIds(account: NextcloudAccount): Flow<Set<Int>> = pendingNoteIds
     override val refusedChanges = MutableStateFlow<List<RefusedNoteChange>>(emptyList())
     override fun refusedChangesShown(shown: List<RefusedNoteChange>) { refusedChanges.value -= shown }

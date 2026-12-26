@@ -198,7 +198,7 @@ class NotesRepositoryImplTest {
         fakeDao.stored.add(entity(id = 5, accountId = accountAId, etag = "stale"))
         fakeApi.throwOnUpdate = HttpException(412, "Precondition Failed")
         // stashConflict fetches the server's current version via getNote.
-        fakeApi.notesToReturn = listOf(dto(id = 5, etag = "remote-etag"))
+        fakeApi.notesToReturn = listOf(dto(id = 5, etag = "remote-etag").copy(content = "theirs"))
 
         val result = repository.updateNote(accountA, noteId = 5, content = "edited")
 
@@ -207,7 +207,7 @@ class NotesRepositoryImplTest {
         val stored = fakeDao.stored.single { it.id == 5 }
         assertEquals(NotesSyncStatus.CONFLICT, stored.syncStatus)
         assertEquals("edited", stored.content)                  // local edit preserved
-        assertEquals("content 5", stored.conflictRemoteContent) // server version stashed
+        assertEquals("theirs", stored.conflictRemoteContent)    // server version stashed
     }
 
     @Test
@@ -248,7 +248,7 @@ class NotesRepositoryImplTest {
         // the local edit is kept and resolved from the conflict tray.
         fakeDao.stored.add(entity(id = 5, accountId = accountAId, etag = "stale"))
         fakeApi.throwOnUpdate = HttpException(412, "Precondition Failed")
-        fakeApi.notesToReturn = listOf(dto(id = 5, etag = "remote-etag", readonly = false))
+        fakeApi.notesToReturn = listOf(dto(id = 5, etag = "remote-etag", readonly = false).copy(content = "theirs"))
 
         val result = repository.updateNote(accountA, noteId = 5, content = "edited")
 
@@ -851,9 +851,10 @@ class NotesRepositoryImplTest {
         val result = repository.resolveConflict(accountA, 7, NoteConflictResolution.KEEP_LOCAL)
 
         assertTrue(result.isSuccess)
-        assertEquals(listOf("QA_Borrada"), fakeApi.createdTitles)
-        assertTrue(fakeDao.stored.none { it.id == 7 }, "the old row cannot stay in CONFLICT")
-        assertEquals(NotesSyncStatus.SYNCED, fakeDao.stored.single { it.id == 100 }.syncStatus)
+        // As one more new note of the queue: if its answer is lost, it knows how to look for it.
+        val recreated = fakeDao.stored.single()
+        assertEquals("QA_Borrada" to NotesSyncStatus.PENDING_CREATE, recreated.title to recreated.syncStatus)
+        assertEquals(recreated.id, repository.uploadedNoteId(7))
     }
 
     @Test
@@ -1038,6 +1039,9 @@ internal class FakeNoteDao : NoteDao {
 
     val stored = mutableListOf<NoteEntity>()
 
+    /** What happens between the first time that a row is read and what is done with it. */
+    var afterRead: (suspend () -> Unit)? = null
+
     override suspend fun deleteNotesByIds(accountId: String, ids: List<Int>) {
         stored.removeAll { it.accountId == accountId && it.id in ids }
     }
@@ -1047,6 +1051,7 @@ internal class FakeNoteDao : NoteDao {
 
     override suspend fun getNoteById(noteId: Int, accountId: String): NoteEntity? =
         stored.firstOrNull { it.id == noteId && it.accountId == accountId }
+            .also { afterRead?.let { afterRead = null; it() } }
 
     override suspend fun upsertNotes(notes: List<NoteEntity>) {
         notes.forEach { upsertNote(it) }
@@ -1078,7 +1083,8 @@ internal class FakeNoteDao : NoteDao {
                 NotesSyncStatus.PENDING_UPDATE,
                 NotesSyncStatus.PENDING_DELETE
             )
-        }
+            // The query has no order, and by its key is how SQLite gives them.
+        }.sortedBy { it.id }
 
     override fun observePendingSyncCount(accountId: String): Flow<Int> =
         flowOf(getPendingNotesSnapshot(accountId).size)
@@ -1102,49 +1108,20 @@ internal class FakeNoteDao : NoteDao {
     override fun observeConflicts(accountId: String): Flow<List<NoteEntity>> =
         flowOf(stored.filter { it.accountId == accountId && it.syncStatus == NotesSyncStatus.CONFLICT })
 
-    override suspend fun markPostSent(noteId: Int, accountId: String, content: String) {
-        getNoteById(noteId, accountId)?.let { upsertNote(it.copy(postAttempted = true, sentContent = content)) }
-    }
-
     override suspend fun markPostNotSent(noteId: Int, accountId: String) {
         getNoteById(noteId, accountId)?.let { upsertNote(it.copy(postAttempted = false, sentContent = null)) }
     }
 
-    override suspend fun rebaseNewerEdit(noteId: Int, accountId: String, etag: String, pushedLocalModified: Long) {
-        getNoteById(noteId, accountId)
-            ?.takeIf { it.syncStatus == NotesSyncStatus.PENDING_UPDATE && it.localModified > pushedLocalModified }
-            ?.let { upsertNote(it.copy(etag = etag, baseEtag = etag)) }
-    }
-
-    override suspend fun markNoteAsSynced(
-        noteId: Int,
-        accountId: String,
-        etag: String,
-        modified: Long,
-        pushedLocalModified: Long
-    ) {
-        val note = stored.firstOrNull { it.id == noteId && it.accountId == accountId } ?: return
-        // Guard: a newer offline edit advanced localModified → leave it PENDING for re-push.
-        if (note.localModified > pushedLocalModified) return
-        upsertNote(
-            note.copy(
-                syncStatus = NotesSyncStatus.SYNCED,
-                etag = etag,
-                baseEtag = etag,
-                modified = modified,
-                localModified = 0,
-                pendingFields = null,
-                conflictRemoteContent = null,
-                conflictRemoteEtag = null
-            )
-        )
+    override suspend fun markTextSent(noteId: Int, accountId: String, content: String) {
+        getNoteById(noteId, accountId)?.let { upsertNote(it.copy(sentContent = content)) }
     }
 
     override suspend fun markNoteConflict(noteId: Int, accountId: String, remoteContent: String?, remoteEtag: String?) {
-        val note = stored.firstOrNull { it.id == noteId && it.accountId == accountId } ?: return
+        val note = getNoteById(noteId, accountId)?.takeIf { it.syncStatus != NotesSyncStatus.PENDING_DELETE } ?: return
         upsertNote(
             note.copy(
                 syncStatus = NotesSyncStatus.CONFLICT,
+                baseEtag = "conflict",
                 conflictRemoteContent = remoteContent,
                 conflictRemoteEtag = remoteEtag
             )

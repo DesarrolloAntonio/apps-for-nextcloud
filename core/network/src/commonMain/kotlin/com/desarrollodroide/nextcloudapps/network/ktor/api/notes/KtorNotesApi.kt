@@ -65,13 +65,15 @@ internal class KtorNotesApi(
             throw HttpException(response.status.value, "Failed to fetch notes: ${response.status}")
         }
 
-        // Store ETag from response for next conditional request
+        val notes: List<NoteDTO> = json.decodeFromString(response.bodyAsText())
+        // After the body, which takes a while: another list may arrive in the meantime, and with its ETag these notes
+        // would pass for the newest.
         response.headers["ETag"]?.trim()?.let { etag ->
             logger.d { "💾 Received notes ETag: $etag" }
             lastNotesEtag = etag
         }
 
-        return json.decodeFromString(response.bodyAsText())
+        return notes
     }
 
     override suspend fun getNote(id: Int, exclude: String): NoteDTO {

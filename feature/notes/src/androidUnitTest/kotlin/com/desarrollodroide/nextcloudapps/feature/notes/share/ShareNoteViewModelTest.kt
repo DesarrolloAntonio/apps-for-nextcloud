@@ -362,6 +362,22 @@ class ShareNoteViewModelTest {
     }
 
     @Test
+    fun `what the editor saves while the server does not answer is not lost`() = runTest {
+        notesRepo.notesFlow.value = listOf(testNote(id = 5, content = "before"))
+        notesRepo.getNoteResult = Result.failure(IllegalStateException("No network"))
+        notesRepo.duringGetNote = { notesRepo.notesFlow.value = listOf(testNote(id = 5, content = "just typed")) }
+        val viewModel = createViewModel()
+        viewModel.onAppendingChange(true)
+
+        viewModel.save()
+
+        assertEquals(
+            "just typed\n\nLook at this https://example.com/article",
+            notesRepo.updateNoteCalls.single().content
+        )
+    }
+
+    @Test
     fun `a local note not uploaded is not requested from the server and stays pending`() = runTest {
         // Negative id = the note does not exist on the server yet: asking it makes no sense.
         notesRepo.notesFlow.value = listOf(testNote(id = -2, title = "Not uploaded", content = "local"))

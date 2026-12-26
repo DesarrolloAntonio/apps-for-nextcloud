@@ -14,6 +14,9 @@ interface NotesSyncManagerContract {
     suspend fun pushPending(account: NextcloudAccount): Result<Int>
 
     fun observePendingSyncCount(account: NextcloudAccount): Flow<Int>
+
+    /** The notes with two versions, waiting for the user to choose. The one written here is only on this device. */
+    fun observeConflictCount(account: NextcloudAccount): Flow<Int>
     fun observePendingNoteIds(account: NextcloudAccount): Flow<Set<Int>>
 
     /**

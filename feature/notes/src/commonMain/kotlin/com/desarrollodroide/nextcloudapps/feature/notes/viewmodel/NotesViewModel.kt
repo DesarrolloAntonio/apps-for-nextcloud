@@ -18,6 +18,7 @@ import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.notes.Note
 import com.desarrollodroide.nextcloudapps.model.notes.NoteConflictResolution
 import com.desarrollodroide.nextcloudapps.model.notes.NoteDraft
+import com.desarrollodroide.nextcloudapps.model.notes.NoteTitle
 import com.desarrollodroide.nextcloudapps.model.notes.NotesListStyle
 import com.desarrollodroide.nextcloudapps.model.text.NotPossibleException
 import com.desarrollodroide.nextcloudapps.model.text.UiMessage
@@ -195,10 +196,7 @@ class NotesViewModel(
                     it.copy(
                         allNotes = cachedNotes,
                         categories = categories,
-                        selectedNote = it.selectedNote?.let { selected ->
-                            val id = manageNotesUseCase.uploadedNoteId(selected.id) ?: selected.id
-                            cachedNotes.find { note -> note.id == id } ?: selected
-                        }
+                        selectedNote = it.selectedNote?.let { selected -> cachedNotes.follow(selected.id) ?: selected }
                     )
                 }
                 followOpenNote(cachedNotes)
@@ -206,6 +204,10 @@ class NotesViewModel(
             }
         }
     }
+
+    /** The note called [noteId], also if it has another id since it was uploaded. */
+    private fun List<Note>.follow(noteId: Int): Note? = find { it.id == noteId }
+        ?: manageNotesUseCase.uploadedNoteId(noteId)?.let { id -> find { it.id == id } }
 
     /**
      * Keeps the editor on the note it has open when the note changes underneath: it gets its real id once uploaded, a
@@ -218,17 +220,20 @@ class NotesViewModel(
         val state = _uiState.value
         val openedId = state.editingNoteId ?: return
         if (!state.isEditing) return
-        val id = manageNotesUseCase.uploadedNoteId(openedId) ?: openedId
-        val note = notes.find { it.id == id }
+        val note = notes.follow(openedId)
+        val id = note?.id ?: manageNotesUseCase.uploadedNoteId(openedId) ?: openedId
         if (note == null) {
             // A temporary id is about to get its real one.
             if (id > 0 && !state.hasUnsavedChanges()) closeEditorOfDeletedNote(id)
             return
         }
         val saved = savedDraft
-        // A title left blank stays that way while editing: the one the server gives ("New note (2)") would have to be
-        // erased to write another.
-        val current = note.draft().let { if (saved?.title?.isBlank() == true) it.copy(title = saved.title) else it }
+        // The title stays as it was written while editing: the one the server makes of it ("New note (2)" for none,
+        // without the space that has just been typed at the end) would have to be erased to go on.
+        val current = note.draft().let {
+            val asWritten = saved != null && NoteTitle.comesFrom(it.title, written = saved.title)
+            if (asWritten) it.copy(title = saved.title) else it
+        }
         val newer = current.takeIf { !state.hasUnsavedChanges() && it != saved }
         if (newer == null) {
             _uiState.update { it.copy(editingNoteId = id) }

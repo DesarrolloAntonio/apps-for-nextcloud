@@ -15,7 +15,10 @@ internal object UploadedIds {
 
     fun of(module: String, tempId: Int): Int? = ids.value[module to tempId]
 
-    fun record(module: String, tempId: Int, realId: Int) = ids.update { it + ((module to tempId) to realId) }
+    fun record(module: String, tempId: Int, realId: Int) = ids.update {
+        // What once took the place of [realId] no longer does: a note restored on the server gets its id back.
+        it - (module to realId) + ((module to tempId) to realId)
+    }
 
     const val NOTES = InFlightUploads.NOTES
     const val DECK = InFlightUploads.DECK

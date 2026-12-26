@@ -1,14 +1,20 @@
 package com.desarrollodroide.nextcloudapps.data.sync
 
 import com.desarrollodroide.nextcloudapps.data.database.entities.NoteEntity
-import com.desarrollodroide.nextcloudapps.model.notes.Note
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.NonCancellable
 import com.desarrollodroide.nextcloudapps.network.ktor.isAuthorizationFailure
 import com.desarrollodroide.nextcloudapps.network.ktor.isServerRejection
+import com.desarrollodroide.nextcloudapps.data.repository.notes.hasTitleOf
+import com.desarrollodroide.nextcloudapps.data.repository.notes.isInCategoryOf
+import com.desarrollodroide.nextcloudapps.data.repository.notes.mayBeOnServer
 import com.desarrollodroide.nextcloudapps.data.repository.notes.neverReachedTheServer
+import com.desarrollodroide.nextcloudapps.data.repository.notes.orUnreadable
+import com.desarrollodroide.nextcloudapps.data.repository.notes.serverContent
+import com.desarrollodroide.nextcloudapps.data.repository.notes.surelyWentOutAs
+import com.desarrollodroide.nextcloudapps.data.repository.notes.wentOutAs
 import co.touchlab.kermit.Logger
 import com.desarrollodroide.nextcloudapps.data.database.dao.NoteDao
 import com.desarrollodroide.nextcloudapps.data.database.mappers.toEntity
@@ -19,6 +25,7 @@ import com.desarrollodroide.nextcloudapps.data.repository.notes.updateTouchedFie
 import com.desarrollodroide.nextcloudapps.domain.sync.NotesSyncManagerContract
 import com.desarrollodroide.nextcloudapps.domain.sync.RefusedNoteChange
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
+import com.desarrollodroide.nextcloudapps.model.notes.NoteTitle
 import com.desarrollodroide.nextcloudapps.model.notes.NotesSyncStatus
 import com.desarrollodroide.nextcloudapps.network.api.notes.NotesApi
 import com.desarrollodroide.nextcloudapps.model.HttpException
@@ -53,6 +60,9 @@ class NotesSyncManager(
     /** The ones of the push that is running. They are told all together at the end, or one notice would hide another. */
     private val refusedNow = mutableListOf<RefusedNoteChange>()
 
+    /** The notes that could not be read the last time that they were looked at, to recognise one of ours. */
+    private var unreadableBefore = emptySet<Int>()
+
     override fun refusedChangesShown(shown: List<RefusedNoteChange>) {
         _refusedChanges.update { it - shown }
     }
@@ -85,11 +95,14 @@ class NotesSyncManager(
         if (pending.isEmpty()) {
             return Result.success(0)
         }
-        val unknownNotes = if (pending.none { it.mayBeOnServer() }) mutableListOf() else notesUnknownHere(id)
+        val unknownNotes = if (pending.none { it.mayBeOnServer() }) UnknownNotes() else notesUnknownHere(id)
 
         var synced = 0
-        pending.forEach { note ->
+        pending.forEach { queued ->
             currentCoroutineContext().ensureActive()
+            // It may have been edited, or be going up from the repository, since the queue was read.
+            val note = noteDao.getNoteById(queued.id, id) ?: return@forEach
+            if (InFlightUploads.isInFlight(InFlightUploads.NOTES, note.id)) return@forEach
             // A request that has gone out is finished even if whoever asked for the upload is gone: cut halfway, the
             // server would have the change and the row would not know.
             val uploaded = withContext(NonCancellable) {
@@ -106,55 +119,67 @@ class NotesSyncManager(
         return Result.success(synced)
     }
 
-    /** It has no real id, but its POST went out: the server may have it, if what got lost was the response. */
-    private fun NoteEntity.mayBeOnServer() = id < 0 && postAttempted
+    /**
+     * The notes of the server that the device does not have.
+     *
+     * @param unreadable the ones whose text the server could not give, so it is not known whether they are ours, and
+     * that may be readable the next time.
+     */
+    private class UnknownNotes(
+        val readable: MutableList<NoteEntity> = mutableListOf(),
+        val unreadable: List<NoteEntity> = emptyList()
+    ) {
+        /** Looks for the one that [note] created and takes it out: it cannot be another one's too. */
+        fun take(note: NoteEntity, isOurs: (NoteEntity) -> Boolean = note::wentOutAs): NoteEntity? =
+            readable.filter(isOurs)
+                .maxWithOrNull(compareBy({ it.title == NoteTitle.asFileName(note.title) }, note::isInCategoryOf))
+                ?.also { readable.remove(it) }
 
-    /** The notes of the server that the device does not have, or null if they could not be read. */
-    private suspend fun notesUnknownHere(id: String): MutableList<Note>? = try {
+        /** Whether one of those can be [note]. */
+        fun mayHideOne(note: NoteEntity): Boolean = unreadable.any { note.hasTitleOf(it) }
+    }
+
+    /** See [UnknownNotes]. `null` if the server could not be asked. */
+    private suspend fun notesUnknownHere(id: String): UnknownNotes? = try {
         val localIds = noteDao.getAllNotes(id).map { it.id }.toSet()
-        notesApi.getNotes().map { it.toDomain() }.filterTo(mutableListOf()) { it.id !in localIds }
+        val (unreadable, readable) = notesApi.getNotes().filter { it.id !in localIds }.partition { it.error }
+        // Somebody may be writing it right now, so it is worth waiting. If it was like that the last time, it is not
+        // that, and what waits for it would wait for ever.
+        val waitFor = unreadable.filter { it.id !in unreadableBefore }
+        unreadableBefore = unreadable.map { it.id }.toSet()
+        UnknownNotes(
+            readable.mapTo(mutableListOf()) { it.toDomain().toEntity(id) },
+            waitFor.map { it.toDomain().toEntity(id) }
+        )
     } catch (e: Exception) {
         logger.w(e) { "Couldn't read the server notes; the ones that may already be there wait" }
         null
     }
 
     /**
-     * Whether [remote] is what our POST created. It is recognised by the text, which the server keeps as it is. The
-     * title does not say it: if it was taken by somebody else's note, ours is the one called "Title (2)". With no text,
-     * it is all there is.
-     */
-    private fun NoteEntity.wentOutAs(remote: Note): Boolean {
-        val sent = sentContent ?: content
-        return remote.content == sent &&
-            (sent.isNotBlank() || (isTitleOf(remote) && remote.category == category))
-    }
-
-    private fun NoteEntity.isTitleOf(remote: Note): Boolean =
-        remote.title == title || NUMBERED_TITLE.matchEntire(remote.title)?.groupValues?.get(1) == title
-
-    /**
      * A note that never got its real id. If its POST went out and the response got lost, the server may already
      * have it: there is no idempotency key, so it is looked for among [unknownNotes] before creating another one.
      */
-    private suspend fun pushCreate(id: String, note: NoteEntity, unknownNotes: MutableList<Note>?): Boolean {
+    private suspend fun pushCreate(id: String, note: NoteEntity, unknownNotes: UnknownNotes?): Boolean {
         if (note.mayBeOnServer() && unknownNotes == null) return false
         return try {
-            val twin = if (!note.mayBeOnServer()) null else unknownNotes?.firstOrNull { note.wentOutAs(it) }
+            val twin = if (note.mayBeOnServer()) unknownNotes?.take(note) else null
             if (twin != null) {
-                unknownNotes?.remove(twin)
                 adopt(id, note, twin)
+            } else if (note.mayBeOnServer() && unknownNotes?.mayHideOne(note) == true) {
+                false
             } else {
                 // Before it goes out: if the response is lost, the next time it has to be looked for.
-                noteDao.markPostSent(note.id, id, note.content)
+                val sent = noteDao.markPostSent(note.id, id) ?: return false
                 val created = notesApi.createNote(
-                    title = note.title,
-                    content = note.content,
-                    category = note.category,
-                    favorite = note.favorite
-                ).toDomain()
+                    title = sent.title,
+                    content = sent.content,
+                    category = sent.category,
+                    favorite = sent.favorite
+                ).orUnreadable().toDomain()
                 // First the id: an open editor looks for it as soon as the row changes.
                 UploadedIds.record(UploadedIds.NOTES, note.id, created.id)
-                noteDao.replacePendingNote(note.id, id, created.toEntity(id), note.localModified)
+                noteDao.replacePendingNote(note.id, id, created.toEntity(id))
                 true
             }
         } catch (e: Exception) {
@@ -168,29 +193,47 @@ class NotesSyncManager(
      * [twin] is [note] already on the server. What has been written since then is one more edit: the row takes the real
      * id first, so that if the upload fails there is nothing left to recognise.
      */
-    private suspend fun adopt(id: String, note: NoteEntity, twin: Note): Boolean {
-        val same = twin.content == note.content && twin.favorite == note.favorite &&
-            twin.title == note.title && twin.category == note.category
+    private suspend fun adopt(id: String, note: NoteEntity, twin: NoteEntity): Boolean {
         UploadedIds.record(UploadedIds.NOTES, note.id, twin.id)
-        noteDao.replacePendingNote(
-            note.id, id, twin.toEntity(id),
-            sentLocalModified = if (same) note.localModified else Long.MIN_VALUE
-        )
+        noteDao.replacePendingNote(note.id, id, twin)
         val row = noteDao.getNoteById(twin.id, id)
         return row?.syncStatus != NotesSyncStatus.PENDING_UPDATE || pushUpdate(id, row)
     }
 
+    /**
+     * The last text that went up had no answer. If the server has it, or still has the one it started from, the edit
+     * goes on from there: with the old etag it would be a conflict with ourselves.
+     *
+     * @return `null` if the server cannot be asked right now.
+     */
+    private suspend fun afterLostAnswer(id: String, note: NoteEntity): NoteEntity? {
+        val remote = try {
+            notesApi.getNote(note.id).orUnreadable()
+        } catch (e: HttpException) {
+            // The PUT finds out what to do with it.
+            return note.takeIf { e.statusCode == 404 }
+        } catch (e: Exception) {
+            logger.w(e) { "Couldn't look for the last text of note ${note.id}; it waits" }
+            return null
+        }
+        if (remote.content != note.sentContent && remote.content != note.serverContent) return note
+        noteDao.startFrom(note.id, id, remote.content, remote.etag)
+        return noteDao.getNoteById(note.id, id)
+    }
+
     /** Sends `If-Match: baseEtag`, so a change made elsewhere is a 412 and not a clobber. */
-    private suspend fun pushUpdate(id: String, note: NoteEntity): Boolean {
+    private suspend fun pushUpdate(id: String, queued: NoteEntity): Boolean {
+        val note = if (queued.sentContent == null) queued else afterLostAnswer(id, queued) ?: return false
         // Only what the user touched (everything, if the row does not record it).
         val touched = NoteFields.parse(note.pendingFields)
         return try {
+            if (NoteFields.sendsText(touched)) noteDao.markTextSent(note.id, id, note.content)
             val server = notesApi.updateTouchedFields(
                 note,
                 touched,
                 ifMatch = note.baseEtag.takeIf { it.isNotBlank() }
-            ).toDomain()
-            noteDao.markUploaded(note, server)
+            ).orUnreadable().toDomain()
+            noteDao.markUploaded(note, server.toEntity(id))
             true
         } catch (e: HttpException) {
             when {
@@ -199,7 +242,7 @@ class NotesSyncManager(
                 // Shared read-only: the server will always say no, so it does not stay queued.
                 e.isAuthorizationFailure() -> {
                     logger.w { "The server refuses note ${note.id} (${e.statusCode}): it is read-only" }
-                    val remote = runCatching { notesApi.getNote(note.id).toDomain() }.getOrNull()
+                    val remote = readNote(id, note.id)
                     if (remote != null) settleReadOnly(id, note, remote)
                     false
                 }
@@ -214,12 +257,15 @@ class NotesSyncManager(
         }
     }
 
+    private suspend fun readNote(id: String, noteId: Int): NoteEntity? =
+        runCatching { notesApi.getNote(noteId).orUnreadable().toDomain().toEntity(id) }.getOrNull()
+
     /**
      * A 412 is not always a conflict: the server invalidates the `etag` on every change, whether ours (two overlapping
      * saves of the SAME note) or someone else's on a field we have not touched. See `resolve412`.
      */
     private suspend fun settle412(id: String, note: NoteEntity, touched: Set<String>?): Boolean {
-        val remote = runCatching { notesApi.getNote(note.id).toDomain() }.getOrNull()
+        val remote = readNote(id, note.id)
         when (val outcome = resolve412(note, remote, touched)) {
             is PreconditionOutcome.AlreadyApplied -> {
                 logger.d { "412 on note ${note.id} but the server has ours: not a conflict" }
@@ -227,8 +273,8 @@ class NotesSyncManager(
                 return true
             }
             is PreconditionOutcome.Resend -> try {
-                val merged = notesApi.updateTouchedFields(note, touched, outcome.remote.etag).toDomain()
-                noteDao.adoptAfterResend(id, merged.toEntity(id), note.localModified)
+                val merged = notesApi.updateTouchedFields(note, touched, outcome.remote.etag).orUnreadable().toDomain()
+                noteDao.markUploaded(note, merged.toEntity(id))
                 logger.d { "412 on note ${note.id} because of another field: resent $touched" }
                 return true
             } catch (e: Exception) {
@@ -256,30 +302,21 @@ class NotesSyncManager(
      */
     private suspend fun settleDeletedOnServer(id: String, note: NoteEntity, touched: Set<String>?): Boolean {
         if (touched != null && touched.all { it == NoteFields.FAVORITE || it == NoteFields.CATEGORY }) {
-            noteDao.deleteNote(note.id, id)
+            // What has just been written in it is found by the next upload.
+            noteDao.replaceUnlessEdited(note, null)
             logger.w { "Note ${note.id} no longer existed; it only had $touched pending: discarded" }
             return true
         }
-        return try {
-            val recreated = notesApi.createNote(
-                title = note.title,
-                content = note.content,
-                category = note.category,
-                favorite = note.favorite
-            ).toDomain()
-            UploadedIds.record(UploadedIds.NOTES, note.id, recreated.id)
-            noteDao.replacePendingNote(note.id, id, recreated.toEntity(id), note.localModified)
-            logger.w { "Note ${note.id} no longer existed on the server; recreated as ${recreated.id}" }
-            true
-        } catch (e: Exception) {
-            logger.e(e) { "Could not recreate note ${note.id} after a 404" }
-            false
-        }
+        logger.w { "Note ${note.id} no longer exists on the server; it is created again" }
+        val newId = TempIds.next()
+        UploadedIds.record(UploadedIds.NOTES, note.id, newId)
+        val recreated = noteDao.turnIntoNewNote(note.id, id, newId) ?: return true
+        return pushCreate(id, recreated, unknownNotes = null)
     }
 
     /** The edit cannot be saved in that note, now or ever. The text is not thrown away: it goes to a note of its own. */
-    private suspend fun settleReadOnly(id: String, note: NoteEntity, remote: Note) {
-        val copy = noteDao.settleReadOnly(note.id, id, remote.toEntity(id), copyId = TempIds.next())
+    private suspend fun settleReadOnly(id: String, note: NoteEntity, remote: NoteEntity) {
+        val copy = noteDao.settleReadOnly(note.id, id, remote, copyId = TempIds.next())
         refusedNow += RefusedNoteChange(
             title = note.title,
             kind = if (copy != null) RefusedNoteChange.Kind.EDIT_KEPT_IN_COPY else RefusedNoteChange.Kind.EDIT
@@ -288,13 +325,12 @@ class NotesSyncManager(
         copy?.let { pushCreate(id, it, unknownNotes = null) }
     }
 
-    private suspend fun pushDelete(id: String, note: NoteEntity, unknownNotes: MutableList<Note>?): Boolean {
+    private suspend fun pushDelete(id: String, note: NoteEntity, unknownNotes: UnknownNotes?): Boolean {
         val serverId = when {
             note.id > 0 -> note.id
             unknownNotes == null -> return false
-            // The title too: what is deleted has to be ours for sure.
-            else -> unknownNotes.firstOrNull { note.wentOutAs(it) && note.isTitleOf(it) }
-                ?.also { unknownNotes.remove(it) }?.id
+            unknownNotes.mayHideOne(note) -> return false
+            else -> unknownNotes.take(note, note::surelyWentOutAs)?.id
         }
         try {
             if (serverId != null) notesApi.deleteNote(serverId)
@@ -303,7 +339,7 @@ class NotesSyncManager(
             when {
                 // It is already gone.
                 status == 404 -> Unit
-                note.id > 0 && e.isServerRejection() -> {
+                e.isServerRejection() -> {
                     restoreRefusedDelete(id, note, readOnly = status == 403)
                     return false
                 }
@@ -320,7 +356,9 @@ class NotesSyncManager(
     /** The server will always say no, so the note goes back to the list instead of staying hidden and queued. */
     private suspend fun restoreRefusedDelete(id: String, note: NoteEntity, readOnly: Boolean) {
         logger.w { "The server refuses to delete note ${note.id}: it goes back to the list" }
-        noteDao.upsertNote(
+        // With no real id, the next list brings it.
+        if (note.id < 0) noteDao.deleteNote(note.id, id)
+        else noteDao.upsertNote(
             note.copy(
                 accountId = id,
                 // An edit that was waiting when it was deleted goes on waiting.
@@ -336,11 +374,9 @@ class NotesSyncManager(
     override fun observePendingSyncCount(account: NextcloudAccount): Flow<Int> =
         noteDao.observePendingSyncCount(accountId(account))
 
+    override fun observeConflictCount(account: NextcloudAccount): Flow<Int> =
+        noteDao.observeConflicts(accountId(account)).map { it.size }
+
     override fun observePendingNoteIds(account: NextcloudAccount): Flow<Set<Int>> =
         noteDao.observePendingNoteIds(accountId(account)).map { it.toSet() }
-
-    private companion object {
-        /** The name the server gives to a note whose title is taken. */
-        val NUMBERED_TITLE = Regex("""(.*) \(\d+\)""")
-    }
 }

@@ -141,8 +141,8 @@ class NotesSyncManagerTest {
 
         syncManager.pushPending(account)
 
-        val stillThere = dao.stored.single { it.id == 7 }
-        assertEquals(NotesSyncStatus.PENDING_UPDATE, stillThere.syncStatus)
+        val stillThere = dao.stored.single()
+        assertEquals(NotesSyncStatus.PENDING_CREATE, stillThere.syncStatus)
         assertEquals("what I wrote", stillThere.content)
     }
 

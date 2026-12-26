@@ -594,6 +594,41 @@ class NotesViewModelTest {
     }
 
     @Test
+    fun `the title is not changed under the fingers by the one that the server gives`() = runTest {
+        setupSession()
+        val note = testNote(id = 5, title = "Shopping")
+        notesRepo.notesFlow.value = listOf(note)
+        val viewModel = createViewModel()
+        viewModel.startEditing(note)
+        viewModel.updateEditTitle("Weekly ")
+        advanceTimeBy(2_500)
+        runCurrent()
+
+        // Without the space, which cannot be at the end of the name of a file.
+        notesRepo.notesFlow.value = listOf(note.copy(title = "Weekly"))
+
+        assertEquals("Weekly ", viewModel.uiState.value.editTitle)
+        // Another title does get there.
+        notesRepo.notesFlow.value = listOf(note.copy(title = "Monthly"))
+        assertEquals("Monthly", viewModel.uiState.value.editTitle)
+    }
+
+    @Test
+    fun `a note restored on the server is not taken for the one that took its place`() = runTest {
+        setupSession()
+        val restored = testNote(id = 7, content = "v1")
+        notesRepo.uploadedIds[7] = 107
+        notesRepo.notesFlow.value = listOf(restored, testNote(id = 107, content = "v2"))
+        val viewModel = createViewModel()
+        viewModel.startEditing(restored)
+
+        notesRepo.notesFlow.value = listOf(restored.copy(favorite = true), testNote(id = 107, content = "v2"))
+
+        assertEquals(7 to "v1", viewModel.uiState.value.let { it.editingNoteId to it.editContent })
+        assertEquals(7, viewModel.uiState.value.selectedNote?.id)
+    }
+
+    @Test
     fun `a newer text reaches the open editor if nothing was being typed`() = runTest {
         setupSession()
         val v1 = testNote(id = 5, content = "v1")
