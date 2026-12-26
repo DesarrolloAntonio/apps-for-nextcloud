@@ -342,9 +342,9 @@ class NewsViewModel(
                             }
                         )
                     } else {
-                        // Completes an interrupted first sync; the pull spinner covers it.
-                        syncNewsUseCase.fetchOlderItems(account)
                         _uiState.update { it.copy(isRefreshing = false) }
+                        // Completes an interrupted first sync, which can take minutes: there is data on screen.
+                        launch { syncNewsUseCase.fetchOlderItems(account) }
                     }
                 },
                 onFailure = { exception ->

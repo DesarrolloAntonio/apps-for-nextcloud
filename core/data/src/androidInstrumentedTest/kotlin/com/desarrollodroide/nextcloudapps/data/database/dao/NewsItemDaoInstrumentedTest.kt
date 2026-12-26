@@ -140,6 +140,42 @@ class NewsItemDaoInstrumentedTest {
         assertEquals(emptyList<Long>(), itemDao.getStoredIds("bob@https://cloud.test.com", listOf(1)))
     }
 
+    @Test
+    fun whatComesFromTheServerKeepsWhatIsWaitingToGoUp() = runTest {
+        itemDao.upsertItems(
+            listOf(
+                item(id = 1, unread = false, starred = false).copy(readSyncStatus = NewsReadSyncStatus.PENDING_READ),
+                item(id = 2, unread = true, starred = false)
+            )
+        )
+
+        itemDao.saveUpdates(listOf(1L, 2L, 3L).map { item(it, unread = true, starred = true).copy(title = "New") })
+
+        val saved = itemDao.observeAllItems(account).first().associateBy { it.id }
+        assertEquals(mapOf(1L to false, 2L to true, 3L to true), saved.mapValues { it.value.unread })
+        assertTrue(saved.values.all { it.starred && it.title == "New" })
+        assertEquals(listOf(1L), itemDao.getPendingSyncItems(account).map { it.id })
+        assertEquals(listOf(1L), itemDao.getPendingAmong(listOf(1, 2)).map { it.id })
+        assertEquals(emptyList<Long>(), itemDao.getPendingAmong(listOf(2, 3)).map { it.id })
+    }
+
+    @Test
+    fun aPageOfOlderArticlesOnlyBringsTheMissingOnes() = runTest {
+        assertEquals(null, itemDao.getMaxLastModified(account))
+        assertEquals(false, itemDao.hasItems(account))
+        itemDao.upsertItems(listOf(item(id = 5, unread = false, starred = true).copy(lastModified = 100)))
+
+        itemDao.saveMissing(
+            account, listOf(4L, 5L).map { item(it, unread = true, starred = false).copy(lastModified = 900) }
+        )
+
+        val saved = itemDao.observeAllItems(account).first().associateBy { it.id }
+        assertEquals(mapOf(4L to true, 5L to false), saved.mapValues { it.value.unread })
+        assertEquals("the page says nothing of the others", 100L, itemDao.getMaxLastModified(account))
+        assertEquals(null, itemDao.getMaxLastModified("bob@https://cloud.test.com"))
+        assertEquals(true, itemDao.hasItems(account))
+    }
+
     private fun item(id: Long, unread: Boolean, starred: Boolean) = NewsItemEntity(
         id = id,
         guid = "guid-$id",

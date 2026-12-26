@@ -33,6 +33,7 @@ import com.desarrollodroide.nextcloudapps.data.security.createSecureSettings
 import com.desarrollodroide.nextcloudapps.domain.sync.SyncManager
 import com.desarrollodroide.nextcloudapps.data.sync.DeckSyncManager
 import com.desarrollodroide.nextcloudapps.data.sync.NewsSyncManager
+import com.desarrollodroide.nextcloudapps.data.sync.NewsSyncMemory
 import com.desarrollodroide.nextcloudapps.domain.sync.NewsSyncManagerContract
 import com.desarrollodroide.nextcloudapps.data.sync.NotesSyncManager
 import com.desarrollodroide.nextcloudapps.domain.sync.NotesSyncManagerContract
@@ -167,12 +168,15 @@ val dataModule = module {
         )
     }
 
+    single { NewsSyncMemory(settings = get()) }
+
     single<NewsRepository> {
         NewsRepositoryImpl(
             newsApi = get(),
             newsItemDao = get(),
             newsFeedDao = get(),
-            newsFolderDao = get()
+            newsFolderDao = get(),
+            memory = get()
         )
     }
 
@@ -187,7 +191,8 @@ val dataModule = module {
             newsApi = get(),
             newsItemDao = get(),
             newsFeedDao = get(),
-            newsFolderDao = get()
+            newsFolderDao = get(),
+            memory = get()
         )
     }
 

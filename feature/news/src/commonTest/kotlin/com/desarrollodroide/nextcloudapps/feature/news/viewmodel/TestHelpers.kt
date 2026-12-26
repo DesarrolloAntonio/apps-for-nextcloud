@@ -208,8 +208,11 @@ class FakeNewsRepository : NewsRepository {
 
     /** Calls to fetchOlderItems. */
     var fetchOlderItemsCalls = 0
+    /** Keeps the download running until the test opens it. */
+    var fetchOlderItemsGate: CompletableDeferred<Unit>? = null
     override suspend fun fetchOlderItems(account: NextcloudAccount): Result<Int> {
         fetchOlderItemsCalls++
+        fetchOlderItemsGate?.await()
         return Result.success(0)
     }
     // Observable flows (MutableStateFlows for dynamic test data)

@@ -2,6 +2,7 @@ package com.desarrollodroide.nextcloudapps.data.database.dao
 
 import androidx.room.Dao
 import androidx.room.Query
+import androidx.room.Transaction
 import androidx.room.Upsert
 import com.desarrollodroide.nextcloudapps.data.database.entities.NewsItemEntity
 import com.desarrollodroide.nextcloudapps.model.news.NewsReadSyncStatus
@@ -14,6 +15,15 @@ import kotlinx.coroutines.flow.Flow
 data class FeedUnreadCount(
     val feedId: Long,
     val cnt: Int
+)
+
+/** How an article is marked and what of it is waiting to go up. Without the body: there can be thousands of them. */
+data class NewsItemMarks(
+    val id: Long,
+    val unread: Boolean,
+    val starred: Boolean,
+    val readSyncStatus: NewsReadSyncStatus,
+    val starSyncStatus: NewsStarSyncStatus
 )
 
 @Dao
@@ -68,8 +78,47 @@ interface NewsItemDao {
 
     // === Upsert from server ===
 
+    /** It writes over everything: what comes from the server is saved with [saveUpdates] and [saveMissing]. */
     @Upsert
     suspend fun upsertItems(items: List<NewsItemEntity>)
+
+    /** Saves the articles that have changed on the server. */
+    @Transaction
+    suspend fun saveUpdates(items: List<NewsItemEntity>) = upsertItems(keepingPending(items))
+
+    /**
+     * Saves a page of the download of all the articles: only the ones that are not here. The ones that are have been
+     * kept up to date since they came, and the page can be from before the last thing marked in them.
+     *
+     * [getMaxLastModified] stays where it was, because the page says nothing of what has changed in the others.
+     */
+    @Transaction
+    suspend fun saveMissing(accountId: String, page: List<NewsItemEntity>) {
+        val stored = getStoredIds(accountId, page.map { it.id }).toSet()
+        val lastChange = getMaxLastModified(accountId)
+        val missing = page.filter { it.id !in stored }.map { item ->
+            val date = item.lastModified
+            if (date == null || lastChange == null) item else item.copy(lastModified = minOf(date, lastChange))
+        }
+        upsertItems(missing)
+    }
+
+    /** What the user has marked and is waiting to go up is not undone; the rest of the article is updated. */
+    private suspend fun keepingPending(items: List<NewsItemEntity>): List<NewsItemEntity> {
+        // In chunks because SQLite has a limit on variables per statement.
+        val pending = items.chunked(500).flatMap { chunk -> getPendingAmong(chunk.map { it.id }) }.associateBy { it.id }
+        return items.map { item ->
+            val mine = pending[item.id] ?: return@map item
+            val isReadPending = mine.readSyncStatus != NewsReadSyncStatus.SYNCED
+            val isStarPending = mine.starSyncStatus != NewsStarSyncStatus.SYNCED
+            item.copy(
+                unread = if (isReadPending) mine.unread else item.unread,
+                starred = if (isStarPending) mine.starred else item.starred,
+                readSyncStatus = mine.readSyncStatus,
+                starSyncStatus = mine.starSyncStatus
+            )
+        }
+    }
 
     // === Local state operations (optimistic update) ===
 
@@ -135,19 +184,34 @@ interface NewsItemDao {
 
     // === Sync queries ===
 
-    @Query("SELECT MAX(lastModified) FROM news_items WHERE accountId = :accountId")
+    /**
+     * The date of the last change there is here. It is read for every page that is downloaded: the `+` leaves the
+     * index of the account aside, which would go through all the articles, and the one of the date gives it straight
+     * away.
+     */
+    @Query("""
+        SELECT lastModified FROM news_items
+        WHERE +accountId = :accountId AND lastModified IS NOT NULL
+        ORDER BY lastModified DESC LIMIT 1
+    """)
     suspend fun getMaxLastModified(accountId: String): Long?
 
-    /** The oldest stored article: [NewsRepository.fetchOlderItems] continues from there. */
-    @Query("SELECT MIN(id) FROM news_items WHERE accountId = :accountId")
-    suspend fun getMinItemId(accountId: String): Long?
+    @Query("SELECT EXISTS (SELECT 1 FROM news_items WHERE accountId = :accountId)")
+    suspend fun hasItems(accountId: String): Boolean
 
     /** Pending means having something to upload on **either** of the two axes. */
     @Query("""
-        SELECT * FROM news_items
+        SELECT id, unread, starred, readSyncStatus, starSyncStatus FROM news_items
         WHERE accountId = :accountId AND (readSyncStatus != 'SYNCED' OR starSyncStatus != 'SYNCED')
     """)
-    suspend fun getPendingSyncItems(accountId: String): List<NewsItemEntity>
+    suspend fun getPendingSyncItems(accountId: String): List<NewsItemMarks>
+
+    /** The ones of [itemIds] that have something pending. */
+    @Query("""
+        SELECT id, unread, starred, readSyncStatus, starSyncStatus FROM news_items
+        WHERE id IN (:itemIds) AND (readSyncStatus != 'SYNCED' OR starSyncStatus != 'SYNCED')
+    """)
+    suspend fun getPendingAmong(itemIds: List<Long>): List<NewsItemMarks>
 
     @Query("""
         SELECT COUNT(*) FROM news_items

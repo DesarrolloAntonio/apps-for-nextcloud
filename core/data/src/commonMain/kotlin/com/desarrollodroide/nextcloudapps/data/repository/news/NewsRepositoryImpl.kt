@@ -6,25 +6,43 @@ import com.desarrollodroide.nextcloudapps.data.database.dao.NewsFolderDao
 import com.desarrollodroide.nextcloudapps.data.database.dao.NewsItemDao
 import com.desarrollodroide.nextcloudapps.data.database.mappers.toDomain
 import com.desarrollodroide.nextcloudapps.data.database.mappers.toEntity
+import com.desarrollodroide.nextcloudapps.data.sync.NewsSyncMemory
+import com.desarrollodroide.nextcloudapps.data.sync.inFolders
+import com.desarrollodroide.nextcloudapps.data.sync.refreshSubscriptions
 import com.desarrollodroide.nextcloudapps.domain.repository.news.NewsRepository
+import com.desarrollodroide.nextcloudapps.model.HttpException
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.news.*
+import com.desarrollodroide.nextcloudapps.model.text.NotPossibleException
+import com.desarrollodroide.nextcloudapps.model.text.UiMessage
 import com.desarrollodroide.nextcloudapps.network.api.news.NewsApi
+import com.desarrollodroide.nextcloudapps.network.model.response.news.NewsFeedDTO
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 class NewsRepositoryImpl(
     private val newsApi: NewsApi,
     private val newsItemDao: NewsItemDao,
     private val newsFeedDao: NewsFeedDao,
-    private val newsFolderDao: NewsFolderDao
+    private val newsFolderDao: NewsFolderDao,
+    private val memory: NewsSyncMemory,
+    /** How many articles are asked for at a time. */
+    private val pageSize: Int = 200
 ) : NewsRepository {
 
     private val logger = Logger.withTag("NewsRepositoryImpl")
 
     private val olderItemsMutex = Mutex()
+
+    /** Between saving a page and deleting everything. It is never held while waiting for the server. */
+    private val saving = Mutex()
+    private var timesCleared = 0
+
+    /** Nothing is put in a folder while it is being emptied to delete it. */
+    private val arranging = Mutex()
 
     // ==================== Flow operations: Room is the source of truth ====================
 
@@ -72,49 +90,11 @@ class NewsRepositoryImpl(
         return try {
             logger.d { "Performing initial sync for account ${account.id}" }
 
-            // 1. Fetch folders and feeds first (small payloads, populates sidebar immediately)
-            val foldersResponse = newsApi.getFolders()
-            val folderEntities = foldersResponse.folders.map { it.toEntity(account.id) }
-            newsFolderDao.upsertFolders(folderEntities)
-            newsFolderDao.deleteRemovedFolders(account.id, folderEntities.map { it.id })
-
-            val feedsResponse = newsApi.getFeeds()
-            val feedEntities = feedsResponse.feeds.map { it.toEntity(account.id) }
-            newsFeedDao.upsertFeeds(feedEntities)
-            newsFeedDao.deleteRemovedFeeds(account.id, feedEntities.map { it.id })
-
-            logger.d { "Initial sync: ${folderEntities.size} folders, ${feedEntities.size} feeds persisted" }
-
-            // 2. Fetch items in paginated batches to avoid OOM
-            val batchSize = 200
-            var totalItemsSynced = 0
-            var offset = 0L
-            var hasMore = true
-
+            // Folders and feeds first: they are small and fill the sidebar.
+            newsApi.refreshSubscriptions(account.id, newsFolderDao, newsFeedDao)
             onProgress?.invoke(0)
-
-            while (hasMore) {
-                val response = newsApi.getItems(
-                    batchSize = batchSize,
-                    offset = offset,
-                    getRead = true
-                )
-                val items = response.items
-                if (items.isNotEmpty()) {
-                    newsItemDao.upsertItems(items.map { it.toEntity(account.id) })
-                    totalItemsSynced += items.size
-                    // Next page: offset = oldest item ID in this batch
-                    offset = items.minOf { it.id }
-                    onProgress?.invoke(totalItemsSynced)
-                    logger.d { "Initial sync batch: ${items.size} items (total: $totalItemsSynced)" }
-                }
-                hasMore = items.size >= batchSize
-            }
-
-            logger.d {
-                "Initial sync complete: ${folderEntities.size} folders, " +
-                    "${feedEntities.size} feeds, $totalItemsSynced items"
-            }
+            val total = downloadOlderItems(account.id, onProgress)
+            logger.d { "Initial sync complete: $total articles" }
             Result.success(Unit)
         } catch (e: Exception) {
             logger.e(e) { "Initial sync failed" }
@@ -126,22 +106,7 @@ class NewsRepositoryImpl(
         // Every return to News asks for it, and a page can take a minute on a slow server.
         if (!olderItemsMutex.tryLock()) return Result.success(0)
         return try {
-            // With no articles, start from the newest one (offset 0). The initial sync is only repeated if
-            // there are NO feeds either, so it would not cover one interrupted between feeds and articles.
-            var offset = newsItemDao.getMinItemId(account.id) ?: 0L
-            val batchSize = 200
-            var total = 0
-            while (true) {
-                val items = newsApi.getItems(batchSize = batchSize, offset = offset, getRead = true).items
-                if (items.isNotEmpty()) {
-                    // Everything is older than what is stored, so none of this has pending local changes to
-                    // overwrite.
-                    newsItemDao.upsertItems(items.map { it.toEntity(account.id) })
-                    total += items.size
-                    offset = items.minOf { it.id }
-                }
-                if (items.size < batchSize) break
-            }
+            val total = downloadOlderItems(account.id)
             if (total > 0) logger.d { "fetchOlderItems: completed $total older articles" }
             Result.success(total)
         } catch (e: CancellationException) {
@@ -152,6 +117,39 @@ class NewsRepositoryImpl(
         } finally {
             olderItemsMutex.unlock()
         }
+    }
+
+    /**
+     * Downloads all the articles, page by page and from the newest to the oldest one. If it is interrupted, the next
+     * time it goes on where it was, and once it has finished it has nothing to do. Returns how many.
+     */
+    private suspend fun downloadOlderItems(accountId: String, onProgress: ((Int) -> Unit)? = null): Int {
+        val timesClearedBefore = timesCleared
+        // It is not worked out from the oldest one stored: that one can have come on its own, for having changed.
+        if (!newsItemDao.hasItems(accountId)) memory.forgetDownload()
+        var total = 0
+        while (timesCleared == timesClearedBefore && !memory.hasAllArticles) {
+            val downTo = memory.downloadedDownTo
+            val items = newsApi.getItems(batchSize = pageSize, offset = downTo ?: 0L, getRead = true).items
+            val oldest = items.minOfOrNull { it.id }
+            // A server that sends again what has already come has nothing else to give, and it would go on for ever.
+            val isNew = oldest != null && (downTo == null || oldest < downTo)
+            saving.withLock {
+                // Somebody has signed out while the page was coming: it is of no use, and the next one would be of the
+                // account that has signed in.
+                if (timesCleared != timesClearedBefore) return total
+                if (isNew) {
+                    newsItemDao.saveMissing(accountId, items.map { it.toEntity(accountId) })
+                    memory.downloadedDownTo = oldest
+                }
+                if (!isNew || items.size < pageSize) memory.hasAllArticles = true
+            }
+            if (isNew) {
+                total += items.size
+                onProgress?.invoke(total)
+            }
+        }
+        return total
     }
 
     // ==================== Item state: optimistic update in Room ====================
@@ -246,20 +244,32 @@ class NewsRepositoryImpl(
         }
     }
 
-    override suspend fun deleteFolder(account: NextcloudAccount, folderId: Long): Result<Unit> {
-        return try {
-            newsApi.deleteFolder(folderId)
-            // The server leaves the folder's feeds at the root, it does not delete them. If the same is not
-            // done here, they keep pointing at a folder that no longer exists and are not shown anywhere
-            // until the next full sync.
+    override suspend fun deleteFolder(account: NextcloudAccount, folderId: Long): Result<Unit> = arranging.withLock {
+        try {
+            // The server deletes a folder with its feeds and all their articles, and what is said here is that they are
+            // kept. So they leave first, also the ones that are not known here yet, and it is only deleted when empty.
+            val inside = feedsInFolder(folderId)
+            inside.forEach { newsApi.moveFeed(it.id, null) }
+            if (inside.isNotEmpty() && feedsInFolder(folderId).isNotEmpty()) {
+                throw NotPossibleException(UiMessage.REASON_REFRESH)
+            }
+            unlessAlreadyGone { newsApi.deleteFolder(folderId) }
             newsFeedDao.moveFeedsToRoot(account.id, folderId)
             val remaining = newsFolderDao.getFolders(account.id).filter { it.id != folderId }
             newsFolderDao.deleteRemovedFolders(account.id, remaining.map { it.id })
             Result.success(Unit)
         } catch (e: Exception) {
+            // Some of its feeds may have left already.
+            try {
+                newsApi.refreshSubscriptions(account.id, newsFolderDao, newsFeedDao)
+            } catch (again: Exception) {
+                logger.w(again) { "The folder is shown as it was until the next sync" }
+            }
             Result.failure(e)
         }
     }
+
+    private suspend fun feedsInFolder(folderId: Long) = newsApi.getFeeds().feeds.filter { it.folderId == folderId }
 
     override suspend fun renameFolder(account: NextcloudAccount, folderId: Long, name: String): Result<Unit> {
         return try {
@@ -293,12 +303,13 @@ class NewsRepositoryImpl(
         account: NextcloudAccount,
         url: String,
         folderId: Long?
-    ): Result<NewsFeed> {
-        return try {
+    ): Result<NewsFeed> = arranging.withLock {
+        try {
+            requireFolder(account.id, folderId)
             val response = newsApi.createFeed(url, folderId)
             val feedDto = response.feeds.firstOrNull()
-                ?: return Result.failure(IllegalStateException("Failed to create feed"))
-            newsFeedDao.upsertFeeds(listOf(feedDto.toEntity(account.id)))
+                ?: throw IllegalStateException("Failed to create feed")
+            saveFeeds(account.id, listOf(feedDto))
             Result.success(feedDto.let {
                 NewsFeed(
                     id = it.id, url = it.url, title = it.title, faviconLink = it.faviconLink,
@@ -314,7 +325,7 @@ class NewsRepositoryImpl(
 
     override suspend fun deleteFeed(account: NextcloudAccount, feedId: Long): Result<Unit> {
         return try {
-            newsApi.deleteFeed(feedId)
+            unlessAlreadyGone { newsApi.deleteFeed(feedId) }
             val remaining = newsFeedDao.getFeeds(account.id).filter { it.id != feedId }
             newsFeedDao.deleteRemovedFeeds(account.id, remaining.map { it.id })
             Result.success(Unit)
@@ -323,11 +334,15 @@ class NewsRepositoryImpl(
         }
     }
 
-    override suspend fun moveFeed(account: NextcloudAccount, feedId: Long, folderId: Long?): Result<Unit> {
-        return try {
+    override suspend fun moveFeed(
+        account: NextcloudAccount,
+        feedId: Long,
+        folderId: Long?
+    ): Result<Unit> = arranging.withLock {
+        try {
+            requireFolder(account.id, folderId)
             newsApi.moveFeed(feedId, folderId)
-            val feedsResponse = newsApi.getFeeds()
-            newsFeedDao.upsertFeeds(feedsResponse.feeds.map { it.toEntity(account.id) })
+            refreshFeeds(account.id)
             Result.success(Unit)
         } catch (e: Exception) {
             Result.failure(e)
@@ -337,11 +352,38 @@ class NewsRepositoryImpl(
     override suspend fun renameFeed(account: NextcloudAccount, feedId: Long, feedTitle: String): Result<Unit> {
         return try {
             newsApi.renameFeed(feedId, feedTitle)
-            val feedsResponse = newsApi.getFeeds()
-            newsFeedDao.upsertFeeds(feedsResponse.feeds.map { it.toEntity(account.id) })
+            refreshFeeds(account.id)
             Result.success(Unit)
         } catch (e: Exception) {
             Result.failure(e)
+        }
+    }
+
+    private suspend fun refreshFeeds(accountId: String) = saveFeeds(accountId, newsApi.getFeeds().feeds)
+
+    /** A feed can be in a folder that has been created on the web and is not here until the next sync. */
+    private suspend fun saveFeeds(accountId: String, feeds: List<NewsFeedDTO>) {
+        val folderIds = newsFolderDao.getFolders(accountId).map { it.id }
+        newsFeedDao.upsertFeeds(feeds.map { it.toEntity(accountId) }.inFolders(folderIds))
+    }
+
+    /**
+     * A folder deleted on the web still takes feeds until the server purges it, and then they are deleted with it. If
+     * [folderId] is one of those, nothing is put in it and it is no longer offered here.
+     */
+    private suspend fun requireFolder(accountId: String, folderId: Long?) {
+        if (folderId == null || folderId == 0L) return
+        if (newsApi.getFolders().folders.any { it.id == folderId }) return
+        newsApi.refreshSubscriptions(accountId, newsFolderDao, newsFeedDao)
+        throw NotPossibleException(UiMessage.REASON_PARENT_GONE)
+    }
+
+    /** What somebody else has already deleted is as deleted as was asked. */
+    private suspend fun unlessAlreadyGone(delete: suspend () -> Unit) {
+        try {
+            delete()
+        } catch (e: HttpException) {
+            if (e.statusCode != 404) throw e
         }
     }
 
@@ -363,9 +405,13 @@ class NewsRepositoryImpl(
 
     override suspend fun clearLocalCache() {
         logger.d { "Clearing all News local cache" }
-        newsItemDao.deleteAll()
-        newsFeedDao.deleteAll()
-        newsFolderDao.deleteAll()
+        saving.withLock {
+            timesCleared++
+            newsItemDao.deleteAll()
+            newsFeedDao.deleteAll()
+            newsFolderDao.deleteAll()
+            memory.clear()
+        }
         logger.d { "All News tables cleared" }
     }
 

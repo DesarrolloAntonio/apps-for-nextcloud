@@ -2,7 +2,6 @@ package com.desarrollodroide.nextcloudapps.data.sync
 
 import co.touchlab.kermit.Logger
 import com.desarrollodroide.nextcloudapps.data.database.dao.NewsFeedDao
-import com.desarrollodroide.nextcloudapps.data.database.entities.NewsFeedEntity
 import com.desarrollodroide.nextcloudapps.data.database.dao.NewsFolderDao
 import com.desarrollodroide.nextcloudapps.data.database.dao.NewsItemDao
 import com.desarrollodroide.nextcloudapps.data.database.mappers.toEntity
@@ -10,6 +9,7 @@ import com.desarrollodroide.nextcloudapps.domain.sync.NewsSyncManagerContract
 import com.desarrollodroide.nextcloudapps.model.news.NewsReadSyncStatus
 import com.desarrollodroide.nextcloudapps.model.news.NewsStarSyncStatus
 import com.desarrollodroide.nextcloudapps.network.api.news.NewsApi
+import com.desarrollodroide.nextcloudapps.network.model.response.news.NewsFeedDTO
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -29,7 +29,8 @@ class NewsSyncManager(
     private val newsApi: NewsApi,
     private val newsItemDao: NewsItemDao,
     private val newsFeedDao: NewsFeedDao,
-    private val newsFolderDao: NewsFolderDao
+    private val newsFolderDao: NewsFolderDao,
+    private val memory: NewsSyncMemory
 ) : NewsSyncManagerContract {
     private val logger = Logger.withTag("NewsSyncManager")
 
@@ -40,6 +41,12 @@ class NewsSyncManager(
 
         /** Cap on the rounds of [drainPendingChanges]. See why there. */
         const val MAX_PUSH_ROUNDS = 5
+
+        /**
+         * The server marks the articles one by one, so a long queue in a single request can run out of time, and it
+         * would start from zero on every attempt. In pieces, what has gone up is done.
+         */
+        const val PUSH_BATCH = 200
     }
 
     /**
@@ -131,33 +138,30 @@ class NewsSyncManager(
         var synced = 0
 
         return try {
-            if (pendingRead.isNotEmpty()) {
-                logger.d { "Pushing ${pendingRead.size} PENDING_READ items" }
-                newsApi.markMultipleItemsRead(pendingRead)
-                // compare-and-set: do not overwrite what the user touched while we were uploading.
-                newsItemDao.markReadSyncedIfUnchanged(pendingRead, NewsReadSyncStatus.PENDING_READ)
-                synced += pendingRead.size
+            // Each piece is marked as soon as it is up, and only the rows that are still as they went
+            // (compare-and-set): what the user has touched meanwhile goes in the next round.
+            pendingRead.chunked(PUSH_BATCH).forEach { ids ->
+                newsApi.markMultipleItemsRead(ids)
+                newsItemDao.markReadSyncedIfUnchanged(ids, NewsReadSyncStatus.PENDING_READ)
+                synced += ids.size
             }
-            if (pendingUnread.isNotEmpty()) {
-                logger.d { "Pushing ${pendingUnread.size} PENDING_UNREAD items" }
-                newsApi.markMultipleItemsUnread(pendingUnread)
-                // compare-and-set: do not overwrite what the user touched while we were uploading.
-                newsItemDao.markReadSyncedIfUnchanged(pendingUnread, NewsReadSyncStatus.PENDING_UNREAD)
-                synced += pendingUnread.size
+            pendingUnread.chunked(PUSH_BATCH).forEach { ids ->
+                newsApi.markMultipleItemsUnread(ids)
+                newsItemDao.markReadSyncedIfUnchanged(ids, NewsReadSyncStatus.PENDING_UNREAD)
+                synced += ids.size
             }
-            if (pendingStar.isNotEmpty()) {
-                logger.d { "Pushing ${pendingStar.size} PENDING_STAR items" }
-                newsApi.markMultipleItemsStarred(pendingStar)
-                // compare-and-set: do not overwrite what the user touched while we were uploading.
-                newsItemDao.markStarSyncedIfUnchanged(pendingStar, NewsStarSyncStatus.PENDING_STAR)
-                synced += pendingStar.size
+            pendingStar.chunked(PUSH_BATCH).forEach { ids ->
+                memory.starsToCheck += ids
+                newsApi.markMultipleItemsStarred(ids)
+                newsItemDao.markStarSyncedIfUnchanged(ids, NewsStarSyncStatus.PENDING_STAR)
+                synced += ids.size
             }
-            if (pendingUnstar.isNotEmpty()) {
-                logger.d { "Pushing ${pendingUnstar.size} PENDING_UNSTAR items" }
-                newsApi.markMultipleItemsUnstarred(pendingUnstar)
-                // compare-and-set: do not overwrite what the user touched while we were uploading.
-                newsItemDao.markStarSyncedIfUnchanged(pendingUnstar, NewsStarSyncStatus.PENDING_UNSTAR)
-                synced += pendingUnstar.size
+            pendingUnstar.chunked(PUSH_BATCH).forEach { ids ->
+                newsApi.markMultipleItemsUnstarred(ids)
+                newsItemDao.markStarSyncedIfUnchanged(ids, NewsStarSyncStatus.PENDING_UNSTAR)
+                memory.starsToCheck -= ids.toSet()
+                memory.starsOnlyHere -= ids.toSet()
+                synced += ids.size
             }
 
             logger.d { "Push complete: $synced items synced" }
@@ -171,55 +175,30 @@ class NewsSyncManager(
     // ==================== Pull ====================
 
     /**
-     * Pull delta updates from the server: updated items, feeds, and folders.
-     * Uses `getUpdatedItems(lastModified)` for items and full refresh for feeds/folders.
+     * Brings the articles changed since the last time, and the folders and feeds as they are now.
      */
     internal suspend fun pullUpdates(accountId: String): Result<Unit> {
         return try {
-            val lastModified = newsItemDao.getMaxLastModified(accountId) ?: 0L
-
-            if (lastModified == 0L) {
-                logger.d { "No lastModified found — skipping delta pull (initial sync needed)" }
+            val lastModified = newsItemDao.getMaxLastModified(accountId)
+            if (lastModified == null && newsFeedDao.getFeeds(accountId).isEmpty()) {
+                logger.d { "Nothing stored: the initial sync is needed" }
                 return Result.success(Unit)
             }
 
-            // Order matters: folders → feeds → items, the order of their foreign keys.
+            // The articles are asked for before the feeds and saved after them. That way an article without its feed
+            // is of one that has just been deleted. The other way round it could be of a new one, and be refused.
+            val updated = lastModified?.let { newsApi.getUpdatedItems(lastModified = it).items }.orEmpty()
+            val feedsResponse = newsApi.refreshSubscriptions(accountId, newsFolderDao, newsFeedDao)
+            val feedIds = feedsResponse.feeds.map { it.id }.toSet()
+            newsItemDao.saveUpdates(updated.filter { it.feedId in feedIds }.map { it.toEntity(accountId) })
+            // The server has just said how these are, stars included.
+            memory.starsToCheck -= updated.map { it.id }.toSet()
 
-            // 1. Refresh folders first (feeds have FK to folders)
-            val foldersResponse = newsApi.getFolders()
-            val folderEntities = foldersResponse.folders.map { it.toEntity(accountId) }
-            newsFolderDao.upsertFolders(folderEntities)
-            newsFolderDao.deleteRemovedFolders(accountId, folderEntities.map { it.id })
-
-            // 2. Refresh feeds (items have FK to feeds)
-            val feedsResponse = newsApi.getFeeds()
-            val feedEntities = feedsResponse.feeds.map { it.toEntity(accountId) }
-            newsFeedDao.upsertFeeds(feedEntities)
-            newsFeedDao.deleteRemovedFeeds(accountId, feedEntities.map { it.id })
-
-            // 3. Pull delta items last (after feeds are settled)
-            logger.d { "Pulling delta: items updated since $lastModified" }
-            val response = newsApi.getUpdatedItems(lastModified = lastModified)
-            if (response.items.isNotEmpty()) {
-                // Exclude items that have pending local changes to avoid overwriting
-                // their syncStatus (PENDING_READ/UNREAD/STAR/UNSTAR → SYNCED)
-                val pendingIds = newsItemDao.getPendingSyncItems(accountId).map { it.id }.toSet()
-                val safeItems = response.items
-                    .map { it.toEntity(accountId) }
-                    .filter { it.id !in pendingIds }
-                if (safeItems.isNotEmpty()) {
-                    newsItemDao.upsertItems(safeItems)
-                }
-                logger.d { "Delta pull: upserted ${safeItems.size} items (skipped ${response.items.size - safeItems.size} with pending changes)" }
-            } else {
-                logger.d { "Delta pull: no updated items" }
-            }
-
-            // 4. What the server has purged does not come in the delta.
-            markPurgedAsRead(accountId, feedEntities)
+            // What the server has purged does not come among the updated ones.
+            markPurgedAsRead(accountId, feedsResponse.feeds)
             reconcileStarredCount(accountId, feedsResponse.starredCount)
 
-            logger.d { "Pull complete: ${folderEntities.size} folders, ${feedEntities.size} feeds" }
+            logger.d { "Pull complete: ${feedIds.size} feeds, ${updated.size} updated articles" }
             Result.success(Unit)
         } catch (e: Exception) {
             logger.e(e) { "Pull failed" }
@@ -237,7 +216,7 @@ class NewsSyncManager(
      * already here and not in the counter, and the oldest ones would be marked as read in their place. So the server is
      * asked for the oldest one it still has unread, and only the ones before it are marked.
      */
-    private suspend fun markPurgedAsRead(accountId: String, feeds: List<NewsFeedEntity>) {
+    private suspend fun markPurgedAsRead(accountId: String, feeds: List<NewsFeedDTO>) {
         val localCounts = newsItemDao.getUnreadCountByFeed(accountId).associate { it.feedId to it.cnt }
         feeds.filter { (localCounts[it.id] ?: 0) > it.unreadCount }.forEach { feed ->
             val oldestUnread = try {
@@ -263,10 +242,14 @@ class NewsSyncManager(
      * effectively no longer has loses its star. With three brakes: nothing is touched if the request fails or
      * if what arrives does not match the server's counter (a partial response), and rows with changes pending
      * upload are never touched.
+     *
+     * A star put here on an article that the server has purged is accepted and forgotten: the server says nothing of
+     * it, neither among the changes nor in the list. That one stays, because it is the only one there is.
      */
     private suspend fun reconcileStarredCount(accountId: String, serverStarredCount: Int) {
-        val localStarredIds = newsItemDao.getStarredSyncedItemIds(accountId)
-        if (localStarredIds.size <= serverStarredCount) return
+        val localStarredIds = newsItemDao.getStarredSyncedItemIds(accountId).toSet()
+        val toCheck = memory.starsToCheck
+        if (toCheck.isEmpty() && (localStarredIds - memory.starsOnlyHere).size <= serverStarredCount) return
 
         val serverStarredIds = try {
             newsApi.getItems(batchSize = -1, type = STARRED_ITEMS_TYPE, getRead = true)
@@ -285,13 +268,13 @@ class NewsSyncManager(
             return
         }
 
-        val idsToUnstar = localStarredIds.filter { it !in serverStarredIds }
-        if (idsToUnstar.isNotEmpty()) {
-            idsToUnstar.chunked(500).forEach { chunk ->
-                newsItemDao.unstarItems(chunk)
-            }
-            logger.d { "Reconciled starred: ${idsToUnstar.size} are no longer on the server" }
-        }
+        val onlyHere = (memory.starsOnlyHere + toCheck).intersect(localStarredIds) - serverStarredIds
+        memory.starsOnlyHere = onlyHere
+        memory.starsToCheck -= toCheck
+
+        val idsToUnstar = localStarredIds - serverStarredIds - onlyHere
+        idsToUnstar.chunked(500).forEach { newsItemDao.unstarItems(it) }
+        logger.d { "Stars: ${idsToUnstar.size} are no longer on the server, ${onlyHere.size} are only here" }
     }
 
     // ==================== Full sync ====================

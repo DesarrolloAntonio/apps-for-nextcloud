@@ -820,6 +820,22 @@ class NewsViewModelTest {
     }
 
     @Test
+    fun `refresh does not wait for the older articles`() = runTest {
+        // After updating the app they are all downloaded again: with a large library, for minutes.
+        setupSession()
+        newsRepo.feedsFlow.value = listOf(testNewsFeed(id = 1))
+        newsRepo.itemsFlow.value = listOf(testNewsItem(id = 10))
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+        newsRepo.fetchOlderItemsGate = CompletableDeferred()
+
+        viewModel.onAction(NewsUiAction.Refresh)
+        advanceUntilIdle()
+
+        assertFalse(viewModel.uiState.value.isRefreshing)
+    }
+
+    @Test
     fun `refresh failure sets error`() = runTest {
         setupSession()
         val viewModel = createViewModel()
