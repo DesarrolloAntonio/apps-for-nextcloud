@@ -7,12 +7,16 @@ import com.desarrollodroide.nextcloudapps.domain.sync.NotesSyncManagerContract
 import com.desarrollodroide.nextcloudapps.domain.sync.SyncManager
 import kotlinx.coroutines.flow.first
 
-/** What [SyncAllPendingChangesUseCase] left behind: how many changes it uploaded and which modules failed. */
+/**
+ * What [SyncAllPendingChangesUseCase] left behind: how many changes it uploaded, which modules failed and how many
+ * changes are still waiting. A module that uploads some of its changes and not others does not fail.
+ */
 data class PendingSyncOutcome(
     val synced: Int,
-    val failedModules: List<String>
+    val failedModules: List<String>,
+    val stillWaiting: Int = 0
 ) {
-    val allSucceeded: Boolean get() = failedModules.isEmpty()
+    val allSucceeded: Boolean get() = failedModules.isEmpty() && stillWaiting == 0
 }
 
 /**
@@ -60,6 +64,6 @@ class SyncAllPendingChangesUseCase(
         run("deck") { deckSyncManager.syncPendingOperations(account) }
         run("news") { newsSyncManager.pushPendingChanges(account.id, waitForInFlight = true) }
 
-        return PendingSyncOutcome(synced, failed)
+        return PendingSyncOutcome(synced, failed, stillWaiting = observePendingChanges(account).first())
     }
 }

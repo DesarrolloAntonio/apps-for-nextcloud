@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
@@ -77,6 +78,16 @@ class SyncAllPendingChangesUseCaseTest {
     }
 
     @Test
+    fun given_aChangeIsLeftBehindWithoutAFailure_itIsNotAllDone() = runTest {
+        notes.pending = 1
+
+        val outcome = useCase()()
+
+        assertEquals(emptyList(), outcome.failedModules)
+        assertFalse(outcome.allSucceeded)
+    }
+
+    @Test
     fun given_noSession_nothingIsPushed() = runTest {
         val outcome = useCase(session = null)()
 
@@ -117,6 +128,7 @@ private class RecordingNotesSync(private val r: PushRecorder) : NotesSyncManager
     override suspend fun pushPending(account: NextcloudAccount) = r.push()
 
     override fun observePendingSyncCount(account: NextcloudAccount): Flow<Int> = flowOf(r.pending)
+    override fun observeConflictCount(account: NextcloudAccount): Flow<Int> = flowOf(0)
     override fun observePendingNoteIds(account: NextcloudAccount): Flow<Set<Int>> = flowOf(emptySet())
     override val refusedChanges = MutableStateFlow<List<RefusedNoteChange>>(emptyList())
     override fun refusedChangesShown(shown: List<RefusedNoteChange>) { refusedChanges.value -= shown }
