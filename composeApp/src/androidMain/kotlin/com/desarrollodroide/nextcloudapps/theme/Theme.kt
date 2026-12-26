@@ -2,7 +2,7 @@ package com.desarrollodroide.nextcloudapps.theme
 
 import androidx.core.view.WindowCompat
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.DisposableEffect
 import android.app.Activity
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
@@ -133,15 +133,17 @@ fun AppTheme(
 
     // `enableEdgeToEdge()` draws the status bar icons according to the SYSTEM theme, not the app's. With the
     // app in dark and the system in light, the time and the battery would be black on a dark background, so
-    // they are tied to the app theme here.
+    // they are tied to the app theme here. Only when it changes: a screen with a background of its own sets others.
     val view = LocalView.current
     if (!view.isInEditMode) {
-        SideEffect {
-            val window = (view.context as? Activity)?.window ?: return@SideEffect
-            WindowCompat.getInsetsController(window, view).apply {
-                isAppearanceLightStatusBars = !isDarkTheme
-                isAppearanceLightNavigationBars = !isDarkTheme
+        DisposableEffect(view, isDarkTheme) {
+            (view.context as? Activity)?.window?.let { window ->
+                WindowCompat.getInsetsController(window, view).apply {
+                    isAppearanceLightStatusBars = !isDarkTheme
+                    isAppearanceLightNavigationBars = !isDarkTheme
+                }
             }
+            onDispose {}
         }
     }
 

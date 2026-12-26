@@ -20,6 +20,7 @@ import com.desarrollodroide.nextcloudapps.feature.login.navigation.LoginNavigato
 import com.desarrollodroide.nextcloudapps.feature.login.ui.components.CredentialsBottomSheet
 import com.desarrollodroide.nextcloudapps.feature.login.ui.components.FloatingCloudsDecoration
 import com.desarrollodroide.nextcloudapps.feature.login.ui.components.FooterSection
+import com.desarrollodroide.nextcloudapps.feature.login.ui.components.LightSystemBarIcons
 import com.desarrollodroide.nextcloudapps.feature.login.ui.components.LoadingDialog
 import com.desarrollodroide.nextcloudapps.feature.login.ui.components.LoginCard
 import com.desarrollodroide.nextcloudapps.feature.login.ui.components.LogoSection
@@ -130,6 +131,8 @@ internal fun LoginScreen(
     }
 
     if (loginUiState is LoginUiState.Success) return
+
+    LightSystemBarIcons()
 
     Box(
         modifier = Modifier
