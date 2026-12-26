@@ -873,6 +873,53 @@ class BookmarksViewModelTest {
         assertEquals(listOf(1, 900), bookmarksRepo.prunedServerIds.single())
     }
 
+    @Test
+    fun `an unchanged account is not downloaded again unless what is here is something else`() = runTest {
+        bookmarksRepo.observeBookmarksResult = listOf(testBookmark(id = 1))
+        bookmarksRepo.getBookmarksResult = Result.success(listOf(testBookmark(id = 1)))
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+        viewModel.refreshBookmarks()
+        advanceUntilIdle()
+        assertEquals(1, bookmarksRepo.getBookmarksCalls.size)
+
+        // One that waits to be uploaded says nothing about the server.
+        bookmarksRepo.observeBookmarksResult = listOf(testBookmark(id = 1), testBookmark(id = -5))
+        viewModel.refreshBookmarks()
+        advanceUntilIdle()
+        assertEquals(1, bookmarksRepo.getBookmarksCalls.size)
+
+        // Added here and deleted on the web: the server is as it was in the last download.
+        bookmarksRepo.observeBookmarksResult = listOf(testBookmark(id = 1), testBookmark(id = 900))
+        viewModel.refreshBookmarks()
+        advanceUntilIdle()
+        assertEquals(2, bookmarksRepo.getBookmarksCalls.size)
+        assertEquals(listOf(1), bookmarksRepo.prunedServerIds.last())
+    }
+
+    @Test
+    fun `what changes while the pages are downloading is looked for again`() = runTest {
+        bookmarksRepo.getBookmarksResult = Result.success(listOf(testBookmark(id = 1)))
+        val network = CompletableDeferred<Unit>()
+        bookmarksRepo.getBookmarksGate = network
+        createViewModel()
+        advanceUntilIdle()
+
+        bookmarksRepo.folderHash = "other"
+        network.complete(Unit)
+        advanceUntilIdle()
+
+        assertTrue(bookmarksRepo.setPersistedRootHashCalls.isEmpty())
+    }
+
+    @Test
+    fun `the pages are asked for in an order that an edit does not change`() = runTest {
+        // By date of change, one edited meanwhile would jump to a page already read, and would be taken for deleted.
+        createViewModel()
+        advanceUntilIdle()
+        assertEquals(listOf("added"), bookmarksRepo.getBookmarksCalls)
+    }
+
     // ── Each view only writes in itself ──
 
     @Test

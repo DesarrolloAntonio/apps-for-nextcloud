@@ -5,30 +5,29 @@ import com.desarrollodroide.nextcloudapps.data.database.dao.BookmarkDao
 import com.desarrollodroide.nextcloudapps.data.database.dao.BookmarkFolderDao
 import com.desarrollodroide.nextcloudapps.data.database.dao.BookmarkTagDao
 import com.desarrollodroide.nextcloudapps.data.database.entities.BookmarkEntity
-import com.desarrollodroide.nextcloudapps.data.database.mappers.encodeFolderIds
+import com.desarrollodroide.nextcloudapps.data.database.entities.BookmarkTagEntity
 import com.desarrollodroide.nextcloudapps.data.database.mappers.folderIds
-import com.desarrollodroide.nextcloudapps.data.database.mappers.tagList
-import com.desarrollodroide.nextcloudapps.data.database.mappers.toEntity
+import com.desarrollodroide.nextcloudapps.data.database.mappers.serverNames
+import com.desarrollodroide.nextcloudapps.data.repository.bookmarks.ALL_TAGS
+import com.desarrollodroide.nextcloudapps.data.repository.bookmarks.BOOKMARK_TAGS
 import com.desarrollodroide.nextcloudapps.data.repository.bookmarks.BookmarkUploader
-import com.desarrollodroide.nextcloudapps.data.repository.bookmarks.ROOT_FOLDER
 import com.desarrollodroide.nextcloudapps.data.repository.bookmarks.ServerFolders
+import com.desarrollodroide.nextcloudapps.data.repository.bookmarks.isAnyWaiting
+import com.desarrollodroide.nextcloudapps.data.repository.bookmarks.isStillTaken
 import com.desarrollodroide.nextcloudapps.data.repository.bookmarks.isTemporaryFolder
+import com.desarrollodroide.nextcloudapps.data.repository.bookmarks.secondsNow
+import com.desarrollodroide.nextcloudapps.data.repository.bookmarks.touchedFields
 import com.desarrollodroide.nextcloudapps.domain.sync.BookmarksSyncManagerContract
 import com.desarrollodroide.nextcloudapps.model.HttpException
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
-import com.desarrollodroide.nextcloudapps.model.bookmarks.Bookmark
 import com.desarrollodroide.nextcloudapps.model.bookmarks.BookmarksSyncStatus
-import com.desarrollodroide.nextcloudapps.model.bookmarks.CreateBookmarkRequest
-import com.desarrollodroide.nextcloudapps.model.bookmarks.CreateFolderRequest
 import com.desarrollodroide.nextcloudapps.model.bookmarks.RenameTagRequest
-import com.desarrollodroide.nextcloudapps.model.bookmarks.UpdateFolderRequest
 import com.desarrollodroide.nextcloudapps.model.text.UiMessage
 import com.desarrollodroide.nextcloudapps.model.text.UiText
 import com.desarrollodroide.nextcloudapps.model.text.text
 import com.desarrollodroide.nextcloudapps.network.api.bookmarks.BookmarksApi
 import com.desarrollodroide.nextcloudapps.network.ktor.isServerRejection
 import com.desarrollodroide.nextcloudapps.network.mapper.toDTO
-import com.desarrollodroide.nextcloudapps.network.mapper.toDomain
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -43,10 +42,10 @@ import kotlinx.coroutines.sync.withLock
  * Sync of Bookmarks offline changes with the server. Same contract as [NotesSyncManager].
  *
  * - **Push** is *blind* last-write-wins — bookmarks/folders carry no If-Match etag, so there is no deferred
- *   412/CONFLICT like Notes. Order is **folders → bookmarks**: a bookmark can live inside a folder created
- *   offline.
- *   - CREATE is always POSTed: the server does not duplicate by URL, so repeating one whose response got lost
- *     is safe.
+ *   412/CONFLICT like Notes. Order is **folders → tags → bookmarks**: a bookmark can live inside a folder created
+ *   offline, and carries the tags as they are after renaming and deleting them.
+ *   - A bookmark is always POSTed: the server does not duplicate by URL, so repeating one whose response got lost
+ *     is safe. It does duplicate folders: the one that is already there is looked for first.
  *   - When a folder's temporary id is reconciled to the real one, what pointed at it is rewritten.
  *   - What is in a folder that has not been uploaded yet waits for it.
  *   - What the server refuses is undone and told: see [BookmarkUploader].
@@ -56,19 +55,19 @@ import kotlinx.coroutines.sync.withLock
  * after it.
  *
  * Bookmarks, folders and tags are drained here. Tags have no CREATE (they exist by being assigned to a
- * bookmark), so only RENAME (PENDING_UPDATE, carrying the original name in `pendingOldName`) and DELETE
- * (PENDING_DELETE) replay — after bookmarks, so an offline-created bookmark carrying the tag reaches the server
- * before the rename/delete fires.
+ * bookmark), so only RENAME (PENDING_UPDATE, carrying the original names in `pendingOldName`) and DELETE
+ * (PENDING_DELETE) replay.
  */
 class BookmarksSyncManager(
     private val bookmarksApi: BookmarksApi,
     private val bookmarkDao: BookmarkDao,
     private val bookmarkFolderDao: BookmarkFolderDao,
-    private val bookmarkTagDao: BookmarkTagDao
+    private val bookmarkTagDao: BookmarkTagDao,
+    now: () -> Long = ::secondsNow
 ) : BookmarksSyncManagerContract {
     private val logger = Logger.withTag("BookmarksSyncManager")
     private val pushMutex = Mutex()
-    private val uploader = BookmarkUploader(bookmarksApi, bookmarkDao, bookmarkFolderDao)
+    private val uploader = BookmarkUploader(bookmarksApi, bookmarkDao, bookmarkFolderDao, bookmarkTagDao, now)
 
     private fun accountId(account: NextcloudAccount): String =
         "${account.username}@${account.serverUrl}"
@@ -103,19 +102,19 @@ class BookmarksSyncManager(
         var synced = 0
         val folders = ServerFolders(bookmarksApi)
         // Folders first so a bookmark inside an offline-created folder finds a real parent id.
-        synced += pushPendingFolders(id, folders)
-        // Bookmarks next — their `folders` CSV now references real ids (rewritten above).
-        synced += pushPendingBookmarks(id, account.username, folders)
-        // Tags last — a rename/delete replays only after any offline-created bookmark carrying the
-        // tag has itself reached the server (bookmark CREATE above already sends its tag CSV).
+        synced += pushPendingFolders(id, account.username, folders)
+        // Tags next. What waits in the bookmarks already has the new names: a tag that is there with its old name has
+        // been put after renaming or deleting it, and must stay.
         synced += pushPendingTags(id)
+        // Bookmarks last — their `folders` CSV now references real ids (rewritten above).
+        synced += pushPendingBookmarks(id, account.username, folders)
         logger.d { "Push complete: $synced items synced" }
         return Result.success(synced)
     }
 
     // -------------------- Folders --------------------
 
-    private suspend fun pushPendingFolders(id: String, folders: ServerFolders): Int {
+    private suspend fun pushPendingFolders(id: String, me: String, folders: ServerFolders): Int {
         var synced = 0
 
         // Each one is read again: uploading its parent has just given it another one.
@@ -129,17 +128,12 @@ class BookmarksSyncManager(
             // Its parent has not been uploaded yet.
             if (folder.parentFolder.isTemporaryFolder()) return@forEach
             try {
-                val parent = folder.parentFolder.takeIf { folders.has(it) } ?: ROOT_FOLDER
-                val real = bookmarksApi.createFolder(
-                    CreateFolderRequest(title = folder.title, parentFolder = parent).toDTO()
-                ).item?.toDomain()
+                val real = InFlightUploads.track(InFlightUploads.BOOKMARK_FOLDERS, folder.id) {
+                    uploader.create(folder, folders, me)
+                }
                 if (real != null) {
-                    uploader.adoptFolder(folder, real.toEntity(id))
-                    folders.add(real.toEntity(id))
                     synced++
-                    if (parent != folder.parentFolder) {
-                        tell(UiMessage.FOLDER_NOW_IN_ROOT.text(folder.title))
-                    }
+                    if (!folders.has(folder.parentFolder)) tell(UiMessage.FOLDER_NOW_IN_ROOT.text(folder.title))
                 }
             } catch (e: Exception) {
                 logger.e(e) { "Failed to push created folder ${folder.id}" }
@@ -154,11 +148,12 @@ class BookmarksSyncManager(
         bookmarkFolderDao.getPendingFolders(id).filter {
             it.syncStatus == BookmarksSyncStatus.PENDING_UPDATE && !it.parentFolder.isTemporaryFolder() &&
                 !InFlightUploads.isInFlight(InFlightUploads.BOOKMARK_FOLDERS, it.id)
-        }.forEach { folder ->
+        }.forEach { pending ->
+            // As it is now: it can have been renamed again while the ones before it were going up.
+            val folder = bookmarkFolderDao.getFolderById(pending.id, id)
+                ?.takeIf { it.syncStatus == BookmarksSyncStatus.PENDING_UPDATE } ?: return@forEach
             try {
-                val refusal = uploader.uploadEdit(
-                    folder, UpdateFolderRequest(title = folder.title, parentFolder = folder.parentFolder), folders
-                )
+                val refusal = uploader.uploadEdit(folder, folders)
                 if (refusal == null) {
                     synced++
                 } else {
@@ -175,7 +170,7 @@ class BookmarksSyncManager(
         }
         if (deleted.isNotEmpty()) {
             try {
-                val refused = uploader.delete(deleted)
+                val refused = uploader.delete(deleted, me)
                 refused.forEach { tell(UiMessage.FOLDER_DELETE_REFUSED.text(it.title)) }
                 synced += deleted.size - refused.size
             } catch (e: Exception) {
@@ -187,36 +182,22 @@ class BookmarksSyncManager(
 
     // -------------------- Bookmarks --------------------
 
+    /**
+     * The new ones go last: the server keeps one bookmark per address, so a new one sent before would change the one
+     * that is leaving it, instead of making another. And the deleted ones go behind the changed ones: to give one the
+     * address of another that is already in the trash, the server deletes that one for good.
+     */
     private suspend fun pushPendingBookmarks(id: String, me: String, folders: ServerFolders): Int {
-        // What is in a folder that has not been uploaded yet waits for it.
-        val pending = bookmarkDao.getPendingBookmarks(id).filterNot { bookmark ->
-            bookmark.syncStatus != BookmarksSyncStatus.PENDING_DELETE &&
-                bookmark.folderIds.any { it.isTemporaryFolder() }
-        }.filterNot {
-            // The one the repository is uploading right now is not ours.
-            InFlightUploads.isInFlight(InFlightUploads.BOOKMARKS, it.id)
-        }
         var synced = 0
-
-        // CREATE: temp-id rows. They are always POSTed: the Bookmarks server does not duplicate by URL —a POST
-        // with a URL it already has UPDATES that bookmark (title and description from the POST, folders
-        // added)—, so retrying a POST whose response got lost is safe.
-        pending.filter { it.syncStatus == BookmarksSyncStatus.PENDING_CREATE }.forEach { bookmark ->
-            try {
-                if (pushCreatedBookmark(id, bookmark, folders)) synced++
-            } catch (e: Exception) {
-                logger.e(e) { "Failed to push created bookmark ${bookmark.id}" }
-                if (e.isServerRejection()) tell(UiMessage.BOOKMARK_CREATE_REFUSED.text(bookmark.title))
-            }
-        }
 
         // UPDATE: only the fields the user touched offline.
         //
         // The Bookmarks PUT is partial, so sending the whole row would erase on the server whatever had been
         // written from the web in the meantime.
-        pending.filter { it.syncStatus == BookmarksSyncStatus.PENDING_UPDATE }.forEach { bookmark ->
+        waiting(id, BookmarksSyncStatus.PENDING_UPDATE) { bookmark ->
             try {
                 val refusal = uploader.uploadEdit(bookmark, me, folders)
+                    ?: uploader.uploadTheRest(bookmark.id, id, me, folders)
                 if (refusal == null) {
                     synced++
                 } else {
@@ -227,102 +208,119 @@ class BookmarksSyncManager(
             }
         }
 
-        pending.filter { it.syncStatus == BookmarksSyncStatus.PENDING_DELETE }.forEach { bookmark ->
+        waiting(id, BookmarksSyncStatus.PENDING_DELETE) { bookmark ->
             try {
-                uploader.moveToTrash(bookmark)
-                bookmarkDao.deleteBookmark(bookmark.id, id)
-                synced++
-            } catch (e: Exception) {
-                logger.e(e) { "Failed to push deleted bookmark ${bookmark.id}" }
-                if (e.isServerRejection()) {
-                    // A rejection (someone else's read-only folder, for example) is not fixed by retrying: it
-                    // leaves the queue and the bookmark comes back.
-                    bookmarkDao.upsertBookmark(bookmark.copy(syncStatus = BookmarksSyncStatus.SYNCED))
+                if (uploader.uploadDeletion(bookmark, me) == null) {
+                    synced++
+                } else {
                     tell(UiMessage.BOOKMARK_DELETE_REFUSED.text(bookmark.title))
                 }
+            } catch (e: Exception) {
+                logger.e(e) { "Failed to push deleted bookmark ${bookmark.id}" }
+            }
+        }
+
+        // CREATE: temp-id rows. They are always POSTed: a POST with an address the server already has updates that
+        // bookmark, so retrying one whose response got lost is safe.
+        waiting(id, BookmarksSyncStatus.PENDING_CREATE) { bookmark ->
+            if (bookmarkDao.isStillTaken(bookmark)) return@waiting
+            try {
+                if (pushCreatedBookmark(id, me, bookmark, folders)) synced++
+            } catch (e: Exception) {
+                logger.e(e) { "Failed to push created bookmark ${bookmark.id}" }
+                if (e.isServerRejection()) tell(UiMessage.BOOKMARK_CREATE_REFUSED.text(bookmark.title))
             }
         }
         return synced
     }
 
-    /** If it cannot be in its folder (it is gone, or it is read-only), it is created without one. */
-    private suspend fun pushCreatedBookmark(id: String, bookmark: BookmarkEntity, folders: ServerFolders): Boolean {
-        val wanted = bookmark.folderIds.ifEmpty { listOf(ROOT_FOLDER) }
-        val there = wanted.filter { folders.has(it) }.ifEmpty { listOf(ROOT_FOLDER) }
-        val (real, target) = try {
-            create(bookmark, there) to there
-        } catch (e: HttpException) {
-            if (!e.isServerRejection() || there == listOf(ROOT_FOLDER)) throw e
-            create(bookmark, listOf(ROOT_FOLDER)) to listOf(ROOT_FOLDER)
+    /** Each row as it is when its turn comes: it can have changed while the ones before it were going up. */
+    private suspend fun waiting(id: String, status: BookmarksSyncStatus, push: suspend (BookmarkEntity) -> Unit) {
+        bookmarkDao.getPendingBookmarks(id).filter { it.syncStatus == status }.forEach { pending ->
+            val bookmark = bookmarkDao.getBookmarkById(pending.id, id)?.takeIf { it.syncStatus == status }
+                ?: return@forEach
+            // The one the repository is uploading right now is not ours.
+            if (InFlightUploads.isInFlight(InFlightUploads.BOOKMARKS, bookmark.id)) return@forEach
+            // What it needs has to go up first.
+            val isDeleted = status == BookmarksSyncStatus.PENDING_DELETE
+            if (!isDeleted && (isFolderWaiting(bookmark) || bookmarkTagDao.isAnyWaiting(bookmark))) return@forEach
+            InFlightUploads.track(InFlightUploads.BOOKMARKS, bookmark.id) { push(bookmark) }
         }
-        if (real == null) return false
-        UploadedIds.record(UploadedIds.BOOKMARKS, bookmark.id, real.id)
-        bookmarkDao.replacePendingBookmark(bookmark, real.toEntity(id).copy(folders = encodeFolderIds(target)))
-        if (target != wanted) tell(UiMessage.BOOKMARK_LEFT_WITHOUT_FOLDER.text(bookmark.title))
-        return true
     }
 
-    private suspend fun create(bookmark: BookmarkEntity, folders: List<Int>): Bookmark? =
-        bookmarksApi.createBookmark(
-            CreateBookmarkRequest(
-                url = bookmark.url,
-                title = bookmark.title,
-                description = bookmark.description,
-                tags = bookmark.tagList,
-                folders = folders
-            ).toDTO()
-        ).item?.toDomain()
+    /** One of its folders has not been uploaded yet, or is going to be deleted, and then it will not be there. */
+    private suspend fun isFolderWaiting(bookmark: BookmarkEntity): Boolean {
+        if (bookmark.folderIds.any { it.isTemporaryFolder() }) return true
+        val goesThere = bookmark.syncStatus == BookmarksSyncStatus.PENDING_CREATE ||
+            bookmark.touchedFields()?.contains("folders") ?: true
+        return goesThere && bookmarkFolderDao.getPendingFolders(bookmark.accountId)
+            .any { it.syncStatus == BookmarksSyncStatus.PENDING_DELETE && it.id in bookmark.folderIds }
+    }
+
+    /** If it cannot be in its folder (it is gone, or it is read-only), it is created without one. */
+    private suspend fun pushCreatedBookmark(
+        id: String,
+        me: String,
+        bookmark: BookmarkEntity,
+        folders: ServerFolders
+    ): Boolean {
+        val created = uploader.create(bookmark, folders, orInRoot = true) ?: return false
+        val refusal = InFlightUploads.track(InFlightUploads.BOOKMARKS, created.row.id) {
+            uploader.uploadTheRest(created.row.id, id, me, folders)
+        }
+        if (refusal != null) tell(UiMessage.BOOKMARK_CHANGE_REFUSED.text(bookmark.title, refusal.text()))
+        if (!created.isInItsFolder) tell(UiMessage.BOOKMARK_LEFT_WITHOUT_FOLDER.text(bookmark.title))
+        return true
+    }
 
     // -------------------- Tags --------------------
 
     /**
-     * Drain offline tag mutations. No CREATE (a tag exists by being on a bookmark). RENAME sends
-     * `renameTag(pendingOldName, name)`; DELETE sends `deleteTag(pendingOldName ?: name)` — the
-     * `pendingOldName` matters when a tag is renamed offline and then deleted before the rename drains (the
-     * server still knows it by its original name). 404 = the server does not have the tag (it lives only on
-     * offline-created bookmarks) → treat as done.
+     * Drain offline tag mutations. No CREATE (a tag exists by being on a bookmark). The names are the ones the server
+     * knows the tag by: see `serverNames`. 404 = the server does not have the tag, which is treated as done.
+     *
+     * One that takes the name another tag had goes behind that other one, or both would end up being the same.
      */
     private suspend fun pushPendingTags(id: String): Int {
-        val pending = bookmarkTagDao.getPendingTags(id)
-        if (pending.isEmpty()) return 0
+        // The repository is taking one up. What depends on it waits too.
+        if (InFlightUploads.isInFlight(BOOKMARK_TAGS, ALL_TAGS)) return 0
+        val left = bookmarkTagDao.getPendingTags(id).toMutableList()
+        val failed = mutableListOf<BookmarkTagEntity>()
         var synced = 0
-
-        pending.filter { it.syncStatus == BookmarksSyncStatus.PENDING_UPDATE }.forEach { tag ->
-            val oldName = tag.pendingOldName ?: return@forEach // no original name → nothing to rename
-            try {
-                bookmarksApi.renameTag(oldName, RenameTagRequest(name = tag.name).toDTO())
-                bookmarkTagDao.markTagAsSynced(tag.name, id)
-                synced++
-            } catch (e: HttpException) {
-                if (e.statusCode == 404) {
-                    bookmarkTagDao.markTagAsSynced(tag.name, id)
-                    synced++
-                } else {
-                    logger.e(e) { "Failed to push renamed tag ${tag.name} (${e.statusCode})" }
-                }
-            } catch (e: Exception) {
-                logger.e(e) { "Failed to push renamed tag ${tag.name}" }
-            }
-        }
-
-        pending.filter { it.syncStatus == BookmarksSyncStatus.PENDING_DELETE }.forEach { tag ->
-            val serverName = tag.pendingOldName ?: tag.name
-            try {
-                bookmarksApi.deleteTag(serverName)
-                bookmarkTagDao.deleteTag(tag.name, id)
-                synced++
-            } catch (e: HttpException) {
-                if (e.statusCode == 404) {
-                    bookmarkTagDao.deleteTag(tag.name, id)
-                    synced++
-                } else {
-                    logger.e(e) { "Failed to push deleted tag ${tag.name} (${e.statusCode})" }
-                }
-            } catch (e: Exception) {
-                logger.e(e) { "Failed to push deleted tag ${tag.name}" }
-            }
+        while (left.isNotEmpty()) {
+            val tag = left.firstOrNull { tag -> left.none { it != tag && tag.takesTheNameOf(it) } } ?: left.first()
+            left -= tag
+            val isDone = failed.none { tag.takesTheNameOf(it) } &&
+                InFlightUploads.track(BOOKMARK_TAGS, ALL_TAGS) { pushTag(id, tag) }
+            if (isDone) synced++ else failed += tag
         }
         return synced
+    }
+
+    private fun BookmarkTagEntity.takesTheNameOf(other: BookmarkTagEntity): Boolean =
+        syncStatus == BookmarksSyncStatus.PENDING_UPDATE && name in other.serverNames
+
+    private suspend fun pushTag(id: String, tag: BookmarkTagEntity): Boolean = try {
+        val isDeleted = tag.syncStatus == BookmarksSyncStatus.PENDING_DELETE
+        (if (isDeleted) tag.serverNames else tag.serverNames - tag.name).forEach { serverName ->
+            try {
+                if (isDeleted) {
+                    bookmarksApi.deleteTag(serverName)
+                } else {
+                    bookmarksApi.renameTag(serverName, RenameTagRequest(name = tag.name).toDTO())
+                }
+            } catch (e: HttpException) {
+                if (e.statusCode != 404) throw e
+            }
+        }
+        // Unless something else has been done to it meanwhile.
+        if (bookmarkTagDao.getTagByName(tag.name, id) == tag) {
+            if (isDeleted) bookmarkTagDao.deleteTag(tag.name, id) else bookmarkTagDao.markTagAsSynced(tag.name, id)
+        }
+        true
+    } catch (e: Exception) {
+        logger.e(e) { "Failed to push tag ${tag.name}" }
+        false
     }
 
     // ==================== Observable state ====================

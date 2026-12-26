@@ -24,5 +24,12 @@ data class BookmarkFolderEntity @OptIn(ExperimentalTime::class) constructor(
     val cachedAt: Long = Clock.System.now().toEpochMilliseconds(),
     // Offline-first. Defaults SYNCED so rows pulled from the server are clean.
     @ColumnInfo(defaultValue = "SYNCED")
-    val syncStatus: BookmarksSyncStatus = BookmarksSyncStatus.SYNCED
+    val syncStatus: BookmarksSyncStatus = BookmarksSyncStatus.SYNCED,
+    /** What has been changed offline, `title`, `parent` or both. As in [BookmarkEntity.pendingFields]. */
+    val pendingFields: String? = null,
+    /**
+     * The highest id of the folders the server had just before this one went out to be created, while the answer is not
+     * known. One with the same name and a higher id is this one; one that was already there is not.
+     */
+    val sentAfter: Int? = null
 )

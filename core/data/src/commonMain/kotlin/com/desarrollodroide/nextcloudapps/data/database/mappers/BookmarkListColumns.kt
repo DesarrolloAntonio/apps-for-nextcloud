@@ -1,6 +1,8 @@
 package com.desarrollodroide.nextcloudapps.data.database.mappers
 
 import com.desarrollodroide.nextcloudapps.data.database.entities.BookmarkEntity
+import com.desarrollodroide.nextcloudapps.data.database.entities.BookmarkTagEntity
+import com.desarrollodroide.nextcloudapps.model.bookmarks.BookmarksSyncStatus
 
 /*
  * The `tags` and `folders` columns of a bookmark hold a list joined by `|`.
@@ -19,6 +21,17 @@ private val ESCAPED = Regex("""\\[\\p]""")
 
 private fun decodeTag(stored: String): String =
     ESCAPED.replace(stored) { if (it.value == "\\p") SEPARATOR else "\\" }
+
+/**
+ * The names the server can know this tag by. After a rename that has not gone up they are the ones it had, and there is
+ * more than one if it was given the name of another tag.
+ */
+internal val BookmarkTagEntity.serverNames: List<String>
+    get() {
+        val old = pendingOldName?.split(SEPARATOR)?.map(::decodeTag) ?: return listOf(name)
+        // The answer to the rename may have been lost, and then the server has it with the new name.
+        return if (syncStatus == BookmarksSyncStatus.PENDING_DELETE) (old + name).distinct() else old
+    }
 
 internal fun encodeFolderIds(folderIds: List<Int>): String = folderIds.joinToString(SEPARATOR)
 

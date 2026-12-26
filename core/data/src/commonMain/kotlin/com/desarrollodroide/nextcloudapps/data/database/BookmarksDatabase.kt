@@ -21,7 +21,9 @@ import com.desarrollodroide.nextcloudapps.data.database.entities.BookmarkTagEnti
     ],
     // 2: `BookmarkEntity.pendingFields` — which fields were edited offline, so the drain does not overwrite
     // what was changed elsewhere. Migration: `BOOKMARKS_MIGRATION_1_2`.
-    version = 2,
+    // 3: the same for folders, the address that is being changed, and when each new one went out. Migration:
+    // `BOOKMARKS_MIGRATION_2_3`.
+    version = 3,
     exportSchema = true
 )
 @ConstructedBy(BookmarksDatabaseConstructor::class)

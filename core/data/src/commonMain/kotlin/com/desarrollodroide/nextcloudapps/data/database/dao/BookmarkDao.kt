@@ -6,7 +6,9 @@ import androidx.room.Transaction
 import androidx.room.Upsert
 import com.desarrollodroide.nextcloudapps.data.database.entities.BookmarkEntity
 import com.desarrollodroide.nextcloudapps.data.repository.bookmarks.hasTheSameEditAs
+import com.desarrollodroide.nextcloudapps.data.repository.bookmarks.isMadeFor
 import com.desarrollodroide.nextcloudapps.data.repository.bookmarks.withEditsSince
+import com.desarrollodroide.nextcloudapps.data.repository.bookmarks.withWaitingEditsOf
 import com.desarrollodroide.nextcloudapps.model.bookmarks.BookmarksSyncStatus
 import kotlinx.coroutines.flow.Flow
 
@@ -66,19 +68,36 @@ interface BookmarkDao {
     /**
      * Reconcile a bookmark created offline: drop the temporary-id row and insert the real one.
      * A plain upsert can't do this — the PK differs, so the temp row would linger.
+     *
+     * The server keeps one per address, and may have answered with one that was already there: see [isMadeFor]. That
+     * one is not to be deleted, nor given another address, because of what is done here to the new one.
+     *
+     * @return false if the row is still waiting to be created, with the address it has been given meanwhile.
      */
     @Transaction
-    suspend fun replacePendingBookmark(sent: BookmarkEntity, server: BookmarkEntity) {
-        val row = getBookmarkById(sent.id, sent.accountId)
-        deleteBookmark(sent.id, sent.accountId)
-        if (row != null) {
-            upsertBookmark(server.withEditsSince(sent, row))
-        } else if (getBookmarkById(server.id, server.accountId) == null) {
-            // Deleted while it was going up. If the server has answered with a bookmark that was already here (it keeps
-            // one per address), that one was not what was deleted.
-            upsertBookmark(server.copy(syncStatus = BookmarksSyncStatus.PENDING_DELETE))
+    suspend fun replacePendingBookmark(sent: BookmarkEntity, server: BookmarkEntity): Boolean {
+        // Without it, the session has been closed meanwhile. Nobody has deleted it.
+        val row = getBookmarkById(sent.id, sent.accountId) ?: return true
+        val here = getBookmarkById(server.id, server.accountId)
+        val isMine = server.isMadeFor(row)
+        if (row.syncStatus == BookmarksSyncStatus.PENDING_DELETE) {
+            deleteBookmark(sent.id, sent.accountId)
+            if (isMine && here == null) upsertBookmark(server.copy(syncStatus = BookmarksSyncStatus.PENDING_DELETE))
+            return true
         }
+        if (row.url != sent.url && !isMine) {
+            upsertBookmark(server.withWaitingEditsOf(here, sent))
+            upsertBookmark(row.copy(sentAt = null))
+            return false
+        }
+        deleteBookmark(sent.id, sent.accountId)
+        upsertBookmark(server.withEditsSince(sent, row).withWaitingEditsOf(here, sent))
+        return true
     }
+
+    /** @param sentAt null if it is certain that the server does not have it. */
+    @Query("UPDATE bookmarks SET sentAt = :sentAt WHERE id = :bookmarkId AND accountId = :accountId")
+    suspend fun markBookmarkSent(bookmarkId: Int, accountId: String, sentAt: Long?)
 
     /** The server has [sent]. What has been edited since then is still waiting to go up. */
     @Transaction
@@ -103,7 +122,7 @@ interface BookmarkDao {
      * [markUploaded], which checks that there is nothing newer.
      */
     @Query(
-        "UPDATE bookmarks SET syncStatus = 'SYNCED', pendingFields = NULL " +
+        "UPDATE bookmarks SET syncStatus = 'SYNCED', pendingFields = NULL, serverUrl = NULL " +
             "WHERE id = :bookmarkId AND accountId = :accountId"
     )
     suspend fun markBookmarkAsSynced(bookmarkId: Int, accountId: String)

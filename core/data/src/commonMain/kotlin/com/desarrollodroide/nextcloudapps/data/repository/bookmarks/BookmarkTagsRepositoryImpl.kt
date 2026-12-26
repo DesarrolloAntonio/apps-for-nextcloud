@@ -5,8 +5,10 @@ import com.desarrollodroide.nextcloudapps.data.database.dao.BookmarkDao
 import com.desarrollodroide.nextcloudapps.data.database.dao.BookmarkTagDao
 import com.desarrollodroide.nextcloudapps.data.database.entities.BookmarkTagEntity
 import com.desarrollodroide.nextcloudapps.data.database.mappers.encodeTags
+import com.desarrollodroide.nextcloudapps.data.database.mappers.serverNames
 import com.desarrollodroide.nextcloudapps.data.database.mappers.tagList
 import com.desarrollodroide.nextcloudapps.data.database.mappers.toBookmarkTagEntity
+import com.desarrollodroide.nextcloudapps.data.sync.InFlightUploads
 import com.desarrollodroide.nextcloudapps.domain.repository.bookmarks.BookmarkTagsRepository
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.bookmarks.*
@@ -52,16 +54,18 @@ internal class BookmarkTagsRepositoryImpl(
     ): Result<Unit> {
         val id = account.bookmarksId
         val existing = bookmarkTagDao.getTagByName(tag, id)
-        // The server still knows this tag by its ORIGINAL name if a rename hasn't drained yet.
-        val serverName = existing?.pendingOldName ?: tag
+        // The server still knows this tag by its ORIGINAL names if a rename hasn't drained yet.
+        val serverNames = (existing?.serverNames.orEmpty() + tag).distinct()
         // Optimistic (both representations): hide the catalog row and strip the tag from every
         // bookmark's `tags` CSV so counts recompute at once.
         if (existing != null) bookmarkTagDao.markTagPendingDelete(tag, id)
         removeTagFromBookmarks(id, tag)
         logger.d { "🏷️ Optimistic tag delete: $tag" }
+        // Another tag is going up: the queue takes this one.
+        if (existing != null && InFlightUploads.isInFlight(BOOKMARK_TAGS, ALL_TAGS)) return Result.success(Unit)
 
         return try {
-            bookmarksApi.deleteTag(serverName)
+            InFlightUploads.track(BOOKMARK_TAGS, ALL_TAGS) { serverNames.forEach { bookmarksApi.deleteTag(it) } }
             bookmarkTagDao.deleteTag(tag, id) // confirmed → hard-delete the local row
             Result.success(Unit)
         } catch (e: Exception) {
@@ -89,8 +93,10 @@ internal class BookmarkTagsRepositoryImpl(
             )
         }
         val existing = bookmarkTagDao.getTagByName(oldTag, id)
-        // Preserve the ORIGINAL server name across chained offline renames (X→Y→Z pushes X→Z).
-        val originalName = existing?.pendingOldName ?: oldTag
+        // Preserve the ORIGINAL server names across chained offline renames (X→Y→Z pushes X→Z). The last name is one
+        // more: there may already have been a tag with it, or the answer to that rename may have been lost.
+        val serverNames = (existing?.serverNames.orEmpty() + oldTag).distinct()
+        val originalName = serverNames.first()
         // Optimistic (both representations): swap the catalog row (name is the PK) and rewrite the
         // tag inside every bookmark's `tags` CSV. Bookmark rows keep their syncStatus — the server
         // rename fans out on its own, so we must NOT re-push each bookmark.
@@ -98,19 +104,25 @@ internal class BookmarkTagsRepositoryImpl(
             name = newTag,
             accountId = id,
             syncStatus = BookmarksSyncStatus.PENDING_UPDATE,
-            pendingOldName = originalName
+            pendingOldName = encodeTags(serverNames)
         )
         bookmarkTagDao.renamePendingTag(oldTag, id, renamed)
         rewriteTagInBookmarks(id, oldTag, newTag)
         logger.d { "🏷️ Optimistic tag rename: $oldTag → $newTag" }
+        // Another tag is going up: the queue takes this one.
+        if (InFlightUploads.isInFlight(BOOKMARK_TAGS, ALL_TAGS)) return Result.success(Unit)
 
         return try {
-            bookmarksApi.renameTag(originalName, RenameTagRequest(name = newTag).toDTO())
+            InFlightUploads.track(BOOKMARK_TAGS, ALL_TAGS) {
+                (serverNames - newTag).forEach { bookmarksApi.renameTag(it, RenameTagRequest(name = newTag).toDTO()) }
+            }
 
             // The server answers `{"status":"success"}` EVEN IF it renamed nothing. It happens when the
             // bookmarks that carry the tag belong to ANOTHER user and are only seen through a shared folder:
             // `PUT /tag/{old}` looks in the caller's bookmarks and finds none. So the tags are read again.
             val serverTags = runCatching { bookmarksApi.getTags() }.getOrNull()
+            // Renamed again or deleted meanwhile: what the user has done last waits for the queue.
+            if (bookmarkTagDao.getTagByName(newTag, id) != renamed) return Result.success(Unit)
             if (serverTags != null && newTag !in serverTags) {
                 logger.w { "The server accepted the rename '$originalName'→'$newTag' but did not apply it" }
                 // Undo the optimistic write so the screen does not lie.
@@ -151,7 +163,7 @@ internal class BookmarkTagsRepositoryImpl(
      */
     private suspend fun reconcileTagCache(accId: String, serverTags: List<String>) {
         val protected = bookmarkTagDao.getPendingTags(accId)
-            .flatMap { listOfNotNull(it.pendingOldName, it.name) }
+            .flatMap { it.serverNames + it.name }
             .toSet()
         bookmarkTagDao.upsertTags(
             serverTags.filter { it !in protected }.map { it.toBookmarkTagEntity(accId) }

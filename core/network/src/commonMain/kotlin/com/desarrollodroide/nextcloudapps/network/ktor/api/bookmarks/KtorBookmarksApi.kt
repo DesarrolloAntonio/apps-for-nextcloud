@@ -551,6 +551,14 @@ internal class KtorBookmarksApi(
         // The tag name goes in the PATH and must be escaped. A tag with `/` splits the route and
         // hits another endpoint; with `#` it is cut at the fragment; with spaces or accents the
         // request is malformed. And these are names typed by the user.
+        //
+        // With `/` escaping it is not enough: Apache refuses the address. It is given first a name that can go in one,
+        // always the same, so that if this is cut halfway the next try finds it.
+        if ('/' in tag) {
+            val reachable = "deleted_" + tag.replace('/', '_')
+            renameTag(tag, RenameTagRequestDTO(name = reachable))
+            return deleteTag(reachable)
+        }
         val requestUrl = "${session.baseUrl}$API_BASE_PATH/tag/${tag.encodeURLPathPart()}"
         logger.d { "🌐 API Request - DELETE $requestUrl" }
         
@@ -571,14 +579,18 @@ internal class KtorBookmarksApi(
     
     override suspend fun renameTag(oldTag: String, request: RenameTagRequestDTO): TagResponseDTO {
         val session = sessionProvider()
-        // See deleteTag: the name is typed by the user, so it is escaped.
-        val requestUrl = "${session.baseUrl}$API_BASE_PATH/tag/${oldTag.encodeURLPathPart()}"
-        logger.d { "🌐 API Request - PUT $requestUrl" }
-        
-        val response = httpClient.put(requestUrl) {
+        // See deleteTag: the name is typed by the user, so it is escaped. One with `/` goes in the body.
+        val isInAddress = '/' !in oldTag
+        val requestUrl = "${session.baseUrl}$API_BASE_PATH/tag" +
+            if (isInAddress) "/${oldTag.encodeURLPathPart()}" else ""
+        val body = if (isInAddress) request else request.copy(oldName = oldTag)
+        logger.d { "🌐 API Request - rename $requestUrl" }
+
+        val response = httpClient.request(requestUrl) {
+            method = if (isInAddress) HttpMethod.Put else HttpMethod.Post
             nextcloudHeaders(session)
             contentType(ContentType.Application.Json)
-            setBody(json.encodeToString(RenameTagRequestDTO.serializer(), request))
+            setBody(json.encodeToString(RenameTagRequestDTO.serializer(), body))
         }
         
         if (!response.status.isSuccess()) {

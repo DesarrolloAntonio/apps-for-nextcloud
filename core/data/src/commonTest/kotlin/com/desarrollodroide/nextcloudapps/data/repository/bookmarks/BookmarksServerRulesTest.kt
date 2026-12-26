@@ -270,7 +270,7 @@ class BookmarksServerRulesTest {
         repository.updateBookmark(account, 10, UpdateBookmarkRequest(title = "first"))
 
         assertEquals("second", local(10)?.description)
-        assertEquals(BookmarksSyncStatus.PENDING_UPDATE, local(10)?.syncStatus)
+        assertEquals("first" to "second", server.bookmarks[10]?.let { it.title to it.description })
     }
 
     @Test
@@ -298,7 +298,7 @@ class BookmarksServerRulesTest {
     }
 
     @Test
-    fun `what is edited while a new bookmark goes up is uploaded next`() = runTest {
+    fun `what is edited while a new bookmark goes up is uploaded behind it`() = runTest {
         dao.stored += bookmarkEntity(temp1, accId, title = "first", syncStatus = BookmarksSyncStatus.PENDING_CREATE)
         server.whileCreating = {
             repository.updateBookmark(account, temp1, UpdateBookmarkRequest(title = "second"))
@@ -309,8 +309,7 @@ class BookmarksServerRulesTest {
         val row = dao.stored.single()
         assertTrue(row.id > 0)
         assertEquals("second", row.title)
-        assertEquals("title", row.pendingFields)
-        queue.pushPending(account)
+        assertEquals(BookmarksSyncStatus.SYNCED, row.syncStatus)
         assertEquals("second", server.bookmarks[row.id]?.title)
     }
 
@@ -321,7 +320,8 @@ class BookmarksServerRulesTest {
 
         queue.pushPending(account)
 
-        assertEquals(BookmarksSyncStatus.PENDING_DELETE, dao.stored.single().syncStatus)
+        assertTrue(dao.stored.isEmpty())
+        assertTrue(server.bookmarks.isEmpty(), "it is in the trash")
     }
 
     @Test
@@ -508,7 +508,7 @@ private class Server(base: BookmarksApi = FakeBookmarksApi()) : BookmarksApi by 
         if (targets.any { it != -1 && it !in folders }) throw HttpException(400, "Could not add bookmark")
         created++
         val item = bookmarkDTO(nextId++, url = request.url, title = request.title.orEmpty(), folders = targets)
-            .copy(userId = "alice")
+            .copy(userId = "alice", added = 2_000)
         bookmarks[item.id] = item
         return ok(item)
     }
