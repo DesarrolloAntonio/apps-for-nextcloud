@@ -52,7 +52,8 @@ class BoardRepositoryImplTest {
             deckApi = api,
             activityApi = StubActivityApi(),
             database = db,
-            settings = MapSettings()
+            settings = MapSettings(),
+            inTransaction = { it() }
         )
     }
 

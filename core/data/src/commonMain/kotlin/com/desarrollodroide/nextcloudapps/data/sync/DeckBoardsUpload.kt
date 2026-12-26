@@ -17,21 +17,21 @@ internal class DeckBoardsUpload(
 
     suspend fun upload(serverBoards: MutableList<Board>): Int {
         var synced = 0
+        // The ones that are not a twin of anything: they were here, or they have been given to another one.
+        val taken = boardRepository.getLocalBoardIds().toMutableSet()
 
         boardRepository.getPendingCreateBoards().forEach { board ->
             try {
                 // If the creation reached the server but its response got lost, on retry the twin has to be
                 // adopted instead of creating a duplicate. But title and color identify a board very badly, so
-                // it is only adopted if the local one is **empty**: with lists inside, merging it with someone
+                // it is only adopted if one of the two is **empty**: with lists in both, merging it with someone
                 // else's "Personal" could not be undone, while a duplicate can be seen and fixed.
                 val localHasContent = stackRepository.getPendingCreateStacks(board.id).isNotEmpty()
-                val existingServerBoard = if (localHasContent) {
-                    null
-                } else {
-                    serverBoards.firstOrNull {
-                        it.title == board.title && it.color == board.color
-                    }
-                }
+                val existingServerBoard = serverBoards.firstOrNull {
+                    // The server also gives the ones that are in its trash.
+                    it.title == board.title && it.color == board.color && it.deletedAt == 0 && it.id !in taken &&
+                        (!localHasContent || (it.stacks.isEmpty() && it.lastModified >= board.lastModified - CLOCKS_APART))
+                }?.also { taken += it.id }
 
                 if (existingServerBoard != null) {
                     // Board already exists on server with same title/color
@@ -71,6 +71,7 @@ internal class DeckBoardsUpload(
 
                     boardRepository.replacePendingBoard(board.id, created)
                     serverBoards.add(created)
+                    taken += created.id
                     synced++
                 }
             } catch (e: Exception) {
@@ -80,7 +81,7 @@ internal class DeckBoardsUpload(
 
         boardRepository.getPendingUpdateBoards().forEach { localBoard ->
             try {
-                val serverBoard = serverBoards.find { it.id == localBoard.id }
+                val serverBoard = serverBoards.find { it.id == localBoard.id && it.deletedAt == 0 }
 
                 if (serverBoard != null) {
                     // The PUT replaces the whole board: only what was edited here goes over what the server has by now.
@@ -142,5 +143,10 @@ internal class DeckBoardsUpload(
         }
 
         return synced
+    }
+
+    private companion object {
+        /** In seconds. The clock of the device may not be on time. */
+        const val CLOCKS_APART = 600
     }
 }

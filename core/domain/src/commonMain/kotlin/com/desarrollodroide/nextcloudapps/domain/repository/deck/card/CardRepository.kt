@@ -112,17 +112,30 @@ interface CardRepository {
     fun uploadedCardId(tempId: Int): Int? = null
 
     suspend fun markCardAsSynced(cardId: Int)
+
+    /**
+     * The change of a card is on the server. [sent] is the card as it was then, and [saved] as the server has left it:
+     * what has been edited in between stays queued.
+     */
+    suspend fun cardUploaded(sent: Card, saved: Card) = markCardAsSynced(sent.id)
+
+    /** An edit of a card and the queue cannot go up at once: the one that read it first would undo the other. */
+    suspend fun oneUploadAtATime(block: suspend () -> Unit) = block()
     suspend fun deletePendingCard(cardId: Int)
 
     // Offline copy-card-to-board (PENDING_CLONE) sync plumbing. Default no-ops keep test fakes
     // free of boilerplate; the production CardRepositoryImpl overrides all of these.
     suspend fun getPendingCloneOps(): List<PendingCloneOp> = emptyList()
-    suspend fun executePendingClone(op: PendingCloneOp): Result<Card> =
+    /** [made] is the copy, if the server has it already because its answer got lost. */
+    suspend fun executePendingClone(op: PendingCloneOp, made: Card? = null): Result<Card> =
         Result.failure(NotImplementedError())
 
     fun observePendingCloneCards(): kotlinx.coroutines.flow.Flow<List<Card>> =
         kotlinx.coroutines.flow.flowOf(emptyList())
     suspend fun discardPendingClone(tempCardId: Int) {}
+
+    /** The card it was a copy of does not exist any more, so it is created with what it says here. */
+    suspend fun copyBecomesNewCard(tempCardId: Int) = discardPendingClone(tempCardId)
 
     /** For uploading: fails if the board is not on the server yet. */
     suspend fun getBoardIdForStack(stackId: Int): Int

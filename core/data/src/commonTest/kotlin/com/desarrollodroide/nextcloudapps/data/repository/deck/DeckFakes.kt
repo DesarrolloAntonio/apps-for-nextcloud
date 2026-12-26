@@ -75,7 +75,11 @@ class FakeDeckStore {
     /** Wakes the `observeX()`, like Room's invalidation tracker after a write. */
     fun touch() {
         revision.value += 1
+        onWrite()
     }
+
+    /** After each write. Throwing here is what a cut does: this write is done, and the next one will not be. */
+    var onWrite: () -> Unit = {}
 
     /** A flow that re-emits the result of [query] on every write. */
     fun <T> observe(query: () -> T): Flow<T> = revision.map { query() }
@@ -358,6 +362,12 @@ class FakeCardDao(private val store: FakeDeckStore) : CardDao {
 // ── LabelDao ────────────────────────────────────────────────────────────────────────────────────
 
 class FakeLabelDao(private val store: FakeDeckStore) : LabelDao {
+
+    override suspend fun reassignBoardId(oldBoardId: Int, newBoardId: Int) {
+        store.labels.values.filter { it.boardId == oldBoardId }
+            .forEach { store.labels[it.id] = it.copy(boardId = newBoardId) }
+        store.touch()
+    }
 
     override suspend fun deleteLabelsRemovedOnServer(boardId: Int, serverIds: List<Int>) {
         store.labels.values

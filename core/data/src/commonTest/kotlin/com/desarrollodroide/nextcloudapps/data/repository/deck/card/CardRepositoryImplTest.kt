@@ -73,7 +73,8 @@ class CardRepositoryImplTest {
         fakePendingCloneOpDao = fakeDatabase.cloneOps
         repository = CardRepositoryImpl(
             deckApi = fakeDeckApi,
-            database = fakeDatabase
+            database = fakeDatabase,
+            inTransaction = { it() }
         )
     }
 

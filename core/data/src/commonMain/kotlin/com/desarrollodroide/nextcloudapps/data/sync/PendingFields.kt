@@ -1,5 +1,6 @@
 package com.desarrollodroide.nextcloudapps.data.sync
 
+import com.desarrollodroide.nextcloudapps.data.database.dao.CardDao
 import com.desarrollodroide.nextcloudapps.model.deck.SyncStatus
 
 /*
@@ -23,3 +24,7 @@ internal fun pendingFieldsAfter(current: String?, status: SyncStatus, fields: Se
     status == SyncStatus.SYNCED -> fields.joinToString(",")
     else -> (current.pendingFieldSet() + fields).joinToString(",")
 }
+
+/** A card of the list was created, changed or deleted here, and the server does not know yet. */
+internal suspend fun CardDao.hasSomethingToUpload(stackId: Int): Boolean =
+    getCardsByStackId(stackId).any { it.syncStatus != SyncStatus.SYNCED }

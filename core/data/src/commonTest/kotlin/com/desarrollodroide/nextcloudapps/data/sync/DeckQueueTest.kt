@@ -18,9 +18,11 @@ import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.deck.Board
 import com.desarrollodroide.nextcloudapps.model.deck.Owner
 import com.desarrollodroide.nextcloudapps.model.deck.Permissions
+import com.desarrollodroide.nextcloudapps.model.deck.Stack
 import com.desarrollodroide.nextcloudapps.model.deck.SyncStatus
 import com.desarrollodroide.nextcloudapps.network.api.deck.DeckApi
 import com.desarrollodroide.nextcloudapps.network.api.deck.DeckCommentsApi
+import com.desarrollodroide.nextcloudapps.network.api.deck.StacksResponse
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.CardDTO
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.CommentDTO
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.StackDTO
@@ -52,9 +54,9 @@ class DeckQueueTest {
         queue = DeckSyncManager(
             deckApi = api,
             commentsApi = comments,
-            boardRepository = BoardRepositoryImpl(api, StubActivityApi(), db, settings),
-            stackRepository = StackRepositoryImpl(api, db, settings),
-            cardRepository = CardRepositoryImpl(api, db),
+            boardRepository = BoardRepositoryImpl(api, StubActivityApi(), db, settings, inTransaction = { it() }),
+            stackRepository = StackRepositoryImpl(api, db, settings, inTransaction = { it() }),
+            cardRepository = CardRepositoryImpl(api, db, inTransaction = { it() }),
             commentRepository = CommentRepositoryImpl(comments, db.commentDao())
         )
         db.store.boards[1] = deckBoard(1)
@@ -280,7 +282,8 @@ class DeckQueueTest {
         id = 1, title = "Board 1", color = "0082c9",
         owner = Owner(primaryKey = "alice", uid = "alice", displayname = "Alice"),
         permissions = Permissions(read = true, edit = true, manage = true, share = true),
-        stacks = emptyList(), lastModified = 1
+        stacks = listOf(Stack(id = 10, title = "Stack 10", boardId = 1, order = 0, etag = null, lastModified = 1)),
+        lastModified = 1
     )
 }
 
@@ -291,6 +294,12 @@ private class ServerApi(base: DeckApi = FakeDeckApi()) : DeckApi by base {
     var createCardFailure: Exception? = null
     var copiesMade = 0
     var assignmentFailure: Exception? = null
+
+    override suspend fun getStacks(boardId: Int, modifiedSince: String?, ifNoneMatch: String?) =
+        StacksResponse(
+            stacks = listOf(StackDTO(id = 10, title = "Stack 10", boardId = 1, lastModified = 1, order = 0)),
+            etag = null
+        )
 
     override suspend fun createStack(boardId: Int, title: String, order: Int?): StackDTO {
         createStackFailure?.let { throw it }

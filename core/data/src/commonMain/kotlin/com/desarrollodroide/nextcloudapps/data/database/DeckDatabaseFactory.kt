@@ -46,12 +46,23 @@ val DECK_MIGRATION_3_4: Migration = object : Migration(3, 4) {
 /**
  * 4 → 5: `pendingFields` in `boards` and `stacks`, like the one of `cards`, and `comments.serverMessage`, the text that
  * an edit made offline replaces. All nullable: what was already queued has no record of either.
+ *
+ * Until now nobody wrote down that a card had been moved, nor told a copy that was edited from any other change. So
+ * where a queued card is counts as chosen here, and an edited copy goes back to being one.
  */
 val DECK_MIGRATION_4_5: Migration = object : Migration(4, 5) {
     override fun migrate(connection: SQLiteConnection) {
         connection.execSQL("ALTER TABLE `boards` ADD COLUMN `pendingFields` TEXT")
         connection.execSQL("ALTER TABLE `stacks` ADD COLUMN `pendingFields` TEXT")
         connection.execSQL("ALTER TABLE `comments` ADD COLUMN `serverMessage` TEXT")
+        connection.execSQL(
+            "UPDATE `cards` SET `syncStatus` = 'PENDING_CLONE' WHERE `syncStatus` = 'PENDING_UPDATE' " +
+                "AND `id` IN (SELECT `tempCardId` FROM `pending_clone_ops`)"
+        )
+        connection.execSQL(
+            "UPDATE `cards` SET `pendingFields` = `pendingFields` || ',order' " +
+                "WHERE `syncStatus` = 'PENDING_UPDATE' AND `pendingFields` IS NOT NULL"
+        )
     }
 }
 

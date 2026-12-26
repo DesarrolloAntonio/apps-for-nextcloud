@@ -31,6 +31,8 @@ interface CommentRepository {
 
     // Pending sync methods
     suspend fun getPendingCreateComments(): List<Comment>
+
+    suspend fun isHere(commentId: Int): Boolean = false
     suspend fun getPendingUpdateComments(): List<Comment>
     suspend fun getPendingDeleteComments(): List<Comment>
     fun observePendingCreateComments(): Flow<List<Comment>>

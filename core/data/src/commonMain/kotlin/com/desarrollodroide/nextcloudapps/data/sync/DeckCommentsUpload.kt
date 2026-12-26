@@ -5,9 +5,14 @@ import com.desarrollodroide.nextcloudapps.domain.repository.deck.comment.Comment
 import com.desarrollodroide.nextcloudapps.model.HttpException
 import com.desarrollodroide.nextcloudapps.model.deck.Comment
 import com.desarrollodroide.nextcloudapps.network.api.deck.DeckCommentsApi
+import com.desarrollodroide.nextcloudapps.network.ktor.isAuthorizationFailure
 import com.desarrollodroide.nextcloudapps.network.mapper.toDomain
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.CommentDTO
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.ExperimentalTime
+import kotlin.time.Instant
 
 /** Uploads the comments written, changed or deleted offline. The result is how many went up. */
 internal class DeckCommentsUpload(
@@ -34,12 +39,18 @@ internal class DeckCommentsUpload(
                     return@forEach
                 }
 
-                val created = createComment(comment, parentId).toDomain()
+                val created = alreadyThere(comment, uploadedIds.values) ?: createComment(comment, parentId).toDomain()
                 commentRepository.markCommentAsSynced(comment.id, created.id, created)
                 uploadedIds[comment.id] = created.id
                 synced++
             } catch (e: Exception) {
-                logger.e("Failed to sync comment ${comment.id}: ${e.message}", e)
+                if (e.isAuthorizationFailure() && isGone(comment.objectId)) {
+                    logger.w(e) { "Card ${comment.objectId} was deleted elsewhere, with its comments" }
+                    commentRepository.deletePendingComment(comment.id)
+                    synced++
+                } else {
+                    logger.e("Failed to sync comment ${comment.id}: ${e.message}", e)
+                }
             }
         }
 
@@ -55,7 +66,13 @@ internal class DeckCommentsUpload(
                 commentRepository.markCommentAsSynced(comment.id, updated.id, updated)
                 synced++
             } catch (e: Exception) {
-                logger.e("Failed to update comment ${comment.id}", e)
+                if (e.isDeleteRefused()) {
+                    logger.w(e) { "Comment ${comment.id} is gone or cannot be changed; its edit is dropped" }
+                    commentRepository.discardPendingComment(comment.id)
+                    synced++
+                } else {
+                    logger.e("Failed to update comment ${comment.id}", e)
+                }
             }
         }
 
@@ -85,6 +102,37 @@ internal class DeckCommentsUpload(
         }
 
         return synced
+    }
+
+    /**
+     * The comment as the server has it, if it got there in a drain that did not get the answer.
+     */
+    private suspend fun alreadyThere(comment: Comment, uploadedNow: Collection<Int>): Comment? = try {
+        commentsApi.getComments(cardId = comment.objectId, limit = 20, offset = 0).map { it.toDomain() }.firstOrNull {
+            it.message == comment.message && it.actorId == comment.actorId && it.id !in uploadedNow &&
+                !it.isOlderThan(comment) && !commentRepository.isHere(it.id)
+        }
+    } catch (e: HttpException) {
+        // Without an answer it waits: it could end up there twice.
+        logger.w(e) { "The server does not give the comments of card ${comment.objectId}; creating without looking" }
+        null
+    }
+
+    /** The same text may have been written before, so the clocks count, with room for one that is not on time. */
+    @OptIn(ExperimentalTime::class)
+    private fun Comment.isOlderThan(written: Comment): Boolean {
+        val here = Instant.parseOrNull(written.creationDateTime) ?: return false
+        val there = Instant.parseOrNull(creationDateTime) ?: return false
+        return there < here - 10.minutes
+    }
+
+    private suspend fun isGone(cardId: Int): Boolean = try {
+        commentsApi.getComments(cardId = cardId, limit = 1, offset = 0)
+        false
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        e.isDeleteRefused()
     }
 
     /** If the comment it answers has been deleted, the server refuses the answer: it goes up as one more comment. */

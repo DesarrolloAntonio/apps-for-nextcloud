@@ -202,6 +202,10 @@ class CommentRepositoryImpl(
             .map { it.toDomain().copy(replyTo = it.replyTo?.let { id -> commentDao.getCommentById(id) }?.toDomain()) }
     }
 
+    override suspend fun isHere(commentId: Int): Boolean = withContext(Dispatchers.IO) {
+        commentDao.getCommentById(commentId) != null
+    }
+
     override suspend fun getPendingUpdateComments(): List<Comment> = withContext(Dispatchers.IO) {
         commentDao.getPendingComments()
             .filter { it.syncStatus == SyncStatus.PENDING_UPDATE }

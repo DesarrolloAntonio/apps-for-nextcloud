@@ -12,6 +12,7 @@ import com.desarrollodroide.nextcloudapps.network.model.response.deck.CardDTO
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.LabelDTO
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.StackDTO
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -137,6 +138,8 @@ private class FakeCardLabelsRepository : BaseFakeCardRepository() {
 
     override suspend fun getPendingLabelAssignments() = queued.toList()
     override suspend fun getPendingLabelRemovals() = queuedForDelete.toList()
+    override fun observePendingLabelAssignments() = flowOf(queued.toList())
+    override fun observePendingLabelRemovals() = flowOf(queuedForDelete.toList())
 
     override suspend fun markCardLabelAsSynced(cardId: Int, labelId: Int) {
         markedAsSynced += cardId to labelId

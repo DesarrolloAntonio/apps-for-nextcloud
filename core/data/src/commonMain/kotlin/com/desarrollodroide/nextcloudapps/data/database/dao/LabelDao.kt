@@ -149,4 +149,8 @@ interface LabelDao {
 
     @Query("DELETE FROM labels")
     suspend fun deleteAllLabels()
+
+    /** The labels of a board created offline, when it gets its real id. */
+    @Query("UPDATE labels SET boardId = :newBoardId WHERE boardId = :oldBoardId")
+    suspend fun reassignBoardId(oldBoardId: Int, newBoardId: Int)
 }

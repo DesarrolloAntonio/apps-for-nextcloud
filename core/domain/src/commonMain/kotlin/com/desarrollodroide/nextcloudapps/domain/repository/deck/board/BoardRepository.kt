@@ -56,6 +56,9 @@ interface BoardRepository {
     /** What was edited in one of [getPendingUpdateBoards]: `title`, `color`, `archived`. Empty = not known, so all. */
     suspend fun getPendingUpdateFields(boardId: Int): Set<String> = emptySet()
     suspend fun getPendingDeleteBoards(): List<Board>
+
+    /** The ones on the device, with the ones created offline. */
+    suspend fun getLocalBoardIds(): Set<Int> = emptySet()
     suspend fun replacePendingBoard(oldId: Int, newBoard: Board)
     suspend fun markBoardAsSynced(boardId: Int)
 

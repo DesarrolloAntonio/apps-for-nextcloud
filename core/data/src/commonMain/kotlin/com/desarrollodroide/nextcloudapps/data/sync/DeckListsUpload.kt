@@ -17,6 +17,7 @@ internal class DeckListsUpload(
 
     suspend fun upload(serverBoards: MutableList<Board>): Int {
         var synced = 0
+        val serverLists = DeckServerLists(deckApi, stackRepository, serverBoards.toList())
 
         serverBoards.toList().forEachIndexed { index, board ->
             val pendingCreates = stackRepository.getPendingCreateStacks(board.id)
@@ -56,6 +57,14 @@ internal class DeckListsUpload(
             val uploaded = mutableMapOf<Int, Stack>()
             stackRepository.getPendingUpdateStacks(board.id).forEach { localStack ->
                 try {
+                    // Changing a list that somebody deleted would bring it back with all its cards. If something was
+                    // written here to go in it, the cards make it again.
+                    if (serverLists.isGone(board.id, localStack.id)) {
+                        logger.d { "List ${localStack.id} was deleted elsewhere; its change is dropped" }
+                        stackRepository.discardPendingStackUpdate(localStack.id)
+                        synced++
+                        return@forEach
+                    }
                     val touched = stackRepository.getPendingUpdateFields(localStack.id)
                     val serverStack = board.stacks.find { it.id == localStack.id }
                     fun <T> mineIfTouched(field: String, mine: T, theirs: T?): T =
@@ -93,6 +102,9 @@ internal class DeckListsUpload(
                         stackId = stack.id
                     )
                     stackRepository.deletePendingStack(stack.id)
+                    // The snapshot is saved after this, and what goes up next looks for its list in it.
+                    val current = serverBoards[index]
+                    serverBoards[index] = current.copy(stacks = current.stacks.filter { it.id != stack.id })
                     synced++
                 } catch (e: Exception) {
                     if (e.isDeleteRefused()) {

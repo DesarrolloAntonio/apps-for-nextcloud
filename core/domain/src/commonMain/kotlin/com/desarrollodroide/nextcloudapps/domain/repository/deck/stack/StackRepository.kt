@@ -78,6 +78,15 @@ interface StackRepository {
     suspend fun replacePendingStack(oldId: Int, newStack: Stack)
     suspend fun deletePendingStack(stackId: Int)
 
+    /** The list as it is on the device. */
+    suspend fun getLocalStack(stackId: Int): Stack? = null
+
+    /**
+     * [newStack] takes the place of a list that somebody deleted, only with the cards that have something to upload:
+     * the others were deleted with it.
+     */
+    suspend fun bringBackStack(oldId: Int, newStack: Stack) = replacePendingStack(oldId, newStack)
+
     /**
      * Clear the ETag cache for stacks of a specific board.
      * This forces a full refresh on the next sync.

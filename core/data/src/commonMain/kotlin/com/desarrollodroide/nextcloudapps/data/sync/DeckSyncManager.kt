@@ -22,7 +22,7 @@ class DeckSyncManager(
     private val deckApi: DeckApi,
     commentsApi: DeckCommentsApi,
     boardRepository: BoardRepository,
-    stackRepository: StackRepository,
+    private val stackRepository: StackRepository,
     cardRepository: CardRepository,
     commentRepository: CommentRepository
 ) : SyncManager {
@@ -53,6 +53,8 @@ class DeckSyncManager(
     ): Result<Int> = drainMutex.withLock { drain(serverBoards) }
 
     private suspend fun drain(serverBoards: MutableList<Board>?): Result<Int> {
+        // All the boards with their lists are a long answer to ask for when nothing goes up.
+        if (serverBoards == null && getPendingSyncCount() == 0) return Result.success(0)
         var synced = 0
 
         return runCatching {
@@ -64,9 +66,11 @@ class DeckSyncManager(
                 .toMutableList()
 
             synced += boards.upload(currentServerBoards)
+            synced += cards.uploadDeleted()
             synced += lists.upload(currentServerBoards)
-            synced += cards.upload()
-            synced += cards.uploadCopies()
+            val serverLists = DeckServerLists(deckApi, stackRepository, currentServerBoards)
+            synced += cards.upload(serverLists)
+            synced += cards.uploadCopies(serverLists)
             synced += labels.upload()
             synced += comments.upload()
             synced += assignments.upload()

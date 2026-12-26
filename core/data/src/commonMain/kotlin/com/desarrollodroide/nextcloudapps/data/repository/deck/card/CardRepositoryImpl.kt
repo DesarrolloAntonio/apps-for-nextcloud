@@ -4,9 +4,11 @@ import com.desarrollodroide.nextcloudapps.model.deck.Owner
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
 import com.desarrollodroide.nextcloudapps.data.sync.InFlightUploads
 import com.desarrollodroide.nextcloudapps.data.sync.pendingFieldSet
 import com.desarrollodroide.nextcloudapps.data.sync.pendingFieldsAfter
@@ -14,6 +16,7 @@ import com.desarrollodroide.nextcloudapps.data.sync.TempIds
 import com.desarrollodroide.nextcloudapps.data.sync.UploadedIds
 import co.touchlab.kermit.Logger
 import com.desarrollodroide.nextcloudapps.data.database.DeckDatabase
+import com.desarrollodroide.nextcloudapps.data.database.inOneTransaction
 import com.desarrollodroide.nextcloudapps.data.database.entities.CardEntity
 import com.desarrollodroide.nextcloudapps.data.database.entities.CardLabelCrossRef
 import com.desarrollodroide.nextcloudapps.data.database.mappers.toDomain
@@ -40,9 +43,14 @@ import kotlinx.coroutines.flow.map
 import kotlin.time.Clock
 import kotlin.time.ExperimentalTime
 
+@OptIn(ExperimentalTime::class)
 class CardRepositoryImpl(
     private val deckApi: DeckApi,
-    private val database: DeckDatabase
+    private val database: DeckDatabase,
+    /** Only the tests set it: a transaction needs the connections of the real Room. */
+    private val inTransaction: suspend (suspend () -> Unit) -> Unit = { database.inOneTransaction(it) },
+    /** In seconds. */
+    private val now: () -> Long = { Clock.System.now().epochSeconds }
 ) : CardRepository {
 
     private val logger = Logger.withTag("CardRepository")
@@ -52,7 +60,10 @@ class CardRepositoryImpl(
     private val pendingCloneOpDao = database.pendingCloneOpDao()
     private val commentDao = database.commentDao()
 
-    /** Deck's PUT replaces the whole card, so two edits of the same card cannot overlap. */
+    /**
+     * Deck's PUT replaces the whole card, takes it to the list it is sent to and brings it back if it was deleted. So
+     * two changes of the same card cannot overlap, whatever they are.
+     */
     private val updateMutex = Mutex()
 
     /**
@@ -76,7 +87,6 @@ class CardRepositoryImpl(
         }
     }
 
-    @OptIn(ExperimentalTime::class)
     override suspend fun createCard(
         account: NextcloudAccount,
         boardId: Int,
@@ -84,7 +94,7 @@ class CardRepositoryImpl(
         request: CreateCardRequest
     ): Result<Card> {
         // Optimistic UI: insert card locally FIRST so it appears immediately
-        val currentTime = Clock.System.now().epochSeconds
+        val currentTime = now()
         val optimisticCard = Card(
             id = TempIds.next(),
             stackId = stackId,
@@ -158,7 +168,6 @@ class CardRepositoryImpl(
         }
     }
 
-    @OptIn(ExperimentalTime::class)
     override suspend fun cloneCard(
         account: NextcloudAccount,
         targetBoardId: Int,
@@ -172,7 +181,7 @@ class CardRepositoryImpl(
         // pending_clone_ops links the placeholder to its source so the sync can reconcile the
         // temporary id with the real cloned card.
         val source = cardDao.getCardById(cardId)?.toDomain()
-        val now = Clock.System.now().epochSeconds
+        val copiedAt = now()
         val tempId = TempIds.next()
         val optimisticCard = Card(
             id = tempId,
@@ -185,8 +194,8 @@ class CardRepositoryImpl(
             done = null,
             duedate = source?.duedate,
             owner = account.username,
-            lastModified = now,
-            createdAt = now,
+            lastModified = copiedAt,
+            createdAt = copiedAt,
             deletedAt = 0,
             commentsUnread = 0,
             attachmentCount = 0,
@@ -238,28 +247,38 @@ class CardRepositoryImpl(
      * server attached (those with target-board access). Throws if the copy could not be made, so callers can leave
      * the placeholder pending. Shared by the inline [cloneCard] path and the DeckSyncManager drain.
      */
-    private suspend fun executeClone(op: PendingCloneOp): Card {
-        val serverClone = deckApi.cloneCard(
+    private suspend fun executeClone(op: PendingCloneOp, made: Card? = null): Card {
+        val serverClone = made ?: deckApi.cloneCard(
             cardId = op.sourceCardId,
             targetStackId = op.targetStackId
         ).toDomain()
+        // The server copies the card as it has it. What was written in it here and has not got there goes in the copy.
+        val source = cardDao.getCardById(op.sourceCardId)?.takeIf { it.syncStatus == SyncStatus.PENDING_UPDATE }
+        val written = source?.pendingFieldSet().orEmpty().intersect(setOf("title", "description"))
+        if (written.isNotEmpty()) {
+            cardDao.getCardById(op.tempCardId)?.let {
+                cardDao.updateCard(it.copy(pendingFields = it.pendingFieldsWith(written)))
+            }
+        }
         // The copy already exists, so the operation is over whatever happens below: repeating it would copy the card
-        // again.
-        pendingCloneOpDao.deleteByTempCardId(op.tempCardId)
-        // Replace the optimistic placeholder with the real cloned card (saves its label relations).
-        replacePendingCard(op.tempCardId, serverClone)
+        // again. Both at once: without the operation, nobody would replace the placeholder.
+        inTransaction {
+            pendingCloneOpDao.deleteByTempCardId(op.tempCardId)
+            // Replace the optimistic placeholder with the real cloned card (saves its label relations).
+            replacePendingCard(op.tempCardId, serverClone)
+        }
         serverClone.assignedUsers?.forEach { user ->
             assignedUserDao.insertAssignedUser(user.toEntity(SyncStatus.SYNCED))
         }
         logger.d { "✅ Clone reconciled: temp ${op.tempCardId} → ${serverClone.id}" }
-        return restoreWhatTheCloneDropped(op, serverClone)
+        return restoreWhatTheCloneDropped(op, serverClone, isNew = made == null)
     }
 
     /**
      * The Deck clone copies neither the due date nor the color nor the start date: they are set with a change of the
      * card. It goes to the queue first, so if it fails the copy is still complete in the end.
      */
-    private suspend fun restoreWhatTheCloneDropped(op: PendingCloneOp, serverClone: Card): Card {
+    private suspend fun restoreWhatTheCloneDropped(op: PendingCloneOp, serverClone: Card, isNew: Boolean): Card {
         // Read from the source card in Room: it is still there when the queue drains this too.
         val source = cardDao.getCardById(op.sourceCardId)
         val complete = serverClone.copy(
@@ -274,14 +293,20 @@ class CardRepositoryImpl(
         }
         if (dropped.isEmpty()) return serverClone
 
-        cardDao.getCardById(serverClone.id)?.let { entity ->
-            cardDao.updateCard(
-                entity.copy(
-                    duedate = complete.duedate, color = complete.color, startdate = complete.startdate,
-                    syncStatus = SyncStatus.PENDING_UPDATE, pendingFields = entity.pendingFieldsWith(dropped)
-                )
+        val waiting = cardDao.getCardById(serverClone.id)?.takeIf { it.syncStatus != SyncStatus.PENDING_DELETE }
+            ?: return complete
+        val editedHere = if (waiting.syncStatus == SyncStatus.SYNCED) emptySet() else waiting.pendingFieldSet()
+        cardDao.updateCard(
+            waiting.copy(
+                duedate = if ("duedate" in editedHere) waiting.duedate else complete.duedate,
+                color = if ("color" in editedHere) waiting.color else complete.color,
+                startdate = if ("startdate" in editedHere) waiting.startdate else complete.startdate,
+                syncStatus = SyncStatus.PENDING_UPDATE, pendingFields = waiting.pendingFieldsWith(dropped)
             )
-        }
+        )
+        // It was edited before being copied, or somebody may have changed it since it was made: the queue uploads it
+        // over what the server has.
+        if (editedHere.isNotEmpty() || !isNew) return complete
         try {
             // Title, description and owner go too: Deck's PUT is a FULL REPLACE, and an omitted field would be RESET.
             // The response is not stored: it comes without labels, and saving it would take the copied ones off.
@@ -300,7 +325,7 @@ class CardRepositoryImpl(
                 color = complete.color,
                 startdate = complete.startdate
             )
-            markCardAsSynced(serverClone.id)
+            if (!isDeletedHere(serverClone.id)) markCardAsSynced(serverClone.id)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -309,16 +334,17 @@ class CardRepositoryImpl(
         return complete
     }
 
-    @OptIn(ExperimentalTime::class)
     override suspend fun updateCard(
         account: NextcloudAccount,
         boardId: Int,
         stackId: Int,
         cardId: Int,
         request: UpdateCardRequest
-    ): Result<Card> = updateMutex.withLock { mergeAndUpdateCard(boardId, stackId, cardId, request) }
+    ): Result<Card> = withContext(NonCancellable) {
+        // What was typed is not in Room until its turn comes, and whoever leaves the screen meanwhile has saved it.
+        updateMutex.withLock { mergeAndUpdateCard(boardId, stackId, cardId, request) }
+    }
 
-    @OptIn(ExperimentalTime::class)
     private suspend fun mergeAndUpdateCard(
         boardId: Int,
         stackId: Int,
@@ -352,7 +378,8 @@ class CardRepositoryImpl(
             val current = deckApi.getCard(boardId = boardId, stackId = stackId, cardId = cardId).toDomain()
             val card = deckApi.updateCard(
                 boardId = boardId,
-                stackId = stackId,
+                // The PUT also moves the card to the list it is sent to, and somebody may have moved it.
+                stackId = pendingOrServer("order", listOnTheServer(boardId, current, cached), cached.stackId),
                 cardId = cardId,
                 title = request.title.orElse(pendingOrServer("title", current.title, cached.title)),
                 description = request.descriptionOver(
@@ -372,15 +399,18 @@ class CardRepositoryImpl(
                 // Guarded server-side, so omitting it preserves it. Never auto-fill: sending
                 // archived=true for an already-archived card makes the server throw. A pending archive
                 // is sent, but only if the server does not have it yet.
-                archived = request.archived.orNull()
-                    ?: cached.archived.takeIf {
-                        pendingOrServer("archived", false, true) && it != current.archived
-                    }
+                archived = request.archived.orElse(pendingOrServer("archived", current.archived, cached.archived))
+                    .takeIf { it != current.archived }
             )
 
             // Update in database as synced
             val domainCard = card.toDomain()
-            cardDao.updateCard(domainCard.toEntity())
+            val saved = domainCard.toEntity().inAListOfHere(cached.stackId)
+            inTransaction {
+                cardDao.updateCard(
+                    if (isDeletedHere(cardId)) saved.copy(syncStatus = SyncStatus.PENDING_DELETE) else saved
+                )
+            }
 
             // Save label relationships
             saveCardLabelRelations(domainCard, boardId)
@@ -399,13 +429,8 @@ class CardRepositoryImpl(
             // If network fails, update locally with pending status
             val existingCard = cardDao.getCardById(cardId)
             if (existingCard != null) {
-                val currentTime = Clock.System.now().epochSeconds
-                // Preserve PENDING_CREATE status if the card was created offline
-                val newSyncStatus = if (existingCard.syncStatus == SyncStatus.PENDING_CREATE) {
-                    SyncStatus.PENDING_CREATE
-                } else {
-                    SyncStatus.PENDING_UPDATE
-                }
+                val currentTime = now()
+                val newSyncStatus = existingCard.statusAfterAnEdit()
                 // Same merge semantics as the online path: apply the patches on top of the cached
                 // row, leave everything else untouched. `type` is never patched.
                 // And record WHAT was touched. Deck's PUT replaces the whole card, so when draining the rest
@@ -442,7 +467,6 @@ class CardRepositoryImpl(
         }
     }
 
-    @OptIn(ExperimentalTime::class)
     override suspend fun deleteCard(
         account: NextcloudAccount,
         boardId: Int,
@@ -461,7 +485,7 @@ class CardRepositoryImpl(
         // filters PENDING_DELETE). Room emits the change → ViewModels re-render instantly.
         val card = cardDao.getCardById(cardId)
         if (card != null) {
-            val currentTime = Clock.System.now().epochSeconds
+            val currentTime = now()
             cardDao.updateCard(
                 card.copy(
                     syncStatus = SyncStatus.PENDING_DELETE,
@@ -471,6 +495,13 @@ class CardRepositoryImpl(
             logger.d { "🗑️ Optimistic delete: card $cardId marked PENDING_DELETE" }
         }
 
+        // The queue would take it for one that was deleted offline, and the second one to get there is refused.
+        return InFlightUploads.track(InFlightUploads.DECK, cardId) {
+            updateMutex.withLock { deleteCardOnline(boardId, stackId, cardId, before = card) }
+        }
+    }
+
+    private suspend fun deleteCardOnline(boardId: Int, stackId: Int, cardId: Int, before: CardEntity?): Result<Unit> {
         return try {
             deckApi.deleteCard(
                 boardId = boardId,
@@ -484,15 +515,15 @@ class CardRepositoryImpl(
             Result.success(Unit)
         } catch (e: Exception) {
             // A server rejection is NOT "I am offline": the delete is undone and the user is told.
-            if (card != null && e.isServerRejection()) {
+            if (before != null && e.isServerRejection()) {
                 logger.w(e) { "The server rejected deleting card $cardId; not queued" }
-                cardDao.updateCard(card)
+                cardDao.updateCard(before)
                 return Result.failure(e)
             }
             logger.w(e) { "Failed to delete card $cardId on server; staying PENDING_DELETE for SyncManager retry" }
             // Card is already hidden from UI thanks to the optimistic mark above.
             // SyncManager will retry the server delete later.
-            if (card != null) {
+            if (before != null) {
                 Result.success(Unit) // From user perspective, it's deleted
             } else {
                 // No local card to fall back to → propagate the error
@@ -501,7 +532,6 @@ class CardRepositoryImpl(
         }
     }
     
-    @OptIn(ExperimentalTime::class)
     override suspend fun reorderCard(
         account: NextcloudAccount,
         boardId: Int,
@@ -514,12 +544,8 @@ class CardRepositoryImpl(
         val existingCard = cardDao.getCardById(cardId)
         val shiftedCards = mutableListOf<CardEntity>()
         if (existingCard != null) {
-            val currentTime = Clock.System.now().epochSeconds
-            val newSyncStatus = if (existingCard.syncStatus == SyncStatus.PENDING_CREATE) {
-                SyncStatus.PENDING_CREATE
-            } else {
-                SyncStatus.PENDING_UPDATE
-            }
+            val currentTime = now()
+            val newSyncStatus = existingCard.statusAfterAnEdit()
 
             // Shift orders of other cards in the target stack to make room
             val targetStackCards = cardDao.getCardsByStackId(newStackId)
@@ -544,6 +570,21 @@ class CardRepositoryImpl(
             cardDao.updateCard(optimisticCard)
         }
 
+        return updateMutex.withLock {
+            reorderCardOnline(boardId, stackId, cardId, order, newStackId, existingCard, shiftedCards)
+        }
+    }
+
+    /** [before] and [shifted] are the card and the ones that made room for it, as they were. */
+    private suspend fun reorderCardOnline(
+        boardId: Int,
+        stackId: Int,
+        cardId: Int,
+        order: Int,
+        newStackId: Int,
+        before: CardEntity?,
+        shifted: List<CardEntity>
+    ): Result<List<Card>> {
         return try {
             requireOnServer(cardId)
             val cards = deckApi.reorderCard(
@@ -564,10 +605,12 @@ class CardRepositoryImpl(
                     card.id != cardId
                 ) {
                     logger.d { "⏭️ Card ${card.id} pending sync; not overwriting on reorder" }
-                } else if (card.id == cardId && existingCard?.syncStatus == SyncStatus.PENDING_UPDATE) {
-                    // The moved card carried an offline edit and the reorder only uploads the position, so it
+                } else if (existing?.syncStatus == SyncStatus.PENDING_UPDATE) {
+                    // The moved card may carry an offline edit and the reorder only uploads the position, so it
                     // takes the server's position, keeps what is pending and stays queued.
-                    cardDao.updateCard(card.toEntity().withPendingFieldsFrom(existingCard))
+                    cardDao.updateCard(card.toEntity().withPendingFieldsFrom(existing, butNotItsPosition = true))
+                } else if (existing?.syncStatus == SyncStatus.PENDING_DELETE) {
+                    logger.d { "Card ${card.id} was deleted while it was being moved" }
                 } else {
                     cardDao.updateCard(card.toEntity())
                 }
@@ -580,8 +623,8 @@ class CardRepositoryImpl(
             // Without permission to move the card, the optimistic move is undone.
             if (e.isAuthorizationFailure()) {
                 logger.w(e) { "The server refuses to move card $cardId" }
-                shiftedCards.forEach { cardDao.updateCard(it) }
-                existingCard?.let { cardDao.updateCard(it) }
+                shifted.forEach { cardDao.updateCard(it) }
+                before?.let { cardDao.updateCard(it) }
                 return Result.failure(e)
             }
             logger.w(e) { "Failed to reorder card on server, saved locally as pending" }
@@ -593,6 +636,35 @@ class CardRepositoryImpl(
                 Result.failure(e)
             }
         }
+    }
+
+    /**
+     * The list where the server has the card. One that is not here is new, or it was deleted, and nobody would see the
+     * card again in it: then it goes back to the one where it is seen here.
+     */
+    private suspend fun listOnTheServer(boardId: Int, current: Card, cached: Card): Int {
+        if (current.stackId == cached.stackId) return current.stackId
+        val list = database.stackDao().getStackById(current.stackId)
+        if (list != null) {
+            // It goes to one that was deleted here, and that one is going to be deleted there too.
+            return if (list.syncStatus == SyncStatus.PENDING_DELETE) cached.stackId else current.stackId
+        }
+        val isThere = deckApi.getStacks(boardId = boardId, ifNoneMatch = null).stacks.any { it.id == current.stackId }
+        return if (isThere) current.stackId else cached.stackId
+    }
+
+    /** A list that somebody has just created is not here until the board is downloaded. */
+    private suspend fun CardEntity.inAListOfHere(otherwise: Int): CardEntity =
+        if (database.stackDao().getStackById(stackId) != null) this else copy(stackId = otherwise)
+
+    /** It can be deleted while the server answers to something else about it, and that is what the user did last. */
+    private suspend fun isDeletedHere(cardId: Int): Boolean =
+        cardDao.getCardById(cardId)?.syncStatus == SyncStatus.PENDING_DELETE
+
+    /** One that is not on the server yet still has to be created there, or copied. And a deleted one is still deleted. */
+    private fun CardEntity.statusAfterAnEdit(): SyncStatus = when (syncStatus) {
+        SyncStatus.PENDING_CREATE, SyncStatus.PENDING_CLONE, SyncStatus.PENDING_DELETE -> syncStatus
+        else -> SyncStatus.PENDING_UPDATE
     }
 
     /** The description that [this] leaves over [current]. */
@@ -611,8 +683,10 @@ class CardRepositoryImpl(
      * This row (just arrived from the server) with the fields [local] has pending upload, and still queued. A
      * null `pendingFields` = a row with no record of its fields: everything local is kept except the position.
      */
-    private fun CardEntity.withPendingFieldsFrom(local: CardEntity): CardEntity {
+    private fun CardEntity.withPendingFieldsFrom(local: CardEntity, butNotItsPosition: Boolean = false): CardEntity {
         val pendingSet = local.pendingFields?.let { local.pendingFieldSet() }
+            ?.let { if (butNotItsPosition) it - "order" else it }
+        val isMoved = pendingSet != null && "order" in pendingSet
         fun <T> fieldOf(name: String, serverValue: T, theirs: T): T =
             if (pendingSet == null || name in pendingSet) theirs else serverValue
         return copy(
@@ -623,12 +697,13 @@ class CardRepositoryImpl(
             done = fieldOf("done", done, local.done),
             color = fieldOf("color", color, local.color),
             startdate = fieldOf("startdate", startdate, local.startdate),
-            pendingFields = local.pendingFields,
-            syncStatus = SyncStatus.PENDING_UPDATE
+            stackId = if (isMoved) local.stackId else stackId,
+            order = if (isMoved) local.order else order,
+            pendingFields = pendingSet?.joinToString(","),
+            syncStatus = if (pendingSet?.isEmpty() == true) SyncStatus.SYNCED else SyncStatus.PENDING_UPDATE
         )
     }
 
-    @OptIn(ExperimentalTime::class)
     override suspend fun assignUserToCard(
         account: NextcloudAccount,
         boardId: Int,
@@ -734,7 +809,7 @@ class CardRepositoryImpl(
         labelId: Int
     ): Result<Unit> {
         return try {
-            requireOnServer(cardId)
+            requireOnServer(cardId, labelId)
             deckApi.assignLabel(
                 boardId = boardId,
                 stackId = stackId,
@@ -774,7 +849,7 @@ class CardRepositoryImpl(
         labelId: Int
     ): Result<Unit> {
         return try {
-            requireOnServer(cardId)
+            requireOnServer(cardId, labelId)
             deckApi.removeLabel(
                 boardId = boardId,
                 stackId = stackId,
@@ -836,17 +911,26 @@ class CardRepositoryImpl(
             .map { cards -> cards.map { it.toDomain() } }
     }
     
-    override suspend fun replacePendingCard(oldId: Int, newCard: Card, sent: Card?) {
+    /** All or nothing: with both cards here, the temporary one would go up again as another card. */
+    override suspend fun replacePendingCard(oldId: Int, newCard: Card, sent: Card?) = inTransaction {
         // What was edited while the card was being uploaded stays queued on top of the server's copy.
         val local = cardDao.getCardById(oldId)
-        val edited = if (local != null && sent != null) local.fieldsChangedSince(sent) else emptySet()
+        val edited = when {
+            local == null -> emptySet()
+            // The copy only says of what it is a copy, so what is written down is all that has been edited.
+            local.syncStatus == SyncStatus.PENDING_CLONE -> local.pendingFieldSet()
+            sent != null -> local.fieldsChangedSince(sent)
+            else -> emptySet()
+        }
         val newEntity = newCard.toEntity()
 
         // First the new parent, then re-point the children, and only then delete the old one: they hang from
         // `cardId` with `onDelete = CASCADE`, so deleting the temporary card first would take the comments,
         // labels and assignees added offline with it.
         cardDao.insertCard(
-            if (local == null || edited.isEmpty()) newEntity
+            // It was deleted while it was going up.
+            if (local == null && newCard.id != oldId) newEntity.copy(syncStatus = SyncStatus.PENDING_DELETE)
+            else if (local == null || edited.isEmpty()) newEntity
             else newEntity.withPendingFieldsFrom(local.copy(pendingFields = edited.joinToString(",")))
         )
         if (newCard.id != oldId) {
@@ -880,6 +964,8 @@ class CardRepositoryImpl(
         if (color != sent.color) add("color")
         if (done != sent.done) add("done")
         if (archived != sent.archived) add("archived")
+        // Not the position alone: it also changes when another card is put in the list.
+        if (stackId != sent.stackId) add("order")
     }
 
     override suspend fun markCardAsSynced(cardId: Int) {
@@ -890,26 +976,47 @@ class CardRepositoryImpl(
         }
     }
     
+    override suspend fun cardUploaded(sent: Card, saved: Card) {
+        val local = cardDao.getCardById(sent.id) ?: return
+        // Deleted while it was going up.
+        if (local.syncStatus != SyncStatus.PENDING_UPDATE) return
+        val edited = local.fieldsChangedSince(sent)
+        val wasIn = local.stackId
+        val onServer = local.copy(
+            title = saved.title, description = saved.description, duedate = saved.duedate, startdate = saved.startdate,
+            color = saved.color, done = saved.done, archived = saved.archived, stackId = saved.stackId,
+            order = saved.order, lastModified = saved.lastModified, syncStatus = SyncStatus.SYNCED, pendingFields = null
+        ).inAListOfHere(wasIn)
+        cardDao.updateCard(
+            if (edited.isEmpty()) onServer
+            else onServer.withPendingFieldsFrom(local.copy(pendingFields = edited.joinToString(",")))
+        )
+    }
+
+    override suspend fun oneUploadAtATime(block: suspend () -> Unit) = updateMutex.withLock { block() }
+
     override suspend fun deletePendingCard(cardId: Int) {
         cardDao.deleteCardById(cardId)
     }
 
     override suspend fun enqueueFields(cardId: Int, fields: Set<String>) {
         val card = cardDao.getCardById(cardId) ?: return
+        // Deleted while it was going up.
+        if (card.syncStatus == SyncStatus.PENDING_DELETE) return
         cardDao.updateCard(
             card.copy(syncStatus = SyncStatus.PENDING_UPDATE, pendingFields = card.pendingFieldsWith(fields))
         )
     }
 
     /**
-     * A card with a temporary id does not exist on the server yet, and any call with that id returns a 403
+     * A card or a label with a temporary id does not exist on the server yet, and any call with that id returns a 403
      * that would be taken for a rejection. Throwing this makes those operations take their offline path
-     * (save here and queue): the drain uploads them behind the card.
+     * (save here and queue): the drain uploads them behind it.
      */
-    private class CardNotUploaded(cardId: Int) : Exception("Card $cardId isn't on the server yet")
+    private class NotUploaded(id: Int) : Exception("$id isn't on the server yet")
 
-    private fun requireOnServer(cardId: Int) {
-        if (cardId < 0) throw CardNotUploaded(cardId)
+    private fun requireOnServer(vararg ids: Int) {
+        ids.firstOrNull { it < 0 }?.let { throw NotUploaded(it) }
     }
     
     override suspend fun findBoardIdOfStack(stackId: Int): Int? = database.stackDao().getStackById(stackId)?.boardId
@@ -927,12 +1034,18 @@ class CardRepositoryImpl(
     override suspend fun getPendingCloneOps(): List<PendingCloneOp> =
         pendingCloneOpDao.getAll().map { it.toDomain() }
 
-    override suspend fun executePendingClone(op: PendingCloneOp): Result<Card> =
-        runCatching { executeClone(op) }
+    override suspend fun executePendingClone(op: PendingCloneOp, made: Card?): Result<Card> =
+        runCatching { executeClone(op, made) }
 
     override fun observePendingCloneCards(): Flow<List<Card>> =
         cardDao.observeCardsBySyncStatus(SyncStatus.PENDING_CLONE)
             .map { cards -> cards.map { it.toDomain() } }
+
+    override suspend fun copyBecomesNewCard(tempCardId: Int) {
+        pendingCloneOpDao.deleteByTempCardId(tempCardId)
+        val copy = cardDao.getCardById(tempCardId) ?: return
+        cardDao.updateCard(copy.copy(syncStatus = SyncStatus.PENDING_CREATE, pendingFields = null))
+    }
 
     override suspend fun discardPendingClone(tempCardId: Int) {
         cardDao.deleteCardById(tempCardId)

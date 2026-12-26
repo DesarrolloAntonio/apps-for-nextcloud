@@ -143,4 +143,36 @@ class DeckMigrationTest {
         }
         v5.close()
     }
+
+    /**
+     * 4 → 5: nobody wrote down that a card had been moved, so where a queued one is counts as chosen here. And a copy
+     * that was edited before being made is still a copy.
+     */
+    @Test
+    fun aQueuedCardKeepsItsPlaceAndAnEditedCopyIsStillACopy() {
+        val v4 = helper.createDatabase(version = 4)
+        v4.insertCard(syncStatus = "PENDING_UPDATE")
+        v4.execSQL("UPDATE cards SET pendingFields = 'title'")
+        v4.execSQL(
+            "INSERT INTO cards (id, stackId, title, type, `order`, archived, owner, lastModified, createdAt, " +
+                "deletedAt, commentsUnread, commentsCount, attachmentCount, overdue, cachedAt, syncStatus, " +
+                "pendingFields) " +
+                "VALUES (-5, 1, 'Copy', 'plain', 0, 0, 'alice', 0, 0, 0, 0, 0, 0, 0, 0, 'PENDING_UPDATE', 'done')"
+        )
+        v4.execSQL(
+            "INSERT INTO pending_clone_ops (tempCardId, sourceCardId, targetBoardId, targetStackId) " +
+                "VALUES (-5, 10, 1, 1)"
+        )
+        v4.close()
+
+        val v5 = helper.runMigrationsAndValidate(version = 5, migrations = listOf(DECK_MIGRATION_4_5))
+
+        val rows = v5.prepare("SELECT syncStatus, pendingFields FROM cards ORDER BY id DESC")
+        assertEquals(true, rows.step())
+        assertEquals("PENDING_UPDATE" to "title,order", rows.getText(0) to rows.getText(1))
+        assertEquals(true, rows.step())
+        assertEquals("PENDING_CLONE" to "done", rows.getText(0) to rows.getText(1))
+        rows.close()
+        v5.close()
+    }
 }

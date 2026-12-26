@@ -1,10 +1,12 @@
 package com.desarrollodroide.nextcloudapps.data.repository.deck.board
 
+import com.desarrollodroide.nextcloudapps.data.sync.hasSomethingToUpload
 import com.desarrollodroide.nextcloudapps.data.sync.TempIds
 import com.desarrollodroide.nextcloudapps.data.sync.pendingFieldSet
 import com.desarrollodroide.nextcloudapps.data.sync.pendingFieldsAfter
 import co.touchlab.kermit.Logger
 import com.desarrollodroide.nextcloudapps.data.database.DeckDatabase
+import com.desarrollodroide.nextcloudapps.data.database.inOneTransaction
 import com.desarrollodroide.nextcloudapps.data.database.mappers.toDomain
 import com.desarrollodroide.nextcloudapps.data.database.mappers.toEntity
 import com.desarrollodroide.nextcloudapps.data.database.entities.BoardEntity
@@ -23,6 +25,7 @@ import com.desarrollodroide.nextcloudapps.network.api.activity.ActivityApi
 import com.desarrollodroide.nextcloudapps.network.api.deck.DeckApi
 import com.desarrollodroide.nextcloudapps.model.NotModifiedException
 import com.desarrollodroide.nextcloudapps.network.ktor.isAuthorizationFailure
+import com.desarrollodroide.nextcloudapps.network.ktor.isServerRejection
 import com.desarrollodroide.nextcloudapps.network.mapper.toDomain
 import com.russhwolf.settings.Settings
 import com.russhwolf.settings.set
@@ -34,11 +37,16 @@ import kotlinx.coroutines.withContext
 import kotlin.time.Clock
 import kotlin.time.ExperimentalTime
 
+@OptIn(ExperimentalTime::class)
 class BoardRepositoryImpl(
     private val deckApi: DeckApi,
     private val activityApi: ActivityApi,
     private val database: DeckDatabase,
-    private val settings: Settings
+    private val settings: Settings,
+    /** Only the tests set it: a transaction needs the connections of the real Room. */
+    private val inTransaction: suspend (suspend () -> Unit) -> Unit = { database.inOneTransaction(it) },
+    /** In seconds. */
+    private val now: () -> Long = { Clock.System.now().epochSeconds }
 ) : BoardRepository {
 
     private val logger = Logger.withTag("BoardRepository")
@@ -46,6 +54,7 @@ class BoardRepositoryImpl(
     private val labelDao = database.labelDao()
     private val aclRuleDao = database.aclRuleDao()
     private val stackDao = database.stackDao()
+    private val cardDao = database.cardDao()
 
     companion object {
         private const val KEY_BOARDS_ETAG = "deck_boards_etag"
@@ -83,13 +92,19 @@ class BoardRepositoryImpl(
     private var hasEtagToSave = false
 
     /**
-     * The lists and labels that were on the device when the server was asked. Only those can be missing from its answer
+     * What was on the device when the server was asked. Only those lists and labels can be missing from its answer
      * because they were deleted: what is created or uploaded while it travels is not in it either.
      */
-    private class LocalIds(val stacks: Set<Int>, val labels: Set<Int>)
+    private class LocalIds(val boards: Map<Int, BoardEntity>, val stacks: Set<Int>, val labels: Set<Int>)
 
-    private suspend fun localIds() =
-        LocalIds(stacks = stackDao.getAllStackIds().toSet(), labels = labelDao.getAllLabelIds().toSet())
+    private suspend fun localIds() = LocalIds(
+        boards = boardDao.getAllBoardsSync().associateBy { it.id },
+        stacks = stackDao.getAllStackIds().toSet(),
+        labels = labelDao.getAllLabelIds().toSet()
+    )
+
+    /** Something of the answer was left out because it had been deleted here, so it has to be asked for again. */
+    private var isSomethingLeftOut = false
 
     /** The ones of the last download of the list, until it reaches Room. */
     private var knownAtDownload: LocalIds? = null
@@ -128,7 +143,7 @@ class BoardRepositoryImpl(
             // Never the ones created offline: the server cannot know them yet.
             .filter {
                 it.id !in serverStackIds && it.id in known.stacks &&
-                    it.id >= 0 && it.syncStatus != SyncStatus.PENDING_CREATE
+                    it.id >= 0 && it.syncStatus != SyncStatus.PENDING_CREATE && !cardDao.hasSomethingToUpload(it.id)
             }
             .forEach { stack ->
                 logger.d { "🗑️ Deleting orphaned stack from board $boardId: ${stack.title} (id=${stack.id})" }
@@ -136,7 +151,10 @@ class BoardRepositoryImpl(
             }
         serverBoard.stacks.forEach { stack ->
             val local = stackDao.getStackById(stack.id)
-            if (local == null || local.syncStatus == SyncStatus.SYNCED) {
+            // One that was here when the server was asked has been deleted here since then.
+            val isDeletedSince = local == null && stack.id in known.stacks
+            if (isDeletedSince) isSomethingLeftOut = true
+            if (!isDeletedSince && (local == null || local.syncStatus == SyncStatus.SYNCED)) {
                 upsertStack(stack.toEntity(boardId))
             }
         }
@@ -173,9 +191,11 @@ class BoardRepositoryImpl(
     override suspend fun mergeAndSaveBoards(serverBoards: List<Board>): Result<Unit> {
         return try {
             val remoteBoardEntities = serverBoards.map { it.toEntity() }
+            isSomethingLeftOut = false
             val localBoards = boardDao.getAllBoardsSync()
-            
-            val mergedBoards = mergeBoardsWithLocalChanges(localBoards, remoteBoardEntities)
+            val known = knownAtDownload ?: localIds()
+
+            val mergedBoards = mergeBoardsWithLocalChanges(localBoards, remoteBoardEntities, knownAtDownload)
             
             val mergedIds = mergedBoards.map { it.id }.toSet()
             val localIds = localBoards.map { it.id }.toSet()
@@ -189,10 +209,14 @@ class BoardRepositoryImpl(
             // negative id and cannot appear, and one with `PENDING_UPDATE` can be missing because of a partial
             // fetch or a permission. Deleting it would take its offline stacks and cards with it by cascade.
             // Only SYNCED rows with a server id are swept; what is pending is resolved by the drain.
+            // One that the server says is deleted is another thing: nothing can be uploaded to it any more.
+            val deletedOnServer = serverBoards.filter { it.deletedAt > 0 }.map { it.id }.toSet()
             val localById = localBoards.associateBy { it.id }
             toDelete.forEach { boardId ->
                 val local = localById[boardId]
-                if (boardId < 0 || (local != null && local.syncStatus != SyncStatus.SYNCED)) {
+                if (boardId < 0 ||
+                    (local != null && local.syncStatus != SyncStatus.SYNCED && boardId !in deletedOnServer)
+                ) {
                     logger.d { "Board $boardId is not on the server but has pending changes: NOT deleting it" }
                     return@forEach
                 }
@@ -203,7 +227,6 @@ class BoardRepositoryImpl(
 
             // Pre-index serverBoards for O(1) lookup instead of O(n) per iteration
             val serverBoardsById = serverBoards.associateBy { it.id }
-            val known = knownAtDownload ?: localIds()
 
             mergedBoards.forEach { boardEntity ->
                 val serverBoard = serverBoardsById[boardEntity.id]
@@ -221,7 +244,7 @@ class BoardRepositoryImpl(
                 saveBoardRelations(serverBoard, known)
             }
             
-            if (hasEtagToSave) saveBoardsEtag(etagToSave)
+            if (hasEtagToSave) saveBoardsEtag(etagToSave.takeIf { !isSomethingLeftOut })
             etagToSave = null
             hasEtagToSave = false
             knownAtDownload = null
@@ -234,7 +257,8 @@ class BoardRepositoryImpl(
 
     private suspend fun mergeBoardsWithLocalChanges(
         localBoards: List<BoardEntity>,
-        remoteBoards: List<BoardEntity>
+        remoteBoards: List<BoardEntity>,
+        known: LocalIds?
     ): List<BoardEntity> {
         val localById = localBoards.associateBy { it.id }
         val remoteById = remoteBoards.associateBy { it.id }
@@ -251,11 +275,16 @@ class BoardRepositoryImpl(
                 local != null && remote == null -> {
                     handleLocalOnlyBoard(local)?.let { merged.add(it) }
                 }
+                // One that was here when the server was asked has been deleted here since then.
+                local == null && remote != null && known?.boards?.containsKey(id) == true -> {
+                    if (remote.deletedAt == 0) isSomethingLeftOut = true
+                }
                 local == null && remote != null -> {
                     handleRemoteOnlyBoard(remote)?.let { merged.add(it) }
                 }
                 local != null && remote != null -> {
-                    handleBoardInBothPlaces(local, remote)?.let { merged.add(it) }
+                    handleBoardInBothPlaces(local, remote, isUntouched = local == known?.boards?.get(id))
+                        ?.let { merged.add(it) }
                 }
             }
         }
@@ -264,7 +293,6 @@ class BoardRepositoryImpl(
         return merged
     }
 
-    @OptIn(ExperimentalTime::class)
     private fun handleLocalOnlyBoard(local: BoardEntity): BoardEntity? {
         if (local.id < 0) {
             return when (local.syncStatus) {
@@ -292,7 +320,7 @@ class BoardRepositoryImpl(
                 // Grace period: Keep recently synced boards that don't appear in server response
                 // This handles the Nextcloud Deck bug where cloned boards don't immediately
                 // appear in the /boards list endpoint
-                val currentTime = Clock.System.now().epochSeconds
+                val currentTime = now()
                 val boardAge = currentTime - local.lastModified
                 val gracePeriodSeconds = 120 // 2 minutes grace period
 
@@ -317,7 +345,7 @@ class BoardRepositoryImpl(
         }
     }
 
-    private fun handleBoardInBothPlaces(local: BoardEntity, remote: BoardEntity): BoardEntity? {
+    private fun handleBoardInBothPlaces(local: BoardEntity, remote: BoardEntity, isUntouched: Boolean): BoardEntity? {
         logger.d { "Board ${local.id} exists in both local and remote" }
 
         return when {
@@ -326,8 +354,12 @@ class BoardRepositoryImpl(
                 null
             }
             local.deletedAt > 0 && remote.deletedAt == 0 -> handleLocalDeletedRemoteActive(local, remote)
-            local.deletedAt == 0 && remote.deletedAt > 0 -> handleRemoteDeletedLocalActive(local, remote)
-            else -> handleNormalSync(local, remote)
+            // Also with changes made here: the server does not accept them any more.
+            local.deletedAt == 0 && remote.deletedAt > 0 -> {
+                logger.d { "Board ${local.id}: deleted on server, removing locally" }
+                null
+            }
+            else -> handleNormalSync(local, remote, isUntouched)
         }
     }
 
@@ -349,20 +381,11 @@ class BoardRepositoryImpl(
         }
     }
 
-    private fun handleRemoteDeletedLocalActive(local: BoardEntity, remote: BoardEntity): BoardEntity? {
-        return if (local.syncStatus == SyncStatus.PENDING_UPDATE && local.lastModified > remote.deletedAt) {
-            logger.d { "Board ${local.id}: local changes after server deletion, conflict!" }
-            local.copy(
-                title = "${local.title} (DELETED ON SERVER)",
-                syncStatus = SyncStatus.PENDING_UPDATE
-            )
-        } else {
-            logger.d { "Board ${local.id}: deleted on server, removing locally" }
-            null
-        }
-    }
-
-    private fun handleNormalSync(local: BoardEntity, remote: BoardEntity): BoardEntity {
+    /**
+     * @param isUntouched the row is as it was when the server was asked, so its answer is newer. The dates cannot tell:
+     * some are of the clock of the device.
+     */
+    private fun handleNormalSync(local: BoardEntity, remote: BoardEntity, isUntouched: Boolean): BoardEntity {
         return when (local.syncStatus) {
             SyncStatus.PENDING_CREATE -> {
                 logger.d { "Board ${local.id}: PENDING_CREATE but exists on server, using server version" }
@@ -378,7 +401,7 @@ class BoardRepositoryImpl(
             }
             SyncStatus.SYNCED, SyncStatus.PENDING_CLONE -> {
                 logger.d { "Board ${local.id}: both synced, comparing timestamps" }
-                if (remote.lastModified > local.lastModified || remote.deletedAt != local.deletedAt) {
+                if (isUntouched || remote.lastModified > local.lastModified || remote.deletedAt != local.deletedAt) {
                     logger.d { "Server version newer or deletedAt changed for board ${local.id}" }
                     remote.copy(syncStatus = SyncStatus.SYNCED)
                 } else {
@@ -403,7 +426,6 @@ class BoardRepositoryImpl(
         )
     }
     
-    @OptIn(ExperimentalTime::class)
     override suspend fun createBoard(account: NextcloudAccount, title: String, color: String): Result<Board> {
         return try {
             val board = deckApi.createBoard(
@@ -411,7 +433,7 @@ class BoardRepositoryImpl(
                 color = color
             )
             
-            val created = board.toDomain().withDate(Clock.System.now().epochSeconds)
+            val created = board.toDomain().withDate(now())
             upsertBoard(created.toEntity().copy(syncStatus = SyncStatus.SYNCED))
 
             Result.success(created)
@@ -423,8 +445,9 @@ class BoardRepositoryImpl(
                 return Result.failure(e)
             }
             try {
-                val currentTime = Clock.System.now().epochSeconds
+                val currentTime = now()
                 val localBoard = Board.createLocal(title = title, color = color).copy(
+                    id = TempIds.next(),
                     lastModified = currentTime
                 )
 
@@ -441,7 +464,6 @@ class BoardRepositoryImpl(
         }
     }
 
-    @OptIn(ExperimentalTime::class)
     override suspend fun refreshBoard(account: NextcloudAccount, boardId: Int): Result<Boolean> {
         val existingBoard = boardDao.getBoardById(boardId)
         val existingEtag = existingBoard?.etag
@@ -453,7 +475,7 @@ class BoardRepositoryImpl(
                 ifNoneMatch = existingEtag
             )
 
-            val currentTime = Clock.System.now().epochSeconds
+            val currentTime = now()
             val board = boardDTO.toDomain().let { domainBoard ->
                 if (domainBoard.lastModified <= 0) {
                     domainBoard.copy(lastModified = currentTime)
@@ -480,7 +502,6 @@ class BoardRepositoryImpl(
         }
     }
 
-    @OptIn(ExperimentalTime::class)
     override suspend fun updateBoard(account: NextcloudAccount, boardId: Int, request: UpdateBoardRequest): Result<Board> {
         return try {
             // It has no real id yet: it goes up with what it is now. Asked for it, the server would answer the same 403
@@ -496,7 +517,7 @@ class BoardRepositoryImpl(
                 archived = toSend.archived
             )
 
-            val currentTime = Clock.System.now().epochSeconds
+            val currentTime = now()
             val fixedBoard = board.toDomain().let { domainBoard ->
                 if (domainBoard.lastModified <= 0) {
                     domainBoard.copy(lastModified = currentTime)
@@ -516,7 +537,7 @@ class BoardRepositoryImpl(
             }
             val existingBoard = boardDao.getBoardById(boardId)
             if (existingBoard != null) {
-                val currentTime = Clock.System.now().epochSeconds
+                val currentTime = now()
                 // IMPORTANT: Preserve PENDING_CREATE status if the board was created offline.
                 // This ensures the board will be created on the server with the updated data
                 // when sync runs, rather than being discarded as a non-existent update.
@@ -564,7 +585,6 @@ class BoardRepositoryImpl(
         )
     }
 
-    @OptIn(ExperimentalTime::class)
     override suspend fun deleteBoard(account: NextcloudAccount, boardId: Int): Result<Unit> {
         val existingBoard = boardDao.getBoardById(boardId)
 
@@ -588,7 +608,7 @@ class BoardRepositoryImpl(
                 return Result.failure(e)
             }
             if (existingBoard != null) {
-                val currentTime = Clock.System.now().epochSeconds
+                val currentTime = now()
                 val deletedBoard = existingBoard.copy(
                     syncStatus = SyncStatus.PENDING_DELETE,
                     deletedAt = currentTime.toInt(),
@@ -602,7 +622,6 @@ class BoardRepositoryImpl(
         }
     }
 
-    @OptIn(ExperimentalTime::class)
     override suspend fun cloneBoard(
         account: NextcloudAccount,
         boardId: Int,
@@ -625,7 +644,7 @@ class BoardRepositoryImpl(
             )
 
             // Server returns lastModified=0 for cloned boards, fix it with current time
-            val currentTime = Clock.System.now().epochSeconds
+            val currentTime = now()
             val clonedBoard = board.toDomain().let { domainBoard ->
                 if (domainBoard.lastModified <= 0) {
                     domainBoard.copy(lastModified = currentTime)
@@ -677,6 +696,8 @@ class BoardRepositoryImpl(
             .map { it.toDomain() }
     }
     
+    override suspend fun getLocalBoardIds(): Set<Int> = boardDao.getAllBoardsSync().map { it.id }.toSet()
+
     override suspend fun getPendingUpdateFields(boardId: Int): Set<String> =
         boardDao.getBoardById(boardId)?.pendingFields.pendingFieldSet()
 
@@ -685,8 +706,8 @@ class BoardRepositoryImpl(
             .map { it.toDomain() }
     }
     
-    @OptIn(ExperimentalTime::class)
-    override suspend fun replacePendingBoard(oldId: Int, newBoard: Board) {
+    /** All or nothing: with both boards here, the temporary one would go up again as another board. */
+    override suspend fun replacePendingBoard(oldId: Int, newBoard: Board) = inTransaction {
         val localDate = boardDao.getBoardById(oldId)?.lastModified ?: 0
         val syncedBoard = newBoard.withDate(localDate).toEntity().copy(syncStatus = SyncStatus.SYNCED)
 
@@ -694,7 +715,7 @@ class BoardRepositoryImpl(
         // the board just saved, with its lists and cards by CASCADE.
         if (oldId == newBoard.id) {
             upsertBoard(syncedBoard)
-            return
+            return@inTransaction
         }
 
         // The new board goes FIRST: the stacks cannot point to a board that is not in the table yet.
@@ -705,6 +726,7 @@ class BoardRepositoryImpl(
         stackDao.getStacksByBoardId(oldId).forEach { stack ->
             upsertStack(stack.copy(boardId = newBoard.id))
         }
+        labelDao.reassignBoardId(oldId, newBoard.id)
 
         // Now safe to delete old board (children already point to new ID)
         boardDao.deleteBoardById(oldId)
@@ -859,8 +881,8 @@ class BoardRepositoryImpl(
             .map { it.toDomain() }
     }
 
-    override suspend fun replacePendingLabel(oldId: Int, newLabel: Label) {
-        // Atomic transaction: delete old + insert new
+    /** All or nothing: between two of its writes, the cards are without the label. */
+    override suspend fun replacePendingLabel(oldId: Int, newLabel: Label) = inTransaction {
         // First get the old label to know the boardId
         val oldLabel = labelDao.getPendingLabels().find { it.id == oldId }
         if (oldLabel != null) {
@@ -870,8 +892,10 @@ class BoardRepositoryImpl(
             // 2. Delete the old label (Cascade will remove the cross-refs from DB)
             labelDao.deleteLabelById(oldId)
             
-            // 3. Insert the new synced label
-            labelDao.insertLabel(newLabel.toEntity(oldLabel.boardId).copy(syncStatus = SyncStatus.SYNCED))
+            // 3. Insert the new synced label. If it is already here, it stays with the cards that have it.
+            labelDao.insertLabelIfNotExists(
+                newLabel.toEntity(oldLabel.boardId).copy(syncStatus = SyncStatus.SYNCED)
+            )
             
             // 4. Restore cross-references pointing to the NEW label ID
             existingCrossRefs.forEach { crossRef ->
@@ -906,7 +930,6 @@ class BoardRepositoryImpl(
     }
 
     // Label operations
-    @OptIn(ExperimentalTime::class)
     override suspend fun createLabel(
         account: NextcloudAccount,
         boardId: Int,
@@ -929,12 +952,12 @@ class BoardRepositoryImpl(
 
             label
         }.recoverCatching { e ->
-            // The server says no: queued, it would be retried forever.
-            if (e.isAuthorizationFailure()) throw e
+            // The server says no, also to a name that the board already has: queued, it would be retried forever.
+            if (e.isServerRejection()) throw e
             logger.w(e) { "Failed to create label online, creating offline" }
             
             // Create offline label with temporary negative ID
-            val currentTime = Clock.System.now().epochSeconds
+            val currentTime = now()
             val localLabel = Label(
                 id = TempIds.next(),
                 title = title,
@@ -952,7 +975,6 @@ class BoardRepositoryImpl(
         }
     }
 
-    @OptIn(ExperimentalTime::class)
     override suspend fun updateLabel(
         account: NextcloudAccount,
         boardId: Int,
@@ -977,12 +999,12 @@ class BoardRepositoryImpl(
 
             label
         }.recoverCatching { e ->
-            if (e.isAuthorizationFailure()) throw e
+            if (e.isServerRejection()) throw e
             logger.w(e) { "Failed to update label online, updating locally" }
 
             val existingLabel = labelDao.getLabelsByBoardIdSync(boardId).find { it.id == labelId }
             if (existingLabel != null) {
-                val currentTime = Clock.System.now().epochSeconds
+                val currentTime = now()
                 // Preserve PENDING_CREATE status if the label was created offline
                 val newSyncStatus = if (existingLabel.syncStatus == SyncStatus.PENDING_CREATE) {
                     SyncStatus.PENDING_CREATE
@@ -1004,7 +1026,6 @@ class BoardRepositoryImpl(
         }
     }
 
-    @OptIn(ExperimentalTime::class)
     override suspend fun deleteLabel(
         account: NextcloudAccount,
         boardId: Int,
@@ -1028,7 +1049,7 @@ class BoardRepositoryImpl(
             
             val existingLabel = labelDao.getLabelsByBoardIdSync(boardId).find { it.id == labelId }
             if (existingLabel != null) {
-                val currentTime = Clock.System.now().epochSeconds
+                val currentTime = now()
                 val deletedLabel = existingLabel.copy(
                     syncStatus = SyncStatus.PENDING_DELETE,
                     lastModified = currentTime

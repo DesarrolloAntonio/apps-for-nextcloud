@@ -54,6 +54,7 @@ class DeckSyncManagerErrorTest {
     
     @Test
     fun `sync fails when getBoards throws exception`() = runTest {
+        fakeBoardRepository.pendingCreateBoards += createTestBoard(id = -1, title = "Board 1")
         errorDeckApi.shouldFailGetBoards = true
         
         val result = syncManager.syncPendingOperations(
@@ -126,6 +127,7 @@ class DeckSyncManagerErrorTest {
     
     @Test
     fun `sync handles network timeout gracefully`() = runTest {
+        fakeBoardRepository.pendingCreateBoards += createTestBoard(id = -1, title = "Board 1")
         errorDeckApi.shouldTimeout = true
         
         val result = syncManager.syncPendingOperations(
@@ -140,6 +142,7 @@ class DeckSyncManagerErrorTest {
     
     @Test
     fun `sync handles 401 unauthorized gracefully`() = runTest {
+        fakeBoardRepository.pendingCreateBoards += createTestBoard(id = -1, title = "Board 1")
         errorDeckApi.shouldReturn401 = true
         
         val result = syncManager.syncPendingOperations(
@@ -169,6 +172,7 @@ class DeckSyncManagerErrorTest {
     
     @Test
     fun `sync handles 500 server error gracefully`() = runTest {
+        fakeBoardRepository.pendingCreateBoards += createTestBoard(id = -1, title = "Board 1")
         errorDeckApi.shouldReturn500 = true
         
         val result = syncManager.syncPendingOperations(
@@ -183,6 +187,7 @@ class DeckSyncManagerErrorTest {
     
     @Test
     fun `sync with invalid json response fails gracefully`() = runTest {
+        fakeBoardRepository.pendingCreateBoards += createTestBoard(id = -1, title = "Board 1")
         errorDeckApi.shouldReturnInvalidJson = true
         
         val result = syncManager.syncPendingOperations(

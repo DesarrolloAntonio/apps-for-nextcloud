@@ -1,5 +1,6 @@
 package com.desarrollodroide.nextcloudapps.data.repository.deck.stack
 
+import com.desarrollodroide.nextcloudapps.data.sync.hasSomethingToUpload
 import com.desarrollodroide.nextcloudapps.data.sync.TempIds
 import com.desarrollodroide.nextcloudapps.data.sync.pendingFieldSet
 import com.desarrollodroide.nextcloudapps.data.sync.pendingFieldsAfter
@@ -7,6 +8,7 @@ import androidx.room.immediateTransaction
 import androidx.room.useWriterConnection
 import co.touchlab.kermit.Logger
 import com.desarrollodroide.nextcloudapps.data.database.DeckDatabase
+import com.desarrollodroide.nextcloudapps.data.database.inOneTransaction
 import com.desarrollodroide.nextcloudapps.data.database.entities.CardLabelCrossRef
 import com.desarrollodroide.nextcloudapps.domain.repository.deck.stack.StackRepository
 import com.desarrollodroide.nextcloudapps.model.HttpException
@@ -38,7 +40,9 @@ import kotlin.time.ExperimentalTime
 class StackRepositoryImpl(
     private val deckApi: DeckApi,
     private val database: DeckDatabase,
-    private val settings: Settings
+    private val settings: Settings,
+    /** Only the tests set it: a transaction needs the connections of the real Room. */
+    private val inTransaction: suspend (suspend () -> Unit) -> Unit = { database.inOneTransaction(it) }
 ) : StackRepository {
 
     private val logger = Logger.withTag("StackRepository")
@@ -70,10 +74,10 @@ class StackRepositoryImpl(
                 boardId = boardId,
                 ifNoneMatch = getStacksEtag(boardId)
             )
-            saveStacksToDatabase(response.stacks, boardId, known)
+            val isAllSaved = saveStacksToDatabase(response.stacks, boardId, known)
             // After saving, never before: with the ETag stored and the write failed, the server would
-            // answer 304 from then on and the board would stay stale.
-            saveStacksEtag(boardId, response.etag)
+            // answer 304 from then on and the board would stay stale. The same if something was left out.
+            saveStacksEtag(boardId, response.etag.takeIf { isAllSaved })
             markDownloaded(boardId)
 
             val savedStacks = stackDao.getStacksByBoardId(boardId).map { it.toDomain() }
@@ -292,6 +296,10 @@ class StackRepositoryImpl(
         stackId: Int
     ): Result<Unit> {
         return try {
+            // Somebody may have moved to another list a card that was deleted in this one, so the card goes first.
+            if (cardDao.getCardsByStackId(stackId).any { it.syncStatus == SyncStatus.PENDING_DELETE }) {
+                throw IllegalStateException("List $stackId has cards that are waiting to be deleted")
+            }
             deckApi.deleteStack(
                 boardId = boardId,
                 stackId = stackId
@@ -336,12 +344,12 @@ class StackRepositoryImpl(
         stacks: List<StackDTO>,
         boardId: Int,
         known: LocalIds
-    ) {
+    ): Boolean {
         // A single transaction: it prevents multiple Flow emissions and improves performance.
-        database.useWriterConnection { transactor ->
-            transactor.immediateTransaction { saveStacksInTransaction(stacks, boardId, known) }
-        }
+        var isAllSaved = false
+        inTransaction { isAllSaved = saveStacksInTransaction(stacks, boardId, known) }
         logger.d { "✅ Saved ${stacks.size} stacks with cards in single transaction" }
+        return isAllSaved
     }
 
     /**
@@ -349,14 +357,25 @@ class StackRepositoryImpl(
      * `useWriterConnection` needs Room's real connection manager, which a fake database does not have.
      *
      * @param known what was on the device when the server was asked. Only that can be missing because it was deleted.
+     * @return `false` if something of the answer was left out, so it has to be asked for again.
      */
-    internal suspend fun saveStacksInTransaction(stacks: List<StackDTO>, boardId: Int, known: LocalIds) {
+    internal suspend fun saveStacksInTransaction(answer: List<StackDTO>, boardId: Int, known: LocalIds): Boolean {
+        var isAllSaved = true
+        // One with the name of a list that is still waiting to be created is that list, which got there but its answer
+        // did not. The queue looks for it among the ones that are not here.
+        val waitingLists = stackDao.getStacksByBoardId(boardId)
+            .filter { it.syncStatus == SyncStatus.PENDING_CREATE }.map { it.title }.toSet()
+        val stacks = answer.filterNot {
+            // One that was here when the server was asked has been deleted here since then.
+            stackDao.getStackById(it.id) == null && (it.id in known.stacks || it.title in waitingLists)
+        }
+        if (stacks.size < answer.size) isAllSaved = false
         val serverStackIds = stacks.map { it.id }.toSet()
         stackDao.getStacksByBoardId(boardId)
             // Never the ones created offline: the server cannot know them yet.
             .filter {
                 it.id !in serverStackIds && it.id in known.stacks &&
-                    it.id >= 0 && it.syncStatus != SyncStatus.PENDING_CREATE
+                    it.id >= 0 && it.syncStatus != SyncStatus.PENDING_CREATE && !cardDao.hasSomethingToUpload(it.id)
             }
             .forEach { stack ->
                 logger.d { "🗑️ Deleting orphaned stack: ${stack.title} (id=${stack.id})" }
@@ -371,13 +390,30 @@ class StackRepositoryImpl(
                 upsertStack(stackDto.toDomain().toEntity(boardId))
             }
         }
+        val waiting = stackDao.getStacksByBoardId(boardId).flatMap { cardDao.getCardsByStackId(it.id) }
+            .filter { it.syncStatus == SyncStatus.PENDING_CREATE || it.syncStatus == SyncStatus.PENDING_CLONE }
+        val cardsThere = stacks.flatMap { it.cards.orEmpty() }.associateBy { it.id }
+        val sourceOf = database.pendingCloneOpDao().getAll().associate { it.tempCardId to cardsThere[it.sourceCardId] }
 
         // All the cards are saved before cleaning up any stack, so a card moved on the server already
         // points at its new stack. Otherwise it would look deleted in the old one, and deleting it would
         // take its comments with it by CASCADE.
         stacks.forEach { stackDto ->
             stackDto.cards?.let { cards ->
-                saveCardsWithRelationsInTransaction(cards.map { it.toDomain() }, boardId)
+                // One that says the same as a card that is still waiting to be created is that card, which got there
+                // but its answer did not. The queue looks for it among the ones that are not here.
+                val new = cards.map { it.toDomain() }.filterNot { card ->
+                    // A copy says what its card says there, which may not be how it is seen here.
+                    fun isTheSame(title: String, text: String?) =
+                        card.title == title && card.description.orEmpty() == text.orEmpty()
+                    // And one that was here when the server was asked has been deleted here since then.
+                    cardDao.getCardById(card.id) == null && (card.id in known.cards || waiting.any { mine ->
+                        mine.stackId == card.stackId && (isTheSame(mine.title, mine.description) ||
+                            sourceOf[mine.id]?.let { isTheSame(it.title, it.description) } == true)
+                    })
+                }
+                if (new.size < cards.size) isAllSaved = false
+                saveCardsWithRelationsInTransaction(new, boardId)
             }
         }
 
@@ -388,14 +424,23 @@ class StackRepositoryImpl(
                     // Pending and local-only cards are not on the server yet, and archived ones are not
                     // returned by `/stacks`, so their absence does not mean they were deleted.
                     it.id !in remoteCardIds && it.id in known.cards &&
-                        it.syncStatus == SyncStatus.SYNCED && it.id > 0 && !it.archived
+                        it.syncStatus == SyncStatus.SYNCED && it.id > 0 && !it.archived && !hasSomethingWaiting(it.id)
                 }
                 .forEach { card ->
                     logger.d { "🗑️ Removing card ${card.id} (${card.title}) from stack ${stackDto.id} - deleted on server" }
                     cardDao.deleteCardById(card.id)
                 }
         }
+        return isAllSaved
     }
+
+    /** It may have been archived and not deleted, and then what is waiting in it can still go up. */
+    private suspend fun hasSomethingWaiting(cardId: Int): Boolean =
+        database.commentDao().getPendingComments().any { it.cardId == cardId } ||
+            listOf(SyncStatus.PENDING_CREATE, SyncStatus.PENDING_DELETE).any { status ->
+                database.assignedUserDao().getAssignedUsersBySyncStatus(status).any { it.cardId == cardId } ||
+                    labelDao.getCardLabelsBySyncStatus(status).any { it.cardId == cardId }
+            }
 
     private suspend fun saveCardsWithRelationsInTransaction(cards: List<Card>, boardId: Int) {
         val assignedUserDao = database.assignedUserDao()
@@ -451,7 +496,12 @@ class StackRepositoryImpl(
 
                 card.assignedUsers?.forEach { assignedUser ->
                     try {
-                        assignedUserDao.insertAssignedUser(assignedUser.toEntity())
+                        // Somebody taken off the card here is still on it there until the queue goes up.
+                        val uid = assignedUser.participant.uid
+                        val waiting = assignedUserDao.getAssignedUserByCardAndUser(card.id, uid)
+                        if (waiting?.syncStatus != SyncStatus.PENDING_DELETE) {
+                            assignedUserDao.insertAssignedUser(assignedUser.toEntity())
+                        }
                     } catch (e: Exception) {
                         logger.w(e) { "Failed to insert assigned user" }
                     }
@@ -540,14 +590,15 @@ class StackRepositoryImpl(
         stackDao.undoLocalDelete(stackId)
     }
 
-    override suspend fun replacePendingStack(oldId: Int, newStack: Stack) {
+    /** All or nothing: with both lists here, the temporary one would go up again as another list. */
+    override suspend fun replacePendingStack(oldId: Int, newStack: Stack) = inTransaction {
         val syncedStack = newStack.toEntity(newStack.boardId).copy(syncStatus = SyncStatus.SYNCED)
 
         // Same id = nothing to replace. Without the guard, the deleteStackById below would delete the
         // stack just re-pointed and take its cards with it by CASCADE.
         if (oldId == newStack.id) {
             upsertStack(syncedStack)
-            return
+            return@inTransaction
         }
 
         // The new list goes FIRST: the cards cannot point to a stack that is not in the table yet.
@@ -559,6 +610,16 @@ class StackRepositoryImpl(
         }
 
         stackDao.deleteStackById(oldId)
+    }
+
+    override suspend fun getLocalStack(stackId: Int): Stack? = stackDao.getStackById(stackId)?.toDomain()
+
+    override suspend fun bringBackStack(oldId: Int, newStack: Stack) {
+        cardDao.getCardsByStackId(oldId)
+            // One with something waiting may have been moved elsewhere by somebody, and it can still go up.
+            .filter { it.syncStatus == SyncStatus.SYNCED && !hasSomethingWaiting(it.id) }
+            .forEach { cardDao.deleteCardById(it.id) }
+        replacePendingStack(oldId, newStack)
     }
 
     override suspend fun deletePendingStack(stackId: Int) {
