@@ -1,5 +1,7 @@
 package com.desarrollodroide.nextcloudapps.feature.login.ui.models
 
+import com.desarrollodroide.nextcloudapps.model.text.UiText
+
 data class LoginFormState(
     val serverUrl: String = "",
     val urlError: Boolean = false,
@@ -15,4 +17,6 @@ data class LoginFormState(
      * addresses (the normal case for a home Nextcloud) it is `false` and nothing is shown.
      */
     val insecureConnectionWarning: Boolean = false,
+    /** What signing in would delete, waiting for the user to decide. See `LoginViewModel.answerChangesToLose`. */
+    val changesToLose: UiText? = null,
 )

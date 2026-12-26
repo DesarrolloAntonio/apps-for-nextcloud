@@ -344,6 +344,10 @@
     <string name="message_login_wrong_password">Invalid username or password.</string>
     <string name="message_login_needs_2fa">This account requires 2FA. Please use the standard login flow.</string>
     <string name="message_login_not_started">Failed to start login flow</string>
+    <plurals name="message_login_loses_changes">
+        <item quantity="one">There is %1$d change made as %2$s that hasn\'t been uploaded yet, and signing in with this account deletes it. To keep it, cancel and sign in as before.</item>
+        <item quantity="other">There are %1$d changes made as %2$s that haven\'t been uploaded yet, and signing in with this account deletes them. To keep them, cancel and sign in as before.</item>
+    </plurals>
     <string name="message_session_not_saved">Signed in, but the session couldn\'t be saved on this device. Please try again.</string>
     <string name="message_login_code_not_nextcloud">That code isn\'t a Nextcloud login code. On your server, open Settings → Security → Create new app password to get one.</string>
     <string name="message_login_code_damaged">That Nextcloud login code is incomplete or damaged. Generate a new one and scan it again.</string>

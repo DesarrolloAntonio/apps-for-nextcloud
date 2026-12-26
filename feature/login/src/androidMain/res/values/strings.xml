@@ -32,4 +32,6 @@
     <string name="login_login_to_nextcloud">Login to Nextcloud</string>
     <string name="login_couldnt_load_the_login_page_check_your">Couldn\'t load the login page. Check your connection.</string>
     <string name="login_or">or</string>
+    <string name="login_changes_to_lose_title">Changes not uploaded</string>
+    <string name="login_lose_changes">Delete and sign in</string>
 </resources>

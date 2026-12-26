@@ -78,8 +78,25 @@ class AuthRepositorySessionTest {
         repository.clearSession()
 
         assertFalse(repository.isLocalDataFromAnotherAccount(stored))
+        val owner = assertNotNull(repository.localDataOwner())
+        assertEquals(stored.username to stored.serverUrl, owner.username to owner.serverUrl)
         assertTrue(repository.isLocalDataFromAnotherAccount(stored.copy(username = "another")))
         assertTrue(repository.isLocalDataFromAnotherAccount(stored.copy(serverUrl = "https://another.example.com")))
+    }
+
+    @Test
+    fun `the owner of the data is found again with its id`() = runTest {
+        // News keeps its rows by the id of the account, and without it their changes would not be counted.
+        val repository = repo(FakeAuthApi { null }, StandardTestDispatcher(testScheduler))
+        val answer = PollResponse("https://cloud.example.com:8443", "ana@example.com", "pw")
+        val account = repository.createAccountFromPollResponse(answer, "https://cloud.example.com:8443", true)
+
+        repository.setLocalDataOwner(account)
+
+        val owner = assertNotNull(repository.localDataOwner())
+        assertEquals(
+            listOf(account.id, account.username, account.serverUrl), listOf(owner.id, owner.username, owner.serverUrl)
+        )
     }
 
     @Test

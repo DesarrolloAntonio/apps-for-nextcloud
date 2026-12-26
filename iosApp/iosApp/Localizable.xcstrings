@@ -1428,6 +1428,16 @@
         }
       }
     },
+    "Changes not uploaded" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cambios sin subir"
+          }
+        }
+      }
+    },
     "Check your connection and open this tab again" : {
       "localizations" : {
         "es" : {
@@ -1988,6 +1998,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "¿Eliminar «%@»? No se puede deshacer."
+          }
+        }
+      }
+    },
+    "Delete and sign in" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Borrar y entrar"
           }
         }
       }

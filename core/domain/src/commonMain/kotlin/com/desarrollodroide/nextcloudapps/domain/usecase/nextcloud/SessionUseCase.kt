@@ -21,6 +21,10 @@ fun interface PlatformAccountData {
     suspend fun clear()
 }
 
+/** Signing in would delete [count] changes that [owner] made on this device and that have not been uploaded. */
+class UnsentChangesException(val count: Int, val owner: NextcloudAccount) :
+    IllegalStateException("$count changes of another account have not been uploaded")
+
 class SessionUseCase(
     private val authRepository: AuthRepository,
     private val boardRepository: BoardRepository,
@@ -32,6 +36,8 @@ class SessionUseCase(
     private val bookmarksRepository: BookmarksRepository? = null,
     private val stackRepository: StackRepository? = null,
     private val platformData: PlatformAccountData? = null,
+    /** How many changes of an account are waiting on this device. See [ObservePendingOfflineChangesUseCase]. */
+    private val pendingChangesOf: suspend (NextcloudAccount) -> Int = { 0 },
     // Injectable so tests can skip the platform WebView: its cleanup callback never arrives in a
     // Kotlin/Native test binary, and the logout would never finish.
     private val clearWebViewCookies: suspend () -> Unit = ::clearWebViewSession
@@ -73,9 +79,13 @@ class SessionUseCase(
      * and what had not been uploaded would go up to its server.
      *
      * It goes before saving the session because that is what starts the uploads.
+     *
+     * If something of it has not been uploaded, nothing is done and it fails with [UnsentChangesException]: it can be the
+     * same person, who has written the name in another way. With [discardUnsentChanges] it is deleted too.
      */
-    suspend fun startSession(account: NextcloudAccount): Result<Unit> {
+    suspend fun startSession(account: NextcloudAccount, discardUnsentChanges: Boolean = false): Result<Unit> {
         if (authRepository.isLocalDataFromAnotherAccount(account)) {
+            if (!discardUnsentChanges) unsentChanges()?.let { return Result.failure(it) }
             logger.w { "The data on the device belongs to another account; deleting it" }
             clearLocalData()
         }
@@ -84,6 +94,15 @@ class SessionUseCase(
             // Nobody will use the password that has just been created.
             .onFailure { authRepository.revokeAppPassword(account) }
     }
+
+    private suspend fun unsentChanges(): UnsentChangesException? {
+        val owner = authRepository.localDataOwner() ?: return null
+        val count = pendingChangesOf(owner)
+        return if (count > 0) UnsentChangesException(count, owner) else null
+    }
+
+    /** The user does not go on with the [account] that was going to sign in: its new password is of no use. */
+    suspend fun giveUpSession(account: NextcloudAccount) = authRepository.revokeAppPassword(account)
 
     suspend fun getCurrentSession(): NextcloudAccount? {
         return authRepository.getCurrentSession()

@@ -6,6 +6,7 @@ import kotlinx.coroutines.test.runTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertIs
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -29,9 +30,13 @@ class SessionUseCaseTest {
         useCase = SessionUseCase(
             authRepository, boardRepository, newsRepository,
             platformData = { platformClears++ },
+            pendingChangesOf = { if (it == authRepository.localDataOwner) unsent else 0 },
             clearWebViewCookies = { webViewClears++ }
         )
     }
+
+    /** The changes that the owner of what is on the device has not uploaded. */
+    private var unsent = 0
 
     // MARK: - getCurrentSession
 
@@ -152,6 +157,37 @@ class SessionUseCaseTest {
         assertEquals(1, newsRepository.clearLocalCacheCalls.size)
         assertEquals(1, platformClears)
         assertEquals(1, sessionsWhenCleared, "the new session starts the uploads, so the data has to be gone before")
+    }
+
+    @Test
+    fun `with something not uploaded another account does not sign in without asking`() = runTest {
+        useCase.startSession(testAccount())
+        useCase.signInAgain()
+        unsent = 3
+        val another = testAccount().copy(username = "another")
+
+        val failure = useCase.startSession(another).exceptionOrNull()
+
+        val asked = assertIs<UnsentChangesException>(failure)
+        assertEquals(3 to "testuser", asked.count to asked.owner.username)
+        assertEquals(0, boardRepository.clearLocalCacheCalls.size, "nothing is deleted yet")
+        assertEquals(testAccount(), authRepository.localDataOwner)
+        assertEquals(listOf(testAccount()), authRepository.saveSessionCalls, "nor has it signed in")
+        assertEquals(0, authRepository.revokedPasswords.size, "its password is still of use if the user goes on")
+
+        useCase.startSession(another, discardUnsentChanges = true).getOrThrow()
+
+        assertEquals(1, boardRepository.clearLocalCacheCalls.size)
+        assertEquals(another, authRepository.saveSessionCalls.last())
+    }
+
+    @Test
+    fun `whoever does not go on leaves no password on the server`() = runTest {
+        val another = testAccount().copy(username = "another")
+
+        useCase.giveUpSession(another)
+
+        assertEquals(listOf(another), authRepository.revokedPasswords)
     }
 
     @Test

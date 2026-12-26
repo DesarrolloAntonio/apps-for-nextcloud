@@ -32,4 +32,6 @@
     <string name="login_login_to_nextcloud">Iniciar sesión en Nextcloud</string>
     <string name="login_couldnt_load_the_login_page_check_your">No se ha podido cargar la página de inicio de sesión. Comprueba la conexión.</string>
     <string name="login_or">o</string>
+    <string name="login_changes_to_lose_title">Cambios sin subir</string>
+    <string name="login_lose_changes">Borrar y entrar</string>
 </resources>

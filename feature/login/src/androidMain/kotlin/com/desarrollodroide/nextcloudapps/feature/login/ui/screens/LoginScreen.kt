@@ -17,6 +17,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.desarrollodroide.nextcloudapps.feature.login.navigation.LoginNavigator
+import com.desarrollodroide.nextcloudapps.feature.login.ui.components.ChangesToLoseDialog
 import com.desarrollodroide.nextcloudapps.feature.login.ui.components.CredentialsBottomSheet
 import com.desarrollodroide.nextcloudapps.feature.login.ui.components.FloatingCloudsDecoration
 import com.desarrollodroide.nextcloudapps.feature.login.ui.components.FooterSection
@@ -62,6 +63,14 @@ fun LoginScreenRoute(
         onDismissWebView = viewModel::dismissWebView,
         clearErrors = viewModel::clearErrors
     )
+
+    loginFormState.changesToLose?.let { changes ->
+        ChangesToLoseDialog(
+            changes = changes.asString(LocalResources.current),
+            onGoOn = { viewModel.answerChangesToLose(isLosingThem = true) },
+            onCancel = { viewModel.answerChangesToLose(isLosingThem = false) }
+        )
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

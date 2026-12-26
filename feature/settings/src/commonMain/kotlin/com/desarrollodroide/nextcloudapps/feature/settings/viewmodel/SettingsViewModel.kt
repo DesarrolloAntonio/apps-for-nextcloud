@@ -49,7 +49,7 @@ class SettingsViewModel(
                         pendingOfflineChanges = 0
                     )
                 }
-                observePendingOfflineChangesUseCase(account).collect { total ->
+                observePendingOfflineChangesUseCase.onlyHere(account).collect { total ->
                     _state.update { it.copy(pendingOfflineChanges = total) }
                 }
             }

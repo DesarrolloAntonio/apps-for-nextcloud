@@ -25,10 +25,10 @@ class ObservePendingOfflineChangesUseCaseTest {
 
     private val account = testAccount()
 
-    private fun useCase(deck: Int = 0, notes: Int = 0, bookmarks: Int = 0, news: Int = 0) =
+    private fun useCase(deck: Int = 0, notes: Int = 0, bookmarks: Int = 0, news: Int = 0, conflicts: Int = 0) =
         ObservePendingOfflineChangesUseCase(
             deckSyncManager = FakeDeckSync(deck),
-            notesSyncManager = FakeNotesSync(notes),
+            notesSyncManager = FakeNotesSync(notes, conflicts),
             bookmarksSyncManager = FakeBookmarksSync(bookmarks),
             newsSyncManager = FakeNewsSync(news)
         )
@@ -65,6 +65,12 @@ class ObservePendingOfflineChangesUseCaseTest {
     }
 
     @Test
+    fun `a note in conflict does not go up by itself but would be lost`() = runTest {
+        assertEquals(1, useCase(deck = 1, conflicts = 2)(account).first())
+        assertEquals(3, useCase(deck = 1, conflicts = 2).onlyHere(account).first())
+    }
+
+    @Test
     fun `nothing pending is zero`() = runTest {
         assertEquals(0, useCase()(account).first())
     }
@@ -78,10 +84,11 @@ private class FakeDeckSync(private val pending: Int) : SyncManager {
     override fun observePendingSyncItems(): Flow<List<PendingSyncOperation>> = flowOf(emptyList())
 }
 
-private class FakeNotesSync(private val pending: Int) : NotesSyncManagerContract {
+private class FakeNotesSync(private val pending: Int, private val conflicts: Int) : NotesSyncManagerContract {
     override suspend fun pushPending(account: NextcloudAccount) = Result.success(0)
 
     override fun observePendingSyncCount(account: NextcloudAccount): Flow<Int> = flowOf(pending)
+    override fun observeConflictCount(account: NextcloudAccount): Flow<Int> = flowOf(conflicts)
     override fun observePendingNoteIds(account: NextcloudAccount): Flow<Set<Int>> = flowOf(emptySet())
     override val refusedChanges = MutableStateFlow<List<RefusedNoteChange>>(emptyList())
     override fun refusedChangesShown(shown: List<RefusedNoteChange>) { refusedChanges.value -= shown }

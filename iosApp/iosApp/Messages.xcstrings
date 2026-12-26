@@ -3094,6 +3094,47 @@
         }
       }
     },
+    "LOGIN_LOSES_CHANGES" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "There is %1$lld change made as %2$@ that hasn't been uploaded yet, and signing in with this account deletes it. To keep it, cancel and sign in as before."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "There are %1$lld changes made as %2$@ that haven't been uploaded yet, and signing in with this account deletes them. To keep them, cancel and sign in as before."
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Hay %1$lld cambio hecho como %2$@ que aún no se ha subido, y al entrar con esta cuenta se borra. Para conservarlo, cancela y entra como antes."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Hay %1$lld cambios hechos como %2$@ que aún no se han subido, y al entrar con esta cuenta se borran. Para conservarlos, cancela y entra como antes."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "LOGIN_NEEDS_2FA" : {
       "extractionState" : "manual",
       "localizations" : {

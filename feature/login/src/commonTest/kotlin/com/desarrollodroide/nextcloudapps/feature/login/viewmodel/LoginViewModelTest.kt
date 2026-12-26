@@ -9,6 +9,7 @@ import com.desarrollodroide.nextcloudapps.model.PollResponse
 import com.desarrollodroide.nextcloudapps.model.ServerValidationResult
 import com.desarrollodroide.nextcloudapps.model.text.UiMessage
 import com.desarrollodroide.nextcloudapps.model.text.UiText
+import com.desarrollodroide.nextcloudapps.model.text.count
 import com.desarrollodroide.nextcloudapps.model.text.text
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -17,6 +18,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -43,7 +45,8 @@ class LoginViewModelTest {
         boardRepo = MinimalFakeBoardRepository()
         newsRepo = MinimalFakeNewsRepository()
         loginUseCase = LoginUseCase(authRepo)
-        sessionUseCase = SessionUseCase(authRepo, boardRepo, newsRepo, clearWebViewCookies = {})
+        sessionUseCase =
+            SessionUseCase(authRepo, boardRepo, newsRepo, pendingChangesOf = { unsent }, clearWebViewCookies = {})
     }
 
     @AfterTest
@@ -141,6 +144,56 @@ class LoginViewModelTest {
 
         val state = viewModel.uiState.value
         assertTrue(state is LoginUiState.Error, "the login cannot be accepted without a session")
+    }
+
+    // ── What another account has not uploaded ──
+
+    private var unsent = 0
+
+    private fun signInWithChangesOfAnother(): LoginViewModel {
+        authRepo.currentSession = null
+        authRepo.localDataOwner = testAccount(username = "antonio").copy(serverUrl = "https://cloud.example.com")
+        unsent = 2
+        return createViewModel().apply {
+            updateServerUrl("https://cloud.example.com")
+            updateManualUsername("user")
+            updateManualPassword("pass")
+            performManualLogin()
+        }
+    }
+
+    @Test
+    fun `it says what would be lost and whose it is before signing in`() = runTest {
+        val viewModel = signInWithChangesOfAnother()
+
+        assertEquals(
+            UiMessage.LOGIN_LOSES_CHANGES.count(2, "antonio@cloud.example.com"),
+            viewModel.loginFormState.value.changesToLose
+        )
+        assertEquals(0, authRepo.saveSessionCalls.size)
+    }
+
+    @Test
+    fun `cancelling keeps everything and stays in the login`() = runTest {
+        val viewModel = signInWithChangesOfAnother()
+
+        viewModel.answerChangesToLose(isLosingThem = false)
+
+        assertNull(viewModel.loginFormState.value.changesToLose)
+        assertIs<LoginUiState.Empty>(viewModel.uiState.value)
+        assertEquals(0, authRepo.saveSessionCalls.size)
+        assertEquals("antonio", authRepo.localDataOwner?.username)
+    }
+
+    @Test
+    fun `going on signs in`() = runTest {
+        val viewModel = signInWithChangesOfAnother()
+
+        viewModel.answerChangesToLose(isLosingThem = true)
+
+        assertNull(viewModel.loginFormState.value.changesToLose)
+        assertIs<LoginUiState.Success>(viewModel.uiState.value)
+        assertEquals(1, authRepo.saveSessionCalls.size)
     }
 
     @Test

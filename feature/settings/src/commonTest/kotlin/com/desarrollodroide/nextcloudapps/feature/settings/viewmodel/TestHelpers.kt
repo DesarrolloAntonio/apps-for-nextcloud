@@ -124,6 +124,7 @@ class FakeAuthRepository : AuthRepository {
     override suspend fun isAccepted(account: NextcloudAccount) = isAcceptedResult
 
     var localDataOwner: NextcloudAccount? = null
+    override suspend fun localDataOwner(): NextcloudAccount? = localDataOwner
     override suspend fun isLocalDataFromAnotherAccount(account: NextcloudAccount) =
         localDataOwner?.let { it.username != account.username || it.serverUrl != account.serverUrl } ?: false
     override suspend fun setLocalDataOwner(account: NextcloudAccount?) { localDataOwner = account }
@@ -315,6 +316,7 @@ class FakeNotesSyncManager : NotesSyncManagerContract {
         observedAccounts += account
         return pendingCount
     }
+    override fun observeConflictCount(account: NextcloudAccount): Flow<Int> = flowOf(0)
     override fun observePendingNoteIds(account: NextcloudAccount): Flow<Set<Int>> = flowOf(emptySet())
     override val refusedChanges = MutableStateFlow<List<RefusedNoteChange>>(emptyList())
     override fun refusedChangesShown(shown: List<RefusedNoteChange>) { refusedChanges.value -= shown }

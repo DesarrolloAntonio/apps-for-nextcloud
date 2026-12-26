@@ -292,6 +292,7 @@ private fun UiMessage.resource(): Int = when (this) {
     UiMessage.LOGIN_WRONG_PASSWORD -> R.string.message_login_wrong_password
     UiMessage.LOGIN_NEEDS_2FA -> R.string.message_login_needs_2fa
     UiMessage.LOGIN_NOT_STARTED -> R.string.message_login_not_started
+    UiMessage.LOGIN_LOSES_CHANGES -> R.plurals.message_login_loses_changes
     UiMessage.SESSION_NOT_SAVED -> R.string.message_session_not_saved
     UiMessage.LOGIN_CODE_NOT_NEXTCLOUD -> R.string.message_login_code_not_nextcloud
     UiMessage.LOGIN_CODE_DAMAGED -> R.string.message_login_code_damaged

@@ -118,7 +118,7 @@ class AuthRepositoryImpl(
                     val userInfo = authApi.getUserInfo(serverUrl, username, appPassword)
 
                     val account = NextcloudAccount(
-                        id = "${serverUrl}_${username}".hashCode().toString(),
+                        id = accountIdOf(serverUrl, username),
                         serverUrl = serverUrl,
                         username = username,
                         displayName = userInfo?.displayName ?: username,
@@ -273,6 +273,22 @@ class AuthRepositoryImpl(
         owner != null && owner != account.dataOwner()
     }
 
+    override suspend fun localDataOwner(): NextcloudAccount? = withContext(ioDispatcher) {
+        val owner = secureSettings.getString(KEY_LOCAL_DATA_OWNER) ?: return@withContext null
+        // The name can be an e-mail address.
+        val username = owner.substringBeforeLast('@')
+        val serverUrl = owner.substringAfterLast('@')
+        NextcloudAccount(
+            id = accountIdOf(serverUrl, username),
+            serverUrl = serverUrl,
+            username = username,
+            appPassword = "",
+            displayName = username
+        )
+    }
+
+    private fun accountIdOf(serverUrl: String, username: String) = "${serverUrl}_$username".hashCode().toString()
+
     override suspend fun setLocalDataOwner(account: NextcloudAccount?) = withContext(ioDispatcher) {
         if (account == null) secureSettings.remove(KEY_LOCAL_DATA_OWNER)
         else secureSettings.putString(KEY_LOCAL_DATA_OWNER, account.dataOwner())
@@ -297,7 +313,7 @@ class AuthRepositoryImpl(
         }
         
         NextcloudAccount(
-            id = "${serverUrl}_${pollResponse.loginName}".hashCode().toString(),
+            id = accountIdOf(serverUrl, pollResponse.loginName),
             serverUrl = serverUrl,
             username = pollResponse.loginName,
             displayName = userInfo?.displayName ?: pollResponse.loginName,

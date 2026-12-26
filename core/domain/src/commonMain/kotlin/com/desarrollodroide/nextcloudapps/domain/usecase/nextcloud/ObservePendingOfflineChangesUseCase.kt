@@ -34,4 +34,13 @@ class ObservePendingOfflineChangesUseCase(
         bookmarksSyncManager.observePendingSyncCount(account),
         if (includeNews) newsSyncManager.observePendingSyncCount(account.id) else flowOf(0)
     ) { deck, notes, bookmarks, news -> deck + notes + bookmarks + news }
+
+    /**
+     * What is only on this device, and would be lost by deleting its data: also the notes that wait for the user to
+     * choose a version, which nothing uploads until then.
+     */
+    fun onlyHere(account: NextcloudAccount): Flow<Int> =
+        combine(invoke(account), notesSyncManager.observeConflictCount(account)) { waiting, conflicts ->
+            waiting + conflicts
+        }
 }

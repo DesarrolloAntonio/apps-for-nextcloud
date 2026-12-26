@@ -7,6 +7,7 @@ import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.SyncAllPendin
 import com.desarrollodroide.nextcloudapps.domain.usecase.SearchUsersUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.share.ExportShareDestinationsUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.share.ImportSharedItemsUseCase
+import kotlinx.coroutines.flow.first
 import org.koin.dsl.module
 
 val nextcloudDomainModule = module {
@@ -31,7 +32,8 @@ val nextcloudDomainModule = module {
             notesRepository = get(),
             bookmarksRepository = get(),
             stackRepository = get(),
-            platformData = get()
+            platformData = get(),
+            pendingChangesOf = { get<ObservePendingOfflineChangesUseCase>().onlyHere(it).first() }
         )
     }
     

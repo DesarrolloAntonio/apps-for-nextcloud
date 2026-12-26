@@ -344,6 +344,10 @@
     <string name="message_login_wrong_password">El usuario o la contraseña no son correctos.</string>
     <string name="message_login_needs_2fa">Esta cuenta usa verificación en dos pasos. Inicia sesión desde el navegador.</string>
     <string name="message_login_not_started">No se ha podido empezar el inicio de sesión</string>
+    <plurals name="message_login_loses_changes">
+        <item quantity="one">Hay %1$d cambio hecho como %2$s que aún no se ha subido, y al entrar con esta cuenta se borra. Para conservarlo, cancela y entra como antes.</item>
+        <item quantity="other">Hay %1$d cambios hechos como %2$s que aún no se han subido, y al entrar con esta cuenta se borran. Para conservarlos, cancela y entra como antes.</item>
+    </plurals>
     <string name="message_session_not_saved">Has iniciado sesión, pero no se ha podido guardar en este dispositivo. Vuelve a intentarlo.</string>
     <string name="message_login_code_not_nextcloud">Ese código no es de inicio de sesión de Nextcloud. Para conseguir uno, abre en tu servidor Ajustes → Seguridad → Crear nueva contraseña de app.</string>
     <string name="message_login_code_damaged">Ese código de inicio de sesión de Nextcloud está incompleto o dañado. Genera otro y vuelve a escanearlo.</string>

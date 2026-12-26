@@ -6,6 +6,7 @@ import co.touchlab.kermit.Logger
 import com.desarrollodroide.nextcloudapps.common.utils.isValidServerUrl
 import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.LoginUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.SessionUseCase
+import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.UnsentChangesException
 import com.desarrollodroide.nextcloudapps.feature.login.ui.models.LoginFormState
 import com.desarrollodroide.nextcloudapps.feature.login.ui.models.LoginUiState
 import com.desarrollodroide.nextcloudapps.feature.login.ui.models.ManualLoginState
@@ -23,10 +24,12 @@ import com.desarrollodroide.nextcloudapps.model.PollResponse
 import com.desarrollodroide.nextcloudapps.model.SavedCredentials
 import com.desarrollodroide.nextcloudapps.model.ServerValidationResult
 import com.desarrollodroide.nextcloudapps.model.text.UiMessage
+import com.desarrollodroide.nextcloudapps.model.text.count
 import com.desarrollodroide.nextcloudapps.model.text.text
 import com.desarrollodroide.nextcloudapps.model.text.uiText
 import kotlin.time.Clock
 import kotlin.time.ExperimentalTime
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -383,15 +386,7 @@ class LoginViewModel(
                 
                 when (result) {
                     is AuthResult.Success -> {
-                        // If the session could not be saved, there is NO session: going on would open the main screen
-                        // with everything inside failing without explanation.
-                        val saved = sessionUseCase.startSession(result.account)
-                        if (saved.isFailure) {
-                            logger.e(saved.exceptionOrNull()) { "Could not save the session" }
-                            _uiState.update { LoginUiState.Error(UiMessage.SESSION_NOT_SAVED.text()) }
-                            _loginFormState.update { it.copy(isPolling = false) }
-                            return@launch
-                        }
+                        if (!openSession(result.account)) return@launch
 
                         if (rememberSession) {
                             // Server and username are remembered, NEVER the password: the session already lives on a
@@ -509,12 +504,7 @@ class LoginViewModel(
                     return@launch
                 }
 
-                val saved = sessionUseCase.startSession(account)
-                if (saved.isFailure) {
-                    logger.e(saved.exceptionOrNull()) { "Could not save the QR session" }
-                    _uiState.update { LoginUiState.Error(UiMessage.SESSION_NOT_SAVED.text()) }
-                    return@launch
-                }
+                if (!openSession(account)) return@launch
 
                 if (_manualLoginState.value.rememberSession) {
                     loginUseCase.saveCredentials(
@@ -613,15 +603,7 @@ class LoginViewModel(
 
                 when (result) {
                     is AuthResult.Success -> {
-                        // If the session could not be saved, there is NO session: going on would open the main screen
-                        // with everything inside failing without explanation.
-                        val saved = sessionUseCase.startSession(result.account)
-                        if (saved.isFailure) {
-                            logger.e(saved.exceptionOrNull()) { "Could not save the session" }
-                            _uiState.update { LoginUiState.Error(UiMessage.SESSION_NOT_SAVED.text()) }
-                            _loginFormState.update { it.copy(isPolling = false) }
-                            return
-                        }
+                        if (!openSession(result.account)) return
 
                         if (!_manualLoginState.value.rememberSession) {
                             loginUseCase.clearSavedCredentials()
@@ -657,6 +639,56 @@ class LoginViewModel(
         // Before waking up the job, which may end in a session.
         _uiState.update { LoginUiState.Empty }
         _loginFormState.update { it.copy(isPolling = false) }
+    }
+
+    /** What the user answers to [LoginFormState.changesToLose]. */
+    private var isLosingThem: CompletableDeferred<Boolean>? = null
+
+    /**
+     * If the session could not be saved, there is NO session: going on would open the main screen with everything inside
+     * failing without explanation.
+     *
+     * @return `false` if it has not been opened. The screen already says why.
+     */
+    private suspend fun openSession(account: NextcloudAccount): Boolean {
+        var opened = sessionUseCase.startSession(account)
+        val unsent = opened.exceptionOrNull() as? UnsentChangesException
+        if (unsent != null) {
+            if (!isLosing(unsent)) {
+                sessionUseCase.giveUpSession(account)
+                _uiState.update { LoginUiState.Empty }
+                return false
+            }
+            opened = sessionUseCase.startSession(account, discardUnsentChanges = true)
+        }
+        opened.onFailure { error ->
+            logger.e(error) { "Could not save the session" }
+            _uiState.update { LoginUiState.Error(UiMessage.SESSION_NOT_SAVED.text()) }
+            _loginFormState.update { it.copy(isPolling = false) }
+        }
+        return opened.isSuccess
+    }
+
+    private suspend fun isLosing(unsent: UnsentChangesException): Boolean {
+        val answer = CompletableDeferred<Boolean>()
+        isLosingThem = answer
+        val owner = "${unsent.owner.username}@${unsent.owner.serverUrl.substringAfter("://")}"
+        // The page of the browser would cover the question.
+        _uiState.update { LoginUiState.Loading }
+        _loginFormState.update {
+            it.copy(isPolling = false, changesToLose = UiMessage.LOGIN_LOSES_CHANGES.count(unsent.count, owner))
+        }
+        return try {
+            answer.await()
+        } finally {
+            isLosingThem = null
+            _loginFormState.update { it.copy(changesToLose = null) }
+        }
+    }
+
+    /** @param isLosingThem `false` leaves everything as it was: another account can be typed. */
+    fun answerChangesToLose(isLosingThem: Boolean) {
+        this.isLosingThem?.complete(isLosingThem)
     }
 
     private fun handleLoginSuccess(account: NextcloudAccount) {
