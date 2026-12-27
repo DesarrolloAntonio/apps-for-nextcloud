@@ -16,6 +16,7 @@ import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenu
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenuDivider
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenuItem
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppMenuAccent
+import com.desarrollodroide.nextcloudapps.feature.ui.components.TopBarButton
 import androidx.compose.ui.tooling.preview.Preview
 
 @Composable
@@ -46,18 +47,11 @@ fun BoardDisplayOptionsMenu(
                 )
             }
         } else {
-            FilledIconButton(
-                onClick = { expanded = true },
-                colors = IconButtonDefaults.filledIconButtonColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.MoreVert,
-                    contentDescription = stringResource(R.string.deck_view_options)
-                )
-            }
+            TopBarButton(
+                icon = Icons.Outlined.MoreVert,
+                contentDescription = stringResource(R.string.deck_view_options),
+                onClick = { expanded = true }
+            )
         }
 
         AppDropdownMenu(

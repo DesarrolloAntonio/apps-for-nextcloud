@@ -68,4 +68,22 @@ class NotesEditorE2ETest : NotesE2EBase() {
             deleteOpenNote()
         }
     }
+
+    /** Read, a task has its style like the rest of the note, and not the marks it is written with. */
+    @Test
+    fun aTaskIsReadWithItsStyle() {
+        launchAppAuthenticated()
+        device.wait(Until.findObject(By.res("home_tile_notes")), TIMEOUT)?.click()
+            ?: throw AssertionError("The Notes tile is not visible on Home")
+        device.wait(Until.hasObject(By.textContains("Search notes")), TIMEOUT)
+
+        val title = "QA_E2E_task_${System.currentTimeMillis() % 1_000_000}"
+        createNote(title, body = "- [ ] Book **the tower** for \$5")
+        openNote(title)
+        try {
+            assertNotNull("The task is not read", device.wait(Until.findObject(By.text("Book the tower for \$5")), TIMEOUT))
+        } finally {
+            deleteOpenNote()
+        }
+    }
 }

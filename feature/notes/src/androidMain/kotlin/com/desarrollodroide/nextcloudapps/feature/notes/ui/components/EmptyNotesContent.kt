@@ -1,19 +1,15 @@
 package com.desarrollodroide.nextcloudapps.feature.notes.ui.components
 
-import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.NoteAdd
 import androidx.compose.material.icons.filled.SearchOff
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.automirrored.outlined.Note
-import androidx.compose.material3.*
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.tooling.preview.Preview
+import com.desarrollodroide.nextcloudapps.feature.ui.components.EmptyContent
 import com.desarrollodroide.nextcloudapps.notes.R
 
 enum class EmptyNotesReason {
@@ -50,61 +46,15 @@ fun EmptyNotesContent(
         EmptyNotesReason.NO_FAVORITES -> stringResource(R.string.notes_mark_notes_as_favorite_to_see_them_here)
     }
 
-    Box(
-        modifier = Modifier.fillMaxSize(),
-        contentAlignment = Alignment.Center
-    ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(32.dp)
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                modifier = Modifier.size(48.dp),
-                tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.6f)
-            )
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center
-            )
-
-            if (reason == EmptyNotesReason.NO_NOTES && onCreateNote != null) {
-                Spacer(modifier = Modifier.height(32.dp))
-
-                Button(
-                    onClick = onCreateNote,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primary
-                    )
-                ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.NoteAdd,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(stringResource(R.string.notes_create_your_first_note))
-                }
-            }
-        }
-    }
+    val canCreate = reason == EmptyNotesReason.NO_NOTES && onCreateNote != null
+    EmptyContent(
+        icon = icon,
+        title = title,
+        subtitle = subtitle,
+        actionText = if (canCreate) stringResource(R.string.notes_create_your_first_note) else null,
+        actionIcon = Icons.AutoMirrored.Filled.NoteAdd,
+        onAction = onCreateNote
+    )
 }
 
 // The four reasons. In the app you would need four different servers to see them all.

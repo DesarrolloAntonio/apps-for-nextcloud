@@ -20,6 +20,7 @@ import com.desarrollodroide.nextcloudapps.bookmarks.R
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.models.joinTags
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.models.normalizeUrl
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.models.parseTags
+import com.desarrollodroide.nextcloudapps.feature.ui.components.TagChip
 import com.desarrollodroide.nextcloudapps.model.bookmarks.Bookmark
 import com.desarrollodroide.nextcloudapps.model.bookmarks.Folder
 import com.desarrollodroide.nextcloudapps.ui.R as UiR

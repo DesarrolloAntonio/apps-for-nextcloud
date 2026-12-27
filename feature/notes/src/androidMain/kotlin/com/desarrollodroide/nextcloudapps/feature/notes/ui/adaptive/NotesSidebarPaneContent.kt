@@ -3,7 +3,6 @@ package com.desarrollodroide.nextcloudapps.feature.notes.ui.adaptive
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.LabelOff
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
@@ -19,7 +18,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
@@ -28,9 +26,10 @@ import com.desarrollodroide.nextcloudapps.feature.ui.components.AppCreateFab
 import com.desarrollodroide.nextcloudapps.feature.ui.components.BackdropBlurTopBar
 import com.desarrollodroide.nextcloudapps.feature.ui.components.ListGroupPosition
 import com.desarrollodroide.nextcloudapps.feature.ui.components.backdropBlurSource
-import com.desarrollodroide.nextcloudapps.feature.ui.components.connectedListItemShape
 import com.desarrollodroide.nextcloudapps.feature.ui.components.rememberBackdropBlurState
 import com.desarrollodroide.nextcloudapps.feature.ui.components.SectionLabel
+import com.desarrollodroide.nextcloudapps.feature.ui.components.TopBarButton
+import com.desarrollodroide.nextcloudapps.feature.ui.components.SidebarItem
 import com.desarrollodroide.nextcloudapps.model.notes.Note
 import com.desarrollodroide.nextcloudapps.notes.R
 import com.desarrollodroide.nextcloudapps.ui.R as UiR
@@ -88,71 +87,41 @@ fun NotesSidebarPaneContent(
                     },
                     navigationIcon = {
                         if (onBackClick != null) {
-                            FilledIconButton(
-                                onClick = onBackClick,
-                                colors = IconButtonDefaults.filledIconButtonColors(
-                                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            ) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                                    contentDescription = stringResource(UiR.string.common_back)
-                                )
-                            }
+                            TopBarButton(
+                                icon = Icons.AutoMirrored.Outlined.ArrowBack,
+                                contentDescription = stringResource(UiR.string.common_back),
+                                onClick = onBackClick
+                            )
                         }
                     },
                     actions = {
                         // List-style toggle (Sidebar → Compact). Phone only: the parent passes null on a tablet,
                         // which always has the sidebar.
                         onToggleListStyle?.let { toggle ->
-                            FilledIconButton(
-                                onClick = toggle,
-                                colors = IconButtonDefaults.filledIconButtonColors(
-                                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.ViewAgenda,
-                                    contentDescription = stringResource(R.string.notes_switch_to_compact_view)
-                                )
-                            }
+                            TopBarButton(
+                                icon = Icons.Default.ViewAgenda,
+                                contentDescription = stringResource(R.string.notes_switch_to_compact_view),
+                                onClick = toggle
+                            )
                         }
 
                         // Offline-first: global sync/conflict indicators live on the home/sidebar
                         // (always visible on tablet, uncrowded), not buried in a category's list.
                         if (pendingSyncCount > 0) {
-                            BadgedBox(badge = { Badge { Text(pendingSyncCount.toString()) } }) {
-                                FilledIconButton(
-                                    onClick = onSyncClick,
-                                    colors = IconButtonDefaults.filledIconButtonColors(
-                                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.Sync,
-                                        contentDescription = stringResource(UiR.string.common_sync_pending_changes)
-                                    )
-                                }
-                            }
+                            TopBarButton(
+                                icon = Icons.Default.Sync,
+                                contentDescription = stringResource(UiR.string.common_sync_pending_changes),
+                                onClick = onSyncClick,
+                                count = pendingSyncCount
+                            )
                         }
                         if (conflictCount > 0) {
-                            BadgedBox(badge = { Badge { Text(conflictCount.toString()) } }) {
-                                FilledIconButton(
-                                    onClick = onConflictsClick,
-                                    colors = IconButtonDefaults.filledIconButtonColors(
-                                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.Warning,
-                                        contentDescription = stringResource(R.string.notes_sync_conflicts)
-                                    )
-                                }
-                            }
+                            TopBarButton(
+                                icon = Icons.Default.Warning,
+                                contentDescription = stringResource(R.string.notes_sync_conflicts),
+                                onClick = onConflictsClick,
+                                count = conflictCount
+                            )
                         }
                         // There is no "new category" here, on purpose: a Notes category is not an object, it is born
                         // when its name is assigned to a note (see `CategoryDialog`), so an empty one is not even
@@ -219,26 +188,26 @@ fun NotesSidebarPaneContent(
 
                     // All Notes
                     item {
-                        SidebarFilterItem(
+                        SidebarItem(
                             icon = Icons.AutoMirrored.Filled.Notes,
-                            title = stringResource(R.string.notes_all_notes_title_case),
-                            isSelected = selectedCategory == null && !showFavoritesOnly,
+                            label = stringResource(R.string.notes_all_notes_title_case),
+                            selected = selectedCategory == null && !showFavoritesOnly,
                             onClick = onAllNotesClick,
-                            count = if (totalCount > 0) totalCount else null,
-                            shape = connectedListItemShape(ListGroupPosition.Top)
+                            position = ListGroupPosition.Top,
+                            count = if (totalCount > 0) totalCount else null
                         )
                     }
 
                     // Favorites
                     item {
-                        SidebarFilterItem(
+                        SidebarItem(
                             icon = if (showFavoritesOnly) Icons.Default.Star
                             else Icons.Outlined.StarBorder,
-                            title = stringResource(R.string.notes_favorites),
-                            isSelected = showFavoritesOnly,
+                            label = stringResource(R.string.notes_favorites),
+                            selected = showFavoritesOnly,
                             onClick = onFavoritesClick,
-                            count = if (favoritesCount > 0) favoritesCount else null,
-                            shape = connectedListItemShape(ListGroupPosition.Bottom)
+                            position = ListGroupPosition.Bottom,
+                            count = if (favoritesCount > 0) favoritesCount else null
                         )
                     }
 
@@ -263,29 +232,27 @@ fun NotesSidebarPaneContent(
                                 else -> ListGroupPosition.Middle
                             }
                             val categoryCount = notes.count { it.category == category }
-                            SidebarFilterItem(
+                            SidebarItem(
                                 icon = Icons.AutoMirrored.Filled.Label,
-                                title = category,
-                                isSelected = selectedCategory == category && !showFavoritesOnly,
+                                label = category,
+                                selected = selectedCategory == category && !showFavoritesOnly,
                                 onClick = { onCategoryClick(category) },
-                                count = if (categoryCount > 0) categoryCount else null,
-                                shape = connectedListItemShape(position)
+                                position = position,
+                                count = if (categoryCount > 0) categoryCount else null
                             )
                         }
 
                         if (showUncategorized) {
                             item(key = "category_uncategorized") {
-                                SidebarFilterItem(
+                                SidebarItem(
                                     icon = Icons.AutoMirrored.Filled.LabelOff,
-                                    title = stringResource(R.string.notes_uncategorized),
+                                    label = stringResource(R.string.notes_uncategorized),
                                     // "" is the uncategorized sentinel (null = all notes)
-                                    isSelected = selectedCategory == "" && !showFavoritesOnly,
+                                    selected = selectedCategory == "" && !showFavoritesOnly,
                                     onClick = { onCategoryClick("") },
-                                    count = uncategorizedCount,
-                                    shape = connectedListItemShape(
-                                        if (categories.isEmpty()) ListGroupPosition.Single
-                                        else ListGroupPosition.Bottom
-                                    )
+                                    position = if (categories.isEmpty()) ListGroupPosition.Single
+                                    else ListGroupPosition.Bottom,
+                                    count = uncategorizedCount
                                 )
                             }
                         }
@@ -348,79 +315,3 @@ fun NotesSidebarPaneTabletPreview() {
     }
 }
 // endregion
-
-/**
- * Filter item following the same pattern as BookmarksSidebarPaneContent.
- * Uses Surface with shapes.medium and primaryContainer for selection.
- */
-@Composable
-private fun SidebarFilterItem(
-    icon: ImageVector,
-    title: String,
-    isSelected: Boolean,
-    onClick: () -> Unit,
-    count: Int? = null,
-    shape: androidx.compose.ui.graphics.Shape = MaterialTheme.shapes.medium
-) {
-    Surface(
-        onClick = onClick,
-        color = if (isSelected) {
-            MaterialTheme.colorScheme.primaryContainer
-        } else {
-            MaterialTheme.colorScheme.surfaceContainer
-        },
-        shape = shape
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = if (isSelected) {
-                    MaterialTheme.colorScheme.onPrimaryContainer
-                } else {
-                    MaterialTheme.colorScheme.primary
-                }
-            )
-
-            Spacer(modifier = Modifier.width(12.dp))
-
-            Text(
-                text = title,
-                style = MaterialTheme.typography.bodyLarge,
-                color = if (isSelected) {
-                    MaterialTheme.colorScheme.onPrimaryContainer
-                } else {
-                    MaterialTheme.colorScheme.onSurface
-                },
-                modifier = Modifier.weight(1f)
-            )
-
-            if (count != null) {
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = if (isSelected) {
-                        MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.15f)
-                    } else {
-                        MaterialTheme.colorScheme.primary.copy(alpha = 0.1f)
-                    }
-                ) {
-                    Text(
-                        text = count.toString(),
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = if (isSelected) {
-                            MaterialTheme.colorScheme.onPrimaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.primary
-                        }
-                    )
-                }
-            }
-        }
-    }
-}

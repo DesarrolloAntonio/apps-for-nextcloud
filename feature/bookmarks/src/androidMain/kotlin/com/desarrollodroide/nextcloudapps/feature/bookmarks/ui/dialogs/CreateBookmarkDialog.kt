@@ -16,7 +16,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.desarrollodroide.nextcloudapps.bookmarks.R
 import com.desarrollodroide.nextcloudapps.model.bookmarks.Folder as BookmarkFolder
-import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.components.TagChip
+import com.desarrollodroide.nextcloudapps.feature.ui.components.TagChip
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.models.normalizeUrl
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.models.parseTags
 import com.desarrollodroide.nextcloudapps.feature.ui.components.exposeTestTags

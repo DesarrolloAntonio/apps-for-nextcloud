@@ -91,7 +91,6 @@
     <string name="deck_nobody_else_has_access_to_this_board">Nadie más tiene acceso a este tablero.</string>
     <string name="deck_color">Color</string>
     <string name="deck_no_color">Sin color</string>
-    <string name="deck_edit">Editar: %1$s</string>
     <string name="deck_add_to_card_upper">AÑADIR A LA TARJETA</string>
     <string name="deck_next">Siguiente</string>
     <string name="deck_select_time">Seleccionar hora</string>
@@ -168,10 +167,7 @@
     <string name="deck_archived">Archivados (%1$s)</string>
     <string name="deck_search_boards">Buscar tableros…</string>
     <string name="deck_board_not_found">No se ha encontrado el tablero</string>
-    <string name="deck_discard_changes">¿Descartar los cambios?</string>
     <string name="deck_the_description_has_changes_that_havent">La descripción tiene cambios sin guardar.</string>
-    <string name="deck_discard">Descartar</string>
-    <string name="deck_keep_editing">Seguir editando</string>
     <string name="deck_modified_created">Modificada: %1$s · Creada: %2$s</string>
     <string name="deck_files">Archivos</string>
     <string name="deck_activity">Actividad</string>

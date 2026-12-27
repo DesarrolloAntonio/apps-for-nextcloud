@@ -17,13 +17,23 @@
     <string name="common_create">Crear</string>
     <string name="common_deck">Deck</string>
     <string name="common_delete">Eliminar</string>
+    <string name="common_delete_mine">Eliminar la mía</string>
+    <string name="common_delete_server_version">Eliminar la del servidor</string>
     <string name="common_description">Descripción</string>
     <string name="common_details">Detalles</string>
+    <string name="common_dismiss">Cerrar</string>
     <string name="common_edit">Editar</string>
+    <string name="common_edit_item">Editar: %1$s</string>
+    <string name="common_empty_body">(vacía)</string>
     <string name="common_expand">Desplegar</string>
     <string name="common_folder_name">Nombre de la carpeta</string>
     <string name="common_folders">Carpetas</string>
     <string name="common_help">Ayuda</string>
+    <string name="common_keep_both">Conservar las dos</string>
+    <string name="common_keep_mine">Conservar la mía</string>
+    <string name="common_keep_server">Conservar la del servidor</string>
+    <string name="common_keeping_the_server_version_deletes_yours">Si conservas la versión del servidor, se elimina la tuya. No se puede deshacer.</string>
+    <string name="common_keeping_yours_deletes_the_server_version">Si conservas la tuya, se elimina la versión del servidor. No se puede deshacer.</string>
     <string name="common_last_modified">Última modificación</string>
     <string name="common_more_options">Más opciones</string>
     <string name="common_move">Mover</string>
@@ -43,12 +53,14 @@
     <string name="common_quick_access">Acceso rápido</string>
     <string name="common_remove">Quitar</string>
     <string name="common_rename">Cambiar nombre</string>
+    <string name="common_resolving">Resolviendo…</string>
     <string name="common_retry">Reintentar</string>
     <string name="common_save">Guardar</string>
     <string name="common_save_to_bookmarks">Guardar en Bookmarks</string>
     <string name="common_save_to_notes">Guardar en Notes</string>
     <string name="common_search">Buscar</string>
     <string name="common_selected">Seleccionado</string>
+    <string name="common_server_version">La del servidor</string>
     <string name="common_settings">Ajustes</string>
     <string name="common_share">Compartir</string>
     <string name="common_sort">Ordenar</string>
@@ -58,6 +70,11 @@
     <string name="common_today">Hoy</string>
     <string name="common_try_again">Reintentar</string>
     <string name="common_version">Versión</string>
+    <string name="common_your_version">La tuya</string>
+    <string name="common_discard">Descartar</string>
+    <string name="common_discard_changes">¿Descartar los cambios?</string>
+    <string name="common_discard_changes_text">Se perderá lo que has escrito.</string>
+    <string name="common_keep_editing">Seguir editando</string>
 
     <string name="ui_error_loading_image">No se ha podido cargar la imagen</string>
     <string name="ui_something_went_wrong">Algo ha fallado</string>
@@ -72,4 +89,5 @@
     <string name="ui_checkbox">Casilla</string>
     <string name="ui_placeholder_text">texto</string>
     <string name="ui_placeholder_code">código</string>
+    <string name="ui_photo_position">%1$d de %2$d</string>
 </resources>

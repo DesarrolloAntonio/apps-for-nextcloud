@@ -1,6 +1,5 @@
 package com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.components
 
-import androidx.compose.foundation.layout.*
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.material3.MaterialTheme
@@ -13,14 +12,10 @@ import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.automirrored.filled.Label
 import androidx.compose.material.icons.filled.PeopleOutline
 import androidx.compose.material.icons.filled.SearchOff
-import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
 import com.desarrollodroide.nextcloudapps.bookmarks.R
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.models.BookmarkFilter
+import com.desarrollodroide.nextcloudapps.feature.ui.components.EmptyContent
 
 @Composable
 fun EmptyBookmarksContent(
@@ -75,55 +70,13 @@ fun EmptyBookmarksContent(
             activeFilter != BookmarkFilter.UNTAGGED &&
             activeFilter != BookmarkFilter.TRASH
 
-    Box(
-        modifier = Modifier.fillMaxSize(),
-        contentAlignment = Alignment.Center
-    ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(32.dp)
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                modifier = Modifier.size(48.dp),
-                tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.6f)
-            )
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center
-            )
-
-            if (showAddButton) {
-                Spacer(modifier = Modifier.height(32.dp))
-
-                Button(
-                    onClick = onCreateBookmark,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primary
-                    )
-                ) {
-                    Text(stringResource(R.string.bookmarks_add_your_first_bookmark))
-                }
-            }
-        }
-    }
+    EmptyContent(
+        icon = icon,
+        title = title,
+        subtitle = subtitle,
+        actionText = if (showAddButton) stringResource(R.string.bookmarks_add_your_first_bookmark) else null,
+        onAction = onCreateBookmark
+    )
 }
 
 // The empty states: each needs a server in a different state, so they are hard to see in the app.

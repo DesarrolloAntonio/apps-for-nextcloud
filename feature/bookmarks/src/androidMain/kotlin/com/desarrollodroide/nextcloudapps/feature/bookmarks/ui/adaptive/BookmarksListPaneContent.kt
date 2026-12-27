@@ -14,7 +14,6 @@ import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Sort
@@ -42,6 +41,7 @@ import androidx.compose.ui.unit.sp
 import com.desarrollodroide.nextcloudapps.bookmarks.R
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenu
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenuSelectableItem
+import com.desarrollodroide.nextcloudapps.feature.ui.components.TopBarButton
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.components.BookmarkCard
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.components.BookmarkGridCard
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.components.BulkEditingBar
@@ -58,6 +58,7 @@ import com.desarrollodroide.nextcloudapps.feature.ui.components.FocusSink
 import com.desarrollodroide.nextcloudapps.feature.ui.components.StayAtTop
 import com.desarrollodroide.nextcloudapps.feature.ui.components.backdropBlurSource
 import com.desarrollodroide.nextcloudapps.feature.ui.components.rememberBackdropBlurState
+import com.desarrollodroide.nextcloudapps.feature.ui.components.AppSearchField
 import com.desarrollodroide.nextcloudapps.model.bookmarks.Bookmark
 import com.desarrollodroide.nextcloudapps.model.bookmarks.Folder
 import com.desarrollodroide.nextcloudapps.ui.R as UiR
@@ -233,63 +234,34 @@ fun BookmarksListPaneContent(
                                     (folderStack.isNotEmpty() || onBackClick != null)
                                 if (canGoUp) {
                                     // With a background circle, as in Notes, Deck and News.
-                                    FilledIconButton(
+                                    TopBarButton(
+                                        icon = Icons.AutoMirrored.Filled.ArrowBack,
+                                        contentDescription = stringResource(UiR.string.common_back),
                                         onClick = {
                                             if (!onNavigateUp()) {
                                                 onBackClick?.invoke()
                                             }
-                                        },
-                                        colors = IconButtonDefaults.filledIconButtonColors(
-                                            containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                            contentDescription = stringResource(UiR.string.common_back)
-                                        )
-                                    }
+                                        }
+                                    )
                                 } else if (selectedFolder == null && onBackClick != null) {
-                                    FilledIconButton(
-                                        onClick = onBackClick,
-                                        colors = IconButtonDefaults.filledIconButtonColors(
-                                            containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                            contentDescription = stringResource(UiR.string.common_back)
-                                        )
-                                    }
+                                    TopBarButton(
+                                        icon = Icons.AutoMirrored.Filled.ArrowBack,
+                                        contentDescription = stringResource(UiR.string.common_back),
+                                        onClick = onBackClick
+                                    )
                                 }
                             },
                             actions = {
                                 // Pending offline changes: tap to push them now and refresh. Bookmarks have no
                                 // conflicts, so there is no separate warning badge, unlike in Notes.
                                 if (pendingSyncCount > 0) {
-                                    BadgedBox(
-                                        badge = { Badge { Text(pendingSyncCount.toString()) } },
-                                        modifier = Modifier.padding(end = 4.dp)
-                                    ) {
-                                        val syncText = stringResource(UiR.string.common_sync_pending_changes)
-                                        FilledIconButton(
-                                            onClick = onRefresh,
-                                            colors = IconButtonDefaults.filledIconButtonColors(
-                                                containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                                                contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                                            ),
-                                            modifier = Modifier.semantics {
-                                                contentDescription = syncText
-                                                role = Role.Button
-                                            }
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Default.Sync,
-                                                contentDescription = null
-                                            )
-                                        }
-                                    }
+                                    TopBarButton(
+                                        icon = Icons.Default.Sync,
+                                        contentDescription = stringResource(UiR.string.common_sync_pending_changes),
+                                        onClick = onRefresh,
+                                        modifier = Modifier.padding(end = 4.dp),
+                                        count = pendingSyncCount
+                                    )
                                 }
                                 // Empty trash button — only visible inside the trash filter
                                 // when there's at least one item to delete.
@@ -319,12 +291,15 @@ fun BookmarksListPaneContent(
                                 // View mode toggle — description reflects the action (what the
                                 // tap will DO), not the current state, which is standard a11y
                                 // practice for toggle buttons.
-                                val viewToggleDescription = if (viewMode == BookmarkViewMode.GRID) {
-                                    stringResource(R.string.bookmarks_switch_to_list_view)
-                                } else {
-                                    stringResource(R.string.bookmarks_switch_to_grid_view)
-                                }
-                                FilledIconButton(
+                                TopBarButton(
+                                    icon = if (viewMode == BookmarkViewMode.GRID)
+                                        Icons.AutoMirrored.Filled.ViewList
+                                    else
+                                        Icons.Default.GridView,
+                                    contentDescription = stringResource(
+                                        if (viewMode == BookmarkViewMode.GRID) R.string.bookmarks_switch_to_list_view
+                                        else R.string.bookmarks_switch_to_grid_view
+                                    ),
                                     onClick = {
                                         onViewModeChange(
                                             if (viewMode == BookmarkViewMode.GRID)
@@ -333,48 +308,20 @@ fun BookmarksListPaneContent(
                                                 BookmarkViewMode.GRID
                                         )
                                     },
-                                    colors = IconButtonDefaults.filledIconButtonColors(
-                                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                                    ),
-                                    modifier = Modifier
-                                        .testTag("bm_viewmode_toggle")
-                                        .semantics {
-                                            contentDescription = viewToggleDescription
-                                            role = Role.Button
-                                        }
-                                ) {
-                                    Icon(
-                                        imageVector = if (viewMode == BookmarkViewMode.GRID)
-                                            Icons.AutoMirrored.Filled.ViewList
-                                        else
-                                            Icons.Default.GridView,
-                                        contentDescription = null
-                                    )
-                                }
+                                    modifier = Modifier.testTag("bm_viewmode_toggle")
+                                )
 
                                 // Sort button (opens a dropdown)
                                 // Only where the sort order really applies. In Recent, Frequently
                                 // clicked and the views that come straight from the server the menu
                                 // would open and the list would not change.
                                 if (activeFilter.supportsSorting) {
-                                val sortText = stringResource(R.string.bookmarks_sort_options)
-                                FilledIconButton(
+                                TopBarButton(
+                                    icon = Icons.AutoMirrored.Filled.Sort,
+                                    contentDescription = stringResource(R.string.bookmarks_sort_options),
                                     onClick = { showSortMenu = true },
-                                    colors = IconButtonDefaults.filledIconButtonColors(
-                                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                                    ),
-                                    modifier = Modifier.testTag("bm_sort_menu").semantics {
-                                        contentDescription = sortText
-                                        role = Role.Button
-                                    }
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.AutoMirrored.Filled.Sort,
-                                        contentDescription = null
-                                    )
-                                }
+                                    modifier = Modifier.testTag("bm_sort_menu")
+                                )
 
                                 val effectiveSortBy = when (activeFilter) {
                                     BookmarkFilter.FREQUENTLY_CLICKED -> BookmarkSortBy.CLICK_COUNT
@@ -420,49 +367,13 @@ fun BookmarksListPaneContent(
 
                     // Search bar
                     if (!isBulkMode) {
-                        TextField(
+                        AppSearchField(
                             value = searchQuery,
                             onValueChange = onSearchQueryChange,
+                            placeholder = stringResource(R.string.bookmarks_search_bookmarks),
                             modifier = Modifier
-                                .fillMaxWidth()
                                 .padding(horizontal = 16.dp)
-                                .padding(bottom = 8.dp),
-                            placeholder = {
-                                Text(
-                                    text = stringResource(R.string.bookmarks_search_bookmarks),
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
-                                )
-                            },
-                            leadingIcon = {
-                                Icon(
-                                    Icons.Default.Search,
-                                    contentDescription = stringResource(UiR.string.common_search),
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
-                                )
-                            },
-                            trailingIcon = {
-                                if (searchQuery.isNotEmpty()) {
-                                    IconButton(
-                                        onClick = { onSearchQueryChange("") }
-                                    ) {
-                                        Icon(
-                                            Icons.Default.Clear,
-                                            contentDescription = stringResource(UiR.string.common_clear_search),
-                                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
-                                }
-                            },
-                            colors = TextFieldDefaults.colors(
-                                // `surfaceContainer`: `surface` with some alpha is nearly indistinguishable from the
-                                // `background` behind it, and the bar would disappear.
-                                focusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
-                                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
-                                focusedIndicatorColor = Color.Transparent,
-                                unfocusedIndicatorColor = Color.Transparent
-                            ),
-                            shape = RoundedCornerShape(28.dp),
-                            singleLine = true
+                                .padding(bottom = 8.dp)
                         )
 
                         // Tags filter (horizontal scrollable) — shows only local tags when in a folder

@@ -20,18 +20,20 @@ import androidx.compose.material3.adaptive.navigation.NavigableListDetailPaneSca
 import androidx.compose.material3.adaptive.navigation.rememberListDetailPaneScaffoldNavigator
 import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.window.core.layout.WindowSizeClass
 import com.desarrollodroide.nextcloudapps.feature.ui.text.asString
 import com.desarrollodroide.nextcloudapps.model.notes.NotesListStyle
 import com.desarrollodroide.nextcloudapps.feature.notes.ui.components.NoteEditor
 import com.desarrollodroide.nextcloudapps.feature.notes.ui.dialogs.CategoryDialog
-import com.desarrollodroide.nextcloudapps.feature.notes.ui.dialogs.DeleteNoteDialog
 import com.desarrollodroide.nextcloudapps.feature.notes.ui.dialogs.NoteConflictSheet
 import com.desarrollodroide.nextcloudapps.feature.notes.viewmodel.NotesViewModel
+import com.desarrollodroide.nextcloudapps.feature.ui.components.ConfirmDeleteDialog
 import com.desarrollodroide.nextcloudapps.model.notes.Note
 import com.desarrollodroide.nextcloudapps.model.text.UiMessage
 import com.desarrollodroide.nextcloudapps.model.text.text
+import com.desarrollodroide.nextcloudapps.notes.R
 import kotlinx.coroutines.launch
 
 /**
@@ -475,8 +477,14 @@ fun NotesAdaptiveScreen(
 
     // Dialogs
     noteToDelete?.let { note ->
-        DeleteNoteDialog(
-            noteTitle = note.title,
+        ConfirmDeleteDialog(
+            title = stringResource(R.string.notes_delete_note_question),
+            // Not "permanently": Nextcloud sends the note to the Files trash, and from there it can be recovered.
+            text = stringResource(
+                R.string.notes_will_be_moved_to_the_servers_trash,
+                note.title.ifBlank { stringResource(R.string.notes_untitled) }
+            ),
+            onDismiss = { noteToDelete = null },
             onConfirm = {
                 // Deleting the open note closes the editor in the ViewModel, and the scaffold has to leave the
                 // NoteDetail destination too, or its pane would stay empty. When another one is deleted from the
@@ -486,7 +494,7 @@ fun NotesAdaptiveScreen(
                 noteToDelete = null
                 if (closedTheEditor) scope.launch { navigator.navigateBack(BackNavigationBehavior.PopLatest) }
             },
-            onDismiss = { noteToDelete = null }
+            textMaxLines = 3
         )
     }
 

@@ -27,6 +27,7 @@ import com.desarrollodroide.nextcloudapps.feature.ui.components.AppCreateFab
 import com.desarrollodroide.nextcloudapps.feature.ui.components.BackdropBlurTopBar
 import com.desarrollodroide.nextcloudapps.feature.ui.components.backdropBlurSource
 import com.desarrollodroide.nextcloudapps.feature.ui.components.rememberBackdropBlurState
+import com.desarrollodroide.nextcloudapps.feature.ui.components.TopBarButton
 import com.desarrollodroide.nextcloudapps.model.deck.Board
 import com.desarrollodroide.nextcloudapps.ui.R as UiR
 
@@ -97,18 +98,11 @@ fun BoardListPaneContent(
                             )
                         },
                         navigationIcon = {
-                            FilledIconButton(
-                                onClick = onBackClick,
-                                colors = IconButtonDefaults.filledIconButtonColors(
-                                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            ) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                                    contentDescription = stringResource(UiR.string.common_back)
-                                )
-                            }
+                            TopBarButton(
+                                icon = Icons.AutoMirrored.Outlined.ArrowBack,
+                                contentDescription = stringResource(UiR.string.common_back),
+                                onClick = onBackClick
+                            )
                         },
                         actions = {
                             // Also on a tablet, where the board pane leaves this button to the list. This counter
@@ -116,46 +110,22 @@ fun BoardListPaneContent(
                             // (`observePendingSyncCountForBoard`), so it would hide a board renamed or deleted
                             // offline, or a label.
                             if (pendingSyncCount > 0) {
-                                BadgedBox(
-                                    badge = {
-                                        Badge(
-                                            containerColor = MaterialTheme.colorScheme.error,
-                                            contentColor = MaterialTheme.colorScheme.onError
-                                        ) {
-                                            Text(text = pendingSyncCount.toString())
-                                        }
-                                    }
-                                ) {
-                                    FilledIconButton(
-                                        onClick = { showPendingSyncSheet = true },
-                                        colors = IconButtonDefaults.filledIconButtonColors(
-                                            containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Outlined.CloudSync,
-                                            contentDescription = stringResource(R.string.deck_pending_sync)
-                                        )
-                                    }
-                                }
+                                TopBarButton(
+                                    icon = Icons.Outlined.CloudSync,
+                                    contentDescription = stringResource(R.string.deck_pending_sync),
+                                    onClick = { showPendingSyncSheet = true },
+                                    count = pendingSyncCount
+                                )
                             }
 
                             // On the phone this is a FAB; on a tablet the FAB would fall INSIDE the list pane, covering
                             // rows, and there is plenty of room up here.
                             if (isExpanded) {
-                                FilledIconButton(
-                                    onClick = { showCreateBoardDialog = true },
-                                    colors = IconButtonDefaults.filledIconButtonColors(
-                                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Outlined.Add,
-                                        contentDescription = stringResource(R.string.deck_add_board)
-                                    )
-                                }
+                                TopBarButton(
+                                    icon = Icons.Outlined.Add,
+                                    contentDescription = stringResource(R.string.deck_add_board),
+                                    onClick = { showCreateBoardDialog = true }
+                                )
                             }
                         },
                         colors = TopAppBarDefaults.topAppBarColors(

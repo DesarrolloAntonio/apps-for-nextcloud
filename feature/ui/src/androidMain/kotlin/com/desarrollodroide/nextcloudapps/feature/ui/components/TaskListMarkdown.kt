@@ -11,8 +11,12 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -89,8 +93,13 @@ private fun TaskRow(task: ChecklistLine, indent: Int, onToggle: () -> Unit) {
             onCheckedChange = { onToggle() },
             modifier = Modifier.size(32.dp)
         )
+        // The colours and styles of the usual renderer, so that a task reads like the rest of the text.
+        val code = SpanStyle(
+            fontFamily = FontFamily.Monospace,
+            background = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.1f)
+        )
         Text(
-            text = task.label,
+            text = remember(task.label, code) { inlineMarkdown(task.label, code, LINK) },
             fontSize = 14.sp,
             textDecoration = if (task.checked) TextDecoration.LineThrough else null,
             color = if (task.checked) {
@@ -102,3 +111,5 @@ private fun TaskRow(task: ChecklistLine, indent: Int, onToggle: () -> Unit) {
         )
     }
 }
+
+private val LINK = SpanStyle(fontWeight = FontWeight.Bold, textDecoration = TextDecoration.Underline)

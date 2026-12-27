@@ -15,6 +15,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.Alignment
 import com.desarrollodroide.nextcloudapps.feature.ui.components.SyncIconButton
+import com.desarrollodroide.nextcloudapps.feature.ui.components.TopBarButton
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.ui.semantics.Role
@@ -118,18 +119,11 @@ fun NewsFeedsPaneContent(
                         )
                     },
                     navigationIcon = {
-                        FilledIconButton(
-                            onClick = onBackClick,
-                            colors = IconButtonDefaults.filledIconButtonColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                                contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                                contentDescription = stringResource(UiR.string.common_back)
-                            )
-                        }
+                        TopBarButton(
+                            icon = Icons.AutoMirrored.Outlined.ArrowBack,
+                            contentDescription = stringResource(UiR.string.common_back),
+                            onClick = onBackClick
+                        )
                     },
                     actions = {
                         // Offline-first: pending read/star changes — tap to push now. On tablet the right pane, which
@@ -150,18 +144,11 @@ fun NewsFeedsPaneContent(
                         // A FAB on phone; on tablet it would sit inside the feeds pane and cover rows.
                         if (isExpanded) {
                             Box {
-                                FilledIconButton(
-                                    onClick = { showAddMenu = true },
-                                    colors = IconButtonDefaults.filledIconButtonColors(
-                                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Outlined.Add,
-                                        contentDescription = stringResource(UiR.string.common_add)
-                                    )
-                                }
+                                TopBarButton(
+                                    icon = Icons.Outlined.Add,
+                                    contentDescription = stringResource(UiR.string.common_add),
+                                    onClick = { showAddMenu = true }
+                                )
                                 AppDropdownMenu(
                                     expanded = showAddMenu,
                                     onDismissRequest = { showAddMenu = false }
@@ -175,18 +162,11 @@ fun NewsFeedsPaneContent(
                         }
 
                         // Settings — last
-                        FilledIconButton(
-                            onClick = onSettingsClick,
-                            colors = IconButtonDefaults.filledIconButtonColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                                contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Settings,
-                                contentDescription = stringResource(UiR.string.common_settings)
-                            )
-                        }
+                        TopBarButton(
+                            icon = Icons.Outlined.Settings,
+                            contentDescription = stringResource(UiR.string.common_settings),
+                            onClick = onSettingsClick
+                        )
                     },
                     colors = TopAppBarDefaults.topAppBarColors(
                         containerColor = Color.Transparent,

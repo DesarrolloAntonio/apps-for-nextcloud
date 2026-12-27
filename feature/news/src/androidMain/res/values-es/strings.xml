@@ -62,7 +62,6 @@
     <string name="news_swipe_left_action">Acción al deslizar a la izquierda</string>
     <string name="news_swipe_right_action">Acción al deslizar a la derecha</string>
     <string name="news_nextcloud_news">Nextcloud News</string>
-    <string name="news_dismiss">Cerrar</string>
     <string name="news_feed_options">Opciones del feed</string>
     <string name="news_syncing">Sincronizando…</string>
     <string name="news_folder_options">Opciones de la carpeta</string>

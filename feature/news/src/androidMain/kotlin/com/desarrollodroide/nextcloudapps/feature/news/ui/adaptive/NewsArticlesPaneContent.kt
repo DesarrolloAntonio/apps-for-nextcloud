@@ -13,10 +13,6 @@ import androidx.compose.material.icons.outlined.*
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material3.*
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.expandHorizontally
-import androidx.compose.animation.shrinkHorizontally
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -26,9 +22,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.desarrollodroide.nextcloudapps.feature.news.ui.components.label
+import com.desarrollodroide.nextcloudapps.feature.ui.components.FloatingTab
+import com.desarrollodroide.nextcloudapps.feature.ui.components.FloatingTabs
 import com.desarrollodroide.nextcloudapps.feature.ui.components.SyncIconButton
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenu
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenuSelectableItem
+import com.desarrollodroide.nextcloudapps.feature.ui.components.TopBarButton
 import com.desarrollodroide.nextcloudapps.feature.news.ui.content.NewsListContent
 import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsFilter
 import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsSettings
@@ -188,18 +187,11 @@ fun NewsArticlesPaneContent(
                     },
                     navigationIcon = {
                         if (onBackClick != null) {
-                            FilledIconButton(
-                                onClick = onBackClick,
-                                colors = IconButtonDefaults.filledIconButtonColors(
-                                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            ) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                                    contentDescription = stringResource(UiR.string.common_back)
-                                )
-                            }
+                            TopBarButton(
+                                icon = Icons.AutoMirrored.Outlined.ArrowBack,
+                                contentDescription = stringResource(UiR.string.common_back),
+                                onClick = onBackClick
+                            )
                         }
                     },
                     actions = {
@@ -219,32 +211,18 @@ fun NewsArticlesPaneContent(
 
                         // Feed navigation arrows
                         if (selectedFeed != null && onFeedChange != null) {
-                            FilledIconButton(
+                            TopBarButton(
+                                icon = Icons.AutoMirrored.Outlined.KeyboardArrowLeft,
+                                contentDescription = stringResource(R.string.news_previous_feed),
                                 onClick = { previousFeed?.let { onFeedChange(it) } },
-                                enabled = previousFeed != null,
-                                colors = IconButtonDefaults.filledIconButtonColors(
-                                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            ) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowLeft,
-                                    contentDescription = stringResource(R.string.news_previous_feed)
-                                )
-                            }
-                            FilledIconButton(
+                                enabled = previousFeed != null
+                            )
+                            TopBarButton(
+                                icon = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                                contentDescription = stringResource(R.string.news_next_feed),
                                 onClick = { nextFeed?.let { onFeedChange(it) } },
-                                enabled = nextFeed != null,
-                                colors = IconButtonDefaults.filledIconButtonColors(
-                                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            ) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
-                                    contentDescription = stringResource(R.string.news_next_feed)
-                                )
-                            }
+                                enabled = nextFeed != null
+                            )
                         }
                     },
                     colors = TopAppBarDefaults.topAppBarColors(
@@ -263,8 +241,7 @@ fun NewsArticlesPaneContent(
                 }
             },
             bottomBar = {
-                // No BackdropBlur here on purpose: the
-                // `HorizontalFloatingToolbar` ships its own pill container,
+                // No BackdropBlur here on purpose: `FloatingTabs` brings its own pill container,
                 // so adding a frosted bar behind it would double-paint
                 // and dim the toolbar's own colour.
                 Row(
@@ -275,81 +252,43 @@ fun NewsArticlesPaneContent(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.Center
                 ) {
-                        // Three mutually-exclusive ToggleButtons (filters) followed by two IconButton actions. To fit
-                        // them all, only the SELECTED filter shows its label, which `AnimatedVisibility` expands
-                        // horizontally, as in the CaffeineHealth app.
-                        HorizontalFloatingToolbar(expanded = true) {
-                            data class FilterEntry(
-                                val filter: NewsFilter,
-                                val icon: ImageVector,
-                                val label: String
-                            )
-                            val entries = listOf(
-                                FilterEntry(
-                                    NewsFilter.ALL,
-                                    Icons.Outlined.Inbox,
-                                    stringResource(R.string.news_all)
-                                ),
-                                FilterEntry(
-                                    NewsFilter.UNREAD,
-                                    Icons.Outlined.MarkEmailUnread,
-                                    if (unreadCount > 0) {
-                                        stringResource(R.string.news_unread_with_count, compactCount(unreadCount))
-                                    } else {
-                                        stringResource(R.string.news_unread)
-                                    }
-                                ),
-                                FilterEntry(
-                                    NewsFilter.STARRED,
-                                    Icons.Outlined.StarOutline,
-                                    if (starredCount > 0) {
-                                        stringResource(R.string.news_starred_with_count, compactCount(starredCount))
-                                    } else {
-                                        stringResource(R.string.news_starred)
-                                    }
-                                )
-                            )
-                            entries.forEach { entry ->
-                                val selected = activeFilter == entry.filter
-                                ToggleButton(
-                                    checked = selected,
-                                    onCheckedChange = { isChecked ->
-                                        if (!isChecked) return@ToggleButton
-                                        if (hasFeedOrFolder) {
-                                            onLocalFilterChange(entry.filter)
-                                            scrollScope.launch { articlesListState.scrollToItem(0) }
-                                        } else {
-                                            onFilterChange(entry.filter)
-                                        }
-                                    },
-                                    shapes = ToggleButtonDefaults.shapes(
-                                        shape = CircleShape,
-                                        pressedShape = CircleShape,
-                                        checkedShape = CircleShape
-                                    )
-                                ) {
-                                    Icon(
-                                        imageVector = entry.icon,
-                                        contentDescription = entry.label
-                                    )
-                                    AnimatedVisibility(
-                                        visible = selected,
-                                        enter = expandHorizontally(
-                                            animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec()
-                                        ),
-                                        exit = shrinkHorizontally(
-                                            animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec()
-                                        )
-                                    ) {
-                                        Text(
-                                            text = entry.label,
-                                            modifier = Modifier.padding(start = ButtonDefaults.IconSpacing),
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
-                                }
+                    // Three mutually exclusive filters followed by two actions.
+                    fun filterTab(filter: NewsFilter, icon: ImageVector, label: String) = FloatingTab(
+                        icon = icon,
+                        label = label,
+                        selected = activeFilter == filter,
+                        onClick = {
+                            if (hasFeedOrFolder) {
+                                onLocalFilterChange(filter)
+                                scrollScope.launch { articlesListState.scrollToItem(0) }
+                            } else {
+                                onFilterChange(filter)
                             }
+                        }
+                    )
+                    FloatingTabs(
+                        tabs = listOf(
+                            filterTab(NewsFilter.ALL, Icons.Outlined.Inbox, stringResource(R.string.news_all)),
+                            filterTab(
+                                NewsFilter.UNREAD,
+                                Icons.Outlined.MarkEmailUnread,
+                                if (unreadCount > 0) {
+                                    stringResource(R.string.news_unread_with_count, compactCount(unreadCount))
+                                } else {
+                                    stringResource(R.string.news_unread)
+                                }
+                            ),
+                            filterTab(
+                                NewsFilter.STARRED,
+                                Icons.Outlined.StarOutline,
+                                if (starredCount > 0) {
+                                    stringResource(R.string.news_starred_with_count, compactCount(starredCount))
+                                } else {
+                                    stringResource(R.string.news_starred)
+                                }
+                            )
+                        ),
+                        actions = {
                             Box {
                                 IconButton(onClick = { showSortMenu = true }) {
                                     Icon(
@@ -384,8 +323,9 @@ fun NewsArticlesPaneContent(
                                 )
                             }
                         }
-                    }
+                    )
                 }
+            }
         ) { paddingValues ->
             val topInset = paddingValues.calculateTopPadding()
             val bottomInset = paddingValues.calculateBottomPadding()

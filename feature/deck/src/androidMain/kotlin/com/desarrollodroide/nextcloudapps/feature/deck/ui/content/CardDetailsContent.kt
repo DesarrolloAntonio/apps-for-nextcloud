@@ -7,8 +7,6 @@ import kotlinx.coroutines.launch
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.AlertDialog
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
@@ -22,6 +20,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenuItem
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenu
+import com.desarrollodroide.nextcloudapps.feature.ui.components.DiscardChangesDialog
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
@@ -163,20 +162,12 @@ fun CardDetailsContent(
     BackHandler(enabled = hasUnsavedDescription) { askToDiscard = true }
 
     if (askToDiscard) {
-        AlertDialog(
-            onDismissRequest = { askToDiscard = false },
-            title = { Text(stringResource(R.string.deck_discard_changes)) },
-            text = { Text(stringResource(R.string.deck_the_description_has_changes_that_havent)) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        descriptionDraft = null
-                        askToDiscard = false
-                    }
-                ) { Text(stringResource(R.string.deck_discard)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { askToDiscard = false }) { Text(stringResource(R.string.deck_keep_editing)) }
+        DiscardChangesDialog(
+            text = stringResource(R.string.deck_the_description_has_changes_that_havent),
+            onKeepEditing = { askToDiscard = false },
+            onDiscard = {
+                descriptionDraft = null
+                askToDiscard = false
             }
         )
     }

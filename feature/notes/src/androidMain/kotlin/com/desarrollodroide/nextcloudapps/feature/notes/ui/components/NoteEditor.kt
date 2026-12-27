@@ -3,6 +3,7 @@ package com.desarrollodroide.nextcloudapps.feature.notes.ui.components
 import androidx.compose.ui.res.stringResource
 import com.desarrollodroide.nextcloudapps.feature.ui.components.applyMarkdown
 import com.desarrollodroide.nextcloudapps.feature.ui.components.MarkdownToolbar
+import com.desarrollodroide.nextcloudapps.feature.ui.components.TopBarButton
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material3.AssistChip
@@ -146,18 +147,11 @@ fun NoteEditor(
                         scrolledContainerColor = androidx.compose.ui.graphics.Color.Transparent
                     ),
                     navigationIcon = {
-                        FilledIconButton(
-                            onClick = onClose,
-                            colors = IconButtonDefaults.filledIconButtonColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                                contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = stringResource(UiR.string.common_back)
-                            )
-                        }
+                        TopBarButton(
+                            icon = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = stringResource(UiR.string.common_back),
+                            onClick = onClose
+                        )
                     },
                     actions = {
                         if (readOnly) {
@@ -175,74 +169,48 @@ fun NoteEditor(
                                 }
                             )
                         } else {
-                            FilledIconButton(
-                                onClick = { isPreviewMode = !isPreviewMode },
-                                colors = IconButtonDefaults.filledIconButtonColors(
-                                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            ) {
-                                Icon(
-                                    imageVector = if (isPreviewMode) Icons.Default.Edit
-                                    else Icons.Default.Visibility,
-                                    contentDescription = stringResource(
-                                        if (isPreviewMode) UiR.string.common_edit else UiR.string.common_preview
-                                    )
-                                )
-                            }
+                            TopBarButton(
+                                icon = if (isPreviewMode) Icons.Default.Edit
+                                else Icons.Default.Visibility,
+                                contentDescription = stringResource(
+                                    if (isPreviewMode) UiR.string.common_edit else UiR.string.common_preview
+                                ),
+                                onClick = { isPreviewMode = !isPreviewMode }
+                            )
                         }
                         if (onToggleFavorite != null) {
-                            FilledIconButton(
+                            TopBarButton(
+                                icon = if (isFavorite) Icons.Default.Star
+                                else Icons.Outlined.StarBorder,
+                                contentDescription = if (isFavorite) stringResource(
+                                    R.string.notes_remove_from_favorites
+                                )
+                                else stringResource(R.string.notes_add_to_favorites),
                                 onClick = onToggleFavorite,
-                                colors = IconButtonDefaults.filledIconButtonColors(
-                                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                                    contentColor = if (isFavorite) MaterialTheme.colorScheme.primary
-                                    else MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            ) {
-                                Icon(
-                                    imageVector = if (isFavorite) Icons.Default.Star
-                                    else Icons.Outlined.StarBorder,
-                                    contentDescription = if (isFavorite) stringResource(
-                                        R.string.notes_remove_from_favorites
-                                    )
-                                    else stringResource(R.string.notes_add_to_favorites)
-                                )
-                            }
+                                contentColor = if (isFavorite) MaterialTheme.colorScheme.primary
+                                else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
                         // Without write permission the note cannot be deleted either: the server answers
                         // 403 and the note would stay hidden in `PENDING_DELETE` forever.
                         if (onDelete != null && !readOnly) {
-                            FilledIconButton(
+                            TopBarButton(
+                                icon = Icons.Default.Delete,
+                                contentDescription = stringResource(R.string.notes_delete_note),
                                 onClick = onDelete,
-                                colors = IconButtonDefaults.filledIconButtonColors(
-                                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                                    contentColor = MaterialTheme.colorScheme.error
-                                )
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Delete,
-                                    contentDescription = stringResource(R.string.notes_delete_note)
-                                )
-                            }
+                                contentColor = MaterialTheme.colorScheme.error
+                            )
                         }
                         // In reading mode there is nothing to save: back already saves and closes.
-                        if (!readOnly && !isPreviewMode) FilledIconButton(
+                        if (!readOnly && !isPreviewMode) TopBarButton(
+                            icon = Icons.Default.Check,
+                            contentDescription = stringResource(R.string.notes_save_note),
                             onClick = onSave,
                             // Nextcloud Notes derives the title from the first line, so a note with only a body can
                             // be saved. It is only blocked when there is NOTHING to save, which the server rejects
                             // ("Note must have a title or content").
-                            enabled = title.isNotBlank() || content.isNotBlank(),
-                            colors = IconButtonDefaults.filledIconButtonColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                                contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Check,
-                                contentDescription = stringResource(R.string.notes_save_note)
-                            )
-                        }
+                            enabled = title.isNotBlank() || content.isNotBlank()
+                        )
                     }
             )
         }

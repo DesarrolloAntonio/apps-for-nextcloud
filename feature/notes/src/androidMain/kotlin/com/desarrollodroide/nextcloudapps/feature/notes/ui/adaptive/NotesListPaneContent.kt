@@ -9,7 +9,6 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Sort
@@ -31,6 +30,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenu
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenuSelectableItem
+import com.desarrollodroide.nextcloudapps.feature.ui.components.TopBarButton
 import com.desarrollodroide.nextcloudapps.feature.notes.ui.components.EmptyNotesContent
 import com.desarrollodroide.nextcloudapps.feature.notes.ui.components.EmptyNotesReason
 import com.desarrollodroide.nextcloudapps.feature.notes.ui.components.NoteGridCard
@@ -44,6 +44,7 @@ import com.desarrollodroide.nextcloudapps.feature.ui.components.BackdropBlurTopB
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppCreateFab
 import com.desarrollodroide.nextcloudapps.feature.ui.components.backdropBlurSource
 import com.desarrollodroide.nextcloudapps.feature.ui.components.rememberBackdropBlurState
+import com.desarrollodroide.nextcloudapps.feature.ui.components.AppSearchField
 import androidx.compose.ui.tooling.preview.Preview
 import com.desarrollodroide.nextcloudapps.model.notes.Note
 import com.desarrollodroide.nextcloudapps.notes.R
@@ -141,40 +142,31 @@ fun NotesListPaneContent(
                         },
                         navigationIcon = {
                             if (onBackClick != null) {
-                                FilledIconButton(
-                                    onClick = onBackClick,
-                                    colors = IconButtonDefaults.filledIconButtonColors(
-                                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                        contentDescription = stringResource(UiR.string.common_back)
-                                    )
-                                }
+                                TopBarButton(
+                                    icon = Icons.AutoMirrored.Filled.ArrowBack,
+                                    contentDescription = stringResource(UiR.string.common_back),
+                                    onClick = onBackClick
+                                )
                             }
                         },
                         actions = {
                             // List-style toggle (Compact → Sidebar). Only present in
                             // Compact, where this list is the phone entry screen.
                             onToggleListStyle?.let { toggle ->
-                                FilledIconButton(
-                                    onClick = toggle,
-                                    colors = IconButtonDefaults.filledIconButtonColors(
-                                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.AutoMirrored.Filled.ViewSidebar,
-                                        contentDescription = stringResource(R.string.notes_switch_to_sidebar_view)
-                                    )
-                                }
+                                TopBarButton(
+                                    icon = Icons.AutoMirrored.Filled.ViewSidebar,
+                                    contentDescription = stringResource(R.string.notes_switch_to_sidebar_view),
+                                    onClick = toggle
+                                )
                             }
 
                             // View mode toggle
-                            FilledIconButton(
+                            TopBarButton(
+                                icon = if (viewMode == NoteViewMode.GRID)
+                                    Icons.AutoMirrored.Filled.ViewList
+                                else
+                                    Icons.Default.GridView,
+                                contentDescription = stringResource(R.string.notes_toggle_view),
                                 onClick = {
                                     onViewModeChange(
                                         if (viewMode == NoteViewMode.GRID)
@@ -182,34 +174,15 @@ fun NotesListPaneContent(
                                         else
                                             NoteViewMode.GRID
                                     )
-                                },
-                                colors = IconButtonDefaults.filledIconButtonColors(
-                                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            ) {
-                                Icon(
-                                    imageVector = if (viewMode == NoteViewMode.GRID)
-                                        Icons.AutoMirrored.Filled.ViewList
-                                    else
-                                        Icons.Default.GridView,
-                                    contentDescription = stringResource(R.string.notes_toggle_view)
-                                )
-                            }
+                                }
+                            )
 
                             // Sort button
-                            FilledIconButton(
-                                onClick = { showSortMenu = true },
-                                colors = IconButtonDefaults.filledIconButtonColors(
-                                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            ) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Filled.Sort,
-                                    contentDescription = stringResource(UiR.string.common_sort)
-                                )
-                            }
+                            TopBarButton(
+                                icon = Icons.AutoMirrored.Filled.Sort,
+                                contentDescription = stringResource(UiR.string.common_sort),
+                                onClick = { showSortMenu = true }
+                            )
 
                             AppDropdownMenu(
                                 expanded = showSortMenu,
@@ -233,36 +206,20 @@ fun NotesListPaneContent(
 
                             // Compact style has no sidebar, so the sync and conflict indicators go here, like on iOS.
                             if (showCategoryChips && pendingSyncCount > 0) {
-                                BadgedBox(badge = { Badge { Text(pendingSyncCount.toString()) } }) {
-                                    FilledIconButton(
-                                        onClick = onSyncClick,
-                                        colors = IconButtonDefaults.filledIconButtonColors(
-                                            containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Default.Sync,
-                                            contentDescription = stringResource(UiR.string.common_sync_pending_changes)
-                                        )
-                                    }
-                                }
+                                TopBarButton(
+                                    icon = Icons.Default.Sync,
+                                    contentDescription = stringResource(UiR.string.common_sync_pending_changes),
+                                    onClick = onSyncClick,
+                                    count = pendingSyncCount
+                                )
                             }
                             if (showCategoryChips && conflictCount > 0) {
-                                BadgedBox(badge = { Badge { Text(conflictCount.toString()) } }) {
-                                    FilledIconButton(
-                                        onClick = onConflictsClick,
-                                        colors = IconButtonDefaults.filledIconButtonColors(
-                                            containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Default.Warning,
-                                            contentDescription = stringResource(R.string.notes_sync_conflicts)
-                                        )
-                                    }
-                                }
+                                TopBarButton(
+                                    icon = Icons.Default.Warning,
+                                    contentDescription = stringResource(R.string.notes_sync_conflicts),
+                                    onClick = onConflictsClick,
+                                    count = conflictCount
+                                )
                             }
                             // The "+" of a tablet (a phone has the FAB). It goes last in this bar and not in the
                             // sidebar because this is the closest point to the editor: from the far left, the change
@@ -289,49 +246,13 @@ fun NotesListPaneContent(
                     )
 
                     // Search bar
-                    TextField(
+                    AppSearchField(
                         value = searchQuery,
                         onValueChange = onSearchQueryChange,
+                        placeholder = stringResource(R.string.notes_search_notes_hint),
                         modifier = Modifier
-                            .fillMaxWidth()
                             .padding(horizontal = 16.dp)
-                            .padding(bottom = 8.dp),
-                        placeholder = {
-                            Text(
-                                text = stringResource(R.string.notes_search_notes_hint),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
-                            )
-                        },
-                        leadingIcon = {
-                            Icon(
-                                Icons.Default.Search,
-                                contentDescription = stringResource(UiR.string.common_search),
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
-                            )
-                        },
-                        trailingIcon = {
-                            if (searchQuery.isNotEmpty()) {
-                                IconButton(
-                                    onClick = { onSearchQueryChange("") }
-                                ) {
-                                    Icon(
-                                        Icons.Default.Clear,
-                                        contentDescription = stringResource(UiR.string.common_clear_search),
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                            }
-                        },
-                        colors = TextFieldDefaults.colors(
-                            // Match News/Bookmarks/Deck: surfaceContainer
-                            // for a clearly distinct search bar.
-                            focusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
-                            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
-                            focusedIndicatorColor = Color.Transparent,
-                            unfocusedIndicatorColor = Color.Transparent
-                        ),
-                        shape = RoundedCornerShape(28.dp),
-                        singleLine = true
+                            .padding(bottom = 8.dp)
                     )
 
                     // Compact style: horizontal category filter chips, like on iOS.

@@ -53,17 +53,6 @@
     <string name="notes_delete_note_question">Delete note?</string>
     <string name="notes_these_notes_changed_on_the_server_and_on">These notes changed on the server and on this device. Choose which version to keep for each.</string>
     <string name="notes_untitled_note">Untitled note</string>
-    <string name="notes_yours">Yours</string>
-    <string name="notes_server">Server</string>
-    <string name="notes_resolving">Resolving…</string>
-    <string name="notes_keep_mine">Keep mine</string>
-    <string name="notes_keep_server">Keep server</string>
-    <string name="notes_keep_both">Keep both</string>
-    <string name="notes_keeping_yours_deletes_the_server_version">Keeping yours deletes the server version. This can\'t be undone.</string>
-    <string name="notes_keeping_the_server_version_deletes_yours">Keeping the server version deletes yours. This can\'t be undone.</string>
-    <string name="notes_delete_server_version">Delete server version</string>
-    <string name="notes_delete_mine">Delete mine</string>
     <string name="notes_will_be_moved_to_the_servers_trash">\"%1$s\" will be moved to the server\'s trash.</string>
-    <string name="notes_empty_body">(empty)</string>
     <string name="notes_all">All</string>
 </resources>

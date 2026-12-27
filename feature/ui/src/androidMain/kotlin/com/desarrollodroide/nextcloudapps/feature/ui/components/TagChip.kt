@@ -1,4 +1,4 @@
-package com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.components
+package com.desarrollodroide.nextcloudapps.feature.ui.components
 
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -15,7 +15,7 @@ import androidx.compose.ui.unit.sp
  * and tapping it would do nothing.
  */
 @Composable
-internal fun TagChip(text: String, modifier: Modifier = Modifier) {
+fun TagChip(text: String, modifier: Modifier = Modifier) {
     Surface(
         modifier = modifier,
         shape = RoundedCornerShape(8.dp),

@@ -71,7 +71,8 @@ fun AuthenticatedAsyncImage(
      * Called when the image has been drawn. For callers that show something else in the meantime
      * (a bookmark's initial until its favicon arrives) and remove it only if the image arrives.
      */
-    onSuccess: (() -> Unit)? = null
+    onSuccess: (() -> Unit)? = null,
+    onError: (() -> Unit)? = null
 ) {
     val platformContext = LocalPlatformContext.current
     
@@ -117,6 +118,7 @@ fun AuthenticatedAsyncImage(
         alignment = alignment,
         modifier = modifier,
         onSuccess = onSuccess?.let { callback -> { _: AsyncImagePainter.State.Success -> callback() } },
+        onError = onError?.let { callback -> { _: AsyncImagePainter.State.Error -> callback() } },
         loading = {
             if (showLoadingIndicator) {
                 Box(

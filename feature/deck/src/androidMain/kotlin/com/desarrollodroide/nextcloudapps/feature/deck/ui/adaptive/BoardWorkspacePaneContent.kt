@@ -50,6 +50,7 @@ import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.BoardContentVie
 import com.desarrollodroide.nextcloudapps.feature.ui.components.BackdropBlurTopBar
 import com.desarrollodroide.nextcloudapps.feature.ui.components.FocusSink
 import com.desarrollodroide.nextcloudapps.feature.ui.components.backdropBlurSource
+import com.desarrollodroide.nextcloudapps.feature.ui.components.TopBarButton
 import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.SessionUseCase
 import com.desarrollodroide.nextcloudapps.feature.ui.components.rememberBackdropBlurState
 import com.desarrollodroide.nextcloudapps.feature.ui.text.asString
@@ -259,18 +260,11 @@ fun BoardWorkspacePaneContent(
                     },
                     navigationIcon = {
                         if (onBackClick != null) {
-                            FilledIconButton(
-                                onClick = onBackClick,
-                                colors = IconButtonDefaults.filledIconButtonColors(
-                                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            ) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                                    contentDescription = stringResource(UiR.string.common_back)
-                                )
-                            }
+                            TopBarButton(
+                                icon = Icons.AutoMirrored.Outlined.ArrowBack,
+                                contentDescription = stringResource(UiR.string.common_back),
+                                onClick = onBackClick
+                            )
                         }
                     },
                     actions = {
@@ -285,29 +279,12 @@ fun BoardWorkspacePaneContent(
                         // already draws it, with the pending count of the whole account: a second one would show
                         // here.
                         if (pendingSyncCount > 0 && onBackClick != null) {
-                            BadgedBox(
-                                badge = {
-                                    Badge(
-                                        containerColor = MaterialTheme.colorScheme.error,
-                                        contentColor = MaterialTheme.colorScheme.onError
-                                    ) {
-                                        Text(text = pendingSyncCount.toString())
-                                    }
-                                }
-                            ) {
-                                FilledIconButton(
-                                    onClick = { showPendingSyncSheet = true },
-                                    colors = IconButtonDefaults.filledIconButtonColors(
-                                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Outlined.CloudSync,
-                                        contentDescription = stringResource(UiR.string.common_sync_pending_changes)
-                                    )
-                                }
-                            }
+                            TopBarButton(
+                                icon = Icons.Outlined.CloudSync,
+                                contentDescription = stringResource(UiR.string.common_sync_pending_changes),
+                                onClick = { showPendingSyncSheet = true },
+                                count = pendingSyncCount
+                            )
                         }
 
                         // Add stack button (first action for easy access).
@@ -315,36 +292,22 @@ fun BoardWorkspacePaneContent(
                         // permission the server returns 403, so the button is hidden instead of offering something
                         // that will fail.
                         if (widePane && board?.permissions?.manage == true) {
-                            FilledIconButton(
-                                onClick = { showAddStackDialog = true },
-                                colors = IconButtonDefaults.filledIconButtonColors(
-                                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.Add,
-                                    contentDescription = stringResource(R.string.deck_add_stack)
-                                )
-                            }
+                            TopBarButton(
+                                icon = Icons.Outlined.Add,
+                                contentDescription = stringResource(R.string.deck_add_stack),
+                                onClick = { showAddStackDialog = true }
+                            )
                         }
 
                         // Filter icon with badge (reactive via uiState)
                         val activeFiltersCount = uiState.activeFiltersCount
                         if (widePane) {
                         if (onBoardDetailsClick != null) {
-                            FilledIconButton(
-                                onClick = onBoardDetailsClick,
-                                colors = IconButtonDefaults.filledIconButtonColors(
-                                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.Info,
-                                    contentDescription = stringResource(R.string.deck_board_details)
-                                )
-                            }
+                            TopBarButton(
+                                icon = Icons.Outlined.Info,
+                                contentDescription = stringResource(R.string.deck_board_details),
+                                onClick = onBoardDetailsClick
+                            )
                         }
                         BadgedBox(
                             badge = {
@@ -358,18 +321,11 @@ fun BoardWorkspacePaneContent(
                                 }
                             }
                         ) {
-                            FilledIconButton(
-                                onClick = { showFilterPanel = true },
-                                colors = IconButtonDefaults.filledIconButtonColors(
-                                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.FilterList,
-                                    contentDescription = stringResource(R.string.deck_filters)
-                                )
-                            }
+                            TopBarButton(
+                                icon = Icons.Outlined.FilterList,
+                                contentDescription = stringResource(R.string.deck_filters),
+                                onClick = { showFilterPanel = true }
+                            )
                         }
 
                         // View options menu (last)

@@ -24,7 +24,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -34,6 +33,7 @@ import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenu
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenuDivider
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenuItem
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppMenuAccent
+import com.desarrollodroide.nextcloudapps.feature.ui.components.TopBarButton
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.models.BookmarkFilter
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppCreateFab
 import com.desarrollodroide.nextcloudapps.feature.ui.components.BackdropBlurTopBar
@@ -43,6 +43,7 @@ import com.desarrollodroide.nextcloudapps.feature.ui.components.backdropBlurSour
 import com.desarrollodroide.nextcloudapps.feature.ui.components.connectedListItemShape
 import com.desarrollodroide.nextcloudapps.feature.ui.components.rememberBackdropBlurState
 import com.desarrollodroide.nextcloudapps.feature.ui.components.SectionLabel
+import com.desarrollodroide.nextcloudapps.feature.ui.components.SidebarItem
 import com.desarrollodroide.nextcloudapps.model.bookmarks.Folder
 import com.desarrollodroide.nextcloudapps.ui.R as UiR
 
@@ -124,18 +125,11 @@ fun BookmarksSidebarPaneContent(
                     },
                     navigationIcon = {
                         if (onBackClick != null) {
-                            FilledIconButton(
-                                onClick = onBackClick,
-                                colors = IconButtonDefaults.filledIconButtonColors(
-                                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            ) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                                    contentDescription = stringResource(UiR.string.common_back)
-                                )
-                            }
+                            TopBarButton(
+                                icon = Icons.AutoMirrored.Outlined.ArrowBack,
+                                contentDescription = stringResource(UiR.string.common_back),
+                                onClick = onBackClick
+                            )
                         }
                     },
                     actions = {
@@ -143,18 +137,11 @@ fun BookmarksSidebarPaneContent(
                         if (isExpanded) {
                             var showAddMenu by remember { mutableStateOf(false) }
                             Box {
-                                FilledIconButton(
-                                    onClick = { showAddMenu = true },
-                                    colors = IconButtonDefaults.filledIconButtonColors(
-                                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.Add,
-                                        contentDescription = stringResource(UiR.string.common_add)
-                                    )
-                                }
+                                TopBarButton(
+                                    icon = Icons.Default.Add,
+                                    contentDescription = stringResource(UiR.string.common_add),
+                                    onClick = { showAddMenu = true }
+                                )
                                 AppDropdownMenu(
                                     expanded = showAddMenu,
                                     onDismissRequest = { showAddMenu = false }
@@ -242,103 +229,103 @@ fun BookmarksSidebarPaneContent(
                     }
 
                     item {
-                        SidebarFilterItem(
+                        SidebarItem(
                             icon = Icons.Default.Bookmark,
-                            title = stringResource(R.string.bookmarks_all_bookmarks),
-                            testTag = "bm_filter_all",
-                            isSelected = activeFilter == BookmarkFilter.ALL && selectedFolder == null,
+                            label = stringResource(R.string.bookmarks_all_bookmarks),
+                            selected = activeFilter == BookmarkFilter.ALL && selectedFolder == null,
                             onClick = onNavigateToRoot,
-                            count = if (totalBookmarkCount > 0) totalBookmarkCount else null,
-                            shape = connectedListItemShape(ListGroupPosition.Top)
+                            position = ListGroupPosition.Top,
+                            modifier = Modifier.testTag("bm_filter_all"),
+                            count = if (totalBookmarkCount > 0) totalBookmarkCount else null
                         )
                     }
 
                     item {
-                        SidebarFilterItem(
+                        SidebarItem(
                             icon = Icons.Default.AccessTime,
-                            title = stringResource(R.string.bookmarks_recent),
-                            testTag = "bm_filter_recent",
-                            isSelected = activeFilter == BookmarkFilter.RECENT,
+                            label = stringResource(R.string.bookmarks_recent),
+                            selected = activeFilter == BookmarkFilter.RECENT,
                             onClick = { onFilterSelected(BookmarkFilter.RECENT) },
-                            shape = connectedListItemShape(ListGroupPosition.Middle)
+                            position = ListGroupPosition.Middle,
+                            modifier = Modifier.testTag("bm_filter_recent")
                         )
                     }
 
                     item {
-                        SidebarFilterItem(
+                        SidebarItem(
                             icon = Icons.AutoMirrored.Filled.TrendingUp,
-                            title = stringResource(R.string.bookmarks_frequently_clicked),
-                            testTag = "bm_filter_frequent",
-                            isSelected = activeFilter == BookmarkFilter.FREQUENTLY_CLICKED,
+                            label = stringResource(R.string.bookmarks_frequently_clicked),
+                            selected = activeFilter == BookmarkFilter.FREQUENTLY_CLICKED,
                             onClick = { onFilterSelected(BookmarkFilter.FREQUENTLY_CLICKED) },
-                            shape = connectedListItemShape(ListGroupPosition.Middle)
+                            position = ListGroupPosition.Middle,
+                            modifier = Modifier.testTag("bm_filter_frequent")
                         )
                     }
 
                     item {
-                        SidebarFilterItem(
+                        SidebarItem(
                             icon = Icons.Default.Share,
-                            title = stringResource(R.string.bookmarks_shared_with_you),
-                            testTag = "bm_filter_shared",
-                            isSelected = activeFilter == BookmarkFilter.SHARED_WITH_YOU,
+                            label = stringResource(R.string.bookmarks_shared_with_you),
+                            selected = activeFilter == BookmarkFilter.SHARED_WITH_YOU,
                             onClick = { onFilterSelected(BookmarkFilter.SHARED_WITH_YOU) },
-                            shape = connectedListItemShape(ListGroupPosition.Middle)
+                            position = ListGroupPosition.Middle,
+                            modifier = Modifier.testTag("bm_filter_shared")
                         )
                     }
 
                     item {
-                        SidebarFilterItem(
+                        SidebarItem(
                             icon = Icons.Default.Archive,
-                            title = stringResource(R.string.bookmarks_archived),
-                            testTag = "bm_filter_archived",
-                            isSelected = activeFilter == BookmarkFilter.ARCHIVED,
+                            label = stringResource(R.string.bookmarks_archived),
+                            selected = activeFilter == BookmarkFilter.ARCHIVED,
                             onClick = { onFilterSelected(BookmarkFilter.ARCHIVED) },
-                            shape = connectedListItemShape(ListGroupPosition.Middle)
+                            position = ListGroupPosition.Middle,
+                            modifier = Modifier.testTag("bm_filter_archived")
                         )
                     }
 
                     item {
-                        SidebarFilterItem(
+                        SidebarItem(
                             icon = Icons.Default.ContentCopy,
-                            title = stringResource(R.string.bookmarks_duplicated),
-                            testTag = "bm_filter_duplicated",
-                            isSelected = activeFilter == BookmarkFilter.DUPLICATED,
+                            label = stringResource(R.string.bookmarks_duplicated),
+                            selected = activeFilter == BookmarkFilter.DUPLICATED,
                             onClick = { onFilterSelected(BookmarkFilter.DUPLICATED) },
-                            shape = connectedListItemShape(ListGroupPosition.Middle)
+                            position = ListGroupPosition.Middle,
+                            modifier = Modifier.testTag("bm_filter_duplicated")
                         )
                     }
 
                     // "Untagged": the web has it too.
                     item {
-                        SidebarFilterItem(
+                        SidebarItem(
                             icon = Icons.AutoMirrored.Filled.Label,
-                            title = stringResource(R.string.bookmarks_untagged),
-                            testTag = "bm_filter_untagged",
-                            isSelected = activeFilter == BookmarkFilter.UNTAGGED,
+                            label = stringResource(R.string.bookmarks_untagged),
+                            selected = activeFilter == BookmarkFilter.UNTAGGED,
                             onClick = { onFilterSelected(BookmarkFilter.UNTAGGED) },
-                            shape = connectedListItemShape(ListGroupPosition.Middle)
+                            position = ListGroupPosition.Middle,
+                            modifier = Modifier.testTag("bm_filter_untagged")
                         )
                     }
 
                     item {
-                        SidebarFilterItem(
+                        SidebarItem(
                             icon = Icons.Default.LinkOff,
-                            title = stringResource(R.string.bookmarks_broken_links),
-                            testTag = "bm_filter_broken",
-                            isSelected = activeFilter == BookmarkFilter.BROKEN_LINKS,
+                            label = stringResource(R.string.bookmarks_broken_links),
+                            selected = activeFilter == BookmarkFilter.BROKEN_LINKS,
                             onClick = { onFilterSelected(BookmarkFilter.BROKEN_LINKS) },
-                            shape = connectedListItemShape(ListGroupPosition.Middle)
+                            position = ListGroupPosition.Middle,
+                            modifier = Modifier.testTag("bm_filter_broken")
                         )
                     }
 
                     item {
-                        SidebarFilterItem(
+                        SidebarItem(
                             icon = Icons.Default.Delete,
-                            title = stringResource(R.string.bookmarks_trash),
-                            testTag = "bm_filter_trash",
-                            isSelected = activeFilter == BookmarkFilter.TRASH,
+                            label = stringResource(R.string.bookmarks_trash),
+                            selected = activeFilter == BookmarkFilter.TRASH,
                             onClick = { onFilterSelected(BookmarkFilter.TRASH) },
-                            shape = connectedListItemShape(ListGroupPosition.Bottom)
+                            position = ListGroupPosition.Bottom,
+                            modifier = Modifier.testTag("bm_filter_trash")
                         )
                     }
 
@@ -399,18 +386,16 @@ fun BookmarksSidebarPaneContent(
                     // "No folder" pseudo-folder: root-only bookmarks. Sits at the top of the
                     // Folders group and selects BookmarkFilter.ROOT.
                     item {
-                        SidebarFilterItem(
+                        SidebarItem(
                             icon = Icons.Default.FolderOff,
-                            title = stringResource(UiR.string.common_no_folder),
-                            testTag = "bm_filter_root",
-                            isSelected = activeFilter == BookmarkFilter.ROOT,
+                            label = stringResource(UiR.string.common_no_folder),
+                            selected = activeFilter == BookmarkFilter.ROOT,
                             onClick = { onFilterSelected(BookmarkFilter.ROOT) },
+                            position = if (folders.isEmpty()) ListGroupPosition.Single else ListGroupPosition.Top,
+                            modifier = Modifier.testTag("bm_filter_root"),
                             // Root-only bookmarks carry folder id -1 in the Bookmarks API, so the
                             // count for "No folder" is the -1 bucket of the folder counts.
-                            count = folderCounts[-1],
-                            shape = connectedListItemShape(
-                                if (folders.isEmpty()) ListGroupPosition.Single else ListGroupPosition.Top
-                            )
+                            count = folderCounts[-1]
                         )
                     }
 
@@ -527,10 +512,10 @@ fun BookmarksSidebarPaneContent(
                                         tag = tag,
                                         isSelected = selectedTags.contains(tag),
                                         count = tagCounts[tag],
+                                        position = position,
                                         onClick = { onTagToggled(tag) },
                                         onRename = { onRenameTag(tag) },
-                                        onDelete = { onDeleteTag(tag) },
-                                        shape = connectedListItemShape(position)
+                                        onDelete = { onDeleteTag(tag) }
                                     )
                                 }
                             }
@@ -542,83 +527,6 @@ fun BookmarksSidebarPaneContent(
                     }
                 }
 
-            }
-        }
-    }
-}
-
-/** A filter of the sidebar. The selected one is filled with `primaryContainer`. */
-@Composable
-private fun SidebarFilterItem(
-    icon: ImageVector,
-    title: String,
-    isSelected: Boolean,
-    onClick: () -> Unit,
-    count: Int? = null,
-    shape: androidx.compose.ui.graphics.Shape = MaterialTheme.shapes.medium,
-    // Stable identifier for tests, not translated, unlike `title`. It is a parameter without a default so that
-    // a new filter cannot forget it.
-    testTag: String
-) {
-    Surface(
-        modifier = Modifier.testTag(testTag),
-        onClick = onClick,
-        color = if (isSelected) {
-            MaterialTheme.colorScheme.primaryContainer
-        } else {
-            MaterialTheme.colorScheme.surfaceContainer
-        },
-        shape = shape
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = if (isSelected) {
-                    MaterialTheme.colorScheme.onPrimaryContainer
-                } else {
-                    MaterialTheme.colorScheme.primary
-                }
-            )
-
-            Spacer(modifier = Modifier.width(12.dp))
-
-            Text(
-                text = title,
-                style = MaterialTheme.typography.bodyLarge,
-                color = if (isSelected) {
-                    MaterialTheme.colorScheme.onPrimaryContainer
-                } else {
-                    MaterialTheme.colorScheme.onSurface
-                },
-                modifier = Modifier.weight(1f)
-            )
-
-            if (count != null) {
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = if (isSelected) {
-                        MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.15f)
-                    } else {
-                        MaterialTheme.colorScheme.primary.copy(alpha = 0.1f)
-                    }
-                ) {
-                    Text(
-                        text = count.toString(),
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = if (isSelected) {
-                            MaterialTheme.colorScheme.onPrimaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.primary
-                        }
-                    )
-                }
             }
         }
     }
@@ -913,83 +821,28 @@ private fun SidebarFolderTreeItem(
     }
 }
 
-/**
- * Tag item following the same Surface pattern as filters and folders.
- */
+/** A tag, with its ⋮. */
 @Composable
 private fun SidebarTagItem(
     tag: String,
     isSelected: Boolean,
     count: Int? = null,
+    position: ListGroupPosition,
     onClick: () -> Unit,
     onRename: () -> Unit,
-    onDelete: () -> Unit,
-    shape: androidx.compose.ui.graphics.Shape = MaterialTheme.shapes.medium
+    onDelete: () -> Unit
 ) {
     var showMenu by remember { mutableStateOf(false) }
 
-    Surface(
+    SidebarItem(
+        icon = Icons.AutoMirrored.Filled.Label,
+        label = tag,
+        selected = isSelected,
         onClick = onClick,
+        position = position,
         modifier = Modifier.testTag("bm_tag_row_$tag"),
-        color = if (isSelected) {
-            MaterialTheme.colorScheme.primaryContainer
-        } else {
-            MaterialTheme.colorScheme.surfaceContainer
-        },
-        shape = shape
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(
-                imageVector = Icons.AutoMirrored.Filled.Label,
-                contentDescription = null,
-                tint = if (isSelected) {
-                    MaterialTheme.colorScheme.onPrimaryContainer
-                } else {
-                    MaterialTheme.colorScheme.primary
-                }
-            )
-
-            Spacer(modifier = Modifier.width(12.dp))
-
-            Text(
-                text = tag,
-                style = MaterialTheme.typography.bodyLarge,
-                modifier = Modifier.weight(1f),
-                color = if (isSelected) {
-                    MaterialTheme.colorScheme.onPrimaryContainer
-                } else {
-                    MaterialTheme.colorScheme.onSurface
-                }
-            )
-
-            if (count != null && count > 0) {
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = if (isSelected) {
-                        MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.15f)
-                    } else {
-                        MaterialTheme.colorScheme.primary.copy(alpha = 0.1f)
-                    }
-                ) {
-                    Text(
-                        text = count.toString(),
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = if (isSelected) {
-                            MaterialTheme.colorScheme.onPrimaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.primary
-                        }
-                    )
-                }
-                Spacer(modifier = Modifier.width(4.dp))
-            }
-
+        count = count?.takeIf { it > 0 },
+        trailing = {
             Box {
                 IconButton(
                     onClick = { showMenu = true },
@@ -1035,7 +888,7 @@ private fun SidebarTagItem(
                 }
             }
         }
-    }
+    )
 }
 
 /** The two items of Bookmarks' "+" menu, shared by the bar button (tablet) and the FAB (phone). */

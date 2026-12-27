@@ -183,7 +183,7 @@ private fun PendingSyncItemCard(
                         onDiscard()
                     }
                 ) {
-                    Text(stringResource(R.string.deck_discard), color = MaterialTheme.colorScheme.error)
+                    Text(stringResource(UiR.string.common_discard), color = MaterialTheme.colorScheme.error)
                 }
             },
             dismissButton = {

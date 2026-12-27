@@ -1,4 +1,4 @@
-package com.desarrollodroide.nextcloudapps.feature.deck.ui.components.details
+package com.desarrollodroide.nextcloudapps.feature.ui.components
 
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
@@ -33,23 +33,21 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.desarrollodroide.nextcloudapps.deck.R
-import com.desarrollodroide.nextcloudapps.feature.ui.components.ExpressiveShape
-import com.desarrollodroide.nextcloudapps.feature.ui.components.MorphingShape
+import com.desarrollodroide.nextcloudapps.ui.R
 
 /**
- * The card attribute panel: **a single** container with one row per attribute, which is edited in a dialog.
+ * The attributes of something (a card, for example): **a single** container with one row per attribute, which is edited
+ * in a dialog.
  *
- * An attribute that **has no value does not get a row**: it goes to the pile of chips at the end
- * ([CardAttributeChip]). A whole row costs as much to say something is empty as to say something.
+ * An attribute that **has no value does not get a row**: it goes to the pile of chips at the end ([AttributeChip]). A
+ * whole row costs as much to say something is empty as to say something.
  */
 @Composable
-fun CardAttributesPanel(
+fun AttributePanel(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -69,16 +67,18 @@ fun CardAttributesPanel(
  * The pencil is only the signal that it can be tapped: **the whole row** is the target, much bigger than an
  * `IconButton` at the screen edge.
  *
- * All icons use the **same tone** (`secondaryContainer`). Colour means something elsewhere on this screen (labels,
- * card colour), and a tinted icon would promise a link that does not exist. The **shape does change** per attribute:
- * it encodes nothing else here and gives a second cue to recognise the row at a glance. It also morphs on press, like
- * the Settings rows and the board cards.
+ * All icons use the **same tone** (`secondaryContainer`). Colour usually means something else on these screens (the
+ * labels and the colour of a card), and a tinted icon would promise a link that does not exist. The **shape does
+ * change** per attribute: it encodes nothing else here and gives a second cue to recognise the row at a glance. It also
+ * morphs on press, like the Settings rows and the board cards.
  *
- * [onEdit] set to `null` leaves the row as plain information, with no pencil and no press handling, which is what an
- * archived card gets.
+ * [onEdit] set to `null` leaves the row as plain information, with no pencil and no press handling, which is what
+ * something that cannot be edited gets.
+ *
+ * @param trailing what goes at the end of the row instead of the pencil, also when there is no [onEdit].
  */
 @Composable
-fun CardAttributeRow(
+fun AttributeRow(
     icon: ImageVector,
     label: String,
     modifier: Modifier = Modifier,
@@ -87,6 +87,7 @@ fun CardAttributeRow(
     restShape: ExpressiveShape = ExpressiveShape.Cookie,
     pressShape: ExpressiveShape = ExpressiveShape.Clover,
     onEdit: (() -> Unit)? = null,
+    trailing: (@Composable () -> Unit)? = null,
     value: @Composable () -> Unit,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
@@ -100,7 +101,7 @@ fun CardAttributeRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .then(if (testTag != null) Modifier.testTag(testTag) else Modifier)
+            .optionalTestTag(testTag)
             .then(
                 if (onEdit != null) {
                     Modifier.clickable(
@@ -145,10 +146,12 @@ fun CardAttributeRow(
             Box(modifier = Modifier.padding(top = 4.dp)) { value() }
         }
 
-        if (onEdit != null) {
+        if (trailing != null) {
+            Box(modifier = Modifier.padding(start = 8.dp)) { trailing() }
+        } else if (onEdit != null) {
             Icon(
                 imageVector = Icons.Outlined.Edit,
-                contentDescription = stringResource(R.string.deck_edit, label),
+                contentDescription = stringResource(R.string.common_edit_item, label),
                 modifier = Modifier
                     .padding(start = 8.dp)
                     .size(19.dp),
@@ -159,13 +162,13 @@ fun CardAttributeRow(
 }
 
 /**
- * The title of the action pile. Without it the chips hang under the rows without saying what they are for; with it,
- * they read as what the card **does not have yet**.
+ * The title of the pile of chips. Without it they hang under the rows without saying what they are for; with it, they
+ * read as what is **not there yet**.
  */
 @Composable
-fun CardAttributeActionsLabel(modifier: Modifier = Modifier) {
+fun AttributeActionsLabel(text: String, modifier: Modifier = Modifier) {
     Text(
-        text = stringResource(R.string.deck_add_to_card_upper),
+        text = text,
         modifier = modifier,
         style = MaterialTheme.typography.labelMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -175,14 +178,14 @@ fun CardAttributeActionsLabel(modifier: Modifier = Modifier) {
 /**
  * An attribute **without a value**: an outlined button with a **+** and what it will add.
  *
- * It is half the height of a row and sits inline with the other empty ones, so a freshly created card costs one line
+ * It is half the height of a row and sits inline with the other empty ones, so something freshly created costs one line
  * of buttons instead of a row per empty attribute.
  *
  * The **+** first, the primary text and a strong outline make it read as **an action**. With the icon of the
  * attribute and grey text it would look like something already set.
  */
 @Composable
-fun CardAttributeChip(
+fun AttributeChip(
     label: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -190,7 +193,7 @@ fun CardAttributeChip(
 ) {
     Row(
         modifier = modifier
-            .then(if (testTag != null) Modifier.testTag(testTag) else Modifier)
+            .optionalTestTag(testTag)
             .height(40.dp)
             .clip(RoundedCornerShape(50))
             .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(50))

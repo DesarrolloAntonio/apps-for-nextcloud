@@ -3,24 +3,10 @@ package com.desarrollodroide.nextcloudapps.feature.deck.ui.components.details
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.TextFieldValue
 import com.desarrollodroide.nextcloudapps.deck.R
-import com.desarrollodroide.nextcloudapps.feature.ui.components.applyMarkdown
-import com.desarrollodroide.nextcloudapps.feature.ui.components.MarkdownToolbar
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.text.BasicTextField
-import com.desarrollodroide.nextcloudapps.feature.ui.components.TaskListMarkdown
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
@@ -38,13 +24,17 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.desarrollodroide.nextcloudapps.feature.deck.utils.ColorUtils
+import com.desarrollodroide.nextcloudapps.feature.ui.components.AttributeActionsLabel
+import com.desarrollodroide.nextcloudapps.feature.ui.components.AttributeChip
+import com.desarrollodroide.nextcloudapps.feature.ui.components.AttributePanel
+import com.desarrollodroide.nextcloudapps.feature.ui.components.AttributeRow
 import com.desarrollodroide.nextcloudapps.feature.ui.components.ExpressiveShape
+import com.desarrollodroide.nextcloudapps.feature.ui.components.MarkdownSection
 import com.desarrollodroide.nextcloudapps.model.deck.AssignedUser
 import com.desarrollodroide.nextcloudapps.model.deck.Card
 import com.desarrollodroide.nextcloudapps.model.deck.Label
 import com.desarrollodroide.nextcloudapps.model.deck.Owner
 import com.desarrollodroide.nextcloudapps.ui.R as UiR
-import com.mikepenz.markdown.m3.Markdown
 import kotlin.math.abs
 
 /** Which attribute has its editor open; `null`, none. */
@@ -186,9 +176,9 @@ fun DetailsTabContent(
             val hasRows = assignedUsers.isNotEmpty() || due != null || start != null || colorHex != null
 
             if (hasRows || chips.isNotEmpty()) {
-                CardAttributesPanel {
+                AttributePanel {
                     if (assignedUsers.isNotEmpty()) {
-                        CardAttributeRow(
+                        AttributeRow(
                             icon = Icons.Outlined.Group,
                             label = stringResource(R.string.deck_assigned_to),
                             testTag = "card_attr_assignees",
@@ -201,7 +191,7 @@ fun DetailsTabContent(
                     }
 
                     if (due != null) {
-                        CardAttributeRow(
+                        AttributeRow(
                             icon = Icons.Outlined.Event,
                             label = stringResource(R.string.deck_due),
                             testTag = "card_attr_due",
@@ -214,7 +204,7 @@ fun DetailsTabContent(
                     }
 
                     if (start != null) {
-                        CardAttributeRow(
+                        AttributeRow(
                             icon = Icons.Outlined.Schedule,
                             label = stringResource(R.string.deck_start),
                             testTag = "card_attr_start",
@@ -227,7 +217,7 @@ fun DetailsTabContent(
                     }
 
                     if (colorHex != null) {
-                        CardAttributeRow(
+                        AttributeRow(
                             icon = Icons.Outlined.Palette,
                             label = stringResource(R.string.deck_color),
                             testTag = "card_attr_color",
@@ -254,7 +244,8 @@ fun DetailsTabContent(
 
                     if (chips.isNotEmpty()) {
                         // "ADD TO CARD" presents the buttons under the rows as what the card does NOT have yet.
-                        CardAttributeActionsLabel(
+                        AttributeActionsLabel(
+                            text = stringResource(R.string.deck_add_to_card_upper),
                             modifier = Modifier.padding(
                                 start = 14.dp,
                                 end = 14.dp,
@@ -272,7 +263,7 @@ fun DetailsTabContent(
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             chips.forEach { (label, attribute) ->
-                                CardAttributeChip(
+                                AttributeChip(
                                     label = label,
                                     testTag = "card_attr_add_${attribute.name.lowercase()}",
                                     onClick = { editing = attribute },
@@ -369,164 +360,22 @@ fun DetailsTabContent(
             }
 
             // Description section
-            DescriptionSection(
-                description = description,
+            MarkdownSection(
+                title = stringResource(UiR.string.common_description),
+                content = description,
                 draft = descriptionDraft,
                 onDraftChange = onDescriptionDraftChange,
                 onEdit = onEditDescription,
                 onSave = onSaveDescription,
                 onCancel = onCancelDescription,
+                placeholder = stringResource(R.string.deck_add_a_description_supports_markdown),
+                emptyText = stringResource(
+                    if (editable) R.string.deck_tap_edit_to_add_a_description else R.string.deck_no_description
+                ),
+                readOnly = !editable,
                 onToggleTask = onToggleTask,
-                readOnly = isArchived || readOnly
+                inputTestTag = "card_description_input"
             )
-        }
-    }
-}
-
-@Composable
-private fun DescriptionSection(
-    description: String,
-    draft: String?,
-    onDraftChange: (String) -> Unit,
-    onEdit: () -> Unit,
-    onSave: () -> Unit,
-    onCancel: () -> Unit,
-    onToggleTask: (String) -> Unit,
-    readOnly: Boolean
-) {
-    // The header goes INSIDE the panel. Outside, it would separate the title from the block it titles.
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(28.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-        )
-    ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 8.dp)
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = Icons.Outlined.Description,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = stringResource(UiR.string.common_description),
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 14.sp
-                    )
-                }
-
-                if (!readOnly) {
-                    Row {
-                        if (draft != null) {
-                            IconButton(onClick = onCancel, modifier = Modifier.size(32.dp)) {
-                                Icon(
-                                    imageVector = Icons.Outlined.Close,
-                                    contentDescription = stringResource(UiR.string.common_cancel),
-                                    modifier = Modifier.size(18.dp),
-                                    tint = MaterialTheme.colorScheme.error
-                                )
-                            }
-                        }
-                        IconButton(
-                            onClick = if (draft != null) onSave else onEdit,
-                            modifier = Modifier.size(32.dp)
-                        ) {
-                            Icon(
-                                imageVector = if (draft != null) Icons.Outlined.Check else Icons.Outlined.Edit,
-                                contentDescription = stringResource(
-                                    if (draft != null) UiR.string.common_save else UiR.string.common_edit
-                                ),
-                                modifier = Modifier.size(18.dp),
-                                tint = MaterialTheme.colorScheme.primary
-                            )
-                        }
-                    }
-                }
-            }
-
-            if (draft != null && !readOnly) {
-                // Not a `String`: the toolbar writes where the cursor is.
-                var field by rememberSaveable(stateSaver = TextFieldValue.Saver) {
-                    mutableStateOf(TextFieldValue(draft))
-                }
-                val setField: (TextFieldValue) -> Unit = {
-                    field = it
-                    onDraftChange(it.text)
-                }
-                MarkdownToolbar(onAction = { setField(applyMarkdown(field, it)) })
-
-                Spacer(modifier = Modifier.height(8.dp))
-
-                // Without this, "Edit" opens the field without focus or keyboard, and you have to tap it again.
-                val descriptionFocus = remember { FocusRequester() }
-                LaunchedEffect(Unit) { descriptionFocus.requestFocus() }
-
-                // Edit mode - simple TextField without border
-                val fieldName = stringResource(UiR.string.common_description)
-                BasicTextField(
-                    value = field,
-                    onValueChange = setField,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .focusRequester(descriptionFocus)
-                        // Own tag and name: the hint text of the `decorationBox` does not reach the accessibility
-                        // tree, and a test looking for "the first EditText" would type the description into the
-                        // TITLE.
-                        .testTag("card_description_input")
-                        .semantics { contentDescription = fieldName }
-                        .heightIn(min = 150.dp)
-                        .background(
-                            MaterialTheme.colorScheme.surfaceContainerHigh,
-                            shape = androidx.compose.foundation.shape.RoundedCornerShape(8.dp)
-                        )
-                        .padding(12.dp),
-                    textStyle = androidx.compose.ui.text.TextStyle(
-                        color = MaterialTheme.colorScheme.onSurface,
-                        fontSize = 14.sp
-                    ),
-                    decorationBox = { innerTextField ->
-                        Box {
-                            if (draft.isEmpty()) {
-                                Text(
-                                    text = stringResource(R.string.deck_add_a_description_supports_markdown),
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                                    fontSize = 14.sp
-                                )
-                            }
-                            innerTextField()
-                        }
-                    }
-                )
-            } else {
-                // View mode - rendered Markdown, with clickable task checkboxes.
-                if (description.isNotEmpty()) {
-                    TaskListMarkdown(
-                        content = description,
-                        modifier = Modifier.fillMaxWidth(),
-                        // Ticking a checkbox saves at once: it is a one-tap gesture, not a text edit, so asking
-                        // for "save" afterwards would make no sense.
-                        onToggleTask = if (readOnly) null else onToggleTask
-                    )
-                } else {
-                    Text(
-                        text = stringResource(
-                            if (readOnly) R.string.deck_no_description else R.string.deck_tap_edit_to_add_a_description
-                        ),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                        fontSize = 14.sp
-                    )
-                }
-            }
         }
     }
 }
