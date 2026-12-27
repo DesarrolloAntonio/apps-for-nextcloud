@@ -30,6 +30,10 @@ interface CommentRepository {
     ): Result<Unit>
 
     // Pending sync methods
+
+    /** What has just been written and the queue cannot go up at once: the same comment would be sent twice. */
+    suspend fun oneUploadAtATime(block: suspend () -> Unit) = block()
+
     suspend fun getPendingCreateComments(): List<Comment>
 
     suspend fun isHere(commentId: Int): Boolean = false
@@ -45,5 +49,15 @@ interface CommentRepository {
      * has again the text of the server.
      */
     suspend fun discardPendingComment(commentId: Int)
-    suspend fun markCommentAsSynced(oldId: Int, newId: Int, comment: Comment)
+
+    /**
+     * The server does not accept an edit: the comment has the text of the server again, unless it is not [written] now.
+     */
+    suspend fun undoRefusedEdit(commentId: Int, written: String) = discardPendingComment(commentId)
+
+    /**
+     * The server has the comment as [saved]. [sent] is how it was here then: what has been done to it since then is
+     * still waiting.
+     */
+    suspend fun commentUploaded(sent: Comment, saved: Comment)
 }

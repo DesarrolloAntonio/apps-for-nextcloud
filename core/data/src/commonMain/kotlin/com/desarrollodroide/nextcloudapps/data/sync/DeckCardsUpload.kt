@@ -3,6 +3,7 @@ package com.desarrollodroide.nextcloudapps.data.sync
 import co.touchlab.kermit.Logger
 import com.desarrollodroide.nextcloudapps.domain.repository.deck.card.CardRepository
 import com.desarrollodroide.nextcloudapps.domain.repository.deck.stack.StackRepository
+import com.desarrollodroide.nextcloudapps.domain.usecase.share.appendShared
 import com.desarrollodroide.nextcloudapps.model.HttpException
 import com.desarrollodroide.nextcloudapps.model.deck.Card
 import com.desarrollodroide.nextcloudapps.model.deck.PendingCloneOp
@@ -13,7 +14,36 @@ import kotlinx.coroutines.CancellationException
 import kotlin.time.ExperimentalTime
 import kotlin.time.Instant
 
-/** Uploads the cards created, changed, deleted or copied offline. The result is how many went up. */
+/**
+ * What has just been changed in a card, with somebody waiting to know if it is saved.
+ *
+ * @property before the card without the change, and [written] with it.
+ * @property isAdded what changes in the description is that something has been added at the end.
+ * @property undo leaves the card without the change, if the server does not accept it.
+ */
+internal class CardChange(
+    private val before: Card,
+    val written: Card,
+    private val isAdded: Boolean = false,
+    val undo: suspend () -> Unit
+) {
+    /**
+     * What has been added goes behind what the server has, which can be newer than what is here.
+     *
+     * @param mine the description as it is here now.
+     * @return null if it has been changed in any other way: then it goes as it is here.
+     */
+    fun addedTo(server: String?, mine: String?): String? {
+        val base = before.description.orEmpty().trimEnd()
+        val isOnlyAdded = isAdded && mine.orEmpty().startsWith(base)
+        return if (isOnlyAdded) appendShared(server, mine.orEmpty().removePrefix(base)) else null
+    }
+}
+
+/**
+ * Uploads the cards created, changed, deleted or copied. The repository uploads with it what has just been done, one by
+ * one, and the queue what was left for later: there the result is how many went up.
+ */
 internal class DeckCardsUpload(
     private val deckApi: DeckApi,
     private val stackRepository: StackRepository,
@@ -60,16 +90,7 @@ internal class DeckCardsUpload(
                     logger.d { "Card ${card.id}: the server already has '${twin.title}' (${twin.id}), adopting it" }
                     adoptedCardIds.add(twin.id)
                 }
-                val created = twin ?: deckApi.createCard(
-                    boardId = boardId,
-                    stackId = stackId,
-                    title = card.title,
-                    type = card.type,
-                    description = card.description,
-                    order = card.order,
-                    duedate = card.duedate
-                ).toDomain()
-                save(created, of = card)
+                create(card, boardId, stackId, twin)
                 synced++
             } catch (e: HttpException) {
                 // Whatever the server says, the card stays: it has text that is nowhere else.
@@ -82,82 +103,152 @@ internal class DeckCardsUpload(
     }
 
     /**
-     * The Deck POST only carries title, type, description, order and due date. The rest of what was done offline on
-     * the card (marking it done, archiving it, color, start date) stays in the row and in the queue, and it goes up
-     * with the changes in this same drain.
+     * Creates it on the server, or gives its place to [twin], the one that a request without an answer made. The row
+     * gets its real id.
+     *
+     * The Deck POST only carries title, type, description, order and due date. The rest of what was done on the card
+     * (marking it done, archiving it, color, start date) stays in the row and in the queue, and it goes up as a change.
      */
-    private suspend fun save(created: Card, of: Card) {
-        val left = buildSet {
+    suspend fun create(card: Card, boardId: Int, stackId: Int, twin: Card? = null): Card {
+        val created = twin ?: deckApi.createCard(
+            boardId = boardId,
+            stackId = stackId,
+            title = card.title,
+            type = card.type,
+            description = card.description,
+            order = card.order,
+            duedate = card.duedate
+        ).toDomain()
+        val sent = card.copy(
+            stackId = stackId,
             // Only one that was there already can have another one.
-            if (!isTheSameMoment(of.duedate, created.duedate)) add("duedate")
-            if (of.done != null && of.done != created.done) add("done")
-            if (of.archived && !created.archived) add("archived")
-            if (of.color != null && of.color != created.color) add("color")
-            if (of.startdate != null && !isTheSameMoment(of.startdate, created.startdate)) add("startdate")
-        }
-        cardRepository.replacePendingCard(
-            of.id,
-            if (left.isEmpty()) created else created.copy(
-                duedate = of.duedate,
-                done = of.done ?: created.done,
-                archived = of.archived || created.archived,
-                color = of.color ?: created.color,
-                startdate = of.startdate ?: created.startdate
-            ),
-            sent = of
+            duedate = if (isTheSameMoment(card.duedate, created.duedate)) card.duedate else created.duedate,
+            done = if (card.done == null) null else created.done,
+            archived = card.archived && created.archived,
+            color = if (card.color == null) null else created.color,
+            startdate = if (isTheSameMoment(card.startdate, created.startdate)) card.startdate else null
         )
-        if (left.isNotEmpty()) cardRepository.enqueueFields(created.id, left)
+        cardRepository.replacePendingCard(card.id, created, sent)
+        return created
     }
 
     // ── Changed ──
 
     private suspend fun uploadChanged(lists: DeckServerLists): Int {
         var synced = 0
-        cardRepository.getPendingUpdateCards().map { it.id }.forEach { cardId ->
+        // From the top of each list down: each one that is put in its place moves the ones behind it.
+        cardRepository.getPendingUpdateCards().sortedBy { it.order }.forEach { card ->
             try {
-                // An edit made now would read the card in the middle of this, and one of the two would be lost.
-                cardRepository.oneUploadAtATime {
-                    // Read again: it may have gone up on its own while the ones before were being uploaded.
-                    val card = cardRepository.getPendingUpdateCards().firstOrNull { it.id == cardId }
-                    if (card != null && card.stackId < 0) {
-                        logger.w { "Skipping card $cardId: the list it was moved to has not been uploaded yet" }
-                    } else {
-                        if (card != null) uploadChange(card, lists)
-                        synced++
-                    }
-                }
+                uploadChange(card.id, lists)
+                synced++
             } catch (e: HttpException) {
                 // A 403 can be a loss of write permission on a shared board, and the row carries text the user has
                 // just written.
-                logger.e("Failed to update card $cardId (${e.statusCode}); keeping it pending", e)
+                logger.e("Failed to update card ${card.id} (${e.statusCode}); keeping it pending", e)
             } catch (e: Exception) {
-                logger.e("Failed to update card $cardId", e)
+                logger.e("Failed to update card ${card.id}", e)
             }
         }
         return synced
     }
 
     /**
+     * Takes to the server what has been changed in a card that it already has.
+     *
+     * @param change the one that somebody is waiting for. If the server refuses it, it is undone here. What was left
+     *   for later stays in the queue, because nobody would see it go and it can be text that is nowhere else.
+     * @return why the server does not have the change that somebody is waiting for, once the card is as it is there.
+     *   Any other failure is thrown, and the card is still waiting.
+     */
+    suspend fun uploadChange(cardId: Int, lists: DeckServerLists, change: CardChange? = null): HttpException? {
+        var refusal: HttpException? = null
+        cardRepository.oneUploadAtATime {
+            // As it is now: it may have gone up with another change while this one was waiting.
+            val card = cardRepository.getPendingUpdateCards().firstOrNull { it.id == cardId }
+            if (card != null) refusal = send(card, lists, change)
+        }
+        return refusal
+    }
+
+    /**
      * The PUT replaces the whole card, so the server copy is resent and only what the user touched here is
      * overwritten: uploading the whole local row would erase what had been changed from the web. Without a record of
-     * what was touched, the local one is uploaded. If the server copy cannot be read, the card waits for the next
-     * drain.
+     * what was touched, the local one is uploaded. If the server copy cannot be read, the card waits.
      */
-    private suspend fun uploadChange(card: Card, lists: DeckServerLists) {
+    private suspend fun send(card: Card, lists: DeckServerLists, change: CardChange?): HttpException? {
+        check(card.stackId > 0) { "The list where card ${card.id} was moved has not been uploaded yet" }
         val boardId = cardRepository.getBoardIdForStack(card.stackId)
         val touched = cardRepository.getPendingUpdateFields(card.id)
-        val server = if (touched.isEmpty()) null else readFromServer(boardId, card, lists)
         val hasText = touched.isEmpty() || "title" in touched || "description" in touched
-
-        val stackId = if (touched.isEmpty()) card.stackId else listFor(boardId, card, server, "order" in touched, lists)
-            ?: if (hasText) lists.bringBack(boardId, card.stackId) else null
-        // Somebody deleted it, and nothing was written here that is worth bringing it back.
-        if (stackId == null || (server == null && !hasText)) {
-            logger.d { "Card ${card.id} was deleted elsewhere, and only its state was changed here" }
-            cardRepository.deletePendingCard(card.id)
-            return
+        var server: Card? = null
+        try {
+            var refusedMove: HttpException? = null
+            if (touched == setOf(POSITION) && !lists.isGone(boardId, card.stackId)) {
+                refusedMove = move(card, boardId, card.stackId) ?: return null
+            }
+            val missing = if (touched.isEmpty()) null else try {
+                server = deckApi.getCard(boardId, card.stackId, card.id).toDomain()
+                null
+            } catch (e: Exception) {
+                // Deck answers the same to who has no permission, but then the board cannot be read either.
+                val isDeleted = e is HttpException && e.statusCode in setOf(403, 404) && lists.canRead(boardId)
+                if (!isDeleted) throw refusedMove ?: e
+                e as HttpException
+            }
+            // Neither deleted nor archived, which is what can still be solved below.
+            if (refusedMove != null && server?.archived == false) throw refusedMove
+            val stackId = if (touched.isEmpty()) card.stackId
+                else listFor(boardId, card, server, POSITION in touched, lists)
+                    ?: if (hasText) lists.bringBack(boardId, card.stackId) else null
+            // Somebody deleted it, and nothing was written here that is worth bringing it back.
+            if (stackId == null || (missing != null && !hasText)) {
+                logger.d { "Card ${card.id} was deleted elsewhere, and only its state was changed here" }
+                cardRepository.deletePendingCard(card.id)
+                return missing ?: HttpException(404, "The list of card ${card.id} was deleted")
+            }
+            val isArchived = if ("archived" in touched) card.archived else (server ?: card).archived
+            // The server does not move the archived ones: they only change of list, with the rest.
+            val isMoved = POSITION in touched && !isArchived
+            val withIt = if (isMoved) touched - POSITION else touched
+            if (withIt.isNotEmpty() || !isMoved) {
+                // It goes on in its list until it is moved, which is when the server sees that it goes into another
+                // one.
+                val stillIn = server?.stackId?.takeIf { isMoved && !lists.isGone(boardId, it) } ?: stackId
+                val merged = server?.let { change?.addedTo(it.description, mine = card.description) }
+                val saved = put(card.copy(description = merged ?: card.description), server, withIt, boardId, stillIn)
+                cardRepository.cardUploaded(sent = card, saved = saved, fields = withIt, isTextMerged = merged != null)
+            }
+            if (isMoved) move(card, boardId, stackId)?.let { throw it }
+            return null
+        } catch (e: HttpException) {
+            if (change == null || !e.isServerRejection()) throw e
+            logger.w(e) { "The server refuses the change of card ${card.id}" }
+            change.undo()
+            return e
         }
+    }
 
+    /**
+     * Puts the card in its place, and the ones behind it one further. The PUT does not do that: the card would end up
+     * tied with the one that is there.
+     *
+     * @return why it cannot be. It is a 403 for one that was deleted, and a 500 for one that is archived.
+     */
+    private suspend fun move(card: Card, boardId: Int, stackId: Int): HttpException? = try {
+        val inItsList = deckApi.reorderCard(boardId, stackId, card.id, order = card.order, newStackId = stackId)
+        cardRepository.cardMoved(sent = card, inItsList = inItsList.map { it.toDomain() })
+        null
+    } catch (e: HttpException) {
+        e
+    }
+
+    private suspend fun put(
+        card: Card,
+        server: Card?,
+        touched: Set<String>,
+        boardId: Int,
+        stackId: Int
+    ): Card {
         fun <T> mineOr(field: String, mine: T, theirs: T): T =
             if (server == null || field in touched) mine else theirs
         suspend fun put(archived: Boolean?) = deckApi.updateCard(
@@ -166,8 +257,10 @@ internal class DeckCardsUpload(
             cardId = card.id,
             title = mineOr("title", card.title, server?.title ?: card.title),
             description = mineOr("description", card.description, server?.description),
-            type = card.type,
-            owner = card.owner,
+            type = server?.type ?: card.type,
+            // The one of the card and not the one of the session: whoever edits the card of somebody else would appear
+            // as its author.
+            owner = server?.owner ?: card.owner,
             order = mineOr("order", card.order, server?.order ?: card.order),
             duedate = mineOr("duedate", card.duedate, server?.duedate),
             archived = archived,
@@ -178,21 +271,12 @@ internal class DeckCardsUpload(
 
         // The server refuses to archive what is archived, and leaves it as it is if nothing is said. How one that was
         // deleted is, it only says when it comes back.
-        val saved = when {
+        return when {
             touched.isEmpty() -> put(card.archived)
             "archived" !in touched -> put(null)
             server != null -> put(card.archived.takeIf { it != server.archived })
             else -> put(null).let { if (it.archived == card.archived) it else put(card.archived) }
         }
-        cardRepository.cardUploaded(sent = card, saved = saved)
-    }
-
-    /** `null` = it was deleted. Deck answers the same to who has no permission, but then the board cannot be read. */
-    private suspend fun readFromServer(boardId: Int, card: Card, lists: DeckServerLists): Card? = try {
-        deckApi.getCard(boardId, card.stackId, card.id).toDomain()
-    } catch (e: HttpException) {
-        if (e.statusCode !in setOf(403, 404) || !lists.canRead(boardId)) throw e
-        null
     }
 
     /**
@@ -217,15 +301,7 @@ internal class DeckCardsUpload(
             .filterNot { InFlightUploads.isInFlight(InFlightUploads.DECK, it.id) }
         pending.forEach { card ->
             try {
-                val boardId = cardRepository.getBoardIdForStack(card.stackId)
-                cardRepository.oneUploadAtATime {
-                    deckApi.deleteCard(
-                        boardId = boardId,
-                        stackId = card.stackId,
-                        cardId = card.id
-                    )
-                }
-                cardRepository.deletePendingCard(card.id)
+                delete(cardRepository.getBoardIdForStack(card.stackId), card.stackId, card.id)
                 synced++
             } catch (e: Exception) {
                 if (e.isDeleteRefused()) {
@@ -239,6 +315,12 @@ internal class DeckCardsUpload(
             }
         }
         return synced
+    }
+
+    /** Takes it off the server, and then off the device. */
+    suspend fun delete(boardId: Int, stackId: Int, cardId: Int) {
+        cardRepository.oneUploadAtATime { deckApi.deleteCard(boardId, stackId, cardId) }
+        cardRepository.deletePendingCard(cardId)
     }
 
     // ── Copied ──
@@ -358,6 +440,9 @@ internal class DeckCardsUpload(
         title == other.title && description.orEmpty() == other.description.orEmpty()
 
     private companion object {
+        /** What is waiting in a card that has been moved: its list and its place in it. */
+        const val POSITION = "order"
+
         /** In seconds. */
         const val CLOCKS_APART = 600
     }

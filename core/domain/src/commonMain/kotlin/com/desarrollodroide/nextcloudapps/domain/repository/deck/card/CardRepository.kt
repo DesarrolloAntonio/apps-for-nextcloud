@@ -114,12 +114,29 @@ interface CardRepository {
     suspend fun markCardAsSynced(cardId: Int)
 
     /**
-     * The change of a card is on the server. [sent] is the card as it was then, and [saved] as the server has left it:
-     * what has been edited in between stays queued.
+     * The change of a card is on the server. [sent] is the card as it was then, [fields] what was waiting in it (empty
+     * = not known, so all), and [saved] the card as the server has left it: what has been edited in between stays
+     * queued.
+     *
+     * @param isTextMerged the description is not the one of [sent]: it went behind what the server had.
      */
-    suspend fun cardUploaded(sent: Card, saved: Card) = markCardAsSynced(sent.id)
+    suspend fun cardUploaded(
+        sent: Card,
+        saved: Card,
+        fields: Set<String> = emptySet(),
+        isTextMerged: Boolean = false
+    ) = markCardAsSynced(sent.id)
 
-    /** An edit of a card and the queue cannot go up at once: the one that read it first would undo the other. */
+    /**
+     * The card is in its place on the server. [sent] is the card as it was then, and [inItsList] all the ones of its
+     * list as the server has left them.
+     */
+    suspend fun cardMoved(sent: Card, inItsList: List<Card>) = markCardAsSynced(sent.id)
+
+    /**
+     * What is done to a card and the queue cannot go up at once: the one that read it first would undo the other. The
+     * labels and the people of the cards too, so that they go up in the order in which they were done.
+     */
     suspend fun oneUploadAtATime(block: suspend () -> Unit) = block()
     suspend fun deletePendingCard(cardId: Int)
 
@@ -165,6 +182,12 @@ interface CardRepository {
     suspend fun markAssignedUserAsSynced(cardId: Int, participantUid: String)
     suspend fun deletePendingAssignedUser(cardId: Int, participantUid: String)
 
+    /** The server has [user] on the card. If they were taken off it meanwhile, that is what is waiting now. */
+    suspend fun userAssigned(cardId: Int, user: AssignedUser) = markAssignedUserAsSynced(cardId, user.participant.uid)
+
+    /** The server has taken them off the card. If they were put back meanwhile, that is what is waiting now. */
+    suspend fun userUnassigned(cardId: Int, participantUid: String) = deletePendingAssignedUser(cardId, participantUid)
+
     // No-op defaults for the same reason as the clone ones: the fakes do not have to change.
     /** Does the cache already have this user assigned from the server (SYNCED row)? */
     suspend fun isUserAssignedOnServer(cardId: Int, participantUid: String): Boolean = false
@@ -195,9 +218,9 @@ interface CardRepository {
     /** The label is gone: remove the row. */
     suspend fun deletePendingCardLabel(cardId: Int, labelId: Int) {}
 
-    /**
-     * Leaves the card queued with these fields flagged, so the UPDATE branch of the drain uploads
-     * them. The CREATE uses it for what Deck's POST cannot carry.
-     */
-    suspend fun enqueueFields(cardId: Int, fields: Set<String>) {}
+    /** The server has put it on the card. If it was taken off meanwhile, that is what is waiting now. */
+    suspend fun cardLabelPut(cardId: Int, labelId: Int) = markCardLabelAsSynced(cardId, labelId)
+
+    /** The server has taken it off the card. If it was put back meanwhile, that is what is waiting now. */
+    suspend fun cardLabelTakenOff(cardId: Int, labelId: Int) = deletePendingCardLabel(cardId, labelId)
 }

@@ -354,7 +354,7 @@ class BoardRepositoryImplTest {
         // Without `manage` permission on a shared board the server will always say no to a rename: queued as if
         // it were "offline", the board would stay "Pending" forever, retried on every sync.
         db.store.boards[7] = deckBoard(7, title = "Original")
-        api.getBoardResult = createTestBoardDTO(7)
+        api.getBoardResult = createTestBoardDTO(7, title = "Original")
         api.updateBoardError = HttpException(403, "Forbidden")
 
         val result = repository.updateBoard(account, boardId = 7, request = UpdateBoardRequest(title = "New"))

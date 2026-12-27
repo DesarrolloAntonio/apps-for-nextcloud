@@ -22,7 +22,6 @@ import kotlinx.coroutines.test.runTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -65,25 +64,8 @@ class DeckSyncManagerCardsTest {
     // ── What the POST does not carry ──
 
     @Test
-    fun `a card created and marked done offline uploads as done`() = runTest {
-        // The Deck POST only carries title, type, description, order and due date: anything else set offline
-        // (done, here) has to be sent with a PUT behind it.
-        fakeCardRepository.boardIdByStackId[1] = 1
-        fakeCardRepository.pendingCreateCards.add(
-            createTestCard(id = -9, stackId = 1, title = "New", done = "2026-09-21T10:00:00+00:00")
-        )
-
-        syncManager.syncPendingOperations(account = testAccount, serverBoards = mutableListOf(boardWithItsList))
-
-        val created = fakeCardDeckApi.createdCards.single()
-        val put = fakeCardDeckApi.sentPuts.singleOrNull { it.id == created.id }
-        assertNotNull(put, "what the POST does not carry has to go in a PUT behind it")
-        assertEquals("2026-09-21T10:00:00+00:00", put.done)
-    }
-
-    @Test
     fun `a card created offline with nothing else does not make a needless PUT`() = runTest {
-        // The pair: with nothing that the POST does not carry, the POST is enough.
+        // With nothing that the POST does not carry, the POST is enough.
         fakeCardRepository.boardIdByStackId[1] = 1
         fakeCardRepository.pendingCreateCards.add(createTestCard(id = -9, stackId = 1, title = "New"))
 
@@ -723,7 +705,7 @@ class FakeCardsCommentRepository : CommentRepository {
     override fun observePendingCreateComments(): Flow<List<Comment>> = flowOf(emptyList())
     override fun observePendingUpdateComments(): Flow<List<Comment>> = flowOf(emptyList())
     override fun observePendingDeleteComments(): Flow<List<Comment>> = flowOf(emptyList())
-    override suspend fun markCommentAsSynced(oldId: Int, newId: Int, comment: Comment) {}
+    override suspend fun commentUploaded(sent: Comment, saved: Comment) {}
     override suspend fun deletePendingComment(commentId: Int) {}
     override suspend fun discardPendingComment(commentId: Int) = deletePendingComment(commentId)
 

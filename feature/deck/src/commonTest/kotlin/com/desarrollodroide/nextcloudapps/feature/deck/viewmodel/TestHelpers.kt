@@ -273,10 +273,7 @@ class FakeStackRepository : StackRepository {
     val getStacksCalls = mutableListOf<Int>()
     override suspend fun getStacks(account: NextcloudAccount, boardId: Int): Result<List<Stack>> {
         getStacksCalls.add(boardId)
-        getStacksGate[boardId]?.let { gate ->
-            // Like the real one, which returns the cancellation as one more failure.
-            try { gate.await() } catch (e: kotlinx.coroutines.CancellationException) { return Result.failure(e) }
-        }
+        getStacksGate[boardId]?.await()
         return getStacksResult
     }
 
@@ -470,7 +467,7 @@ class FakeCommentRepository : CommentRepository {
     override fun observePendingDeleteComments() = flowOf(emptyList<Comment>())
     override suspend fun deletePendingComment(commentId: Int) {}
     override suspend fun discardPendingComment(commentId: Int) = deletePendingComment(commentId)
-    override suspend fun markCommentAsSynced(oldId: Int, newId: Int, comment: Comment) {}
+    override suspend fun commentUploaded(sent: Comment, saved: Comment) {}
 }
 
 // =============================================================================

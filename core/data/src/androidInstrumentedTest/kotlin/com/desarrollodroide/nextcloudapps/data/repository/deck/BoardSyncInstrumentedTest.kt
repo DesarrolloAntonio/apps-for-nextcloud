@@ -6,6 +6,7 @@ import com.desarrollodroide.nextcloudapps.data.database.createTestDatabase
 import com.desarrollodroide.nextcloudapps.data.database.entities.CardLabelCrossRef
 import com.desarrollodroide.nextcloudapps.data.database.mappers.toEntity
 import com.desarrollodroide.nextcloudapps.data.repository.deck.board.BoardRepositoryImpl
+import com.desarrollodroide.nextcloudapps.data.repository.deck.stack.StackRepositoryImpl
 import com.desarrollodroide.nextcloudapps.model.deck.Board
 import com.desarrollodroide.nextcloudapps.model.deck.BoardSettings
 import com.desarrollodroide.nextcloudapps.model.deck.Card
@@ -16,7 +17,12 @@ import com.desarrollodroide.nextcloudapps.model.deck.Stack
 import com.desarrollodroide.nextcloudapps.network.api.activity.ActivityApi
 import com.desarrollodroide.nextcloudapps.network.api.deck.DeckApi
 import com.russhwolf.settings.MapSettings
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Before
@@ -90,6 +96,27 @@ class BoardSyncInstrumentedTest {
         repository.mergeAndSaveBoards(listOf(board("Home sweet home", lastModified = 20))).getOrThrow()
 
         assertEquals(listOf("Urgent"), database.labelDao().getVisibleLabelsForCard(100).map { it.title })
+    }
+
+    /** Which tables wake up whoever has the board open is something that only the real Room knows. */
+    @Test
+    fun theNewNameOfALabel_isSeenOnItsCards() = runTest {
+        repository.mergeAndSaveBoards(listOf(board("Home", lastModified = 10))).getOrThrow()
+        database.cardDao().insertCard(card.toEntity())
+        database.labelDao().insertCardLabelCrossRef(CardLabelCrossRef(cardId = 100, labelId = 7))
+        val stacks = StackRepositoryImpl(unused(DeckApi::class.java), database, MapSettings())
+        val seen = Channel<List<String>>(Channel.UNLIMITED)
+        val reading = launch(Dispatchers.Default) {
+            stacks.observeStacks(1).collect { lists ->
+                seen.send(lists.single().cards.single().labels.orEmpty().map { it.title })
+            }
+        }
+        assertEquals(listOf("Urgent"), seen.receive())
+
+        database.labelDao().insertLabel(label.copy(title = "Today").toEntity(1))
+
+        withContext(Dispatchers.Default) { withTimeout(5_000) { assertEquals(listOf("Today"), seen.receive()) } }
+        reading.cancel()
     }
 
     @Suppress("UNCHECKED_CAST")

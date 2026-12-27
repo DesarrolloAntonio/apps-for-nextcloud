@@ -3,22 +3,15 @@ package com.desarrollodroide.nextcloudapps.data.sync
 import co.touchlab.kermit.Logger
 import co.touchlab.kermit.Severity
 import com.desarrollodroide.nextcloudapps.data.database.entities.CardEntity
-import com.desarrollodroide.nextcloudapps.data.repository.deck.FakeDeckDatabase
 import com.desarrollodroide.nextcloudapps.data.repository.deck.FakeDeckServer
-import com.desarrollodroide.nextcloudapps.data.repository.deck.StubActivityApi
-import com.desarrollodroide.nextcloudapps.data.repository.deck.board.BoardRepositoryImpl
-import com.desarrollodroide.nextcloudapps.data.repository.deck.card.CardRepositoryImpl
-import com.desarrollodroide.nextcloudapps.data.repository.deck.comment.CommentRepositoryImpl
-import com.desarrollodroide.nextcloudapps.data.repository.deck.stack.StackRepositoryImpl
-import com.desarrollodroide.nextcloudapps.domain.usecase.deck.ManageBoardUseCase
-import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
+import com.desarrollodroide.nextcloudapps.domain.usecase.deck.ManageStacksUseCase
 import com.desarrollodroide.nextcloudapps.model.deck.CreateCardRequest
 import com.desarrollodroide.nextcloudapps.model.deck.Patch
+import com.desarrollodroide.nextcloudapps.model.deck.Stack
 import com.desarrollodroide.nextcloudapps.model.deck.SyncStatus
 import com.desarrollodroide.nextcloudapps.model.deck.UpdateBoardRequest
 import com.desarrollodroide.nextcloudapps.model.deck.UpdateCardRequest
 import com.desarrollodroide.nextcloudapps.model.deck.UpdateStackRequest
-import com.russhwolf.settings.MapSettings
 import kotlin.random.Random
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -26,6 +19,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.minutes
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
@@ -36,8 +30,6 @@ import kotlinx.coroutines.test.runTest
  *
  */
 class DeckChaosTest {
-
-    private val account = NextcloudAccount(id = "1", serverUrl = "https://c", username = "ana", appPassword = "p")
 
     @BeforeTest
     fun quiet() = Logger.setMinSeverity(Severity.Assert)
@@ -51,16 +43,15 @@ class DeckChaosTest {
     private inner class World(seed: Int) {
         val random = Random(seed)
         val server = FakeDeckServer()
-        val db = FakeDeckDatabase()
-        val store = db.store
-        private val settings = MapSettings()
-        val boards =
-            BoardRepositoryImpl(server, StubActivityApi(), db, settings, inTransaction = { it() }) { server.now.toLong() }
-        val stacks = StackRepositoryImpl(server, db, settings, inTransaction = { it() })
-        val cards = CardRepositoryImpl(server, db, inTransaction = { it() }) { server.now.toLong() }
-        val comments = CommentRepositoryImpl(server, db.commentDao())
-        val queue = DeckSyncManager(server, server, boards, stacks, cards, comments)
-        private val manageBoards = ManageBoardUseCase(boards, queue)
+        val phone = DeckPhone(server)
+        private val account = phone.account
+        val store = phone.here
+        private val boards get() = phone.app.boards
+        private val stacks get() = phone.app.stacks
+        private val cards get() = phone.app.cards
+        private val comments get() = phone.app.comments
+        private val queue get() = phone.app.queue
+        private val manageBoards get() = phone.app.manageBoards
 
         val log = mutableListOf<String>()
         private var words = 0
@@ -80,6 +71,7 @@ class DeckChaosTest {
         val renamedTooSoon = mutableSetOf<String>()
         /** The same with comments. */
         val editedTooSoon = mutableSetOf<String>()
+        val deletedComments = mutableSetOf<String>()
         /** The board where each thing was created. */
         val boardOf = mutableMapOf<String, String>()
 
@@ -162,12 +154,55 @@ class DeckChaosTest {
             server.labels.values.filter { it.boardId == id }.forEach { forget(nameOf(it.title)) }
         }
 
+        // ── What can happen meanwhile ──
+
+        /**
+         * Something that the user does. Now and then the server refuses it, or the app dies in the middle: then what
+         * counts is what was written here, which has to be all of it.
+         */
+        private suspend fun user(does: suspend () -> Result<*>): Boolean {
+            if (isAlone && random.nextInt(12) == 0) phone.dieAfter(random.nextInt(9))
+            val isRefused = isAlone && random.nextInt(15) == 0
+            if (isRefused) server.refusing = { true }
+            var isDone = true
+            coroutineScope { launch { isDone = does().isSuccess } }
+            server.refusing = { false }
+            endOfLife()
+            return isDone
+        }
+
+        /** Something that the app does on its own, in which it can also die between two writes. */
+        private suspend fun background(does: suspend () -> Unit) {
+            when (if (isAlone) random.nextInt(10) else -1) {
+                0 -> phone.dieAfter(random.nextInt(20))
+                1 -> { var left = random.nextInt(80); phone.isCutHere = { left-- <= 0 } }
+            }
+            coroutineScope { launch { does() } }
+            endOfLife()
+        }
+
+        private fun endOfLife() {
+            phone.dieAfter(-1)
+            phone.isCutHere = { false }
+            if (!phone.isDead) return
+            log += "the app dies and is opened again"
+            phone.openAgain()
+        }
+
+        /**
+         * With uploads running at the same time there is no way to tell when all of them have noticed that the app is
+         * dead, nor whose is the change that the server refuses.
+         */
+        var isAlone = true
+
         // ── Steps ──
 
         suspend fun step() {
             server.now += 20
             when (random.nextInt(100)) {
-                in 0..29 -> editCardHere()
+                in 0..26 -> editCardHere()
+                in 27..28 -> orderListsHere()
+                29 -> openCommentsHere()
                 in 30..34 -> createCardHere()
                 in 35..38 -> moveCardHere()
                 in 39..41 -> deleteCardHere()
@@ -195,11 +230,11 @@ class DeckChaosTest {
                     log += "network: request ${left + 1} fails"
                     server.before = { if (left-- == 0) { server.before = {}; throw RuntimeException("busy") } }
                 }
-                in 86..90 -> { log += "push"; queue.syncPendingOperations(account) }
-                in 91..94 -> { log += "sync"; manageBoards.syncBoards(account) }
+                in 86..90 -> { log += "push"; background { queue.syncPendingOperations(account) } }
+                in 91..94 -> { log += "sync"; background { manageBoards.syncBoards(account) } }
                 else -> boardsHere().filter { it.id > 0 }.randomOrNull(random)?.let {
                     log += "open ${it.title}"
-                    openBoard(it.id)
+                    background { openBoard(it.id) }
                 }
             }
         }
@@ -209,14 +244,20 @@ class DeckChaosTest {
             server.changes++
         }
 
-        /** Only what is done with the cards, and only here: what two write at once is of the last one to get there. */
-        suspend fun stepOnCards() {
+        /** Only what is done here: what two write at once is of the last one to get there. */
+        suspend fun stepHere() {
             server.now += 20
-            when (random.nextInt(10)) {
-                in 0..4 -> editCardHere()
-                in 5..6 -> createCardHere()
-                in 7..8 -> moveCardHere()
-                else -> deleteCardHere()
+            when (random.nextInt(20)) {
+                in 0..7 -> editCardHere()
+                in 8..9 -> createCardHere()
+                in 10..11 -> moveCardHere()
+                12 -> deleteCardHere()
+                in 13..14 -> listHere()
+                15 -> boardHere()
+                16 -> labelHere()
+                17 -> commentHere()
+                18 -> assignHere()
+                else -> orderListsHere()
             }
         }
 
@@ -228,20 +269,21 @@ class DeckChaosTest {
         private suspend fun editCardHere() {
             val card = editableCard() ?: return
             val name = nameOf(card.title)
-            val (field, value, request) = when (random.nextInt(6)) {
+            val (field, value, request) = when (random.nextInt(7)) {
                 0, 1 -> "$name ${word("t")}".let { Triple("title", it, UpdateCardRequest(title = Patch.Set(it))) }
                 2, 3 -> word("d").let { Triple("description", it, UpdateCardRequest(description = Patch.Set(it))) }
                 4 -> (if (card.done == null) word("done") else null)
                     .let { Triple("done", it, UpdateCardRequest(done = Patch.Set(it))) }
+                5 -> word("color").let { Triple("color", it, UpdateCardRequest(color = Patch.Set(it))) }
                 else -> if (random.nextBoolean()) {
                     word("day").let { Triple("duedate", it, UpdateCardRequest(duedate = Patch.Set(it))) }
                 } else {
                     Triple("archived", "true", UpdateCardRequest(archived = Patch.Set(true)))
                 }
             }
-            val result = cards.updateCard(account, card.boardId(), card.stackId, card.id, request)
-            log += "here: $name $field = $value ${if (result.isSuccess) "" else "REFUSED"}"
-            if (result.isSuccess) {
+            val isDone = user { cards.updateCard(account, card.boardId(), card.stackId, card.id, request) }
+            log += "here: $name $field = $value ${if (isDone) "" else "REFUSED"}"
+            if (isDone) {
                 if (field == "title" || field == "description") renamedHere(name, card.syncStatus)
                 hereWrote(name, field, value)
             }
@@ -253,7 +295,7 @@ class DeckChaosTest {
             val text = word("d")
             log += "here: new $name in ${stack.title}"
             val request = CreateCardRequest(title = name, description = text)
-            if (cards.createCard(account, stack.boardId, stack.id, request).isSuccess) {
+            if (user { cards.createCard(account, stack.boardId, stack.id, request) }) {
                 created += name
                 boardOf[name] = nameOf(store.boards.getValue(stack.boardId).title)
                 hereWrote(name, "title", name)
@@ -265,9 +307,10 @@ class DeckChaosTest {
         private suspend fun moveCardHere() {
             val card = editableCard() ?: return
             val to = stacksHere().filter { it.boardId == card.boardId() }.random(random)
-            val result = cards.reorderCard(account, to.boardId, card.stackId, card.id, 0, to.id)
-            log += "here: ${card.title} to ${to.title} ${if (result.isSuccess) "" else "REFUSED"}"
-            if (result.isSuccess) {
+            val place = random.nextInt(3)
+            val isDone = user { cards.reorderCard(account, to.boardId, card.stackId, card.id, place, to.id) }
+            log += "here: ${card.title} to ${to.title} $place ${if (isDone) "" else "REFUSED"}"
+            if (isDone) {
                 renamedHere(nameOf(card.title), card.syncStatus)
                 hereWrote(nameOf(card.title), "stack", nameOf(to.title))
                 if (nameOf(to.title) in gone) expected.remove(nameOf(card.title) to "stack")
@@ -277,9 +320,9 @@ class DeckChaosTest {
 
         private suspend fun deleteCardHere() {
             val card = editableCard() ?: return
-            val result = cards.deleteCard(account, card.boardId(), card.stackId, card.id)
-            log += "here: ${card.title} deleted ${if (result.isSuccess) "" else "REFUSED"}"
-            if (result.isSuccess) {
+            val isDone = user { cards.deleteCard(account, card.boardId(), card.stackId, card.id) }
+            log += "here: ${card.title} deleted ${if (isDone) "" else "REFUSED"}"
+            if (isDone) {
                 forget(nameOf(card.title))
                 // One whose answer got lost is on the server without the device knowing, and it comes back.
                 if (card.id > 0) deletedHere += nameOf(card.title)
@@ -293,7 +336,7 @@ class DeckChaosTest {
                 0, 1 -> {
                     val name = word("s")
                     log += "here: new list $name in ${board.title}"
-                    if (stacks.createStack(account, board.id, name, 999).isSuccess) {
+                    if (user { stacks.createStack(account, board.id, name, 999) }) {
                         created += name
                         boardOf[name] = nameOf(board.title)
                         hereWrote(name, "title", name)
@@ -302,7 +345,7 @@ class DeckChaosTest {
                 2, 3 -> if (stack != null) {
                     val title = "${nameOf(stack.title)} ${word("t")}"
                     log += "here: list renamed $title"
-                    stacks.updateStack(account, board.id, stack.id, UpdateStackRequest(title = title)).onSuccess {
+                    if (user { stacks.updateStack(account, board.id, stack.id, UpdateStackRequest(title = title)) }) {
                         renamedHere(nameOf(title), stack.syncStatus)
                         hereWrote(nameOf(title), "title", title)
                     }
@@ -310,7 +353,7 @@ class DeckChaosTest {
                 else -> if (stack != null && random.nextInt(3) == 0) {
                     log += "here: list ${stack.title} deleted"
                     val inside = store.cards.values.filter { it.stackId == stack.id }.map { nameOf(it.title) }
-                    if (stacks.deleteStack(account, board.id, stack.id).isSuccess) {
+                    if (user { stacks.deleteStack(account, board.id, stack.id) }) {
                         forgetStack(stack.id)
                         (inside + nameOf(stack.title)).forEach { forget(it) }
                     }
@@ -318,19 +361,48 @@ class DeckChaosTest {
             }
         }
 
+        private suspend fun orderListsHere() {
+            val board = boardsHere().randomOrNull(random) ?: return
+            val order = stacksHere().filter { it.boardId == board.id }.sortedBy { it.order }
+                .map { Stack(it.id, it.title, it.boardId, lastModified = 0, order = it.order) }.shuffled(random)
+            log += "here: lists of ${board.title} as ${order.map { it.title }}"
+            user {
+                ManageStacksUseCase(stacks).reorderStacks(account, board.id, order).firstOrNull { it.isFailure }
+                    ?: Result.success(Unit)
+            }
+        }
+
+        private suspend fun openCommentsHere() {
+            val card = editableCard()?.takeIf { it.id > 0 } ?: return
+            log += "open the comments of ${card.title}"
+            background { comments.getComments(account, card.id) }
+        }
+
         private suspend fun boardHere() {
             val board = boardsHere().randomOrNull(random)
             if (board == null || random.nextInt(3) == 0) {
                 val name = word("b")
                 log += "here: new board $name"
-                boards.createBoard(account, name, "0082c9").onSuccess {
+                if (user { boards.createBoard(account, name, "0082c9") }) {
                     created += name
                     hereWrote(name, "title", name)
+                }
+            } else if (random.nextInt(4) == 0) {
+                log += "here: board ${board.title} archived = ${!board.archived}"
+                user { boards.updateBoard(account, board.id, UpdateBoardRequest(archived = !board.archived)) }
+            } else if (random.nextInt(8) == 0) {
+                log += "here: board ${board.title} deleted"
+                val lists = store.stacks.values.filter { it.boardId == board.id }
+                val inside = lists.map { it.title } +
+                    store.cards.values.filter { card -> lists.any { it.id == card.stackId } }.map { it.title }
+                if (user { boards.deleteBoard(account, board.id) }) {
+                    forgetBoard(board.id)
+                    (inside + board.title).forEach { forget(nameOf(it)) }
                 }
             } else {
                 val title = "${nameOf(board.title)} ${word("t")}"
                 log += "here: board renamed $title"
-                boards.updateBoard(account, board.id, UpdateBoardRequest(title = title)).onSuccess {
+                if (user { boards.updateBoard(account, board.id, UpdateBoardRequest(title = title)) }) {
                     renamedHere(nameOf(title), board.syncStatus)
                     hereWrote(nameOf(title), "title", title)
                 }
@@ -346,7 +418,7 @@ class DeckChaosTest {
                 0, 1 -> {
                     val name = word("l")
                     log += "here: new label $name in ${board.title}"
-                    if (boards.createLabel(account, board.id, name, "ff0000").isSuccess) {
+                    if (user { boards.createLabel(account, board.id, name, "ff0000") }) {
                         created += name
                         boardOf[name] = nameOf(board.title)
                         hereWrote(name, "title", name)
@@ -355,7 +427,7 @@ class DeckChaosTest {
                 2 -> if (label != null) {
                     val title = "${nameOf(label.title)} ${word("t")}"
                     log += "here: label renamed $title"
-                    if (boards.updateLabel(account, board.id, label.id, title, label.color).isSuccess) {
+                    if (user { boards.updateLabel(account, board.id, label.id, title, label.color) }) {
                         renamedHere(nameOf(title), label.syncStatus)
                         hereWrote(nameOf(title), "title", title)
                     }
@@ -365,12 +437,11 @@ class DeckChaosTest {
                         it.cardId == card.id && it.labelId == label.id && it.syncStatus != SyncStatus.PENDING_DELETE
                     }
                     log += "here: ${label.title} ${if (isOn) "off" else "on"} ${card.title}"
-                    val result = if (isOn) {
-                        cards.removeLabelFromCard(account, board.id, card.stackId, card.id, label.id)
-                    } else {
-                        cards.assignLabelToCard(account, board.id, card.stackId, card.id, label.id)
+                    val isDone = user {
+                        if (isOn) cards.removeLabelFromCard(account, board.id, card.stackId, card.id, label.id)
+                        else cards.assignLabelToCard(account, board.id, card.stackId, card.id, label.id)
                     }
-                    if (result.isSuccess) {
+                    if (isDone) {
                         val field = "label ${nameOf(label.title)}"
                         hereWrote(nameOf(card.title), field, "${!isOn}")
                         val wasWaiting = isOn &&
@@ -382,7 +453,7 @@ class DeckChaosTest {
                 }
                 else -> if (label != null && random.nextInt(3) == 0) {
                     log += "here: label ${label.title} deleted"
-                    if (boards.deleteLabel(account, board.id, label.id).isSuccess) forgetLabel(nameOf(label.title))
+                    if (user { boards.deleteLabel(account, board.id, label.id) }) forgetLabel(nameOf(label.title))
                 }
             }
         }
@@ -399,13 +470,21 @@ class DeckChaosTest {
             if (comment == null || random.nextBoolean()) {
                 val text = word("m")
                 log += "here: comment $text on ${card.title}"
-                if (comments.createComment(account, card.id, text, comment?.id).isSuccess) {
+                if (user { comments.createComment(account, card.id, text, comment?.id) }) {
                     hereWrote(nameOf(card.title), "comment $text", text)
+                }
+            } else if (random.nextInt(3) == 0) {
+                log += "here: comment ${comment.message} deleted"
+                if (user { comments.deleteComment(account, card.id, comment.id) }) {
+                    // One whose answer got lost is on the server without the device knowing, and it comes back.
+                    if (comment.syncStatus == SyncStatus.PENDING_CREATE) editedTooSoon += nameOf(comment.message)
+                    deletedComments += nameOf(comment.message)
+                    expected.remove(nameOf(card.title) to "comment ${nameOf(comment.message)}")
                 }
             } else {
                 val text = "${nameOf(comment.message)} ${word("e")}"
                 log += "here: comment edited $text"
-                if (comments.updateComment(account, card.id, comment.id, text).isSuccess) {
+                if (user { comments.updateComment(account, card.id, comment.id, text) }) {
                     if (comment.syncStatus == SyncStatus.PENDING_CREATE) editedTooSoon += nameOf(text)
                     hereWrote(nameOf(card.title), "comment ${nameOf(text)}", text)
                 }
@@ -418,13 +497,12 @@ class DeckChaosTest {
             val isOn = store.assignedUsers.values.any {
                 it.cardId == card.id && it.participantUid == uid && it.syncStatus != SyncStatus.PENDING_DELETE
             }
-            val result = if (isOn) {
-                cards.unassignUserFromCard(account, card.boardId(), card.stackId, card.id, uid)
-            } else {
-                cards.assignUserToCard(account, card.boardId(), card.stackId, card.id, uid)
+            val isDone = user {
+                if (isOn) cards.unassignUserFromCard(account, card.boardId(), card.stackId, card.id, uid)
+                else cards.assignUserToCard(account, card.boardId(), card.stackId, card.id, uid)
             }
-            log += "here: $uid ${if (isOn) "off" else "on"} ${card.title} ${if (result.isSuccess) "" else "REFUSED"}"
-            if (result.isSuccess) {
+            log += "here: $uid ${if (isOn) "off" else "on"} ${card.title} ${if (isDone) "" else "REFUSED"}"
+            if (isDone) {
                 hereWrote(nameOf(card.title), "user $uid", "${!isOn}")
                 // Taken off before the device knew that it had been put on: the server may have it.
                 if (isOn && store.assignedUsers.values.none { it.cardId == card.id && it.participantUid == uid }) {
@@ -438,7 +516,7 @@ class DeckChaosTest {
             val to = stacksHere().filter { it.boardId == card.boardId() }.random(random)
             val name = nameOf(card.title)
             log += "here: $name copied to ${to.title}"
-            if (cards.cloneCard(account, to.boardId, to.id, card.id).isSuccess) {
+            if (user { cards.cloneCard(account, to.boardId, to.id, card.id) }) {
                 copies[name] = 1
                 // If the answer gets lost, it cannot be told that the one the server made is this one.
                 val there = server.cards[card.id]
@@ -625,6 +703,9 @@ class DeckChaosTest {
             val world = World(seed)
             with(world) {
                 start()
+                isAlone = false
+                // Anything can get in between two things that are done with the database.
+                store.onAccess = { if (random.nextInt(12) == 0) delay(random.nextLong(3)) }
                 try {
                     repeat(OVERLAPPING_STEPS) {
                         when (random.nextInt(10)) {
@@ -641,12 +722,14 @@ class DeckChaosTest {
                                 log += "upload starts"
                                 launch { upload(); log += "upload ends" }
                             }
-                            else -> stepOnCards()
+                            else -> stepHere()
                         }
                         delay(random.nextLong(6))
                     }
                     delay(10_000)
+                    store.onAccess = {}
                     settle()
+                    forgetWhatWasInDeletedBoards()
                     check()
                 } catch (e: Throwable) {
                     failures += "Seed $seed: ${e.message}\n${log.joinToString("\n")}"
@@ -678,16 +761,19 @@ class DeckChaosTest {
         )
         val stacksThere = boardsThere.flatMap { server.visibleStacks(it.id) }
         assertEquals(
-            stacksThere.map { "${it.id} ${it.boardId} ${it.title}" }.sorted(),
-            store.stacks.values.map { "${it.id} ${it.boardId} ${it.title}" }.sorted(), "Lists"
+            stacksThere.map { "${it.id} ${it.boardId} ${it.title} ${it.order}" }.sorted(),
+            store.stacks.values.map { "${it.id} ${it.boardId} ${it.title} ${it.order}" }.sorted(), "Lists"
         )
         val cardsThere = server.cards.values.filter { server.isVisible(it) }
         assertEquals(
             cardsThere.filter { !it.archived }
-                .map { "${it.id} ${it.stackId} ${it.title}|${it.description}|${it.done}|${it.duedate}" }.sorted(),
-            store.cards.values.filter { !it.archived }
-                .map { "${it.id} ${it.stackId} ${it.title}|${it.description.orEmpty()}|${it.done}|${it.duedate}" }
+                .map { "${it.id} ${it.stackId} ${it.order} ${it.title}|${it.description}|${it.done}|${it.duedate}" }
                 .sorted(),
+            store.cards.values.filter { !it.archived }
+                .map {
+                    val text = it.description.orEmpty()
+                    "${it.id} ${it.stackId} ${it.order} ${it.title}|$text|${it.done}|${it.duedate}"
+                }.sorted(),
             "Cards"
         )
         val labelsThere = server.labels.values.filter { label -> boardsThere.any { it.id == label.boardId } }
@@ -702,6 +788,13 @@ class DeckChaosTest {
         for (name in created - gone) assertTrue(name in names, "Lost: $name")
         for (name in deletedHere - renamedTooSoon - copies.keys) {
             assertTrue(name !in names, "$name was deleted here and it is back")
+        }
+
+        val commentsThere = server.comments.values.filter { comment -> cardsThere.any { it.id == comment.cardId } }
+        for ((text, all) in commentsThere.groupBy { nameOf(it.message) }) {
+            if (text in editedTooSoon) continue
+            assertEquals(1, all.size, "How many comments $text")
+            assertTrue(text !in deletedComments, "Comment $text was deleted here and it is back")
         }
 
         val titlesThere = boardsThere.map { it.title } + stacksThere.map { it.title } + labelsThere.map { it.title }
@@ -719,6 +812,7 @@ class DeckChaosTest {
                 field == "description" -> card.description
                 field == "done" -> card.done
                 field == "duedate" -> card.duedate
+                field == "color" -> card.color
                 field == "archived" -> "${card.archived}"
                 field == "stack" -> nameOf(server.stacks.getValue(card.stackId).title)
                 field.startsWith("user ") -> "${field.substringAfter(' ') in card.users}"
@@ -735,7 +829,7 @@ class DeckChaosTest {
     }
 
     private companion object {
-        const val ROUNDS = 100
+        const val ROUNDS = 400
         const val STEPS = 60
         const val OVERLAPPING_STEPS = 40
     }

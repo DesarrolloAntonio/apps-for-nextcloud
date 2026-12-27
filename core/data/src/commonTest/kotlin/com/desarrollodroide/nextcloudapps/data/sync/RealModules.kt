@@ -67,8 +67,8 @@ internal class RealModules {
     val stacks = StackRepositoryImpl(deckServer, deckDatabase, deckSettings, inTransaction = { it() })
     val deckQueue = DeckSyncManager(
         deckServer, deckServer, boards, stacks,
-        CardRepositoryImpl(deckServer, deckDatabase, { it() }) { 0 },
-        CommentRepositoryImpl(deckServer, deckDatabase.commentDao())
+        CardRepositoryImpl(deckServer, deckDatabase, stacks, { it() }) { 0 },
+        CommentRepositoryImpl(deckServer, deckDatabase, { it() })
     )
 
     val newsServer = FakeNewsServer()

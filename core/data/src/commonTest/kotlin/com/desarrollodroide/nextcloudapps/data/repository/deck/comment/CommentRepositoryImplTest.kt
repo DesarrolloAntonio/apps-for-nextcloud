@@ -33,7 +33,7 @@ class CommentRepositoryImplTest {
     fun setup() {
         db = FakeDeckDatabase()
         api = FakeCommentsApi()
-        repository = CommentRepositoryImpl(commentsApi = api, commentDao = db.commentDao())
+        repository = CommentRepositoryImpl(commentsApi = api, database = db, inTransaction = db.store::transaction)
     }
 
     @Test

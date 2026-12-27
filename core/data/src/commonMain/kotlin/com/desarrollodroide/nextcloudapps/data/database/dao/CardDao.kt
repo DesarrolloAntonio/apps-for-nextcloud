@@ -32,8 +32,13 @@ interface CardDao {
         excludeStatus: SyncStatus = SyncStatus.PENDING_DELETE
     ): List<CardEntity>
 
-    @Query("SELECT cards.* FROM cards INNER JOIN stacks ON cards.stackId = stacks.id WHERE stacks.boardId = :boardId")
-    fun observeCardsByBoardId(boardId: Int): Flow<List<CardEntity>>
+    /** The ones of all the lists of a board: see [getVisibleCardsByStackId]. */
+    @Query(
+        "SELECT cards.* FROM cards INNER JOIN stacks ON cards.stackId = stacks.id WHERE stacks.boardId = :boardId " +
+            "AND cards.syncStatus != 'PENDING_DELETE' AND cards.deletedAt = 0 " +
+            "ORDER BY cards.`order` ASC, (cards.id < 0) ASC, abs(cards.id) ASC"
+    )
+    suspend fun getVisibleCardsByBoardId(boardId: Int): List<CardEntity>
     
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertCard(card: CardEntity)

@@ -61,8 +61,17 @@ interface StackRepository {
     fun observeAllPendingUpdateStacks(): Flow<List<Stack>>
     fun observeAllPendingDeleteStacks(): Flow<List<Stack>>
 
+    /** What has just been changed and the queue cannot go up at once: the same list would be sent twice. */
+    suspend fun oneUploadAtATime(block: suspend () -> Unit) = block()
+
     /**
-     * Writes locally, in one go, the order the user has just left (position = index).
+     * The change of a list is on the server. [sent] is the list as it was then, [fields] what was waiting in it (empty
+     * = not known, so all), and [saved] the list as it is there: what has been changed in between is still waiting.
+     */
+    suspend fun stackUploaded(sent: Stack, saved: Stack, fields: Set<String>) = replacePendingStack(sent.id, saved)
+
+    /**
+     * Writes locally, in one go, the order the user has just left (position = index), and leaves it waiting to go up.
      * Call it before uploading the reorder: otherwise each server response arrives separately and the screen
      * goes through intermediate orders (the column "goes back" and then jumps).
      */

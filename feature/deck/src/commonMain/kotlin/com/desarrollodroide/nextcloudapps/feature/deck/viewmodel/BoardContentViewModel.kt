@@ -40,7 +40,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -132,7 +131,6 @@ class BoardContentViewModel(
     }
 
     private fun showError(error: Throwable, failure: UiMessage) {
-        if (error is CancellationException) return
         logger.w(error) { failure.name }
         _error.value = error.uiText(failure)
     }
@@ -345,9 +343,6 @@ class BoardContentViewModel(
 
                     // SECOND: Fetch from API to get latest data (stacks will update reactively)
                     val loaded = loadBoardUseCase(boardId)
-                    // The repositories return the cancellation as one more failure. If another board has been
-                    // opened meanwhile, nothing of this one may be shown.
-                    ensureActive()
                     loaded.onFailure { error ->
                         // It only fails when there is NOTHING of the board locally: it has to be said, or its
                         // lists would look empty.
@@ -715,8 +710,6 @@ class BoardContentViewModel(
     suspend fun getStacksForBoard(boardId: Int): List<Stack> {
         return observeBoardsUseCase.getStacksForBoard(boardId)
             .onFailure { e ->
-                // Another board was chosen before the lists arrived.
-                if (e is CancellationException) return@onFailure
                 // Never the bare reason: `BOARD_NOT_DOWNLOADED` alone says that the board on screen is missing.
                 _error.value = UiMessage.LISTS_OF_BOARD_NOT_LOADED.because(e)
             }

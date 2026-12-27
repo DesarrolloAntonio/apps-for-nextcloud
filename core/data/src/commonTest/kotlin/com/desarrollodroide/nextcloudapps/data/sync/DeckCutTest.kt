@@ -1,21 +1,10 @@
 package com.desarrollodroide.nextcloudapps.data.sync
 
-import com.desarrollodroide.nextcloudapps.data.repository.deck.FakeDeckDatabase
 import com.desarrollodroide.nextcloudapps.data.repository.deck.FakeDeckServer
-import com.desarrollodroide.nextcloudapps.data.repository.deck.FakeDeckStore
-import com.desarrollodroide.nextcloudapps.data.repository.deck.StubActivityApi
-import com.desarrollodroide.nextcloudapps.data.repository.deck.board.BoardRepositoryImpl
-import com.desarrollodroide.nextcloudapps.data.repository.deck.card.CardRepositoryImpl
-import com.desarrollodroide.nextcloudapps.data.repository.deck.comment.CommentRepositoryImpl
-import com.desarrollodroide.nextcloudapps.data.repository.deck.stack.StackRepositoryImpl
-import com.desarrollodroide.nextcloudapps.domain.usecase.deck.ManageBoardUseCase
-import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.deck.CreateCardRequest
 import com.desarrollodroide.nextcloudapps.model.deck.Patch
 import com.desarrollodroide.nextcloudapps.model.deck.SyncStatus
 import com.desarrollodroide.nextcloudapps.model.deck.UpdateCardRequest
-import com.russhwolf.settings.MapSettings
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
@@ -28,22 +17,11 @@ import kotlin.test.assertTrue
 /** Deck when the app dies between two writes, and when a card is deleted while it is being saved. */
 class DeckCutTest {
 
-    private val account = NextcloudAccount(id = "1", serverUrl = "https://c", username = "ana", appPassword = "p")
     private val server = FakeDeckServer()
-    private val db = FakeDeckDatabase()
-    private val here = db.store
-    private val settings = MapSettings()
-    private var app = App()
-
-    /** What is in memory, and is made again when the app is opened. */
-    private inner class App {
-        val boards =
-            BoardRepositoryImpl(server, StubActivityApi(), db, settings, ::inTransaction) { server.now.toLong() }
-        val stacks = StackRepositoryImpl(server, db, settings, ::inTransaction)
-        val cards = CardRepositoryImpl(server, db, ::inTransaction) { server.now.toLong() }
-        val queue = DeckSyncManager(server, server, boards, stacks, cards, CommentRepositoryImpl(server, db.commentDao()))
-        val manageBoards = ManageBoardUseCase(boards, queue)
-    }
+    private val phone = DeckPhone(server)
+    private val account = phone.account
+    private val here = phone.here
+    private val app get() = phone.app
 
     // The app remembers in memory which id each thing was given, so every test has its own.
     init { repeat(firstId) { server.nextId() }; firstId += 100 }
@@ -60,24 +38,7 @@ class DeckCutTest {
         sync()
     }
 
-    /** How everything was when the transaction that is open began: with a cut in it, Room goes back there. */
-    private var beforeTransaction: (() -> Unit)? = null
-
-    private suspend fun inTransaction(block: suspend () -> Unit) {
-        if (beforeTransaction != null) return block()
-        beforeTransaction = here.photo()
-        try {
-            block()
-        } finally {
-            beforeTransaction = null
-        }
-    }
-
-    private suspend fun sync() {
-        app.manageBoards.syncBoards(account).getOrThrow()
-        app.stacks.getStacks(account, board.id).getOrThrow()
-        server.now += 3_600
-    }
+    private suspend fun sync() = phone.sync(board.id)
 
     private suspend fun offline(block: suspend () -> Unit) {
         server.before = { throw RuntimeException("offline") }
@@ -90,35 +51,10 @@ class DeckCutTest {
      * is written nor sent. Then the app is opened again, with a connection.
      */
     private suspend fun uploadAndDieWhen(isCutHere: () -> Boolean) {
-        var asItWas: (() -> Unit)? = null
-        here.onWrite = {
-            if (asItWas == null && isCutHere()) asItWas = beforeTransaction ?: here.photo()
-            if (asItWas != null) throw CancellationException("killed")
-        }
-        server.before = { if (asItWas != null) throw CancellationException("killed") }
-        app.queue.syncPendingOperations(account)
-
-        here.onWrite = {}
-        server.before = {}
-        checkNotNull(asItWas) { "it never got to the cut" }.invoke()
-        app = App()
+        phone.isCutHere = isCutHere
+        phone.killedIn { app.queue.syncPendingOperations(account) }
         sync()
         sync()
-    }
-
-    private fun FakeDeckStore.photo(): () -> Unit {
-        val maps = listOf(boards, stacks, cards, labels, aclRules, comments, attachments, assignedUsers)
-        val copies = maps.map { it.toMap() }
-        val labelsOfCards = cardLabels.toSet()
-        val copiesOfCards = cloneOps.toList()
-        return {
-            maps.zip(copies).forEach { (map, copy) ->
-                @Suppress("UNCHECKED_CAST")
-                (map as MutableMap<Any, Any>).run { clear(); putAll(copy as Map<Any, Any>) }
-            }
-            cardLabels.clear(); cardLabels += labelsOfCards
-            cloneOps.clear(); cloneOps += copiesOfCards
-        }
     }
 
     private fun titlesOnServer() = server.cards.values.filter { server.isVisible(it) }.map { it.title }.sorted()
@@ -140,7 +76,6 @@ class DeckCutTest {
         server.afterwards = { if (server.cards.values.any { it.title == "Bread" }) throw RuntimeException("lost") }
         app.queue.syncPendingOperations(account)
         server.afterwards = {}
-        app = App()
 
         sync()
 
@@ -154,6 +89,19 @@ class DeckCutTest {
         uploadAndDieWhen { here.cards.values.any { it.title == "Bread" && it.id > 0 } }
 
         assertEquals(listOf("Bread", "Milk"), titlesOnServer())
+    }
+
+    @Test
+    fun `a new card that was marked as done stays done`() = runTest {
+        offline {
+            val bread = create("Bread")
+            app.cards.updateCard(account, board.id, todo.id, bread.id, UpdateCardRequest(done = Patch.Set(TODAY)))
+        }
+
+        // The POST does not carry that it is done.
+        uploadAndDieWhen { !here.isInTransaction && here.cards.values.any { it.title == "Bread" && it.id > 0 } }
+
+        assertEquals(listOf(TODAY), server.cards.values.filter { it.title == "Bread" }.map { it.done })
     }
 
     @Test
@@ -234,5 +182,6 @@ class DeckCutTest {
 
     private companion object {
         var firstId = 0
+        const val TODAY = "2027-01-01T00:00:00+00:00"
     }
 }

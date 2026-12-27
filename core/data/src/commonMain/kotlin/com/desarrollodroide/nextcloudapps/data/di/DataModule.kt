@@ -53,7 +53,6 @@ import com.desarrollodroide.nextcloudapps.data.sync.NotesSyncManager
 import com.desarrollodroide.nextcloudapps.domain.sync.NotesSyncManagerContract
 import com.desarrollodroide.nextcloudapps.data.sync.BookmarksSyncManager
 import com.desarrollodroide.nextcloudapps.domain.sync.BookmarksSyncManagerContract
-import com.desarrollodroide.nextcloudapps.data.database.DeckDatabase
 import com.desarrollodroide.nextcloudapps.network.di.nextcloud.authNetworkModule
 import com.desarrollodroide.nextcloudapps.network.di.deck.deckNetworkModule
 import com.desarrollodroide.nextcloudapps.network.di.bookmarks.bookmarksNetworkModule
@@ -129,7 +128,8 @@ val dataModule = module {
     single<CardRepository> {
         CardRepositoryImpl(
             deckApi = get(),
-            database = get()
+            database = get(),
+            stackRepository = get()
         )
     }
     
@@ -144,7 +144,7 @@ val dataModule = module {
     single<CommentRepository> {
         CommentRepositoryImpl(
             commentsApi = get(),
-            commentDao = get<DeckDatabase>().commentDao()
+            database = get()
         )
     }
     

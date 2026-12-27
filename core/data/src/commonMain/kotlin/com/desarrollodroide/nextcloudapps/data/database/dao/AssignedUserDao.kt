@@ -71,5 +71,5 @@ interface AssignedUserDao {
         INNER JOIN stacks s ON c.stackId = s.id
         WHERE s.boardId = :boardId
     """)
-    fun observeAssignedUsersByBoardId(boardId: Int): Flow<List<AssignedUserEntity>>
+    suspend fun getAssignedUsersByBoardId(boardId: Int): List<AssignedUserEntity>
 }

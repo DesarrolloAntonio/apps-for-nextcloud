@@ -11,15 +11,16 @@ import com.desarrollodroide.nextcloudapps.network.mapper.toDomain
 import kotlinx.coroutines.CancellationException
 
 /**
- * The lists and cards that the server has, for one drain. Each board is asked for once, and only if it is needed.
+ * The lists and cards that the server has, for one drain or one change. Each board is asked for once, and only if it is
+ * needed.
  *
  * The server does not say that a list was deleted: it accepts cards in it, and nobody sees them again.
  */
 internal class DeckServerLists(
     private val deckApi: DeckApi,
     private val stackRepository: StackRepository,
-    /** The boards as the drain started with them. */
-    private val snapshot: List<Board>
+    /** The boards as the drain started with them. `null` = it is not a drain: somebody is waiting for one change. */
+    private val snapshot: List<Board>? = null
 ) {
     private val logger = Logger.withTag("DeckServerLists")
     private val boards = mutableMapOf<Int, Result<List<Stack>?>>()
@@ -50,11 +51,17 @@ internal class DeckServerLists(
      *
      * If the drain started without the board, it is taken as if the list were still there. If it started with the board
      * and without the list, it has to be asked, and without an answer this fails: what goes in it has to wait.
+     *
+     * With somebody waiting, a list that is here is taken as if it were there: asking for all the board would make
+     * every change take longer. One that has been deleted here is going to be deleted there too.
      */
     suspend fun isGone(boardId: Int, stackId: Int): Boolean {
-        if (snapshot.any { board -> board.stacks.any { it.id == stackId } }) return false
+        if (snapshot == null && boardId !in boards) {
+            stackRepository.getLocalStack(stackId)?.let { return it.deletedAt > 0 }
+        }
+        if (snapshot.orEmpty().any { board -> board.stacks.any { it.id == stackId } }) return false
         val lists = listsOf(boardId)
-        if (lists == null && snapshot.any { it.id == boardId }) {
+        if (lists == null && snapshot.orEmpty().any { it.id == boardId }) {
             throw IllegalStateException("It is not known if list $stackId is still there")
         }
         return lists?.none { it.id == stackId } ?: false

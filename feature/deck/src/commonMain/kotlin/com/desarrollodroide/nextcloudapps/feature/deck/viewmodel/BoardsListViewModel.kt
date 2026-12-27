@@ -247,8 +247,6 @@ class BoardsListViewModel(
     }
 
     private fun showError(error: Throwable, failure: UiMessage, errors: MutableStateFlow<UiText?> = _error) {
-        // The repositories return the cancellation as one more failure.
-        if (error is CancellationException) return
         logger.w(error) { failure.name }
         errors.value = error.uiText(failure)
     }
@@ -278,7 +276,6 @@ class BoardsListViewModel(
             _error.value = null
 
             manageBoardUseCase.refreshBoard(account, boardId).onFailure { showError(it, UiMessage.BOARD_NOT_LOADED) }
-            ensureActive()
 
             val board = manageBoardUseCase.getBoard(account, boardId)
             _selectedBoard.value = board
@@ -339,7 +336,7 @@ class BoardsListViewModel(
                 restoreArchivedCards = options.includeArchivedCards
             ).onSuccess { loadBoards() }.recoverCatching { error ->
                 // An `HttpException` is the server answering no, with its reason.
-                if (error is HttpException || error is CancellationException) throw error
+                if (error is HttpException) throw error
                 logger.w(error) { "Could not reach the server to clone board $boardId" }
                 throw NotPossibleException(UiMessage.CLONE_NEEDS_SERVER)
             }

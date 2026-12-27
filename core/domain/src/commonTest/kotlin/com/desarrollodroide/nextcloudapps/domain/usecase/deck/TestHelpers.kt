@@ -458,7 +458,7 @@ class FakeCommentRepository : CommentRepository {
     override suspend fun deletePendingComment(commentId: Int) {}
     val discardedComments = mutableListOf<Int>()
     override suspend fun discardPendingComment(commentId: Int) { discardedComments += commentId }
-    override suspend fun markCommentAsSynced(oldId: Int, newId: Int, comment: Comment) {}
+    override suspend fun commentUploaded(sent: Comment, saved: Comment) {}
 }
 
 // ── Fake AttachmentRepository ────────────────────────────────────────

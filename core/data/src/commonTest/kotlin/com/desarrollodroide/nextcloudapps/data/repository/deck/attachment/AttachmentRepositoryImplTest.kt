@@ -2,6 +2,7 @@ package com.desarrollodroide.nextcloudapps.data.repository.deck.attachment
 
 import com.desarrollodroide.nextcloudapps.data.database.entities.AttachmentEntity
 import com.desarrollodroide.nextcloudapps.data.repository.deck.FakeDeckDatabase
+import com.desarrollodroide.nextcloudapps.data.repository.deck.deckCard
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.network.api.deck.DeckAttachmentsApi
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.AttachmentDTO
@@ -37,7 +38,7 @@ class AttachmentRepositoryImplTest {
     fun setup() {
         db = FakeDeckDatabase()
         api = FakeAttachmentsApi()
-        repository = AttachmentRepositoryImpl(attachmentsApi = api, database = db)
+        repository = AttachmentRepositoryImpl(api, db, inTransaction = db.store::transaction)
     }
 
     @Test
@@ -98,6 +99,58 @@ class AttachmentRepositoryImplTest {
         assertEquals(setOf(6), db.store.attachments.keys)
     }
 
+    // ── The board draws the cover and the count from the device ──
+
+    private suspend fun cardWithAttachments(vararg names: String) {
+        db.store.cards[3] = deckCard(3, stackId = 2).copy(attachmentCount = names.size)
+        api.attachments = names.mapIndexed { index, name -> attachment(id = index + 1, name = name) }
+        repository.getAttachments(account, boardId = 1, stackId = 2, cardId = 3).getOrThrow()
+    }
+
+    private fun onTheCard() = db.store.attachments.values.map { it.data } to db.store.cards.getValue(3).attachmentCount
+
+    @Test
+    fun `a file that is uploaded is on the card at once`() = runTest {
+        cardWithAttachments("one.png")
+        api.uploaded = attachment(id = 9, name = "two.png")
+
+        repository.uploadAttachment(account, 1, 2, cardId = 3, fileName = "two.png", fileData = byteArrayOf())
+            .getOrThrow()
+
+        assertEquals(listOf("one.png", "two.png") to 2, onTheCard())
+    }
+
+    @Test
+    fun `a file that is deleted is not on the card any more`() = runTest {
+        cardWithAttachments("one.png", "two.png")
+
+        repository.deleteAttachment(account, 1, 2, cardId = 3, attachmentId = 1, type = "file").getOrThrow()
+
+        assertEquals(listOf("two.png") to 1, onTheCard())
+    }
+
+    @Test
+    fun `a file that cannot be deleted stays on the card`() = runTest {
+        cardWithAttachments("one.png")
+        api.deleteFailure = RuntimeException("offline")
+
+        assertTrue(repository.deleteAttachment(account, 1, 2, cardId = 3, attachmentId = 1, type = "file").isFailure)
+
+        assertEquals(listOf("one.png") to 1, onTheCard())
+    }
+
+    @Test
+    fun `a file uploaded to a card whose files are not here yet is asked for with them`() = runTest {
+        // One alone would look like all that there is.
+        db.store.cards[3] = deckCard(3, stackId = 2).copy(attachmentCount = 1)
+        api.uploaded = attachment(id = 9, name = "two.png")
+
+        repository.uploadAttachment(account, 1, 2, cardId = 3, fileName = "two.png", fileData = byteArrayOf())
+            .getOrThrow()
+
+        assertEquals(emptyList<String>() to 2, onTheCard())
+    }
+
     private fun attachment(id: Int, name: String, deletedAt: Int = 0) = AttachmentDTO(
         id = id,
         cardId = 3,
@@ -112,6 +165,8 @@ class AttachmentRepositoryImplTest {
 
 private class FakeAttachmentsApi : DeckAttachmentsApi {
     var attachments: List<AttachmentDTO> = emptyList()
+    var uploaded: AttachmentDTO? = null
+    var deleteFailure: Exception? = null
 
     override suspend fun getAttachments(boardId: Int, stackId: Int, cardId: Int) = attachments
 
@@ -122,7 +177,7 @@ private class FakeAttachmentsApi : DeckAttachmentsApi {
         fileName: String,
         fileData: ByteArray,
         type: String
-    ): AttachmentDTO = throw NotImplementedError()
+    ): AttachmentDTO = uploaded ?: throw NotImplementedError()
 
     override suspend fun deleteAttachment(
         boardId: Int,
@@ -130,5 +185,7 @@ private class FakeAttachmentsApi : DeckAttachmentsApi {
         cardId: Int,
         attachmentId: Int,
         type: String
-    ): Unit = throw NotImplementedError()
+    ) {
+        deleteFailure?.let { throw it }
+    }
 }

@@ -432,6 +432,27 @@ class BoardsListViewModelTest {
         }
     }
 
+    @Test
+    fun `selectBoard of another board leaves nothing of the first one`() = runTest {
+        val account = testAccount()
+        authRepo.currentSession = account
+        authRepo.setSessionState(account)
+        boardRepo.boardById = testBoard(id = 7, title = "First")
+        boardRepo.refreshBoardGate = CompletableDeferred()
+        val viewModel = createViewModel()
+
+        runWithSubscription(viewModel) {
+            viewModel.selectBoard(7)
+            boardRepo.boardById = testBoard(id = 8, title = "Second")
+            viewModel.selectBoard(8)
+            testScheduler.advanceUntilIdle()
+
+            assertEquals("Second", viewModel.uiState.value.selectedBoard?.title)
+            assertNull(viewModel.uiState.value.error, "the first one was not waited for: it is not an error")
+            assertTrue(viewModel.uiState.value.isLoading, "the second one is still loading")
+        }
+    }
+
     // MARK: - initializeSelectedBoard
 
     @Test

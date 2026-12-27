@@ -14,6 +14,8 @@ import com.desarrollodroide.nextcloudapps.network.model.response.deck.CommentDTO
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.LabelDTO
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.OwnerDTO
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.StackDTO
+import kotlin.time.ExperimentalTime
+import kotlin.time.Instant
 
 /**
  * A Deck server that remembers, for the tests in which the device and somebody else change the same things.
@@ -48,7 +50,7 @@ class FakeDeckServer : DeckApi, DeckCommentsApi {
     }
 
     class SLabel(val id: Int, val boardId: Int, var title: String, var color: String)
-    class SComment(val id: Int, val cardId: Int, var message: String, val parentId: Int?)
+    class SComment(val id: Int, val cardId: Int, var message: String, val parentId: Int?, val createdAt: Int)
 
     val boards = linkedMapOf<Int, SBoard>()
     val stacks = linkedMapOf<Int, SStack>()
@@ -68,6 +70,15 @@ class FakeDeckServer : DeckApi, DeckCommentsApi {
     var refusedCard: Int? = null
     var refusedBoard: Int? = null
 
+    /** This account can look at everything and change nothing. */
+    var isReadOnly = false
+
+    /** Asked for each change: whether this one is refused. */
+    var refusing: () -> Boolean = { isReadOnly }
+
+    /** How many times it has been asked for something. */
+    var requests = 0
+
     /** The real one only gives it for the boards. */
     var listsHaveEtag = false
 
@@ -80,14 +91,24 @@ class FakeDeckServer : DeckApi, DeckCommentsApi {
     /** After it has done it: throwing here is an answer that got lost. */
     var afterwards: suspend () -> Unit = {}
 
+    /** Throws if whoever asks is not there any more: see `DeckPhone`. */
+    var connection: () -> Unit = {}
+
     private suspend fun <T> call(block: () -> T): T {
+        connection()
+        requests++
         before()
+        connection()
         val answer = block()
         afterwards()
+        connection()
         return answer
     }
 
-    private suspend fun <T> change(block: () -> T): T = call { block().also { changes++ } }
+    private suspend fun <T> change(block: () -> T): T = call {
+        if (refusing()) refuse(403, "Permission denied")
+        block().also { changes++ }
+    }
 
     private fun refuse(status: Int, why: String): Nothing = throw HttpException(status, why)
 
@@ -330,9 +351,11 @@ class FakeDeckServer : DeckApi, DeckCommentsApi {
 
     // ── Comments ──
 
+    @OptIn(ExperimentalTime::class)
     private fun SComment.dto(): CommentDTO = CommentDTO(
         id = id, objectId = cardId, message = message, actorId = "ana", actorType = "users", actorDisplayName = "Ana",
-        creationDateTime = "2027-01-01T00:00:00+00:00", replyTo = parentId?.let { comments[it] }?.dto()
+        creationDateTime = Instant.fromEpochSeconds(createdAt.toLong()).toString(),
+        replyTo = parentId?.let { comments[it] }?.dto()
     )
 
     override suspend fun getComments(cardId: Int, limit: Int, offset: Int) = call {
@@ -343,7 +366,7 @@ class FakeDeckServer : DeckApi, DeckCommentsApi {
     override suspend fun createComment(cardId: Int, message: String, parentId: Int?) = change {
         card(cardId)
         if (parentId != null && parentId !in comments) refuse(400, "Invalid parent")
-        SComment(nextId(), cardId, message, parentId).also { comments[it.id] = it }.dto()
+        SComment(nextId(), cardId, message.trim(), parentId, createdAt = now).also { comments[it.id] = it }.dto()
     }
 
     override suspend fun updateComment(cardId: Int, commentId: Int, message: String) = change {

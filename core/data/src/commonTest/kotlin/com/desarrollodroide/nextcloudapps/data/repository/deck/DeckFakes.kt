@@ -9,6 +9,7 @@ import com.desarrollodroide.nextcloudapps.data.database.dao.BoardDao
 import com.desarrollodroide.nextcloudapps.data.database.dao.CardDao
 import com.desarrollodroide.nextcloudapps.data.database.dao.CommentDao
 import com.desarrollodroide.nextcloudapps.data.database.dao.LabelDao
+import com.desarrollodroide.nextcloudapps.data.database.dao.LabelOnCard
 import com.desarrollodroide.nextcloudapps.data.database.dao.PendingCloneOpDao
 import com.desarrollodroide.nextcloudapps.data.database.dao.StackDao
 import com.desarrollodroide.nextcloudapps.data.database.entities.AclRuleEntity
@@ -53,8 +54,10 @@ import kotlinx.coroutines.flow.map
  *    and the `@Upsert` exist.
  * 3. **The `observeX()` react.** Any write wakes the flows, as Room's invalidation tracker does.
  *
- * What it does **not** cover: transactions (there is no rollback), SQLite types/collations, and the order of
- * the `ORDER BY`, which is only respected where the test looks at it. That needs an instrumented test.
+ * 4. **A transaction is all or nothing, and nobody gets in between** ([FakeDeckStore.transaction]).
+ *
+ * What it does **not** cover: SQLite types/collations, and the order of the `ORDER BY`, which is only respected where
+ * the test looks at it. That needs an instrumented test.
  */
 class FakeDeckStore {
 
@@ -66,7 +69,7 @@ class FakeDeckStore {
     val comments = linkedMapOf<Int, CommentEntity>()
     val attachments = linkedMapOf<Int, AttachmentEntity>()
     val cardLabels = mutableSetOf<CardLabelCrossRef>()
-    /** Composite key `cardId|participantUid`, which is what the DAOs ask by. */
+    /** By `id|cardId`, as in the real table: somebody can be twice on a card, waiting and as the server has them. */
     val assignedUsers = linkedMapOf<String, AssignedUserEntity>()
     val cloneOps = mutableListOf<PendingCloneOpEntity>()
 
@@ -80,6 +83,60 @@ class FakeDeckStore {
 
     /** After each write. Throwing here is what a cut does: this write is done, and the next one will not be. */
     var onWrite: () -> Unit = {}
+
+    /**
+     * Before each read or write that is not inside a transaction: pausing here lets another coroutine get in between,
+     * which is what the real Room does all the time.
+     */
+    var onAccess: suspend () -> Unit = {}
+
+    suspend fun access() {
+        if (!isInTransaction) onAccess()
+    }
+
+    suspend fun <T> read(query: () -> T): T {
+        access()
+        return query()
+    }
+
+    /** How everything was when the transaction that is open began. */
+    var beforeTransaction: (() -> Unit)? = null
+        private set
+
+    val isInTransaction: Boolean get() = beforeTransaction != null
+
+    suspend fun transaction(block: suspend () -> Unit) {
+        if (isInTransaction) return block()
+        access()
+        val undo = photo()
+        beforeTransaction = undo
+        try {
+            block()
+        } catch (e: Throwable) {
+            undo()
+            throw e
+        } finally {
+            beforeTransaction = null
+        }
+    }
+
+    /** Copies the tables, and gives back how to leave them like that again. */
+    fun photo(): () -> Unit {
+        val maps = listOf(boards, stacks, cards, labels, aclRules, comments, attachments, assignedUsers)
+        val copies = maps.map { it.toMap() }
+        val labelsOfCards = cardLabels.toSet()
+        val copiesOfCards = cloneOps.toList()
+        return {
+            maps.zip(copies).forEach { (map, copy) ->
+                @Suppress("UNCHECKED_CAST")
+                (map as MutableMap<Any, Any>).run { clear(); putAll(copy as Map<Any, Any>) }
+            }
+            cardLabels.clear(); cardLabels += labelsOfCards
+            cloneOps.clear(); cloneOps += copiesOfCards
+        }
+    }
+
+    val changes: Flow<Int> get() = revision
 
     /** A flow that re-emits the result of [query] on every write. */
     fun <T> observe(query: () -> T): Flow<T> = revision.map { query() }
@@ -129,10 +186,12 @@ class FakeBoardDao(private val store: FakeDeckStore) : BoardDao {
     override fun observeBoardsWithAcl(): Flow<List<BoardWithAcl>> =
         store.observe { visible().map { withAcl(it) } }
 
-    override suspend fun getBoardById(boardId: Int): BoardEntity? =
+    override suspend fun getBoardById(boardId: Int): BoardEntity? = store.read {
         store.boards[boardId]?.takeIf { it.deletedAt == 0 }
+    }
 
     override suspend fun insertBoardIfNotExists(board: BoardEntity): Long {
+        store.access()
         if (store.boards.containsKey(board.id)) return -1
         store.boards[board.id] = board
         store.touch()
@@ -151,6 +210,7 @@ class FakeBoardDao(private val store: FakeDeckStore) : BoardDao {
     }
 
     override suspend fun updateBoard(board: BoardEntity) {
+        store.access()
         // @Update is a real UPDATE: it does not touch the children.
         if (store.boards.containsKey(board.id)) {
             store.boards[board.id] = board
@@ -159,6 +219,7 @@ class FakeBoardDao(private val store: FakeDeckStore) : BoardDao {
     }
 
     override suspend fun deleteBoardById(boardId: Int) {
+        store.access()
         if (!store.boards.containsKey(boardId)) return
         deletedBoardIds.add(boardId)
         store.deleteBoardCascade(boardId)
@@ -166,20 +227,24 @@ class FakeBoardDao(private val store: FakeDeckStore) : BoardDao {
     }
 
     override suspend fun deleteAllBoards() {
+        store.access()
         store.boards.keys.toList().forEach { deleteBoardById(it) }
     }
 
-    override suspend fun getBoardsBySyncStatus(status: SyncStatus): List<BoardEntity> =
+    override suspend fun getBoardsBySyncStatus(status: SyncStatus): List<BoardEntity> = store.read {
         store.boards.values.filter { it.syncStatus == status }
+    }
 
     override fun observeBoardsBySyncStatus(status: SyncStatus): Flow<List<BoardEntity>> =
         store.observe { store.boards.values.filter { it.syncStatus == status } }
 
     override suspend fun updateSyncStatus(boardId: Int, status: SyncStatus) {
+        store.access()
         store.boards[boardId]?.let { store.boards[boardId] = it.copy(syncStatus = status); store.touch() }
     }
 
     override suspend fun undoLocalDelete(boardId: Int) {
+        store.access()
         store.boards[boardId]?.let {
             store.boards[boardId] = it.copy(syncStatus = SyncStatus.SYNCED, deletedAt = 0)
             store.touch()
@@ -187,18 +252,21 @@ class FakeBoardDao(private val store: FakeDeckStore) : BoardDao {
     }
 
     override suspend fun discardLocalUpdate(boardId: Int) {
+        store.access()
         store.boards[boardId]?.let {
             store.boards[boardId] = it.copy(syncStatus = SyncStatus.SYNCED, lastModified = 0)
             store.touch()
         }
     }
 
-    override suspend fun getAllBoardsSync(): List<BoardEntity> =
+    override suspend fun getAllBoardsSync(): List<BoardEntity> = store.read {
         store.boards.values.sortedByDescending { it.lastModified }
+    }
 
     private fun count(status: SyncStatus) = store.boards.values.count { it.syncStatus == status }
 
     override suspend fun clearBoardEtag(boardId: Int) {
+        store.access()
         store.boards[boardId]?.let { store.boards[boardId] = it.copy(etag = null); store.touch() }
     }
 }
@@ -216,16 +284,17 @@ class FakeStackDao(private val store: FakeDeckStore) : StackDao {
         .filter { it.boardId == boardId && it.deletedAt == 0 }
         .sortedBy { it.order }
 
-    override fun observeStacksByBoardId(boardId: Int): Flow<List<StackEntity>> =
-        store.observe { byBoard(boardId) }
+    /** Another number each time: Room tells it even if the query gives the same. */
+    override fun observeChanges(): Flow<Int> = store.changes
 
-    override suspend fun getStacksByBoardId(boardId: Int): List<StackEntity> = byBoard(boardId)
+    override suspend fun getStacksByBoardId(boardId: Int): List<StackEntity> = store.read { byBoard(boardId) }
 
-    override suspend fun getStackById(stackId: Int): StackEntity? = store.stacks[stackId]
+    override suspend fun getStackById(stackId: Int): StackEntity? = store.read { store.stacks[stackId] }
 
-    override suspend fun getAllStackIds(): List<Int> = store.stacks.keys.toList()
+    override suspend fun getAllStacks(): List<StackEntity> = store.read { store.stacks.values.toList() }
 
     override suspend fun insertStackIfNotExists(stack: StackEntity): Long {
+        store.access()
         if (store.stacks.containsKey(stack.id)) return -1
         store.stacks[stack.id] = stack
         store.touch()
@@ -233,6 +302,7 @@ class FakeStackDao(private val store: FakeDeckStore) : StackDao {
     }
 
     override suspend fun updateStack(stack: StackEntity) {
+        store.access()
         if (store.stacks.containsKey(stack.id)) {
             store.stacks[stack.id] = stack
             store.touch()
@@ -240,23 +310,27 @@ class FakeStackDao(private val store: FakeDeckStore) : StackDao {
     }
 
     override suspend fun deleteStackById(stackId: Int) {
+        store.access()
         if (!store.stacks.containsKey(stackId)) return
         deletedStackIds.add(stackId)
         store.deleteStackCascade(stackId)
         store.touch()
     }
 
-    override suspend fun getStacksBySyncStatus(status: SyncStatus): List<StackEntity> =
+    override suspend fun getStacksBySyncStatus(status: SyncStatus): List<StackEntity> = store.read {
         store.stacks.values.filter { it.syncStatus == status }
+    }
 
     override fun observeStacksBySyncStatus(status: SyncStatus): Flow<List<StackEntity>> =
         store.observe { store.stacks.values.filter { it.syncStatus == status } }
 
     override suspend fun updateSyncStatus(stackId: Int, status: SyncStatus) {
+        store.access()
         store.stacks[stackId]?.let { store.stacks[stackId] = it.copy(syncStatus = status); store.touch() }
     }
 
     override suspend fun undoLocalDelete(stackId: Int) {
+        store.access()
         store.stacks[stackId]?.let {
             store.stacks[stackId] = it.copy(syncStatus = SyncStatus.SYNCED, deletedAt = 0)
             store.touch()
@@ -264,6 +338,7 @@ class FakeStackDao(private val store: FakeDeckStore) : StackDao {
     }
 
     override suspend fun discardLocalUpdate(stackId: Int) {
+        store.access()
         store.stacks[stackId]?.let {
             store.stacks[stackId] = it.copy(syncStatus = SyncStatus.SYNCED, lastModified = 0)
             store.touch()
@@ -285,16 +360,23 @@ class FakeCardDao(private val store: FakeDeckStore) : CardDao {
 
     private fun boardOf(card: CardEntity): Int? = store.stacks[card.stackId]?.boardId
 
-    override suspend fun getCardById(cardId: Int): CardEntity? = store.cards[cardId]
+    override suspend fun getCardById(cardId: Int): CardEntity? = store.read { store.cards[cardId] }
 
-    override suspend fun getCardsByStackId(stackId: Int): List<CardEntity> =
+    override suspend fun getCardsByStackId(stackId: Int): List<CardEntity> = store.read {
         store.cards.values.filter { it.stackId == stackId }
+    }
 
-    override suspend fun getVisibleCardsByStackId(stackId: Int, excludeStatus: SyncStatus): List<CardEntity> =
+    override suspend fun getVisibleCardsByStackId(
+        stackId: Int,
+        excludeStatus: SyncStatus
+    ): List<CardEntity> = store.read {
         store.cards.values.filter { it.stackId == stackId && it.syncStatus != excludeStatus && it.deletedAt == 0 }
+    }
 
-    override fun observeCardsByBoardId(boardId: Int): Flow<List<CardEntity>> =
-        store.observe { store.cards.values.filter { boardOf(it) == boardId } }
+    override suspend fun getVisibleCardsByBoardId(boardId: Int): List<CardEntity> = store.read {
+        visible().filter { boardOf(it) == boardId }
+            .sortedWith(compareBy({ it.order }, { it.id < 0 }, { kotlin.math.abs(it.id) }))
+    }
 
     /**
      * `@Insert(REPLACE)`. Reinserting a card that already exists **deletes the previous one**, and the
@@ -302,12 +384,14 @@ class FakeCardDao(private val store: FakeDeckStore) : CardDao {
      * repository distinguishes between creating and updating instead of always reinserting.
      */
     override suspend fun insertCard(card: CardEntity) {
+        store.access()
         if (store.cards.containsKey(card.id)) store.deleteCardCascade(card.id)
         store.cards[card.id] = card
         store.touch()
     }
 
     override suspend fun insertCardIfNotExists(card: CardEntity): Long {
+        store.access()
         if (store.cards.containsKey(card.id)) return -1
         store.cards[card.id] = card
         store.touch()
@@ -315,6 +399,7 @@ class FakeCardDao(private val store: FakeDeckStore) : CardDao {
     }
 
     override suspend fun updateCard(card: CardEntity) {
+        store.access()
         if (!store.cards.containsKey(card.id)) return
         store.cards[card.id] = card
         updatedCards.add(card)
@@ -322,21 +407,23 @@ class FakeCardDao(private val store: FakeDeckStore) : CardDao {
     }
 
     override suspend fun deleteCardById(cardId: Int) {
+        store.access()
         if (!store.cards.containsKey(cardId)) return
         deletedCardIds.add(cardId)
         store.deleteCardCascade(cardId)
         store.touch()
     }
 
-    override suspend fun getCardsBySyncStatus(status: SyncStatus): List<CardEntity> =
+    override suspend fun getCardsBySyncStatus(status: SyncStatus): List<CardEntity> = store.read {
         store.cards.values.filter { it.syncStatus == status }
+    }
 
     override fun observeCardsBySyncStatus(status: SyncStatus): Flow<List<CardEntity>> =
         store.observe { store.cards.values.filter { it.syncStatus == status } }
 
-    override suspend fun getPendingCreateCardsCount(): Int = count(SyncStatus.PENDING_CREATE)
-    override suspend fun getPendingUpdateCardsCount(): Int = count(SyncStatus.PENDING_UPDATE)
-    override suspend fun getPendingDeleteCardsCount(): Int = count(SyncStatus.PENDING_DELETE)
+    override suspend fun getPendingCreateCardsCount(): Int = store.read { count(SyncStatus.PENDING_CREATE) }
+    override suspend fun getPendingUpdateCardsCount(): Int = store.read { count(SyncStatus.PENDING_UPDATE) }
+    override suspend fun getPendingDeleteCardsCount(): Int = store.read { count(SyncStatus.PENDING_DELETE) }
 
     private fun count(status: SyncStatus) = store.cards.values.count { it.syncStatus == status }
 
@@ -356,7 +443,7 @@ class FakeCardDao(private val store: FakeDeckStore) : CardDao {
 
     override fun observeAllCards(): Flow<List<CardEntity>> = store.observe { store.cards.values.toList() }
 
-    override suspend fun getAllCards(): List<CardEntity> = store.cards.values.toList()
+    override suspend fun getAllCards(): List<CardEntity> = store.read { store.cards.values.toList() }
 }
 
 // ── LabelDao ────────────────────────────────────────────────────────────────────────────────────
@@ -364,12 +451,14 @@ class FakeCardDao(private val store: FakeDeckStore) : CardDao {
 class FakeLabelDao(private val store: FakeDeckStore) : LabelDao {
 
     override suspend fun reassignBoardId(oldBoardId: Int, newBoardId: Int) {
+        store.access()
         store.labels.values.filter { it.boardId == oldBoardId }
             .forEach { store.labels[it.id] = it.copy(boardId = newBoardId) }
         store.touch()
     }
 
     override suspend fun deleteLabelsRemovedOnServer(boardId: Int, serverIds: List<Int>) {
+        store.access()
         store.labels.values
             .filter { it.boardId == boardId && it.syncStatus == SyncStatus.SYNCED && it.id !in serverIds }
             .forEach { store.deleteLabelCascade(it.id) }
@@ -383,13 +472,19 @@ class FakeLabelDao(private val store: FakeDeckStore) : LabelDao {
     val crossRefState: Map<Int, Set<Int>>
         get() = store.cardLabels.groupBy({ it.cardId }, { it.labelId }).mapValues { it.value.toSet() }
 
-    override suspend fun getLabelsByBoardIdSync(boardId: Int): List<LabelEntity> =
+    override suspend fun getLabelById(labelId: Int): LabelEntity? = store.read { store.labels[labelId] }
+
+    override suspend fun getLabelsByBoardIdSync(boardId: Int): List<LabelEntity> = store.read {
         store.labels.values.filter { it.boardId == boardId }
+    }
 
-    override suspend fun getVisibleLabelsByBoardId(boardId: Int): List<LabelEntity> =
+    override suspend fun getVisibleLabelsByBoardId(boardId: Int): List<LabelEntity> = store.read {
         store.labels.values.filter { it.boardId == boardId && it.syncStatus != SyncStatus.PENDING_DELETE }
+    }
 
-    override suspend fun getPendingLabels(): List<LabelEntity> = store.labels.values.filter { it.isPending() }
+    override suspend fun getPendingLabels(): List<LabelEntity> = store.read {
+        store.labels.values.filter { it.isPending() }
+    }
 
     private fun LabelEntity.isPending() = syncStatus in setOf(
         SyncStatus.PENDING_CREATE, SyncStatus.PENDING_UPDATE, SyncStatus.PENDING_DELETE
@@ -398,17 +493,20 @@ class FakeLabelDao(private val store: FakeDeckStore) : LabelDao {
     override fun observeLabelsBySyncStatus(syncStatus: SyncStatus): Flow<List<LabelEntity>> =
         store.observe { store.labels.values.filter { it.syncStatus == syncStatus } }
 
-    override suspend fun getLabelsForCard(cardId: Int): List<LabelEntity> =
+    override suspend fun getLabelsForCard(cardId: Int): List<LabelEntity> = store.read {
         store.cardLabels.filter { it.cardId == cardId }.mapNotNull { store.labels[it.labelId] }
+    }
 
     // insertLabel / insertLabels are @Upsert: they update in place, they do not delete.
     override suspend fun insertLabel(label: LabelEntity) {
+        store.access()
         insertedLabels.add(label)
         store.labels[label.id] = label
         store.touch()
     }
 
     override suspend fun insertLabelIfNotExists(label: LabelEntity) {
+        store.access()
         insertedLabels.add(label)
         if (!store.labels.containsKey(label.id)) {
             store.labels[label.id] = label
@@ -419,17 +517,20 @@ class FakeLabelDao(private val store: FakeDeckStore) : LabelDao {
     override suspend fun insertLabels(labels: List<LabelEntity>) = labels.forEach { insertLabel(it) }
 
     override suspend fun updateSyncStatus(labelId: Int, syncStatus: SyncStatus) {
+        store.access()
         store.labels[labelId]?.let { store.labels[labelId] = it.copy(syncStatus = syncStatus); store.touch() }
     }
 
-    override suspend fun getAllLabelIds(): List<Int> = store.labels.keys.toList()
+    override suspend fun getAllLabels(): List<LabelEntity> = store.read { store.labels.values.toList() }
 
     override suspend fun deleteLabelById(labelId: Int) {
+        store.access()
         store.deleteLabelCascade(labelId)
         store.touch()
     }
 
     override suspend fun reassignCardId(oldId: Int, newId: Int) {
+        store.access()
         val moved = store.cardLabels.filter { it.cardId == oldId }
         store.cardLabels.removeAll { it.cardId == oldId }
         moved.forEach { oldRelation ->
@@ -440,11 +541,13 @@ class FakeLabelDao(private val store: FakeDeckStore) : LabelDao {
     }
 
     override suspend fun deleteCardLabelsByLabelId(labelId: Int) {
+        store.access()
         store.cardLabels.removeAll { it.labelId == labelId }
         store.touch()
     }
 
     override suspend fun insertCardLabelCrossRef(crossRef: CardLabelCrossRef) {
+        store.access()
         insertedCrossRefs.add(crossRef)
         // A real REPLACE: the primary key is (cardId, labelId), so inserting over an existing row REPLACES it.
         // Just adding it would leave two copies, and the old one would hide the new `syncStatus`.
@@ -454,6 +557,7 @@ class FakeLabelDao(private val store: FakeDeckStore) : LabelDao {
     }
 
     override suspend fun insertCardLabelCrossRefIfAbsent(crossRef: CardLabelCrossRef) {
+        store.access()
         insertedCrossRefs.add(crossRef)
         val alreadyThere = store.cardLabels.any { it.cardId == crossRef.cardId && it.labelId == crossRef.labelId }
         if (!alreadyThere) {
@@ -462,44 +566,62 @@ class FakeLabelDao(private val store: FakeDeckStore) : LabelDao {
         }
     }
 
-    override suspend fun getVisibleLabelsForCard(cardId: Int): List<LabelEntity> =
+    override suspend fun getVisibleLabelsForCard(cardId: Int): List<LabelEntity> = store.read {
         store.cardLabels
             .filter { it.cardId == cardId && it.syncStatus != SyncStatus.PENDING_DELETE }
             .mapNotNull { store.labels[it.labelId] }
+    }
 
-    override suspend fun getCardLabelCrossRef(cardId: Int, labelId: Int): CardLabelCrossRef? =
+    override suspend fun getCardLabelCrossRefsByBoardId(boardId: Int): List<CardLabelCrossRef> = store.read {
+        store.cardLabels.filter { store.stacks[store.cards[it.cardId]?.stackId]?.boardId == boardId }
+    }
+
+    override suspend fun getVisibleLabelsOnCards(boardId: Int): List<LabelOnCard> = store.read {
+        store.cardLabels
+            .filter { store.stacks[store.cards[it.cardId]?.stackId]?.boardId == boardId }
+            .filter { it.syncStatus != SyncStatus.PENDING_DELETE }
+            .mapNotNull { ref -> store.labels[ref.labelId]?.let { LabelOnCard(ref.cardId, it) } }
+            .filter { it.label.syncStatus != SyncStatus.PENDING_DELETE }
+            .sortedBy { it.label.id }
+    }
+
+    override suspend fun getCardLabelCrossRef(cardId: Int, labelId: Int): CardLabelCrossRef? = store.read {
         store.cardLabels.find { it.cardId == cardId && it.labelId == labelId }
+    }
 
     override suspend fun updateCardLabelSyncStatus(cardId: Int, labelId: Int, syncStatus: SyncStatus) {
+        store.access()
         val row = store.cardLabels.find { it.cardId == cardId && it.labelId == labelId } ?: return
         store.cardLabels.remove(row)
         store.cardLabels.add(row.copy(syncStatus = syncStatus))
         store.touch()
     }
 
-    override suspend fun getCardLabelsBySyncStatus(syncStatus: SyncStatus): List<CardLabelCrossRef> =
+    override suspend fun getCardLabelsBySyncStatus(syncStatus: SyncStatus): List<CardLabelCrossRef> = store.read {
         store.cardLabels.filter { it.syncStatus == syncStatus }
+    }
 
     override fun observeCardLabelsBySyncStatus(syncStatus: SyncStatus): Flow<List<CardLabelCrossRef>> =
         store.observe { store.cardLabels.filter { it.syncStatus == syncStatus } }
 
     override suspend fun deleteSyncedCardLabelsForCard(cardId: Int, syncStatus: SyncStatus) {
+        store.access()
         store.cardLabels.removeAll { it.cardId == cardId && it.syncStatus == syncStatus }
         store.touch()
     }
 
-    override suspend fun getCardLabelCrossRefsByLabelId(labelId: Int): List<CardLabelCrossRef> =
+    override suspend fun getCardLabelCrossRefsByLabelId(labelId: Int): List<CardLabelCrossRef> = store.read {
         store.cardLabels.filter { it.labelId == labelId }
+    }
 
     override suspend fun deleteCardLabel(cardId: Int, labelId: Int) {
+        store.access()
         store.cardLabels.removeAll { it.cardId == cardId && it.labelId == labelId }
         store.touch()
     }
 
-    override fun observeCardLabelCrossRefs(): Flow<List<CardLabelCrossRef>> =
-        store.observe { store.cardLabels.toList() }
-
     override suspend fun deleteAllLabels() {
+        store.access()
         store.labels.keys.toList().forEach { store.deleteLabelCascade(it) }
         store.touch()
     }
@@ -511,10 +633,12 @@ class FakeAclRuleDao(private val store: FakeDeckStore) : AclRuleDao {
 
     override suspend fun insertAclRules(aclRules: List<AclRuleEntity>) = aclRules.forEach { store.aclRules[it.id] = it }
 
-    override suspend fun getAclRulesByBoardId(boardId: Int): List<AclRuleEntity> =
+    override suspend fun getAclRulesByBoardId(boardId: Int): List<AclRuleEntity> = store.read {
         store.aclRules.values.filter { it.boardId == boardId }
+    }
 
     override suspend fun deleteAclRulesByBoardId(boardId: Int) {
+        store.access()
         store.aclRules.values.removeAll { it.boardId == boardId }
         store.touch()
     }
@@ -527,22 +651,25 @@ class FakeCommentDao(private val store: FakeDeckStore) : CommentDao {
     /** `(oldId, newId)` pairs of `reassignCardId`. */
     val reassigned = mutableListOf<Pair<Int, Int>>()
 
-    override suspend fun getVisibleCommentsByCardId(cardId: Int): List<CommentEntity> = visible(cardId)
+    override suspend fun getVisibleCommentsByCardId(cardId: Int): List<CommentEntity> = store.read { visible(cardId) }
 
     private fun visible(cardId: Int) = store.comments.values
         .filter { it.cardId == cardId && it.syncStatus != SyncStatus.PENDING_DELETE }
         .sortedByDescending { it.creationDateTime }
 
-    override suspend fun getCommentById(commentId: Int): CommentEntity? = store.comments[commentId]
+    override suspend fun getCommentById(commentId: Int): CommentEntity? = store.read { store.comments[commentId] }
 
-    override suspend fun getPendingComments(): List<CommentEntity> = store.comments.values.filter {
-        it.syncStatus in setOf(SyncStatus.PENDING_CREATE, SyncStatus.PENDING_UPDATE, SyncStatus.PENDING_DELETE)
+    override suspend fun getPendingComments(): List<CommentEntity> = store.read {
+        store.comments.values.filter {
+            it.syncStatus in setOf(SyncStatus.PENDING_CREATE, SyncStatus.PENDING_UPDATE, SyncStatus.PENDING_DELETE)
+        }
     }
 
     override fun observeCommentsBySyncStatus(syncStatus: SyncStatus): Flow<List<CommentEntity>> =
         store.observe { store.comments.values.filter { it.syncStatus == syncStatus } }
 
     override suspend fun insertComment(comment: CommentEntity) {
+        store.access()
         store.comments[comment.id] = comment
         store.touch()
     }
@@ -550,6 +677,7 @@ class FakeCommentDao(private val store: FakeDeckStore) : CommentDao {
     override suspend fun insertComments(comments: List<CommentEntity>) = comments.forEach { insertComment(it) }
 
     override suspend fun updateSyncStatus(commentId: Int, syncStatus: SyncStatus) {
+        store.access()
         store.comments[commentId]?.let {
             store.comments[commentId] = it.copy(syncStatus = syncStatus)
             store.touch()
@@ -557,6 +685,7 @@ class FakeCommentDao(private val store: FakeDeckStore) : CommentDao {
     }
 
     override suspend fun updateCommentMessage(commentId: Int, message: String, syncStatus: SyncStatus) {
+        store.access()
         store.comments[commentId]?.let {
             store.comments[commentId] = it.copy(
                 message = message,
@@ -568,6 +697,7 @@ class FakeCommentDao(private val store: FakeDeckStore) : CommentDao {
     }
 
     override suspend fun reassignCardId(oldId: Int, newId: Int) {
+        store.access()
         reassigned.add(oldId to newId)
         store.comments.values.filter { it.cardId == oldId }.forEach {
             store.comments[it.id] = it.copy(cardId = newId)
@@ -576,6 +706,7 @@ class FakeCommentDao(private val store: FakeDeckStore) : CommentDao {
     }
 
     override suspend fun reassignReplyTo(oldId: Int, newId: Int) {
+        store.access()
         store.comments.values.filter { it.replyTo == oldId }.forEach {
             store.comments[it.id] = it.copy(replyTo = newId)
         }
@@ -583,11 +714,13 @@ class FakeCommentDao(private val store: FakeDeckStore) : CommentDao {
     }
 
     override suspend fun deleteSyncedCommentsByCardId(cardId: Int) {
+        store.access()
         store.comments.values.removeAll { it.cardId == cardId && it.syncStatus == SyncStatus.SYNCED }
         store.touch()
     }
 
     override suspend fun deleteCommentById(commentId: Int) {
+        store.access()
         store.comments.remove(commentId)
         store.touch()
     }
@@ -599,46 +732,56 @@ class FakeAssignedUserDao(private val store: FakeDeckStore) : AssignedUserDao {
 
     val insertedUsers = mutableListOf<AssignedUserEntity>()
 
+    private fun rowsOf(cardId: Int, uid: String) =
+        store.assignedUsers.filterValues { it.cardId == cardId && it.participantUid == uid }
+
     override suspend fun reassignCardId(oldId: Int, newId: Int) {
-        store.assignedUsers.values.filter { it.cardId == oldId }.forEach { row ->
-            store.assignedUsers.remove(key(row.cardId, row.participantUid))
-            store.assignedUsers[key(newId, row.participantUid)] = row.copy(cardId = newId)
+        store.access()
+        store.assignedUsers.filterValues { it.cardId == oldId }.forEach { (key, row) ->
+            store.assignedUsers.remove(key)
+            store.assignedUsers["${row.id}|$newId"] = row.copy(cardId = newId)
         }
     }
-
-    private fun key(cardId: Int, uid: String) = "$cardId|$uid"
 
     override suspend fun getVisibleAssignedUsersForCard(
         cardId: Int,
         excludeStatus: SyncStatus
-    ): List<AssignedUserEntity> =
+    ): List<AssignedUserEntity> = store.read {
         store.assignedUsers.values.filter { it.cardId == cardId && it.syncStatus != excludeStatus }
+    }
 
     override fun observeVisibleAssignedUsers(excludeStatus: SyncStatus): Flow<List<AssignedUserEntity>> =
         store.observe { store.assignedUsers.values.filter { it.syncStatus != excludeStatus } }
 
     override suspend fun insertAssignedUser(assignedUser: AssignedUserEntity) {
+        store.access()
         insertedUsers.add(assignedUser)
-        store.assignedUsers[key(assignedUser.cardId, assignedUser.participantUid)] = assignedUser
+        store.assignedUsers["${assignedUser.id}|${assignedUser.cardId}"] = assignedUser
         store.touch()
     }
 
     override suspend fun updateSyncStatus(cardId: Int, participantUid: String, syncStatus: SyncStatus) {
-        val k = key(cardId, participantUid)
-        store.assignedUsers[k]?.let { store.assignedUsers[k] = it.copy(syncStatus = syncStatus); store.touch() }
+        store.access()
+        rowsOf(cardId, participantUid).forEach { (key, row) ->
+            store.assignedUsers[key] = row.copy(syncStatus = syncStatus)
+        }
+        store.touch()
     }
 
     override suspend fun deleteAssignedUser(cardId: Int, participantUid: String) {
-        store.assignedUsers.remove(key(cardId, participantUid))
+        store.access()
+        rowsOf(cardId, participantUid).keys.forEach { store.assignedUsers.remove(it) }
         store.touch()
     }
 
     override suspend fun deleteSyncedAssignedUsersForCard(cardId: Int, syncStatus: SyncStatus) {
+        store.access()
         store.assignedUsers.values.removeAll { it.cardId == cardId && it.syncStatus == syncStatus }
         store.touch()
     }
 
     override suspend fun deleteAssignedUserWithStatus(cardId: Int, participantUid: String, syncStatus: SyncStatus) {
+        store.access()
         store.assignedUsers.values.removeAll {
             it.cardId == cardId && it.participantUid == participantUid && it.syncStatus == syncStatus
         }
@@ -649,20 +792,27 @@ class FakeAssignedUserDao(private val store: FakeDeckStore) : AssignedUserDao {
         cardId: Int,
         participantUid: String,
         syncStatus: SyncStatus
-    ): Boolean = store.assignedUsers.values.any {
-        it.cardId == cardId && it.participantUid == participantUid && it.syncStatus == syncStatus
+    ): Boolean = store.read {
+        store.assignedUsers.values.any {
+            it.cardId == cardId && it.participantUid == participantUid && it.syncStatus == syncStatus
+        }
     }
 
-    override suspend fun getAssignedUsersBySyncStatus(syncStatus: SyncStatus): List<AssignedUserEntity> =
+    override suspend fun getAssignedUsersBySyncStatus(syncStatus: SyncStatus): List<AssignedUserEntity> = store.read {
         store.assignedUsers.values.filter { it.syncStatus == syncStatus }
+    }
 
     override fun observeAssignedUsersBySyncStatus(syncStatus: SyncStatus): Flow<List<AssignedUserEntity>> =
         store.observe { store.assignedUsers.values.filter { it.syncStatus == syncStatus } }
 
-    override suspend fun getAssignedUserByCardAndUser(cardId: Int, participantUid: String): AssignedUserEntity? =
-        store.assignedUsers[key(cardId, participantUid)]
+    override suspend fun getAssignedUserByCardAndUser(
+        cardId: Int,
+        participantUid: String
+    ): AssignedUserEntity? = store.read {
+        rowsOf(cardId, participantUid).values.firstOrNull()
+    }
 
-    override fun observeAssignedUsersByBoardId(boardId: Int): Flow<List<AssignedUserEntity>> = store.observe {
+    override suspend fun getAssignedUsersByBoardId(boardId: Int): List<AssignedUserEntity> = store.read {
         store.assignedUsers.values.filter { au ->
             store.cards[au.cardId]?.let { store.stacks[it.stackId]?.boardId } == boardId
         }
@@ -674,22 +824,31 @@ class FakeAssignedUserDao(private val store: FakeDeckStore) : AssignedUserDao {
 class FakeAttachmentDao(private val store: FakeDeckStore) : AttachmentDao {
 
     override suspend fun insertAttachments(attachments: List<AttachmentEntity>) {
+        store.access()
         attachments.forEach { store.attachments[it.id] = it }
         store.touch()
     }
 
     override suspend fun deleteAttachmentsForCard(cardId: Int) {
+        store.access()
         store.attachments.values.removeAll { it.cardId == cardId }
         store.touch()
     }
 
-    override suspend fun getAttachmentsForCard(cardId: Int): List<AttachmentEntity> =
+    override suspend fun getAttachmentsForCard(cardId: Int): List<AttachmentEntity> = store.read {
         store.attachments.values.filter { it.cardId == cardId }
+    }
 
-    override fun observeAttachmentsByBoardId(boardId: Int): Flow<List<AttachmentEntity>> = store.observe {
+    override suspend fun getAttachmentsByBoardId(boardId: Int): List<AttachmentEntity> = store.read {
         store.attachments.values.filter { att ->
             store.cards[att.cardId]?.let { store.stacks[it.stackId]?.boardId } == boardId
         }
+    }
+
+    override suspend fun deleteAttachmentById(attachmentId: Int) {
+        store.access()
+        store.attachments.remove(attachmentId)
+        store.touch()
     }
 }
 
@@ -700,19 +859,22 @@ class FakePendingCloneOpDao(private val store: FakeDeckStore) : PendingCloneOpDa
     val ops: MutableList<PendingCloneOpEntity> get() = store.cloneOps
 
     override suspend fun insert(op: PendingCloneOpEntity) {
+        store.access()
         store.cloneOps.removeAll { it.tempCardId == op.tempCardId }
         store.cloneOps.add(op)
         store.touch()
     }
 
-    override suspend fun getAll(): List<PendingCloneOpEntity> = store.cloneOps.toList()
+    override suspend fun getAll(): List<PendingCloneOpEntity> = store.read { store.cloneOps.toList() }
 
     override suspend fun deleteByTempCardId(tempCardId: Int) {
+        store.access()
         store.cloneOps.removeAll { it.tempCardId == tempCardId }
         store.touch()
     }
 
     override suspend fun reassignSourceId(oldId: Int, newId: Int) {
+        store.access()
         for (i in store.cloneOps.indices) {
             if (store.cloneOps[i].sourceCardId == oldId) {
                 store.cloneOps[i] = store.cloneOps[i].copy(sourceCardId = newId)
@@ -722,11 +884,12 @@ class FakePendingCloneOpDao(private val store: FakeDeckStore) : PendingCloneOpDa
     }
 
     override suspend fun deleteAll() {
+        store.access()
         store.cloneOps.clear()
         store.touch()
     }
 
-    override suspend fun count(): Int = store.cloneOps.size
+    override suspend fun count(): Int = store.read { store.cloneOps.size }
 }
 
 // ── DeckDatabase ────────────────────────────────────────────────────────────────────────────────

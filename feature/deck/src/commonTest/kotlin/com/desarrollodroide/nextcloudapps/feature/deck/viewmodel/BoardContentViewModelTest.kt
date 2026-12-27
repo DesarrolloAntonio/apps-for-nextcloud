@@ -270,6 +270,7 @@ class BoardContentViewModelTest {
         runWithSubscription(viewModel) {
             viewModel.loadBoard(1)
             viewModel.loadBoard(2)
+            testScheduler.advanceUntilIdle()
 
             assertNull(viewModel.uiState.value.error, "the cancelled load is not an error")
             assertFalse(viewModel.uiState.value.initialLoadComplete, "the second one is still loading")

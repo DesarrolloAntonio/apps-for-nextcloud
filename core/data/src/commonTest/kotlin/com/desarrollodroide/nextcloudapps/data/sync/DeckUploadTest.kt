@@ -38,8 +38,8 @@ class DeckUploadTest {
     private val boards =
         BoardRepositoryImpl(server, StubActivityApi(), db, settings, inTransaction = { it() }) { server.now.toLong() }
     private val stacks = StackRepositoryImpl(server, db, settings, inTransaction = { it() })
-    private val cards = CardRepositoryImpl(server, db, inTransaction = { it() }) { server.now.toLong() }
-    private val comments = CommentRepositoryImpl(server, db.commentDao())
+    private val cards = CardRepositoryImpl(server, db, stacks, inTransaction = { it() }) { server.now.toLong() }
+    private val comments = CommentRepositoryImpl(server, db, here::transaction) { server.now.toLong() }
     private val queue = DeckSyncManager(server, server, boards, stacks, cards, comments)
     private val manageBoards = ManageBoardUseCase(boards, queue)
 
