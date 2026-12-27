@@ -96,7 +96,10 @@ fun PlacePhotoViewer(
         shown.getOrNull(page)?.let {
             PlaceImage(
                 it, images, item.category.style, modifier,
-                sizePx = LARGE_PX, contentScale = ContentScale.Fit, hasBackground = false
+                sizePx = LARGE_PX,
+                // Its caption is read apart, and most of them have none.
+                contentDescription = stringResource(R.string.tripbook_photo_of, item.place.name),
+                contentScale = ContentScale.Fit, hasBackground = false
             )
         }
     }

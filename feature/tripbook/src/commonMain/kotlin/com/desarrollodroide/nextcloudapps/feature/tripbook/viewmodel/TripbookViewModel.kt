@@ -19,7 +19,6 @@ import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.text.InvalidInputException
 import com.desarrollodroide.nextcloudapps.model.text.UiMessage
 import com.desarrollodroide.nextcloudapps.model.text.text
-import com.desarrollodroide.nextcloudapps.model.text.uiText
 import com.desarrollodroide.nextcloudapps.model.tripbook.AttentionAnswer
 import com.desarrollodroide.nextcloudapps.model.tripbook.HomePoint
 import com.desarrollodroide.nextcloudapps.model.tripbook.PhotoSuggestion
@@ -58,6 +57,7 @@ class TripbookViewModel(
     private val online: TripbookOnlineUseCase,
     private val downloads: DownloadTripsUseCase,
     private val sessionUseCase: SessionUseCase,
+    private val notices: TripbookNotices,
 ) : ViewModel() {
 
     private val logger = Logger.withTag("TripbookViewModel")
@@ -77,6 +77,7 @@ class TripbookViewModel(
     private val tripsRead = CompletableDeferred<Unit>()
 
     init {
+        viewModelScope.launch { notices.all.collect { text -> _uiState.update { it.copy(snackbarMessage = text) } } }
         sync(isRefresh = false)
     }
 
@@ -157,7 +158,7 @@ class TripbookViewModel(
                     it.copy(
                         isLoading = false,
                         isRefreshing = false,
-                        error = if (hasSaved) null else error.uiText(UiMessage.TRIPBOOK_NOT_SYNCED),
+                        error = if (hasSaved) null else error.failureText(UiMessage.TRIPBOOK_NOT_SYNCED),
                         snackbarMessage = if (hasSaved) UiMessage.SHOWING_SAVED_TRIPBOOK.text() else it.snackbarMessage
                     )
                 }
@@ -186,7 +187,7 @@ class TripbookViewModel(
             val account = ensureAccount() ?: return@launch
             withContext(NonCancellable) { block(account) }
                 .onSuccess { uploadSoon(account) }
-                .onFailure { error -> _uiState.update { it.copy(snackbarMessage = error.uiText(failure)) } }
+                .onFailure { error -> _uiState.update { it.copy(snackbarMessage = error.failureText(failure)) } }
         }
     }
 
@@ -240,7 +241,7 @@ class TripbookViewModel(
         if (photos.isEmpty()) return uploadSoon(account)
         viewModelScope.launch {
             withContext(NonCancellable) { online.importSuggestions(account, placeId, photos) }.onFailure { error ->
-                _uiState.update { it.copy(snackbarMessage = error.uiText(UiMessage.PHOTO_NOT_ADDED)) }
+                _uiState.update { it.copy(snackbarMessage = error.failureText(UiMessage.PHOTO_NOT_ADDED)) }
             }
         }
     }
@@ -259,7 +260,7 @@ class TripbookViewModel(
         }
         // The others are there: what is told is that one is missing.
         failure?.let { error ->
-            _uiState.update { it.copy(snackbarMessage = error.uiText(UiMessage.PHOTO_NOT_ADDED)) }
+            _uiState.update { it.copy(snackbarMessage = error.failureText(UiMessage.PHOTO_NOT_ADDED)) }
         }
         Result.success(Unit)
     }
@@ -300,7 +301,7 @@ class TripbookViewModel(
         routeJob = viewModelScope.launch {
             uiState.map { state ->
                 val stops = state.trip(tripId)?.stops.orEmpty().filter { it.position != null }
-                stops.map { it.id to it.position }.takeIf { state.pendingCount <= state.attention.size }
+                stops.map { it.id to it.position }.takeIf { state.pendingCount == 0 }
             }.distinctUntilChanged().collectLatest { stops ->
                 if (stops == null || stops.size < 2) return@collectLatest
                 delay(ROUTE_DELAY_MS)
@@ -363,7 +364,7 @@ class TripbookViewModel(
             val account = ensureAccount() ?: return@launch
             // Leaving the screen halfway would leave files that nobody knows of any more.
             withContext(NonCancellable) { block(account) }.onFailure { error ->
-                _uiState.update { it.copy(snackbarMessage = error.uiText(UiMessage.TRIP_NOT_DOWNLOADED)) }
+                _uiState.update { it.copy(snackbarMessage = error.failureText(UiMessage.TRIP_NOT_DOWNLOADED)) }
             }
         }
     }
@@ -376,7 +377,7 @@ class TripbookViewModel(
             val account = ensureAccount()
             val result = account?.let { withContext(NonCancellable) { block(it) } }
             _uiState.update {
-                val error = result?.exceptionOrNull()?.uiText(UiMessage.TRIPBOOK_ONLINE_FAILED)
+                val error = result?.exceptionOrNull()?.failureText(UiMessage.TRIPBOOK_ONLINE_FAILED)
                 it.copy(isWorking = false, snackbarMessage = error ?: it.snackbarMessage)
             }
         }
@@ -396,7 +397,7 @@ class TripbookViewModel(
             _uiState.update {
                 it.copy(
                     answeringRef = null,
-                    answerError = result.exceptionOrNull()?.uiText(UiMessage.TRIPBOOK_CHANGE_NOT_SAVED)
+                    answerError = result.exceptionOrNull()?.failureText(UiMessage.TRIPBOOK_CHANGE_NOT_SAVED)
                 )
             }
             if (result.isSuccess) uploadSoon(account)

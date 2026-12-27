@@ -9,7 +9,6 @@ import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.models.PlaceFormUi
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.text.UiMessage
 import com.desarrollodroide.nextcloudapps.model.text.text
-import com.desarrollodroide.nextcloudapps.model.text.uiText
 import com.desarrollodroide.nextcloudapps.model.tripbook.AutofillDraft
 import com.desarrollodroide.nextcloudapps.model.tripbook.BuiltInCategory
 import com.desarrollodroide.nextcloudapps.model.tripbook.FoundLocation
@@ -122,7 +121,7 @@ class PlaceFormViewModel(
                     isFillingIn = false,
                     draft = if (found == null) state.draft else state.draft.filledWith(found, query),
                     suggestions = found?.photoSuggestions ?: state.suggestions,
-                    error = result.exceptionOrNull()?.uiText(UiMessage.TRIPBOOK_ONLINE_FAILED)
+                    error = result.exceptionOrNull()?.failureText(UiMessage.TRIPBOOK_ONLINE_FAILED)
                 )
             }
         }
@@ -161,7 +160,7 @@ class PlaceFormViewModel(
                 it.copy(
                     isFindingLocations = false,
                     locations = result.getOrNull(),
-                    error = result.exceptionOrNull()?.uiText(UiMessage.TRIPBOOK_ONLINE_FAILED)
+                    error = result.exceptionOrNull()?.failureText(UiMessage.TRIPBOOK_ONLINE_FAILED)
                 )
             }
         }
@@ -200,7 +199,7 @@ class PlaceFormViewModel(
             withContext(NonCancellable) { save(account) }
                 .onSuccess { id -> edit { use(it, id) } }
                 .onFailure { error ->
-                    _uiState.update { it.copy(error = error.uiText(UiMessage.TRIPBOOK_CHANGE_NOT_SAVED)) }
+                    _uiState.update { it.copy(error = error.failureText(UiMessage.TRIPBOOK_CHANGE_NOT_SAVED)) }
                 }
         }
     }
@@ -220,7 +219,7 @@ class PlaceFormViewModel(
                     isSaving = false,
                     savedId = result?.getOrNull(),
                     error = if (result == null) UiMessage.NOT_SIGNED_IN.text()
-                        else result.exceptionOrNull()?.uiText(UiMessage.PLACE_NOT_SAVED)
+                        else result.exceptionOrNull()?.failureText(UiMessage.PLACE_NOT_SAVED)
                 )
             }
         }

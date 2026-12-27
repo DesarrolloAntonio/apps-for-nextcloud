@@ -1,6 +1,7 @@
 package com.desarrollodroide.nextcloudapps.network.dav
 
 import com.desarrollodroide.nextcloudapps.model.HttpException
+import com.desarrollodroide.nextcloudapps.network.ktor.NextcloudNetworkSession
 import io.ktor.client.HttpClient
 import io.ktor.client.request.request
 import io.ktor.client.request.setBody
@@ -36,4 +37,5 @@ internal class KtorDavClient(private val httpClient: HttpClient) : DavClient {
     }
 }
 
-internal expect fun createDavClient(httpClient: HttpClient): DavClient
+/** Whichever it is, [session] knows of a password that the server does not take any more. */
+internal expect fun createDavClient(httpClient: HttpClient, session: NextcloudNetworkSession): DavClient

@@ -16,22 +16,38 @@ import com.desarrollodroide.nextcloudapps.model.tripbook.PlaceAutofill
 import com.desarrollodroide.nextcloudapps.model.tripbook.TripShare
 import com.desarrollodroide.nextcloudapps.network.api.tripbook.PhotoImportRequest
 import com.desarrollodroide.nextcloudapps.network.api.tripbook.TripbookOnlineApi
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 
 internal class TripbookOnlineRepositoryImpl(
     private val api: TripbookOnlineApi,
     private val sync: TripbookSyncManagerContract,
     private val store: TripbookStore,
+    private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
 ) : TripbookOnlineRepository {
 
     /**
      * The changes of this device go up before [change], or the server would work with rows it does not have, and what it
-     * changes comes down after it.
+     * changes comes down after it. Not the images: they can take minutes, and the user is waiting.
      */
     private suspend fun <T> onServer(account: NextcloudAccount, change: suspend () -> T): T {
-        sync.pushPending(account).getOrThrow()
-        val result = change()
+        sync.pushChanges(account).getOrThrow()
+        val epoch = store.epoch
+        // Nobody waits for these, and if the session is closed meanwhile they are of nobody.
+        fun later(block: suspend () -> Unit) = scope.launch { if (store.epoch == epoch) block() }
+
+        val result = try {
+            change()
+        } catch (e: Exception) {
+            // What failed can be the answer, or only a part of it: what the server did has to be seen all the same.
+            later { sync.sync(account) }
+            throw e
+        }
         // The change is made: if what it did does not arrive now, it will with the next sync.
-        sync.sync(account)
+        sync.syncChanges(account)
+        later { sync.pushPending(account) }
         return result
     }
 
@@ -74,19 +90,28 @@ internal class TripbookOnlineRepositoryImpl(
 
     override suspend fun share(tripId: String): TripShare? = api.share(tripId)
 
-    override suspend fun saveShare(account: NextcloudAccount, tripId: String, share: TripShare): TripShare =
-        onServer(account) { api.saveShare(tripId, share) }.also { markShared(account, tripId, true) }
+    // Hiding something that is public waits for nothing: with a change that does not go up, it could not be done.
+    override suspend fun saveShare(account: NextcloudAccount, tripId: String, share: TripShare): TripShare {
+        val isNew = share.url.isEmpty()
+        if (isNew) sync.pushChanges(account).getOrThrow()
+        return api.saveShare(tripId, share).also { markShared(account, tripId, true) }
+    }
 
     override suspend fun stopSharing(account: NextcloudAccount, tripId: String) {
-        onServer(account) { api.deleteShare(tripId) }
+        api.deleteShare(tripId)
         markShared(account, tripId, false)
     }
 
     /** The sync does not say which trips are shared, and the list of them is only asked for now and then. */
-    private suspend fun markShared(account: NextcloudAccount, tripId: String, isShared: Boolean) = store.write(account.key) {
-        if (isShared) putRow(TripbookRow(TripbookType.SHARE, tripId, null, version = 1, EMPTY, EMPTY))
-        else removeRow(TripbookType.SHARE, tripId)
-    }
+    private suspend fun markShared(account: NextcloudAccount, tripId: String, isShared: Boolean) =
+        store.write(account.key) {
+            when {
+                !isShared -> removeRow(TripbookType.SHARE, tripId)
+                // Without the trip, the session has been closed in between.
+                row(TripbookType.TRIP, tripId) != null ->
+                    putRow(TripbookRow(TripbookType.SHARE, tripId, null, version = 1, EMPTY, EMPTY))
+            }
+        }
 
     override suspend fun setHome(account: NextcloudAccount, home: HomePoint?) = onServer(account) { api.setHome(home) }
 

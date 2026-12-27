@@ -1,6 +1,7 @@
 package com.desarrollodroide.nextcloudapps.network.dav
 
 import com.desarrollodroide.nextcloudapps.model.HttpException
+import com.desarrollodroide.nextcloudapps.network.ktor.NextcloudNetworkSession
 import io.ktor.client.HttpClient
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runInterruptible
@@ -8,13 +9,14 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import java.net.HttpURLConnection
 import java.util.concurrent.TimeUnit
 
 /**
  * With OkHttp, which the map brings anyway. Not as the engine of the shared client: with two engines in the app, each
  * client that does not say which one it wants would take whichever comes first.
  */
-private class OkHttpDavClient : DavClient {
+private class OkHttpDavClient(private val onUnauthorized: (authHeader: String) -> Unit) : DavClient {
 
     private val client by lazy {
         OkHttpClient.Builder().readTimeout(TIMEOUT_S, TimeUnit.SECONDS).connectTimeout(CONNECT_S, TimeUnit.SECONDS).build()
@@ -28,6 +30,7 @@ private class OkHttpDavClient : DavClient {
             .build()
         return runInterruptible(Dispatchers.IO) {
             client.newCall(request).execute().use { response ->
+                if (response.code == HttpURLConnection.HTTP_UNAUTHORIZED) onUnauthorized(authHeader)
                 if (!response.isSuccessful) throw HttpException(response.code, "PROPFIND: ${response.code}")
                 response.body?.string().orEmpty()
             }
@@ -40,4 +43,5 @@ private class OkHttpDavClient : DavClient {
     }
 }
 
-internal actual fun createDavClient(httpClient: HttpClient): DavClient = OkHttpDavClient()
+internal actual fun createDavClient(httpClient: HttpClient, session: NextcloudNetworkSession): DavClient =
+    OkHttpDavClient(session::reportUnauthorized)

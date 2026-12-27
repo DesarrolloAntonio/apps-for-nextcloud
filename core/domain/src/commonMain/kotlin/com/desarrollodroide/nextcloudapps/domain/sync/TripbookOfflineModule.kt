@@ -12,7 +12,10 @@ class TripbookOfflineModule(
 
     override suspend fun pushPending(account: NextcloudAccount): Result<Int> = syncManager.pushPending(account)
 
-    override fun observePendingCount(account: NextcloudAccount): Flow<Int> =
+    override fun observePendingCount(account: NextcloudAccount): Flow<Int> = syncManager.observeUploadCount(account)
+
+    /** Also what waits for an answer of the user, what waits behind it, and the images the server does not take. */
+    override fun observeOnlyHereCount(account: NextcloudAccount): Flow<Int> =
         syncManager.observePendingSyncCount(account)
 
     override suspend fun clearLocalData() = repository.clearLocalCache()

@@ -64,7 +64,10 @@ class EveryModuleTest {
         tripbookQueue.sync(ana).getOrThrow()
     }
 
-    /** One change in each module, two in Bookmarks, and a note that waits for the user to choose a version. */
+    /**
+     * One change in each module, two in Bookmarks, a place without a name, which the server will not take, and a note that
+     * waits for the user to choose a version.
+     */
     private suspend fun changeOffline() = with(modules) {
         deckServer.before = { throw RuntimeException("offline") }
         newsServer.before = { throw RuntimeException("offline") }
@@ -76,6 +79,7 @@ class EveryModuleTest {
         bookmarks.createFolder(ana, "Later").getOrThrow()
         notes.saveDraft(ana, noteId = null, NoteDraft("Shopping", "Milk", ""), opened = null).getOrThrow()
         tripbook.savePlace(ana, PlaceDraft(name = "Bled"))
+        tripbook.savePlace(ana, PlaceDraft(name = ""))
         noteDao.upsertNote(
             NoteEntity(
                 id = 7, title = "Ideas", content = "Mine", conflictRemoteContent = "Theirs", accountId = "ana@https://c",
@@ -98,11 +102,11 @@ class EveryModuleTest {
 
         changeOffline()
 
-        assertEquals(mapOf("bookmarks" to 2, "deck" to 1, "news" to 1, "notes" to 1, "tripbook" to 1), waiting())
+        assertEquals(mapOf("bookmarks" to 2, "deck" to 1, "news" to 1, "notes" to 1, "tripbook" to 2), waiting())
         val pending = modules.koin.get<ObservePendingOfflineChangesUseCase>()
-        assertEquals(6, pending(ana).first())
-        assertEquals(5, pending(ana, includeReading = false).first(), "reading does not start an upload")
-        assertEquals(7, pending.onlyHere(ana).first(), "the note with two versions would be lost too")
+        assertEquals(7, pending(ana).first())
+        assertEquals(6, pending(ana, includeReading = false).first(), "reading does not start an upload")
+        assertEquals(8, pending.onlyHere(ana).first(), "the note with two versions would be lost too")
     }
 
     @Test
@@ -119,6 +123,8 @@ class EveryModuleTest {
         assertTrue(modules.newsServer.articles.values.none { it.unread })
         assertEquals(listOf("Example"), modules.bookmarksServer.marks.values.map { it.title })
         assertTrue(modules.tripbookServer.rows.values.any { it.fields.string("name") == "Bled" })
+        val onlyHere = modules.koin.get<ObservePendingOfflineChangesUseCase>().onlyHere(ana).first()
+        assertEquals(2, onlyHere, "the note with two versions and the place without a name")
     }
 
     /** How many rows are in each table, and how many things are known about the server. */

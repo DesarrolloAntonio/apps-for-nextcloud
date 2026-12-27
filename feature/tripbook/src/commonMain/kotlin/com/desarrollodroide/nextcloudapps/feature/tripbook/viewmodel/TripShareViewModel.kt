@@ -8,7 +8,6 @@ import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.models.TripShareUi
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.text.UiMessage
 import com.desarrollodroide.nextcloudapps.model.text.text
-import com.desarrollodroide.nextcloudapps.model.text.uiText
 import com.desarrollodroide.nextcloudapps.model.tripbook.TripShare
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
@@ -41,7 +40,7 @@ class TripShareViewModel(
                 isLoading = false,
                 isKnown = result.isSuccess,
                 share = result.getOrNull(),
-                error = result.exceptionOrNull()?.uiText(UiMessage.TRIPBOOK_ONLINE_FAILED)
+                error = result.exceptionOrNull()?.failureText(UiMessage.TRIPBOOK_ONLINE_FAILED)
             )
         }
     }
@@ -73,7 +72,7 @@ class TripShareViewModel(
                     isSaving = false,
                     share = if (result?.isSuccess == true) result.getOrNull() else before,
                     error = if (result == null) UiMessage.NOT_SIGNED_IN.text()
-                        else result.exceptionOrNull()?.uiText(UiMessage.TRIPBOOK_ONLINE_FAILED)
+                        else result.exceptionOrNull()?.failureText(UiMessage.TRIPBOOK_ONLINE_FAILED)
                 )
             }
         }

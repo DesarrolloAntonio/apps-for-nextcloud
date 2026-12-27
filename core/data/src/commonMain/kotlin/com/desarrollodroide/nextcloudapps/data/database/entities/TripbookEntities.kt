@@ -26,6 +26,9 @@ data class TripbookRowEntity(
     val visibility: String,
 )
 
+/** Which row it is, inside its account. */
+data class TripbookRowKey(val type: String, val id: String)
+
 /** A change of the user that the server has not confirmed. */
 @Entity(tableName = "tripbook_outbox", indices = [Index("accountId", "type", "entityId")])
 data class TripbookOutboxEntity(
@@ -64,7 +67,11 @@ data class TripbookRouteEntity(
     val route: String,
 )
 
-/** A photo of a place whose image has not reached the server. */
+/**
+ * A photo of a place whose image has not reached the server, or has and has not come back yet.
+ *
+ * [failures] also says when it waits for the user and when the server has it: see `PlacePhotoUploader`.
+ */
 @Entity(tableName = "tripbook_photo_uploads", primaryKeys = ["accountId", "photoId"])
 data class TripbookPhotoUploadEntity(
     val accountId: String,

@@ -5,6 +5,7 @@ import com.desarrollodroide.nextcloudapps.model.tripbook.TripRoute
 import com.desarrollodroide.nextcloudapps.model.tripbook.RouteLeg
 import com.desarrollodroide.nextcloudapps.model.HttpException
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
+import com.desarrollodroide.nextcloudapps.model.deck.toggleTaskAt
 import com.desarrollodroide.nextcloudapps.model.tripbook.AttentionAnswer
 import com.desarrollodroide.nextcloudapps.model.tripbook.AttentionKind
 import com.desarrollodroide.nextcloudapps.model.tripbook.PlaceCategory
@@ -48,6 +49,36 @@ class TripbookRepositoryTest {
     private suspend fun trips() = repository.observeTrips(account).first()
     private suspend fun attention() = sync.observeAttention(account).first()
     private suspend fun syncNow() = assertEquals(TripbookAvailability.AVAILABLE, sync.sync(account).getOrThrow())
+
+    /** The second one is touched before the screen has drawn the first one. */
+    @Test
+    fun `two boxes touched one after the other are both ticked`() = runTest {
+        val notes = "To pack:\n- [ ] Tickets\n- [ ] Passport"
+        val trip = repository.saveTrip(account, TripDraft(name = "Alps"))
+        repository.setTripNotes(account, trip, notes, before = "")
+        val place = repository.savePlace(account, PlaceDraft(name = "Bled", description = notes))
+
+        repository.setTripNotes(account, trip, toggleTaskAt(notes, 1), before = notes)
+        repository.setTripNotes(account, trip, toggleTaskAt(notes, 2), before = notes)
+        repository.setPlaceDescription(account, place, toggleTaskAt(notes, 2), before = notes)
+        repository.setPlaceDescription(account, place, toggleTaskAt(notes, 1), before = notes)
+
+        val both = "To pack:\n- [x] Tickets\n- [x] Passport"
+        assertEquals(both to both, trips().single().trip.notes to library().places.single().place.description)
+    }
+
+    @Test
+    fun `the same box touched twice in a row is ticked once and what is written is not taken for a box`() = runTest {
+        val notes = "- [ ] Tickets\n- [ ] Passport"
+        val trip = repository.saveTrip(account, TripDraft(name = "Alps"))
+        repository.setTripNotes(account, trip, notes, before = "")
+
+        repeat(2) { repository.setTripNotes(account, trip, toggleTaskAt(notes, 0), before = notes) }
+        assertEquals("- [x] Tickets\n- [ ] Passport", trips().single().trip.notes)
+
+        repository.setTripNotes(account, trip, "- [ ] Tickets\nNothing else", before = notes)
+        assertEquals("- [ ] Tickets\nNothing else", trips().single().trip.notes)
+    }
 
     @Test
     fun `a place is saved with its collections and comes back the same`() = runTest {

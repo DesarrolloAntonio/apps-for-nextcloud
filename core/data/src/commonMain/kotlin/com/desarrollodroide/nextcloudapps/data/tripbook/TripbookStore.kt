@@ -101,6 +101,9 @@ internal interface TripbookStore {
     fun observeRows(accountId: String, type: TripbookType): Flow<List<TripbookRow>>
     fun observeChildren(accountId: String, type: TripbookType, parentId: String): Flow<List<TripbookRow>>
     fun observeEntries(accountId: String): Flow<List<OutboxEntry>>
+
+    /** The rows the server has never confirmed: what is about them, or points to them, waits for them. */
+    fun observeUnconfirmed(accountId: String): Flow<Set<Pair<TripbookType, String>>>
     fun observeState(accountId: String): Flow<SyncState?>
 
     /** Everything, of every account. */

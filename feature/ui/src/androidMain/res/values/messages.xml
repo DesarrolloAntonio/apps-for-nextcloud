@@ -374,6 +374,7 @@
     <string name="message_showing_saved_tripbook">No connection. This is what\'s saved on this device.</string>
     <string name="message_photo_too_large">The photo is larger than 25 MB</string>
     <string name="message_photo_not_added">Couldn\'t add the photo</string>
+    <string name="message_trip_photos_not_added">Couldn\'t add the photos to the trip</string>
     <string name="message_place_not_found_on_the_web">Nothing was found with that name</string>
     <string name="message_tripbook_online_failed">Couldn\'t do it on the server</string>
     <string name="message_trip_not_downloaded">Couldn\'t download the whole trip</string>

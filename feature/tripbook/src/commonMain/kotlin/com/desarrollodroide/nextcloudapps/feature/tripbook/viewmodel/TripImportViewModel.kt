@@ -10,7 +10,6 @@ import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.models.TripImportU
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.text.UiMessage
 import com.desarrollodroide.nextcloudapps.model.text.text
-import com.desarrollodroide.nextcloudapps.model.text.uiText
 import com.desarrollodroide.nextcloudapps.model.tripbook.PhotoFolder
 import com.desarrollodroide.nextcloudapps.model.tripbook.PhotoImport
 import com.desarrollodroide.nextcloudapps.model.tripbook.PhotoSource
@@ -29,6 +28,7 @@ class TripImportViewModel(
     private val online: TripbookOnlineUseCase,
     private val manageTrips: ManageTripsUseCase,
     private val sessionUseCase: SessionUseCase,
+    private val notices: TripbookNotices,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(TripImportUiState())
@@ -42,12 +42,27 @@ class TripImportViewModel(
     /** A trip that was made for photos that then did not arrive: trying again does not make another. */
     private var madeTripId: String? = null
 
+    /** Which opening of the sheet this is, and whether it is still open: an import goes on without it. */
+    private var opening = 0
+    private var isOnScreen = false
+
+    /** The sheet is in view, also again after a rotation. */
+    fun sheetShown() {
+        isOnScreen = true
+    }
+
+    /** From now on, an import that fails is told on whichever screen there is. */
+    fun sheetGone() {
+        isOnScreen = false
+    }
+
     /** What came of the last import, once: this ViewModel outlives the sheet that shows it. */
     fun takeResult(): Pair<String, PhotoImport>? =
         _uiState.value.result?.also { _uiState.update { state -> state.copy(result = null) } }
 
     fun open() {
         loadJob?.cancel()
+        opening++
         opened.clear()
         madeTripId = null
         _uiState.value = TripImportUiState()
@@ -114,7 +129,7 @@ class TripImportViewModel(
                 loaded.copy(
                     isLoading = false,
                     error = if (result == null) UiMessage.NOT_SIGNED_IN.text()
-                        else result.exceptionOrNull()?.uiText(UiMessage.TRIPBOOK_ONLINE_FAILED)
+                        else result.exceptionOrNull()?.failureText(UiMessage.TRIPBOOK_ONLINE_FAILED)
                 )
             }
         }
@@ -124,25 +139,42 @@ class TripImportViewModel(
     fun import(source: PhotoSource, tripId: String?, draft: TripDraft = TripDraft()) {
         if (_uiState.value.isImporting) return
         _uiState.update { it.copy(isImporting = true, error = null) }
+        val mine = opening
         viewModelScope.launch {
             val account = sessionUseCase.getCurrentSession()
             // It takes a while, and leaving the screen does not mean not wanting the photos.
             val result = if (account == null) null else withContext(NonCancellable) {
-                val named = draft.copy(name = draft.name.ifBlank { source.name() })
-                val target = tripId ?: madeTripId ?: manageTrips.save(account, named)
-                    .onSuccess { madeTripId = it }
-                    .getOrElse { return@withContext Result.failure(it) }
-                online.importPhotos(account, target, source).map { target to it }
+                bring(account, source, tripId, draft).onFailure { error ->
+                    // In here: leaving Tripbook ends this ViewModel, and nothing after this would be done.
+                    val isSeen = isOnScreen && mine == opening
+                    if (!isSeen) notices.tell(error.failureText(UiMessage.TRIP_PHOTOS_NOT_ADDED))
+                }
             }
+            // The sheet has been opened again for other photos: what this ends with is not for it.
+            if (mine != opening) return@launch
             _uiState.update {
                 it.copy(
                     isImporting = false,
                     result = result?.getOrNull(),
                     error = if (result == null) UiMessage.NOT_SIGNED_IN.text()
-                        else result.exceptionOrNull()?.uiText(UiMessage.TRIPBOOK_ONLINE_FAILED)
+                        else result.exceptionOrNull()?.failureText(UiMessage.TRIPBOOK_ONLINE_FAILED)
                 )
             }
         }
+    }
+
+    private suspend fun bring(
+        account: NextcloudAccount,
+        source: PhotoSource,
+        tripId: String?,
+        draft: TripDraft
+    ): Result<Pair<String, PhotoImport>> {
+        val mine = opening
+        val target = tripId ?: madeTripId
+            ?: manageTrips.save(account, draft.copy(name = draft.name.ifBlank { source.name() }))
+                .onSuccess { if (mine == opening) madeTripId = it }
+                .getOrElse { return Result.failure(it) }
+        return online.importPhotos(account, target, source).map { target to it }
     }
 
     private fun PhotoSource.name(): String = when (this) {

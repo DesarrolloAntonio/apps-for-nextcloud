@@ -33,6 +33,10 @@ internal class RoomTripbookStore(private val database: TripbookDatabase) : Tripb
     override fun observeEntries(accountId: String): Flow<List<OutboxEntry>> =
         dao.observeOutbox(accountId).distinctUntilChanged().map { entries -> entries.map { it.toEntry() } }
 
+    override fun observeUnconfirmed(accountId: String): Flow<Set<Pair<TripbookType, String>>> =
+        dao.observeUnconfirmed(accountId).distinctUntilChanged()
+            .map { rows -> rows.map { TripbookType.valueOf(it.type) to it.id }.toSet() }
+
     override fun observeState(accountId: String): Flow<SyncState?> =
         dao.observeState(accountId).distinctUntilChanged().map { it?.toState() }
 

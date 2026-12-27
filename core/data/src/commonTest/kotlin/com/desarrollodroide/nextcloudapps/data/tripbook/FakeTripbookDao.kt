@@ -7,6 +7,7 @@ import com.desarrollodroide.nextcloudapps.data.database.entities.TripbookOutboxE
 import com.desarrollodroide.nextcloudapps.data.database.entities.TripbookPhotoUploadEntity
 import com.desarrollodroide.nextcloudapps.data.database.entities.TripbookRouteEntity
 import com.desarrollodroide.nextcloudapps.data.database.entities.TripbookRowEntity
+import com.desarrollodroide.nextcloudapps.data.database.entities.TripbookRowKey
 import com.desarrollodroide.nextcloudapps.data.database.entities.TripbookSyncStateEntity
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -72,6 +73,7 @@ internal class FakeTripbookDao : TripbookDao {
     override suspend fun deleteOfflinePhotos() = Unit
 
     override fun observeRows(accountId: String, type: String): Flow<List<TripbookRowEntity>> = emptyFlow()
+    override fun observeUnconfirmed(accountId: String): Flow<List<TripbookRowKey>> = emptyFlow()
     override fun observeChildren(accountId: String, type: String, parentId: String): Flow<List<TripbookRowEntity>> = emptyFlow()
     override suspend fun rows(accountId: String, type: String): List<TripbookRowEntity> = emptyList()
     override suspend fun children(accountId: String, type: String, parentId: String): List<TripbookRowEntity> = emptyList()

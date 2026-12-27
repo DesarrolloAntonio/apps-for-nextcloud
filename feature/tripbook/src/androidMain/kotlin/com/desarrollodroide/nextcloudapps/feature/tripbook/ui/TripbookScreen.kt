@@ -319,6 +319,8 @@ fun TripbookScreen(
             onDismiss = { areFiltersOpen = false }
         )
     }
+    // Closed with its last question. Otherwise the next one, hours later, would open it over whatever is being done.
+    LaunchedEffect(state.attention.isEmpty()) { if (state.attention.isEmpty()) isAttentionOpen = false }
     if (isAttentionOpen && state.attention.isNotEmpty()) {
         AttentionSheet(state, onAnswer = viewModel::answer, onDismiss = { isAttentionOpen = false })
     }
@@ -340,7 +342,13 @@ fun TripbookScreen(
     }
 }
 
-/** What can be done with the place that is open, wherever it is. [onDeleted] is told at once: its screen has to close. */
+/**
+ * What can be done with the place that is open, wherever it is. [onDeleted] is told at once: its screen has to close.
+ *
+ * It is a composable for its lambdas to be kept: new ones each time would draw the whole place again with any change of
+ * the state.
+ */
+@Composable
 internal fun placeActions(
     viewModel: TripbookViewModel,
     placeId: String,

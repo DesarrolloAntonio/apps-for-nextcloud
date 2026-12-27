@@ -3,11 +3,14 @@ package com.desarrollodroide.nextcloudapps.network.ktor.api.tripbook
 import com.desarrollodroide.nextcloudapps.model.HttpException
 import com.desarrollodroide.nextcloudapps.model.SessionInfo
 import com.desarrollodroide.nextcloudapps.network.api.tripbook.TripbookMutation
+import com.desarrollodroide.nextcloudapps.network.di.nextcloud.configureCommonPlugins
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.client.engine.mock.toByteArray
+import io.ktor.client.network.sockets.SocketTimeoutException
 import io.ktor.client.plugins.HttpTimeout
+import io.ktor.client.plugins.HttpTimeoutCapability
 import io.ktor.client.request.HttpRequestData
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
@@ -100,6 +103,32 @@ class KtorTripbookApiTest {
         val types = listOfNotNull(request.body.contentType?.toString()) +
             request.headers.getAll(HttpHeaders.ContentType).orEmpty()
         assertTrue(types.isNotEmpty() && types.all { it == "image/webp" }, "the server refuses any other type: $types")
+    }
+
+    /** Of 8 MB, with less than half a megabit to send it. */
+    @Test
+    fun `a large photo is given the time it needs`() = runTest {
+        api("""{"id":"p"}""").uploadPhoto("p", ByteArray(8_000_000), "image/jpeg")
+
+        val timeout = requests.single().getCapabilityOrNull(HttpTimeoutCapability)?.requestTimeoutMillis ?: 0
+
+        assertTrue(timeout >= 8_000_000 / 10, "it is cut after ${timeout / 1_000} s")
+    }
+
+    /** With the real configuration of the client, which asks again up to three times. */
+    @Test
+    fun `a photo that is cut is not sent again from the start`() = runTest {
+        var sent = 0
+        val engine = MockEngine {
+            sent++
+            throw IllegalStateException("cut").let { SocketTimeoutException("timeout", it) }
+        }
+        val client = HttpClient(engine) { configureCommonPlugins(Json) }
+        val api = KtorTripbookApi(client) { SessionInfo("https://cloud.example.com", "user", "password", "Basic abc") }
+
+        assertFailsWith<Exception> { api.uploadPhoto("p", byteArrayOf(1), "image/jpeg") }
+
+        assertEquals(1, sent)
     }
 
     @Test

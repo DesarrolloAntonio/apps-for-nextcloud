@@ -8,6 +8,7 @@ import com.desarrollodroide.nextcloudapps.domain.repository.tripbook.OfflineMaps
 import com.desarrollodroide.nextcloudapps.domain.repository.tripbook.TripbookRepository
 import com.desarrollodroide.nextcloudapps.domain.usecase.tripbook.buildTrip
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
+import com.desarrollodroide.nextcloudapps.model.deck.toggleTaskAt
 import com.desarrollodroide.nextcloudapps.model.tripbook.BuiltInCategory
 import com.desarrollodroide.nextcloudapps.model.tripbook.CategoryLook
 import com.desarrollodroide.nextcloudapps.model.tripbook.CollectionItem
@@ -219,13 +220,20 @@ internal class TripbookRepositoryImpl(
         val id = uuidV7()
         val path = PlacePhotoUploader.pathOf(id, mime)
         withContext(Dispatchers.IO) { files.write(path, bytes) }
-        edits.change(account.key) {
+        val isAdded = edits.change(account.key) {
+            // Deleted meanwhile, or the session closed: with several photos, the others come after that.
+            if (row(TripbookType.PLACE, placeId) == null) return@change false
             val last = rows(TripbookType.PHOTO).filter { it.parentId == placeId }
                 .maxOfOrNull { it.fields.string("position")?.toIntOrNull() ?: 0 }
             val fields = mapOf("placeId" to JsonPrimitive(placeId), "position" to JsonPrimitive(last?.plus(1) ?: 0))
             create(TripbookType.PHOTO, fields, id)
             // With the row or not at all: a row without its image would be a photo that never arrives.
             dao.putUpload(TripbookPhotoUploadEntity(account.key, id, path, mime, failures = 0))
+            true
+        }
+        if (!isAdded) {
+            withContext(Dispatchers.IO) { files.delete(path) }
+            throw gone()
         }
         return id
     }
@@ -294,7 +302,12 @@ internal class TripbookRepositoryImpl(
         if (!updateDayNote(tripId, date, textOrNull(note), textOrNull(before))) throw gone()
     }
 
-    /** A text of the user, who has to know if there is nowhere to write it any more. */
+    /**
+     * A text of the user, who has to know if there is nowhere to write it any more.
+     *
+     * If all they did is touch a box, it is touched in the text there is now: with two in a row, the second one comes
+     * with the text from before the first one.
+     */
     private suspend fun write(
         account: NextcloudAccount,
         type: TripbookType,
@@ -303,7 +316,10 @@ internal class TripbookRepositoryImpl(
         text: String,
         before: String
     ) = edits.change(account.key) {
-        if (!update(type, id, mapOf(field to textOrNull(text)), mapOf(field to textOrNull(before)))) throw gone()
+        val now = row(type, id)?.fields?.string(field).orEmpty()
+        val ticked = tickedIn(now, before, text)
+        val (written, seen) = if (ticked == null) text to before else ticked to now
+        if (!update(type, id, mapOf(field to textOrNull(written)), mapOf(field to textOrNull(seen)))) throw gone()
     }
 
     private fun gone() = NotPossibleException(UiMessage.DELETED_ON_ANOTHER_DEVICE)
@@ -381,8 +397,11 @@ internal class TripbookRepositoryImpl(
         update(account, TripbookType.TRIP_PHOTO, photoId, "stopId" to textOrNull(stopId))
 
     override suspend fun refreshRoute(account: NextcloudAccount, tripId: String) {
-        val route = api.route(tripId)
-        dao.putRoute(TripbookRouteEntity(account.key, tripId, Json.encodeToString(route)))
+        val route = Json.encodeToString(api.route(tripId))
+        store.write(account.key) {
+            // It can take a while, and the trip, or the whole session, can have gone meanwhile.
+            if (row(TripbookType.TRIP, tripId) != null) dao.putRoute(TripbookRouteEntity(account.key, tripId, route))
+        }
     }
 
     override suspend fun clearLocalCache() {
@@ -421,6 +440,18 @@ internal class TripbookRepositoryImpl(
 
     private companion object {
         val PHOTO_ORDER = compareBy<PlacePhoto> { it.position }.thenBy { it.id }
+    }
+}
+
+/** What touching one box of [before] left, done in [now]. Null if something else was done, or the box is not there. */
+internal fun tickedIn(now: String, before: String, after: String): String? {
+    val (old, new) = before.split("\n") to after.split("\n")
+    val line = old.indices.singleOrNull { old[it] != new.getOrNull(it) }?.takeIf { old.size == new.size } ?: return null
+    if (toggleTaskAt(before, line) != after) return null
+    return when (now.split("\n").getOrNull(line)) {
+        old[line] -> toggleTaskAt(now, line)
+        new[line] -> now
+        else -> null
     }
 }
 

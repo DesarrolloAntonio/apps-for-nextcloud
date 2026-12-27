@@ -9,6 +9,7 @@ import com.desarrollodroide.nextcloudapps.data.database.entities.TripbookOutboxE
 import com.desarrollodroide.nextcloudapps.data.database.entities.TripbookPhotoUploadEntity
 import com.desarrollodroide.nextcloudapps.data.database.entities.TripbookRouteEntity
 import com.desarrollodroide.nextcloudapps.data.database.entities.TripbookRowEntity
+import com.desarrollodroide.nextcloudapps.data.database.entities.TripbookRowKey
 import com.desarrollodroide.nextcloudapps.data.database.entities.TripbookSyncStateEntity
 import kotlinx.coroutines.flow.Flow
 
@@ -29,6 +30,9 @@ interface TripbookDao {
 
     @Query("SELECT * FROM tripbook_rows WHERE accountId = :accountId AND type = :type AND id = :id")
     suspend fun row(accountId: String, type: String, id: String): TripbookRowEntity?
+
+    @Query("SELECT type, id FROM tripbook_rows WHERE accountId = :accountId AND version = 0")
+    fun observeUnconfirmed(accountId: String): Flow<List<TripbookRowKey>>
 
     @Upsert
     suspend fun putRow(row: TripbookRowEntity)

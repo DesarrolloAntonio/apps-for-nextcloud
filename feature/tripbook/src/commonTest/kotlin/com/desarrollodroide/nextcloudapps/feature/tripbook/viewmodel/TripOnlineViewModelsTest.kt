@@ -4,6 +4,9 @@ import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.SessionUseCas
 import com.desarrollodroide.nextcloudapps.domain.usecase.tripbook.ManageTripsUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.tripbook.TripbookOnlineUseCase
 import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.models.ImportStep
+import com.desarrollodroide.nextcloudapps.model.text.UiMessage
+import com.desarrollodroide.nextcloudapps.model.text.UiText
+import com.desarrollodroide.nextcloudapps.model.text.text
 import com.desarrollodroide.nextcloudapps.model.tripbook.ImmichStatus
 import com.desarrollodroide.nextcloudapps.model.tripbook.PhotoFolder
 import com.desarrollodroide.nextcloudapps.model.tripbook.PhotoSource
@@ -11,10 +14,12 @@ import com.desarrollodroide.nextcloudapps.model.tripbook.TripShare
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -39,7 +44,10 @@ class TripOnlineViewModelsTest {
     @AfterTest
     fun tearDown() = Dispatchers.resetMain()
 
-    private fun import() = TripImportViewModel(TripbookOnlineUseCase(online), ManageTripsUseCase(repository), session)
+    private val notices = TripbookNotices()
+
+    private fun import() =
+        TripImportViewModel(TripbookOnlineUseCase(online), ManageTripsUseCase(repository), session, notices)
     private fun share() = TripShareViewModel(TripbookOnlineUseCase(online), session)
 
     @Test
@@ -79,6 +87,50 @@ class TripOnlineViewModelsTest {
         viewModel.import(PhotoSource.Album("Summer"), tripId = null)
         assertEquals(1, repository.calls.size)
         assertNotNull(viewModel.uiState.value.result)
+    }
+
+    @Test
+    fun `a connection that is too slow is not told with the words of an exception`() = runTest(dispatcher) {
+        val viewModel = import()
+        online.failure = IllegalStateException("timeout")
+        viewModel.choose(ImportStep.ALBUMS)
+        assertEquals(UiMessage.TRIPBOOK_ONLINE_FAILED.text(), viewModel.uiState.value.error)
+    }
+
+    /** What an import that ends without its sheet has to say. */
+    private suspend fun told(sheet: TripImportViewModel.() -> Unit): UiText? {
+        val viewModel = import()
+        viewModel.sheetShown()
+        viewModel.open()
+        val answer = CompletableDeferred<Unit>().also { online.importing = it }
+        viewModel.import(PhotoSource.Album("Summer"), tripId = null)
+        viewModel.sheet()
+        online.failure = IllegalStateException("timeout")
+        answer.complete(Unit)
+        return withTimeoutOrNull(1_000) { notices.all.first() }
+    }
+
+    @Test
+    fun `an import that fails once its sheet is closed is told all the same`() = runTest(dispatcher) {
+        assertEquals(UiMessage.TRIP_PHOTOS_NOT_ADDED.text(), told { sheetGone() })
+    }
+
+    @Test
+    fun `an import that fails with its sheet in view is only told in it`() = runTest(dispatcher) {
+        assertNull(told { })
+    }
+
+    @Test
+    fun `what an import ends with is not of the next one`() = runTest(dispatcher) {
+        lateinit var next: TripImportViewModel
+        val text = told {
+            next = this
+            sheetGone()
+            sheetShown()
+            open()
+        }
+        assertEquals(UiMessage.TRIP_PHOTOS_NOT_ADDED.text(), text)
+        assertNull(next.uiState.value.error, "nothing has been brought from this sheet yet")
     }
 
     @Test

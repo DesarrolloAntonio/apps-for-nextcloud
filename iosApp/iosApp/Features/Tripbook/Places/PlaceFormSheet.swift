@@ -4,7 +4,6 @@ import ComposeApp
 /// The form of a place, new or not.
 struct PlaceFormSheet: View {
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.colorScheme) private var colorScheme
     @ObservedObject var model: TripbookViewModelWrapper
     private let placeId: String?
     @StateObject private var form: PlaceFormModel
@@ -37,14 +36,6 @@ struct PlaceFormSheet: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 16) {
-                    if let error = state.error {
-                        Text(error.localized)
-                            .font(.subheadline)
-                            .foregroundStyle(MistScheme.current(colorScheme).error)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(.horizontal, MistScheme.pad + 8)
-                            .accessibilityIdentifier("tb_place_error")
-                    }
                     if state.isReady { fields } else { ProgressView().padding(.top, 80) }
                 }
                 .padding(.top, 8)
@@ -53,7 +44,13 @@ struct PlaceFormSheet: View {
                 .frame(maxWidth: .infinity)
             }
             .scrollDismissesKeyboard(.interactively)
-            .safeAreaInset(edge: .top) { if isGone { DeletedElsewhereNotice() } }
+            .safeAreaInset(edge: .top, spacing: 0) {
+                VStack(spacing: 0) {
+                    if isGone { DeletedElsewhereNotice() }
+                    // Not in the form, which can be anywhere when they touch "Save".
+                    if let error = state.error { FormErrorNotice(text: error.localized) }
+                }
+            }
             .background { MistBackground() }
             .navigationTitle(state.isNew ? "New place" : "Edit place")
             .navigationBarTitleDisplayMode(.inline)
@@ -483,5 +480,23 @@ private struct TagsField: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
+    }
+}
+
+/// Why the place could not be saved, under the bar where the button is.
+private struct FormErrorNotice: View {
+    @Environment(\.colorScheme) private var colorScheme
+    let text: String
+
+    var body: some View {
+        let s = MistScheme.current(colorScheme)
+        Text(text)
+            .font(.subheadline)
+            .foregroundStyle(s.error)
+            .padding(.vertical, 12)
+            .padding(.horizontal, 18)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(s.errorBg)
+            .accessibilityIdentifier("tb_place_error")
     }
 }

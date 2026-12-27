@@ -33,6 +33,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -121,6 +122,11 @@ fun TripImportSheet(
             viewModel.open()
             initialStep?.let(viewModel::choose)
         }
+    }
+    // Closed, or left behind with its screen: an import goes on, and if it fails it is told somewhere else.
+    DisposableEffect(viewModel) {
+        viewModel.sheetShown()
+        onDispose { viewModel.sheetGone() }
     }
     LaunchedEffect(state.result) { viewModel.takeResult()?.let { (id, _) -> onDone(id) } }
     val choose = { source: PhotoSource -> viewModel.import(source, tripId, draft) }

@@ -13,7 +13,8 @@ class SyncTripbookUseCase(private val syncManager: TripbookSyncManagerContract) 
 
     suspend operator fun invoke(account: NextcloudAccount): Result<TripbookAvailability> = syncManager.sync(account)
 
-    fun observePendingCount(account: NextcloudAccount): Flow<Int> = syncManager.observePendingSyncCount(account)
+    /** The changes that are on their way. The ones that wait for the user are in [observeAttention]. */
+    fun observePendingCount(account: NextcloudAccount): Flow<Int> = syncManager.observeUploadCount(account)
 
     fun observeAttention(account: NextcloudAccount): Flow<List<TripbookAttention>> =
         syncManager.observeAttention(account)

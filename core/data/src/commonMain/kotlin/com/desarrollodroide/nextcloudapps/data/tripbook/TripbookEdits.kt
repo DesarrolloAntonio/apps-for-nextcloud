@@ -1,5 +1,6 @@
 package com.desarrollodroide.nextcloudapps.data.tripbook
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -14,8 +15,14 @@ internal class TripbookEdits(
     private val now: () -> Long = ::nowMillis,
     private val newId: () -> String = { uuidV7(now()) },
 ) {
-    suspend fun <T> change(accountId: String, block: suspend Changes.() -> T): T =
-        store.write(accountId) { Changes(this, now(), newId).block() }
+    suspend fun <T> change(accountId: String, block: suspend Changes.() -> T): T {
+        val epoch = store.epoch
+        return store.write(accountId) {
+            // The session was closed while this waited for its turn: it would be left for whoever signs in next.
+            if (store.epoch != epoch) throw CancellationException("The session has been closed")
+            Changes(this, now(), newId).block()
+        }
+    }
 }
 
 internal class Changes(

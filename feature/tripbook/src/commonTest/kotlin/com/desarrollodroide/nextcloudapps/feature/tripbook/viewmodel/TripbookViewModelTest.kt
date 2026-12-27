@@ -7,6 +7,7 @@ import com.desarrollodroide.nextcloudapps.domain.usecase.tripbook.DownloadTripsU
 import com.desarrollodroide.nextcloudapps.domain.usecase.tripbook.SyncTripbookUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.tripbook.TripbookOnlineUseCase
 import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.models.PickedImage
+import com.desarrollodroide.nextcloudapps.model.HttpException
 import com.desarrollodroide.nextcloudapps.model.text.UiMessage
 import com.desarrollodroide.nextcloudapps.model.text.text
 import com.desarrollodroide.nextcloudapps.model.tripbook.AttentionAnswer
@@ -58,6 +59,7 @@ class TripbookViewModelTest {
     private val sync = FakeTripbookSyncManager()
     private val online = FakeTripbookOnline()
     private val downloads = FakeTripDownloads()
+    private val notices = TripbookNotices()
     private val session = SessionUseCase(auth, emptyList(), clearWebViewCookies = {})
 
     @BeforeTest
@@ -68,7 +70,7 @@ class TripbookViewModelTest {
 
     private fun viewModel() = TripbookViewModel(
         ManagePlacesUseCase(repository), ManageTripsUseCase(repository), SyncTripbookUseCase(sync),
-        TripbookOnlineUseCase(online), DownloadTripsUseCase(downloads), session
+        TripbookOnlineUseCase(online), DownloadTripsUseCase(downloads), session, notices
     )
 
     private fun form() = PlaceFormViewModel(ManagePlacesUseCase(repository), TripbookOnlineUseCase(online), session)
@@ -109,6 +111,43 @@ class TripbookViewModelTest {
         assertNotNull(state.error)
         assertNull(state.snackbarMessage)
         assertFalse(state.isUnavailable, "not reaching the server is not the same as it not having Tripbook")
+    }
+
+    /** The words of the exceptions are for whoever reads the log. */
+    @Test
+    fun `what the user reads never has the words of an exception`() = runTest(dispatcher) {
+        sync.result = Result.failure(IllegalStateException("The server did not finish the sync"))
+        assertEquals(UiMessage.TRIPBOOK_NOT_SYNCED.text(), viewModel().uiState.value.error)
+
+        sync.result = Result.success(TripbookAvailability.AVAILABLE)
+        val viewModel = viewModel()
+        online.failure = IllegalArgumentException("Unexpected JSON token at offset 0: Expected start of the object")
+        viewModel.mergeStops("a", "b")
+        assertEquals(UiMessage.TRIPBOOK_ONLINE_FAILED.text(), viewModel.uiState.value.snackbarMessage)
+    }
+
+    @Test
+    fun `what the server answers and that it was not reached are still told`() = runTest(dispatcher) {
+        sync.result = Result.failure(HttpException(502, "Failed to fetch the changes: 502 Bad Gateway"))
+        val answered = UiMessage.SERVER_ANSWERED.text("502 Bad Gateway")
+        assertEquals(
+            UiMessage.WITH_REASON.text(UiMessage.TRIPBOOK_NOT_SYNCED.text(), answered), viewModel().uiState.value.error
+        )
+
+        sync.result = Result.failure(IllegalStateException("Unable to resolve host"))
+        val notReached = UiMessage.SERVER_NOT_REACHED.text()
+        assertEquals(
+            UiMessage.WITH_REASON.text(UiMessage.TRIPBOOK_NOT_SYNCED.text(), notReached), viewModel().uiState.value.error
+        )
+    }
+
+    @Test
+    fun `what happened with Tripbook closed is told when it opens and once`() = runTest(dispatcher) {
+        notices.tell(UiMessage.TRIP_PHOTOS_NOT_ADDED.text())
+        val viewModel = viewModel()
+        assertEquals(UiMessage.TRIP_PHOTOS_NOT_ADDED.text(), viewModel.uiState.value.snackbarMessage)
+        viewModel.snackbarShown()
+        assertNull(viewModel().uiState.value.snackbarMessage)
     }
 
     @Test
@@ -240,6 +279,19 @@ class TripbookViewModelTest {
         repository.trips.value = trip(stop("a", 47.0), stop("b", 44.0))
         advanceTimeBy(5_000)
         assertEquals(2, repository.calls.size, "nobody is looking at it")
+    }
+
+    /** A trip that was deleted elsewhere with three of its stops changed here: four changes and one question. */
+    @Test
+    fun `the way by road is asked for although something waits for an answer`() = runTest(dispatcher) {
+        val stops = listOf(46.0, 47.0).map { TripStop(Stop("$it"), 1, position = GeoPoint(it, 10.0)) }
+        repository.trips.value = listOf(TripDetails(Trip("t", "Alps"), stops = stops))
+        sync.onlyHere.value = 4
+        sync.attention.value =
+            listOf(TripbookAttention(7, AttentionKind.DELETED_ELSEWHERE, TripbookThing.TRIP, "other", "Dolomites"))
+        viewModel().tripOpened("t")
+        advanceTimeBy(5_000)
+        assertEquals(listOf("route t"), repository.calls)
     }
 
     @Test

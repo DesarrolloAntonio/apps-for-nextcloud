@@ -97,6 +97,20 @@ class RoomTripbookStoreTest {
     }
 
     @Test
+    fun whatTheServerHasNeverConfirmedIsKnownUntilItDoes() = runBlocking {
+        store.write("me") {
+            putRow(row("a", "A").copy(version = 0))
+            putRow(row("b", "B"))
+        }
+        store.write("other") { putRow(row("c", "C").copy(version = 0)) }
+        val unconfirmed = store.observeUnconfirmed("me")
+        assertEquals(setOf(TripbookType.PLACE to "a"), unconfirmed.first())
+        store.write("me") { putRow(row("a", "A")) }
+        withTimeout(5_000) { unconfirmed.first { it.isEmpty() } }
+        Unit
+    }
+
+    @Test
     fun theScreensHearAboutEveryChange() = runBlocking {
         val rows = store.observeRows("me", TripbookType.PLACE)
         assertTrue(rows.first().isEmpty())

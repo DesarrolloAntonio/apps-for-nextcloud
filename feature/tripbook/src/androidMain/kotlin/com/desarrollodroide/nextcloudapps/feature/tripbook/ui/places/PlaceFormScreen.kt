@@ -60,7 +60,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -134,24 +137,26 @@ fun PlaceFormScreen(
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
-            TopAppBar(
-                title = {
-                    Text(
-                        stringResource(if (form.isNew) R.string.tripbook_new_place else R.string.tripbook_edit_place),
-                        fontWeight = FontWeight.Bold
-                    )
-                },
-                navigationIcon = {
-                    TopBarButton(Icons.Filled.Close, stringResource(UiR.string.common_close), close)
-                },
-                actions = {
-                    Button(
-                        onClick = actions.onSave,
-                        enabled = form.isReady && !form.isSaving,
-                        modifier = Modifier.padding(end = 8.dp).testTag("tb_place_save")
-                    ) { Text(stringResource(UiR.string.common_save)) }
-                }
-            )
+            Column {
+                TopAppBar(
+                    title = {
+                        val title = if (form.isNew) R.string.tripbook_new_place else R.string.tripbook_edit_place
+                        Text(stringResource(title), fontWeight = FontWeight.Bold)
+                    },
+                    navigationIcon = {
+                        TopBarButton(Icons.Filled.Close, stringResource(UiR.string.common_close), close)
+                    },
+                    actions = {
+                        Button(
+                            onClick = actions.onSave,
+                            enabled = form.isReady && !form.isSaving,
+                            modifier = Modifier.padding(end = 8.dp).testTag("tb_place_save")
+                        ) { Text(stringResource(UiR.string.common_save)) }
+                    }
+                )
+                // Beside the button, and not in the form: this one can be anywhere in it when they touch "Save".
+                form.error?.let { FormError(it.asString()) }
+            }
         }
     ) { padding ->
         if (!form.isReady) {
@@ -171,14 +176,6 @@ fun PlaceFormScreen(
                 verticalArrangement = Arrangement.spacedBy(18.dp),
                 modifier = Modifier.widthIn(max = 640.dp).padding(top = 8.dp, bottom = 32.dp)
             ) {
-                form.error?.let {
-                    Text(
-                        it.asString(),
-                        color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.bodyMedium,
-                        modifier = Modifier.testTag("tb_place_error")
-                    )
-                }
                 FormFields(form, actions, onChoosePoint = {
                     // Or the keyboard would be waiting behind the map.
                     focus.clearFocus()
@@ -211,6 +208,19 @@ fun PlaceFormScreen(
         )
     }
 }
+
+@Composable
+private fun FormError(text: String) = Text(
+    text,
+    color = MaterialTheme.colorScheme.onErrorContainer,
+    style = MaterialTheme.typography.bodyMedium,
+    modifier = Modifier
+        .fillMaxWidth()
+        .background(MaterialTheme.colorScheme.errorContainer)
+        .padding(horizontal = 16.dp, vertical = 12.dp)
+        .semantics { liveRegion = LiveRegionMode.Polite }
+        .testTag("tb_place_error")
+)
 
 private val PlaceDraft.point: GeoPoint?
     get() {

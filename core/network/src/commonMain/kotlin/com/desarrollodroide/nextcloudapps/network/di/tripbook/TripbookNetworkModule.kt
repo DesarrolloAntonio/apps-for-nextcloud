@@ -23,7 +23,7 @@ val tripbookNetworkModule = module {
         val networkSession = get<NextcloudNetworkSession>()
         KtorTripbookOnlineApi(
             httpClient = get(named(NEXTCLOUD_CLIENT)),
-            dav = createDavClient(get(named(NEXTCLOUD_CLIENT))),
+            dav = createDavClient(get(named(NEXTCLOUD_CLIENT)), networkSession),
             sessionProvider = { networkSession.requireSession() }
         )
     }

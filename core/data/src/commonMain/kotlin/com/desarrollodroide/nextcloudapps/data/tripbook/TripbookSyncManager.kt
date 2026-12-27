@@ -49,11 +49,15 @@ internal class TripbookSyncManager(
             return Result.failure(e)
         }
         if (availability != TripbookAvailability.AVAILABLE) return Result.success(availability)
-        return withPhotos(account) { engine.sync(account.key) }.map { availability }.onFailure {
+        return withPhotos(account) { syncChanges(account) }.map { availability }.onFailure {
             // It may have been taken away since.
             available -= account.key
         }
     }
+
+    override suspend fun pushChanges(account: NextcloudAccount): Result<Int> = engine.push(account.key)
+
+    override suspend fun syncChanges(account: NextcloudAccount): Result<Int> = engine.sync(account.key)
 
     /** The images go after the changes, and what the server says of them comes with another download. */
     private suspend fun withPhotos(account: NextcloudAccount, changes: suspend () -> Result<Int>): Result<Int> {
@@ -62,9 +66,9 @@ internal class TripbookSyncManager(
         // The session has been closed meanwhile: another download would bring back the data that has just been deleted.
         if (taken.isFailure || store.epoch != epoch) return taken
         return try {
-            val uploaded = photos.upload(account.key)
-            if (uploaded > 0 && store.epoch == epoch) engine.sync(account.key).onSuccess { photos.clean(account.key) }
-            Result.success(taken.getOrThrow() + uploaded)
+            val round = photos.upload(account.key)
+            if (round.hasNews && store.epoch == epoch) syncChanges(account).onSuccess { photos.clean(account.key) }
+            round.failure?.let { Result.failure(it) } ?: Result.success(taken.getOrThrow() + round.uploaded)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -82,16 +86,27 @@ internal class TripbookSyncManager(
     }
 
     override suspend fun pushPending(account: NextcloudAccount): Result<Int> {
-        val waiting = store.observeEntries(account.key).first().any { !it.state.needsUser } ||
-            dao.uploads(account.key).any { it.failures < PlacePhotoUploader.MAX_FAILURES }
-        return if (waiting) withPhotos(account) { engine.push(account.key) } else Result.success(0)
+        if (observeUploadCount(account).first() == 0) return Result.success(0)
+        return withPhotos(account) { pushChanges(account) }
     }
+
+    override fun observeUploadCount(account: NextcloudAccount): Flow<Int> = combine(
+        store.observeEntries(account.key),
+        store.observeUnconfirmed(account.key),
+        store.observeRows(account.key, TripbookType.PHOTO),
+        dao.observeUploads(account.key)
+    ) { entries, unconfirmed, photos, uploads ->
+        val changes = uploadable(entries, unconfirmed)
+        // A photo that is new is one thing that waits, and not two.
+        val counted = changes.map { it.entityId }.toSet()
+        val ready = photos.filter { it.canTakeImage }.map { it.id }.toSet() - counted
+        changes.size + uploads.count { it.canGo && it.photoId in ready }
+    }.distinctUntilChanged().flowOn(Dispatchers.Default)
 
     override fun observePendingSyncCount(account: NextcloudAccount): Flow<Int> =
         combine(store.observeEntries(account.key), dao.observeUploads(account.key)) { entries, uploads ->
-            // A photo that is new is one thing that waits, and not two.
             val ids = entries.map { it.entityId }.toSet()
-            entries.size + uploads.count { it.photoId !in ids }
+            entries.size + uploads.count { it.photoId !in ids && it.failures != PlacePhotoUploader.TAKEN }
         }.distinctUntilChanged()
 
     // ==================== What needs the user ====================

@@ -374,6 +374,7 @@
     <string name="message_showing_saved_tripbook">Sin conexión. Esto es lo que hay guardado en este dispositivo.</string>
     <string name="message_photo_too_large">La foto ocupa más de 25 MB</string>
     <string name="message_photo_not_added">No se pudo añadir la foto</string>
+    <string name="message_trip_photos_not_added">No se pudieron añadir las fotos al viaje</string>
     <string name="message_place_not_found_on_the_web">No se ha encontrado nada con ese nombre</string>
     <string name="message_tripbook_online_failed">No se pudo hacer en el servidor</string>
     <string name="message_trip_not_downloaded">No se pudo descargar el viaje entero</string>

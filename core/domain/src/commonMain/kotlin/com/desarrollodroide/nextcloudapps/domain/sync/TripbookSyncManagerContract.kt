@@ -19,6 +19,16 @@ interface TripbookSyncManagerContract {
     /** Only uploads. Without anything to upload it does not even ask the server, which may not have Tripbook. */
     suspend fun pushPending(account: NextcloudAccount): Result<Int>
 
+    /** [pushPending] and [sync] without the images, which can take minutes: for when somebody is waiting. */
+    suspend fun pushChanges(account: NextcloudAccount): Result<Int>
+    suspend fun syncChanges(account: NextcloudAccount): Result<Int>
+
+    /**
+     * What [pushPending] can still take to the server. Not what waits for the user, nor what waits behind it: the stop
+     * at a place that the server has refused, for example.
+     */
+    fun observeUploadCount(account: NextcloudAccount): Flow<Int>
+
     /** Everything that is not on the server yet, including what waits for the user. */
     fun observePendingSyncCount(account: NextcloudAccount): Flow<Int>
 

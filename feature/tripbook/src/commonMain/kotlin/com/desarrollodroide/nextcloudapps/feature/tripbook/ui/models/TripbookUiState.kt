@@ -34,7 +34,7 @@ data class TripbookUiState(
     val trips: List<TripItem> = emptyList(),
     val tripFilter: TripFilter = TripFilter.ALL,
     val tripQuery: String = "",
-    /** Changes that are not on the server yet, also the ones in [attention]. */
+    /** Changes that are on their way to the server. Not the ones that wait for an answer, which are in [attention]. */
     val pendingCount: Int = 0,
     /** Changes that need an answer of the user. */
     val attention: List<TripbookAttention> = emptyList(),

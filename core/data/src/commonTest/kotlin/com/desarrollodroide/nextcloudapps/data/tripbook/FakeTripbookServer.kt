@@ -50,18 +50,28 @@ internal class FakeTripbookServer : TripbookApi {
     /** What the routing service would say, by trip. */
     val routes = mutableMapOf<String, TripRoute>()
 
-    override suspend fun route(tripId: String): TripRoute = routes[tripId] ?: throw HttpException(404, "no trip")
+    override suspend fun route(tripId: String): TripRoute {
+        onRoute()
+        return routes[tripId] ?: throw HttpException(404, "no trip")
+    }
 
     val images = mutableMapOf<String, ByteArray>()
 
     override suspend fun uploadPhoto(photoId: String, bytes: ByteArray, mime: String) {
+        onUpload(photoId)
         uploadFailure?.let { throw it }
+        if (row(TripbookType.PHOTO, photoId) == null) throw HttpException(404, "Failed to upload a photo: 404 Not Found")
         images[photoId] = bytes
         edit(TripbookType.PHOTO, photoId, "fileId" to JsonPrimitive(images.size), "mime" to JsonPrimitive(mime))
     }
 
     /** What the next images are answered with, or null if they are taken. */
     var uploadFailure: Exception? = null
+
+    /** Run when each request arrives: one that throws here has not done anything. */
+    var onUpload: suspend (photoId: String) -> Unit = {}
+    var onRoute: suspend () -> Unit = {}
+    var onPull: suspend () -> Unit = {}
 
     /** The previews it has been asked for. */
     val previews = mutableListOf<String>()
@@ -118,6 +128,7 @@ internal class FakeTripbookServer : TripbookApi {
     }
 
     override suspend fun pull(cursor: Long, limit: Int, purgedVersion: Long?): TripbookPullPage {
+        onPull()
         val purged = resetBelow + 1
         val knowsOfIt = !isOld && purgedVersion != null && purgedVersion >= purged
         if (cursor in 1..resetBelow && !knowsOfIt || cursor > clock) return TripbookPullPage(cursor = 0, reset = true)

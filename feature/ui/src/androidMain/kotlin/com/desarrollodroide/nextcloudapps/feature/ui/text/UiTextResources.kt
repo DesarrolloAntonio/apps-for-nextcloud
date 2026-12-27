@@ -319,6 +319,7 @@ private fun UiMessage.resource(): Int = when (this) {
     UiMessage.SHOWING_SAVED_TRIPBOOK -> R.string.message_showing_saved_tripbook
     UiMessage.PHOTO_TOO_LARGE -> R.string.message_photo_too_large
     UiMessage.PHOTO_NOT_ADDED -> R.string.message_photo_not_added
+    UiMessage.TRIP_PHOTOS_NOT_ADDED -> R.string.message_trip_photos_not_added
     UiMessage.PLACE_NOT_FOUND_ON_THE_WEB -> R.string.message_place_not_found_on_the_web
     UiMessage.TRIPBOOK_ONLINE_FAILED -> R.string.message_tripbook_online_failed
     UiMessage.TRIP_NOT_DOWNLOADED -> R.string.message_trip_not_downloaded

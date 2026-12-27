@@ -90,7 +90,8 @@ fun TripPhotoViewer(
         }
     ) { page, modifier ->
         photos.getOrNull(page)?.let {
-            TripPhotoImage(it, images, contentDescription = null, modifier, LARGE_PX, ContentScale.Fit)
+            val description = stringResource(R.string.tripbook_photo_of, trip.trip.name)
+            TripPhotoImage(it, images, description, modifier, LARGE_PX, ContentScale.Fit)
         }
     }
     moved?.let { photo ->

@@ -39,6 +39,9 @@ internal class FakeTripbookStore(private val dao: FakeTripbookDao = FakeTripbook
     override fun observeEntries(accountId: String): Flow<List<OutboxEntry>> =
         data.map { all -> all.entries.values.sortedBy { it.seq } }
 
+    override fun observeUnconfirmed(accountId: String): Flow<Set<Pair<TripbookType, String>>> =
+        data.map { all -> all.rows.filterValues { it.version == 0L }.keys }
+
     override fun observeState(accountId: String): Flow<SyncState?> = data.map { it.state }
 
     override var epoch = 0

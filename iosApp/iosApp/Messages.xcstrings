@@ -5366,6 +5366,23 @@
         }
       }
     },
+    "TRIP_PHOTOS_NOT_ADDED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't add the photos to the trip"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudieron añadir las fotos al viaje"
+          }
+        }
+      }
+    },
     "UNKNOWN_ERROR" : {
       "extractionState" : "manual",
       "localizations" : {

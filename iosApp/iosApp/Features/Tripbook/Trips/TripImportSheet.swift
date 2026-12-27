@@ -89,6 +89,9 @@ struct TripImportSheet: View {
                 }
             }
         }
+        // An import goes on without its sheet, and if it fails it is told somewhere else.
+        .onAppear { model.viewModel.sheetShown() }
+        .onDisappear { model.viewModel.sheetGone() }
         .onChange(of: model.doneTripId) { _, id in
             guard let id else { return }
             dismiss()

@@ -25,6 +25,9 @@ class FakeTripbookOnline : TripbookOnlineRepository {
     /** The server does not answer to a change of the link until this one ends. */
     var saving: CompletableDeferred<Unit>? = null
 
+    /** The same with the photos of a trip. */
+    var importing: CompletableDeferred<Unit>? = null
+
     /** The answers to each time the draft is asked for. */
     val drafts = mutableListOf<PlaceAutofill>()
     var folders: Map<String, List<PhotoFolder>> = emptyMap()
@@ -47,6 +50,7 @@ class FakeTripbookOnline : TripbookOnlineRepository {
     override suspend fun immichStatus() = immich.also { call("immich") }
     override suspend fun immichAlbums() = listOf(ImmichAlbum("i", "Alps", 3))
     override suspend fun importPhotos(account: NextcloudAccount, tripId: String, source: PhotoSource): PhotoImport {
+        importing?.await()
         call("import $tripId")
         return PhotoImport(added = 4)
     }

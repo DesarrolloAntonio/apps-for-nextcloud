@@ -72,14 +72,20 @@ class FakeTripbookRepository : TripbookRepository {
 class FakeTripbookSyncManager : TripbookSyncManagerContract {
     var result: Result<TripbookAvailability> = Result.success(TripbookAvailability.AVAILABLE)
     var syncs = 0
+
+    /** What can go up, and with it what waits for the user. */
     val pending = MutableStateFlow(0)
+    val onlyHere = MutableStateFlow(0)
     val attention = MutableStateFlow<List<TripbookAttention>>(emptyList())
     val answers = mutableListOf<AttentionAnswer>()
     var answerFailure: Exception? = null
 
     override suspend fun sync(account: NextcloudAccount) = result.also { syncs++ }
     override suspend fun pushPending(account: NextcloudAccount) = Result.success(0)
-    override fun observePendingSyncCount(account: NextcloudAccount) = pending
+    override suspend fun pushChanges(account: NextcloudAccount) = Result.success(0)
+    override suspend fun syncChanges(account: NextcloudAccount) = Result.success(0)
+    override fun observeUploadCount(account: NextcloudAccount) = pending
+    override fun observePendingSyncCount(account: NextcloudAccount) = onlyHere
     override fun observeAttention(account: NextcloudAccount) = attention
     override suspend fun answer(account: NextcloudAccount, attention: TripbookAttention, answer: AttentionAnswer): String? {
         answerFailure?.let { throw it }

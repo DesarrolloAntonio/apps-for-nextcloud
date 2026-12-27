@@ -47,6 +47,34 @@ internal fun TripbookType.referencesIn(fields: JsonObject): Map<String, Pair<Tri
         fields.string(field)?.takeIf { it.isId() }?.let { field to (target to it) }
     }.toMap()
 
+/**
+ * The changes that can go up if the user answers nothing: something new goes, and then what was waiting for it. It
+ * decides the same as [TripbookSyncEngine] when it makes its batches.
+ */
+internal fun uploadable(
+    entries: List<OutboxEntry>,
+    unconfirmed: Set<Pair<TripbookType, String>>
+): List<OutboxEntry> {
+    val missing = unconfirmed.toMutableSet()
+    val going = mutableListOf<OutboxEntry>()
+    var left = entries.filter { !it.state.needsUser }
+    while (true) {
+        val held = mutableSetOf<Pair<TripbookType, String>>()
+        val (now, later) = left.partition { entry ->
+            val own = entry.type to entry.entityId
+            val needed = entry.type.referencesIn(entry.fields).values + listOfNotNull(own.takeIf { !entry.isCreate })
+            val goes = entry.state == EntryState.SENT || own !in held && needed.none { it in missing }
+            // Its later changes wait too, or they would overtake it.
+            if (!goes) held += own
+            goes
+        }
+        if (now.isEmpty()) return going
+        going += now
+        now.filter { it.isCreate }.forEach { missing -= it.type to it.entityId }
+        left = later
+    }
+}
+
 internal suspend fun TripbookTx.childrenOf(type: TripbookType, id: String): List<TripbookRow> =
     type.children.flatMap { child ->
         if (type == TripbookType.COLLECTION) rows(child).filter { it.fields.string("collectionId") == id }

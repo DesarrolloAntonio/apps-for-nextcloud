@@ -10,6 +10,7 @@ import com.desarrollodroide.nextcloudapps.network.api.tripbook.TripbookPullPage
 import com.desarrollodroide.nextcloudapps.network.api.tripbook.TripbookPushResponse
 import com.desarrollodroide.nextcloudapps.network.ktor.NextcloudRequests
 import io.ktor.client.HttpClient
+import io.ktor.client.plugins.retry
 import io.ktor.client.plugins.timeout
 import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.parameter
@@ -80,17 +81,19 @@ internal class KtorTripbookApi(httpClient: HttpClient, sessionProvider: () -> Se
     override suspend fun image(path: String): ByteArray =
         images.send("fetch a photo", HttpMethod.Get, path) { patiently() }.bodyAsBytes()
 
-    // Whole and not as a stream: without a length known beforehand the server refuses it.
+    // Whole and not as a stream: without a length known beforehand the server refuses it. And a single time: one that is
+    // cut would start from nothing again and again, with the data of the user, while the others wait behind it.
     override suspend fun uploadPhoto(photoId: String, bytes: ByteArray, mime: String) {
         requests.ocsData("upload a photo", HttpMethod.Put, "$TRIPBOOK/photos/$photoId/content") {
             setBody(ByteArrayContent(bytes, ContentType.parse(mime)))
-            patiently()
+            patiently(more = bytes.size / SLOWEST_BYTES_PER_MS)
+            retry { noRetry() }
         }
     }
 
     /** A batch is up to 200 changes, each in its own transaction: a home server can take a while. */
-    private fun HttpRequestBuilder.patiently() = timeout {
-        requestTimeoutMillis = SYNC_TIMEOUT_MS
+    private fun HttpRequestBuilder.patiently(more: Long = 0) = timeout {
+        requestTimeoutMillis = SYNC_TIMEOUT_MS + more
         socketTimeoutMillis = SYNC_TIMEOUT_MS
     }
 
@@ -99,5 +102,8 @@ internal class KtorTripbookApi(httpClient: HttpClient, sessionProvider: () -> Se
 
     private companion object {
         const val SYNC_TIMEOUT_MS = 120_000L
+
+        /** 10 KB/s: a connection that can still be used. */
+        const val SLOWEST_BYTES_PER_MS = 10L
     }
 }

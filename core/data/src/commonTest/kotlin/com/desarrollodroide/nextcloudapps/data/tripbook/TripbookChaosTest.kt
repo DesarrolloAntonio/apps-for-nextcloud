@@ -8,6 +8,8 @@ import com.desarrollodroide.nextcloudapps.data.tripbook.TripbookType.PLACE
 import com.desarrollodroide.nextcloudapps.data.tripbook.TripbookType.STOP
 import com.desarrollodroide.nextcloudapps.data.tripbook.TripbookType.TRIP
 import com.desarrollodroide.nextcloudapps.data.tripbook.TripbookType.TRIP_PHOTO
+import com.desarrollodroide.nextcloudapps.domain.sync.TripbookOfflineModule
+import com.desarrollodroide.nextcloudapps.model.HttpException
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.tripbook.AttentionAnswer
 import com.desarrollodroide.nextcloudapps.model.tripbook.AttentionKind
@@ -26,6 +28,8 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
 import kotlin.random.Random
 import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 import kotlin.test.fail
 import kotlin.time.Duration.Companion.minutes
 
@@ -35,14 +39,25 @@ import kotlin.time.Duration.Companion.minutes
  * and nobody writes all of those pairs by hand.
  *
  * In the end everybody has the same, nothing waits without anybody being asked, and every text that somebody wrote is
- * somewhere, unless whoever took it away had it in front.
+ * somewhere, unless whoever took it away had it in front. And each time that a phone syncs without anything going wrong,
+ * the only thing left in it is what waits for the user.
  */
 class TripbookChaosTest {
 
     @Test
     fun `two phones and the web end up with the same and no text is lost`() = runTest(timeout = 10.minutes) {
         repeat(ROUNDS) { seed -> play(seed) }
+        val proof = "$imagesUp images up of $imagesAdded, refused with $refusals, and $quietSyncs syncs without trouble"
+        assertTrue(imagesUp > ROUNDS / 4 && quietSyncs > ROUNDS, proof)
+        assertEquals(PHOTO_ANSWERS.toSet(), refusals.filterValues { it >= ENOUGH }.keys, proof)
     }
+
+    private var imagesAdded = 0
+    private var imagesUp = 0
+    private var quietSyncs = 0
+
+    /** How many images got each answer. Null is none. */
+    private val refusals = mutableMapOf<Int?, Int>()
 
     private suspend fun play(seed: Int) {
         val world = World(Random(seed))
@@ -52,11 +67,20 @@ class TripbookChaosTest {
             world.check()
         } catch (e: Throwable) {
             fail("Seed $seed: ${e.message}\n${world.log.joinToString("\n")}", e)
+        } finally {
+            world.phones.forEach { it.files.deleteAll() }
         }
+        imagesAdded += world.images.size
+        imagesUp += world.server.images.size
+        quietSyncs += world.quietSyncs
+        world.phones.flatMap { it.line.refusals }.forEach { refusals[it] = (refusals[it] ?: 0) + 1 }
     }
 
     private companion object {
         const val ROUNDS = 500
+
+        /** Of each answer to an image, for it to say something. */
+        const val ENOUGH = 10
         const val STEPS = 60
     }
 }
@@ -71,6 +95,9 @@ private enum class Network { FINE, DOWN, ANSWER_LOST, STOPS_HALFWAY }
 private class EndlessSync(message: String) : Error(message)
 
 private const val MOST_REQUESTS = 50
+
+/** The status that an image can be answered with when it is not taken. Null is that nothing is answered. */
+private val PHOTO_ANSWERS = listOf(401, 404, 413, 423, 429, 500, 503, null)
 
 /** Small, so that everything comes in several pages. */
 private const val PAGE = 7
@@ -107,14 +134,44 @@ private class Line(private val server: FakeTripbookServer) : TripbookApi by serv
     }
 
     var cutsDownloads = false
+
+    /** What happens to each image. Null is that it arrives. */
+    var photoFailure: () -> Exception? = { null }
+    var losesPhotoAnswers = false
+    val refusals = mutableListOf<Int?>()
+
+    override suspend fun uploadPhoto(photoId: String, bytes: ByteArray, mime: String) {
+        if (++requests > MOST_REQUESTS) throw EndlessSync("It sends the images for ever")
+        if (network == Network.DOWN) throw IllegalStateException("no network")
+        photoFailure()?.let {
+            refusals += (it as? HttpException)?.statusCode
+            throw it
+        }
+        server.uploadPhoto(photoId, bytes, mime)
+        if (losesPhotoAnswers) throw IllegalStateException("connection lost")
+    }
 }
 
 private class Phone(val name: String, server: FakeTripbookServer) {
     val line = Line(server)
-    private val dao = FakeTripbookDao()
+    val dao = FakeTripbookDao()
     val store = FakeTripbookStore(dao)
-    val sync = TripbookSyncManager(line, store, dao, PlacePhotoUploader(line, store, dao, testFiles()))
+    val files = testFiles()
+    val sync = TripbookSyncManager(line, store, dao, PlacePhotoUploader(line, store, dao, files))
     val edits = TripbookEdits(store)
+    val repository = TripbookRepositoryImpl(store, dao, line, files)
+    private val module = TripbookOfflineModule(sync, repository)
+
+    val hasNothingWaiting: Boolean get() = store.data.value.entries.isEmpty() && dao.uploads.value.isEmpty()
+
+    /** Everything that could go without asking anybody has gone. */
+    suspend fun checkOnlyTheUserCanGoOn() {
+        val count = module.observePendingCount(account).first()
+        check(count == 0) {
+            "$name says that $count can still go up, of ${store.data.value.entries.values.map { "${it.type} ${it.entityId.takeLast(6)} ${it.state}" }} " +
+                "and the images ${dao.uploads.value.map { "${it.photoId.takeLast(6)} ${it.failures}" }}"
+        }
+    }
 
     fun shown(type: TripbookType) =
         store.data.value.rows.values.filter { it.type == type && it.visibility == RowVisibility.SHOWN }
@@ -124,8 +181,8 @@ private class Phone(val name: String, server: FakeTripbookServer) {
 
 private class World(private val random: Random) {
     val log = mutableListOf<String>()
-    private val server = FakeTripbookServer()
-    private val phones = listOf(Phone("A", server), Phone("B", server))
+    val server = FakeTripbookServer()
+    val phones = listOf(Phone("A", server), Phone("B", server))
 
     /** Every text that is written has a mark of its own: `<12>`. */
     private var marks = 0
@@ -139,6 +196,12 @@ private class World(private val random: Random) {
 
     /** The photo that each caption is of. It goes with it: without the photo there is nothing to ask about its caption. */
     private val captions = mutableMapOf<String, String>()
+
+    /** The ones after which nothing but questions could be left. */
+    var quietSyncs = 0
+
+    /** What there is in the image of each photo, by its id. */
+    val images = mutableMapOf<String, String>()
 
     private fun mark(): String = "<${++marks}>"
     private fun marksIn(value: Any?): Set<String> = MARK.findAll(value?.toString().orEmpty()).map { it.value }.toSet()
@@ -163,6 +226,7 @@ private class World(private val random: Random) {
     }
 
     private suspend fun Phone.makes() {
+        if (chance(50) && shown(PLACE).isNotEmpty()) return addsPhotos()
         val type = listOf(PLACE, PLACE, TRIP, STOP, STOP, COLLECTION, CATEGORY, MEMBERSHIP, PHOTO).pick()!!
         val fields = buildMap<String, JsonElement> {
             if (type != MEMBERSHIP && type != PHOTO) put("name", text(mark().also { copies[type to it] = 1 }))
@@ -198,6 +262,16 @@ private class World(private val random: Random) {
         val id = edits.change(account.key) { create(type, fields) }
         marksIn(fields["caption"]).forEach { captions[it] = id }
         note("$name makes $type ${id.takeLast(6)} $fields")
+    }
+
+    private suspend fun Phone.addsPhotos() {
+        val place = shown(PLACE).pick()?.id ?: return
+        repeat(random.nextInt(1, 4)) {
+            val image = "image ${images.size}"
+            val id = repository.addPlacePhoto(account, place, image.encodeToByteArray(), "image/jpeg")
+            images[id] = image
+            note("$name adds the photo ${id.takeLast(6)} to PLACE ${place.takeLast(6)}")
+        }
     }
 
     private fun position() = mapOf(
@@ -293,11 +367,26 @@ private class World(private val random: Random) {
         if (chance(25)) line.meanwhile = { if (chance(70)) changes() else deletes() }
         server.repeatsWithoutRow = chance(40)
         line.cutsDownloads = chance(15)
-        note("$name syncs, ${line.network}")
+        val arePhotosFine = chance(40)
+        if (!arePhotosFine) line.photoFailure = { if (chance(25)) null else photoFailure() }
+        line.losesPhotoAnswers = !arePhotosFine && chance(20)
+        val isAllFine = line.network == Network.FINE && line.meanwhile == null && !line.cutsDownloads && arePhotosFine
+        note("$name syncs, ${line.network}${if (arePhotosFine) "" else " and trouble with the images"}")
         whileDeleting { if (chance(70)) sync.sync(account) else sync.pushPending(account) }
         line.network = Network.FINE
         line.cutsDownloads = false
         line.meanwhile = null
+        line.photoFailure = { null }
+        line.losesPhotoAnswers = false
+        if (isAllFine) {
+            checkOnlyTheUserCanGoOn()
+            quietSyncs++
+        }
+    }
+
+    private fun photoFailure(): Exception {
+        val status = PHOTO_ANSWERS.pick() ?: return IllegalStateException("timeout")
+        return HttpException(status, "Failed to upload a photo: $status")
     }
 
     /** Deleting wins on the server, also over what whoever deletes has not seen. */
@@ -391,13 +480,14 @@ private class World(private val random: Random) {
         repeat(SETTLING) { round ->
             phones.forEach { phone ->
                 whileDeleting { phone.sync.sync(account).getOrThrow() }
+                phone.checkOnlyTheUserCanGoOn()
                 // Each one sees the answers of the other: two that always want both texts would never finish.
                 phone.attention().firstOrNull()?.let {
                     phone.answers(it, isLastTime = round > SETTLING / 2)
                     whileDeleting { phone.sync.sync(account).getOrThrow() }
                 }
             }
-            if (phones.all { it.store.data.value.entries.isEmpty() }) {
+            if (phones.all { it.hasNothingWaiting }) {
                 phones.forEach { it.sync.sync(account).getOrThrow() }
                 return
             }
@@ -408,6 +498,7 @@ private class World(private val random: Random) {
         val live = server.rows.values.filter { !it.deleted }
         phones.forEach { phone ->
             val data = phone.store.data.value
+            check(phone.dao.uploads.value.isEmpty()) { "${phone.name} still has images ${phone.dao.uploads.value}" }
             check(data.entries.isEmpty()) {
                 "${phone.name} still has waiting, asking ${phone.attention().size}: ${data.entries.values.map { "${it.type} ${it.entityId.takeLast(6)} ${it.state} ${it.reason} ${it.fields}" }}"
             }
@@ -426,6 +517,10 @@ private class World(private val random: Random) {
                     check(different.isEmpty()) { "${phone.name} has $type ${row.id.takeLast(6)} with another $different: ${row.fields} / $other" }
                 }
             }
+        }
+        live.filter { it.type == PHOTO }.map { it.fields.string("id")!! }.filter { it in images }.forEach { id ->
+            val there = server.images[id]?.decodeToString()
+            check(there == images[id]) { "The photo ${id.takeLast(6)} has another image on the server: $there" }
         }
         val kept = live.flatMap { marksIn(it.fields) }.toSet()
         val photos = live.filter { it.type == PHOTO }.map { it.fields.string("id") }
