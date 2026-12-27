@@ -31,6 +31,8 @@ object HtmlUtils {
         return html.decodeEntities()
     }
 
+    private val NAMED_ENTITY = Regex("&([a-zA-Z][a-zA-Z0-9]*);")
+
     /** `&#039;`, `&#8217;`, `&#x2019;`… — decimal and hexadecimal, with or without leading zeros. */
     private val NUMERIC_ENTITY = Regex("&#(x|X)?([0-9a-fA-F]+);")
 
@@ -39,8 +41,7 @@ object HtmlUtils {
      * would miss most: feeds write `&#39;` and `&#039;` interchangeably, and also use a lot of
      * `&#8217;` (the typographic quote), `&#8230;` (…) and the hexadecimal forms.
      *
-     * Named entities are still listed by hand because the KMP stdlib has no HTML entity table and
-     * the usual five cover what shows up.
+     * The ones with a name are in [HtmlEntities]. Feeds in languages with accents still send `&eacute;`.
      *
      * **`&amp;` is decoded LAST on purpose.** If it ran earlier, `&amp;#39;` — which is the literal
      * text "&#39;", not a quote — would become `&#39;` and the next pass would turn it into a
@@ -48,11 +49,9 @@ object HtmlUtils {
      */
     private fun String.decodeEntities(): String {
         return this
-            .replace("&nbsp;", " ")
-            .replace("&lt;", "<")
-            .replace("&gt;", ">")
-            .replace("&quot;", "\"")
-            .replace("&apos;", "'")
+            .replace(NAMED_ENTITY) { match ->
+                HtmlEntities.character(match.groupValues[1])?.toString() ?: match.value
+            }
             .replace(NUMERIC_ENTITY) { match ->
                 val isHex = match.groupValues[1].isNotEmpty()
                 val code = match.groupValues[2].toIntOrNull(if (isHex) 16 else 10)
@@ -70,27 +69,6 @@ object HtmlUtils {
                 }
             }
             .replace("&amp;", "&")
-    }
-
-    /**
-     * Extracts the first image URL from HTML content.
-     * Used for generating thumbnails from article body.
-     */
-    fun extractFirstImageUrl(html: String): String? {
-        // Pattern to match img src attribute
-        val pattern = Regex("""<img[^>]+src\s*=\s*["']([^"']+)["']""", RegexOption.IGNORE_CASE)
-        val match = pattern.find(html) ?: return null
-        val imageUrl = match.groupValues.getOrNull(1) ?: return null
-
-        // Skip data URLs and tracking pixels
-        if (imageUrl.startsWith("data:") ||
-            imageUrl.contains("1x1") ||
-            imageUrl.contains("pixel") ||
-            imageUrl.contains("tracking")) {
-            return null
-        }
-
-        return imageUrl
     }
 
     /**
