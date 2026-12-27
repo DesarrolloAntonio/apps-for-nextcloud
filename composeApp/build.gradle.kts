@@ -1,3 +1,5 @@
+import org.gradle.api.artifacts.result.ResolvedComponentResult
+import org.gradle.api.artifacts.result.ResolvedDependencyResult
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.plugin.KotlinPlatformType
 import java.io.File
@@ -19,12 +21,8 @@ if (localPropertiesFile.exists()) {
     localPropertiesFile.inputStream().use { localProperties.load(it) }
 }
 
-// Load E2E test credentials from e2e.properties
-val e2eProperties = Properties()
+// The accounts of the E2E tests (see `generateE2eCredentials`)
 val e2ePropertiesFile = rootProject.file("e2e.properties")
-if (e2ePropertiesFile.exists()) {
-    e2ePropertiesFile.inputStream().use { e2eProperties.load(it) }
-}
 
 kotlin {
     androidTarget {
@@ -41,7 +39,8 @@ kotlin {
         iosTarget.binaries.framework {
             baseName = "ComposeApp"
             isStatic = true
-            optimized = true
+            // Not `optimized`: it would reach the debug one too, which then links everything again each time. The
+            // release one already is.
 
             // Export modules for iOS
             export(projects.core.model)
@@ -262,28 +261,57 @@ android {
     }
 }
 
-// Footgun guard: a release build without the
-// RELEASE_* credentials falls back to the debug keystore silently (deliberate,
-// so dev release builds still install — see buildTypes above). Shout when that
-// combination is actually scheduled so a debug-signed "release" never ships
-// unnoticed.
-gradle.taskGraph.whenReady {
-    val releasePackaging = allTasks.any {
-        // With the play/fdroid flavors the tasks are packagePlayRelease, packageFdroidRelease…
-        it.project == project && Regex("package\\w*Release(Bundle)?").matches(it.name)
+// A release build without the RELEASE_* credentials is signed with the debug keystore, so that it installs on the
+// machine of whoever builds it. It says so loudly, for a "release" like that not to be published by accident. In the
+// task itself, and not when the graph is ready: that part is skipped when Gradle reuses the configuration.
+// With the play/fdroid flavors the tasks are packagePlayRelease, packageFdroidReleaseBundle…
+tasks.matching { Regex("package\\w*Release(Bundle)?").matches(it.name) }.configureEach {
+    val isDebugSigned = !releaseSigningReady
+    doFirst {
+        if (isDebugSigned) {
+            logger.error(
+                """
+                |⚠️ ============================================================
+                |⚠️  RELEASE SIGNED WITH THE *DEBUG* KEYSTORE
+                |⚠️  Missing RELEASE_STORE_FILE / RELEASE_STORE_PASSWORD /
+                |⚠️  RELEASE_KEY_ALIAS / RELEASE_KEY_PASSWORD (local.properties or env).
+                |⚠️  DO NOT distribute this APK/AAB.
+                |⚠️ ============================================================
+                """.trimMargin()
+            )
+        }
     }
-    if (releasePackaging && !releaseSigningReady) {
-        logger.error(
-            """
-            |⚠️ ============================================================
-            |⚠️  RELEASE SIGNED WITH THE *DEBUG* KEYSTORE
-            |⚠️  Missing RELEASE_STORE_FILE / RELEASE_STORE_PASSWORD /
-            |⚠️  RELEASE_KEY_ALIAS / RELEASE_KEY_PASSWORD (local.properties or env).
-            |⚠️  DO NOT distribute this APK/AAB.
-            |⚠️ ============================================================
-            """.trimMargin()
-        )
+}
+
+// What the fdroid flavor promises: nothing proprietary, not even brought by another library.
+abstract class CheckFreeDependencies : DefaultTask() {
+    @get:Input
+    abstract val dependencies: SetProperty<String>
+
+    @TaskAction
+    fun check() {
+        val proprietary = listOf("com.google.android.gms", "com.google.android.play", "com.google.firebase", "com.google.mlkit")
+        val found = dependencies.get().filter { dependency -> proprietary.any { dependency.startsWith("$it:") } }
+        if (found.isNotEmpty()) throw GradleException("The fdroid variant cannot have: ${found.sorted().joinToString()}")
     }
+}
+
+tasks.register<CheckFreeDependencies>("checkFdroidDependencies") {
+    group = "verification"
+    description = "Fails if the F-Droid variant has a proprietary dependency."
+    dependencies.set(
+        configurations.named("fdroidReleaseRuntimeClasspath").flatMap { classpath ->
+            classpath.incoming.resolutionResult.rootComponent.map { root ->
+                val seen = mutableSetOf<ResolvedComponentResult>()
+                fun visit(component: ResolvedComponentResult) {
+                    if (!seen.add(component)) return
+                    component.dependencies.filterIsInstance<ResolvedDependencyResult>().forEach { visit(it.selected) }
+                }
+                visit(root)
+                seen.map { it.id.displayName }.toSet()
+            }
+        }
+    )
 }
 
 // E2E credentials → an asset of the TEST APK only (see defaultConfig). Only the `E2E_*` keys of the
@@ -324,4 +352,11 @@ androidComponents {
 composeCompiler {
     // iOS is SwiftUI: there is no Compose to compile, nor its runtime.
     targetKotlinPlatforms.set(setOf(KotlinPlatformType.androidJvm))
+}
+
+// `RepositoryRulesTest` reads the sources of every module: without this it would not run again when only they change.
+tasks.withType<Test>().configureEach {
+    inputs.files(fileTree(rootDir) { include("core/*/src/**/*.kt", "feature/*/src/**/*.kt", "composeApp/src/**/*.kt") })
+        .withPropertyName("sources")
+        .withPathSensitivity(PathSensitivity.RELATIVE)
 }

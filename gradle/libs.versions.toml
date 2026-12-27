@@ -129,6 +129,7 @@ androidx-room-testing = { module = "androidx.room:room-testing", version.ref = "
 androidx-sqlite-bundled = { module = "androidx.sqlite:sqlite-bundled", version.ref = "sqlite" }
 
 [bundles]
+compose-material3-adaptive = ["compose-material3-adaptive", "compose-material3-adaptive-layout", "compose-material3-adaptive-navigation"]
 ktor-common = ["ktor-client-core", "ktor-client-json", "ktor-client-logging", "ktor-client-serialization", "ktor-client-content-negotiation", "ktor-serialization-kotlinx-json"]
 
 [plugins]
@@ -141,6 +142,7 @@ kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", versi
 
 # Plugins defined by this project
 nextcloudapps-composeMultiplatform = { id = "com.desarrollodroide.nextcloudapps.composeMultiplatform", version = "unspecified" }
+nextcloudapps-feature = { id = "com.desarrollodroide.nextcloudapps.feature", version = "unspecified" }
 nextcloudapps-kotlinMultiplatform = { id = "com.desarrollodroide.nextcloudapps.kotlinMultiplatform", version = "unspecified" }
 androidx-room = { id = "androidx.room", version.ref = "room" }
 ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }

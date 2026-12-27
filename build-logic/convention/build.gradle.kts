@@ -35,5 +35,9 @@ gradlePlugin {
             id = "com.desarrollodroide.nextcloudapps.composeMultiplatform"
             implementationClass = "ComposeMultiplatformConventionPlugin"
         }
+        register("feature"){
+            id = "com.desarrollodroide.nextcloudapps.feature"
+            implementationClass = "FeatureConventionPlugin"
+        }
     }
 }

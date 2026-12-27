@@ -1,0 +1,19 @@
+# What every job needs before running Gradle.
+name: Set up Java and Gradle
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-java@v4
+      with:
+        distribution: temurin
+        java-version: 17
+
+    - uses: gradle/actions/setup-gradle@v4
+
+    # The runners of private repositories have ~7 GB, and with more workers the build got killed (exit 143) when it
+    # reached composeApp. A gradle.properties in the Gradle user home takes precedence over the project's.
+    - name: Fit Gradle into the runner
+      shell: bash
+      run: |
+        mkdir -p ~/.gradle
+        echo 'org.gradle.workers.max=2' >> ~/.gradle/gradle.properties

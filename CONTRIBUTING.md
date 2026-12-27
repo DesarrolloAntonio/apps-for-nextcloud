@@ -16,7 +16,7 @@ or News installed is handy for trying things out.
 ```bash
 ./gradlew assembleDebug                      # both Android variants
 ./gradlew :composeApp:installPlayDebug       # install on a device or emulator
-./gradlew test                               # all unit tests
+./gradlew testDebugUnitTest :composeApp:testPlayDebugUnitTest   # all unit tests
 ./gradlew :feature:deck:testDebugUnitTest    # one module
 ./gradlew iosSimulatorArm64Test              # the shared tests on iOS (macOS only)
 ./gradlew lint
@@ -55,8 +55,10 @@ one `feature/*` module per Nextcloud app. A few rules that keep it working:
 - New logic gets tests: `kotlin.test` with hand-written fakes, like the existing ones. No mocking
   libraries.
 - Kotlin official style, 4 spaces, lines up to 120 characters. There's an `.editorconfig`.
+- `RepositoryRulesTest` checks the rules above that are about who can use what.
 
-Every feature module has the same packages, so a file is easy to place:
+A feature module uses the plugin `nextcloudapps.feature`, which already brings what all of them need, and has the same
+packages, so a file is easy to place:
 
 | Package | What goes in it |
 |---|---|
@@ -107,7 +109,7 @@ or `fix(bookmarks): resolve sync conflict`.
 
 1. Fork, and create a branch from `main`.
 2. Make the change, with tests where it makes sense.
-3. Check that `./gradlew assembleDebug test lint` passes. If you touched shared code, run
+3. Check that the unit tests, `./gradlew assembleDebug` and `./gradlew lint` pass. If you touched shared code, run
    `./gradlew iosSimulatorArm64Test` too (on a Mac), and check that the iOS app builds if you touched
    Swift.
 4. Open the pull request against `main` and link the issue.
