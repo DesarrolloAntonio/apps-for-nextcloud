@@ -1,5 +1,6 @@
 package com.desarrollodroide.nextcloudapps.network.ktor
 
+import co.touchlab.kermit.Logger
 import com.desarrollodroide.nextcloudapps.model.HttpException
 import com.desarrollodroide.nextcloudapps.model.SessionInfo
 import com.desarrollodroide.nextcloudapps.network.di.nextcloud.failWithoutTheApp
@@ -10,6 +11,7 @@ import io.ktor.client.engine.mock.respond
 import io.ktor.client.request.get
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import kotlinx.coroutines.test.runTest
@@ -49,6 +51,23 @@ class MissingAppTest {
         api.deleteNote(7)
 
         assertEquals(404, assertFailsWith<HttpException> { api.getNote(7) }.statusCode)
+    }
+
+    /** The OCS addresses are attended by the server itself, which says it in JSON too. */
+    @Test
+    fun `without the app nothing of its OCS API is taken for deleted`() = runTest {
+        suspend fun statusWhen(code: Int): Int {
+            val body = """{"ocs":{"meta":{"status":"failure","statuscode":$code,"message":"…"},"data":[]}}"""
+            val client = clientAnswering("application/json; charset=utf-8", body)
+            val requests = NextcloudRequests(
+                client, { session }, "/ocs/v2.php/apps/cospend/api/v1", Logger.withTag("test"), isOcs = true
+            )
+            val failure = assertFailsWith<HttpException> { requests.send("read it", HttpMethod.Get, "/projects/7") }
+            return failure.statusCode
+        }
+
+        assertEquals(503, statusWhen(998))
+        assertEquals(404, statusWhen(404))
     }
 
     @Test

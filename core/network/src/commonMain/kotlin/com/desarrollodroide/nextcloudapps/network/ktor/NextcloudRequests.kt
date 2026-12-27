@@ -53,8 +53,11 @@ internal class NextcloudRequests(
         }
         if (response.status == HttpStatusCode.NotModified) throw NotModifiedException("Not modified: $basePath$path")
         if (!response.status.isSuccess()) {
-            val reason = if (saysWhy) ". Error: ${response.textOrNothing()}" else ""
-            throw HttpException(response.status.value, "Failed to $what: ${response.status}$reason")
+            val answer = if (saysWhy || isOcs) response.textOrNothing() else ""
+            // As with `failWithoutTheApp`: it is not about one thing that somebody has deleted, and it has to wait.
+            val status = if (isOcs && NO_SUCH_API in answer) HttpStatusCode.ServiceUnavailable else response.status
+            val reason = if (saysWhy) ". Error: $answer" else ""
+            throw HttpException(status.value, "Failed to $what: ${response.status}$reason")
         }
         return response
     }
@@ -65,6 +68,14 @@ internal class NextcloudRequests(
         throw e
     } catch (_: Exception) {
         ""
+    }
+
+    private companion object {
+        /**
+         * What the server answers itself, with a 404, for an OCS address that nobody attends: the app is off because an
+         * update does not support it yet. The 404 of an app, about one of its things, carries a 404 here too.
+         */
+        val NO_SUCH_API = Regex("\"statuscode\"\\s*:\\s*998\\b")
     }
 }
 
