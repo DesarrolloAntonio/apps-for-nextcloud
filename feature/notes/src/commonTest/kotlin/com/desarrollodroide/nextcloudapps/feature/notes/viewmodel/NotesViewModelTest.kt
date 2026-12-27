@@ -678,6 +678,21 @@ class NotesViewModelTest {
     }
 
     @Test
+    fun `a note is still found by the id it had before it was uploaded`() = runTest {
+        // The question about deleting it keeps the id, and the upload can end while it is open.
+        setupSession()
+        notesRepo.notesFlow.value = listOf(testNote(id = -5, title = "Offline"))
+        val viewModel = createViewModel()
+        assertEquals(-5, viewModel.currentNote(-5)?.id)
+
+        notesRepo.uploadedIds[-5] = 80
+        notesRepo.notesFlow.value = listOf(testNote(id = 80, title = "Offline"))
+
+        assertEquals(80, viewModel.currentNote(-5)?.id)
+        assertNull(viewModel.currentNote(7), "a note that is not there cannot be found")
+    }
+
+    @Test
     fun `changing the category from the list does not open the editor`() = runTest {
         setupSession()
         val note = testNote(id = 5, category = "work")

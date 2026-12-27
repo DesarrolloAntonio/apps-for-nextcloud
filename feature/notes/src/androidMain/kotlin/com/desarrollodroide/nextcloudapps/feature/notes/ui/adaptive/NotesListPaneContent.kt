@@ -1,617 +1,359 @@
 package com.desarrollodroide.nextcloudapps.feature.notes.ui.adaptive
 
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.automirrored.filled.ViewList
-import androidx.compose.material.icons.filled.*
-import androidx.compose.material.icons.automirrored.filled.Label
-import androidx.compose.material.icons.automirrored.filled.LabelOff
 import androidx.compose.material.icons.automirrored.filled.ViewSidebar
-import androidx.compose.material3.*
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
-import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
-import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
-import androidx.compose.runtime.*
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenu
-import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenuSelectableItem
-import com.desarrollodroide.nextcloudapps.feature.ui.components.TopBarButton
 import com.desarrollodroide.nextcloudapps.feature.notes.ui.components.EmptyNotesContent
-import com.desarrollodroide.nextcloudapps.feature.notes.ui.components.EmptyNotesReason
+import com.desarrollodroide.nextcloudapps.feature.notes.ui.components.NoteCategoryChips
 import com.desarrollodroide.nextcloudapps.feature.notes.ui.components.NoteGridCard
+import com.desarrollodroide.nextcloudapps.feature.notes.ui.components.NotesSyncButtons
 import com.desarrollodroide.nextcloudapps.feature.notes.ui.components.SwipeableNoteCard
 import com.desarrollodroide.nextcloudapps.feature.notes.ui.models.NoteSortBy
 import com.desarrollodroide.nextcloudapps.feature.notes.ui.models.NoteViewMode
-import com.desarrollodroide.nextcloudapps.feature.ui.components.FocusSink
-import com.desarrollodroide.nextcloudapps.feature.ui.components.StayAtTop
-import com.desarrollodroide.nextcloudapps.feature.ui.components.ErrorContent
-import com.desarrollodroide.nextcloudapps.feature.ui.components.BackdropBlurTopBar
+import com.desarrollodroide.nextcloudapps.feature.notes.ui.models.NotesUiState
+import com.desarrollodroide.nextcloudapps.feature.notes.ui.models.emptyReason
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppCreateFab
-import com.desarrollodroide.nextcloudapps.feature.ui.components.backdropBlurSource
-import com.desarrollodroide.nextcloudapps.feature.ui.components.rememberBackdropBlurState
+import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenu
+import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenuSelectableItem
+import com.desarrollodroide.nextcloudapps.feature.ui.components.AppPane
+import com.desarrollodroide.nextcloudapps.feature.ui.components.AppPaneBar
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppSearchField
-import androidx.compose.ui.tooling.preview.Preview
+import com.desarrollodroide.nextcloudapps.feature.ui.components.ErrorContent
+import com.desarrollodroide.nextcloudapps.feature.ui.components.PullToRefresh
+import com.desarrollodroide.nextcloudapps.feature.ui.components.StayAtTop
+import com.desarrollodroide.nextcloudapps.feature.ui.components.TopBarButton
+import com.desarrollodroide.nextcloudapps.feature.ui.text.asString
+import com.desarrollodroide.nextcloudapps.feature.ui.theme.AppTheme
+import com.desarrollodroide.nextcloudapps.feature.ui.theme.ThemePreviews
 import com.desarrollodroide.nextcloudapps.model.notes.Note
+import com.desarrollodroide.nextcloudapps.model.text.UiMessage
+import com.desarrollodroide.nextcloudapps.model.text.text
 import com.desarrollodroide.nextcloudapps.notes.R
 import com.desarrollodroide.nextcloudapps.ui.R as UiR
 
+/** What can be done in the list of notes. */
+data class NotesListActions(
+    val onQueryChange: (String) -> Unit,
+    val onSortChange: (NoteSortBy) -> Unit,
+    val onViewModeChange: (NoteViewMode) -> Unit,
+    /** With the chips. Null is all the notes and an empty name, the ones without a category. */
+    val onCategoryChange: (String?) -> Unit,
+    val onToggleFavorites: () -> Unit,
+    val onNoteClick: (Note) -> Unit,
+    val onToggleFavorite: (Note) -> Unit,
+    val onChangeCategory: (Note) -> Unit,
+    val onDeleteNote: (Note) -> Unit,
+    val onNewNote: () -> Unit,
+    val onRefresh: () -> Unit,
+    val onSyncClick: () -> Unit,
+    val onConflictsClick: () -> Unit,
+    val onToggleListStyle: () -> Unit,
+)
+
 /**
- * Content pane for the notes adaptive layout.
- * Follows the same visual pattern as BookmarksListPaneContent.
+ * The list of notes, with what the filter lets through.
+ *
+ * It has no snackbar: on a phone this pane does not exist while the editor is open, so it lives above the panes.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun NotesListPaneContent(
-    notes: List<Note>,
-    searchQuery: String,
-    selectedCategory: String?,
-    showFavoritesOnly: Boolean,
-    isLoading: Boolean,
-    isRefreshing: Boolean,
-    error: String?,
-    categories: List<String>,
-    sortBy: NoteSortBy,
-    viewMode: NoteViewMode,
+    state: NotesUiState,
+    actions: NotesListActions,
     isExpanded: Boolean,
-    onSearchQueryChange: (String) -> Unit,
-    onSortByChange: (NoteSortBy) -> Unit,
-    onViewModeChange: (NoteViewMode) -> Unit,
-    onNoteClick: (Note) -> Unit,
-    onFavoriteClick: (Note) -> Unit,
-    onDeleteClick: (Note) -> Unit,
-    onCategoryClick: (Note) -> Unit,
-    /** Ids of the notes with an unresolved 412 conflict, to mark them in the list. */
-    conflictNoteIds: Set<Int> = emptySet(),
-    /** Ids of the notes that have not been uploaded yet, for the "Pending" mark. */
-    pendingNoteIds: Set<Int> = emptySet(),
-    onNewNote: () -> Unit,
-    onRefresh: () -> Unit,
-    onBackClick: (() -> Unit)? = null,
-    // Compact style (phone default): the categories as horizontal chips between the search bar and the list, like on
-    // iOS, so there is no need for a separate categories screen. Off where the sidebar already does it.
+    /** Null on a tablet: the sidebar is in view, and there is nowhere to go back to. */
+    onBackClick: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+    /**
+     * In the Compact style of the phone this is the entry screen: the categories go as horizontal chips under the
+     * search, like on iOS, and the bar has what the sidebar has in the others.
+     */
     showCategoryChips: Boolean = false,
-    /** Notes without a category, for the "Uncategorized" chip of the Compact style. */
-    uncategorizedCount: Int = 0,
-    onSelectCategory: (String?) -> Unit = {},
-    onToggleFavorites: () -> Unit = {},
-    // Offline-first indicators — shown in this top bar only in Compact style, where there
-    // is no sidebar to host them (tablet keeps them in NotesSidebarPaneContent).
-    pendingSyncCount: Int = 0,
-    conflictCount: Int = 0,
-    onSyncClick: () -> Unit = {},
-    onConflictsClick: () -> Unit = {},
-    // Non-null in Compact only → renders a "switch to Sidebar style" button in the top bar.
-    onToggleListStyle: (() -> Unit)? = null
 ) {
-    var showSortMenu by remember { mutableStateOf(false) }
-    // Show the pull spinner only when the pull started in THIS pane — both panes
-    // share uiState.isRefreshing, so without this the sidebar pull would light up
-    // the list pane's spinner on tablet.
-    var refreshStartedHere by remember { mutableStateOf(false) }
-    LaunchedEffect(isRefreshing) { if (!isRefreshing) refreshStartedHere = false }
-
-    val screenTitle = when {
-        showFavoritesOnly -> stringResource(R.string.notes_favorites)
-        selectedCategory == "" -> stringResource(R.string.notes_uncategorized)
-        selectedCategory != null -> selectedCategory
-        // On a tablet the sidebar is in view and already says "Notes". This pane is the content of the chosen filter,
-        // so it is named like the filter, the same as on iOS.
-        isExpanded -> stringResource(R.string.notes_all_notes)
-        else -> stringResource(UiR.string.common_notes)
-    }
-
-    val backdropBlur = rememberBackdropBlurState()
-
-    // The SnackbarHost does NOT go here but in `NotesAdaptiveScreen`, above the panes: on a phone this pane does not
-    // exist while the editor is open.
-
-    Surface(
-        modifier = Modifier.fillMaxSize(),
-        color = MaterialTheme.colorScheme.background
-    ) {
-        Scaffold(
-            modifier = Modifier.fillMaxSize(),
-            containerColor = Color.Transparent,
-            topBar = {
-                BackdropBlurTopBar(state = backdropBlur) {
-                Column {
-                    // Absorbs the initial focus so the search field below does not take it.
-                    FocusSink()
-                    TopAppBar(
-                        title = {
-                            Text(
-                                text = screenTitle,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onBackground
-                            )
-                        },
-                        navigationIcon = {
-                            if (onBackClick != null) {
-                                TopBarButton(
-                                    icon = Icons.AutoMirrored.Filled.ArrowBack,
-                                    contentDescription = stringResource(UiR.string.common_back),
-                                    onClick = onBackClick
-                                )
-                            }
-                        },
-                        actions = {
-                            // List-style toggle (Compact → Sidebar). Only present in
-                            // Compact, where this list is the phone entry screen.
-                            onToggleListStyle?.let { toggle ->
-                                TopBarButton(
-                                    icon = Icons.AutoMirrored.Filled.ViewSidebar,
-                                    contentDescription = stringResource(R.string.notes_switch_to_sidebar_view),
-                                    onClick = toggle
-                                )
-                            }
-
-                            // View mode toggle
-                            TopBarButton(
-                                icon = if (viewMode == NoteViewMode.GRID)
-                                    Icons.AutoMirrored.Filled.ViewList
-                                else
-                                    Icons.Default.GridView,
-                                contentDescription = stringResource(R.string.notes_toggle_view),
-                                onClick = {
-                                    onViewModeChange(
-                                        if (viewMode == NoteViewMode.GRID)
-                                            NoteViewMode.LIST
-                                        else
-                                            NoteViewMode.GRID
-                                    )
-                                }
-                            )
-
-                            // Sort button
-                            TopBarButton(
-                                icon = Icons.AutoMirrored.Filled.Sort,
-                                contentDescription = stringResource(UiR.string.common_sort),
-                                onClick = { showSortMenu = true }
-                            )
-
-                            AppDropdownMenu(
-                                expanded = showSortMenu,
-                                onDismissRequest = { showSortMenu = false }
-                            ) {
-                                NoteSortBy.entries.forEach { sort ->
-                                    AppDropdownMenuSelectableItem(
-                                        text = when (sort) {
-                                            NoteSortBy.LAST_MODIFIED -> stringResource(UiR.string.common_last_modified)
-                                            NoteSortBy.TITLE_ASC -> stringResource(R.string.notes_title_a_z)
-                                            NoteSortBy.TITLE_DESC -> stringResource(R.string.notes_title_z_a)
-                                        },
-                                        selected = sortBy == sort,
-                                        onClick = {
-                                            onSortByChange(sort)
-                                            showSortMenu = false
-                                        }
-                                    )
-                                }
-                            }
-
-                            // Compact style has no sidebar, so the sync and conflict indicators go here, like on iOS.
-                            if (showCategoryChips && pendingSyncCount > 0) {
-                                TopBarButton(
-                                    icon = Icons.Default.Sync,
-                                    contentDescription = stringResource(UiR.string.common_sync_pending_changes),
-                                    onClick = onSyncClick,
-                                    count = pendingSyncCount
-                                )
-                            }
-                            if (showCategoryChips && conflictCount > 0) {
-                                TopBarButton(
-                                    icon = Icons.Default.Warning,
-                                    contentDescription = stringResource(R.string.notes_sync_conflicts),
-                                    onClick = onConflictsClick,
-                                    count = conflictCount
-                                )
-                            }
-                            // The "+" of a tablet (a phone has the FAB). It goes last in this bar and not in the
-                            // sidebar because this is the closest point to the editor: from the far left, the change
-                            // happens where nobody is looking. Besides, creating belongs to the list, not to the
-                            // filter.
-                            if (isExpanded) {
-                                FilledIconButton(
-                                    onClick = onNewNote,
-                                    colors = IconButtonDefaults.filledIconButtonColors(
-                                        containerColor = MaterialTheme.colorScheme.primary,
-                                        contentColor = MaterialTheme.colorScheme.onPrimary
-                                    )
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.Add,
-                                        contentDescription = stringResource(R.string.notes_new_note)
-                                    )
-                                }
-                            }
-                        },
-                        colors = TopAppBarDefaults.topAppBarColors(
-                            containerColor = Color.Transparent
-                        )
-                    )
-
-                    // Search bar
-                    AppSearchField(
-                        value = searchQuery,
-                        onValueChange = onSearchQueryChange,
-                        placeholder = stringResource(R.string.notes_search_notes_hint),
-                        modifier = Modifier
-                            .padding(horizontal = 16.dp)
-                            .padding(bottom = 8.dp)
-                    )
-
-                    // Compact style: horizontal category filter chips, like on iOS.
-                    if (showCategoryChips) {
-                        NoteCategoryChips(
-                            categories = categories,
-                            uncategorizedCount = uncategorizedCount,
-                            selectedCategory = selectedCategory,
-                            showFavoritesOnly = showFavoritesOnly,
-                            onAllClick = { onSelectCategory(null) },
-                            onFavoritesClick = onToggleFavorites,
-                            onCategoryClick = { onSelectCategory(it) },
-                            modifier = Modifier.padding(bottom = 8.dp)
-                        )
-                    }
-                }
-                }
-            },
-            // On a phone every screen that shows notes has the FAB, also the list of a category: `startNewNote()`
-            // takes `selectedCategory`, so the note is born inside the category you are looking at. On a tablet there
-            // is no FAB: the "+" is in the bar.
-            floatingActionButton = {
-                if (!isExpanded) {
-                    AppCreateFab(contentDescription = stringResource(R.string.notes_new_note), onClick = onNewNote)
-                }
-            }
-        ) { paddingValues ->
-            val topInset = paddingValues.calculateTopPadding()
-            val bottomInset = paddingValues.calculateBottomPadding()
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(
-                        top = if (backdropBlur.isSupported) 0.dp else topInset,
-                        bottom = bottomInset
-                    )
-                    .backdropBlurSource(backdropBlur)
-            ) {
-                // When the backdrop-blur source consumes the TopBar space, the outer
-                // Box has top=0 so content can render under the blur. Loading / empty /
-                // error overlays need their own top-inset padding to stay visible
-                // instead of sitting hidden behind the TopAppBar + search bar.
-                val overlayTopPadding = if (backdropBlur.isSupported) topInset else 0.dp
-                when {
-                    isLoading && notes.isEmpty() -> {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(top = overlayTopPadding),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            CircularProgressIndicator(
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                        }
-                    }
-
-                    error != null && notes.isEmpty() -> {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(top = overlayTopPadding)
-                        ) {
-                            ErrorContent(
-                                error = error,
-                                onRetry = onRefresh
-                            )
-                        }
-                    }
-
-                    notes.isEmpty() && !isLoading -> {
-                        val reason = when {
-                            searchQuery.isNotBlank() -> EmptyNotesReason.NO_SEARCH_RESULTS
-                            showFavoritesOnly -> EmptyNotesReason.NO_FAVORITES
-                            selectedCategory != null -> EmptyNotesReason.NO_CATEGORY_NOTES
-                            else -> EmptyNotesReason.NO_NOTES
-                        }
-                        // Wrap the empty state in PullToRefreshBox + a scrollable LazyColumn
-                        // so pull-to-refresh works even when there are no notes (otherwise
-                        // there's nothing to pull and the user must relaunch to sync).
-                        val emptyPullToRefreshState = rememberPullToRefreshState()
-                        PullToRefreshBox(
-                            isRefreshing = isRefreshing && refreshStartedHere,
-                            onRefresh = {
-                                refreshStartedHere = true
-                                onRefresh()
-                            },
-                            state = emptyPullToRefreshState,
-                            modifier = Modifier.fillMaxSize(),
-                            indicator = {
-                                PullToRefreshDefaults.Indicator(
-                                    state = emptyPullToRefreshState,
-                                    isRefreshing = isRefreshing && refreshStartedHere,
-                                    modifier = Modifier
-                                        .align(Alignment.TopCenter)
-                                        .padding(top = overlayTopPadding)
-                                )
-                            }
-                        ) {
-                            LazyColumn(modifier = Modifier.fillMaxSize()) {
-                                item {
-                                    Box(
-                                        modifier = Modifier
-                                            .fillParentMaxSize()
-                                            .padding(top = overlayTopPadding),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        EmptyNotesContent(
-                                            reason = reason,
-                                            categoryName = selectedCategory ?: "",
-                                            onCreateNote = onNewNote
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    else -> {
-                        val pullToRefreshState = rememberPullToRefreshState()
-
-                        PullToRefreshBox(
-                            isRefreshing = isRefreshing && refreshStartedHere,
-                            onRefresh = {
-                                refreshStartedHere = true
-                                onRefresh()
-                            },
-                            state = pullToRefreshState,
-                            modifier = Modifier.fillMaxSize(),
-                            // Push the spinner below the (blurred) top bar so it
-                            // isn't hidden/blurred behind it while pulling.
-                            indicator = {
-                                PullToRefreshDefaults.Indicator(
-                                    state = pullToRefreshState,
-                                    isRefreshing = isRefreshing && refreshStartedHere,
-                                    modifier = Modifier
-                                        .align(Alignment.TopCenter)
-                                        .padding(top = overlayTopPadding)
-                                )
-                            }
-                        ) {
-                            if (viewMode == NoteViewMode.GRID) {
-                                val gridState = rememberLazyGridState()
-                                StayAtTop(gridState, notes.firstOrNull()?.id)
-
-                                LazyVerticalGrid(
-                                    state = gridState,
-                                    columns = GridCells.Adaptive(minSize = 160.dp),
-                                    modifier = Modifier.fillMaxSize(),
-                                    contentPadding = PaddingValues(
-                                        start = 16.dp,
-                                        end = 16.dp,
-                                        // Push first row below the TopAppBar+search when the
-                                        // backdrop-blur source steals the outer top padding.
-                                        top = if (backdropBlur.isSupported) topInset + 16.dp else 16.dp,
-                                        bottom = 80.dp
-                                    ),
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                                ) {
-                                    items(
-                                        items = notes,
-                                        key = { it.id }
-                                    ) { note ->
-                                        NoteGridCard(
-                                            note = note,
-                                            onClick = { onNoteClick(note) },
-                                            onFavoriteClick = { onFavoriteClick(note) }
-                                        )
-                                    }
-                                }
-                            } else {
-                                val listState = rememberLazyListState()
-                                StayAtTop(listState, notes.firstOrNull()?.id)
-
-                                LazyColumn(
-                                    state = listState,
-                                    modifier = Modifier.fillMaxSize(),
-                                    contentPadding = PaddingValues(
-                                        start = 16.dp,
-                                        end = 16.dp,
-                                        top = if (backdropBlur.isSupported) topInset + 16.dp else 16.dp,
-                                        bottom = 80.dp
-                                    ),
-                                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                                ) {
-                                    items(
-                                        items = notes,
-                                        key = { it.id }
-                                    ) { note ->
-                                        SwipeableNoteCard(
-                                            note = note,
-                                            hasConflict = note.id in conflictNoteIds,
-                                            hasPendingSync = note.id in pendingNoteIds,
-                                            onClick = { onNoteClick(note) },
-                                            onFavoriteClick = { onFavoriteClick(note) },
-                                            onEditClick = { onNoteClick(note) },
-                                            onDeleteClick = { onDeleteClick(note) },
-                                            onCategoryClick = { onCategoryClick(note) }
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
+    AppPane(
+        bar = { NotesListBar(state, actions, isExpanded, showCategoryChips, onBackClick) },
+        modifier = modifier,
+        // On a phone every screen that shows notes has the FAB, also the list of a category: `startNewNote()` takes
+        // `selectedCategory`, so the note is born inside the category you are looking at. On a tablet there is no FAB:
+        // the "+" is in the bar.
+        floatingButton = {
+            if (!isExpanded) AppCreateFab(stringResource(R.string.notes_new_note), onClick = actions.onNewNote)
+        }
+    ) { room ->
+        val error = state.error
+        when {
+            state.isLoading && state.notes.isEmpty() -> LoadingNotes(room)
+            error != null && state.notes.isEmpty() ->
+                ErrorContent(error.asString(), actions.onRefresh, Modifier.padding(room))
+            else -> PullToRefresh(state.isRefreshing, actions.onRefresh, room) {
+                if (state.notes.isEmpty()) EmptyNotes(state, actions, room) else NotesItems(state, actions, room)
             }
         }
     }
 }
 
-/**
- * Horizontal category filter used by the Compact style (phone). Mirrors the iOS
- * NotesListView chips: a tinted "All" and "Favorites" quick filter, then one neutral
- * chip per category. The three are mutually exclusive because the VM's selectCategory /
- * toggleFavoritesFilter each clear the other filter.
- */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun NoteCategoryChips(
-    categories: List<String>,
-    /** How many notes have no category: with 0 the chip is not drawn. */
-    uncategorizedCount: Int,
-    selectedCategory: String?,
-    showFavoritesOnly: Boolean,
-    onAllClick: () -> Unit,
-    onFavoritesClick: () -> Unit,
-    onCategoryClick: (String) -> Unit,
-    modifier: Modifier = Modifier
+private fun NotesListBar(
+    state: NotesUiState,
+    actions: NotesListActions,
+    isExpanded: Boolean,
+    isEntryScreen: Boolean,
+    onBackClick: (() -> Unit)?
 ) {
-    LazyRow(
-        modifier = modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(horizontal = 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    AppPaneBar(
+        title = notesTitle(state, isExpanded),
+        onBackClick = onBackClick,
+        actions = {
+            if (isEntryScreen) {
+                TopBarButton(
+                    icon = Icons.AutoMirrored.Filled.ViewSidebar,
+                    contentDescription = stringResource(R.string.notes_switch_to_sidebar_view),
+                    onClick = actions.onToggleListStyle
+                )
+            }
+            ViewModeButton(state.viewMode, actions.onViewModeChange)
+            SortButton(state.sortBy, actions.onSortChange)
+            // Compact style has no sidebar, so the sync and conflict indicators go here, like on iOS.
+            if (isEntryScreen) {
+                NotesSyncButtons(
+                    state.pendingSyncCount, state.conflictCount, actions.onSyncClick, actions.onConflictsClick
+                )
+            }
+            if (isExpanded) NewNoteButton(actions.onNewNote)
+        },
+        below = {
+            AppSearchField(
+                value = state.searchQuery,
+                onValueChange = actions.onQueryChange,
+                placeholder = stringResource(R.string.notes_search_notes_hint),
+                modifier = Modifier
+                    .padding(horizontal = 16.dp)
+                    .padding(bottom = 8.dp)
+            )
+            if (isEntryScreen) {
+                NoteCategoryChips(
+                    state, actions.onCategoryChange, actions.onToggleFavorites, Modifier.padding(bottom = 8.dp)
+                )
+            }
+        }
+    )
+}
+
+@Composable
+private fun notesTitle(state: NotesUiState, isExpanded: Boolean): String {
+    val category = state.selectedCategory
+    return when {
+        state.showFavoritesOnly -> stringResource(R.string.notes_favorites)
+        category == "" -> stringResource(R.string.notes_uncategorized)
+        category != null -> category
+        // On a tablet the sidebar is in view and already says "Notes". This pane is the content of the chosen filter,
+        // so it is named like the filter, the same as on iOS.
+        isExpanded -> stringResource(R.string.notes_all_notes)
+        else -> stringResource(UiR.string.common_notes)
+    }
+}
+
+@Composable
+private fun ViewModeButton(viewMode: NoteViewMode, onChange: (NoteViewMode) -> Unit) {
+    val isGrid = viewMode == NoteViewMode.GRID
+    TopBarButton(
+        icon = if (isGrid) Icons.AutoMirrored.Filled.ViewList else Icons.Default.GridView,
+        contentDescription = stringResource(R.string.notes_toggle_view),
+        onClick = { onChange(if (isGrid) NoteViewMode.LIST else NoteViewMode.GRID) }
+    )
+}
+
+/** The menu hangs from the row of buttons and not from this one: there is no box around the two. */
+@Composable
+private fun SortButton(sortBy: NoteSortBy, onChange: (NoteSortBy) -> Unit) {
+    var isOpen by remember { mutableStateOf(false) }
+    TopBarButton(
+        icon = Icons.AutoMirrored.Filled.Sort,
+        contentDescription = stringResource(UiR.string.common_sort),
+        onClick = { isOpen = true }
+    )
+    AppDropdownMenu(expanded = isOpen, onDismissRequest = { isOpen = false }) {
+        NoteSortBy.entries.forEach { option ->
+            AppDropdownMenuSelectableItem(
+                text = stringResource(option.label),
+                selected = option == sortBy,
+                onClick = {
+                    onChange(option)
+                    isOpen = false
+                }
+            )
+        }
+    }
+}
+
+private val NoteSortBy.label: Int
+    get() = when (this) {
+        NoteSortBy.LAST_MODIFIED -> UiR.string.common_last_modified
+        NoteSortBy.TITLE_ASC -> R.string.notes_title_a_z
+        NoteSortBy.TITLE_DESC -> R.string.notes_title_z_a
+    }
+
+/**
+ * The "+" of a tablet (a phone has the FAB). It goes last in this bar and not in the sidebar because this is the
+ * closest point to the editor: from the far left, the change happens where nobody is looking. Besides, creating belongs
+ * to the list, not to the filter.
+ */
+@Composable
+private fun NewNoteButton(onClick: () -> Unit) {
+    FilledIconButton(
+        onClick = onClick,
+        colors = IconButtonDefaults.filledIconButtonColors(
+            containerColor = MaterialTheme.colorScheme.primary,
+            contentColor = MaterialTheme.colorScheme.onPrimary
+        )
     ) {
-        item(key = "chip_all") {
-            FilterChip(
-                selected = !showFavoritesOnly && selectedCategory == null,
-                onClick = onAllClick,
-                label = { Text(stringResource(R.string.notes_all)) }
-            )
-        }
-        item(key = "chip_favorites") {
-            FilterChip(
-                selected = showFavoritesOnly,
-                onClick = onFavoritesClick,
-                label = { Text(stringResource(R.string.notes_favorites)) },
-                leadingIcon = {
-                    Icon(
-                        imageVector = Icons.Default.Star,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
-            )
-        }
-        items(items = categories, key = { "chip_$it" }) { category ->
-            FilterChip(
-                selected = !showFavoritesOnly && selectedCategory == category,
-                onClick = { onCategoryClick(category) },
-                label = { Text(category) },
-                leadingIcon = {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.Label,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
-            )
-        }
-        // Without this chip, the notes without a category can only be reached through "All".
-        if (uncategorizedCount > 0) {
-            item(key = "chip_uncategorized") {
-                FilterChip(
-                    // "" is the sentinel for "no category"; null is "all".
-                    selected = !showFavoritesOnly && selectedCategory == "",
-                    onClick = { onCategoryClick("") },
-                    label = { Text(stringResource(R.string.notes_uncategorized)) },
-                    leadingIcon = {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.LabelOff,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
+        Icon(imageVector = Icons.Default.Add, contentDescription = stringResource(R.string.notes_new_note))
+    }
+}
+
+@Composable
+private fun LoadingNotes(room: PaddingValues) {
+    Box(modifier = Modifier.fillMaxSize().padding(room), contentAlignment = Alignment.Center) {
+        CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
+    }
+}
+
+/** In a list although it is a single thing: without something that scrolls there is nothing to pull. */
+@Composable
+private fun EmptyNotes(state: NotesUiState, actions: NotesListActions, room: PaddingValues) {
+    LazyColumn(modifier = Modifier.fillMaxSize()) {
+        item {
+            Box(modifier = Modifier.fillParentMaxSize().padding(room), contentAlignment = Alignment.Center) {
+                EmptyNotesContent(
+                    reason = state.emptyReason,
+                    categoryName = state.selectedCategory.orEmpty(),
+                    onCreateNote = actions.onNewNote
                 )
             }
         }
     }
 }
 
-// States that are hard to reach with the app in hand: you would have to cut the network at the right moment.
+@Composable
+private fun NotesItems(state: NotesUiState, actions: NotesListActions, room: PaddingValues) {
+    val firstId = state.notes.firstOrNull()?.id
+    val spacing = Arrangement.spacedBy(12.dp)
+    // Below, the FAB does not cover the last note.
+    val padding = PaddingValues(start = 16.dp, end = 16.dp, top = room.calculateTopPadding() + 16.dp, bottom = 80.dp)
 
-private val previewNotes = listOf(
-    Note(1, "Monday meeting", "Review the backlog and close the release.", "Work", true, 1_756_000_000L),
-    Note(2, "Shopping list", "Bread, coffee, and that fruit I can never remember.", "", false, 1_755_900_000L),
-    Note(3, "", "Sometimes the first line IS the title, so the card has to cope with an " +
-        "empty title without leaving a weird gap.", "Personal", false, 1_755_800_000L)
-)
+    if (state.viewMode == NoteViewMode.GRID) {
+        val gridState = rememberLazyGridState()
+        StayAtTop(gridState, firstId)
+        LazyVerticalGrid(
+            columns = GridCells.Adaptive(minSize = 160.dp),
+            state = gridState,
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = padding,
+            horizontalArrangement = spacing,
+            verticalArrangement = spacing
+        ) {
+            items(items = state.notes, key = { it.id }) { note ->
+                NoteGridCard(
+                    note = note,
+                    onClick = { actions.onNoteClick(note) },
+                    onFavoriteClick = { actions.onToggleFavorite(note) }
+                )
+            }
+        }
+    } else {
+        val conflictIds = remember(state.conflicts) { state.conflicts.map { it.id }.toSet() }
+        val listState = rememberLazyListState()
+        StayAtTop(listState, firstId)
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = padding,
+            verticalArrangement = spacing
+        ) {
+            items(items = state.notes, key = { it.id }) { note ->
+                SwipeableNoteCard(
+                    note = note,
+                    hasConflict = note.id in conflictIds,
+                    hasPendingSync = note.id in state.pendingNoteIds,
+                    onClick = { actions.onNoteClick(note) },
+                    onFavoriteClick = { actions.onToggleFavorite(note) },
+                    onEditClick = { actions.onNoteClick(note) },
+                    onDeleteClick = { actions.onDeleteNote(note) },
+                    onCategoryClick = { actions.onChangeCategory(note) }
+                )
+            }
+        }
+    }
+}
+
+// region Previews
 
 @Composable
-private fun NotesContentPanePreviewHost(
-    notes: List<Note>,
-    isLoading: Boolean = false,
-    error: String? = null,
-    isExpanded: Boolean = false,
-    showCategoryChips: Boolean = false
-) {
-    MaterialTheme {
+private fun PanePreview(state: NotesUiState, isExpanded: Boolean = false) {
+    AppTheme {
         NotesListPaneContent(
-            notes = notes,
-            searchQuery = "",
-            selectedCategory = null,
-            showFavoritesOnly = false,
-            isLoading = isLoading,
-            isRefreshing = false,
-            error = error,
-            categories = listOf("Trabajo", "Personal", "Recetas"),
-            sortBy = NoteSortBy.LAST_MODIFIED,
-            viewMode = NoteViewMode.LIST,
+            state = state,
+            actions = NotesListActions({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}),
             isExpanded = isExpanded,
-            onSearchQueryChange = {},
-            onSortByChange = {},
-            onViewModeChange = {},
-            onNoteClick = {},
-            onFavoriteClick = {},
-            onDeleteClick = {},
-            onCategoryClick = {},
-            onNewNote = {},
-            onRefresh = {},
-            showCategoryChips = showCategoryChips
+            onBackClick = if (isExpanded) null else ({}),
+            showCategoryChips = !isExpanded
         )
     }
 }
 
-@Preview(name = "Phone with chips", device = "spec:width=411dp,height=891dp,dpi=420")
+@ThemePreviews
 @Composable
-fun NotesContentPanePhonePreview() {
-    NotesContentPanePreviewHost(notes = previewNotes, showCategoryChips = true)
-}
+private fun NotesListPreview() = PanePreview(previewState)
 
-@Preview(name = "Cargando", device = "spec:width=411dp,height=891dp,dpi=420")
+@ThemePreviews
 @Composable
-fun NotesContentPaneLoadingPreview() {
-    NotesContentPanePreviewHost(notes = emptyList(), isLoading = true)
-}
+private fun NotesGridPreview() = PanePreview(previewState.copy(viewMode = NoteViewMode.GRID))
 
-@Preview(name = "Error without cache", device = "spec:width=411dp,height=891dp,dpi=420")
+@ThemePreviews
 @Composable
-fun NotesContentPaneErrorPreview() {
-    NotesContentPanePreviewHost(
-        notes = emptyList(),
-        error = "Unable to resolve host \"cloud.example.com\""
-    )
-}
+private fun NoNotesPreview() = PanePreview(NotesUiState())
 
-// Tablet: no FAB, the "+" lives in the bar actions.
-@Preview(name = "Tablet", device = "spec:width=1280dp,height=800dp,dpi=240")
+@ThemePreviews
 @Composable
-fun NotesContentPaneTabletPreview() {
-    NotesContentPanePreviewHost(notes = previewNotes, isExpanded = true)
-}
+private fun LoadingNotesPreview() = PanePreview(NotesUiState(isLoading = true))
+
+/** Without anything saved on the device. With it, the list stays and a message warns. */
+@ThemePreviews
+@Composable
+private fun NotesErrorPreview() = PanePreview(NotesUiState(error = UiMessage.NOTES_NOT_LOADED.text()))
+
+/** No FAB: the "+" lives in the bar. */
+@Preview(device = TABLET)
+@Composable
+private fun NotesListTabletPreview() = PanePreview(previewState, isExpanded = true)
+
+// endregion

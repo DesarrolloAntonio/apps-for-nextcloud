@@ -2,22 +2,16 @@ package com.desarrollodroide.nextcloudapps.feature.notes.ui.components
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.NoteAdd
+import androidx.compose.material.icons.automirrored.outlined.Note
 import androidx.compose.material.icons.filled.SearchOff
 import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.automirrored.outlined.Note
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.tooling.preview.Preview
+import com.desarrollodroide.nextcloudapps.feature.notes.ui.models.EmptyNotesReason
 import com.desarrollodroide.nextcloudapps.feature.ui.components.EmptyContent
+import com.desarrollodroide.nextcloudapps.feature.ui.theme.AppTheme
+import com.desarrollodroide.nextcloudapps.feature.ui.theme.ThemePreviews
 import com.desarrollodroide.nextcloudapps.notes.R
-
-enum class EmptyNotesReason {
-    NO_NOTES,
-    NO_SEARCH_RESULTS,
-    NO_CATEGORY_NOTES,
-    NO_FAVORITES
-}
 
 @Composable
 fun EmptyNotesContent(
@@ -59,39 +53,31 @@ fun EmptyNotesContent(
 
 // The four reasons. In the app you would need four different servers to see them all.
 
-@Preview
+@ThemePreviews
 @Composable
-fun EmptyNotesContentNoNotesPreview() {
-    MaterialTheme {
-        EmptyNotesContent(reason = EmptyNotesReason.NO_NOTES, onCreateNote = {})
-    }
+private fun NoNotesPreview() = AppTheme {
+    EmptyNotesContent(reason = EmptyNotesReason.NO_NOTES, onCreateNote = {})
 }
 
-@Preview
+@ThemePreviews
 @Composable
-fun EmptyNotesContentNoSearchResultsPreview() {
-    MaterialTheme {
-        EmptyNotesContent(reason = EmptyNotesReason.NO_SEARCH_RESULTS)
-    }
+private fun NoSearchResultsPreview() = AppTheme {
+    EmptyNotesContent(reason = EmptyNotesReason.NO_SEARCH_RESULTS)
 }
 
-@Preview
+@ThemePreviews
 @Composable
-fun EmptyNotesContentNoCategoryNotesPreview() {
-    MaterialTheme {
-        // Long name on purpose: it is the one that overflows first.
-        EmptyNotesContent(
-            reason = EmptyNotesReason.NO_CATEGORY_NOTES,
-            categoryName = "Projects / Nextcloud / Migration",
-            onCreateNote = {}
-        )
-    }
+private fun NoCategoryNotesPreview() = AppTheme {
+    // Long name on purpose: it is the one that overflows first.
+    EmptyNotesContent(
+        reason = EmptyNotesReason.NO_CATEGORY_NOTES,
+        categoryName = "Projects / Nextcloud / Migration",
+        onCreateNote = {}
+    )
 }
 
-@Preview
+@ThemePreviews
 @Composable
-fun EmptyNotesContentNoFavoritesPreview() {
-    MaterialTheme {
-        EmptyNotesContent(reason = EmptyNotesReason.NO_FAVORITES)
-    }
+private fun NoFavoritesPreview() = AppTheme {
+    EmptyNotesContent(reason = EmptyNotesReason.NO_FAVORITES)
 }

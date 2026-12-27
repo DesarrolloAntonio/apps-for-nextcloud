@@ -13,6 +13,7 @@ import com.desarrollodroide.nextcloudapps.domain.usecase.notes.SyncNotesUseCase
 import com.desarrollodroide.nextcloudapps.feature.notes.ui.models.NoteSortBy
 import com.desarrollodroide.nextcloudapps.feature.notes.ui.models.NoteViewMode
 import com.desarrollodroide.nextcloudapps.feature.notes.ui.models.NotesUiState
+import com.desarrollodroide.nextcloudapps.feature.notes.ui.models.isDraftBlank
 import com.desarrollodroide.nextcloudapps.model.HttpException
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.notes.Note
@@ -203,6 +204,9 @@ class NotesViewModel(
             }
         }
     }
+
+    /** The note called [noteId] as it is now, or null if it is not there any more. For what is open over the list. */
+    fun currentNote(noteId: Int): Note? = _uiState.value.allNotes.follow(noteId)
 
     /** The note called [noteId], also if it has another id since it was uploaded. */
     private fun List<Note>.follow(noteId: Int): Note? = find { it.id == noteId }
@@ -456,7 +460,7 @@ class NotesViewModel(
     /** Does the editor have something that is not saved? An empty new note does not: the server rejects it. */
     private fun NotesUiState.hasUnsavedChanges(): Boolean {
         if (!isEditing) return false
-        return savedDraft?.let { it != draft() } ?: (editTitle.isNotBlank() || editContent.isNotBlank())
+        return savedDraft?.let { it != draft() } ?: !isDraftBlank
     }
 
     /**

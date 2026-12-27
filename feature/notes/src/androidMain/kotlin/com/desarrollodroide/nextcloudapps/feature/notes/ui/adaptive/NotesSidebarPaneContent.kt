@@ -1,317 +1,241 @@
 package com.desarrollodroide.nextcloudapps.feature.notes.ui.adaptive
 
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.LabelOff
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.filled.*
-import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material.icons.automirrored.filled.Label
+import androidx.compose.material.icons.automirrored.filled.LabelOff
 import androidx.compose.material.icons.automirrored.filled.Notes
-import androidx.compose.material3.*
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
-import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
-import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
-import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.ViewAgenda
+import androidx.compose.material.icons.outlined.StarBorder
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.desarrollodroide.nextcloudapps.feature.notes.ui.components.NoteFilterKey
+import com.desarrollodroide.nextcloudapps.feature.notes.ui.components.NotesSyncButtons
+import com.desarrollodroide.nextcloudapps.feature.notes.ui.models.NoteCounts
+import com.desarrollodroide.nextcloudapps.feature.notes.ui.models.NotesUiState
+import com.desarrollodroide.nextcloudapps.feature.notes.ui.models.countNotes
+import com.desarrollodroide.nextcloudapps.feature.notes.ui.models.isShowing
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppCreateFab
+import com.desarrollodroide.nextcloudapps.feature.ui.components.AppPaneBar
 import com.desarrollodroide.nextcloudapps.feature.ui.components.BackdropBlurTopBar
 import com.desarrollodroide.nextcloudapps.feature.ui.components.ListGroupPosition
+import com.desarrollodroide.nextcloudapps.feature.ui.components.PullToRefresh
+import com.desarrollodroide.nextcloudapps.feature.ui.components.SectionLabel
+import com.desarrollodroide.nextcloudapps.feature.ui.components.SidebarItem
+import com.desarrollodroide.nextcloudapps.feature.ui.components.TopBarButton
 import com.desarrollodroide.nextcloudapps.feature.ui.components.backdropBlurSource
 import com.desarrollodroide.nextcloudapps.feature.ui.components.rememberBackdropBlurState
-import com.desarrollodroide.nextcloudapps.feature.ui.components.SectionLabel
-import com.desarrollodroide.nextcloudapps.feature.ui.components.TopBarButton
-import com.desarrollodroide.nextcloudapps.feature.ui.components.SidebarItem
-import com.desarrollodroide.nextcloudapps.model.notes.Note
+import com.desarrollodroide.nextcloudapps.feature.ui.theme.AppTheme
+import com.desarrollodroide.nextcloudapps.feature.ui.theme.ThemePreviews
 import com.desarrollodroide.nextcloudapps.notes.R
 import com.desarrollodroide.nextcloudapps.ui.R as UiR
 
-/**
- * Sidebar pane for the notes adaptive layout.
- * Follows the same visual pattern as BookmarksSidebarPaneContent and NewsFeedsPaneContent.
- */
-@OptIn(ExperimentalMaterial3Api::class)
+/** What can be done in the sidebar of Notes. */
+data class NotesSidebarActions(
+    val onAllNotesClick: () -> Unit,
+    val onFavoritesClick: () -> Unit,
+    /** An empty name is the notes without a category. */
+    val onCategoryClick: (String) -> Unit,
+    val onNewNote: () -> Unit,
+    val onRefresh: () -> Unit,
+    val onSyncClick: () -> Unit,
+    val onConflictsClick: () -> Unit,
+    val onToggleListStyle: () -> Unit,
+)
+
+/** The filters of the notes: beside the list on a tablet, and the entry screen in the Sidebar style of the phone. */
 @Composable
 fun NotesSidebarPaneContent(
-    categories: List<String>,
-    selectedCategory: String?,
-    showFavoritesOnly: Boolean,
-    notes: List<Note>,
+    state: NotesUiState,
+    actions: NotesSidebarActions,
     isExpanded: Boolean,
-    onAllNotesClick: () -> Unit,
-    onFavoritesClick: () -> Unit,
-    onCategoryClick: (String) -> Unit,
-    onNewNote: () -> Unit,
-    onBackClick: (() -> Unit)? = null,
-    pendingSyncCount: Int = 0,
-    conflictCount: Int = 0,
-    onSyncClick: () -> Unit = {},
-    onConflictsClick: () -> Unit = {},
-    isRefreshing: Boolean = false,
-    onRefresh: () -> Unit = {},
-    // Non-null on phone only → renders a "switch to Compact style" button in the top bar.
-    onToggleListStyle: (() -> Unit)? = null
+    onBackClick: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
-    val totalCount = notes.size
-    val favoritesCount = notes.count { it.favorite }
-
     // On a tablet each pane blurs ITS OWN content, so the two bars would have different tones, with a visible seam in
     // the middle of the header. The sidebar has hardly any content to pass underneath, so its blur is the one turned
     // off.
-    val backdropBlur = rememberBackdropBlurState(enabled = !isExpanded)
-
-    Surface(
-        modifier = Modifier.fillMaxSize(),
-        color = MaterialTheme.colorScheme.background
-    ) {
-        Scaffold(
-            modifier = Modifier.fillMaxSize(),
-            containerColor = Color.Transparent,
-            topBar = {
-                BackdropBlurTopBar(state = backdropBlur) {
-                TopAppBar(
-                    title = {
-                        Text(
-                            text = stringResource(UiR.string.common_notes),
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onBackground
-                        )
-                    },
-                    navigationIcon = {
-                        if (onBackClick != null) {
-                            TopBarButton(
-                                icon = Icons.AutoMirrored.Outlined.ArrowBack,
-                                contentDescription = stringResource(UiR.string.common_back),
-                                onClick = onBackClick
-                            )
-                        }
-                    },
-                    actions = {
-                        // List-style toggle (Sidebar → Compact). Phone only: the parent passes null on a tablet,
-                        // which always has the sidebar.
-                        onToggleListStyle?.let { toggle ->
-                            TopBarButton(
-                                icon = Icons.Default.ViewAgenda,
-                                contentDescription = stringResource(R.string.notes_switch_to_compact_view),
-                                onClick = toggle
-                            )
-                        }
-
-                        // Offline-first: global sync/conflict indicators live on the home/sidebar
-                        // (always visible on tablet, uncrowded), not buried in a category's list.
-                        if (pendingSyncCount > 0) {
-                            TopBarButton(
-                                icon = Icons.Default.Sync,
-                                contentDescription = stringResource(UiR.string.common_sync_pending_changes),
-                                onClick = onSyncClick,
-                                count = pendingSyncCount
-                            )
-                        }
-                        if (conflictCount > 0) {
-                            TopBarButton(
-                                icon = Icons.Default.Warning,
-                                contentDescription = stringResource(R.string.notes_sync_conflicts),
-                                onClick = onConflictsClick,
-                                count = conflictCount
-                            )
-                        }
-                        // There is no "new category" here, on purpose: a Notes category is not an object, it is born
-                        // when its name is assigned to a note (see `CategoryDialog`), so an empty one is not even
-                        // representable. In Bookmarks the folders are real objects and can be empty, which is why its
-                        // sidebar does carry a "+".
-                    },
-                    colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = Color.Transparent,
-                        scrolledContainerColor = Color.Transparent
-                    )
-                )
-                }
-            },
-            floatingActionButton = {
-                if (!isExpanded) {
-                    AppCreateFab(contentDescription = stringResource(R.string.notes_new_note), onClick = onNewNote)
-                }
-            }
-        ) { paddingValues ->
-            val topInset = paddingValues.calculateTopPadding()
-            val pullToRefreshState = rememberPullToRefreshState()
-            // The sidebar is the first screen (and the only one on a phone), so it
-            // needs its own pull-to-refresh. Both panes share uiState.isRefreshing,
-            // so gate the spinner on whether the pull started HERE — otherwise on
-            // tablet it would jump to the content pane.
-            var refreshStartedHere by remember { mutableStateOf(false) }
-            LaunchedEffect(isRefreshing) { if (!isRefreshing) refreshStartedHere = false }
-            PullToRefreshBox(
-                isRefreshing = isRefreshing && refreshStartedHere,
-                onRefresh = {
-                    refreshStartedHere = true
-                    onRefresh()
-                },
-                state = pullToRefreshState,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(top = if (backdropBlur.isSupported) 0.dp else topInset)
-                    .backdropBlurSource(backdropBlur),
-                indicator = {
-                    PullToRefreshDefaults.Indicator(
-                        state = pullToRefreshState,
-                        isRefreshing = isRefreshing && refreshStartedHere,
-                        modifier = Modifier
-                            .align(Alignment.TopCenter)
-                            .padding(top = if (backdropBlur.isSupported) topInset else 0.dp)
-                    )
-                }
-            ) {
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(
-                        start = 16.dp,
-                        end = 16.dp,
-                        top = if (backdropBlur.isSupported) topInset + 16.dp else 16.dp,
-                        bottom = 16.dp
-                    ),
-                    // Tight spacing so connected-group cards visually touch.
-                    verticalArrangement = Arrangement.spacedBy(2.dp)
-                ) {
-                    // Quick Access section
-                    item {
-                        SectionLabel(stringResource(UiR.string.common_quick_access))
-                    }
-
-                    // All Notes
-                    item {
-                        SidebarItem(
-                            icon = Icons.AutoMirrored.Filled.Notes,
-                            label = stringResource(R.string.notes_all_notes_title_case),
-                            selected = selectedCategory == null && !showFavoritesOnly,
-                            onClick = onAllNotesClick,
-                            position = ListGroupPosition.Top,
-                            count = if (totalCount > 0) totalCount else null
-                        )
-                    }
-
-                    // Favorites
-                    item {
-                        SidebarItem(
-                            icon = if (showFavoritesOnly) Icons.Default.Star
-                            else Icons.Outlined.StarBorder,
-                            label = stringResource(R.string.notes_favorites),
-                            selected = showFavoritesOnly,
-                            onClick = onFavoritesClick,
-                            position = ListGroupPosition.Bottom,
-                            count = if (favoritesCount > 0) favoritesCount else null
-                        )
-                    }
-
-                    // Categories section (+ an "Uncategorized" row when some notes
-                    // have no category — otherwise those notes are only reachable
-                    // through "All Notes").
-                    val uncategorizedCount = notes.count { it.category.isBlank() }
-                    val showUncategorized = uncategorizedCount > 0
-                    // Also when NO note has a category: "Uncategorized" is then the only row.
-                    if (categories.isNotEmpty() || showUncategorized) {
-                        item {
-                            Spacer(modifier = Modifier.height(16.dp))
-                            SectionLabel(stringResource(R.string.notes_categories))
-                        }
-
-                        val rowCount = categories.size + if (showUncategorized) 1 else 0
-                        itemsIndexed(categories, key = { _, c -> "category_$c" }) { index, category ->
-                            val position = when {
-                                rowCount == 1 -> ListGroupPosition.Single
-                                index == 0 -> ListGroupPosition.Top
-                                index == categories.lastIndex && !showUncategorized -> ListGroupPosition.Bottom
-                                else -> ListGroupPosition.Middle
-                            }
-                            val categoryCount = notes.count { it.category == category }
-                            SidebarItem(
-                                icon = Icons.AutoMirrored.Filled.Label,
-                                label = category,
-                                selected = selectedCategory == category && !showFavoritesOnly,
-                                onClick = { onCategoryClick(category) },
-                                position = position,
-                                count = if (categoryCount > 0) categoryCount else null
-                            )
-                        }
-
-                        if (showUncategorized) {
-                            item(key = "category_uncategorized") {
-                                SidebarItem(
-                                    icon = Icons.AutoMirrored.Filled.LabelOff,
-                                    label = stringResource(R.string.notes_uncategorized),
-                                    // "" is the uncategorized sentinel (null = all notes)
-                                    selected = selectedCategory == "" && !showFavoritesOnly,
-                                    onClick = { onCategoryClick("") },
-                                    position = if (categories.isEmpty()) ListGroupPosition.Single
-                                    else ListGroupPosition.Bottom,
-                                    count = uncategorizedCount
-                                )
-                            }
-                        }
-                    }
-
-                    item {
-                        Spacer(modifier = Modifier.height(32.dp))
-                    }
-                }
-
-            }
+    val blur = rememberBackdropBlurState(enabled = !isExpanded)
+    // Not an `AppPane`: it ends above the navigation bar, and here the rows pass under it.
+    Scaffold(
+        modifier = modifier.fillMaxSize(),
+        containerColor = MaterialTheme.colorScheme.background,
+        topBar = { BackdropBlurTopBar(blur) { NotesSidebarBar(state, actions, isExpanded, onBackClick) } },
+        floatingActionButton = {
+            if (!isExpanded) AppCreateFab(stringResource(R.string.notes_new_note), onClick = actions.onNewNote)
+        }
+    ) { insets ->
+        val top = insets.calculateTopPadding()
+        val room = PaddingValues(top = if (blur.isSupported) top else 0.dp)
+        PullToRefresh(
+            isRefreshing = state.isRefreshing,
+            onRefresh = actions.onRefresh,
+            room = room,
+            modifier = Modifier.padding(top = if (blur.isSupported) 0.dp else top).backdropBlurSource(blur)
+        ) {
+            NoteFilters(state, actions, room)
         }
     }
 }
 
+@Composable
+private fun NotesSidebarBar(
+    state: NotesUiState,
+    actions: NotesSidebarActions,
+    isExpanded: Boolean,
+    onBackClick: () -> Unit
+) {
+    AppPaneBar(
+        title = stringResource(UiR.string.common_notes),
+        onBackClick = onBackClick,
+        actions = {
+            // A tablet always has the sidebar: the style is only for the phone.
+            if (!isExpanded) {
+                TopBarButton(
+                    icon = Icons.Default.ViewAgenda,
+                    contentDescription = stringResource(R.string.notes_switch_to_compact_view),
+                    onClick = actions.onToggleListStyle
+                )
+            }
+            // Offline-first: global sync/conflict indicators live on the home/sidebar
+            // (always visible on tablet, uncrowded), not buried in a category's list.
+            NotesSyncButtons(state.pendingSyncCount, state.conflictCount, actions.onSyncClick, actions.onConflictsClick)
+            // There is no "new category" here, on purpose: a Notes category is not an object, it is born when its name
+            // is assigned to a note (see `CategoryDialog`), so an empty one is not even representable. In Bookmarks the
+            // folders are real objects and can be empty, which is why its sidebar does carry a "+".
+        }
+    )
+}
+
+@Composable
+private fun NoteFilters(state: NotesUiState, actions: NotesSidebarActions, room: PaddingValues) {
+    val counts = remember(state.allNotes) { countNotes(state.allNotes) }
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(
+            start = 16.dp,
+            end = 16.dp,
+            top = room.calculateTopPadding() + 16.dp,
+            bottom = 16.dp
+        ),
+        // Tight spacing so connected-group cards visually touch.
+        verticalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
+        quickFilters(state, counts, actions)
+        categories(state, counts, actions)
+        item { Spacer(modifier = Modifier.height(32.dp)) }
+    }
+}
+
+private fun LazyListScope.quickFilters(state: NotesUiState, counts: NoteCounts, actions: NotesSidebarActions) {
+    item { SectionLabel(stringResource(UiR.string.common_quick_access)) }
+    item(key = NoteFilterKey.ALL) {
+        SidebarItem(
+            icon = Icons.AutoMirrored.Filled.Notes,
+            label = stringResource(R.string.notes_all_notes_title_case),
+            selected = state.isShowing(null),
+            onClick = actions.onAllNotesClick,
+            position = ListGroupPosition.Top,
+            count = counts.all.takeIf { it > 0 }
+        )
+    }
+    item(key = NoteFilterKey.FAVORITES) {
+        SidebarItem(
+            icon = if (state.showFavoritesOnly) Icons.Default.Star else Icons.Outlined.StarBorder,
+            label = stringResource(R.string.notes_favorites),
+            selected = state.showFavoritesOnly,
+            onClick = actions.onFavoritesClick,
+            position = ListGroupPosition.Bottom,
+            count = counts.favorites.takeIf { it > 0 }
+        )
+    }
+}
+
+/**
+ * One row for each category, and "Uncategorized" for the notes that have none, which could only be reached through
+ * "All Notes" otherwise. Also when NO note has a category: it is then the only row.
+ */
+private fun LazyListScope.categories(state: NotesUiState, counts: NoteCounts, actions: NotesSidebarActions) {
+    val hasUncategorized = counts.uncategorized > 0
+    val rowCount = state.categories.size + if (hasUncategorized) 1 else 0
+    if (rowCount == 0) return
+
+    item {
+        Spacer(modifier = Modifier.height(16.dp))
+        SectionLabel(stringResource(R.string.notes_categories))
+    }
+    itemsIndexed(state.categories, key = { _, category -> NoteFilterKey.of(category) }) { index, category ->
+        SidebarItem(
+            icon = Icons.AutoMirrored.Filled.Label,
+            label = category,
+            selected = state.isShowing(category),
+            onClick = { actions.onCategoryClick(category) },
+            position = positionOf(index, rowCount),
+            count = counts.byCategory[category]
+        )
+    }
+    if (hasUncategorized) {
+        item(key = NoteFilterKey.UNCATEGORIZED) {
+            SidebarItem(
+                icon = Icons.AutoMirrored.Filled.LabelOff,
+                label = stringResource(R.string.notes_uncategorized),
+                selected = state.isShowing(""),
+                onClick = { actions.onCategoryClick("") },
+                position = positionOf(rowCount - 1, rowCount),
+                count = counts.uncategorized
+            )
+        }
+    }
+}
+
+private fun positionOf(index: Int, rowCount: Int): ListGroupPosition = when {
+    rowCount == 1 -> ListGroupPosition.Single
+    index == 0 -> ListGroupPosition.Top
+    index == rowCount - 1 -> ListGroupPosition.Bottom
+    else -> ListGroupPosition.Middle
+}
+
 // region Previews
-private val previewNotes = listOf(
-    Note(1, "Monday meeting", "Review the backlog", "Work", true, 1_756_000_000L),
-    Note(2, "Shopping list", "Bread, coffee, and fruit", "", false, 1_755_900_000L),
-    Note(3, "App idea", "An app to manage notes", "Personal", false, 1_755_800_000L),
-    Note(4, "Vacations", "Book the hotel", "Personal", true, 1_755_700_000L)
-)
 
-@Preview(name = "Sidebar - Phone", device = "spec:width=411dp,height=891dp,dpi=420")
 @Composable
-fun NotesSidebarPanePhonePreview() {
-    MaterialTheme {
+private fun PanePreview(state: NotesUiState, isExpanded: Boolean = false) {
+    AppTheme {
         NotesSidebarPaneContent(
-            categories = listOf("Trabajo", "Personal", "Recetas"),
-            selectedCategory = null,
-            showFavoritesOnly = false,
-            notes = previewNotes,
-            isExpanded = false,
-            onAllNotesClick = {},
-            onFavoritesClick = {},
-            onCategoryClick = {},
-            onNewNote = {},
-            onToggleListStyle = {}
+            state = state,
+            actions = NotesSidebarActions({}, {}, {}, {}, {}, {}, {}, {}),
+            isExpanded = isExpanded,
+            onBackClick = {}
         )
     }
 }
 
-@Preview(name = "Sidebar - Tablet", device = "spec:width=1280dp,height=800dp,dpi=240")
+@ThemePreviews
 @Composable
-fun NotesSidebarPaneTabletPreview() {
-    MaterialTheme {
-        NotesSidebarPaneContent(
-            categories = listOf("Trabajo", "Personal", "Recetas"),
-            selectedCategory = "Trabajo",
-            showFavoritesOnly = false,
-            notes = previewNotes,
-            isExpanded = true,
-            onAllNotesClick = {},
-            onFavoritesClick = {},
-            onCategoryClick = {},
-            onNewNote = {},
-            pendingSyncCount = 2,
-            conflictCount = 1
-        )
-    }
-}
+private fun NotesSidebarPreview() = PanePreview(previewState)
+
+/** Loading and failing look the same: that is told by the list. */
+@ThemePreviews
+@Composable
+private fun NotesSidebarWithoutNotesPreview() = PanePreview(NotesUiState())
+
+@Preview(device = TABLET)
+@Composable
+private fun NotesSidebarTabletPreview() =
+    PanePreview(previewState.copy(selectedCategory = "Work", conflictCount = 1), isExpanded = true)
+
 // endregion
