@@ -1,7 +1,6 @@
-package com.desarrollodroide.nextcloudapps.theme
+package com.desarrollodroide.nextcloudapps.feature.ui.theme
 
 import androidx.compose.material3.Typography
-import androidx.compose.runtime.Composable
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -14,8 +13,7 @@ import androidx.compose.ui.unit.sp
  * The family is [FontFamily.Default], which on Android **is Roboto**. It is variable since Android 12, so every
  * weight is real.
  */
-@Composable
-fun getAppTypography(): Typography {
+internal fun appTypography(): Typography {
     val appFontFamily = FontFamily.Default
 
     return Typography(

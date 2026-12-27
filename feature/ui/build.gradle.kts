@@ -12,7 +12,6 @@ kotlin {
             api(libs.haze)
             api(libs.haze.materials)
             implementation(libs.androidx.lifecycle.runtimeCompose)
-            implementation(libs.koin.compose)
             implementation(libs.coil.compose)
             implementation(libs.coil.network.ktor)
             implementation(libs.multiplatform.markdown.renderer.m3)
