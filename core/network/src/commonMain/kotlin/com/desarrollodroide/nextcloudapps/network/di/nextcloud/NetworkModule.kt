@@ -6,6 +6,7 @@ import com.desarrollodroide.nextcloudapps.network.api.darwinErrorCode
 import com.desarrollodroide.nextcloudapps.network.api.nextcloud.NextcloudUserApi
 import com.desarrollodroide.nextcloudapps.network.ktor.NextcloudNetworkSession
 import com.desarrollodroide.nextcloudapps.network.ktor.api.nextcloud.KtorNextcloudUserApi
+import com.desarrollodroide.nextcloudapps.network.ktor.closesSessionIfUnauthorized
 import io.ktor.http.HttpMethod
 import io.ktor.client.HttpClient
 import io.ktor.client.HttpClientConfig
@@ -143,13 +144,14 @@ fun HttpClientConfig<*>.configureCommonPlugins(json: Json) {
 expect fun createPlatformHttpClient(json: Json): HttpClient
 
 /**
- * Reports every 401 to [session]. It sits in `HttpSend` to see **every real send** with its
- * headers, whichever API made it; the session decides whether the 401 was its own.
+ * Reports every 401 to [session], except the ones that are not about it (see `unauthorizedMeansNotAllowed`). It sits in
+ * `HttpSend` to see **every real send** with its headers, whichever API made it; the session decides whether the 401
+ * was its own.
  */
 fun HttpClient.reportRejectedSessionTo(session: NextcloudNetworkSession): HttpClient = apply {
     plugin(HttpSend).intercept { request ->
         val call = execute(request)
-        if (call.response.status == HttpStatusCode.Unauthorized) {
+        if (call.response.status == HttpStatusCode.Unauthorized && request.closesSessionIfUnauthorized) {
             session.reportUnauthorized(request.headers[HttpHeaders.Authorization])
         }
         call

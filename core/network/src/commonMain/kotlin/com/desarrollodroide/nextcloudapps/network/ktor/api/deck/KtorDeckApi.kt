@@ -10,6 +10,7 @@ import com.desarrollodroide.nextcloudapps.network.api.deck.DeckApi
 import com.desarrollodroide.nextcloudapps.network.api.deck.StacksResponse
 import com.desarrollodroide.nextcloudapps.network.ktor.NextcloudRequests
 import com.desarrollodroide.nextcloudapps.network.ktor.decode
+import com.desarrollodroide.nextcloudapps.network.ktor.unauthorizedMeansNotAllowed
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.AclRuleDTO
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.AddAclRequestDTO
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.AssignLabelRequestDTO
@@ -136,6 +137,7 @@ internal class KtorDeckApi(
             webRequests.send(
                 "transfer board ownership", HttpMethod.Put, "/boards/$boardId/transferOwner", saysWhy = true
             ) {
+                unauthorizedMeansNotAllowed()
                 setBody(TransferBoardOwnerRequestDTO(newOwner = newOwner))
             }
         } catch (e: HttpException) {
