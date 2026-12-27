@@ -53,7 +53,6 @@ class BoardContentViewModelTest {
     private lateinit var cardRepo: FakeCardRepository
     private lateinit var prefsRepo: FakeDeckPreferencesRepository
     private lateinit var syncManager: FakeSyncManager
-    private lateinit var newsRepo: MinimalFakeNewsRepository
     private lateinit var commentRepo: FakeCommentRepository
     private lateinit var attachmentRepo: FakeAttachmentRepository
 
@@ -66,7 +65,6 @@ class BoardContentViewModelTest {
         cardRepo = FakeCardRepository()
         prefsRepo = FakeDeckPreferencesRepository()
         syncManager = FakeSyncManager()
-        newsRepo = MinimalFakeNewsRepository()
         commentRepo = FakeCommentRepository()
         attachmentRepo = FakeAttachmentRepository()
     }
@@ -77,7 +75,7 @@ class BoardContentViewModelTest {
     }
 
     private fun createViewModel(): BoardContentViewModel {
-        val sessionUseCase = SessionUseCase(authRepo, boardRepo, newsRepo, clearWebViewCookies = {})
+        val sessionUseCase = SessionUseCase(authRepo, offlineModules = emptyList(), clearWebViewCookies = {})
         val preferencesUseCase = DeckPreferencesUseCase(prefsRepo)
         val observeBoardsUseCase = ObserveBoardsUseCase(authRepo, boardRepo, stackRepo)
         val loadBoardUseCase = LoadBoardUseCase(authRepo, stackRepo)

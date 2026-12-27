@@ -49,6 +49,9 @@ one `feature/*` module per Nextcloud app. A few rules that keep it working:
 - UI state is a `StateFlow`; use cases return `Result<T>`.
 - Offline first: writes go to Room and are synced later. Follow the existing `syncStatus` and
   SyncManager pattern instead of calling the network from the UI.
+- A module that keeps data on the device implements `OfflineModule` (`core/domain`) and is registered in
+  the Koin module of its use cases. Uploading in the background, the warning before signing out and
+  deleting the data when signing out go through all of them, and none has a list to add it to.
 - New logic gets tests: `kotlin.test` with hand-written fakes, like the existing ones. No mocking
   libraries.
 - Kotlin official style, 4 spaces, lines up to 120 characters. There's an `.editorconfig`.

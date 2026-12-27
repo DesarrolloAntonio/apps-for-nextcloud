@@ -5,8 +5,6 @@ import com.desarrollodroide.nextcloudapps.domain.usecase.notes.GetNotesUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.notes.ManageNotesUseCase
 import com.desarrollodroide.nextcloudapps.feature.notes.viewmodel.FakeAuthRepository
 import com.desarrollodroide.nextcloudapps.feature.notes.viewmodel.FakeNotesRepository
-import com.desarrollodroide.nextcloudapps.feature.notes.viewmodel.MinimalFakeBoardRepository
-import com.desarrollodroide.nextcloudapps.feature.notes.viewmodel.MinimalFakeNewsRepository
 import com.desarrollodroide.nextcloudapps.feature.notes.viewmodel.testAccount
 import com.desarrollodroide.nextcloudapps.feature.notes.viewmodel.testNote
 import com.desarrollodroide.nextcloudapps.feature.ui.components.share.SharedText
@@ -68,7 +66,7 @@ class ShareNoteViewModelTest {
         isOnline: () -> Boolean = { true }
     ) = ShareNoteViewModel(
         shared = shared,
-        sessionUseCase = SessionUseCase(authRepo, MinimalFakeBoardRepository(), MinimalFakeNewsRepository()),
+        sessionUseCase = SessionUseCase(authRepo, offlineModules = emptyList()),
         getNotes = GetNotesUseCase(notesRepo),
         manageNotes = ManageNotesUseCase(notesRepo),
         lastCategory = lastCategory,

@@ -7,7 +7,6 @@ import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.SyncAllPendin
 import com.desarrollodroide.nextcloudapps.domain.usecase.SearchUsersUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.share.ExportShareDestinationsUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.share.ImportSharedItemsUseCase
-import kotlinx.coroutines.flow.first
 import org.koin.dsl.module
 
 val nextcloudDomainModule = module {
@@ -27,13 +26,8 @@ val nextcloudDomainModule = module {
     factory {
         SessionUseCase(
             authRepository = get(),
-            boardRepository = get(),
-            newsRepository = get(),
-            notesRepository = get(),
-            bookmarksRepository = get(),
-            stackRepository = get(),
-            platformData = get(),
-            pendingChangesOf = { get<ObservePendingOfflineChangesUseCase>().onlyHere(it).first() }
+            offlineModules = getAll(),
+            platformData = get()
         )
     }
     
@@ -43,25 +37,9 @@ val nextcloudDomainModule = module {
         )
     }
 
-    factory {
-        SyncAllPendingChangesUseCase(
-            authRepository = get(),
-            observePendingChanges = get(),
-            deckSyncManager = get(),
-            notesSyncManager = get(),
-            bookmarksSyncManager = get(),
-            newsSyncManager = get()
-        )
-    }
+    factory { SyncAllPendingChangesUseCase(authRepository = get(), offlineModules = getAll()) }
 
-    factory {
-        ObservePendingOfflineChangesUseCase(
-            deckSyncManager = get(),
-            notesSyncManager = get(),
-            bookmarksSyncManager = get(),
-            newsSyncManager = get()
-        )
-    }
+    factory { ObservePendingOfflineChangesUseCase(offlineModules = getAll()) }
 
     // The iOS share extension: see usecase/share/ShareExtensionContract.kt.
     factory {

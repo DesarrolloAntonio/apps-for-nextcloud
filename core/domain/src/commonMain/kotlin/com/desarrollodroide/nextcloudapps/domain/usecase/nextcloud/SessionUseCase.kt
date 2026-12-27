@@ -2,16 +2,13 @@ package com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud
 
 import co.touchlab.kermit.Logger
 import com.desarrollodroide.nextcloudapps.domain.repository.nextcloud.AuthRepository
-import com.desarrollodroide.nextcloudapps.domain.repository.bookmarks.BookmarksRepository
-import com.desarrollodroide.nextcloudapps.domain.repository.deck.board.BoardRepository
-import com.desarrollodroide.nextcloudapps.domain.repository.news.NewsRepository
-import com.desarrollodroide.nextcloudapps.domain.repository.deck.stack.StackRepository
-import com.desarrollodroide.nextcloudapps.domain.repository.notes.NotesRepository
+import com.desarrollodroide.nextcloudapps.domain.sync.OfflineModule
 import com.desarrollodroide.nextcloudapps.common.utils.clearWebViewSession
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.SavedCredentials
 import com.desarrollodroide.nextcloudapps.model.SessionInfo
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 
 /**
  * What each platform keeps of an account by its own means: the images that have been seen, and the last board, category
@@ -27,17 +24,9 @@ class UnsentChangesException(val count: Int, val owner: NextcloudAccount) :
 
 class SessionUseCase(
     private val authRepository: AuthRepository,
-    private val boardRepository: BoardRepository,
-    private val newsRepository: NewsRepository,
-    // Nullable with defaults so test fixtures don't have to fake the whole
-    // Bookmarks interface just to build this use case; production DI
-    // (DomainModule) always provides both.
-    private val notesRepository: NotesRepository? = null,
-    private val bookmarksRepository: BookmarksRepository? = null,
-    private val stackRepository: StackRepository? = null,
+    /** All of them: the data of one that is missing here would stay on the device after signing out. */
+    private val offlineModules: List<OfflineModule>,
     private val platformData: PlatformAccountData? = null,
-    /** How many changes of an account are waiting on this device. See [ObservePendingOfflineChangesUseCase]. */
-    private val pendingChangesOf: suspend (NextcloudAccount) -> Int = { 0 },
     // Injectable so tests can skip the platform WebView: its cleanup callback never arrives in a
     // Kotlin/Native test binary, and the logout would never finish.
     private val clearWebViewCookies: suspend () -> Unit = ::clearWebViewSession
@@ -97,7 +86,7 @@ class SessionUseCase(
 
     private suspend fun unsentChanges(): UnsentChangesException? {
         val owner = authRepository.localDataOwner() ?: return null
-        val count = pendingChangesOf(owner)
+        val count = ObservePendingOfflineChangesUseCase(offlineModules).onlyHere(owner).first()
         return if (count > 0) UnsentChangesException(count, owner) else null
     }
 
@@ -125,10 +114,6 @@ class SessionUseCase(
      *
      * Each step is isolated, so that one failure does not leave the rest of the account on disk.
      *
-     * Emptying Room is not enough: the sync state lives in Settings. If the per-board ETags or the Bookmarks
-     * root hash survived, after logging in again the server would answer 304 on an empty database, and the
-     * boards and bookmarks would look empty.
-     *
      * It also deletes the changes that have not been uploaded: the UI warns first with
      * [ObservePendingOfflineChangesUseCase].
      */
@@ -153,16 +138,9 @@ class SessionUseCase(
         logger.d { "Logout finished" }
     }
 
-    /** Room, sync state and what the platform keeps, each one isolated. */
+    /** What the modules and the platform keep, each one isolated. */
     private suspend fun clearLocalData() {
-        step("Deck database") { boardRepository.clearLocalCache() }
-        step("Deck boards ETag") { boardRepository.clearBoardsCache() }
-        step("Deck per-board stacks ETags") { stackRepository?.clearAllStacksEtags() }
-        step("News database") { newsRepository.clearLocalCache() }
-        // Notes and Bookmarks caches must not survive a logout either —
-        // they hold the previous account's data on the device.
-        step("Notes database") { notesRepository?.clearLocalCache() }
-        step("Bookmarks database + root hash") { bookmarksRepository?.clearLocalCache() }
+        for (module in offlineModules) step(module.name) { module.clearLocalData() }
         step("images and share destinations") { platformData?.clear() }
     }
 

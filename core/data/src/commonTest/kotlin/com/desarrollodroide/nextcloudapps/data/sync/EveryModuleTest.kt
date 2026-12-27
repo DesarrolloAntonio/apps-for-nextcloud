@@ -1,0 +1,164 @@
+package com.desarrollodroide.nextcloudapps.data.sync
+
+import com.desarrollodroide.nextcloudapps.data.database.entities.BookmarkTagEntity
+import com.desarrollodroide.nextcloudapps.data.database.entities.NoteEntity
+import com.desarrollodroide.nextcloudapps.data.database.entities.PendingCloneOpEntity
+import com.desarrollodroide.nextcloudapps.data.repository.deck.FakeDeckServer
+import com.desarrollodroide.nextcloudapps.domain.sync.OfflineModule
+import com.desarrollodroide.nextcloudapps.domain.usecase.deck.ManageBoardUseCase
+import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.ObservePendingOfflineChangesUseCase
+import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.SessionUseCase
+import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.SyncAllPendingChangesUseCase
+import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.UnsentChangesException
+import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
+import com.desarrollodroide.nextcloudapps.model.PollResponse
+import com.desarrollodroide.nextcloudapps.model.notes.NoteDraft
+import com.desarrollodroide.nextcloudapps.model.notes.NotesSyncStatus
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertIs
+import kotlin.test.assertTrue
+
+/** What goes through all the modules at once, with their real code and put together as in the app. */
+class EveryModuleTest {
+
+    private val modules = RealModules()
+    private val session = modules.koin.get<SessionUseCase>()
+    private lateinit var ana: NextcloudAccount
+
+    private suspend fun account(name: String) = modules.accounts
+        .createAccountFromPollResponse(PollResponse("https://c", name, "p"), "https://c", ownsAppPassword = true)
+
+    private val board = FakeDeckServer.SBoard(modules.deckServer.nextId(), "Home", "0082c9")
+    private val todo = FakeDeckServer.SStack(modules.deckServer.nextId(), board.id, "To do", 0)
+    private val milk = FakeDeckServer.SCard(modules.deckServer.nextId(), todo.id, "Milk", "")
+
+    /** Signs in and downloads something of each module that has it on the server. */
+    private suspend fun download() = with(modules) {
+        ana = account("ana")
+        session.startSession(ana).getOrThrow()
+
+        deckServer.listsHaveEtag = true
+        deckServer.boards[board.id] = board
+        deckServer.stacks[todo.id] = todo
+        deckServer.cards[milk.id] = milk
+        ManageBoardUseCase(boards, deckQueue).syncBoards(ana).getOrThrow()
+        stacks.getStacks(ana, board.id).getOrThrow()
+
+        val folder = newsServer.addFolder("Blogs")
+        newsServer.addArticle(newsServer.addFeed("https://example.org/feed", folder))
+        news.performInitialSync(ana).getOrThrow()
+    }
+
+    /** One change in each module, two in Bookmarks, and a note that waits for the user to choose a version. */
+    private suspend fun changeOffline() = with(modules) {
+        deckServer.before = { throw RuntimeException("offline") }
+        newsServer.before = { throw RuntimeException("offline") }
+        bookmarksServer.isOffline = true
+
+        boards.createBoard(ana, "Trip", "ff0000").getOrThrow()
+        news.markItemRead(ana, newsRoom.items.value.keys.single()).getOrThrow()
+        bookmarks.createBookmark(ana, "https://example.org", "Example", "", folders = listOf(-1)).getOrThrow()
+        bookmarks.createFolder(ana, "Later").getOrThrow()
+        notes.saveDraft(ana, noteId = null, NoteDraft("Shopping", "Milk", ""), opened = null).getOrThrow()
+        noteDao.upsertNote(
+            NoteEntity(
+                id = 7, title = "Ideas", content = "Mine", conflictRemoteContent = "Theirs", accountId = "ana@https://c",
+                syncStatus = NotesSyncStatus.CONFLICT
+            )
+        )
+
+        deckServer.before = {}
+        newsServer.before = {}
+        bookmarksServer.isOffline = false
+    }
+
+    private suspend fun waiting(): Map<String, Int> =
+        modules.koin.getAll<OfflineModule>().associate { it.name to it.observePendingCount(ana).first() }
+
+    @Test
+    fun `each module counts what is waiting in it`() = runTest {
+        download()
+        assertEquals(mapOf("bookmarks" to 0, "deck" to 0, "news" to 0, "notes" to 0), waiting())
+
+        changeOffline()
+
+        assertEquals(mapOf("bookmarks" to 2, "deck" to 1, "news" to 1, "notes" to 1), waiting())
+        val pending = modules.koin.get<ObservePendingOfflineChangesUseCase>()
+        assertEquals(5, pending(ana).first())
+        assertEquals(4, pending(ana, includeReading = false).first(), "reading does not start an upload")
+        assertEquals(6, pending.onlyHere(ana).first(), "the note with two versions would be lost too")
+    }
+
+    @Test
+    fun `the background upload empties every queue`() = runTest {
+        download()
+        changeOffline()
+
+        val outcome = modules.koin.get<SyncAllPendingChangesUseCase>()()
+
+        assertEquals(emptyList(), outcome.failedModules)
+        assertTrue(outcome.allSucceeded, "what waits for the user is not for trying again")
+        assertEquals(setOf(0), waiting().values.toSet())
+        assertTrue(modules.deckServer.boards.values.any { it.title == "Trip" })
+        assertTrue(modules.newsServer.articles.values.none { it.unread })
+        assertEquals(listOf("Example"), modules.bookmarksServer.marks.values.map { it.title })
+    }
+
+    /** How many rows are in each table, and how many things are known about the server. */
+    private fun kept(): Map<String, Int> = with(modules) {
+        val deck = deckDatabase.store
+        mapOf(
+            "bookmarks" to bookmarkDao.stored.size, "bookmark folders" to bookmarkFolderDao.stored.size,
+            "bookmark tags" to bookmarkTagDao.stored.size, "bookmark hashes" to bookmarksSettings.keys.size,
+            "boards" to deck.boards.size, "stacks" to deck.stacks.size, "cards" to deck.cards.size,
+            "card copies" to deck.cloneOps.size, "Deck ETags" to deckSettings.keys.size,
+            "news folders" to newsRoom.folders.value.size, "feeds" to newsRoom.feeds.value.size,
+            "articles" to newsRoom.items.value.size, "whether News is whole" to if (newsMemory.hasAllArticles) 1 else 0,
+            "notes" to noteDao.stored.size
+        )
+    }
+
+    /** And of what is not changed offline above. */
+    private suspend fun fillTheRest() = with(modules) {
+        bookmarkTagDao.upsertTags(listOf(BookmarkTagEntity("kotlin", accountId = "ana@https://c")))
+        bookmarksSettings.putString("bookmarks_root_hash_1", "abc")
+        deckDatabase.pendingCloneOpDao().insert(PendingCloneOpEntity(-9, milk.id, board.id, todo.id))
+    }
+
+    @Test
+    fun `another account asks first and then nothing of any module stays on the device`() = runTest {
+        // Whoever signs in next would see it, and what had not been uploaded would go up to their server.
+        download()
+        changeOffline()
+        fillTheRest()
+        val before = kept()
+        assertEquals(emptyMap(), before.filterValues { it == 0 }, "without anything to delete it would prove nothing")
+
+        val asked = session.startSession(account("maria")).exceptionOrNull()
+
+        assertIs<UnsentChangesException>(asked)
+        assertEquals("ana", asked.owner.username)
+        assertEquals(before, kept(), "nothing is deleted yet")
+
+        session.startSession(account("maria"), discardUnsentChanges = true).getOrThrow()
+
+        assertEquals(emptyMap(), kept().filterValues { it != 0 })
+    }
+
+    @Test
+    fun `boards that cannot be deleted do not keep their ETags nor the other modules`() = runTest {
+        // With the ETags still here, whoever signs in next would get a 304 and would see no boards.
+        download()
+        changeOffline()
+        modules.deckDatabase.store.onWrite = { throw IllegalStateException("disk full") }
+
+        session.startSession(account("maria"), discardUnsentChanges = true).getOrThrow()
+
+        val kept = kept()
+        assertEquals(0, kept["Deck ETags"])
+        assertEquals(listOf(0, 0, 0), listOf(kept["bookmarks"], kept["articles"], kept["notes"]))
+    }
+}

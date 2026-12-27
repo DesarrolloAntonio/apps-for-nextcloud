@@ -6,8 +6,6 @@ import com.desarrollodroide.nextcloudapps.domain.usecase.bookmarks.ManageFolders
 import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.SessionUseCase
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.viewmodel.FakeAuthRepository
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.viewmodel.FakeBookmarksRepository
-import com.desarrollodroide.nextcloudapps.feature.bookmarks.viewmodel.MinimalFakeBoardRepository
-import com.desarrollodroide.nextcloudapps.feature.bookmarks.viewmodel.MinimalFakeNewsRepository
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.viewmodel.testAccount
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.viewmodel.testBookmark
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.viewmodel.testFolder
@@ -87,7 +85,7 @@ class ShareBookmarkViewModelTest {
         lastFolderId: Int? = null
     ) = ShareBookmarkViewModel(
         sharedLink = sharedLink,
-        sessionUseCase = SessionUseCase(authRepo, MinimalFakeBoardRepository(), MinimalFakeNewsRepository()),
+        sessionUseCase = SessionUseCase(authRepo, offlineModules = emptyList()),
         manageBookmarks = ManageBookmarksUseCase(bookmarksRepo),
         manageFolders = ManageFoldersUseCase(bookmarksRepo),
         getBookmarks = GetBookmarksUseCase(bookmarksRepo),

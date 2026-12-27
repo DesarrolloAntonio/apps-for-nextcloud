@@ -35,7 +35,6 @@ import kotlinx.coroutines.test.setMain
 class NewsViewModelTest {
 
     private lateinit var authRepo: FakeAuthRepository
-    private lateinit var boardRepo: MinimalFakeBoardRepository
     private lateinit var newsRepo: FakeNewsRepository
     private lateinit var prefsRepo: FakeNewsPreferencesRepository
     private lateinit var syncManager: FakeNewsSyncManager
@@ -44,7 +43,6 @@ class NewsViewModelTest {
     fun setup() {
         Dispatchers.setMain(UnconfinedTestDispatcher())
         authRepo = FakeAuthRepository()
-        boardRepo = MinimalFakeBoardRepository()
         newsRepo = FakeNewsRepository()
         prefsRepo = FakeNewsPreferencesRepository()
         syncManager = FakeNewsSyncManager()
@@ -61,7 +59,7 @@ class NewsViewModelTest {
      * for tests that need an active account.
      */
     private fun createViewModel(): NewsViewModel {
-        val sessionUseCase = SessionUseCase(authRepo, boardRepo, newsRepo, clearWebViewCookies = {})
+        val sessionUseCase = SessionUseCase(authRepo, offlineModules = emptyList(), clearWebViewCookies = {})
         val getNewsItemsUseCase = GetNewsItemsUseCase(newsRepo)
         val manageNewsItemsUseCase = ManageNewsItemsUseCase(newsRepo)
         val manageNewsFeedsUseCase = ManageNewsFeedsUseCase(newsRepo)

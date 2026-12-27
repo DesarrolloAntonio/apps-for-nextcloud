@@ -37,8 +37,6 @@ import kotlin.test.assertTrue
 class NotesViewModelTest {
 
     private lateinit var authRepo: FakeAuthRepository
-    private lateinit var boardRepo: MinimalFakeBoardRepository
-    private lateinit var newsRepo: MinimalFakeNewsRepository
     private lateinit var notesRepo: FakeNotesRepository
     private lateinit var syncManager: FakeNotesSyncManager
 
@@ -46,8 +44,6 @@ class NotesViewModelTest {
     fun setup() {
         Dispatchers.setMain(UnconfinedTestDispatcher())
         authRepo = FakeAuthRepository()
-        boardRepo = MinimalFakeBoardRepository()
-        newsRepo = MinimalFakeNewsRepository()
         notesRepo = FakeNotesRepository()
         syncManager = FakeNotesSyncManager()
     }
@@ -67,7 +63,7 @@ class NotesViewModelTest {
             manageNotesUseCase = ManageNotesUseCase(notesRepo),
             syncNotesUseCase = SyncNotesUseCase(syncManager),
             resolveNoteConflictUseCase = ResolveNoteConflictUseCase(notesRepo),
-            sessionUseCase = SessionUseCase(authRepo, boardRepo, newsRepo, clearWebViewCookies = {}),
+            sessionUseCase = SessionUseCase(authRepo, offlineModules = emptyList(), clearWebViewCookies = {}),
             settingsRepository = FakeSettingsRepository()
         )
     }

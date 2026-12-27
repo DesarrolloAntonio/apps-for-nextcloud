@@ -40,7 +40,6 @@ class BoardsListViewModelTest {
     private lateinit var prefsRepo: FakeDeckPreferencesRepository
     private lateinit var userRepo: FakeUserRepository
     private lateinit var syncManager: FakeSyncManager
-    private lateinit var newsRepo: MinimalFakeNewsRepository
 
     @BeforeTest
     fun setup() {
@@ -52,7 +51,6 @@ class BoardsListViewModelTest {
         prefsRepo = FakeDeckPreferencesRepository()
         userRepo = FakeUserRepository()
         syncManager = FakeSyncManager()
-        newsRepo = MinimalFakeNewsRepository()
     }
 
     @AfterTest

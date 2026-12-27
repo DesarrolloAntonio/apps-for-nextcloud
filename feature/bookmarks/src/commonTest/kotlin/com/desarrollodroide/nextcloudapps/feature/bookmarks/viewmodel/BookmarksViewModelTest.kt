@@ -38,8 +38,6 @@ class BookmarksViewModelTest {
 
     private lateinit var bookmarksRepo: FakeBookmarksRepository
     private lateinit var authRepo: FakeAuthRepository
-    private lateinit var boardRepo: MinimalFakeBoardRepository
-    private lateinit var newsRepo: MinimalFakeNewsRepository
     private lateinit var syncManager: FakeBookmarksSyncManager
 
     @BeforeTest
@@ -47,8 +45,6 @@ class BookmarksViewModelTest {
         Dispatchers.setMain(UnconfinedTestDispatcher())
         bookmarksRepo = FakeBookmarksRepository()
         authRepo = FakeAuthRepository()
-        boardRepo = MinimalFakeBoardRepository()
-        newsRepo = MinimalFakeNewsRepository()
         syncManager = FakeBookmarksSyncManager()
     }
 
@@ -68,7 +64,7 @@ class BookmarksViewModelTest {
             manageTagsUseCase = ManageTagsUseCase(bookmarksRepo),
             manageSharesUseCase = ManageSharesUseCase(bookmarksRepo),
             syncPendingBookmarksUseCase = SyncPendingBookmarksUseCase(syncManager),
-            sessionUseCase = SessionUseCase(authRepo, boardRepo, newsRepo, clearWebViewCookies = {})
+            sessionUseCase = SessionUseCase(authRepo, offlineModules = emptyList(), clearWebViewCookies = {})
         )
     }
 

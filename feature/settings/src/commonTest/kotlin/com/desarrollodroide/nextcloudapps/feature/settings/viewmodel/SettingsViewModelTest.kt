@@ -30,24 +30,16 @@ class SettingsViewModelTest {
 
     private lateinit var settingsRepo: FakeSettingsRepository
     private lateinit var authRepo: FakeAuthRepository
-    private lateinit var boardRepo: MinimalFakeBoardRepository
-    private lateinit var newsRepo: MinimalFakeNewsRepository
-    private lateinit var deckSync: FakeDeckSyncManager
-    private lateinit var notesSync: FakeNotesSyncManager
-    private lateinit var bookmarksSync: FakeBookmarksSyncManager
-    private lateinit var newsSync: FakeNewsSyncManager
+    private lateinit var deck: FakeOfflineModule
+    private lateinit var notes: FakeOfflineModule
 
     @BeforeTest
     fun setup() {
         Dispatchers.setMain(UnconfinedTestDispatcher())
         settingsRepo = FakeSettingsRepository()
         authRepo = FakeAuthRepository().apply { currentSession = testAccount() }
-        boardRepo = MinimalFakeBoardRepository()
-        newsRepo = MinimalFakeNewsRepository()
-        deckSync = FakeDeckSyncManager()
-        notesSync = FakeNotesSyncManager()
-        bookmarksSync = FakeBookmarksSyncManager()
-        newsSync = FakeNewsSyncManager()
+        deck = FakeOfflineModule("deck")
+        notes = FakeOfflineModule("notes")
     }
 
     @AfterTest
@@ -57,13 +49,8 @@ class SettingsViewModelTest {
 
     private fun createViewModel() = SettingsViewModel(
         settingsRepository = settingsRepo,
-        sessionUseCase = SessionUseCase(authRepo, boardRepo, newsRepo, clearWebViewCookies = {}),
-        observePendingOfflineChangesUseCase = ObservePendingOfflineChangesUseCase(
-            deckSyncManager = deckSync,
-            notesSyncManager = notesSync,
-            bookmarksSyncManager = bookmarksSync,
-            newsSyncManager = newsSync
-        )
+        sessionUseCase = SessionUseCase(authRepo, listOf(deck, notes), clearWebViewCookies = {}),
+        observePendingOfflineChangesUseCase = ObservePendingOfflineChangesUseCase(listOf(deck, notes))
     )
 
     // MARK: - Appearance
@@ -189,7 +176,7 @@ class SettingsViewModelTest {
     @Test
     fun `without a session there is no account or pending changes and no counter is observed`() = runTest {
         authRepo.currentSession = null
-        deckSync.pendingCount.value = 3
+        deck.pendingCount.value = 3
 
         val state = createViewModel().state.value
 
@@ -197,38 +184,21 @@ class SettingsViewModelTest {
         assertEquals("", state.username)
         assertEquals("", state.displayName)
         assertEquals(0, state.pendingOfflineChanges, "without a session there is nothing pending to lose")
-        assertTrue(notesSync.observedAccounts.isEmpty())
-        assertTrue(newsSync.observedAccountIds.isEmpty())
+        assertTrue(notes.observedAccounts.isEmpty())
     }
 
     // MARK: - Pending uploads
 
     @Test
-    fun `pending changes add up over the four modules`() = runTest {
-        // Powers of two: any missing module gives a different sum, and which one is missing can be
-        // read from the number.
+    fun `pending changes add up over the modules`() = runTest {
         authRepo.currentSession = testAccount(id = "account-1")
-        deckSync.pendingCount.value = 1
-        notesSync.pendingCount.value = 2
-        bookmarksSync.pendingCount.value = 4
-        newsSync.pendingCount.value = 8
+        deck.pendingCount.value = 1
+        notes.pendingCount.value = 2
 
         val viewModel = createViewModel()
 
-        assertEquals(15, viewModel.state.value.pendingOfflineChanges)
-        assertEquals("account-1", notesSync.observedAccounts.single().id)
-        assertEquals(listOf("account-1"), newsSync.observedAccountIds)
-    }
-
-    @Test
-    fun `a pending change only in News also warns`() = runTest {
-        // With an article marked as read offline, the logout dialog must warn: otherwise the mark
-        // is lost on sign-out.
-        newsSync.pendingCount.value = 1
-
-        val viewModel = createViewModel()
-
-        assertEquals(1, viewModel.state.value.pendingOfflineChanges)
+        assertEquals(3, viewModel.state.value.pendingOfflineChanges)
+        assertEquals("account-1", notes.observedAccounts.single().id)
     }
 
     @Test
@@ -236,11 +206,11 @@ class SettingsViewModelTest {
         val viewModel = createViewModel()
         assertEquals(0, viewModel.state.value.pendingOfflineChanges)
 
-        deckSync.pendingCount.value = 3
+        deck.pendingCount.value = 3
         assertEquals(3, viewModel.state.value.pendingOfflineChanges)
 
-        deckSync.pendingCount.value = 0
-        notesSync.pendingCount.value = 1
+        deck.pendingCount.value = 0
+        notes.pendingCount.value = 1
         assertEquals(1, viewModel.state.value.pendingOfflineChanges)
     }
 
@@ -253,8 +223,8 @@ class SettingsViewModelTest {
 
         viewModel.logout()
 
-        assertEquals(1, boardRepo.clearLocalCacheCalls)
-        assertEquals(1, newsRepo.clearLocalCacheCalls)
+        assertEquals(1, deck.clearLocalDataCalls)
+        assertEquals(1, notes.clearLocalDataCalls)
         assertEquals(1, authRepo.clearSessionCalls)
         assertTrue(viewModel.state.value.shouldNavigateToLogin)
         assertFalse(viewModel.state.value.isLoading)
@@ -263,7 +233,7 @@ class SettingsViewModelTest {
     @Test
     fun `while logging out it shows loading and does not navigate yet`() = runTest {
         val gate = CompletableDeferred<Unit>()
-        boardRepo.clearLocalCacheGate = gate
+        deck.clearLocalDataGate = gate
         val viewModel = createViewModel()
 
         viewModel.logout()
@@ -287,13 +257,13 @@ class SettingsViewModelTest {
         // Note: the `catch` in `SettingsViewModel.logout` cannot be reached with the real
         // `SessionUseCase`, because it swallows the exception of each step. What really happens
         // when something fails is this.
-        boardRepo.clearLocalCacheThrows = true
+        deck.clearLocalDataThrows = true
         val viewModel = createViewModel()
 
         viewModel.logout()
 
-        assertEquals(1, boardRepo.clearLocalCacheCalls)
-        assertEquals(1, newsRepo.clearLocalCacheCalls, "the later steps run anyway")
+        assertEquals(1, deck.clearLocalDataCalls)
+        assertEquals(1, notes.clearLocalDataCalls, "the later steps run anyway")
         assertEquals(1, authRepo.clearSessionCalls, "and the session is dropped")
         assertTrue(viewModel.state.value.shouldNavigateToLogin)
         assertFalse(viewModel.state.value.isLoading)
@@ -311,7 +281,7 @@ class SettingsViewModelTest {
         assertFalse(viewModel.state.value.shouldNavigateToLogin)
 
         authRepo.currentSession = testAccount()
-        deckSync.pendingCount.value = 5
+        deck.pendingCount.value = 5
 
         // The emission arrives (the counterpart: the state did change)…
         assertEquals(5, viewModel.state.value.pendingOfflineChanges)
@@ -327,7 +297,7 @@ class SettingsViewModelTest {
         assertEquals("", viewModel.state.value.username)
 
         authRepo.currentSession = testAccount(id = "a", username = "alice", displayName = null)
-        deckSync.pendingCount.value = 2
+        deck.pendingCount.value = 2
         assertEquals("alice", viewModel.state.value.username)
         assertEquals(2, viewModel.state.value.pendingOfflineChanges)
 

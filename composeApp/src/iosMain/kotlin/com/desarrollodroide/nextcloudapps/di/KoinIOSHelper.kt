@@ -140,7 +140,7 @@ class KoinIOSHelper : KoinComponent {
     // MARK: - Repositories & UseCases (for auth state checking)
 
     /**
-     * Uploads what was left without network in the four modules (see
+     * Uploads what was left without network in every module (see
      * `SyncAllPendingChangesUseCase`). `PendingSyncCoordinator` calls it when the app returns to
      * the foreground and from the background task. Returns how many changes it uploaded.
      */

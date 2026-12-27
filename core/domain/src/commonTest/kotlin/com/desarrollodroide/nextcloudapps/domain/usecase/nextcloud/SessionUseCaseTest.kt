@@ -16,8 +16,8 @@ import kotlin.test.assertTrue
 class SessionUseCaseTest {
 
     private lateinit var authRepository: FakeAuthRepository
-    private lateinit var boardRepository: FakeBoardRepository
-    private lateinit var newsRepository: FakeNewsRepository
+    private lateinit var deck: FakeOfflineModule
+    private lateinit var notes: FakeOfflineModule
     private lateinit var useCase: SessionUseCase
     private var webViewClears = 0
     private var platformClears = 0
@@ -25,18 +25,15 @@ class SessionUseCaseTest {
     @BeforeTest
     fun setup() {
         authRepository = FakeAuthRepository()
-        boardRepository = FakeBoardRepository()
-        newsRepository = FakeNewsRepository()
+        deck = FakeOfflineModule("deck")
+        notes = FakeOfflineModule("notes")
         useCase = SessionUseCase(
-            authRepository, boardRepository, newsRepository,
+            authRepository,
+            offlineModules = listOf(deck, notes),
             platformData = { platformClears++ },
-            pendingChangesOf = { if (it == authRepository.localDataOwner) unsent else 0 },
             clearWebViewCookies = { webViewClears++ }
         )
     }
-
-    /** The changes that the owner of what is on the device has not uploaded. */
-    private var unsent = 0
 
     // MARK: - getCurrentSession
 
@@ -83,13 +80,12 @@ class SessionUseCaseTest {
     // MARK: - logout
 
     @Test
-    fun `logout clears session and all caches`() = runTest {
+    fun `logout clears the session and every module`() = runTest {
         useCase.logout()
 
         assertEquals(1, authRepository.clearSessionCalls.size)
-        assertEquals(1, boardRepository.clearLocalCacheCalls.size)
-        assertEquals(1, boardRepository.clearBoardsCacheCalls.size)
-        assertEquals(1, newsRepository.clearLocalCacheCalls.size)
+        assertEquals(1, deck.clears)
+        assertEquals(1, notes.clears)
         assertEquals(1, webViewClears)
         assertEquals(1, platformClears)
     }
@@ -98,13 +94,12 @@ class SessionUseCaseTest {
 
     @Test
     fun `signInAgain clears the session but keeps the local data`() = runTest {
-        // The pair of `logout clears session and all caches`: after a rejected session the normal thing is to
+        // The pair of `logout clears the session and every module`: after a rejected session the normal thing is to
         // sign in again with the same account, and the changes not yet uploaded have to still be there.
         useCase.signInAgain()
 
         assertEquals(1, authRepository.clearSessionCalls.size)
-        assertEquals(0, boardRepository.clearLocalCacheCalls.size)
-        assertEquals(0, newsRepository.clearLocalCacheCalls.size)
+        assertEquals(0, deck.clears + notes.clears)
         assertEquals(0, platformClears)
     }
 
@@ -137,8 +132,7 @@ class SessionUseCaseTest {
         useCase.startSession(testAccount().copy(appPassword = "a new one"))
 
         assertEquals("a new one", authRepository.saveSessionCalls.last().appPassword)
-        assertEquals(0, boardRepository.clearLocalCacheCalls.size)
-        assertEquals(0, newsRepository.clearLocalCacheCalls.size)
+        assertEquals(0, deck.clears + notes.clears)
     }
 
     @Test
@@ -148,13 +142,11 @@ class SessionUseCaseTest {
         useCase.startSession(testAccount())
         useCase.signInAgain()
         var sessionsWhenCleared = -1
-        boardRepository.onClearLocalCache = { sessionsWhenCleared = authRepository.saveSessionCalls.size }
+        notes.onClear = { sessionsWhenCleared = authRepository.saveSessionCalls.size }
 
         useCase.startSession(testAccount().copy(username = "another"))
 
-        assertEquals(1, boardRepository.clearLocalCacheCalls.size)
-        assertEquals(1, boardRepository.clearBoardsCacheCalls.size)
-        assertEquals(1, newsRepository.clearLocalCacheCalls.size)
+        assertEquals(listOf(1, 1), listOf(deck.clears, notes.clears))
         assertEquals(1, platformClears)
         assertEquals(1, sessionsWhenCleared, "the new session starts the uploads, so the data has to be gone before")
     }
@@ -163,21 +155,23 @@ class SessionUseCaseTest {
     fun `with something not uploaded another account does not sign in without asking`() = runTest {
         useCase.startSession(testAccount())
         useCase.signInAgain()
-        unsent = 3
+        // The second one is not in the queue: it waits for the user, but it would be lost all the same.
+        deck.waiting = 2
+        notes.waitingForTheUser = 1
         val another = testAccount().copy(username = "another")
 
         val failure = useCase.startSession(another).exceptionOrNull()
 
         val asked = assertIs<UnsentChangesException>(failure)
         assertEquals(3 to "testuser", asked.count to asked.owner.username)
-        assertEquals(0, boardRepository.clearLocalCacheCalls.size, "nothing is deleted yet")
+        assertEquals(0, deck.clears + notes.clears, "nothing is deleted yet")
         assertEquals(testAccount(), authRepository.localDataOwner)
         assertEquals(listOf(testAccount()), authRepository.saveSessionCalls, "nor has it signed in")
         assertEquals(0, authRepository.revokedPasswords.size, "its password is still of use if the user goes on")
 
         useCase.startSession(another, discardUnsentChanges = true).getOrThrow()
 
-        assertEquals(1, boardRepository.clearLocalCacheCalls.size)
+        assertEquals(listOf(1, 1), listOf(deck.clears, notes.clears))
         assertEquals(another, authRepository.saveSessionCalls.last())
     }
 
@@ -194,7 +188,7 @@ class SessionUseCaseTest {
     fun `the first sign in has nothing to delete`() = runTest {
         useCase.startSession(testAccount())
 
-        assertEquals(0, boardRepository.clearLocalCacheCalls.size)
+        assertEquals(0, deck.clears + notes.clears)
         assertEquals(testAccount(), authRepository.saveSessionCalls.single())
     }
 
@@ -228,35 +222,19 @@ class SessionUseCaseTest {
         assertNull(result)
     }
 
-    // MARK: - clearSavedCredentials
-
     // MARK: - Logout has to leave the device clean
 
     @Test
-    fun `logout clears the per-board stacks ETags`() = runTest {
-        // Those ETags live in Settings, not in Room, so clearLocalCache() does not touch them. If they
-        // survived, after logging in again the server would answer 304 on an empty database and the boards
-        // would look EMPTY.
-        val stackRepository = com.desarrollodroide.nextcloudapps.domain.usecase.deck.FakeStackRepository()
-        val useCase = SessionUseCase(
-            authRepository, boardRepository, newsRepository,
-            stackRepository = stackRepository,
-            clearWebViewCookies = {}
-        )
-
-        useCase.logout()
-
-        assertEquals(1, stackRepository.clearAllStacksEtagsCalls)
-    }
-
-    @Test
-    fun `logout clears the session LAST - after every cache`() = runTest {
+    fun `logout clears the session LAST - after every module`() = runTest {
         // The other way round, a cleanup step that needs the account finds it already dropped.
+        val sessionsWhenCleared = mutableListOf<Int>()
+        deck.onClear = { sessionsWhenCleared += authRepository.clearSessionCalls.size }
+        notes.onClear = { sessionsWhenCleared += authRepository.clearSessionCalls.size }
+
         useCase.logout()
 
+        assertEquals(listOf(0, 0), sessionsWhenCleared)
         assertEquals(1, authRepository.clearSessionCalls.size)
-        assertEquals(1, boardRepository.clearLocalCacheCalls.size)
-        assertEquals(1, newsRepository.clearLocalCacheCalls.size)
     }
 
     @Test
@@ -291,14 +269,11 @@ class SessionUseCaseTest {
     fun `logout keeps clearing the rest when one step throws`() = runTest {
         // Otherwise a failure in the first step would abort all the others and leave half of the previous
         // account on disk.
-        boardRepository.clearLocalCacheThrows = true
+        deck.onClear = { throw IllegalStateException("boom") }
 
         useCase.logout()
 
-        assertEquals(
-            1, newsRepository.clearLocalCacheCalls.size,
-            "a failure while cleaning Deck prevented cleaning News"
-        )
+        assertEquals(1, notes.clears, "a failure while cleaning Deck prevented cleaning Notes")
         assertEquals(
             1, authRepository.clearSessionCalls.size,
             "a failure while cleaning Deck prevented closing the session"

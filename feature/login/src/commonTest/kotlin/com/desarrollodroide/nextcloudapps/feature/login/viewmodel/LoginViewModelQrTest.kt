@@ -37,7 +37,7 @@ class LoginViewModelQrTest {
         Dispatchers.setMain(UnconfinedTestDispatcher())
         authRepo = FakeAuthRepository()
         loginUseCase = LoginUseCase(authRepo)
-        sessionUseCase = SessionUseCase(authRepo, MinimalFakeBoardRepository(), MinimalFakeNewsRepository(), clearWebViewCookies = {})
+        sessionUseCase = SessionUseCase(authRepo, offlineModules = emptyList(), clearWebViewCookies = {})
     }
 
     @AfterTest

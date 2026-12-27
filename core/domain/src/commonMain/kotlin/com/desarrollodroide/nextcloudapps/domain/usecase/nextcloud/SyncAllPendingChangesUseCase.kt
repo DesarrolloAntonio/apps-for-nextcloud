@@ -1,10 +1,8 @@
 package com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud
 
 import com.desarrollodroide.nextcloudapps.domain.repository.nextcloud.AuthRepository
-import com.desarrollodroide.nextcloudapps.domain.sync.BookmarksSyncManagerContract
-import com.desarrollodroide.nextcloudapps.domain.sync.NewsSyncManagerContract
-import com.desarrollodroide.nextcloudapps.domain.sync.NotesSyncManagerContract
-import com.desarrollodroide.nextcloudapps.domain.sync.SyncManager
+import com.desarrollodroide.nextcloudapps.domain.sync.OfflineModule
+import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import kotlinx.coroutines.flow.first
 
 /**
@@ -20,26 +18,22 @@ data class PendingSyncOutcome(
 }
 
 /**
- * Uploads whatever is left in the offline queue of **all four modules**, one after another.
+ * Uploads whatever is left in the offline queue of **every module**, one after another.
  *
  * The screens only upload their own module, so without this a bookmark saved offline from the share sheet would
- * stay on the phone until Bookmarks is opened. It calls the same uploads the screens use (the
- * `SyncPending*UseCase` of each module are thin wrappers over these same managers). It is triggered outside the
+ * stay on the phone until Bookmarks is opened. It calls the same uploads the screens use. It is triggered outside the
  * screens by Android (WorkManager, when the network comes back, even if the app is closed) and iOS (on
  * returning to the foreground and in the background with `BGTaskScheduler`).
  *
- * A module that fails does not stop the others. It is the pair of [ObservePendingOfflineChangesUseCase]: a new
- * module with an offline queue has to be added to both.
+ * A module that fails does not stop the others.
  */
 class SyncAllPendingChangesUseCase(
     private val authRepository: AuthRepository,
-    private val observePendingChanges: ObservePendingOfflineChangesUseCase,
-    private val deckSyncManager: SyncManager,
-    private val notesSyncManager: NotesSyncManagerContract,
-    private val bookmarksSyncManager: BookmarksSyncManagerContract,
-    private val newsSyncManager: NewsSyncManagerContract
+    private val offlineModules: List<OfflineModule>
 ) {
-    /** How many changes are still not uploaded, adding up the four modules. 0 without a session. */
+    private val observePendingChanges = ObservePendingOfflineChangesUseCase(offlineModules)
+
+    /** How many changes are still not uploaded, adding up all the modules. 0 without a session. */
     suspend fun pendingCount(): Int {
         val account = authRepository.getCurrentSession() ?: return 0
         return observePendingChanges(account).first()
@@ -50,20 +44,27 @@ class SyncAllPendingChangesUseCase(
         var synced = 0
         val failed = mutableListOf<String>()
 
-        suspend fun run(module: String, push: suspend () -> Result<Int>) {
+        for (module in inUploadOrder(account)) {
             val result = try {
-                push()
+                module.pushPending(account)
             } catch (e: Exception) {
                 Result.failure(e)
             }
-            result.onSuccess { synced += it }.onFailure { failed += module }
+            result.onSuccess { synced += it }.onFailure { failed += module.name }
         }
 
-        run("bookmarks") { bookmarksSyncManager.pushPending(account) }
-        run("notes") { notesSyncManager.pushPending(account) }
-        run("deck") { deckSyncManager.syncPendingOperations(account) }
-        run("news") { newsSyncManager.pushPendingChanges(account.id, waitForInFlight = true) }
-
         return PendingSyncOutcome(synced, failed, stillWaiting = observePendingChanges(account).first())
+    }
+
+    /**
+     * In the background there may not be time for all. So what was written goes before what was only read, and the
+     * shortest queue first: a note does not wait for twenty cards.
+     */
+    private suspend fun inUploadOrder(account: NextcloudAccount): List<OfflineModule> {
+        val waiting = offlineModules.associateWith { module ->
+            // One that cannot be counted does not stop the others.
+            try { module.observePendingCount(account).first() } catch (e: Exception) { Int.MAX_VALUE }
+        }
+        return offlineModules.sortedWith(compareBy({ it.isFilledByReading }, { waiting[it] }))
     }
 }

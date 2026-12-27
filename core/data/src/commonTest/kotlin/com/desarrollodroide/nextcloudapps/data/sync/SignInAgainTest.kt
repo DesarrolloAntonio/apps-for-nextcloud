@@ -1,16 +1,10 @@
 package com.desarrollodroide.nextcloudapps.data.sync
 
-import com.desarrollodroide.nextcloudapps.data.repository.deck.FakeDeckDatabase
-import com.desarrollodroide.nextcloudapps.data.repository.deck.FakeDeckServer
-import com.desarrollodroide.nextcloudapps.data.repository.deck.StubActivityApi
-import com.desarrollodroide.nextcloudapps.data.repository.deck.board.BoardRepositoryImpl
-import com.desarrollodroide.nextcloudapps.data.repository.news.FakeNewsRoom
-import com.desarrollodroide.nextcloudapps.data.repository.news.FakeNewsServer
-import com.desarrollodroide.nextcloudapps.data.repository.news.NewsRepositoryImpl
 import com.desarrollodroide.nextcloudapps.data.repository.nextcloud.AuthRepositoryImpl
 import com.desarrollodroide.nextcloudapps.data.repository.notes.FakeNoteDao
 import com.desarrollodroide.nextcloudapps.data.repository.notes.NotesRepositoryImpl
 import com.desarrollodroide.nextcloudapps.data.security.SecureSettings
+import com.desarrollodroide.nextcloudapps.domain.sync.NotesOfflineModule
 import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.SessionUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.UnsentChangesException
 import com.desarrollodroide.nextcloudapps.model.LoginFlowResponse
@@ -21,8 +15,6 @@ import com.desarrollodroide.nextcloudapps.network.api.nextcloud.AppPasswordResul
 import com.desarrollodroide.nextcloudapps.network.api.nextcloud.NextcloudAuthApi
 import com.desarrollodroide.nextcloudapps.network.api.nextcloud.UserInfo
 import com.desarrollodroide.nextcloudapps.network.ktor.NextcloudNetworkSession
-import com.russhwolf.settings.MapSettings
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
@@ -51,16 +43,9 @@ class SignInAgainTest {
         val accounts = AuthRepositoryImpl(
             TheSamePerson, SettingsInMemory(), NextcloudNetworkSession(), StandardTestDispatcher(testScheduler)
         )
-        val room = FakeNewsRoom()
         val session = SessionUseCase(
             authRepository = accounts,
-            boardRepository =
-                BoardRepositoryImpl(FakeDeckServer(), StubActivityApi(), FakeDeckDatabase(), MapSettings()) { 0 },
-            newsRepository = NewsRepositoryImpl(
-                FakeNewsServer(), room.itemDao, room.feedDao, room.folderDao, NewsSyncMemory(MapSettings())
-            ),
-            notesRepository = notes,
-            pendingChangesOf = { NotesSyncManager(FakeNotesServer(), dao).observePendingSyncCount(it).first() },
+            offlineModules = listOf(NotesOfflineModule(NotesSyncManager(FakeNotesServer(), dao), notes)),
             clearWebViewCookies = {}
         )
         suspend fun signIn(name: String, address: String, isLosingThem: Boolean = false): Result<Unit> {

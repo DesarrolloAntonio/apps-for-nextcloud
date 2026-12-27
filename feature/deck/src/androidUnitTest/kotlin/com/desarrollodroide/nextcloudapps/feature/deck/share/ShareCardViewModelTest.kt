@@ -7,7 +7,6 @@ import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.FakeAuthReposit
 import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.FakeBoardRepository
 import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.FakeCardRepository
 import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.FakeStackRepository
-import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.MinimalFakeNewsRepository
 import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.testAccount
 import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.testBoard
 import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.testCard
@@ -82,7 +81,7 @@ class ShareCardViewModelTest {
         isOnline: () -> Boolean = { true }
     ) = ShareCardViewModel(
         shared = shared,
-        sessionUseCase = SessionUseCase(authRepo, boardRepo, MinimalFakeNewsRepository()),
+        sessionUseCase = SessionUseCase(authRepo, offlineModules = emptyList()),
         observeBoards = ObserveBoardsUseCase(authRepo, boardRepo, stackRepo),
         manageCards = ManageCardsUseCase(cardRepo),
         lastBoardId = lastBoardId,

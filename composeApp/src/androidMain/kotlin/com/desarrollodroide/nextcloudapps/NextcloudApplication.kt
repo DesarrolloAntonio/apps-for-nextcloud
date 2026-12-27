@@ -62,7 +62,7 @@ class NextcloudApplication : Application() {
                     if (account == null) {
                         flowOf(0)
                     } else {
-                        get<ObservePendingOfflineChangesUseCase>()(account, includeNews = false)
+                        get<ObservePendingOfflineChangesUseCase>()(account, includeReading = false)
                     }
                 }
                 .map { it > 0 }

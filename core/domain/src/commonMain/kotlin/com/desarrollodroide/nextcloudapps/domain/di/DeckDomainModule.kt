@@ -1,5 +1,7 @@
 package com.desarrollodroide.nextcloudapps.domain.di
 
+import com.desarrollodroide.nextcloudapps.domain.sync.DeckOfflineModule
+import com.desarrollodroide.nextcloudapps.domain.sync.OfflineModule
 import com.desarrollodroide.nextcloudapps.domain.usecase.deck.CreateBoardUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.deck.DeckPreferencesUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.deck.GetUpcomingCardsUseCase
@@ -12,9 +14,12 @@ import com.desarrollodroide.nextcloudapps.domain.usecase.deck.ManageCommentsUseC
 import com.desarrollodroide.nextcloudapps.domain.usecase.deck.ManageStacksUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.deck.ObserveBoardsUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.deck.SyncPendingOperationsUseCase
+import org.koin.core.qualifier.named
 import org.koin.dsl.module
 
 val deckDomainModule = module {
+    factory<OfflineModule>(named("deck")) { DeckOfflineModule(get(), get(), get()) }
+
     // Board Use Cases
     factory { CreateBoardUseCase(get()) }
     // One for everybody: it is what keeps two syncs of the boards from overlapping.

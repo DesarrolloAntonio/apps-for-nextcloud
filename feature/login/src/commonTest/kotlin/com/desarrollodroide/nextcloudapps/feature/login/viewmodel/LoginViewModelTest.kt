@@ -33,8 +33,6 @@ import kotlinx.coroutines.test.setMain
 class LoginViewModelTest {
 
     private lateinit var authRepo: FakeAuthRepository
-    private lateinit var boardRepo: MinimalFakeBoardRepository
-    private lateinit var newsRepo: MinimalFakeNewsRepository
     private lateinit var loginUseCase: LoginUseCase
     private lateinit var sessionUseCase: SessionUseCase
 
@@ -42,11 +40,9 @@ class LoginViewModelTest {
     fun setup() {
         Dispatchers.setMain(UnconfinedTestDispatcher())
         authRepo = FakeAuthRepository()
-        boardRepo = MinimalFakeBoardRepository()
-        newsRepo = MinimalFakeNewsRepository()
         loginUseCase = LoginUseCase(authRepo)
         sessionUseCase =
-            SessionUseCase(authRepo, boardRepo, newsRepo, pendingChangesOf = { unsent }, clearWebViewCookies = {})
+            SessionUseCase(authRepo, offlineModules = listOf(FakeOfflineModule { unsent }), clearWebViewCookies = {})
     }
 
     @AfterTest
