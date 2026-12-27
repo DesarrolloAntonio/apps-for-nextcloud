@@ -12,7 +12,7 @@ struct CreateBookmarkSheet: View {
     @State private var urlError = false
     @State private var selectedFolderId: Int32?
 
-    let folders: [FolderDestination]
+    let folders: [FolderInList]
     /// When non-nil the sheet is opened from a folder's "+" — the folder picker is hidden
     /// and the bookmark is always created in this folder.
     let lockedFolder: Folder?
@@ -23,7 +23,7 @@ struct CreateBookmarkSheet: View {
     let onCreate: (String, String, String, [String], Int32?) -> Void
 
     init(
-        folders: [FolderDestination],
+        folders: [FolderInList],
         initialFolderId: Int32?,
         lockedFolder: Folder? = nil,
         lockToRoot: Bool = false,
@@ -33,7 +33,7 @@ struct CreateBookmarkSheet: View {
         self.lockedFolder = lockedFolder
         self.lockToRoot = lockToRoot
         self.onCreate = onCreate
-        _selectedFolderId = State(initialValue: lockedFolder?.id ?? folders.first { $0.id == initialFolderId }?.id)
+        _selectedFolderId = State(initialValue: lockedFolder?.id ?? folders.first { $0.folder.id == initialFolderId }?.folder.id)
     }
 
     var body: some View {
@@ -82,9 +82,9 @@ struct CreateBookmarkSheet: View {
                     Section("Folder") {
                         Picker("Save to", selection: $selectedFolderId) {
                             Text("No folder (root)").tag(Int32?.none)
-                            ForEach(folders) { folder in
-                                Text(String(repeating: "    ", count: folder.level) + folder.title)
-                                    .tag(Int32?.some(folder.id))
+                            ForEach(folders, id: \.folder.id) { row in
+                                Text(String(repeating: "    ", count: Int(row.depth)) + row.folder.title)
+                                    .tag(Int32?.some(row.folder.id))
                             }
                         }
                     }
@@ -399,18 +399,11 @@ struct ShareFolderSheet: View {
 
 // MARK: - Folder picker
 
-/// A folder where something can be put, with its depth in the tree.
-struct FolderDestination: Identifiable, Hashable {
-    let id: Int32
-    let title: String
-    let level: Int
-}
-
 /// Chooses where to move a folder, the selected ones or a bookmark.
 struct FolderPickerSheet: View {
     @Environment(\.dismiss) private var dismiss
     let title: String
-    let destinations: [FolderDestination]
+    let destinations: [FolderInList]
     /// Called with the destination folder id (`-1` = root).
     let onPick: (Int32) -> Void
 
@@ -423,16 +416,16 @@ struct FolderPickerSheet: View {
                 } label: {
                     SwiftUI.Label("No folder (root)", systemImage: "folder.badge.minus")
                 }
-                ForEach(destinations) { dest in
+                ForEach(destinations, id: \.folder.id) { row in
                     Button {
-                        onPick(dest.id)
+                        onPick(row.folder.id)
                         dismiss()
                     } label: {
                         HStack {
                             Image(systemName: "folder")
-                            Text(dest.title)
+                            Text(row.folder.title)
                         }
-                        .padding(.leading, CGFloat(dest.level) * 16)
+                        .padding(.leading, CGFloat(row.depth) * 16)
                     }
                 }
             }

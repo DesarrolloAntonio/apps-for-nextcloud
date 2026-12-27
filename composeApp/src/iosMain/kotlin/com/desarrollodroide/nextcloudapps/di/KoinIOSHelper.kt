@@ -400,26 +400,9 @@ class KoinIOSHelper : KoinComponent {
         getNewsViewModel().onAction(NewsUiAction.RenameFolder(folderId, newName))
     }
 
-    fun newsMarkAllRead(newestItemId: Long) {
-        getNewsViewModel().onAction(NewsUiAction.MarkAllRead(newestItemId))
-    }
-
-    fun newsMarkFeedRead(feedId: Long, newestItemId: Long) {
-        getNewsViewModel().onAction(NewsUiAction.MarkFeedRead(feedId, newestItemId))
-    }
-
     /** Reorders a whole stack in a single sequential pass. */
     fun deckReorderCardsInStack(stackId: Int, orderedCardIds: List<Int>) {
         getBoardContentViewModel().reorderCardsInStack(stackId, orderedCardIds)
-    }
-
-    fun newsMarkFolderRead(folderId: Long, newestItemId: Long) {
-        getNewsViewModel().onAction(NewsUiAction.MarkFolderRead(folderId, newestItemId))
-    }
-
-    /** For the lists without a feed or a folder that do not show the whole account: *Starred* and a search. */
-    fun newsMarkItemsRead(itemIds: List<Long>) {
-        getNewsViewModel().onAction(NewsUiAction.MarkItemsRead(itemIds))
     }
 
     fun newsUpdateSettings(settings: NewsSettings) {

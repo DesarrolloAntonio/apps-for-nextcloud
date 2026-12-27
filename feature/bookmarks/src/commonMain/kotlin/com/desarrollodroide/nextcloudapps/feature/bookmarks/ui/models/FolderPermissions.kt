@@ -23,9 +23,16 @@ data class FolderInList(val folder: Folder, val depth: Int)
 /**
  * The folders where [userId] can put something, in the order of the tree. One that cannot be changed takes what is
  * inside it with it.
+ *
+ * @param excluded left out too, with what they have inside: a folder cannot be moved into itself.
  */
-fun List<Folder>.destinationsFor(userId: String?, writableShared: Set<Int>, depth: Int = 0): List<FolderInList> =
-    filter { it.canBeChangedBy(userId, writableShared) }.flatMap { folder ->
+fun List<Folder>.destinationsFor(
+    userId: String?,
+    writableShared: Set<Int>,
+    excluded: Set<Int> = emptySet(),
+    depth: Int = 0
+): List<FolderInList> =
+    filter { it.id !in excluded && it.canBeChangedBy(userId, writableShared) }.flatMap { folder ->
         listOf(FolderInList(folder, depth)) +
-            folder.children.orEmpty().destinationsFor(userId, writableShared, depth + 1)
+            folder.children.orEmpty().destinationsFor(userId, writableShared, excluded, depth + 1)
     }

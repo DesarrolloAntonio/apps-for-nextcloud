@@ -6,6 +6,7 @@ typealias NewsViewModel = NewsNewsViewModel
 typealias NewsUiState = NewsNewsUiState
 typealias NewsFilter = NewsNewsFilter
 typealias NewsSettings = NewsNewsSettings
+typealias NewsUiAction = NewsNewsUiAction
 typealias KotlinImagePosition = NewsImagePosition
 typealias KotlinImageSize = NewsImageSize
 typealias KotlinFolderTapBehavior = NewsFolderTapBehavior
@@ -136,12 +137,17 @@ class NewsViewModelWrapper: KotlinState<NewsUiState> {
         }
     }
 
+    // Going somewhere is drawn at once. The state would arrive a moment later, and the new list would open with the
+    // title, the articles and the "Mark all as read" of the previous one.
+
     func selectFeed(_ feed: NewsFeed) {
         helper.newsSelectFeed(feed: feed)
+        take(now)
     }
 
     func selectFolder(_ folder: NewsFolder) {
         helper.newsSelectFolder(folder: folder)
+        take(now)
     }
 
     func selectItem(_ item: NewsItem) {
@@ -158,6 +164,7 @@ class NewsViewModelWrapper: KotlinState<NewsUiState> {
 
     func updateFilter(_ filter: NewsFilter) {
         helper.newsUpdateFilter(filter: filter)
+        take(now)
     }
 
     /// The list of the whole account opens or closes. The ViewModel only loads "All" while it is on screen.
@@ -211,28 +218,25 @@ class NewsViewModelWrapper: KotlinState<NewsUiState> {
         helper.newsOnScreenResumed()
     }
 
-    func markAllRead() {
-        guard let newestId = items.map({ $0.id }).max() else { return }
-        helper.newsMarkAllRead(newestItemId: newestId)
+    /// What "Mark all as read" would do with the list on screen. `nil` if there is no article.
+    func markAllRequest() -> NewsMarkAllRequest? {
+        let state = uiState
+        return state.markAllRead().map { NewsMarkAllRequest(scope: scopeName(of: state), action: $0) }
     }
 
-    func markFeedRead(feedId: Int64) {
-        guard let newestId = items.map({ $0.id }).max() else { return }
-        helper.newsMarkFeedRead(feedId: feedId, newestItemId: newestId)
+    func markAll(_ request: NewsMarkAllRequest) {
+        KoinHelper.shared.getNewsViewModel().onAction(action: request.action)
     }
 
-    /// Marks ONE folder as read. Not with `markAllRead()`, which cuts by id over the whole account.
-    func markFolderRead(folderId: Int64) {
-        guard let newestId = items.map({ $0.id }).max() else { return }
-        helper.newsMarkFolderRead(folderId: folderId, newestItemId: newestId)
-    }
-
-    /// Marks as read what is on the list, and nothing else. For "Starred" and a search, which have no feed or folder
-    /// and do not show the whole account either.
-    func markListedRead() {
-        let unread = items.filter { $0.unread }.map { KotlinLong(value: $0.id) }
-        guard !unread.isEmpty else { return }
-        helper.newsMarkItemsRead(itemIds: unread)
+    /// The end of "This marks every article in …".
+    private func scopeName(of state: NewsUiState) -> String {
+        switch state.markAllScope {
+        case .search, .starred: return String(localized: "this list")
+        case .feed: return "\"\(state.selectedFeed?.title ?? "")\""
+        case .folder: return "\"\(state.selectedFolder?.name ?? "")\""
+        // Swift asks for this case because the enum is Kotlin's. A scope that is not above is told as the widest one.
+        default: return String(localized: "all feeds")
+        }
     }
 
     func markItemsAsReadOnScroll(itemIds: [KotlinLong]) {
@@ -333,11 +337,6 @@ class NewsViewModelWrapper: KotlinState<NewsUiState> {
 
     // MARK: - Computed helpers for folder/feed grouping
 
-    /// Feeds that don't belong to any folder
-    var feedsWithoutFolder: [NewsFeed] {
-        feeds.filter { $0.folderId == nil || $0.folderId?.int64Value == 0 }
-    }
-
     /// Feeds belonging to a specific folder
     func feeds(inFolder folderId: Int64) -> [NewsFeed] {
         feeds.filter { $0.folderId?.int64Value == folderId }
@@ -352,4 +351,11 @@ class NewsViewModelWrapper: KotlinState<NewsUiState> {
     func feedTitle(forFeedId feedId: Int64) -> String? {
         feeds.first { $0.id == feedId }?.title
     }
+}
+
+/// "Mark all as read" waiting for its answer. What is asked and what will be done go together, both from when the
+/// button was tapped: it cannot be undone, and what is open can change under the dialog.
+struct NewsMarkAllRequest {
+    let scope: String
+    let action: NewsUiAction
 }

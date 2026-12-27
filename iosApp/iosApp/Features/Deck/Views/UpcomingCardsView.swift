@@ -416,7 +416,7 @@ struct UpcomingCardRow: View {
 
     /// "20 Nov", like Android's short date; if it cannot be parsed, only the date part of the string is kept.
     private func formatDueDate(_ dateString: String) -> String {
-        guard let date = DateUtils.parseISO8601(dateString) else {
+        guard let date = ServerDates.parseISO8601(dateString) else {
             return dateString.count >= 10 ? String(dateString.prefix(10)) : dateString
         }
         return date.formatted(.dateTime.day().month(.abbreviated))

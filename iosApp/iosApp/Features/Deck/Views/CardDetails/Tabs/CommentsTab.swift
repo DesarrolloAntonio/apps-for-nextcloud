@@ -90,6 +90,6 @@ struct CommentRow: View {
     /// for early-morning comments: the server sends UTC, and one written at 00:30 in Madrid arrives as
     /// 22:30 of the previous day.
     private func formatDate(_ dateString: String) -> String {
-        DateUtils.formatDateTime(dateString)
+        ServerDates.formatDateTime(dateString)
     }
 }

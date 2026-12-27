@@ -128,21 +128,40 @@ struct GlassSegmentedFilterBar<TabItemView: View>: UIViewRepresentable {
     }
 }
 
-/// Articles list view - displays news items from a feed, folder, or filter
+/// The filter inside a feed or a folder, with what stays in the list without passing it any more: what is read with
+/// "Unread" on, and what loses its star with "Starred". What passes and what stays is decided by `NewsUiState`.
+///
+/// The list of the whole account has the filter of the ViewModel, which also keeps what has just been read.
+struct LocalNewsFilter {
+    private(set) var filter: NewsFilter = .all
+    private var kept: Set<KotlinLong> = []
+
+    func listed(in state: NewsUiState) -> [NewsItem] {
+        Array(state.listedItems(localFilter: filter, kept: kept))
+    }
+
+    mutating func change(to filter: NewsFilter, in state: NewsUiState) {
+        self.filter = filter
+        startAgain(in: state)
+    }
+
+    /// The articles have changed: the ones that pass the filter now will stay.
+    mutating func keep(in state: NewsUiState) {
+        kept = state.idsToKeep(localFilter: filter, kept: kept)
+    }
+
+    /// What no longer passes the filter goes.
+    mutating func startAgain(in state: NewsUiState) {
+        kept = state.idsToKeep(localFilter: filter, kept: [])
+    }
+}
+
+/// The list of articles of what is open in the ViewModel: a feed, a folder or the whole account.
 struct NewsArticlesView: View {
-    let feed: NewsFeed?
-    let folder: NewsFolder?
     @ObservedObject var viewModel: NewsViewModelWrapper
     @Binding var selectedArticle: NewsItem?
-    /// The filter inside a feed or a folder, which is applied here. The list of the whole account uses the one of the
-    /// ViewModel: see `activeFilter`.
-    @State private var localFilter: ArticleFilterOption = .all
-    @State private var showMarkAllReadAlert = false
-    @State private var displayedItems: [NewsItem] = []
-
-    // Sticky filter: IDs captured when filter was applied (items stay visible until refresh)
-    @State private var stickyUnreadIds: Set<Int64> = []
-    @State private var stickyStarredIds: Set<Int64> = []
+    @State private var localFilter = LocalNewsFilter()
+    @State private var markAllRequest: NewsMarkAllRequest?
 
     // Mark as read on scroll. Each row reports its minY in the List's named coordinate space; which articles have been
     // left behind is decided by `ScrolledPastArticles`, shared with Android.
@@ -155,26 +174,19 @@ struct NewsArticlesView: View {
     /// new list cross the screen, and they would count as seen and left behind.
     @State private var ignoreGeometryUntil: Date = .distantPast
 
-    /// The filter the `sticky` set was last seeded for.
-    ///
-    /// `.task(id:)` also runs every time the view reappears, not only when the id changes. Without this,
-    /// coming back from the detail view would re-seed the sticky set without the article that has just
-    /// been read, and that article would vanish from the list.
-    @State private var seededFilter: ArticleFilterOption?
-
     // Scroll position management - ID for scrolling to top
     @Namespace private var topID
 
     /// Callback to navigate to a different feed (arrow navigation)
     var onFeedChange: ((NewsFeed) -> Void)?
 
-    init(feed: NewsFeed? = nil, folder: NewsFolder? = nil, viewModel: NewsViewModelWrapper, selectedArticle: Binding<NewsItem?>, onFeedChange: ((NewsFeed) -> Void)? = nil) {
-        self.feed = feed
-        self.folder = folder
+    init(viewModel: NewsViewModelWrapper, selectedArticle: Binding<NewsItem?>, onFeedChange: ((NewsFeed) -> Void)? = nil) {
         self.viewModel = viewModel
         self._selectedArticle = selectedArticle
         self.onFeedChange = onFeedChange
     }
+
+    private var state: NewsUiState { viewModel.uiState }
 
     /// The one of the News settings: the sort menu of the list is another door to it.
     private var sortOption: ArticleSortOption { ArticleSortOption(viewModel.settings.sortOption) }
@@ -183,149 +195,47 @@ struct NewsArticlesView: View {
         Binding(get: { sortOption }, set: { viewModel.updateSortOption($0.kotlinValue) })
     }
 
-    /// No feed and no folder: the list of the whole account.
-    private var isWholeAccount: Bool { feed == nil && folder == nil }
-
-    /// The filter of the chips. Over the whole account it is the ViewModel's, which loads what each one needs and keeps
-    /// on the list what has just been read. A feed or a folder are loaded in full, and filtered here.
     private var activeFilter: ArticleFilterOption {
-        isWholeAccount ? ArticleFilterOption(viewModel.uiState.currentFilter) : localFilter
+        ArticleFilterOption(state.activeFilter(localFilter: localFilter.filter))
     }
 
     private var filterSelection: Binding<ArticleFilterOption> {
         Binding(
             get: { activeFilter },
             set: { newFilter in
-                if isWholeAccount {
+                if state.isWholeAccount {
                     viewModel.updateFilter(newFilter.kotlinValue)
                 } else {
-                    localFilter = newFilter
+                    localFilter.change(to: newFilter.kotlinValue, in: state)
                 }
             }
         )
     }
 
-    /// "Starred" does not show the whole account, nor a search the whole feed or folder.
-    private var isPartialList: Bool {
-        viewModel.isSearching || (isWholeAccount && activeFilter == .starred)
+    /// Everything that replaces the whole list when it changes.
+    private struct ListKey: Equatable {
+        let feedId: Int64?
+        let folderId: Int64?
+        let filter: ArticleFilterOption
+        let sort: ArticleSortOption
+    }
+
+    private var listKey: ListKey {
+        ListKey(
+            feedId: state.selectedFeed?.id,
+            folderId: state.selectedFolder?.id,
+            filter: activeFilter,
+            sort: sortOption
+        )
     }
 
     var title: String {
-        feed?.title ?? folder?.name ?? String(localized: "Articles")
-    }
-
-    /// Human-readable scope for the "Mark all as read" confirmation. It has to be truthful: see `markAllRead`.
-    private var markAllReadScope: String {
-        if isPartialList {
-            return String(localized: "this list")
-        } else if let feed = feed {
-            return "\"\(feed.title)\""
-        } else if let folder = folder {
-            return "\"\(folder.name)\""
-        } else {
-            return String(localized: "all feeds")
-        }
-    }
-
-    /// A feed, a folder or the list on screen. Only when that list is the whole account does it cut by id over
-    /// everything, which cannot be undone.
-    private func markAllRead() {
-        if isPartialList {
-            viewModel.markListedRead()
-        } else if let feed = feed {
-            viewModel.markFeedRead(feedId: feed.id)
-        } else if let folder = folder {
-            viewModel.markFolderRead(folderId: folder.id)
-        } else {
-            viewModel.markAllRead()
-        }
-    }
-
-    /// Folder name lookup: folderId → folder name (lowercased for sorting)
-    private var folderNameMap: [Int64: String] {
-        Dictionary(uniqueKeysWithValues: viewModel.folders.map { ($0.id, $0.name.lowercased()) })
-    }
-
-    /// Feeds with unread articles (plus the current feed so arrows stay enabled),
-    /// sorted matching sidebar visual order:
-    /// root feeds (no folder) first by title, then folder feeds grouped by folder NAME (alphabetical)
-    private var sortedFeeds: [NewsFeed] {
-        let nameMap = folderNameMap
-        let currentFeedId = feed?.id
-        return viewModel.feeds
-            .filter { $0.unreadCount > 0 || $0.id == currentFeedId }
-            .sorted {
-                let aIsRoot = $0.folderId?.int64Value == nil || $0.folderId?.int64Value == 0
-                let bIsRoot = $1.folderId?.int64Value == nil || $1.folderId?.int64Value == 0
-                if aIsRoot != bIsRoot { return aIsRoot }
-                let aFolderName = nameMap[$0.folderId?.int64Value ?? 0] ?? ""
-                let bFolderName = nameMap[$1.folderId?.int64Value ?? 0] ?? ""
-                if aFolderName != bFolderName { return aFolderName < bFolderName }
-                return $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending
-            }
-    }
-
-    /// Previous feed (nil if current is first or not viewing a feed)
-    private var previousFeed: NewsFeed? {
-        guard let feed = feed else { return nil }
-        let feeds = sortedFeeds
-        guard let index = feeds.firstIndex(where: { $0.id == feed.id }), index > 0 else { return nil }
-        return feeds[index - 1]
-    }
-
-    /// Next feed (nil if current is last or not viewing a feed)
-    private var nextFeed: NewsFeed? {
-        guard let feed = feed else { return nil }
-        let feeds = sortedFeeds
-        guard let index = feeds.firstIndex(where: { $0.id == feed.id }), index < feeds.count - 1 else { return nil }
-        return feeds[index + 1]
+        state.selectedFeed?.title ?? state.selectedFolder?.name ?? String(localized: "Articles")
     }
 
     /// Unread count computed from actual loaded items (reactive, updates on mark as read)
     private var currentUnreadCount: Int {
         viewModel.items.filter { $0.unread }.count
-    }
-
-    /// Recomputes the list, first keeping whatever is being viewed and still unread.
-    ///
-    /// Seeding the `sticky` set only when the filter changes is not enough: on moving to another feed with the filter
-    /// set there are no articles loaded yet, so the set would stay empty and opening an article would remove it from
-    /// the list, which would shift under the finger.
-    private func refreshDisplayedItems() {
-        if !isWholeAccount && localFilter == .unread {
-            stickyUnreadIds.formUnion(viewModel.items.filter { $0.unread }.map { $0.id })
-        }
-        displayedItems = computeDisplayedItems()
-    }
-
-    private func computeDisplayedItems() -> [NewsItem] {
-        let items = viewModel.items
-
-        // Filter using sticky IDs (items stay visible until refresh)
-        let filtered: [NewsItem]
-        if isWholeAccount {
-            // Already filtered by the ViewModel.
-            filtered = items
-        } else {
-            switch localFilter {
-            case .all:
-                filtered = items
-            case .unread:
-                // Show items that are unread OR were unread when filter was applied
-                filtered = items.filter { $0.unread || stickyUnreadIds.contains($0.id) }
-            case .starred:
-                // Show items that are starred OR were starred when filter was applied
-                filtered = items.filter { $0.starred || stickyStarredIds.contains($0.id) }
-            }
-        }
-
-        // Sort
-        switch sortOption {
-        case .newest:
-            return filtered.sorted { ($0.pubDate?.int64Value ?? 0) > ($1.pubDate?.int64Value ?? 0) }
-        case .oldest:
-            return filtered.sorted { ($0.pubDate?.int64Value ?? 0) < ($1.pubDate?.int64Value ?? 0) }
-        }
     }
 
     /// Check if there are unread items (for mark all button)
@@ -334,13 +244,15 @@ struct NewsArticlesView: View {
     }
 
     var body: some View {
+        // Once per drawing: it is filtered and sorted each time.
+        let articles = localFilter.listed(in: state)
         Group {
             if viewModel.isLoading && viewModel.items.isEmpty {
                 loadingView
-            } else if displayedItems.isEmpty {
+            } else if articles.isEmpty {
                 emptyStateView
             } else {
-                articleListContent
+                articleList(articles)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -380,9 +292,11 @@ struct NewsArticlesView: View {
                 }
 
                 // Feed navigation arrows
-                if feed != nil && onFeedChange != nil {
+                if state.selectedFeed != nil && onFeedChange != nil {
+                    let previousFeed = state.previousFeed
+                    let nextFeed = state.nextFeed
                     Button {
-                        if let prev = previousFeed { onFeedChange?(prev) }
+                        if let previousFeed { onFeedChange?(previousFeed) }
                     } label: {
                         Image(systemName: "chevron.left")
                             .font(.subheadline.weight(.semibold))
@@ -392,7 +306,7 @@ struct NewsArticlesView: View {
                     .disabled(previousFeed == nil)
 
                     Button {
-                        if let next = nextFeed { onFeedChange?(next) }
+                        if let nextFeed { onFeedChange?(nextFeed) }
                     } label: {
                         Image(systemName: "chevron.right")
                             .font(.subheadline.weight(.semibold))
@@ -409,10 +323,10 @@ struct NewsArticlesView: View {
                 .padding(.bottom, 8)
         }
         .navigationDestination(item: $selectedArticle) { article in
-            if let index = displayedItems.firstIndex(where: { $0.id == article.id }) {
+            if let index = articles.firstIndex(where: { $0.id == article.id }) {
                 NewsArticleDetailView(
                     article: article,
-                    articles: displayedItems,
+                    articles: articles,
                     currentIndex: index,
                     viewModel: viewModel,
                     onNavigateToArticle: { newArticle in
@@ -423,14 +337,15 @@ struct NewsArticlesView: View {
                 NewsArticleDetailView(article: article, viewModel: viewModel)
             }
         }
-        .alert("Mark All as Read", isPresented: $showMarkAllReadAlert) {
+        .alert(
+            "Mark All as Read",
+            isPresented: Binding(get: { markAllRequest != nil }, set: { if !$0 { markAllRequest = nil } }),
+            presenting: markAllRequest
+        ) { request in
             Button("Cancel", role: .cancel) { }
-            Button("Mark All Read", role: .destructive) { markAllRead() }
-        } message: {
-            Text("This marks every article in \(markAllReadScope) as read. This can't be undone.")
-        }
-        .task {
-            refreshDisplayedItems()
+            Button("Mark All Read", role: .destructive) { viewModel.markAll(request) }
+        } message: { request in
+            Text("This marks every article in \(request.scope) as read. This can't be undone.")
         }
         .onChange(of: selectedArticle) { oldValue, newValue in
             if newValue != nil {
@@ -445,55 +360,21 @@ struct NewsArticlesView: View {
                 }
             }
         }
-        .task(id: localFilter) {
-            // Only when the filter really changes; nothing is touched when the view reappears.
-            guard seededFilter != localFilter else { return }
-            seededFilter = localFilter
-
-            // Capture sticky IDs when applying a filter
-            switch localFilter {
-            case .all:
-                stickyUnreadIds.removeAll()
-                stickyStarredIds.removeAll()
-            case .unread:
-                stickyUnreadIds = Set(viewModel.items.filter { $0.unread }.map { $0.id })
-                stickyStarredIds.removeAll()
-            case .starred:
-                stickyStarredIds = Set(viewModel.items.filter { $0.starred }.map { $0.id })
-                stickyUnreadIds.removeAll()
-            }
-
-            // Small yield to allow animation to complete
-            try? await Task.sleep(for: .milliseconds(50))
-            refreshDisplayedItems()
+        // With another list the scroll state starts again: with stale positions the read marker would fire on articles the
+        // user has never seen. Here and not in the `List`, which is not there while the new articles arrive.
+        .onChange(of: listKey) { _, _ in
+            resetScrollState()
+            localFilter.startAgain(in: state)
         }
-        .task(id: sortOption) {
-            try? await Task.sleep(for: .milliseconds(50))
-            refreshDisplayedItems()
-        }
-        .onChange(of: viewModel.items) { _, _ in
-            // Don't clear sticky IDs here - they should persist until filter changes or refresh.
-            // They are cleared in .task(id: localFilter), .refreshable and resetScrollState().
-
-            // Don't reset scroll tracking on item changes - just update displayed items
-            refreshDisplayedItems()
-        }
+        .onChange(of: viewModel.items, initial: true) { _, _ in localFilter.keep(in: state) }
         // On iPad this view stays when going from a feed to "Unread" and back. The filter left in the previous feed
         // would hide articles in the next one.
-        .onChange(of: isWholeAccount) { _, isWholeAccount in
-            if isWholeAccount { localFilter = .all }
+        .onChange(of: state.isWholeAccount) { _, isWholeAccount in
+            if isWholeAccount { localFilter.change(to: .all, in: state) }
         }
-        .onAppear {
-            // Only select if not already selected — this fires on every appear,
-            // including when returning from a pushed article detail. Calling selectFeed
-            // unconditionally would clear items in the ViewModel and destroy the List,
-            // losing scroll position.
-            if let feed = feed, viewModel.selectedFeed?.id != feed.id {
-                viewModel.selectFeed(feed)
-            } else if let folder = folder, viewModel.selectedFolder?.id != folder.id {
-                viewModel.selectFolder(folder)
-            }
-        }
+        // Without this, leaving the screen during the 1 s debounce would mark articles as read after
+        // the user has left.
+        .onDisappear { cancelMarkAsRead() }
     }
 
     // MARK: - Filter Toolbar
@@ -536,7 +417,7 @@ struct NewsArticlesView: View {
 
             // Mark all as read button with glass effect
             Button {
-                showMarkAllReadAlert = true
+                markAllRequest = viewModel.markAllRequest()
             } label: {
                 Image(systemName: "checkmark.rectangle.stack")
                     .font(.system(size: 18, weight: .medium))
@@ -567,7 +448,7 @@ struct NewsArticlesView: View {
         }
     }
 
-    private var articleListContent: some View {
+    private func articleList(_ articles: [NewsItem]) -> some View {
         ScrollViewReader { proxy in
             List {
                 // Invisible anchor for scrolling to top
@@ -578,11 +459,12 @@ struct NewsArticlesView: View {
                     .listRowBackground(Color.clear)
                     .id(topID)
 
-                ForEach(displayedItems, id: \.id) { article in
+                ForEach(articles, id: \.id) { article in
                     ArticleRowView(
                         article: article,
+                        preview: state.previewOf(item: article),
                         settings: viewModel.settings,
-                        feedTitle: feed != nil ? nil : viewModel.feedTitle(forFeedId: article.feedId)
+                        feedTitle: state.selectedFeed != nil ? nil : viewModel.feedTitle(forFeedId: article.feedId)
                     ) {
                         selectedArticle = article
                     }
@@ -621,51 +503,17 @@ struct NewsArticlesView: View {
             .environment(\.defaultMinListRowHeight, 0)
             .coordinateSpace(name: "articleListSpace")
             .onAppear {
-                debugLog("🔵 [iOS] articleListContent appeared, items count: \(displayedItems.count), markReadOnScroll: \(viewModel.settings.markReadOnScroll)")
+                debugLog("🔵 [iOS] articleList appeared, items count: \(articles.count), markReadOnScroll: \(viewModel.settings.markReadOnScroll)")
             }
             .refreshable {
-                stickyUnreadIds.removeAll()
-                stickyStarredIds.removeAll()
+                localFilter.startAgain(in: state)
                 cancelMarkAsRead()
                 rowMinYs.removeAll()
                 await viewModel.refresh()
             }
-            // Any of these replaces ALL of `displayedItems`, so the scroll state has to be reset: with stale positions
-            // over a new list, the read marker would fire on articles the user has never seen.
-            .onChange(of: activeFilter) { _, _ in
-                resetScrollState()
+            .onChange(of: listKey) { _, _ in
                 withAnimation {
                     proxy.scrollTo(topID, anchor: .top)
-                }
-            }
-            .onChange(of: sortOption) { _, _ in
-                resetScrollState()
-                withAnimation {
-                    proxy.scrollTo(topID, anchor: .top)
-                }
-            }
-            // Without this, leaving the screen during the 1 s debounce would mark articles as read after
-            // the user has left.
-            .onDisappear { cancelMarkAsRead() }
-            // Scroll to top and reset state when feed or folder changes
-            .onChange(of: feed?.id) { _, newFeedId in
-                resetScrollState()
-                withAnimation {
-                    proxy.scrollTo(topID, anchor: .top)
-                }
-                // Update ViewModel selection when feed changes (for iPad split view)
-                if let feed = feed, newFeedId != nil {
-                    viewModel.selectFeed(feed)
-                }
-            }
-            .onChange(of: folder?.id) { _, newFolderId in
-                resetScrollState()
-                withAnimation {
-                    proxy.scrollTo(topID, anchor: .top)
-                }
-                // Update ViewModel selection when folder changes (for iPad split view)
-                if let folder = folder, newFolderId != nil {
-                    viewModel.selectFolder(folder)
                 }
             }
         }
@@ -678,9 +526,7 @@ struct NewsArticlesView: View {
         cancelMarkAsRead()
         scrolledPast = ScrolledPastArticles()
         rowMinYs.removeAll()
-        stickyUnreadIds.removeAll()
-        stickyStarredIds.removeAll()
-        // Until the items arrive from Kotlin (deferred via Task @MainActor) and the scroll-to-top animation ends.
+        // Until the items arrive from Kotlin and the scroll-to-top animation ends.
         ignoreGeometryUntil = Date().addingTimeInterval(0.6)
     }
 
@@ -718,12 +564,9 @@ struct NewsArticlesView: View {
     }
 
     private func markScrolledPast() {
-        let read = scrolledPast.onViewport(items: displayedItems, visibleIds: visibleIds(), isScrolling: false)
+        let articles = localFilter.listed(in: state)
+        let read = scrolledPast.onViewport(items: articles, visibleIds: visibleIds(in: articles), isScrolling: false)
         guard !read.isEmpty else { return }
-        // Add to sticky IDs so they remain visible until refresh
-        if !isWholeAccount && localFilter == .unread {
-            stickyUnreadIds.formUnion(read.map { $0.int64Value })
-        }
         viewModel.markItemsAsReadOnScroll(itemIds: read)
     }
 
@@ -731,8 +574,8 @@ struct NewsArticlesView: View {
     ///
     /// The `List` drops a row without a last report, so the ones left above keep a `minY` just under 0. The one the top
     /// edge is cutting, still on screen, is the LAST of them.
-    private func visibleIds() -> [KotlinLong] {
-        let reported = displayedItems.filter { rowMinYs[$0.id] != nil }
+    private func visibleIds(in articles: [NewsItem]) -> [KotlinLong] {
+        let reported = articles.filter { rowMinYs[$0.id] != nil }
         let top = reported.lastIndex { (rowMinYs[$0.id] ?? 0) < 0 } ?? 0
         return reported.dropFirst(top).map { KotlinLong(value: $0.id) }
     }
@@ -783,48 +626,28 @@ struct ArticleRowView: View {
     let feedTitle: String?
     let onTap: () -> Void
 
+    // Taken out of the text of the article, which is long, once per row.
+    private let thumbnailURL: URL?
+    /// The article is nothing but a link: its address goes in the place of the summary.
+    private let linkURL: String?
+    private let summary: String
+
     @Environment(\.appAccent) private var accent
 
-    /// Get the thumbnail URL from mediaThumbnail, enclosureLink (if image), or first image in body
-    private var thumbnailURL: URL? {
-        guard settings.showThumbnails else { return nil }
-        // 1. Try mediaThumbnail first
-        if let thumbnail = article.mediaThumbnail, !thumbnail.isEmpty {
-            return URL(string: thumbnail)
-        }
-        // 2. Try enclosureLink if it's an image
-        if let enclosure = article.enclosureLink,
-           let mime = article.enclosureMime,
-           mime.hasPrefix("image/") {
-            return URL(string: enclosure)
-        }
-        // 3. Extract first image from body HTML
-        if let body = article.body, !body.isEmpty,
-           let imageUrl = extractFirstImageURL(from: body) {
-            return URL(string: imageUrl)
-        }
-        return nil
-    }
-
-    /// Extract the first image URL from HTML content
-    private func extractFirstImageURL(from html: String) -> String? {
-        let pattern = "<img[^>]+src\\s*=\\s*[\"']([^\"']+)[\"']"
-        guard let regex = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]) else {
-            return nil
-        }
-        let nsString = html as NSString
-        let range = NSRange(location: 0, length: nsString.length)
-        guard let match = regex.firstMatch(in: html, options: [], range: range),
-              match.numberOfRanges > 1 else {
-            return nil
-        }
-        let urlRange = match.range(at: 1)
-        let imageUrl = nsString.substring(with: urlRange)
-        // Skip data URLs and tracking pixels
-        if imageUrl.hasPrefix("data:") || imageUrl.contains("1x1") || imageUrl.contains("pixel") {
-            return nil
-        }
-        return imageUrl
+    init(
+        article: NewsItem,
+        preview: NewsArticlePreview,
+        settings: NewsSettings,
+        feedTitle: String?,
+        onTap: @escaping () -> Void
+    ) {
+        self.article = article
+        self.settings = settings
+        self.feedTitle = feedTitle
+        self.onTap = onTap
+        thumbnailURL = settings.showThumbnails ? preview.thumbnailUrl.flatMap { URL(string: $0) } : nil
+        linkURL = preview.linkUrl
+        summary = linkURL == nil ? preview.summary(maxLength: settings.imageSize == .compact ? 150 : 100) : ""
     }
 
     /// Map Kotlin ImagePosition to Swift ArticleImagePosition for display logic
@@ -904,18 +727,7 @@ struct ArticleRowView: View {
                         .fontWeight(article.unread ? .bold : .regular)
                 }
 
-                // Body preview (2 lines like Android), or the URL if the article is only a link.
-                if let link = linkOnlyURL {
-                    linkLine(link)
-                } else if let body = article.body {
-                    let preview = String(stripHTML(body).prefix(100))
-                    if !preview.isEmpty {
-                        Text(preview)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                            .lineLimit(2)
-                    }
-                }
+                summaryLines
 
                 // Author · Date
                 HStack(spacing: 0) {
@@ -1016,39 +828,23 @@ struct ArticleRowView: View {
                 }
             }
 
-            // Second row: body preview (full width, 150 chars, 2 lines), or the URL.
-            if let link = linkOnlyURL {
-                linkLine(link)
-            } else if let body = article.body {
-                let preview = String(stripHTML(body).prefix(150))
-                if !preview.isEmpty {
-                    Text(preview)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(2)
-                }
-            }
+            // Second row, at full width.
+            summaryLines
         }
     }
 
-    // MARK: - Link-only article
+    // MARK: - Summary
 
-    /// The URL to show when the article is nothing but a link (Hacker News style feeds: `hnrss.org`
-    /// sends a body like "Article URL: … Comments URL: … Points: … # Comments: …"). Those rows show the
-    /// URL instead of an excerpt of that body.
-    ///
-    /// The rule does not look at the feed name: it strips the URLs and the labels of that format
-    /// from the text, and if no prose is left, the article is a link.
-    private var linkOnlyURL: String? {
-        guard let url = article.url, !url.isEmpty else { return nil }
-        let text = stripHTML(article.body ?? "")
-        let withoutURLs = text.replacingOccurrences(of: "https?://\\S+", with: " ",
-                                                     options: .regularExpression)
-        let withoutLabels = withoutURLs.replacingOccurrences(
-            of: "(?i)(article url|comments url|points|# ?comments)\\s*:?|[0-9#:]",
-            with: " ", options: .regularExpression)
-        let letters = withoutLabels.unicodeScalars.filter { CharacterSet.letters.contains($0) }.count
-        return letters < 15 ? url : nil
+    @ViewBuilder
+    private var summaryLines: some View {
+        if let linkURL {
+            linkLine(linkURL)
+        } else if !summary.isEmpty {
+            Text(summary)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .lineLimit(2)
+        }
     }
 
     private func linkLine(_ url: String) -> some View {
@@ -1125,18 +921,6 @@ struct ArticleRowView: View {
         formatter.unitsStyle = .abbreviated
         return formatter.localizedString(for: date, relativeTo: Date())
     }
-
-    private func stripHTML(_ html: String) -> String {
-        html.replacingOccurrences(of: "<[^>]+>", with: "", options: .regularExpression)
-            // The list brings the body cut to 500 characters and the cut can fall inside a tag, such as
-            // `<a target="_blank" …` without `>` (same as Android, `HtmlUtils.stripHtmlTagsForPreview`). It
-            // goes before decoding entities so a legitimate `&lt;` is not eaten.
-            .replacingOccurrences(of: "<[^>]*$", with: "", options: .regularExpression)
-            // The same cut can fall inside an entity ("&#03", "&").
-            .replacingOccurrences(of: "&[#a-zA-Z0-9]{0,8}$", with: "", options: .regularExpression)
-            .decodingHTMLEntities()
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-    }
 }
 
 // MARK: - iPhone Wrapper (owns selectedArticle as @State)
@@ -1145,27 +929,17 @@ struct ArticleRowView: View {
 /// so NavigationStack push/pop works with internal state management.
 /// iPad uses NewsArticlesView directly with a Binding from NewsSplitView.
 struct NewsArticlesViewLocal: View {
-    let feed: NewsFeed?
-    let folder: NewsFolder?
     @ObservedObject var viewModel: NewsViewModelWrapper
     @State private var selectedArticle: NewsItem?
     var onFeedChange: ((NewsFeed) -> Void)?
 
-    init(feed: NewsFeed? = nil, folder: NewsFolder? = nil, viewModel: NewsViewModelWrapper, onFeedChange: ((NewsFeed) -> Void)? = nil) {
-        self.feed = feed
-        self.folder = folder
+    init(viewModel: NewsViewModelWrapper, onFeedChange: ((NewsFeed) -> Void)? = nil) {
         self.viewModel = viewModel
         self.onFeedChange = onFeedChange
     }
 
     var body: some View {
-        NewsArticlesView(
-            feed: feed,
-            folder: folder,
-            viewModel: viewModel,
-            selectedArticle: $selectedArticle,
-            onFeedChange: onFeedChange
-        )
+        NewsArticlesView(viewModel: viewModel, selectedArticle: $selectedArticle, onFeedChange: onFeedChange)
     }
 }
 
@@ -1173,7 +947,7 @@ struct NewsArticlesViewLocal: View {
 
 #Preview {
     NavigationStack {
-        NewsArticlesViewLocal(feed: nil, viewModel: NewsViewModelWrapper())
+        NewsArticlesViewLocal(viewModel: NewsViewModelWrapper())
     }
 
 }

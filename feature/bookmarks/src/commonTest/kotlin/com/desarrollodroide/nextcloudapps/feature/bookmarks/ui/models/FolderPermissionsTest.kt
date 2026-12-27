@@ -50,4 +50,15 @@ class FolderPermissionsTest {
         assertTrue(foreign.destinationsFor("alice", none).isEmpty())
         assertEquals(listOf(10, 11), foreign.destinationsFor("alice", setOf(10)).map { it.folder.id })
     }
+
+    @Test
+    fun `a folder cannot be moved into itself nor into anything inside it`() {
+        val inside = testFolder(id = 2, parentFolder = 1, children = listOf(testFolder(id = 3, parentFolder = 2)))
+        val tree = listOf(testFolder(id = 1, children = listOf(inside, testFolder(id = 4, parentFolder = 1))))
+
+        assertEquals(
+            listOf(1 to 0, 4 to 1),
+            tree.destinationsFor("alice", none, excluded = setOf(2)).map { it.folder.id to it.depth }
+        )
+    }
 }

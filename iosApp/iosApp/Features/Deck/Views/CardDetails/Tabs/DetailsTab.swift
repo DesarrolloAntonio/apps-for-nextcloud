@@ -131,7 +131,7 @@ struct DetailsTab: View {
                 Text(isDone ? String(localized: "card.completed", defaultValue: "Completed") : String(localized: "Mark as done"))
                     .font(.system(size: 17, weight: .semibold))
                 if isDone, let doneDate = card.done, !doneDate.isEmpty {
-                    Text("· \(DateUtils.formatDateTime(doneDate))")
+                    Text("· \(ServerDates.formatDateTime(doneDate))")
                         .font(.system(size: 13))
                         .opacity(0.8)
                 }

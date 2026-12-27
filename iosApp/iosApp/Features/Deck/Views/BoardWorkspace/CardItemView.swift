@@ -119,7 +119,7 @@ struct CardItemView: View {
                 if let done = card.done, !done.isEmpty {
                     HStack(spacing: 4) {
                         Image(systemName: "checkmark.circle")
-                        Text(DateUtils.formatDueDate(done))
+                        Text(DateUtils.shared.formatDueDate(dateString: done))
                     }
                     .font(.caption2)
                     .fontWeight(.medium)
@@ -251,10 +251,10 @@ struct CardItemView: View {
 
     /// The due date of the compact card: the colour says how it is going, and the date is in the detail.
     private func compactDueDateIcon(dueDate: String) -> some View {
-        let isToday = DateUtils.parseISO8601(dueDate).map { Calendar.current.isDateInToday($0) } ?? false
+        let isToday = DateUtils.shared.isToday(dateString: dueDate)
         let color: Color = if isDone {
             Self.doneColor
-        } else if DateUtils.isOverdue(dueDate) {
+        } else if DateUtils.shared.isOverdue(dateString: dueDate) {
             .red
         } else {
             .secondary
@@ -263,7 +263,7 @@ struct CardItemView: View {
             .font(.caption)
             .foregroundStyle(color)
             .frame(height: 24)
-            .accessibilityLabel("Due \(DateUtils.formatDueDate(dueDate))")
+            .accessibilityLabel("Due \(DateUtils.shared.formatDueDate(dateString: dueDate))")
     }
 
     // MARK: - Image Preview Section
@@ -385,10 +385,10 @@ struct CardItemView: View {
 
     /// Overdue: only the text goes red, with no filled pill, as on Android and the web.
     private func dueDateBadge(dueDate: String) -> some View {
-        let isOverdue = DateUtils.isOverdue(dueDate)
+        let isOverdue = DateUtils.shared.isOverdue(dateString: dueDate)
         return HStack(spacing: 2) {
             Image(systemName: "calendar")
-            Text(DateUtils.formatDueDate(dueDate))
+            Text(DateUtils.shared.formatDueDate(dateString: dueDate))
         }
         .font(.caption2)
         .fontWeight(isOverdue ? .medium : .regular)

@@ -62,7 +62,7 @@ class BookmarksViewModel(
 
     /**
      * The VISIBLE bookmarks in Room (excludes offline-deleted rows), from which [applyBookmarksFilter] derives the list
-     * in the views that come from Room. Not in the UiState because a new field there breaks the Swift initializers.
+     * in the views that come from Room. Not in the UiState because no screen draws them.
      */
     private var allBookmarks: List<Bookmark> = emptyList()
 

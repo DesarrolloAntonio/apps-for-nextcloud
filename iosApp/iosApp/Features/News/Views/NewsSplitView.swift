@@ -1,6 +1,15 @@
 import SwiftUI
 import ComposeApp
 
+/// What the pane next to the sidebar shows. With ids and not with what they are of: a feed can be renamed while it is
+/// open, and the ViewModel has it as it is now.
+private enum NewsPlace: Equatable {
+    /// Every article of the account, with the filter of the ViewModel.
+    case account
+    case feed(Int64)
+    case folder(Int64)
+}
+
 /// News view for iPad using NavigationSplitView for list-detail layout
 /// Shows feeds list in sidebar and articles in detail pane
 struct NewsSplitView: View {
@@ -10,15 +19,14 @@ struct NewsSplitView: View {
 
     @EnvironmentObject private var themeManager: ThemeManager
     @StateObject private var viewModel = NewsViewModelWrapper()
-    @State private var selectedFeed: NewsFeed?
+    /// `nil` until something is chosen, here or by the ViewModel when the first load ends.
+    @State private var place: NewsPlace?
     @State private var selectedArticle: NewsItem?
     @State private var showAddFeedSheet = false
     @State private var showAddFolderSheet = false
     @State private var showSettingsSheet = false
-    @State private var showAllArticles = false
     @State private var columnVisibility: NavigationSplitViewVisibility = .all
     @State private var expandedFolders: Set<Int64> = []
-    @State private var selectedFolder: NewsFolder?
     /// Feed ID to scroll to in sidebar — only set by arrow navigation
     @State private var scrollToFeedId: Int64?
     @State private var feedToRename: NewsFeed?
@@ -29,17 +37,48 @@ struct NewsSplitView: View {
     /// Deleting a folder cannot be undone, so it asks too.
     @State private var folderToDelete: NewsFolder?
 
-    /// Sync local SwiftUI state from Kotlin ViewModel's auto-selection
-    private func syncSelectionFromViewModel() {
-        guard let feed = viewModel.selectedFeed, selectedFeed == nil && !showAllArticles else { return }
-        selectedFeed = feed
-        showAllArticles = false
-        if let folderId = feed.folderId as? Int64 {
+    // MARK: - Going somewhere
+
+    private func show(_ feed: NewsFeed) {
+        selectedArticle = nil
+        place = .feed(feed.id)
+        viewModel.selectFeed(feed)
+    }
+
+    private func show(_ folder: NewsFolder) {
+        selectedArticle = nil
+        place = .folder(folder.id)
+        viewModel.selectFolder(folder)
+    }
+
+    private func showWholeAccount(_ filter: NewsFilter) {
+        selectedArticle = nil
+        place = .account
+        viewModel.updateFilter(filter)
+    }
+
+    /// The ViewModel opens a feed by itself when the first load ends, and may have one from the last time.
+    private func followViewModel() {
+        guard let feed = viewModel.selectedFeed, place != .feed(feed.id) else { return }
+        place = .feed(feed.id)
+        if let folderId = feed.folderId?.int64Value {
             expandedFolders.insert(folderId)
         }
     }
 
-    var body: some View {
+    private var openFeed: NewsFeed? {
+        guard case .feed(let id) = place else { return nil }
+        return viewModel.feeds.first { $0.id == id }
+    }
+
+    /// What was open is gone: unsubscribed or deleted here, or on another device.
+    private func close() {
+        place = nil
+        selectedArticle = nil
+    }
+
+    /// The two panes, and what moves them.
+    private var panes: some View {
         NavigationSplitView(columnVisibility: $columnVisibility) {
             // Sidebar: Feeds list
             sidebarContent
@@ -50,36 +89,33 @@ struct NewsSplitView: View {
         .navigationSplitViewStyle(.balanced)
         // One background for all panes: one per pane shows a cut at the separator.
         .mistSharedCanvas(tint: nil)
-        .onChange(of: viewModel.selectedFeed?.id) { _, _ in
-            // Kotlin ViewModel auto-selects after sync — sync to local SwiftUI state
-            syncSelectionFromViewModel()
-        }
-        // What was open may be gone: unsubscribed or deleted here, or on another device.
+        .onChange(of: viewModel.selectedFeed?.id) { _, _ in followViewModel() }
         .onChange(of: viewModel.feeds.map(\.id)) { _, ids in
-            if let feed = selectedFeed, !ids.contains(feed.id) {
-                selectedFeed = nil
-                selectedArticle = nil
-            }
+            if case .feed(let id) = place, !ids.contains(id) { close() }
         }
         .onChange(of: viewModel.folders.map(\.id)) { _, ids in
-            if let folder = selectedFolder, !ids.contains(folder.id) {
-                selectedFolder = nil
-                selectedArticle = nil
-            }
+            if case .folder(let id) = place, !ids.contains(id) { close() }
         }
         // `initial`: the feeds may already be loaded from the last time News was open.
         .onChange(of: viewModel.isLoading, initial: true) { _, isLoading in
             // After sync completes, if Kotlin didn't select any feed, fall back to Unread filter. Not over an open
             // folder: adding a feed also ends a load.
-            if !isLoading && viewModel.selectedFeed == nil && selectedFeed == nil && selectedFolder == nil
-                && !showAllArticles && !viewModel.feeds.isEmpty {
-                showAllArticles = true
-                viewModel.updateFilter(.unread)
+            if !isLoading && viewModel.selectedFeed == nil && place == nil && !viewModel.feeds.isEmpty {
+                showWholeAccount(.unread)
             }
         }
-        .onChange(of: showAllArticles) { _, isVisible in
-            viewModel.setArticlesPaneVisible(isVisible)
+        .onChange(of: place) { _, place in
+            viewModel.setArticlesPaneVisible(place == .account)
         }
+        .onAppear {
+            viewModel.onScreenResumed()
+            followViewModel()
+        }
+        .onDisappear { viewModel.setArticlesPaneVisible(false) }
+    }
+
+    var body: some View {
+        panes
         .sheet(item: $feedToRename) { feed in
             NewsRenameSheet(
                 kind: .feed,
@@ -172,12 +208,6 @@ struct NewsSplitView: View {
         } message: {
             Text(viewModel.error ?? "")
         }
-        .onAppear {
-            viewModel.onScreenResumed()
-            // Sync selection on re-entry (ViewModel is singleton, may already have a selection)
-            syncSelectionFromViewModel()
-        }
-        .onDisappear { viewModel.setArticlesPaneVisible(false) }
     }
 
     // MARK: - Sidebar Content
@@ -245,18 +275,10 @@ struct NewsSplitView: View {
             totalUnreadCount: viewModel.isSearching ? viewModel.searchResultUnreadCount : viewModel.totalUnreadCount,
             totalStarredCount: viewModel.isSearching ? viewModel.searchResultStarredCount : viewModel.totalStarredCount,
             currentFilter: viewModel.uiState.currentFilter,
-            showAllArticles: showAllArticles,
+            showAllArticles: place == .account,
             onUnread: { showWholeAccount(.unread) },
             onStarred: { showWholeAccount(.starred) }
         )
-    }
-
-    private func showWholeAccount(_ filter: NewsFilter) {
-        selectedFeed = nil
-        selectedFolder = nil
-        selectedArticle = nil
-        showAllArticles = true
-        viewModel.updateFilter(filter)
     }
 
     // MARK: - Feeds & Folders Section
@@ -264,7 +286,8 @@ struct NewsSplitView: View {
     @ViewBuilder
     private var feedsSection: some View {
         let folders = viewModel.visibleFolders
-        let loose = viewModel.feedsWithoutFolder
+        let loose = Array(viewModel.uiState.looseFeeds)
+        let openFeed = self.openFeed
 
         if !folders.isEmpty {
             MistGroupLabel(String(localized: "Folders")) { syncingIndicator }
@@ -286,23 +309,11 @@ struct NewsSplitView: View {
                                 }
                             }
                         ),
-                        isSelected: selectedFolder?.id == folder.id && !showAllArticles,
-                        selectedFeed: showAllArticles ? nil : selectedFeed,
+                        isSelected: place == .folder(folder.id),
+                        selectedFeed: openFeed,
                         folderTapBehavior: FolderTapBehavior.from(viewModel.settings.folderTapBehavior),
-                        onFolderTap: {
-                            showAllArticles = false
-                            selectedFeed = nil
-                            selectedFolder = folder
-                            selectedArticle = nil
-                            viewModel.selectFolder(folder)
-                        },
-                        onFeedSelect: { feed in
-                            showAllArticles = false
-                            selectedFolder = nil
-                            selectedFeed = feed
-                            selectedArticle = nil
-                            viewModel.selectFeed(feed)
-                        },
+                        onFolderTap: { show(folder) },
+                        onFeedSelect: { feed in show(feed) },
                         onRenameFolder: { folderToRename = folder },
                         onDeleteFolder: { folderToDelete = folder },
                         onDeleteFeed: { feed in
@@ -324,17 +335,13 @@ struct NewsSplitView: View {
             MistGroup {
                 ForEach(Array(loose.enumerated()), id: \.element.id) { index, feed in
                     Button {
-                        showAllArticles = false
-                        selectedFolder = nil
-                        selectedFeed = feed
-                        selectedArticle = nil
-                        viewModel.selectFeed(feed)
+                        show(feed)
                     } label: {
                         FeedRowView(
                             feed: feed,
                             displayCount: viewModel.displayCount(for: feed),
                             isSearching: viewModel.isSearching,
-                            isSelected: selectedFeed?.id == feed.id && !showAllArticles,
+                            isSelected: place == .feed(feed.id),
                             onDelete: { feedToUnsubscribe = feed },
                             onRename: { feedToRename = feed },
                             onMove: { feedToMove = feed },
@@ -365,18 +372,13 @@ struct NewsSplitView: View {
 
     @ViewBuilder
     private var detailContent: some View {
-        if showAllArticles || selectedFeed != nil || selectedFolder != nil {
+        if place != nil {
             NavigationStack {
                 NewsArticlesView(
-                    feed: selectedFeed,
-                    folder: selectedFolder,
                     viewModel: viewModel,
                     selectedArticle: $selectedArticle,
                     onFeedChange: { newFeed in
-                        selectedFeed = newFeed
-                        selectedFolder = nil
-                        selectedArticle = nil
-                        viewModel.selectFeed(newFeed)
+                        show(newFeed)
                         // Auto-expand parent folder in sidebar
                         if let folderId = newFeed.folderId?.int64Value {
                             expandedFolders.insert(folderId)

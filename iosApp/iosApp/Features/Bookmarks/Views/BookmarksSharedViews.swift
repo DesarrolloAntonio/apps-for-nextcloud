@@ -504,19 +504,14 @@ struct BookmarksBookmarkListContent: View {
 
     @ViewBuilder
     private var tagChips: some View {
-        if viewModel.activeFilter == .all {
-            let displayTags = viewModel.selectedFolder != nil
-                ? viewModel.bookmarks.flatMap { Array($0.tags) }.uniqued().sorted()
-                : viewModel.tags
-
-            if !displayTags.isEmpty {
-                BookmarksTagsScrollView(
-                    tags: displayTags,
-                    selectedTags: viewModel.selectedTags,
-                    onToggle: { viewModel.toggleTag($0) }
-                )
-                .padding(.vertical, 8)
-            }
+        let tags = viewModel.tagsToFilterBy
+        if !tags.isEmpty {
+            BookmarksTagsScrollView(
+                tags: tags,
+                selectedTags: viewModel.selectedTags,
+                onToggle: { viewModel.toggleTag($0) }
+            )
+            .padding(.vertical, 8)
         }
     }
 

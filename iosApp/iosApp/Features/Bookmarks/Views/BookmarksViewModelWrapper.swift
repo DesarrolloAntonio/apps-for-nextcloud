@@ -80,10 +80,7 @@ class BookmarksViewModelWrapper: KotlinState<BookmarksUiState> {
         return (counts[NSNumber(value: folderId)] as? NSNumber)?.intValue
     }
     /// Can I **manage** this folder (rename, move, delete, share)? Mine, and the ones shared with write access.
-    func canManageFolder(_ folder: Folder) -> Bool {
-        guard let owner = folder.userId, let me = uiState.currentUserId, !me.isEmpty, owner != me else { return true }
-        return (uiState.writableSharedFolders as? Set<Int32>)?.contains(folder.id) ?? false
-    }
+    func canManageFolder(_ folder: Folder) -> Bool { uiState.canManage(folder: folder) }
 
     /// A folder anywhere in the tree.
     func folder(withId id: Int32) -> Folder? {
@@ -97,19 +94,20 @@ class BookmarksViewModelWrapper: KotlinState<BookmarksUiState> {
         return find(in: folders)
     }
 
-    /// The folders where something can be put, in the order of the tree. A folder that cannot be changed takes what is
-    /// inside it with it, and so do the [excluded] ones: a folder cannot be moved into itself.
-    func folderDestinations(excluding excluded: Set<Int32> = []) -> [FolderDestination] {
-        var out: [FolderDestination] = []
-        func visit(_ list: [Folder], _ level: Int) {
-            for folder in list where !excluded.contains(folder.id) && canManageFolder(folder) {
-                out.append(FolderDestination(id: folder.id, title: folder.title, level: level))
-                visit(folder.children ?? [], level + 1)
-            }
-        }
-        visit(folders, 0)
-        return out
+    /// The folders where something can be put, in the order of the tree, without the [excluded] ones nor what they have
+    /// inside: a folder cannot be moved into itself.
+    func folderDestinations(excluding excluded: Set<Int32> = []) -> [FolderInList] {
+        FolderPermissionsKt.destinationsFor(
+            uiState.folders,
+            userId: uiState.currentUserId,
+            writableShared: uiState.writableSharedFolders,
+            excluded: Set(excluded.map { KotlinInt(int: $0) }),
+            depth: 0
+        )
     }
+
+    /// The tags that can be ticked above the list.
+    var tagsToFilterBy: [String] { Array(uiState.tagsToFilterBy) }
 
     var snackbarMessage: String? { uiState.snackbarMessage?.localized }
 

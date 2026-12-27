@@ -73,6 +73,6 @@ struct ActivityRow: View {
     /// Same case as in the comments: the server sends UTC and cutting the string loses the time
     /// and gets the day wrong in the early hours.
     private func formatDate(_ dateString: String) -> String {
-        DateUtils.formatDateTime(dateString)
+        ServerDates.formatDateTime(dateString)
     }
 }

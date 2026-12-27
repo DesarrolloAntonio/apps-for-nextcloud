@@ -819,7 +819,7 @@ struct ActivityTabView: View {
                     Text(activity.user)
                         .font(.system(size: 13, weight: .medium))
                         .foregroundStyle(accent.mistInk(dark: s.isDark))
-                    Text(DateUtils.formatDateTime(activity.datetime))
+                    Text(ServerDates.formatDateTime(activity.datetime))
                         .font(.system(size: 13))
                         .foregroundStyle(s.secondary)
                 }
