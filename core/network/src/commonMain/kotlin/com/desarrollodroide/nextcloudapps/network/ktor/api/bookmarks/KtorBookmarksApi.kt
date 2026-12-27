@@ -1,33 +1,34 @@
 package com.desarrollodroide.nextcloudapps.network.ktor.api.bookmarks
 
 import co.touchlab.kermit.Logger
-import com.desarrollodroide.nextcloudapps.network.api.bookmarks.BookmarksApi
-import com.desarrollodroide.nextcloudapps.model.HttpException
 import com.desarrollodroide.nextcloudapps.model.SessionInfo
-import com.desarrollodroide.nextcloudapps.network.ktor.nextcloudHeaders
+import com.desarrollodroide.nextcloudapps.network.api.bookmarks.BookmarksApi
+import com.desarrollodroide.nextcloudapps.network.ktor.NextcloudRequests
+import com.desarrollodroide.nextcloudapps.network.ktor.decode
 import com.desarrollodroide.nextcloudapps.network.model.response.bookmarks.*
 import io.ktor.client.HttpClient
-import io.ktor.client.call.body
 import io.ktor.client.plugins.timeout
-import io.ktor.client.request.*
-import io.ktor.client.statement.bodyAsText
-import io.ktor.http.*
+import io.ktor.client.request.parameter
+import io.ktor.client.request.setBody
+import io.ktor.http.HttpMethod
+import io.ktor.http.encodeURLPathPart
 import kotlinx.serialization.json.Json
 
 internal class KtorBookmarksApi(
-    private val httpClient: HttpClient,
-    private val sessionProvider: () -> SessionInfo,
+    httpClient: HttpClient,
+    sessionProvider: () -> SessionInfo,
     private val json: Json
 ) : BookmarksApi {
-    
-    private val logger = Logger.withTag("KtorBookmarksApi")
-    
-    companion object {
-        private const val API_BASE_PATH = "/index.php/apps/bookmarks/public/rest/v2"
-        private const val LIST_REQUEST_TIMEOUT_MS = 120_000L
-        private const val LIST_SOCKET_TIMEOUT_MS = 60_000L
+
+    private val requests =
+        NextcloudRequests(httpClient, sessionProvider, API_BASE_PATH, Logger.withTag("KtorBookmarksApi"))
+
+    private companion object {
+        const val API_BASE_PATH = "/index.php/apps/bookmarks/public/rest/v2"
+        const val LIST_REQUEST_TIMEOUT_MS = 120_000L
+        const val LIST_SOCKET_TIMEOUT_MS = 60_000L
     }
-    
+
     override suspend fun getBookmarks(
         tags: List<String>,
         folder: Int,
@@ -42,13 +43,8 @@ internal class KtorBookmarksApi(
         untagged: Boolean?,
         duplicated: Boolean?,
         rootOnly: Boolean
-    ): BookmarkResponseDTO {
-        val session = sessionProvider()
-        val requestUrl = "${session.baseUrl}$API_BASE_PATH/bookmark"
-        logger.d { "🌐 API Request - GET $requestUrl" }
-
-        val response = httpClient.get(requestUrl) {
-            nextcloudHeaders(session)
+    ): BookmarkResponseDTO =
+        requests.send("fetch bookmarks", HttpMethod.Get, "/bookmark") {
             // Each bookmark comes with the whole text of its page, and the API has no way to leave it out: with the
             // general timeouts, the list would never arrive from a slow server.
             timeout {
@@ -65,7 +61,7 @@ internal class KtorBookmarksApi(
             } else if (folder != -1) {
                 parameter("folder", folder)
             }
-            url?.let { parameter("url", it) }
+            parameter("url", url)
             parameter("page", page)
             parameter("limit", limit)
             parameter("sortby", sortBy)
@@ -73,481 +69,103 @@ internal class KtorBookmarksApi(
             if (sortBy == "clickcount") parameter("order", "desc")
             search.forEach { parameter("search[]", it) }
             if (search.isNotEmpty()) parameter("conjunction", conjunction)
-            unavailable?.let { parameter("unavailable", it) }
-            archived?.let { parameter("archived", it) }
-            untagged?.let { parameter("untagged", it) }
+            parameter("unavailable", unavailable)
+            parameter("archived", archived)
+            parameter("untagged", untagged)
             // Nextcloud API expects boolean string true/false for duplicated filter
-            duplicated?.let { parameter("duplicated", it) }
-        }
-        
-        if (!response.status.isSuccess()) {
-            throw HttpException(
-                response.status.value,
-                "Failed to fetch bookmarks: ${response.status}"
-            )
-        }
-        
-        val responseText = response.bodyAsText()
-        logger.d { "📦 API Response - Fetched bookmarks" }
-        return json.decodeFromString(responseText)
-    }
-    
-    override suspend fun createBookmark(request: CreateBookmarkRequestDTO): BookmarkResponseDTO {
-        val session = sessionProvider()
-        val requestUrl = "${session.baseUrl}$API_BASE_PATH/bookmark"
-        logger.d { "🌐 API Request - POST $requestUrl" }
-        logger.d { "Creating bookmark: ${request.url}" }
-        
-        val response = httpClient.post(requestUrl) {
-            nextcloudHeaders(session)
-            contentType(ContentType.Application.Json)
-            setBody(json.encodeToString(CreateBookmarkRequestDTO.serializer(), request))
-        }
-        
-        if (!response.status.isSuccess()) {
-            val errorBody = try {
-                response.bodyAsText()
-            } catch (_: Exception) {
-                "Unable to read error body"
-            }
-            logger.e { "Failed to create bookmark. Status: ${response.status}, Error: $errorBody" }
-            throw HttpException(
-                response.status.value,
-                "Failed to create bookmark: ${response.status}. Error: $errorBody"
-            )
-        }
-        
-        val responseText = response.bodyAsText()
-        return json.decodeFromString(responseText)
-    }
-    
-    override suspend fun getBookmark(id: Int): BookmarkResponseDTO {
-        val session = sessionProvider()
-        val requestUrl = "${session.baseUrl}$API_BASE_PATH/bookmark/$id"
-        logger.d { "🌐 API Request - GET $requestUrl" }
-        
-        val response = httpClient.get(requestUrl) {
-            nextcloudHeaders(session)
-        }
-        
-        if (!response.status.isSuccess()) {
-            throw HttpException(
-                response.status.value,
-                "Failed to fetch bookmark: ${response.status}"
-            )
-        }
-        
-        val responseText = response.bodyAsText()
-        return json.decodeFromString(responseText)
-    }
-    
-    override suspend fun updateBookmark(id: Int, request: UpdateBookmarkRequestDTO): BookmarkResponseDTO {
-        val session = sessionProvider()
-        val requestUrl = "${session.baseUrl}$API_BASE_PATH/bookmark/$id"
-        logger.d { "🌐 API Request - PUT $requestUrl" }
-        
-        val response = httpClient.put(requestUrl) {
-            nextcloudHeaders(session)
-            contentType(ContentType.Application.Json)
-            setBody(json.encodeToString(UpdateBookmarkRequestDTO.serializer(), request))
-        }
-        
-        if (!response.status.isSuccess()) {
-            throw HttpException(
-                response.status.value,
-                "Failed to update bookmark: ${response.status}"
-            )
-        }
-        
-        val responseText = response.bodyAsText()
-        return json.decodeFromString(responseText)
-    }
+            parameter("duplicated", duplicated)
+        }.decode(json)
 
-    override suspend fun clickBookmark(url: String): BookmarkResponseDTO {
-        val session = sessionProvider()
-        val requestUrl = "${session.baseUrl}$API_BASE_PATH/bookmark/click"
-        logger.d { "🌐 API Request - POST $requestUrl?url=$url" }
-        
-        val response = httpClient.post(requestUrl) {
-            nextcloudHeaders(session)
+    override suspend fun createBookmark(request: CreateBookmarkRequestDTO): BookmarkResponseDTO =
+        requests.send("create bookmark", HttpMethod.Post, "/bookmark", saysWhy = true) { setBody(request) }.decode(json)
+
+    override suspend fun getBookmark(id: Int): BookmarkResponseDTO =
+        requests.send("fetch bookmark", HttpMethod.Get, "/bookmark/$id").decode(json)
+
+    override suspend fun updateBookmark(id: Int, request: UpdateBookmarkRequestDTO): BookmarkResponseDTO =
+        requests.send("update bookmark", HttpMethod.Put, "/bookmark/$id") { setBody(request) }.decode(json)
+
+    override suspend fun clickBookmark(url: String): BookmarkResponseDTO =
+        requests.send("register bookmark click", HttpMethod.Post, "/bookmark/click") {
             parameter("url", url)
-        }
-        
-        if (!response.status.isSuccess()) {
-            throw HttpException(
-                response.status.value,
-                "Failed to register bookmark click: ${response.status}"
-            )
-        }
-        
-        val responseText = response.bodyAsText()
-        return json.decodeFromString(responseText)
-    }
-    
+        }.decode(json)
+
     // Folder operations
-    override suspend fun getFolderHierarchy(root: Int, layers: Int?): FolderResponseDTO {
-        val session = sessionProvider()
-        val requestUrl = "${session.baseUrl}$API_BASE_PATH/folder"
-        logger.d { "🌐 API Request - GET $requestUrl" }
-        
-        val response = httpClient.get(requestUrl) {
-            nextcloudHeaders(session)
+    override suspend fun getFolderHierarchy(root: Int, layers: Int?): FolderResponseDTO =
+        requests.send("fetch folder hierarchy", HttpMethod.Get, "/folder") {
             if (root != -1) parameter("root", root)
-            layers?.let { parameter("layers", it) }
-        }
-        
-        if (!response.status.isSuccess()) {
-            throw HttpException(
-                response.status.value,
-                "Failed to fetch folder hierarchy: ${response.status}"
-            )
-        }
-        
-        val responseText = response.bodyAsText()
-        logger.d { "📦 API Response - Fetched folder hierarchy" }
-        return json.decodeFromString(responseText)
-    }
-    
-    override suspend fun getFolder(id: Int): FolderResponseDTO {
-        val session = sessionProvider()
-        val requestUrl = "${session.baseUrl}$API_BASE_PATH/folder/$id"
-        logger.d { "🌐 API Request - GET $requestUrl" }
-        
-        val response = httpClient.get(requestUrl) {
-            nextcloudHeaders(session)
-        }
-        
-        if (!response.status.isSuccess()) {
-            throw HttpException(
-                response.status.value,
-                "Failed to fetch folder: ${response.status}"
-            )
-        }
-        
-        val responseText = response.bodyAsText()
-        return json.decodeFromString(responseText)
-    }
-    
-    override suspend fun createFolder(request: CreateFolderRequestDTO): FolderResponseDTO {
-        val session = sessionProvider()
-        val requestUrl = "${session.baseUrl}$API_BASE_PATH/folder"
-        logger.d { "🌐 API Request - POST $requestUrl" }
-        logger.d { "Creating folder: ${request.title}" }
-        
-        val response = httpClient.post(requestUrl) {
-            nextcloudHeaders(session)
-            contentType(ContentType.Application.Json)
-            setBody(json.encodeToString(CreateFolderRequestDTO.serializer(), request))
-        }
-        
-        if (!response.status.isSuccess()) {
-            throw HttpException(
-                response.status.value,
-                "Failed to create folder: ${response.status}"
-            )
-        }
-        
-        val responseText = response.bodyAsText()
-        return json.decodeFromString(responseText)
-    }
-    
-    override suspend fun updateFolder(id: Int, request: UpdateFolderRequestDTO): FolderResponseDTO {
-        val session = sessionProvider()
-        val requestUrl = "${session.baseUrl}$API_BASE_PATH/folder/$id"
-        logger.d { "🌐 API Request - PUT $requestUrl" }
-        
-        val response = httpClient.put(requestUrl) {
-            nextcloudHeaders(session)
-            contentType(ContentType.Application.Json)
-            setBody(json.encodeToString(UpdateFolderRequestDTO.serializer(), request))
-        }
-        
-        if (!response.status.isSuccess()) {
-            throw HttpException(
-                response.status.value,
-                "Failed to update folder: ${response.status}"
-            )
-        }
-        
-        val responseText = response.bodyAsText()
-        return json.decodeFromString(responseText)
-    }
-    
-    override suspend fun deleteFolder(id: Int): FolderResponseDTO {
-        val session = sessionProvider()
-        val requestUrl = "${session.baseUrl}$API_BASE_PATH/folder/$id"
-        logger.d { "🌐 API Request - DELETE $requestUrl" }
-        
-        val response = httpClient.delete(requestUrl) {
-            nextcloudHeaders(session)
-        }
-        
-        if (!response.status.isSuccess()) {
-            throw HttpException(
-                response.status.value,
-                "Failed to delete folder: ${response.status}"
-            )
-        }
-        
-        val responseText = response.bodyAsText()
-        return json.decodeFromString(responseText)
-    }
+            parameter("layers", layers)
+        }.decode(json)
 
-    override suspend fun addBookmarkToFolder(folderId: Int, bookmarkId: Int): BookmarkResponseDTO {
-        val session = sessionProvider()
-        val requestUrl = "${session.baseUrl}$API_BASE_PATH/folder/$folderId/bookmarks/$bookmarkId"
-        logger.d { "🌐 API Request - POST $requestUrl" }
-        
-        val response = httpClient.post(requestUrl) {
-            nextcloudHeaders(session)
-        }
-        
-        if (!response.status.isSuccess()) {
-            throw HttpException(
-                response.status.value,
-                "Failed to add bookmark to folder: ${response.status}"
-            )
-        }
-        
-        val responseText = response.bodyAsText()
-        return json.decodeFromString(responseText)
-    }
-    
-    override suspend fun removeBookmarkFromFolder(folderId: Int, bookmarkId: Int): BookmarkResponseDTO {
-        val session = sessionProvider()
-        val requestUrl = "${session.baseUrl}$API_BASE_PATH/folder/$folderId/bookmarks/$bookmarkId"
-        logger.d { "🌐 API Request - DELETE $requestUrl" }
-        
-        val response = httpClient.delete(requestUrl) {
-            nextcloudHeaders(session)
-        }
-        
-        if (!response.status.isSuccess()) {
-            throw HttpException(
-                response.status.value,
-                "Failed to remove bookmark from folder: ${response.status}"
-            )
-        }
-        
-        val responseText = response.bodyAsText()
-        return json.decodeFromString(responseText)
-    }
-    
-    override suspend fun getFolderPublicToken(folderId: Int): PublicTokenResponseDTO {
-        val session = sessionProvider()
-        val requestUrl = "${session.baseUrl}$API_BASE_PATH/folder/$folderId/publictoken"
-        logger.d { "🌐 API Request - GET $requestUrl" }
-        
-        val response = httpClient.get(requestUrl) {
-            nextcloudHeaders(session)
-        }
-        
-        if (!response.status.isSuccess()) {
-            throw HttpException(
-                response.status.value,
-                "Failed to get folder public token: ${response.status}"
-            )
-        }
-        
-        val responseText = response.bodyAsText()
-        return json.decodeFromString(responseText)
-    }
-    
-    override suspend fun createFolderPublicToken(folderId: Int): PublicTokenResponseDTO {
-        val session = sessionProvider()
-        val requestUrl = "${session.baseUrl}$API_BASE_PATH/folder/$folderId/publictoken"
-        logger.d { "🌐 API Request - POST $requestUrl" }
-        
-        val response = httpClient.post(requestUrl) {
-            nextcloudHeaders(session)
-        }
-        
-        if (!response.status.isSuccess()) {
-            throw HttpException(
-                response.status.value,
-                "Failed to create folder public token: ${response.status}"
-            )
-        }
-        
-        val responseText = response.bodyAsText()
-        return json.decodeFromString(responseText)
-    }
-    
-    override suspend fun deleteFolderPublicToken(folderId: Int): BookmarkResponseDTO {
-        val session = sessionProvider()
-        val requestUrl = "${session.baseUrl}$API_BASE_PATH/folder/$folderId/publictoken"
-        logger.d { "🌐 API Request - DELETE $requestUrl" }
-        
-        val response = httpClient.delete(requestUrl) {
-            nextcloudHeaders(session)
-        }
-        
-        if (!response.status.isSuccess()) {
-            throw HttpException(
-                response.status.value,
-                "Failed to delete folder public token: ${response.status}"
-            )
-        }
-        
-        val responseText = response.bodyAsText()
-        return json.decodeFromString(responseText)
-    }
-    
-    override suspend fun getFolderHash(folderId: Int, fields: List<String>): FolderHashResponseDTO {
-        val session = sessionProvider()
-        val requestUrl = "${session.baseUrl}$API_BASE_PATH/folder/$folderId/hash"
-        logger.d { "🌐 API Request - GET $requestUrl" }
-        
-        val response = httpClient.get(requestUrl) {
-            nextcloudHeaders(session)
+    override suspend fun getFolder(id: Int): FolderResponseDTO =
+        requests.send("fetch folder", HttpMethod.Get, "/folder/$id").decode(json)
+
+    override suspend fun createFolder(request: CreateFolderRequestDTO): FolderResponseDTO =
+        requests.send("create folder", HttpMethod.Post, "/folder") { setBody(request) }.decode(json)
+
+    override suspend fun updateFolder(id: Int, request: UpdateFolderRequestDTO): FolderResponseDTO =
+        requests.send("update folder", HttpMethod.Put, "/folder/$id") { setBody(request) }.decode(json)
+
+    override suspend fun deleteFolder(id: Int): FolderResponseDTO =
+        requests.send("delete folder", HttpMethod.Delete, "/folder/$id").decode(json)
+
+    override suspend fun addBookmarkToFolder(folderId: Int, bookmarkId: Int): BookmarkResponseDTO =
+        requests.send("add bookmark to folder", HttpMethod.Post, "/folder/$folderId/bookmarks/$bookmarkId").decode(json)
+
+    override suspend fun removeBookmarkFromFolder(folderId: Int, bookmarkId: Int): BookmarkResponseDTO =
+        requests.send("remove bookmark from folder", HttpMethod.Delete, "/folder/$folderId/bookmarks/$bookmarkId")
+            .decode(json)
+
+    override suspend fun getFolderPublicToken(folderId: Int): PublicTokenResponseDTO =
+        requests.send("get folder public token", HttpMethod.Get, "/folder/$folderId/publictoken").decode(json)
+
+    override suspend fun createFolderPublicToken(folderId: Int): PublicTokenResponseDTO =
+        requests.send("create folder public token", HttpMethod.Post, "/folder/$folderId/publictoken").decode(json)
+
+    override suspend fun deleteFolderPublicToken(folderId: Int): BookmarkResponseDTO =
+        requests.send("delete folder public token", HttpMethod.Delete, "/folder/$folderId/publictoken").decode(json)
+
+    override suspend fun getFolderHash(folderId: Int, fields: List<String>): FolderHashResponseDTO =
+        requests.send("get folder hash", HttpMethod.Get, "/folder/$folderId/hash") {
             fields.forEach { parameter("fields[]", it) }
-        }
-        
-        if (!response.status.isSuccess()) {
-            throw HttpException(
-                response.status.value,
-                "Failed to get folder hash: ${response.status}"
-            )
-        }
-        
-        val responseText = response.bodyAsText()
-        return json.decodeFromString(responseText)
-    }
-    
-    override suspend fun getSharedFolders(): SharedFoldersResponseDTO {
-        val session = sessionProvider()
-        val requestUrl = "${session.baseUrl}$API_BASE_PATH/folder/shared"
-        logger.d { "🌐 API Request - GET $requestUrl" }
+        }.decode(json)
 
-        val response = httpClient.get(requestUrl) {
-            nextcloudHeaders(session)
-        }
+    override suspend fun getSharedFolders(): SharedFoldersResponseDTO =
+        requests.send("fetch shared folders", HttpMethod.Get, "/folder/shared").decode(json)
 
-        if (!response.status.isSuccess()) {
-            throw HttpException(
-                response.status.value,
-                "Failed to fetch shared folders: ${response.status}"
-            )
-        }
+    // Trash operations
+    override suspend fun getDeletedBookmarks(): BookmarkResponseDTO =
+        requests.send("fetch deleted bookmarks", HttpMethod.Get, "/bookmark/deleted").decode(json)
 
-        val responseText = response.bodyAsText()
-        return json.decodeFromString(responseText)
-    }
+    override suspend fun getDeletedFolders(): FolderResponseDTO =
+        requests.send("fetch deleted folders", HttpMethod.Get, "/folder/deleted").decode(json)
 
-    // Trash / soft-delete operations ----------------------------------------
+    override suspend fun undeleteBookmark(folderId: Int, bookmarkId: Int): BookmarkResponseDTO =
+        requests.send("undelete bookmark", HttpMethod.Post, "/folder/$folderId/bookmarks/$bookmarkId/undelete")
+            .decode(json)
 
-    override suspend fun getDeletedBookmarks(): BookmarkResponseDTO {
-        val session = sessionProvider()
-        val requestUrl = "${session.baseUrl}$API_BASE_PATH/bookmark/deleted"
-        logger.d { "🌐 API Request - GET $requestUrl" }
-
-        val response = httpClient.get(requestUrl) { nextcloudHeaders(session) }
-        if (!response.status.isSuccess()) {
-            throw HttpException(response.status.value, "Failed to fetch deleted bookmarks: ${response.status}")
-        }
-        return json.decodeFromString(response.bodyAsText())
-    }
-
-    override suspend fun getDeletedFolders(): FolderResponseDTO {
-        val session = sessionProvider()
-        val requestUrl = "${session.baseUrl}$API_BASE_PATH/folder/deleted"
-        logger.d { "🌐 API Request - GET $requestUrl" }
-
-        val response = httpClient.get(requestUrl) { nextcloudHeaders(session) }
-        if (!response.status.isSuccess()) {
-            throw HttpException(response.status.value, "Failed to fetch deleted folders: ${response.status}")
-        }
-        return json.decodeFromString(response.bodyAsText())
-    }
-
-    override suspend fun undeleteBookmark(folderId: Int, bookmarkId: Int): BookmarkResponseDTO {
-        val session = sessionProvider()
-        val requestUrl = "${session.baseUrl}$API_BASE_PATH/folder/$folderId/bookmarks/$bookmarkId/undelete"
-        logger.d { "🌐 API Request - POST $requestUrl" }
-
-        val response = httpClient.post(requestUrl) { nextcloudHeaders(session) }
-        if (!response.status.isSuccess()) {
-            throw HttpException(response.status.value, "Failed to undelete bookmark: ${response.status}")
-        }
-        return json.decodeFromString(response.bodyAsText())
-    }
-
-    override suspend fun undeleteFolder(folderId: Int): FolderResponseDTO {
-        val session = sessionProvider()
-        val requestUrl = "${session.baseUrl}$API_BASE_PATH/folder/$folderId/undelete"
-        logger.d { "🌐 API Request - POST $requestUrl" }
-
-        val response = httpClient.post(requestUrl) { nextcloudHeaders(session) }
-        if (!response.status.isSuccess()) {
-            throw HttpException(response.status.value, "Failed to undelete folder: ${response.status}")
-        }
-        return json.decodeFromString(response.bodyAsText())
-    }
+    override suspend fun undeleteFolder(folderId: Int): FolderResponseDTO =
+        requests.send("undelete folder", HttpMethod.Post, "/folder/$folderId/undelete").decode(json)
 
     override suspend fun emptyTrash() {
-        val session = sessionProvider()
-        val requestUrl = "${session.baseUrl}$API_BASE_PATH/folder/deleted"
-        logger.d { "🌐 API Request - DELETE $requestUrl (empty trash)" }
-
-        val response = httpClient.delete(requestUrl) { nextcloudHeaders(session) }
-        if (!response.status.isSuccess()) {
-            throw HttpException(response.status.value, "Failed to empty trash: ${response.status}")
-        }
+        requests.send("empty trash", HttpMethod.Delete, "/folder/deleted")
     }
 
-    override suspend fun hardDeleteBookmarkInFolder(folderId: Int, bookmarkId: Int): BookmarkResponseDTO {
-        val session = sessionProvider()
-        val requestUrl = "${session.baseUrl}$API_BASE_PATH/folder/$folderId/bookmarks/$bookmarkId"
-        logger.d { "🌐 API Request - DELETE $requestUrl?hardDelete=true" }
-
-        val response = httpClient.delete(requestUrl) {
-            nextcloudHeaders(session)
+    override suspend fun hardDeleteBookmarkInFolder(folderId: Int, bookmarkId: Int): BookmarkResponseDTO =
+        requests.send("hard-delete bookmark", HttpMethod.Delete, "/folder/$folderId/bookmarks/$bookmarkId") {
             parameter("hardDelete", "true")
-        }
-        if (!response.status.isSuccess()) {
-            throw HttpException(response.status.value, "Failed to hard-delete bookmark: ${response.status}")
-        }
-        return json.decodeFromString(response.bodyAsText())
-    }
+        }.decode(json)
 
-    override suspend fun hardDeleteFolder(folderId: Int): FolderResponseDTO {
-        val session = sessionProvider()
-        val requestUrl = "${session.baseUrl}$API_BASE_PATH/folder/$folderId"
-        logger.d { "🌐 API Request - DELETE $requestUrl?hardDelete=true" }
-
-        val response = httpClient.delete(requestUrl) {
-            nextcloudHeaders(session)
+    override suspend fun hardDeleteFolder(folderId: Int): FolderResponseDTO =
+        requests.send("hard-delete folder", HttpMethod.Delete, "/folder/$folderId") {
             parameter("hardDelete", "true")
-        }
-        if (!response.status.isSuccess()) {
-            throw HttpException(response.status.value, "Failed to hard-delete folder: ${response.status}")
-        }
-        return json.decodeFromString(response.bodyAsText())
-    }
+        }.decode(json)
 
     // Tag operations
-    override suspend fun getTags(): List<String> {
-        val session = sessionProvider()
-        val requestUrl = "${session.baseUrl}$API_BASE_PATH/tag"
-        logger.d { "🌐 API Request - GET $requestUrl" }
-        
-        val response = httpClient.get(requestUrl) {
-            nextcloudHeaders(session)
-        }
-        
-        if (!response.status.isSuccess()) {
-            throw HttpException(
-                response.status.value,
-                "Failed to fetch tags: ${response.status}"
-            )
-        }
-        
-        val responseText = response.bodyAsText()
-        return json.decodeFromString(responseText)
-    }
-    
+    override suspend fun getTags(): List<String> =
+        requests.send("fetch tags", HttpMethod.Get, "/tag").decode(json)
+
     override suspend fun deleteTag(tag: String): TagResponseDTO {
-        val session = sessionProvider()
         // The tag name goes in the PATH and must be escaped. A tag with `/` splits the route and
         // hits another endpoint; with `#` it is cut at the fragment; with spaces or accents the
         // request is malformed. And these are names typed by the user.
@@ -559,133 +177,29 @@ internal class KtorBookmarksApi(
             renameTag(tag, RenameTagRequestDTO(name = reachable))
             return deleteTag(reachable)
         }
-        val requestUrl = "${session.baseUrl}$API_BASE_PATH/tag/${tag.encodeURLPathPart()}"
-        logger.d { "🌐 API Request - DELETE $requestUrl" }
-        
-        val response = httpClient.delete(requestUrl) {
-            nextcloudHeaders(session)
-        }
-        
-        if (!response.status.isSuccess()) {
-            throw HttpException(
-                response.status.value,
-                "Failed to delete tag: ${response.status}"
-            )
-        }
-        
-        val responseText = response.bodyAsText()
-        return json.decodeFromString(responseText)
+        return requests.send("delete tag", HttpMethod.Delete, "/tag/${tag.encodeURLPathPart()}").decode(json)
     }
-    
+
     override suspend fun renameTag(oldTag: String, request: RenameTagRequestDTO): TagResponseDTO {
-        val session = sessionProvider()
         // See deleteTag: the name is typed by the user, so it is escaped. One with `/` goes in the body.
-        val isInAddress = '/' !in oldTag
-        val requestUrl = "${session.baseUrl}$API_BASE_PATH/tag" +
-            if (isInAddress) "/${oldTag.encodeURLPathPart()}" else ""
-        val body = if (isInAddress) request else request.copy(oldName = oldTag)
-        logger.d { "🌐 API Request - rename $requestUrl" }
-
-        val response = httpClient.request(requestUrl) {
-            method = if (isInAddress) HttpMethod.Put else HttpMethod.Post
-            nextcloudHeaders(session)
-            contentType(ContentType.Application.Json)
-            setBody(json.encodeToString(RenameTagRequestDTO.serializer(), body))
+        val response = if ('/' in oldTag) {
+            requests.send("rename tag", HttpMethod.Post, "/tag") { setBody(request.copy(oldName = oldTag)) }
+        } else {
+            requests.send("rename tag", HttpMethod.Put, "/tag/${oldTag.encodeURLPathPart()}") { setBody(request) }
         }
-        
-        if (!response.status.isSuccess()) {
-            throw HttpException(
-                response.status.value,
-                "Failed to rename tag: ${response.status}"
-            )
-        }
-        
-        val responseText = response.bodyAsText()
-        return json.decodeFromString(responseText)
+        return response.decode(json)
     }
-    
+
     // Share operations
-    override suspend fun getFolderShares(folderId: Int): ShareResponseDTO {
-        val session = sessionProvider()
-        val requestUrl = "${session.baseUrl}$API_BASE_PATH/folder/$folderId/shares"
-        logger.d { "🌐 API Request - GET $requestUrl" }
-        
-        val response = httpClient.get(requestUrl) {
-            nextcloudHeaders(session)
-        }
-        
-        if (!response.status.isSuccess()) {
-            throw HttpException(
-                response.status.value,
-                "Failed to fetch folder shares: ${response.status}"
-            )
-        }
-        
-        val responseText = response.bodyAsText()
-        return json.decodeFromString(responseText)
-    }
-    
-    override suspend fun createShare(folderId: Int, request: CreateShareRequestDTO): ShareResponseDTO {
-        val session = sessionProvider()
-        val requestUrl = "${session.baseUrl}$API_BASE_PATH/folder/$folderId/shares"
-        logger.d { "🌐 API Request - POST $requestUrl" }
-        
-        val response = httpClient.post(requestUrl) {
-            nextcloudHeaders(session)
-            contentType(ContentType.Application.Json)
-            setBody(json.encodeToString(CreateShareRequestDTO.serializer(), request))
-        }
-        
-        if (!response.status.isSuccess()) {
-            throw HttpException(
-                response.status.value,
-                "Failed to create share: ${response.status}"
-            )
-        }
-        
-        val responseText = response.bodyAsText()
-        return json.decodeFromString(responseText)
-    }
+    override suspend fun getFolderShares(folderId: Int): ShareResponseDTO =
+        requests.send("fetch folder shares", HttpMethod.Get, "/folder/$folderId/shares").decode(json)
 
-    override suspend fun updateShare(shareId: Int, request: UpdateShareRequestDTO): ShareResponseDTO {
-        val session = sessionProvider()
-        val requestUrl = "${session.baseUrl}$API_BASE_PATH/share/$shareId"
-        logger.d { "🌐 API Request - PUT $requestUrl" }
-        
-        val response = httpClient.put(requestUrl) {
-            nextcloudHeaders(session)
-            contentType(ContentType.Application.Json)
-            setBody(json.encodeToString(UpdateShareRequestDTO.serializer(), request))
-        }
-        
-        if (!response.status.isSuccess()) {
-            throw HttpException(
-                response.status.value,
-                "Failed to update share: ${response.status}"
-            )
-        }
-        
-        val responseText = response.bodyAsText()
-        return json.decodeFromString(responseText)
-    }
-    
-    override suspend fun deleteShare(shareId: Int): ShareResponseDTO {
-        val session = sessionProvider()
-        val requestUrl = "${session.baseUrl}$API_BASE_PATH/share/$shareId"
-        logger.d { "🌐 API Request - DELETE $requestUrl" }
-        
-        val response = httpClient.delete(requestUrl) {
-            nextcloudHeaders(session)
-        }
-        
-        if (!response.status.isSuccess()) {
-            throw HttpException(
-                response.status.value,
-                "Failed to delete share: ${response.status}"
-            )
-        }
-        
-        val responseText = response.bodyAsText()
-        return json.decodeFromString(responseText)
-    }
+    override suspend fun createShare(folderId: Int, request: CreateShareRequestDTO): ShareResponseDTO =
+        requests.send("create share", HttpMethod.Post, "/folder/$folderId/shares") { setBody(request) }.decode(json)
+
+    override suspend fun updateShare(shareId: Int, request: UpdateShareRequestDTO): ShareResponseDTO =
+        requests.send("update share", HttpMethod.Put, "/share/$shareId") { setBody(request) }.decode(json)
+
+    override suspend fun deleteShare(shareId: Int): ShareResponseDTO =
+        requests.send("delete share", HttpMethod.Delete, "/share/$shareId").decode(json)
 }

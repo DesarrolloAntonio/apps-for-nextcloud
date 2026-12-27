@@ -24,6 +24,7 @@
     <string name="message_board_user_not_removed">Couldn\'t remove the user</string>
     <string name="message_board_permissions_not_updated">Couldn\'t update the permissions</string>
     <string name="message_board_not_transferred">Couldn\'t transfer the ownership</string>
+    <string name="message_transfer_needs_owner">Only the owner of the board can transfer it.</string>
     <string name="message_users_not_searched">Couldn\'t search for users</string>
     <string name="message_activity_not_loaded">Failed to load activity</string>
     <string name="message_board_title_empty">Board title cannot be empty</string>

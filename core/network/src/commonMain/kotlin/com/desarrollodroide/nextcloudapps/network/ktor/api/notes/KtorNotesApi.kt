@@ -1,34 +1,37 @@
 package com.desarrollodroide.nextcloudapps.network.ktor.api.notes
 
 import co.touchlab.kermit.Logger
-import com.desarrollodroide.nextcloudapps.network.api.notes.NotesApi
 import com.desarrollodroide.nextcloudapps.model.HttpException
-import com.desarrollodroide.nextcloudapps.model.NotModifiedException
 import com.desarrollodroide.nextcloudapps.model.SessionInfo
-import com.desarrollodroide.nextcloudapps.network.ktor.nextcloudHeaders
+import com.desarrollodroide.nextcloudapps.network.api.notes.NotesApi
+import com.desarrollodroide.nextcloudapps.network.ktor.NextcloudRequests
+import com.desarrollodroide.nextcloudapps.network.ktor.decode
 import com.desarrollodroide.nextcloudapps.network.model.response.notes.NoteDTO
 import io.ktor.client.HttpClient
-import io.ktor.client.request.*
-import io.ktor.client.statement.bodyAsText
-import io.ktor.http.*
+import io.ktor.client.request.header
+import io.ktor.client.request.parameter
+import io.ktor.client.request.setBody
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpMethod
+import io.ktor.http.HttpStatusCode
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
 internal class KtorNotesApi(
-    private val httpClient: HttpClient,
-    private val sessionProvider: () -> SessionInfo,
+    httpClient: HttpClient,
+    sessionProvider: () -> SessionInfo,
     private val json: Json
 ) : NotesApi {
 
-    private val logger = Logger.withTag("KtorNotesApi")
+    private val requests = NextcloudRequests(httpClient, sessionProvider, API_BASE_PATH, Logger.withTag("KtorNotesApi"))
 
     /** Last ETag received from GET /notes for conditional requests */
     override var lastNotesEtag: String? = null
         private set
 
-    companion object {
-        private const val API_BASE_PATH = "/index.php/apps/notes/api/v1"
+    private companion object {
+        const val API_BASE_PATH = "/index.php/apps/notes/api/v1"
     }
 
     override suspend fun getNotes(
@@ -39,88 +42,34 @@ internal class KtorNotesApi(
         chunkCursor: String?,
         ifNoneMatch: String?
     ): List<NoteDTO> {
-        val session = sessionProvider()
-        val requestUrl = "${session.baseUrl}$API_BASE_PATH/notes"
-        logger.d { "GET $requestUrl" }
-
-        val response = httpClient.get(requestUrl) {
-            nextcloudHeaders(session)
-            category?.let { parameter("category", it) }
+        val response = requests.send("fetch notes", HttpMethod.Get, "/notes") {
+            parameter("category", category)
             if (exclude.isNotEmpty()) parameter("exclude", exclude)
-            pruneBefore?.let { parameter("pruneBefore", it) }
-            chunkSize?.let { parameter("chunkSize", it) }
-            chunkCursor?.let { parameter("chunkCursor", it) }
-            ifNoneMatch?.let {
-                logger.d { "📤 Sending If-None-Match: $it" }
-                header(HttpHeaders.IfNoneMatch, it)
-            }
+            parameter("pruneBefore", pruneBefore)
+            parameter("chunkSize", chunkSize)
+            parameter("chunkCursor", chunkCursor)
+            header(HttpHeaders.IfNoneMatch, ifNoneMatch)
         }
-
-        if (response.status.value == 304) {
-            logger.d { "📦 Notes not modified (304)" }
-            throw NotModifiedException("Notes not modified")
-        }
-
-        if (!response.status.isSuccess()) {
-            throw HttpException(response.status.value, "Failed to fetch notes: ${response.status}")
-        }
-
-        val notes: List<NoteDTO> = json.decodeFromString(response.bodyAsText())
+        val notes = response.decode<List<NoteDTO>>(json)
         // After the body, which takes a while: another list may arrive in the meantime, and with its ETag these notes
         // would pass for the newest.
-        response.headers["ETag"]?.trim()?.let { etag ->
-            logger.d { "💾 Received notes ETag: $etag" }
-            lastNotesEtag = etag
-        }
-
+        response.headers[HttpHeaders.ETag]?.let { lastNotesEtag = it.trim() }
         return notes
     }
 
-    override suspend fun getNote(id: Int, exclude: String): NoteDTO {
-        val session = sessionProvider()
-        val requestUrl = "${session.baseUrl}$API_BASE_PATH/notes/$id"
-        logger.d { "GET $requestUrl" }
-
-        val response = httpClient.get(requestUrl) {
-            nextcloudHeaders(session)
+    override suspend fun getNote(id: Int, exclude: String): NoteDTO =
+        requests.send("fetch note $id", HttpMethod.Get, "/notes/$id") {
             if (exclude.isNotEmpty()) parameter("exclude", exclude)
-        }
+        }.decode(json)
 
-        if (!response.status.isSuccess()) {
-            throw HttpException(response.status.value, "Failed to fetch note $id: ${response.status}")
-        }
-
-        return json.decodeFromString(response.bodyAsText())
-    }
-
-    override suspend fun createNote(
-        title: String,
-        content: String,
-        category: String,
-        favorite: Boolean
-    ): NoteDTO {
-        val session = sessionProvider()
-        val requestUrl = "${session.baseUrl}$API_BASE_PATH/notes"
-        logger.d { "POST $requestUrl" }
-
+    override suspend fun createNote(title: String, content: String, category: String, favorite: Boolean): NoteDTO {
         val body = buildJsonObject {
             if (title.isNotEmpty()) put("title", title)
             if (content.isNotEmpty()) put("content", content)
             if (category.isNotEmpty()) put("category", category)
             if (favorite) put("favorite", true)
         }
-
-        val response = httpClient.post(requestUrl) {
-            nextcloudHeaders(session)
-            contentType(ContentType.Application.Json)
-            setBody(body.toString())
-        }
-
-        if (!response.status.isSuccess()) {
-            throw HttpException(response.status.value, "Failed to create note: ${response.status}")
-        }
-
-        return json.decodeFromString(response.bodyAsText())
+        return requests.send("create note", HttpMethod.Post, "/notes") { setBody(body.toString()) }.decode(json)
     }
 
     override suspend fun updateNote(
@@ -131,49 +80,25 @@ internal class KtorNotesApi(
         favorite: Boolean?,
         ifMatch: String?
     ): NoteDTO {
-        val session = sessionProvider()
-        val requestUrl = "${session.baseUrl}$API_BASE_PATH/notes/$id"
-        logger.d { "PUT $requestUrl" }
-
         val body = buildJsonObject {
             title?.let { put("title", it) }
             content?.let { put("content", it) }
             category?.let { put("category", it) }
             favorite?.let { put("favorite", it) }
         }
-
-        val response = httpClient.put(requestUrl) {
-            nextcloudHeaders(session)
-            contentType(ContentType.Application.Json)
+        return requests.send("update note $id", HttpMethod.Put, "/notes/$id") {
             ifMatch?.let { header(HttpHeaders.IfMatch, "\"$it\"") }
             setBody(body.toString())
-        }
-
-        if (!response.status.isSuccess()) {
-            throw HttpException(response.status.value, "Failed to update note $id: ${response.status}")
-        }
-
-        return json.decodeFromString(response.bodyAsText())
+        }.decode(json)
     }
 
     override suspend fun deleteNote(id: Int) {
-        val session = sessionProvider()
-        val requestUrl = "${session.baseUrl}$API_BASE_PATH/notes/$id"
-        logger.d { "DELETE $requestUrl" }
-
-        val response = httpClient.delete(requestUrl) {
-            nextcloudHeaders(session)
-        }
-
-        when {
-            response.status.isSuccess() -> { /* deleted successfully */ }
-            response.status.value == 404 -> {
-                // Note already deleted on server — treat as success
-                logger.d { "Note $id not found on server (already deleted), removing locally" }
-            }
-            // A 500 is a real server error, NOT an idempotent "already gone". Taken for a successful delete, it
-            // would leave client and server inconsistent.
-            else -> throw HttpException(response.status.value, "Failed to delete note $id: ${response.status}")
+        try {
+            requests.send("delete note $id", HttpMethod.Delete, "/notes/$id")
+        } catch (e: HttpException) {
+            // With a 404 it was already gone. A 500 is a real server error, NOT an idempotent "already gone". Taken for
+            // a successful delete, it would leave client and server inconsistent.
+            if (e.statusCode != HttpStatusCode.NotFound.value) throw e
         }
     }
 }

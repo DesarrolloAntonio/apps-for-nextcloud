@@ -1,193 +1,72 @@
 package com.desarrollodroide.nextcloudapps.network.ktor.api.deck
 
 import co.touchlab.kermit.Logger
-import com.desarrollodroide.nextcloudapps.network.api.deck.DeckApi
-import com.desarrollodroide.nextcloudapps.network.api.deck.BoardsResponse
-import com.desarrollodroide.nextcloudapps.network.api.deck.StacksResponse
 import com.desarrollodroide.nextcloudapps.model.HttpException
-import com.desarrollodroide.nextcloudapps.model.NotModifiedException
 import com.desarrollodroide.nextcloudapps.model.SessionInfo
-import com.desarrollodroide.nextcloudapps.network.ktor.nextcloudHeaders
+import com.desarrollodroide.nextcloudapps.model.text.NotPossibleException
+import com.desarrollodroide.nextcloudapps.model.text.UiMessage
+import com.desarrollodroide.nextcloudapps.network.api.deck.BoardsResponse
+import com.desarrollodroide.nextcloudapps.network.api.deck.DeckApi
+import com.desarrollodroide.nextcloudapps.network.api.deck.StacksResponse
+import com.desarrollodroide.nextcloudapps.network.ktor.NextcloudRequests
+import com.desarrollodroide.nextcloudapps.network.ktor.decode
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.AclRuleDTO
-import com.desarrollodroide.nextcloudapps.network.model.response.deck.AssignedUserDTO
-import com.desarrollodroide.nextcloudapps.network.model.response.deck.BoardDTO
-import com.desarrollodroide.nextcloudapps.network.model.response.deck.TransferBoardOwnerRequestDTO
-import com.desarrollodroide.nextcloudapps.network.model.response.deck.CardDTO
-import com.desarrollodroide.nextcloudapps.network.model.response.deck.LabelDTO
-import com.desarrollodroide.nextcloudapps.network.model.response.deck.StackDTO
-import io.ktor.client.HttpClient
-import io.ktor.client.call.body
-import io.ktor.client.request.*
-import io.ktor.http.*
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.AddAclRequestDTO
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.AssignLabelRequestDTO
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.AssignUserRequestDTO
+import com.desarrollodroide.nextcloudapps.network.model.response.deck.AssignedUserDTO
+import com.desarrollodroide.nextcloudapps.network.model.response.deck.BoardDTO
+import com.desarrollodroide.nextcloudapps.network.model.response.deck.CardDTO
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.CloneBoardRequestDTO
-import com.desarrollodroide.nextcloudapps.network.model.response.deck.CreateBoardRequestDTO
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.CloneCardRequestDTO
+import com.desarrollodroide.nextcloudapps.network.model.response.deck.CreateBoardRequestDTO
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.CreateCardRequestDTO
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.CreateLabelRequestDTO
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.CreateStackRequestDTO
+import com.desarrollodroide.nextcloudapps.network.model.response.deck.LabelDTO
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.ReorderCardRequestDTO
+import com.desarrollodroide.nextcloudapps.network.model.response.deck.StackDTO
+import com.desarrollodroide.nextcloudapps.network.model.response.deck.TransferBoardOwnerRequestDTO
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.UpdateAclRequestDTO
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.UpdateBoardRequestDTO
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.UpdateCardRequestDTO
-import com.desarrollodroide.nextcloudapps.network.model.response.deck.toRequestJson
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.UpdateLabelRequestDTO
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.UpdateStackRequestDTO
+import com.desarrollodroide.nextcloudapps.network.model.response.deck.toRequestJson
+import io.ktor.client.HttpClient
+import io.ktor.client.request.header
+import io.ktor.client.request.parameter
+import io.ktor.client.request.setBody
+import io.ktor.client.statement.HttpResponse
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpMethod
+import io.ktor.http.HttpStatusCode
 import kotlinx.serialization.json.Json
 
 internal class KtorDeckApi(
-    private val httpClient: HttpClient,
-    private val sessionProvider: () -> SessionInfo,
+    httpClient: HttpClient,
+    sessionProvider: () -> SessionInfo,
     private val json: Json
 ) : DeckApi {
-    
+
     private val logger = Logger.withTag("KtorDeckApi")
-    
-    companion object {
-        private const val API_BASE_PATH = "/index.php/apps/deck/api/v1.1"
-        private const val OCS_API_PATH = "/ocs/v2.php/apps/deck/api/v1.1"
+
+    private val requests = NextcloudRequests(httpClient, sessionProvider, API_BASE_PATH, logger)
+
+    private val ocsRequests = NextcloudRequests(httpClient, sessionProvider, OCS_API_PATH, logger, isOcs = true)
+
+    /** What is not in the API but in the web. The OCS header is what bypasses its CSRF check. */
+    private val webRequests = NextcloudRequests(httpClient, sessionProvider, WEB_PATH, logger, isOcs = true)
+
+    private companion object {
+        const val API_BASE_PATH = "/index.php/apps/deck/api/v1.1"
+        const val OCS_API_PATH = "/ocs/v2.php/apps/deck/api/v1.1"
+        const val WEB_PATH = "/index.php/apps/deck"
     }
 
-    private fun HttpRequestBuilder.ocsHeaders(session: SessionInfo) {
-        headers {
-            append(HttpHeaders.Authorization, session.authHeader)
-            append(HttpHeaders.ContentType, ContentType.Application.Json.toString())
-            append(HttpHeaders.Accept, ContentType.Application.Json.toString())
-            append("OCS-APIRequest", "true")
-        }
-        contentType(ContentType.Application.Json)
-    }
-    
-    override suspend fun getBoards(
-        details: Boolean,
-        modifiedSince: String?,
-        ifNoneMatch: String?
-    ): BoardsResponse {
-        val session = sessionProvider()
-        val url = "${session.baseUrl}$API_BASE_PATH/boards"
+    private fun card(boardId: Int, stackId: Int, cardId: Int) = "/boards/$boardId/stacks/$stackId/cards/$cardId"
 
-        logger.d { "🌐 API Request - GET $url (details=$details)" }
-
-        val etagToUse = ifNoneMatch
-
-        val response = httpClient.get(url) {
-            nextcloudHeaders(session)
-            headers {
-                append("OCS-APIRequest", "true")
-                modifiedSince?.let {
-                    append("If-Modified-Since", it)
-                }
-                etagToUse?.let {
-                    logger.d { "📤 Sending If-None-Match: $it" }
-                    append("If-None-Match", it)
-                }
-            }
-            if (details) {
-                parameter("details", true)
-            }
-        }
-
-        logger.d { "📥 Response Status: ${response.status}" }
-
-        if (response.status == HttpStatusCode.NotModified) {
-            logger.d { "📦 API Response - Not Modified (304)" }
-            throw NotModifiedException("Boards have not been modified")
-        }
-
-        if (!response.status.isSuccess()) {
-            throw HttpException(
-                response.status.value,
-                "Failed to fetch boards with status: ${response.status}"
-            )
-        }
-
-        val responseText = response.body<String>()
-        val boards = json.decodeFromString<List<BoardDTO>>(responseText)
-        logger.d { "📦 API Response - Fetched ${boards.size} boards" }
-
-        val etag = response.headers["ETag"]?.trim()
-        if (etag != null) {
-            logger.d { "💾 Received ETag from headers: $etag" }
-        }
-
-        return BoardsResponse(
-            boards = boards,
-            etag = etag
-        )
-    }
-    
-    override suspend fun createBoard(
-        title: String,
-        color: String
-    ): BoardDTO {
-        val session = sessionProvider()
-        val url = "${session.baseUrl}$API_BASE_PATH/boards"
-        logger.d { "🌐 API Request - POST $url" }
-        logger.d { "Creating board: $title" }
-        
-        val requestBody = CreateBoardRequestDTO(
-            title = title,
-            color = color
-        )
-        
-        val response = httpClient.post(url) {
-            nextcloudHeaders(session)
-            setBody(requestBody)
-        }
-        
-        if (!response.status.isSuccess()) {
-            val errorBody = try {
-                response.body<String>()
-            } catch (_: Exception) {
-                "Unable to read error body"
-            }
-            logger.e { "Failed to create board. Status: ${response.status}, Error: $errorBody" }
-            throw HttpException(
-                response.status.value,
-                "Failed to create board with status: ${response.status}. Error: $errorBody"
-            )
-        }
-        
-        val responseText = response.body<String>()
-        return json.decodeFromString<BoardDTO>(responseText)
-    }
-    
-    override suspend fun getBoard(
-        boardId: Int,
-        ifNoneMatch: String?
-    ): BoardDTO {
-        val session = sessionProvider()
-        val url = "${session.baseUrl}$API_BASE_PATH/boards/$boardId"
-        logger.d { "🌐 API Request - GET $url" }
-
-        val response = httpClient.get(url) {
-            nextcloudHeaders(session)
-            ifNoneMatch?.let { etag ->
-                val normalizedEtag = normalizeEtag(etag)
-                headers {
-                    logger.d { "📤 Sending If-None-Match for board $boardId: $normalizedEtag" }
-                    append("If-None-Match", normalizedEtag)
-                }
-            }
-        }
-
-        if (response.status == HttpStatusCode.NotModified) {
-            logger.d { "📦 Board $boardId not modified (304)" }
-            throw NotModifiedException("Board $boardId not modified")
-        }
-
-        if (!response.status.isSuccess()) {
-            throw HttpException(
-                response.status.value,
-                "Failed to fetch board with status: ${response.status}"
-            )
-        }
-
-        val responseText = response.body<String>()
-        return json.decodeFromString<BoardDTO>(responseText)
-    }
+    private val HttpResponse.etag: String? get() = headers[HttpHeaders.ETag]?.trim()
 
     private fun normalizeEtag(etag: String): String {
         val trimmed = etag.trim()
@@ -199,57 +78,74 @@ internal class KtorDeckApi(
         val quoted = "\"$cleaned\""
         return if (isWeak) "W/$quoted" else quoted
     }
-    
-    override suspend fun updateBoard(
-        boardId: Int,
-        title: String?,
-        color: String?,
-        archived: Boolean?
-    ): BoardDTO {
-        val session = sessionProvider()
-        val url = "${session.baseUrl}$API_BASE_PATH/boards/$boardId"
-        logger.d { "🌐 API Request - PUT $url" }
-        
-        val requestBody = UpdateBoardRequestDTO(
-            title = title,
-            color = color,
-            archived = archived
-        )
-        
-        val response = httpClient.put(url) {
-            nextcloudHeaders(session)
-            setBody(requestBody)
+
+    // Board operations
+    override suspend fun getBoards(details: Boolean, modifiedSince: String?, ifNoneMatch: String?): BoardsResponse {
+        val response = requests.send("fetch boards", HttpMethod.Get, "/boards") {
+            header("OCS-APIRequest", "true")
+            header(HttpHeaders.IfModifiedSince, modifiedSince)
+            header(HttpHeaders.IfNoneMatch, ifNoneMatch)
+            if (details) parameter("details", true)
         }
-        
-        if (!response.status.isSuccess()) {
-            throw HttpException(
-                response.status.value,
-                "Failed to update board with status: ${response.status}"
-            )
-        }
-        
-        val responseText = response.body<String>()
-        return json.decodeFromString<BoardDTO>(responseText)
+        return BoardsResponse(boards = response.decode(json), etag = response.etag)
     }
-    
-    
+
+    override suspend fun createBoard(title: String, color: String): BoardDTO =
+        requests.send("create board", HttpMethod.Post, "/boards", saysWhy = true) {
+            setBody(CreateBoardRequestDTO(title = title, color = color))
+        }.decode(json)
+
+    override suspend fun getBoard(boardId: Int, ifNoneMatch: String?): BoardDTO =
+        requests.send("fetch board", HttpMethod.Get, "/boards/$boardId") {
+            header(HttpHeaders.IfNoneMatch, ifNoneMatch?.let(::normalizeEtag))
+        }.decode(json)
+
+    override suspend fun updateBoard(boardId: Int, title: String?, color: String?, archived: Boolean?): BoardDTO =
+        requests.send("update board", HttpMethod.Put, "/boards/$boardId") {
+            setBody(UpdateBoardRequestDTO(title = title, color = color, archived = archived))
+        }.decode(json)
+
     override suspend fun deleteBoard(boardId: Int) {
-        val session = sessionProvider()
-        val url = "${session.baseUrl}$API_BASE_PATH/boards/$boardId"
-        logger.d { "🌐 API Request - DELETE $url" }
-        
-        val response = httpClient.delete(url) {
-            nextcloudHeaders(session)
-        }
-        
-        if (!response.status.isSuccess()) {
-            throw HttpException(
-                response.status.value,
-                "Failed to delete board with status: ${response.status}"
+        requests.send("delete board", HttpMethod.Delete, "/boards/$boardId")
+    }
+
+    override suspend fun cloneBoard(
+        boardId: Int,
+        withCards: Boolean,
+        withAssignments: Boolean,
+        withLabels: Boolean,
+        withDueDate: Boolean,
+        moveCardsToLeftStack: Boolean,
+        restoreArchivedCards: Boolean
+    ): BoardDTO =
+        webRequests.send("clone board", HttpMethod.Post, "/boards/$boardId/clone", saysWhy = true) {
+            setBody(
+                CloneBoardRequestDTO(
+                    withCards = withCards,
+                    withAssignments = withAssignments,
+                    withLabels = withLabels,
+                    withDueDate = withDueDate,
+                    moveCardsToLeftStack = moveCardsToLeftStack,
+                    restoreArchivedCards = restoreArchivedCards
+                )
             )
+        }.decode(json)
+
+    override suspend fun transferBoardOwner(boardId: Int, newOwner: String) {
+        try {
+            webRequests.send(
+                "transfer board ownership", HttpMethod.Put, "/boards/$boardId/transferOwner", saysWhy = true
+            ) {
+                setBody(TransferBoardOwnerRequestDTO(newOwner = newOwner))
+            }
+        } catch (e: HttpException) {
+            // A 401 here does not mean "your session expired", it means "you are not the owner".
+            if (e.statusCode != HttpStatusCode.Unauthorized.value) throw e
+            throw NotPossibleException(UiMessage.TRANSFER_NEEDS_OWNER)
         }
     }
 
+    // Permissions of a board
     override suspend fun addAcl(
         boardId: Int,
         type: Int,
@@ -257,257 +153,69 @@ internal class KtorDeckApi(
         permissionEdit: Boolean,
         permissionShare: Boolean,
         permissionManage: Boolean
-    ): AclRuleDTO {
-        val session = sessionProvider()
-        val url = "${session.baseUrl}$API_BASE_PATH/boards/$boardId/acl"
-        logger.d { "🌐 API Request - POST $url" }
-        logger.d { "Adding ACL rule for participant: $participant" }
-
-        val requestBody = AddAclRequestDTO(
-            type = type,
-            participant = participant,
-            permissionEdit = permissionEdit,
-            permissionShare = permissionShare,
-            permissionManage = permissionManage
-        )
-
-        val response = httpClient.post(url) {
-            nextcloudHeaders(session)
-            setBody(requestBody)
-        }
-
-        if (!response.status.isSuccess()) {
-            throw HttpException(
-                response.status.value,
-                "Failed to add ACL rule with status: ${response.status}"
+    ): AclRuleDTO =
+        requests.send("add ACL rule", HttpMethod.Post, "/boards/$boardId/acl") {
+            setBody(
+                AddAclRequestDTO(
+                    type = type,
+                    participant = participant,
+                    permissionEdit = permissionEdit,
+                    permissionShare = permissionShare,
+                    permissionManage = permissionManage
+                )
             )
-        }
+        }.decode(json)
 
-        val responseText = response.body<String>()
-        return json.decodeFromString<AclRuleDTO>(responseText)
-    }
-    
     override suspend fun updateAcl(
         boardId: Int,
         aclId: Int,
         permissionEdit: Boolean?,
         permissionShare: Boolean?,
         permissionManage: Boolean?
-    ): AclRuleDTO {
-        val session = sessionProvider()
-        val url = "${session.baseUrl}$API_BASE_PATH/boards/$boardId/acl/$aclId"
-        logger.d { "🌐 API Request - PUT $url" }
-        
-        val requestBody = UpdateAclRequestDTO(
-            permissionEdit = permissionEdit,
-            permissionShare = permissionShare,
-            permissionManage = permissionManage
-        )
-        
-        val response = httpClient.put(url) {
-            nextcloudHeaders(session)
-            setBody(requestBody)
-        }
-        
-        if (!response.status.isSuccess()) {
-            throw HttpException(
-                response.status.value,
-                "Failed to update ACL rule with status: ${response.status}"
+    ): AclRuleDTO =
+        requests.send("update ACL rule", HttpMethod.Put, "/boards/$boardId/acl/$aclId") {
+            setBody(
+                UpdateAclRequestDTO(
+                    permissionEdit = permissionEdit,
+                    permissionShare = permissionShare,
+                    permissionManage = permissionManage
+                )
             )
-        }
-        
-        val responseText = response.body<String>()
-        return json.decodeFromString<AclRuleDTO>(responseText)
-    }
-    
+        }.decode(json)
+
     override suspend fun deleteAcl(boardId: Int, aclId: Int) {
-        val session = sessionProvider()
-        val url = "${session.baseUrl}$API_BASE_PATH/boards/$boardId/acl/$aclId"
-        logger.d { "🌐 API Request - DELETE $url" }
-        
-        val response = httpClient.delete(url) {
-            nextcloudHeaders(session)
-        }
-        
-        if (!response.status.isSuccess()) {
-            throw HttpException(
-                response.status.value,
-                "Failed to delete ACL rule with status: ${response.status}"
-            )
-        }
-    }
-    
-    override suspend fun getStacks(
-        boardId: Int,
-        modifiedSince: String?,
-        ifNoneMatch: String?
-    ): StacksResponse {
-        val session = sessionProvider()
-        val url = "${session.baseUrl}$API_BASE_PATH/boards/$boardId/stacks"
-        logger.d { "🌐 API Request - GET $url" }
-        
-        val response = httpClient.get(url) {
-            nextcloudHeaders(session)
-            ifNoneMatch?.let { etag ->
-                val normalizedEtag = normalizeEtag(etag)
-                headers {
-                    logger.d { "📤 Sending If-None-Match for stacks of board $boardId: $normalizedEtag" }
-                    append("If-None-Match", normalizedEtag)
-                }
-            }
-        }
-        
-        if (response.status == HttpStatusCode.NotModified) {
-            logger.d { "📦 Stacks for board $boardId not modified (304)" }
-            throw NotModifiedException("Stacks for board $boardId not modified")
-        }
-
-        if (!response.status.isSuccess()) {
-            throw HttpException(
-                response.status.value,
-                "Failed to fetch stacks with status: ${response.status}"
-            )
-        }
-        
-        val responseText = response.body<String>()
-        val stacks = json.decodeFromString<List<StackDTO>>(responseText)
-        logger.d { "📦 API Response - Fetched ${stacks.size} stacks" }
-        
-        val etag = response.headers["ETag"]?.trim()
-        if (etag != null) {
-            logger.d { "💾 Received stacks ETag for board $boardId: $etag" }
-        }
-
-        return StacksResponse(
-            stacks = stacks,
-            etag = etag
-        )
-    }
-    
-    override suspend fun getArchivedStacks(boardId: Int): List<StackDTO> {
-        val session = sessionProvider()
-        val url = "${session.baseUrl}$API_BASE_PATH/boards/$boardId/stacks/archived"
-        logger.d { "🌐 API Request - GET $url" }
-        
-        val response = httpClient.get(url) {
-            nextcloudHeaders(session)
-        }
-        
-        if (!response.status.isSuccess()) {
-            throw HttpException(
-                response.status.value,
-                "Failed to fetch archived stacks with status: ${response.status}"
-            )
-        }
-        
-        val responseText = response.body<String>()
-        return json.decodeFromString<List<StackDTO>>(responseText)
+        requests.send("delete ACL rule", HttpMethod.Delete, "/boards/$boardId/acl/$aclId")
     }
 
-    override suspend fun createStack(
-        boardId: Int,
-        title: String,
-        order: Int?
-    ): StackDTO {
-        val session = sessionProvider()
-        val url = "${session.baseUrl}$API_BASE_PATH/boards/$boardId/stacks"
-        logger.d { "🌐 API Request - POST $url" }
-        logger.d { "Creating stack: $title" }
-        
-        val requestBody = CreateStackRequestDTO(
-            title = title,
-            order = order ?: 999
-        )
-        
-        val response = httpClient.post(url) {
-            nextcloudHeaders(session)
-            setBody(requestBody)
+    // Stack operations
+    override suspend fun getStacks(boardId: Int, modifiedSince: String?, ifNoneMatch: String?): StacksResponse {
+        val response = requests.send("fetch stacks", HttpMethod.Get, "/boards/$boardId/stacks") {
+            header(HttpHeaders.IfNoneMatch, ifNoneMatch?.let(::normalizeEtag))
         }
-        
-        if (!response.status.isSuccess()) {
-            throw HttpException(
-                response.status.value,
-                "Failed to create stack with status: ${response.status}"
-            )
-        }
-        
-        val responseText = response.body<String>()
-        return json.decodeFromString<StackDTO>(responseText)
+        return StacksResponse(stacks = response.decode(json), etag = response.etag)
     }
-    
-    override suspend fun updateStack(
-        boardId: Int,
-        stackId: Int,
-        title: String?,
-        order: Int?
-    ): StackDTO {
-        val session = sessionProvider()
-        val url = "${session.baseUrl}$API_BASE_PATH/boards/$boardId/stacks/$stackId"
-        logger.d { "🌐 API Request - PUT $url" }
-        
-        val requestBody = UpdateStackRequestDTO(
-            title = title,
-            order = order
-        )
-        
-        val response = httpClient.put(url) {
-            nextcloudHeaders(session)
-            setBody(requestBody)
-        }
-        
-        if (!response.status.isSuccess()) {
-            throw HttpException(
-                response.status.value,
-                "Failed to update stack with status: ${response.status}"
-            )
-        }
-        
-        val responseText = response.body<String>()
-        return json.decodeFromString<StackDTO>(responseText)
-    }
-    
+
+    override suspend fun getArchivedStacks(boardId: Int): List<StackDTO> =
+        requests.send("fetch archived stacks", HttpMethod.Get, "/boards/$boardId/stacks/archived").decode(json)
+
+    override suspend fun createStack(boardId: Int, title: String, order: Int?): StackDTO =
+        requests.send("create stack", HttpMethod.Post, "/boards/$boardId/stacks") {
+            setBody(CreateStackRequestDTO(title = title, order = order ?: 999))
+        }.decode(json)
+
+    override suspend fun updateStack(boardId: Int, stackId: Int, title: String?, order: Int?): StackDTO =
+        requests.send("update stack", HttpMethod.Put, "/boards/$boardId/stacks/$stackId") {
+            setBody(UpdateStackRequestDTO(title = title, order = order))
+        }.decode(json)
+
     override suspend fun deleteStack(boardId: Int, stackId: Int) {
-        val session = sessionProvider()
-        val url = "${session.baseUrl}$API_BASE_PATH/boards/$boardId/stacks/$stackId"
-        logger.d { "🌐 API Request - DELETE $url" }
-        
-        val response = httpClient.delete(url) {
-            nextcloudHeaders(session)
-        }
-        
-        if (!response.status.isSuccess()) {
-            throw HttpException(
-                response.status.value,
-                "Failed to delete stack with status: ${response.status}"
-            )
-        }
+        requests.send("delete stack", HttpMethod.Delete, "/boards/$boardId/stacks/$stackId")
     }
-    
-    override suspend fun getCard(
-        boardId: Int,
-        stackId: Int,
-        cardId: Int,
-        ifNoneMatch: String?
-    ): CardDTO {
-        val session = sessionProvider()
-        val url = "${session.baseUrl}$API_BASE_PATH/boards/$boardId/stacks/$stackId/cards/$cardId"
-        logger.d { "🌐 API Request - GET $url" }
-        
-        val response = httpClient.get(url) {
-            nextcloudHeaders(session)
-        }
-        
-        if (!response.status.isSuccess()) {
-            throw HttpException(
-                response.status.value,
-                "Failed to fetch card with status: ${response.status}"
-            )
-        }
-        
-        val responseText = response.body<String>()
-        return json.decodeFromString<CardDTO>(responseText)
-    }
-    
+
+    // Card operations
+    override suspend fun getCard(boardId: Int, stackId: Int, cardId: Int, ifNoneMatch: String?): CardDTO =
+        requests.send("fetch card", HttpMethod.Get, card(boardId, stackId, cardId)).decode(json)
+
     override suspend fun createCard(
         boardId: Int,
         stackId: Int,
@@ -516,58 +224,25 @@ internal class KtorDeckApi(
         description: String?,
         order: Int?,
         duedate: String?
-    ): CardDTO {
-        val session = sessionProvider()
-        val url = "${session.baseUrl}$API_BASE_PATH/boards/$boardId/stacks/$stackId/cards"
-        logger.d { "🌐 API Request - POST $url" }
-        logger.d { "Creating card: $title" }
-        
-        val requestBody = CreateCardRequestDTO(
-            title = title,
-            type = type,
-            order = order ?: 999,
-            description = description,
-            duedate = duedate
-        )
-        
-        val response = httpClient.post(url) {
-            nextcloudHeaders(session)
-            setBody(requestBody)
-        }
-        
-        if (!response.status.isSuccess()) {
-            throw HttpException(
-                response.status.value,
-                "Failed to create card with status: ${response.status}"
+    ): CardDTO =
+        requests.send("create card", HttpMethod.Post, "/boards/$boardId/stacks/$stackId/cards") {
+            setBody(
+                CreateCardRequestDTO(
+                    title = title,
+                    type = type,
+                    order = order ?: 999,
+                    description = description,
+                    duedate = duedate
+                )
             )
-        }
-        
-        val responseText = response.body<String>()
-        return json.decodeFromString<CardDTO>(responseText)
-    }
+        }.decode(json)
 
-    override suspend fun cloneCard(cardId: Int, targetStackId: Int): CardDTO {
-        val session = sessionProvider()
-        val url = "${session.baseUrl}$OCS_API_PATH/cards/$cardId/clone"
-        logger.d { "🌐 API Request - POST $url (targetStackId=$targetStackId)" }
-
-        val response = httpClient.post(url) {
-            ocsHeaders(session)
-            setBody(CloneCardRequestDTO(targetStackId = targetStackId))
-        }
-
-        if (!response.status.isSuccess()) {
-            throw HttpException(
-                response.status.value,
-                "Failed to clone card $cardId with status: ${response.status}"
-            )
-        }
-
+    override suspend fun cloneCard(cardId: Int, targetStackId: Int): CardDTO =
         // The clone endpoint returns a BARE CardDTO (not OCS-wrapped) — the web client
         // reads response.data directly, not response.data.ocs.data.
-        val responseText = response.body<String>()
-        return json.decodeFromString<CardDTO>(responseText)
-    }
+        ocsRequests.send("clone card $cardId", HttpMethod.Post, "/cards/$cardId/clone") {
+            setBody(CloneCardRequestDTO(targetStackId = targetStackId))
+        }.decode(json)
 
     override suspend fun updateCard(
         boardId: Int,
@@ -584,11 +259,7 @@ internal class KtorDeckApi(
         color: String?,
         startdate: String?
     ): CardDTO {
-        val session = sessionProvider()
-        val url = "${session.baseUrl}$API_BASE_PATH/boards/$boardId/stacks/$stackId/cards/$cardId"
-        logger.d { "🌐 API Request - PUT $url" }
-        
-        val requestBody = UpdateCardRequestDTO(
+        val card = UpdateCardRequestDTO(
             title = title,
             description = description,
             type = type,
@@ -600,47 +271,16 @@ internal class KtorDeckApi(
             color = color,
             startdate = startdate
         )
-        
-        logger.d { "📤 Request body: $requestBody" }
-
-        val response = httpClient.put(url) {
-            nextcloudHeaders(session)
+        return requests.send("update card", HttpMethod.Put, card(boardId, stackId, cardId)) {
             // With an explicit `color` even when null: see `toRequestJson`.
-            setBody(requestBody.toRequestJson(json))
-        }
-        
-        if (!response.status.isSuccess()) {
-            throw HttpException(
-                response.status.value,
-                "Failed to update card with status: ${response.status}"
-            )
-        }
-        
-        val responseText = response.body<String>()
-        return json.decodeFromString<CardDTO>(responseText)
+            setBody(card.toRequestJson(json))
+        }.decode(json)
     }
-    
-    override suspend fun deleteCard(
-        boardId: Int,
-        stackId: Int,
-        cardId: Int
-    ) {
-        val session = sessionProvider()
-        val url = "${session.baseUrl}$API_BASE_PATH/boards/$boardId/stacks/$stackId/cards/$cardId"
-        logger.d { "🌐 API Request - DELETE $url" }
-        
-        val response = httpClient.delete(url) {
-            nextcloudHeaders(session)
-        }
-        
-        if (!response.status.isSuccess()) {
-            throw HttpException(
-                response.status.value,
-                "Failed to delete card with status: ${response.status}"
-            )
-        }
+
+    override suspend fun deleteCard(boardId: Int, stackId: Int, cardId: Int) {
+        requests.send("delete card", HttpMethod.Delete, card(boardId, stackId, cardId))
     }
-    
+
     override suspend fun reorderCard(
         boardId: Int,
         stackId: Int,
@@ -648,330 +288,53 @@ internal class KtorDeckApi(
         order: Int,
         newStackId: Int?
     ): List<CardDTO> {
-        val session = sessionProvider()
         val targetStackId = newStackId ?: stackId
-        val url = "${session.baseUrl}$API_BASE_PATH/boards/$boardId/stacks/$targetStackId/cards/$cardId/reorder"
-        logger.d { "🌐 API Request - PUT $url" }
-        logger.d { "Reordering card $cardId to position $order in stack $targetStackId" }
-        
-        val requestBody = ReorderCardRequestDTO(
-            order = order,
-            stackId = targetStackId
-        )
-        
-        logger.d { "📤 Request body: $requestBody" }
-        
-        val response = httpClient.put(url) {
-            nextcloudHeaders(session)
-            setBody(requestBody)
-        }
-        
-        val responseText = response.body<String>()
-        logger.d { "📦 API Response (${response.status}): $responseText" }
-        
-        if (!response.status.isSuccess()) {
-            throw HttpException(
-                response.status.value,
-                "Failed to reorder card with status: ${response.status}. Response: $responseText"
-            )
-        }
-        
         // Decode straight into CardDTO. The reorder endpoint returns `owner` as a plain string instead of an
         // object, which `OwnerDTOSerializer` already handles transparently. A separate response DTO would only
         // invite field drift: any field missing from it (`color`, for example) would be nulled for every card
         // in the response when the repository writes them back to Room.
-        return json.decodeFromString<List<CardDTO>>(responseText)
+        return requests.send(
+            "reorder card", HttpMethod.Put, "${card(boardId, targetStackId, cardId)}/reorder", saysWhy = true
+        ) {
+            setBody(ReorderCardRequestDTO(order = order, stackId = targetStackId))
+        }.decode(json)
     }
-    
-    override suspend fun assignUser(
-        boardId: Int,
-        stackId: Int,
-        cardId: Int,
-        userId: String
-    ): AssignedUserDTO {
-        val session = sessionProvider()
-        val url = "${session.baseUrl}$API_BASE_PATH/boards/$boardId/stacks/$stackId/cards/$cardId/assignUser"
-        logger.d { "🌐 API Request - PUT $url" }
-        logger.d { "Assigning user $userId to card $cardId" }
-        
-        val requestBody = AssignUserRequestDTO(
-            userId = userId
-        )
-        
-        val response = httpClient.put(url) {
-            nextcloudHeaders(session)
-            setBody(requestBody)
-        }
-        
-        if (!response.status.isSuccess()) {
-            throw HttpException(
-                response.status.value,
-                "Failed to assign user with status: ${response.status}"
-            )
-        }
-        
-        val responseText = response.body<String>()
-        return json.decodeFromString<AssignedUserDTO>(responseText)
-    }
-    
-    override suspend fun unassignUser(
-        boardId: Int,
-        stackId: Int,
-        cardId: Int,
-        userId: String
-    ) {
-        val session = sessionProvider()
-        val url = "${session.baseUrl}$API_BASE_PATH/boards/$boardId/stacks/$stackId/cards/$cardId/unassignUser"
-        logger.d { "🌐 API Request - PUT $url" }
-        logger.d { "Unassigning user $userId from card $cardId" }
-        
-        val requestBody = AssignUserRequestDTO(
-            userId = userId
-        )
-        
-        val response = httpClient.put(url) {
-            nextcloudHeaders(session)
-            setBody(requestBody)
-        }
-        
-        if (!response.status.isSuccess()) {
-            throw HttpException(
-                response.status.value,
-                "Failed to unassign user with status: ${response.status}"
-            )
-        }
-    }
-    
-    override suspend fun assignLabel(
-        boardId: Int,
-        stackId: Int,
-        cardId: Int,
-        labelId: Int
-    ) {
-        val session = sessionProvider()
-        val url = "${session.baseUrl}$API_BASE_PATH/boards/$boardId/stacks/$stackId/cards/$cardId/assignLabel"
-        logger.d { "🌐 API Request - PUT $url" }
-        logger.d { "Assigning label $labelId to card $cardId" }
-        
-        val requestBody = AssignLabelRequestDTO(
-            labelId = labelId
-        )
-        
-        val response = httpClient.put(url) {
-            nextcloudHeaders(session)
-            setBody(requestBody)
-        }
-        
-        if (!response.status.isSuccess()) {
-            throw HttpException(
-                response.status.value,
-                "Failed to assign label with status: ${response.status}"
-            )
-        }
-    }
-    
-    override suspend fun removeLabel(
-        boardId: Int,
-        stackId: Int,
-        cardId: Int,
-        labelId: Int
-    ) {
-        val session = sessionProvider()
-        val url = "${session.baseUrl}$API_BASE_PATH/boards/$boardId/stacks/$stackId/cards/$cardId/removeLabel"
-        logger.d { "🌐 API Request - PUT $url" }
-        logger.d { "Removing label $labelId from card $cardId" }
-        
-        val requestBody = AssignLabelRequestDTO(
-            labelId = labelId
-        )
-        
-        val response = httpClient.put(url) {
-            nextcloudHeaders(session)
-            setBody(requestBody)
-        }
-        
-        if (!response.status.isSuccess()) {
-            throw HttpException(
-                response.status.value,
-                "Failed to remove label with status: ${response.status}"
-            )
+
+    override suspend fun assignUser(boardId: Int, stackId: Int, cardId: Int, userId: String): AssignedUserDTO =
+        requests.send("assign user", HttpMethod.Put, "${card(boardId, stackId, cardId)}/assignUser") {
+            setBody(AssignUserRequestDTO(userId = userId))
+        }.decode(json)
+
+    override suspend fun unassignUser(boardId: Int, stackId: Int, cardId: Int, userId: String) {
+        requests.send("unassign user", HttpMethod.Put, "${card(boardId, stackId, cardId)}/unassignUser") {
+            setBody(AssignUserRequestDTO(userId = userId))
         }
     }
 
-    override suspend fun createLabel(
-        boardId: Int,
-        title: String,
-        color: String
-    ): LabelDTO {
-        val session = sessionProvider()
-        val url = "${session.baseUrl}$API_BASE_PATH/boards/$boardId/labels"
-        logger.d { "🌐 API Request - POST $url" }
-        logger.d { "Creating label: $title" }
-        
-        val requestBody = CreateLabelRequestDTO(
-            title = title,
-            color = color
-        )
-
-        val response = httpClient.post(url) {
-            nextcloudHeaders(session)
-            setBody(requestBody)
+    override suspend fun assignLabel(boardId: Int, stackId: Int, cardId: Int, labelId: Int) {
+        requests.send("assign label", HttpMethod.Put, "${card(boardId, stackId, cardId)}/assignLabel") {
+            setBody(AssignLabelRequestDTO(labelId = labelId))
         }
-
-        if (!response.status.isSuccess()) {
-            throw HttpException(
-                response.status.value,
-                "Failed to create label with status: ${response.status}"
-            )
-        }
-        
-        val responseText = response.body<String>()
-        return json.decodeFromString<LabelDTO>(responseText)
     }
-    
-    override suspend fun updateLabel(
-        boardId: Int,
-        labelId: Int,
-        title: String?,
-        color: String?
-    ): LabelDTO {
-        val session = sessionProvider()
-        val url = "${session.baseUrl}$API_BASE_PATH/boards/$boardId/labels/$labelId"
-        logger.d { "🌐 API Request - PUT $url" }
-        
-        val requestBody = UpdateLabelRequestDTO(
-            title = title,
-            color = color
-        )
-        
-        val response = httpClient.put(url) {
-            nextcloudHeaders(session)
-            setBody(requestBody)
+
+    override suspend fun removeLabel(boardId: Int, stackId: Int, cardId: Int, labelId: Int) {
+        requests.send("remove label", HttpMethod.Put, "${card(boardId, stackId, cardId)}/removeLabel") {
+            setBody(AssignLabelRequestDTO(labelId = labelId))
         }
-        
-        if (!response.status.isSuccess()) {
-            throw HttpException(
-                response.status.value,
-                "Failed to update label with status: ${response.status}"
-            )
-        }
-        
-        val responseText = response.body<String>()
-        return json.decodeFromString<LabelDTO>(responseText)
     }
-    
+
+    // Label operations
+    override suspend fun createLabel(boardId: Int, title: String, color: String): LabelDTO =
+        requests.send("create label", HttpMethod.Post, "/boards/$boardId/labels") {
+            setBody(CreateLabelRequestDTO(title = title, color = color))
+        }.decode(json)
+
+    override suspend fun updateLabel(boardId: Int, labelId: Int, title: String?, color: String?): LabelDTO =
+        requests.send("update label", HttpMethod.Put, "/boards/$boardId/labels/$labelId") {
+            setBody(UpdateLabelRequestDTO(title = title, color = color))
+        }.decode(json)
+
     override suspend fun deleteLabel(boardId: Int, labelId: Int) {
-        val session = sessionProvider()
-        val url = "${session.baseUrl}$API_BASE_PATH/boards/$boardId/labels/$labelId"
-        logger.d { "🌐 API Request - DELETE $url (boardId=$boardId, labelId=$labelId)" }
-
-        val response = httpClient.delete(url) {
-            nextcloudHeaders(session)
-        }
-
-        logger.d { "🌐 API Response - DELETE label status: ${response.status}" }
-
-        if (!response.status.isSuccess()) {
-            val errorBody = try { response.body<String>() } catch (e: Exception) { "No body" }
-            logger.e { "🌐 DELETE label failed: $errorBody" }
-            throw HttpException(
-                response.status.value,
-                "Failed to delete label with status: ${response.status}"
-            )
-        }
+        requests.send("delete label", HttpMethod.Delete, "/boards/$boardId/labels/$labelId", saysWhy = true)
     }
-    
-    override suspend fun cloneBoard(
-        boardId: Int,
-        withCards: Boolean,
-        withAssignments: Boolean,
-        withLabels: Boolean,
-        withDueDate: Boolean,
-        moveCardsToLeftStack: Boolean,
-        restoreArchivedCards: Boolean
-    ): BoardDTO {
-        val session = sessionProvider()
-        // Clone endpoint is NOT under /api/v1.x - it's directly under /apps/deck/boards
-        val url = "${session.baseUrl}/index.php/apps/deck/boards/$boardId/clone"
-        logger.d { "🌐 API Request - POST $url" }
-        logger.d { "Cloning board $boardId with options:" }
-        logger.d { "  - withCards: $withCards" }
-        logger.d { "  - withAssignments: $withAssignments" }
-        logger.d { "  - withLabels: $withLabels" }
-        logger.d { "  - withDueDate: $withDueDate" }
-        logger.d { "  - moveCardsToLeftStack: $moveCardsToLeftStack" }
-        logger.d { "  - restoreArchivedCards: $restoreArchivedCards" }
-        
-        val requestBody = CloneBoardRequestDTO(
-            withCards = withCards,
-            withAssignments = withAssignments,
-            withLabels = withLabels,
-            withDueDate = withDueDate,
-            moveCardsToLeftStack = moveCardsToLeftStack,
-            restoreArchivedCards = restoreArchivedCards
-        )
-        
-        logger.d { "📤 Request body: $requestBody" }
-
-        val response = httpClient.post(url) {
-            // Clone endpoint requires OCS header to bypass CSRF check
-            nextcloudHeaders(session, includeOcsHeader = true)
-            setBody(requestBody)
-        }
-        
-        if (!response.status.isSuccess()) {
-            val errorBody = try {
-                response.body<String>()
-            } catch (_: Exception) {
-                "Unable to read error body"
-            }
-            logger.e { "Failed to clone board. Status: ${response.status}, Error: $errorBody" }
-            throw HttpException(
-                response.status.value,
-                "Failed to clone board with status: ${response.status}. Error: $errorBody"
-            )
-        }
-        
-        val responseText = response.body<String>()
-        logger.d { "📦 API Response: $responseText" }
-        
-        val clonedBoard = json.decodeFromString<BoardDTO>(responseText)
-        logger.d { "✅ Board cloned successfully: ${clonedBoard.title} (ID: ${clonedBoard.id})" }
-
-        return clonedBoard
-    }
-
-    override suspend fun transferBoardOwner(boardId: Int, newOwner: String) {
-        val session = sessionProvider()
-        // Web route, like the clone: it is not under /api/v1.x.
-        val url = "${session.baseUrl}/index.php/apps/deck/boards/$boardId/transferOwner"
-        logger.d { "🌐 API Request - PUT $url (newOwner=$newOwner)" }
-
-        val response = httpClient.put(url) {
-            // Like the clone: the OCS header is what bypasses CSRF on the web route.
-            nextcloudHeaders(session, includeOcsHeader = true)
-            setBody(TransferBoardOwnerRequestDTO(newOwner = newOwner))
-        }
-
-        if (!response.status.isSuccess()) {
-            val errorBody = try {
-                response.body<String>()
-            } catch (_: Exception) {
-                "Unable to read error body"
-            }
-            logger.e { "Failed to transfer board owner. Status: ${response.status}, Error: $errorBody" }
-            throw HttpException(
-                response.status.value,
-                // A 401 here does not mean "your session expired", it means "you are not the owner".
-                if (response.status.value == 401) {
-                    "Only the board owner can transfer ownership"
-                } else {
-                    "Failed to transfer board ownership with status: ${response.status}. Error: $errorBody"
-                }
-            )
-        }
-
-        logger.d { "✅ Board $boardId transferred to $newOwner" }
-    }
-
 }

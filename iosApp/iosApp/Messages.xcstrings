@@ -4951,6 +4951,23 @@
         }
       }
     },
+    "TRANSFER_NEEDS_OWNER" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only the owner of the board can transfer it."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo el propietario del tablero puede transferirlo."
+          }
+        }
+      }
+    },
     "TRASH_EMPTIED" : {
       "extractionState" : "manual",
       "localizations" : {

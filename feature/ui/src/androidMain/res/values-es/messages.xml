@@ -24,6 +24,7 @@
     <string name="message_board_user_not_removed">No se ha podido quitar al usuario</string>
     <string name="message_board_permissions_not_updated">No se han podido actualizar los permisos</string>
     <string name="message_board_not_transferred">No se ha podido transferir la propiedad</string>
+    <string name="message_transfer_needs_owner">Solo el propietario del tablero puede transferirlo.</string>
     <string name="message_users_not_searched">No se han podido buscar usuarios</string>
     <string name="message_activity_not_loaded">No se ha podido cargar la actividad</string>
     <string name="message_board_title_empty">El título del tablero no puede estar vacío</string>

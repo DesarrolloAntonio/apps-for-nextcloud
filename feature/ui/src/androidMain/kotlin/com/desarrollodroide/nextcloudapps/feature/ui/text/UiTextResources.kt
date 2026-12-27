@@ -47,6 +47,7 @@ private fun UiMessage.resource(): Int = when (this) {
     UiMessage.BOARD_USER_NOT_REMOVED -> R.string.message_board_user_not_removed
     UiMessage.BOARD_PERMISSIONS_NOT_UPDATED -> R.string.message_board_permissions_not_updated
     UiMessage.BOARD_NOT_TRANSFERRED -> R.string.message_board_not_transferred
+    UiMessage.TRANSFER_NEEDS_OWNER -> R.string.message_transfer_needs_owner
     UiMessage.USERS_NOT_SEARCHED -> R.string.message_users_not_searched
     UiMessage.ACTIVITY_NOT_LOADED -> R.string.message_activity_not_loaded
     UiMessage.BOARD_TITLE_EMPTY -> R.string.message_board_title_empty
