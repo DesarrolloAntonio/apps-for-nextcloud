@@ -1,73 +1,67 @@
 package com.desarrollodroide.nextcloudapps.feature.deck.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.graphics.Color
-import com.desarrollodroide.nextcloudapps.model.deck.Owner
+import androidx.compose.ui.unit.sp
+import com.desarrollodroide.nextcloudapps.feature.deck.previewdata.DeckPreviewData
+import com.desarrollodroide.nextcloudapps.feature.deck.utils.ColorUtils
+import com.desarrollodroide.nextcloudapps.feature.ui.theme.AppTheme
+import com.desarrollodroide.nextcloudapps.feature.ui.theme.ThemePreviews
 import com.desarrollodroide.nextcloudapps.model.deck.userColorHex
 import com.desarrollodroide.nextcloudapps.model.deck.userInitial
-import com.desarrollodroide.nextcloudapps.feature.deck.previewdata.DeckPreviewData
-import androidx.compose.ui.tooling.preview.Preview
 
 /**
- * Draws a board member. It uses `userColorHex`/`userInitial` (`core/model`), the same helpers the
- * card avatar (`CardIndicators`) and iOS use, so the same person looks the same on every screen:
- * one color per person and a single initial.
+ * A person. The color and the initial come from `core/model`, like the ones of iOS, so the same person looks the same
+ * on the board, in a card, in the comments and when sharing.
+ *
+ * @param name the one they have in Nextcloud. Without it the initial is the one of the [uid].
  */
 @Composable
 fun UserAvatar(
-    owner: Owner,
-    size: Dp
+    uid: String,
+    name: String?,
+    size: Dp,
+    fontSize: TextUnit,
+    modifier: Modifier = Modifier,
+    fontWeight: FontWeight = FontWeight.Bold,
+    shape: Shape = CircleShape
 ) {
     Box(
-        modifier = Modifier
+        modifier = modifier
             .size(size)
-            .clip(androidx.compose.foundation.shape.CircleShape)
-            .background(parseUserColor(owner.uid)),
+            .clip(shape)
+            .background(ColorUtils.parseColorString(userColorHex(uid))),
         contentAlignment = Alignment.Center
     ) {
-        Text(
-            text = userInitial(owner.displayname, owner.uid),
-            style = MaterialTheme.typography.bodySmall,
-            color = Color.White,
-            fontWeight = FontWeight.Bold
-        )
+        Text(text = userInitial(name, uid), color = Color.White, fontSize = fontSize, fontWeight = fontWeight)
     }
 }
 
-internal fun parseUserColor(uid: String): Color {
-    val value = userColorHex(uid).toLong(16)
-    return Color(
-        red = ((value shr 16) and 0xFF) / 255f,
-        green = ((value shr 8) and 0xFF) / 255f,
-        blue = (value and 0xFF) / 255f
-    )
-}
+/** A ring around an avatar, to tell it from the one that it overlaps. */
+fun Modifier.avatarRing(color: Color, width: Dp): Modifier = clip(CircleShape).background(color).padding(width)
 
-@Preview
+@ThemePreviews
 @Composable
-fun UserAvatarPreview() {
-    MaterialTheme {
-        Surface(
-            modifier = Modifier.padding(16.dp)
-        ) {
-            UserAvatar(
-                owner = DeckPreviewData.sampleOwner,
-                size = 40.dp
-            )
+private fun UserAvatarPreview() {
+    AppTheme {
+        Row(modifier = Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            DeckPreviewData.owners.forEach { UserAvatar(it.uid, it.displayname, size = 40.dp, fontSize = 16.sp) }
         }
     }
 }
-

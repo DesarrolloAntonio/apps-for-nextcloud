@@ -9,6 +9,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -35,13 +36,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.desarrollodroide.nextcloudapps.deck.R
@@ -49,6 +47,8 @@ import com.desarrollodroide.nextcloudapps.feature.deck.previewdata.DeckPreviewDa
 import com.desarrollodroide.nextcloudapps.feature.deck.utils.ColorUtils
 import com.desarrollodroide.nextcloudapps.feature.ui.components.ExpressiveShape
 import com.desarrollodroide.nextcloudapps.feature.ui.components.MorphingShape
+import com.desarrollodroide.nextcloudapps.feature.ui.theme.AppTheme
+import com.desarrollodroide.nextcloudapps.feature.ui.theme.ThemePreviews
 import com.desarrollodroide.nextcloudapps.model.deck.Board
 import com.desarrollodroide.nextcloudapps.ui.R as UiR
 
@@ -74,15 +74,6 @@ private fun shapesFor(boardId: Int): Pair<ExpressiveShape, ExpressiveShape> =
     BOARD_SHAPES[((boardId % BOARD_SHAPES.size) + BOARD_SHAPES.size) % BOARD_SHAPES.size]
 
 /**
- * Which content color goes on top of [background].
- *
- * The board color is chosen by the user in Nextcloud and can be any hex, including a yellow on
- * which white is unreadable, so it is decided by luminance instead of fixing one.
- */
-private fun contentColorOn(background: Color): Color =
-    if (background.luminance() > 0.45f) Color(0xFF231917) else Color.White
-
-/**
  * Board row.
  *
  * The board color **fills** an expressive shape, which makes the list recognizable at a glance. On press the shape
@@ -96,7 +87,6 @@ fun BoardCard(
     isArchived: Boolean = false,
     hasPendingSync: Boolean = false,
     isSelected: Boolean = false,
-    archivedMeta: String? = null,
 ) {
     var showMenu by remember { mutableStateOf(false) }
     val interactionSource = remember { MutableInteractionSource() }
@@ -149,7 +139,7 @@ fun BoardCard(
                 imageVector = Icons.Outlined.ViewKanban,
                 contentDescription = null,
                 modifier = Modifier.size(26.dp),
-                tint = contentColorOn(boardColor).copy(alpha = if (isArchived) 0.7f else 1f),
+                tint = ColorUtils.contentColorOn(boardColor).copy(alpha = if (isArchived) 0.7f else 1f),
             )
         }
 
@@ -171,52 +161,22 @@ fun BoardCard(
                 modifier = Modifier.padding(top = 3.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                if (archivedMeta != null) {
-                    Text(
-                        text = archivedMeta,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                } else {
-                    Icon(
-                        imageVector = Icons.Outlined.Group,
-                        contentDescription = null,
-                        modifier = Modifier.size(14.dp),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Spacer(modifier = Modifier.width(5.dp))
-                    Text(
-                        text = pluralStringResource(R.plurals.deck_members, board.users.size, board.users.size),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+                Icon(
+                    imageVector = Icons.Outlined.Group,
+                    contentDescription = null,
+                    modifier = Modifier.size(14.dp),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(modifier = Modifier.width(5.dp))
+                Text(
+                    text = pluralStringResource(R.plurals.deck_members, board.users.size, board.users.size),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
 
                 if (hasPendingSync) {
                     Spacer(modifier = Modifier.width(8.dp))
-                    // No count: the app only knows WHETHER there are pending changes, not how many (`hasPendingSync`
-                    // is a boolean).
-                    Row(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(50))
-                            .background(MaterialTheme.colorScheme.tertiaryContainer)
-                            .padding(horizontal = 8.dp, vertical = 2.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.CloudOff,
-                            contentDescription = stringResource(UiR.string.common_not_synchronized),
-                            modifier = Modifier.size(14.dp),
-                            tint = MaterialTheme.colorScheme.onTertiaryContainer,
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(
-                            text = stringResource(UiR.string.common_pending),
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Medium,
-                            color = MaterialTheme.colorScheme.onTertiaryContainer,
-                        )
-                    }
+                    PendingMark()
                 }
             }
         }
@@ -245,70 +205,41 @@ fun BoardCard(
     }
 }
 
-@Preview
+/** No count: the app only knows WHETHER there are pending changes, not how many. */
 @Composable
-fun BoardCardArchivedPreview() {
-    MaterialTheme {
-        BoardCard(
-            board = DeckPreviewData.sampleBoardArchived,
-            onClick = {},
-            onMenuClick = {},
-            isArchived = true,
-            archivedMeta = "Archived 12 Mar",
+private fun PendingMark() {
+    Row(
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .background(MaterialTheme.colorScheme.tertiaryContainer)
+            .padding(horizontal = 8.dp, vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            imageVector = Icons.Outlined.CloudOff,
+            contentDescription = stringResource(UiR.string.common_not_synchronized),
+            modifier = Modifier.size(14.dp),
+            tint = MaterialTheme.colorScheme.onTertiaryContainer,
+        )
+        Spacer(modifier = Modifier.width(4.dp))
+        Text(
+            text = stringResource(UiR.string.common_pending),
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.Medium,
+            color = MaterialTheme.colorScheme.onTertiaryContainer,
         )
     }
 }
 
-@Preview
+@ThemePreviews
 @Composable
-fun BoardCardPreview() {
-    MaterialTheme {
-        BoardCard(
-            board = DeckPreviewData.sampleBoard,
-            onClick = {},
-            onMenuClick = {},
-        )
-    }
-}
-
-@Preview
-@Composable
-fun BoardCardWithPendingSyncPreview() {
-    MaterialTheme {
-        BoardCard(
-            board = DeckPreviewData.sampleBoard,
-            onClick = {},
-            onMenuClick = {},
-            hasPendingSync = true,
-        )
-    }
-}
-
-@Preview
-@Composable
-fun BoardCardPreviewNoMenu() {
-    MaterialTheme {
-        BoardCard(
-            board = DeckPreviewData.sampleBoard,
-            onClick = {},
-        )
-    }
-}
-
-@Preview
-@Composable
-fun BoardCardPreviewWithUsers() {
-    MaterialTheme {
-        BoardCard(
-            board = DeckPreviewData.sampleBoard.copy(
-                users = listOf(
-                    DeckPreviewData.sampleOwner,
-                    DeckPreviewData.sampleOwner2,
-                    DeckPreviewData.sampleOwner3,
-                )
-            ),
-            onClick = {},
-            onMenuClick = {},
-        )
+private fun BoardCardPreview() {
+    AppTheme {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            BoardCard(DeckPreviewData.sampleBoard, onClick = {}, onMenuClick = {})
+            BoardCard(DeckPreviewData.sampleBoard, onClick = {}, onMenuClick = {}, isSelected = true)
+            BoardCard(DeckPreviewData.sampleBoard, onClick = {}, onMenuClick = {}, hasPendingSync = true)
+            BoardCard(DeckPreviewData.sampleBoardArchived, onClick = {}, onMenuClick = {}, isArchived = true)
+        }
     }
 }

@@ -1,11 +1,13 @@
 package com.desarrollodroide.nextcloudapps.feature.deck.ui.adaptive
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.runtime.*
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -17,40 +19,35 @@ import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.BoardContentVie
  * Content for the detail pane in the adaptive layout.
  * Contains a NavHost for navigating between BoardWorkspace and CardDetails.
  *
- * @param boardId The ID of the board to display
- * @param boardContentViewModel ViewModel for board content
- * @param onBackToList Callback when navigating back to the list (on compact screens)
- * @param isExpanded Whether the layout is in expanded mode (tablet with both panes visible)
+ * @param isExpanded the list of boards is beside it, so there is no need to go back to it.
+ * @param openCardId the open card, or null if the board is shown. It is kept by the adaptive screen and here it is only
+ *   obeyed: rotating a phone can switch the board to two panes, which recreates this composable and its `NavHost`.
  */
 @Composable
 fun BoardDetailPaneContent(
     boardId: Int,
-    boardContentViewModel: BoardContentViewModel,
+    viewModel: BoardContentViewModel,
+    isExpanded: Boolean,
+    openCardId: Int?,
+    onOpenCard: (Int) -> Unit,
+    onCloseCard: () -> Unit,
     onBackToList: () -> Unit,
-    isExpanded: Boolean = false,
-    onBoardDetailsClick: ((Int) -> Unit)? = null,
-    /**
-     * The open card, or null if the board is shown.
-     *
-     * It is kept by the adaptive screen and here it is only obeyed: rotating a phone can switch the board to two
-     * panes, which recreates this composable and its `NavHost`.
-     */
-    openCardId: Int? = null,
-    onOpenCard: (Int) -> Unit = {},
-    onCloseCard: () -> Unit = {}
+    onBoardDetailsClick: (Int) -> Unit
 ) {
-    val detailNavController = rememberNavController()
+    val navController = rememberNavController()
+    // The one of the whole screen of Deck: the ones inside the `NavHost` end with it.
+    val screenOwner = checkNotNull(LocalViewModelStoreOwner.current)
 
-    LaunchedEffect(boardId) { boardContentViewModel.loadBoard(boardId) }
+    LaunchedEffect(boardId) { viewModel.loadBoard(boardId) }
 
     // The destination follows `openCardId`, also when it arrives already set after a recreation.
     LaunchedEffect(openCardId) {
         if (openCardId != null) {
-            if (detailNavController.currentDestination?.route != "card/{cardId}") {
-                detailNavController.navigate("card/$openCardId")
+            if (navController.currentDestination?.route != "card/{cardId}") {
+                navController.navigate("card/$openCardId")
             }
         } else {
-            detailNavController.popBackStack(route = "workspace", inclusive = false)
+            navController.popBackStack(route = "workspace", inclusive = false)
         }
     }
 
@@ -58,18 +55,14 @@ fun BoardDetailPaneContent(
         modifier = Modifier.fillMaxSize(),
         color = MaterialTheme.colorScheme.background
     ) {
-        NavHost(
-            navController = detailNavController,
-            startDestination = "workspace"
-        ) {
+        NavHost(navController = navController, startDestination = "workspace") {
             composable("workspace") {
-                BoardWorkspacePaneContent(
+                BoardWorkspaceRoute(
                     boardId = boardId,
-                    viewModel = boardContentViewModel,
-                    onCardClick = { cardId -> onOpenCard(cardId) },
-                    // Only show back button in compact mode (phones), not in expanded mode (tablets)
-                    onBackClick = if (isExpanded) null else onBackToList,
-                    onBoardDetailsClick = onBoardDetailsClick?.let { open -> { open(boardId) } }
+                    viewModel = viewModel,
+                    onCardClick = onOpenCard,
+                    onBackClick = onBackToList.takeIf { !isExpanded },
+                    onBoardDetailsClick = { onBoardDetailsClick(boardId) }
                 )
             }
 
@@ -77,14 +70,15 @@ fun BoardDetailPaneContent(
                 route = "card/{cardId}",
                 arguments = listOf(navArgument("cardId") { type = NavType.IntType })
             ) { backStackEntry ->
-                val cardId = backStackEntry.arguments?.getInt("cardId") ?: 0
                 // Handled by the inner NavHost, `openCardId` would keep this card and tapping it again would do
                 // nothing.
-                BackHandler { onCloseCard() }
-                CardDetailsPaneContent(
-                    openedCardId = cardId,
-                    viewModel = boardContentViewModel,
-                    onBackClick = { onCloseCard() }
+                BackHandler(onBack = onCloseCard)
+                CardDetailsRoute(
+                    openedCardId = backStackEntry.arguments?.getInt("cardId") ?: 0,
+                    boardId = boardId,
+                    board = viewModel,
+                    owner = screenOwner,
+                    onBackClick = onCloseCard
                 )
             }
         }

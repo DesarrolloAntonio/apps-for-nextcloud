@@ -1,44 +1,59 @@
 package com.desarrollodroide.nextcloudapps.feature.deck.ui.components
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material.icons.outlined.Archive
+import androidx.compose.material.icons.outlined.Image
+import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.SwapVert
+import androidx.compose.material.icons.outlined.ViewCompact
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.desarrollodroide.nextcloudapps.deck.R
+import com.desarrollodroide.nextcloudapps.feature.deck.ui.models.BoardUiState
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenu
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenuDivider
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenuItem
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppMenuAccent
 import com.desarrollodroide.nextcloudapps.feature.ui.components.TopBarButton
-import androidx.compose.ui.tooling.preview.Preview
+import com.desarrollodroide.nextcloudapps.feature.ui.theme.AppTheme
+import com.desarrollodroide.nextcloudapps.feature.ui.theme.ThemePreviews
 
+/** How the open board is seen. */
+data class BoardViewActions(
+    val onToggleArchived: () -> Unit,
+    val onToggleCompact: () -> Unit,
+    val onToggleCovers: () -> Unit,
+    val onReorderLists: () -> Unit,
+    val onRefresh: () -> Unit
+)
+
+/** @param isPlain without the filled circle behind it, like the other icons of the bar at the bottom. */
 @Composable
-fun BoardDisplayOptionsMenu(
-    showArchivedCards: Boolean,
-    isCompactMode: Boolean,
-    showCardCoverImages: Boolean,
-    onToggleArchivedCards: () -> Unit,
-    onToggleCompactMode: () -> Unit,
-    onToggleCardCoverImages: () -> Unit,
-    /** Null = no such option: moving columns needs `manage`, and without it the server returns 403. */
-    onReorderStacks: (() -> Unit)? = null,
-    /** Reload the board from the server. Null = no refresh action. */
-    onRefresh: (() -> Unit)? = null,
-    modifier: Modifier = Modifier,
-    /** Without the filled background circle, like the other icons of the board action bar. */
-    plain: Boolean = false
-) {
+fun BoardDisplayOptionsMenu(state: BoardUiState, actions: BoardViewActions, isPlain: Boolean = false) {
     var expanded by remember { mutableStateOf(false) }
 
-    Box(modifier = modifier) {
-        if (plain) {
+    Box {
+        if (isPlain) {
             IconButton(onClick = { expanded = true }) {
                 Icon(
                     imageVector = Icons.Outlined.MoreVert,
@@ -53,163 +68,100 @@ fun BoardDisplayOptionsMenu(
                 onClick = { expanded = true }
             )
         }
-
-        AppDropdownMenu(
-            expanded = expanded,
-            onDismissRequest = { expanded = false }
-        ) {
-            ViewMenuContent(
-                showArchivedCards = showArchivedCards,
-                isCompactMode = isCompactMode,
-                showCardCoverImages = showCardCoverImages,
-                onToggleArchivedCards = onToggleArchivedCards,
-                onToggleCompactMode = onToggleCompactMode,
-                onToggleCardCoverImages = onToggleCardCoverImages,
-                onReorderStacks = onReorderStacks?.let {
-                    {
-                        expanded = false
-                        it()
-                    }
-                },
-                onRefresh = onRefresh?.let {
-                    {
-                        expanded = false
-                        it()
-                    }
-                }
-            )
+        AppDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            ViewMenuContent(state, actions, onDismiss = { expanded = false })
         }
     }
 }
 
+/** The switches leave the menu open, to see what they do. */
 @Composable
-private fun ColumnScope.ViewMenuContent(
-    showArchivedCards: Boolean,
-    isCompactMode: Boolean,
-    showCardCoverImages: Boolean,
-    onToggleArchivedCards: () -> Unit,
-    onToggleCompactMode: () -> Unit,
-    onToggleCardCoverImages: () -> Unit,
-    /** Null = no such option: moving columns needs `manage`, and without it the server returns 403. */
-    onReorderStacks: (() -> Unit)? = null,
-    onRefresh: (() -> Unit)? = null
-) {
-    // Show archived cards
-    ViewMenuItem(
+private fun ViewMenuContent(state: BoardUiState, actions: BoardViewActions, onDismiss: () -> Unit) {
+    ViewSwitch(
         text = stringResource(R.string.deck_show_archived_cards),
         icon = Icons.Outlined.Archive,
         accent = AppMenuAccent.Orange,
-        onClick = onToggleArchivedCards,
-        trailing = {
-            Switch(
-                checked = showArchivedCards,
-                onCheckedChange = null,
-                modifier = Modifier.height(20.dp),
-                colors = SwitchDefaults.colors(
-                    checkedThumbColor = AppMenuAccent.Orange,
-                    checkedTrackColor = AppMenuAccent.Orange.copy(alpha = 0.5f)
-                )
-            )
-        }
+        isOn = state.showArchivedCards,
+        onToggle = actions.onToggleArchived
     )
-    
-    // Compact mode
-    ViewMenuItem(
+    ViewSwitch(
         text = stringResource(R.string.deck_compact_mode),
         icon = Icons.Outlined.ViewCompact,
         accent = AppMenuAccent.Blue,
-        onClick = onToggleCompactMode,
-        trailing = {
-            Switch(
-                checked = isCompactMode,
-                onCheckedChange = null,
-                modifier = Modifier.height(20.dp),
-                colors = SwitchDefaults.colors(
-                    checkedThumbColor = AppMenuAccent.Blue,
-                    checkedTrackColor = AppMenuAccent.Blue.copy(alpha = 0.5f)
-                )
-            )
-        }
+        isOn = state.isCompactMode,
+        onToggle = actions.onToggleCompact
     )
-    
-    // Show card cover images
-    ViewMenuItem(
+    ViewSwitch(
         text = stringResource(R.string.deck_show_cover_images),
         icon = Icons.Outlined.Image,
         accent = AppMenuAccent.Green,
-        onClick = onToggleCardCoverImages,
-        trailing = {
-            Switch(
-                checked = showCardCoverImages,
-                onCheckedChange = null,
-                modifier = Modifier.height(20.dp),
-                colors = SwitchDefaults.colors(
-                    checkedThumbColor = AppMenuAccent.Green,
-                    checkedTrackColor = AppMenuAccent.Green.copy(alpha = 0.5f)
-                )
-            )
-        }
+        isOn = state.showCardCoverImages,
+        onToggle = actions.onToggleCovers
     )
 
     AppDropdownMenuDivider()
 
-    // Reorder lists
-    if (onReorderStacks != null) {
-        ViewMenuItem(
+    // Moving lists needs `manage`, and without it the server returns 403.
+    if (state.board?.permissions?.manage == true) {
+        AppDropdownMenuItem(
             text = stringResource(R.string.deck_reorder_lists),
             icon = Icons.Outlined.SwapVert,
             accent = AppMenuAccent.Purple,
-            onClick = onReorderStacks
+            onClick = {
+                onDismiss()
+                actions.onReorderLists()
+            }
         )
     }
-
     // Reload from the server. This is a menu item and not pull-to-refresh because the vertical
     // gesture already belongs to the board columns and the card drag & drop.
-    onRefresh?.let { refresh ->
-        ViewMenuItem(
-            text = stringResource(R.string.deck_refresh_board),
-            icon = Icons.Outlined.Refresh,
-            accent = AppMenuAccent.Teal,
-            onClick = refresh
-        )
-    }
+    AppDropdownMenuItem(
+        text = stringResource(R.string.deck_refresh_board),
+        icon = Icons.Outlined.Refresh,
+        accent = AppMenuAccent.Teal,
+        onClick = {
+            onDismiss()
+            actions.onRefresh()
+        }
+    )
 }
 
 @Composable
-private fun ViewMenuItem(
-    text: String,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    accent: Color,
-    onClick: () -> Unit,
-    trailing: @Composable (() -> Unit)? = null
-) {
+private fun ViewSwitch(text: String, icon: ImageVector, accent: Color, isOn: Boolean, onToggle: () -> Unit) {
     AppDropdownMenuItem(
         text = text,
         icon = icon,
         accent = accent,
-        onClick = onClick,
-        trailing = trailing
+        onClick = onToggle,
+        trailing = {
+            Switch(
+                checked = isOn,
+                onCheckedChange = null,
+                modifier = Modifier.height(20.dp),
+                colors = SwitchDefaults.colors(
+                    checkedThumbColor = accent,
+                    checkedTrackColor = accent.copy(alpha = 0.5f)
+                )
+            )
+        }
     )
 }
 
-@Preview
+/** For the previews of whatever has this menu. */
+internal val NoBoardViewActions = BoardViewActions(
+    onToggleArchived = {},
+    onToggleCompact = {},
+    onToggleCovers = {},
+    onReorderLists = {},
+    onRefresh = {}
+)
+
+@ThemePreviews
 @Composable
-fun ViewMenuContentPreview() {
-    MaterialTheme {
-        Surface(
-            modifier = Modifier.width(300.dp),
-            shape = RoundedCornerShape(16.dp)
-        ) {
-            Column {
-                ViewMenuContent(
-                    showArchivedCards = false,
-                    isCompactMode = true,
-                    showCardCoverImages = true,
-                    onToggleArchivedCards = {},
-                    onToggleCompactMode = {},
-                    onToggleCardCoverImages = {}
-                )
-            }
+private fun ViewMenuPreview() {
+    AppTheme {
+        Surface(modifier = Modifier.width(300.dp), shape = RoundedCornerShape(16.dp)) {
+            Column { ViewMenuContent(BoardUiState(isCompactMode = true), NoBoardViewActions, onDismiss = {}) }
         }
     }
 }

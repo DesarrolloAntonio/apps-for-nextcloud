@@ -1,64 +1,35 @@
 package com.desarrollodroide.nextcloudapps.feature.deck.ui.adaptive
 
-import android.os.Parcel
-import android.os.Parcelable
 import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
 import androidx.compose.material3.adaptive.layout.AnimatedPane
-import androidx.window.core.layout.WindowSizeClass
 import androidx.compose.material3.adaptive.layout.ListDetailPaneScaffoldRole
 import androidx.compose.material3.adaptive.layout.calculatePaneScaffoldDirective
 import androidx.compose.material3.adaptive.navigation.BackNavigationBehavior
 import androidx.compose.material3.adaptive.navigation.NavigableListDetailPaneScaffold
 import androidx.compose.material3.adaptive.navigation.rememberListDetailPaneScaffoldNavigator
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.*
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.BoardContentViewModel
+import androidx.window.core.layout.WindowSizeClass
+import com.desarrollodroide.nextcloudapps.feature.deck.ui.dialogs.PendingSyncActions
+import com.desarrollodroide.nextcloudapps.feature.deck.ui.models.DeckUiState
+import com.desarrollodroide.nextcloudapps.feature.deck.ui.models.activeBoards
 import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.BoardsListViewModel
-import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.UpcomingCardsViewModel
-import com.desarrollodroide.nextcloudapps.feature.ui.text.asString
+import java.io.Serializable
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 
-/**
- * Represents the content shown in the detail pane.
- * Must be Parcelable to work with NavigableListDetailPaneScaffold's state saving.
- */
-sealed class DetailPaneContent : Parcelable {
-
-    data class Board(val boardId: Int) : DetailPaneContent() {
-        override fun writeToParcel(parcel: Parcel, flags: Int) {
-            parcel.writeInt(0) // Type indicator for Board
-            parcel.writeInt(boardId)
-        }
-
-        override fun describeContents(): Int = 0
-    }
-
-    data object UpcomingCards : DetailPaneContent() {
-        override fun writeToParcel(parcel: Parcel, flags: Int) {
-            parcel.writeInt(1) // Type indicator for UpcomingCards
-        }
-
-        override fun describeContents(): Int = 0
-    }
-
-    companion object {
-        @JvmField
-        val CREATOR: Parcelable.Creator<DetailPaneContent> = object : Parcelable.Creator<DetailPaneContent> {
-            override fun createFromParcel(parcel: Parcel): DetailPaneContent {
-                return when (parcel.readInt()) {
-                    0 -> Board(parcel.readInt())
-                    1 -> UpcomingCards
-                    else -> throw IllegalArgumentException("Unknown DetailPaneContent type")
-                }
-            }
-
-            override fun newArray(size: Int): Array<DetailPaneContent?> = arrayOfNulls(size)
-        }
-    }
+/** What the detail pane can have. The navigator keeps it when the system closes the app, so it has to be saved. */
+sealed interface DeckDetail : Serializable {
+    data class Board(val boardId: Int) : DeckDetail
+    data object Upcoming : DeckDetail
 }
 
 /**
@@ -68,10 +39,6 @@ sealed class DetailPaneContent : Parcelable {
  *
  * On phones/compact screens, Material 3 Adaptive automatically handles
  * full-screen navigation between list and detail.
- *
- * @param boardsListViewModel ViewModel for the boards list
- * @param onBackClick Callback when back is pressed from the list
- * @param onBoardDetailsClick Callback when board details is requested
  */
 @OptIn(ExperimentalMaterial3AdaptiveApi::class)
 @Composable
@@ -81,30 +48,20 @@ fun DeckAdaptiveScreen(
     onBoardDetailsClick: (Int) -> Unit
 ) {
     val uiState by boardsListViewModel.uiState.collectAsStateWithLifecycle()
-    val pendingSyncCount by boardsListViewModel.pendingSyncCount.collectAsStateWithLifecycle()
-    val pendingSyncOperations by boardsListViewModel.pendingSyncItems.collectAsStateWithLifecycle()
+    val pendingCount by boardsListViewModel.pendingSyncCount.collectAsStateWithLifecycle()
+    val pendingItems by boardsListViewModel.pendingSyncItems.collectAsStateWithLifecycle()
 
-    // Create set of board IDs that have pending sync
-    val boardsWithPendingSync = remember(pendingSyncOperations) {
-        pendingSyncOperations
-            .filter { it.type.name.startsWith("BOARD_") }
-            .map { it.entityId }
-            .toSet()
-    }
-
-    // Get current window adaptive info for proper scaffold directive calculation
     val windowAdaptiveInfo = currentWindowAdaptiveInfo()
-
-    // Navigator for the list-detail scaffold with explicit scaffold directive
-    // This ensures the scaffold correctly calculates single vs dual pane mode
-    val navigator = rememberListDetailPaneScaffoldNavigator<DetailPaneContent>(
+    val navigator = rememberListDetailPaneScaffoldNavigator<DeckDetail>(
         scaffoldDirective = calculatePaneScaffoldDirective(windowAdaptiveInfo)
     )
     val scope = rememberCoroutineScope()
+    val open = navigator.currentDestination?.contentKey
 
-    // The open card, saved in the Bundle. The inner `NavHost` of the detail pane is recreated when the width changes
-    // (rotating a phone can go past 840 dp and switch to two panes), and the card would be lost with it.
-    var openedCardId by rememberSaveable { mutableStateOf<Int?>(null) }
+    // The open card, saved in the Bundle and here, outside the panes. The inner `NavHost` of the detail pane is
+    // recreated when the width changes (rotating a phone can go past 840 dp and switch to two panes), and the card
+    // would be lost with it.
+    var openCardId by rememberSaveable { mutableStateOf<Int?>(null) }
 
     // To close the card when the board changes. With both panes visible the board is changed from the sidebar without
     // going through Back, which is what clears the id. If it stayed set, going back to the previous board would open
@@ -117,40 +74,25 @@ fun DeckAdaptiveScreen(
     // The EXPANDED breakpoint is 840dp, the two-pane threshold of the default calculatePaneScaffoldDirective: only
     // tablet landscape and desktop. Tablet portrait (~800dp) stays single-pane, so it does not jump straight to the
     // detail.
-    val isExpanded = windowAdaptiveInfo.windowSizeClass.isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_EXPANDED_LOWER_BOUND)
+    val isExpanded = windowAdaptiveInfo.windowSizeClass.isWidthAtLeastBreakpoint(
+        WindowSizeClass.WIDTH_DP_EXPANDED_LOWER_BOUND
+    )
 
-    // Get the first active (non-archived) board for auto-selection
-    // Apply the same filtering as BoardListContent to ensure consistency
-    val firstActiveBoard = remember(uiState.boards, uiState.searchQuery) {
-        val filteredBoards = if (uiState.searchQuery.isBlank()) {
-            uiState.boards
-        } else {
-            uiState.boards.filter { board ->
-                board.title.contains(uiState.searchQuery, ignoreCase = true)
-            }
-        }
-        filteredBoards.firstOrNull { !it.archived }
-    }
-
-    // Auto-select first ACTIVE board ONLY in expanded mode (tablets)
-    // On phones, we don't want to auto-navigate to the detail pane
-    LaunchedEffect(firstActiveBoard, isExpanded) {
-        if (isExpanded && navigator.currentDestination?.contentKey == null && firstActiveBoard != null) {
-            navigator.navigateTo(
-                ListDetailPaneScaffoldRole.Detail,
-                DetailPaneContent.Board(firstActiveBoard.id)
-            )
+    // With both panes in view the first board opens by itself. On a phone it would skip the list.
+    val firstBoard = uiState.activeBoards.firstOrNull()
+    LaunchedEffect(firstBoard, isExpanded) {
+        if (isExpanded && navigator.currentDestination?.contentKey == null && firstBoard != null) {
+            navigator.navigateTo(ListDetailPaneScaffoldRole.Detail, DeckDetail.Board(firstBoard.id))
         }
     }
 
-    // Derive the selected board ID from the current destination
-    val selectedBoardId = remember(navigator.currentDestination?.contentKey) {
-        (navigator.currentDestination?.contentKey as? DetailPaneContent.Board)?.boardId
+    val openDetail = { detail: DeckDetail ->
+        scope.launch { navigator.navigateTo(ListDetailPaneScaffoldRole.Detail, detail) }
+        Unit
     }
-
-    // Check if Upcoming Cards is selected
-    val isUpcomingSelected = remember(navigator.currentDestination?.contentKey) {
-        navigator.currentDestination?.contentKey is DetailPaneContent.UpcomingCards
+    val backToList = {
+        scope.launch { navigator.navigateBack() }
+        Unit
     }
 
     NavigableListDetailPaneScaffold(
@@ -159,122 +101,78 @@ fun DeckAdaptiveScreen(
         listPane = {
             AnimatedPane {
                 BoardListPaneContent(
-                    boards = uiState.boards,
-                    searchQuery = uiState.searchQuery,
-                    isLoading = uiState.isLoading,
-                    isRefreshing = uiState.isRefreshing,
-                    error = uiState.error?.asString(),
-                    showArchived = uiState.showArchived,
-                    pendingSyncCount = pendingSyncCount,
-                    boardsWithPendingSync = boardsWithPendingSync,
-                    pendingSyncItems = pendingSyncOperations,
-                    selectedBoardId = selectedBoardId,
-                    isUpcomingSelected = isUpcomingSelected,
+                    state = uiState,
+                    actions = boardListActions(boardsListViewModel, openDetail, onBoardDetailsClick),
+                    pendingCount = pendingCount,
+                    pendingItems = pendingItems,
+                    open = open,
                     isExpanded = isExpanded,
-                    onSearchQueryChange = { boardsListViewModel.updateSearchQuery(it) },
-                    onToggleShowArchived = { boardsListViewModel.toggleShowArchived() },
-                    onBoardClick = { boardId ->
-                        scope.launch {
-                            navigator.navigateTo(
-                                ListDetailPaneScaffoldRole.Detail,
-                                DetailPaneContent.Board(boardId)
-                            )
-                        }
-                    },
-                    onBackClick = onBackClick,
-                    onUpcomingCardsClick = {
-                        scope.launch {
-                            navigator.navigateTo(
-                                ListDetailPaneScaffoldRole.Detail,
-                                DetailPaneContent.UpcomingCards
-                            )
-                        }
-                    },
-                    onBoardDetailsClick = onBoardDetailsClick,
-                    onCreateBoard = { title, color ->
-                        boardsListViewModel.createNewBoard(title, color)
-                    },
-                    onEditBoard = { boardId, newTitle ->
-                        boardsListViewModel.updateBoardTitle(boardId, newTitle)
-                    },
-                    onCloneBoard = { boardId, options ->
-                        boardsListViewModel.cloneBoard(boardId, options)
-                    },
-                    onArchiveBoard = { boardId ->
-                        boardsListViewModel.archiveBoard(boardId)
-                    },
-                    onUnarchiveBoard = { boardId ->
-                        boardsListViewModel.unarchiveBoard(boardId)
-                    },
-                    onDeleteBoard = { boardId ->
-                        boardsListViewModel.deleteBoard(boardId)
-                    },
-                    onSyncAll = { boardsListViewModel.syncAll() },
-                    onDiscardItem = { boardsListViewModel.discardPendingOperation(it) },
-                    onRefresh = { boardsListViewModel.refresh() },
-                    onErrorShown = { boardsListViewModel.clearError() }
+                    onBackClick = onBackClick
                 )
             }
         },
         detailPane = {
             AnimatedPane {
-                when (val content = navigator.currentDestination?.contentKey) {
-                    is DetailPaneContent.Board -> {
-                        // The selected board may be gone: deleted from another device, or its owner removed you from
-                        // the share. The "choose a board" state invites the only thing the user can do.
-                        //
-                        // An empty `boards` means "still loading", not "no longer there": without that guard the pane
-                        // would flicker to empty on every start.
-                        val stillExists = uiState.boards.isEmpty() ||
-                            uiState.boards.any { it.id == content.boardId }
-
-                        if (!stillExists) {
-                            EmptyDeckDetailPane()
-                            return@AnimatedPane
+                when (open) {
+                    is DeckDetail.Board -> if (uiState.mayHave(open.boardId)) {
+                        LaunchedEffect(open.boardId) {
+                            if (previousBoardId != null && previousBoardId != open.boardId) openCardId = null
+                            previousBoardId = open.boardId
                         }
-
-                        // The same instance for every board (a Koin `single`).
-                        val boardContentViewModel: BoardContentViewModel = koinInject()
-
-                        LaunchedEffect(content.boardId) {
-                            if (previousBoardId != null && previousBoardId != content.boardId) {
-                                openedCardId = null
-                            }
-                            previousBoardId = content.boardId
-                        }
-
                         BoardDetailPaneContent(
-                            boardId = content.boardId,
-                            boardContentViewModel = boardContentViewModel,
-                            // the id lives here, which survives rotation.
-                            openCardId = openedCardId,
-                            onOpenCard = { openedCardId = it },
-                            onCloseCard = { openedCardId = null },
-                            onBackToList = {
-                                scope.launch { navigator.navigateBack() }
-                            },
+                            boardId = open.boardId,
+                            // The same instance for every board (a Koin `single`).
+                            viewModel = koinInject(),
                             isExpanded = isExpanded,
+                            openCardId = openCardId,
+                            onOpenCard = { openCardId = it },
+                            onCloseCard = { openCardId = null },
+                            onBackToList = backToList,
                             onBoardDetailsClick = onBoardDetailsClick
                         )
+                    } else {
+                        // The "choose a board" state invites the only thing the user can do.
+                        EmptyDeckDetailPane()
                     }
-                    is DetailPaneContent.UpcomingCards -> {
-                        val upcomingCardsViewModel: UpcomingCardsViewModel = koinViewModel()
-
-                        UpcomingCardsPaneContent(
-                            viewModel = upcomingCardsViewModel,
-                            onBackClick = if (isExpanded) null else {
-                                { scope.launch { navigator.navigateBack() } }
-                            }
-                        )
-                    }
-                    null -> {
-                        // Empty state when no content is selected - only show on tablets
-                        if (isExpanded) {
-                            EmptyDeckDetailPane()
-                        }
-                    }
+                    DeckDetail.Upcoming -> UpcomingCardsRoute(
+                        viewModel = koinViewModel(),
+                        onBackClick = backToList.takeIf { !isExpanded }
+                    )
+                    null -> if (isExpanded) EmptyDeckDetailPane()
                 }
             }
         }
     )
 }
+
+/**
+ * The selected board may be gone: deleted from another device, or its owner removed you from the share.
+ *
+ * Without any board they are still loading, which is not the same as "no longer there": the pane would flicker to empty
+ * on every start.
+ */
+private fun DeckUiState.mayHave(boardId: Int): Boolean = boards.isEmpty() || boards.any { it.id == boardId }
+
+@Composable
+private fun boardListActions(
+    viewModel: BoardsListViewModel,
+    onOpen: (DeckDetail) -> Unit,
+    onBoardDetailsClick: (Int) -> Unit
+) = BoardListActions(
+    onQueryChange = viewModel::updateSearchQuery,
+    onToggleArchived = viewModel::toggleShowArchived,
+    onRefresh = viewModel::refresh,
+    onErrorShown = viewModel::clearError,
+    onBoardClick = { onOpen(DeckDetail.Board(it)) },
+    onBoardDetailsClick = onBoardDetailsClick,
+    onUpcomingClick = { onOpen(DeckDetail.Upcoming) },
+    boards = BoardEditActions(
+        onCreate = viewModel::createNewBoard,
+        onRename = viewModel::updateBoardTitle,
+        onClone = viewModel::cloneBoard,
+        onArchive = viewModel::archiveBoard,
+        onUnarchive = viewModel::unarchiveBoard,
+        onDelete = viewModel::deleteBoard
+    ),
+    pending = PendingSyncActions(onSyncAll = viewModel::syncAll, onDiscard = viewModel::discardPendingOperation)
+)

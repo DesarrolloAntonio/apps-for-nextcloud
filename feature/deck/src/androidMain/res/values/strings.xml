@@ -256,6 +256,10 @@
     <string name="deck_color_orange">Orange</string>
     <string name="deck_color_gray">Gray</string>
     <string name="deck_color_black">Black</string>
+    <string name="deck_color_red">Red</string>
+    <string name="deck_color_teal">Teal</string>
+    <string name="deck_color_brown">Brown</string>
+    <string name="deck_color_blue_gray">Blue gray</string>
     <string name="deck_color_custom">Custom</string>
     <string name="deck_ok">OK</string>
     <plurals name="deck_active_filters">

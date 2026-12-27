@@ -1,14 +1,16 @@
 package com.desarrollodroide.nextcloudapps.feature.deck.navigation
 
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavType
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.navigation
 import androidx.navigation.navArgument
+import com.desarrollodroide.nextcloudapps.feature.deck.ui.ProvideDeckSession
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.adaptive.DeckAdaptiveScreen
-import com.desarrollodroide.nextcloudapps.feature.deck.ui.screens.BoardDetailsScreen
+import com.desarrollodroide.nextcloudapps.feature.deck.ui.screens.BoardDetailsRoute
 import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.BoardsListViewModel
 import org.koin.compose.koinInject
 
@@ -26,11 +28,13 @@ fun NavGraphBuilder.deckNavGraph(
     ) {
         // Boards, the open board, its cards and the upcoming cards: the panes have their own navigator.
         composable(DeckRoutes.BOARDS) {
-            DeckAdaptiveScreen(
-                boardsListViewModel = koinInject(),
-                onBackClick = navigator::navigateUp,
-                onBoardDetailsClick = navigator::navigateToBoardDetails
-            )
+            ProvideDeckSession {
+                DeckAdaptiveScreen(
+                    boardsListViewModel = koinInject(),
+                    onBackClick = navigator::navigateUp,
+                    onBoardDetailsClick = navigator::navigateToBoardDetails
+                )
+            }
         }
 
         composable(
@@ -40,22 +44,13 @@ fun NavGraphBuilder.deckNavGraph(
             )
         ) { navBackStackEntry ->
             val boardId = navBackStackEntry.savedStateHandle.get<Int>("boardId") ?: 0
-
             val viewModel: BoardsListViewModel = koinInject()
+            LaunchedEffect(boardId) { viewModel.selectBoard(boardId) }
 
-            LaunchedEffect(boardId) {
-                viewModel.selectBoard(boardId)
-            }
-
-            val uiState = viewModel.uiState.collectAsState()
-            val board = uiState.value.selectedBoard
-                ?: uiState.value.boards.find { it.id == boardId }
-
+            val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+            val board = uiState.selectedBoard ?: uiState.boards.find { it.id == boardId }
             if (board != null) {
-                BoardDetailsScreen(
-                    board = board,
-                    onBackClick = navigator::navigateUp
-                )
+                ProvideDeckSession { BoardDetailsRoute(board, viewModel, onBackClick = navigator::navigateUp) }
             }
         }
     }

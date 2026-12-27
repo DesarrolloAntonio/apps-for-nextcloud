@@ -2,11 +2,9 @@ package com.desarrollodroide.nextcloudapps.feature.deck.ui.components.details
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -16,13 +14,16 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.outlined.RadioButtonUnchecked
 import androidx.compose.material.icons.outlined.FormatColorReset
+import androidx.compose.material.icons.outlined.RadioButtonUnchecked
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -35,19 +36,25 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.desarrollodroide.nextcloudapps.deck.R
+import com.desarrollodroide.nextcloudapps.feature.deck.previewdata.DeckPreviewData
+import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.UserAvatar
 import com.desarrollodroide.nextcloudapps.feature.deck.utils.ColorUtils
 import com.desarrollodroide.nextcloudapps.feature.ui.components.exposeTestTags
+import com.desarrollodroide.nextcloudapps.feature.ui.theme.AppTheme
+import com.desarrollodroide.nextcloudapps.feature.ui.theme.ThemePreviews
 import com.desarrollodroide.nextcloudapps.model.deck.AssignedUser
 import com.desarrollodroide.nextcloudapps.model.deck.Label
 import com.desarrollodroide.nextcloudapps.model.deck.Owner
 import com.desarrollodroide.nextcloudapps.ui.R as UiR
 
 /** Deck's standard palette (hex without '#'), the same one the web shows for cards and labels. */
-val cardColorPalette = listOf(
+internal val cardColorPalette = listOf(
     "31CC7C", // Green
     "317CCC", // Blue
     "FF7A66", // Red/Coral
@@ -105,8 +112,7 @@ fun CardLabelsDialog(
 fun CardAssigneesDialog(
     availableUsers: List<Owner>,
     assignedUsers: List<AssignedUser>,
-    onAssignUser: (Owner) -> Unit,
-    onUnassignUser: (String) -> Unit,
+    onToggleUser: (Owner) -> Unit,
     onDismiss: () -> Unit,
 ) {
     AttributePickerDialog(
@@ -117,29 +123,14 @@ fun CardAssigneesDialog(
         onDismiss = onDismiss,
     ) {
         availableUsers.forEach { user ->
-            val name = user.displayname ?: user.uid
-            val isAssigned = assignedUsers.any { it.participant.uid == user.uid }
             PickerRow(
                 testTag = "card_picker_user_${user.uid}",
-                selected = isAssigned,
-                onClick = { if (isAssigned) onUnassignUser(user.uid) else onAssignUser(user) },
+                selected = assignedUsers.any { it.participant.uid == user.uid },
+                onClick = { onToggleUser(user) },
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(32.dp)
-                        .clip(CircleShape)
-                        .background(generateUserColor(user.uid)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = name.take(1).uppercase(),
-                        color = Color.White,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold,
-                    )
-                }
+                UserAvatar(user.uid, user.displayname, size = 32.dp, fontSize = 14.sp)
                 Spacer(modifier = Modifier.width(12.dp))
-                Text(text = name, style = MaterialTheme.typography.bodyLarge)
+                Text(text = user.displayname ?: user.uid, style = MaterialTheme.typography.bodyLarge)
             }
         }
     }
@@ -149,7 +140,6 @@ fun CardAssigneesDialog(
  * The card colour. Being single-valued, a tap picks **and closes**: leaving it open would force
  * a confirmation of something already visible as applied behind it.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun CardColorDialog(
     currentColor: String?,
@@ -166,10 +156,12 @@ fun CardColorDialog(
                 modifier = Modifier
                     .exposeTestTags()
                     .testTag("card_color_dialog")
+                    .selectableGroup()
                     .fillMaxWidth(),
             ) {
                 ColorSwatch(
                     testTag = "card_color_swatch_none",
+                    name = stringResource(R.string.deck_no_color),
                     color = MaterialTheme.colorScheme.surfaceContainerHighest,
                     isSelected = currentColor.isNullOrBlank(),
                     onClick = {
@@ -179,7 +171,7 @@ fun CardColorDialog(
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.FormatColorReset,
-                        contentDescription = stringResource(R.string.deck_no_color),
+                        contentDescription = null,
                         modifier = Modifier.size(20.dp),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -187,6 +179,7 @@ fun CardColorDialog(
                 cardColorPalette.forEach { hex ->
                     ColorSwatch(
                         testTag = "card_color_swatch_$hex",
+                        name = stringResource(ColorUtils.nameOf(hex)),
                         color = ColorUtils.parseColorString(hex),
                         isSelected = currentColor?.equals(hex, ignoreCase = true) == true,
                         onClick = {
@@ -256,7 +249,7 @@ private fun PickerRow(
             .testTag(testTag)
             .fillMaxWidth()
             .clip(RoundedCornerShape(14.dp))
-            .clickable(onClick = onClick)
+            .toggleable(value = selected, role = Role.Checkbox, onValueChange = { onClick() })
             .padding(horizontal = 8.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -279,9 +272,11 @@ private fun PickerRow(
     }
 }
 
+/** @param name the one of the color, for whoever does not see it. */
 @Composable
 private fun ColorSwatch(
     testTag: String,
+    name: String,
     color: Color,
     isSelected: Boolean,
     onClick: () -> Unit,
@@ -302,8 +297,41 @@ private fun ColorSwatch(
                 },
                 shape = CircleShape,
             )
-            .clickable(onClick = onClick),
+            .selectable(selected = isSelected, role = Role.RadioButton, onClick = onClick)
+            .semantics { contentDescription = name },
         contentAlignment = Alignment.Center,
         content = { content() },
     )
+}
+
+@ThemePreviews
+@Composable
+private fun CardLabelsDialogPreview() {
+    AppTheme {
+        CardLabelsDialog(
+            availableLabels = DeckPreviewData.sampleBoard.labels,
+            selectedLabels = listOf(DeckPreviewData.sampleLabel2),
+            onToggleLabel = {},
+            onDismiss = {}
+        )
+    }
+}
+
+@ThemePreviews
+@Composable
+private fun CardAssigneesDialogPreview() {
+    AppTheme {
+        CardAssigneesDialog(
+            availableUsers = DeckPreviewData.owners,
+            assignedUsers = listOf(DeckPreviewData.sampleAssignedUser2),
+            onToggleUser = {},
+            onDismiss = {}
+        )
+    }
+}
+
+@ThemePreviews
+@Composable
+private fun CardColorDialogPreview() {
+    AppTheme { CardColorDialog(currentColor = "7C31CC", onColorSelected = {}, onDismiss = {}) }
 }

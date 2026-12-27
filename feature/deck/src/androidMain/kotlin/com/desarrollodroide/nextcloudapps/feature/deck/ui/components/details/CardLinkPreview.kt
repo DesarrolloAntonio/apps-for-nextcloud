@@ -22,6 +22,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.desarrollodroide.nextcloudapps.common.utils.openUrl
+import com.desarrollodroide.nextcloudapps.feature.deck.ui.LocalDeckSession
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AuthenticatedAsyncImage
 import com.desarrollodroide.nextcloudapps.model.deck.Card
 import com.desarrollodroide.nextcloudapps.model.deck.cardReferenceOf
@@ -43,11 +44,7 @@ private val ThumbWidth = 124.dp
  * header, like attachments. Hence `AuthenticatedAsyncImage` and not a bare load.
  */
 @Composable
-fun CardLinkPreview(
-    card: Card,
-    authHeader: String,
-    modifier: Modifier = Modifier
-) {
+fun CardLinkPreview(card: Card, modifier: Modifier = Modifier) {
     val reference = remember(card.referenceData) { cardReferenceOf(card.referenceData) } ?: return
 
     Surface(
@@ -69,7 +66,7 @@ fun CardLinkPreview(
                 AuthenticatedAsyncImage(
                     url = thumb,
                     contentDescription = null,
-                    authToken = authHeader,
+                    authToken = LocalDeckSession.current.authHeader,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
                         .width(ThumbWidth)

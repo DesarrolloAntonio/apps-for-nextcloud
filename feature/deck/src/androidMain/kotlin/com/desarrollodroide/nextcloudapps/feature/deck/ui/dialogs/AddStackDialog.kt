@@ -2,22 +2,29 @@ package com.desarrollodroide.nextcloudapps.feature.deck.ui.dialogs
 
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.desarrollodroide.nextcloudapps.deck.R
+import com.desarrollodroide.nextcloudapps.feature.ui.theme.AppTheme
+import com.desarrollodroide.nextcloudapps.feature.ui.theme.ThemePreviews
 import com.desarrollodroide.nextcloudapps.ui.R as UiR
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AddStackDialog(
     onDismiss: () -> Unit,
     onAdd: (String) -> Unit
 ) {
     var title by rememberSaveable { mutableStateOf("") }
-    
+
     AlertDialog(
         // `imePadding`: without it the buttons end up BEHIND the keyboard.
         modifier = Modifier.imePadding(),
@@ -47,4 +54,10 @@ fun AddStackDialog(
             }
         }
     )
+}
+
+@ThemePreviews
+@Composable
+private fun AddStackDialogPreview() {
+    AppTheme { AddStackDialog(onDismiss = {}, onAdd = {}) }
 }
