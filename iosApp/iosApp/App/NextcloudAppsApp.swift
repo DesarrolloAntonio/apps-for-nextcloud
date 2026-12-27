@@ -55,11 +55,11 @@ struct NextcloudAppsApp: App {
                 .environment(\.appAccent, themeManager.accentColor)
         }
         // What was left without network uploads when returning to the foreground, without opening each
-        // section; on going to the background with something pending, iOS is asked to try it with network.
+        // section, and also on leaving the app.
         .onChange(of: scenePhase) { _, phase in
             switch phase {
             case .active: PendingSyncCoordinator.syncNow()
-            case .background: PendingSyncCoordinator.scheduleIfPending()
+            case .background: PendingSyncCoordinator.uploadOnLeaving()
             default: break
             }
         }

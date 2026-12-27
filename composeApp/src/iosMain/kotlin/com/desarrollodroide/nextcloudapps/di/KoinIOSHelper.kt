@@ -1,6 +1,7 @@
 package com.desarrollodroide.nextcloudapps.di
 
 import androidx.lifecycle.viewModelScope
+import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.PendingSyncOutcome
 import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.SessionUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.SyncAllPendingChangesUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.share.ExportShareDestinationsUseCase
@@ -21,6 +22,7 @@ import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsUiState
 import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsUiAction
 import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsFilter
 import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsSettings
+import com.desarrollodroide.nextcloudapps.feature.news.ui.models.isSyncFailure
 import com.desarrollodroide.nextcloudapps.model.news.NewsFeed
 import com.desarrollodroide.nextcloudapps.model.news.NewsFolder
 import com.desarrollodroide.nextcloudapps.model.news.NewsItem
@@ -66,7 +68,12 @@ class KoinIOSHelper : KoinComponent {
 
     // These are Koin `single`s: asking for them again gives the same instance, so they outlive the session too and
     // each one handles the change of account by itself.
-    private val boardsListViewModel: BoardsListViewModel by lazy { get() }
+    private val boardsListViewModel: BoardsListViewModel by lazy {
+        // Its state stops following the boards a few seconds after the last screen that looks at it closes. The next
+        // one opens with that state, and after signing in with another account it would be the boards of the previous
+        // one. Watching it costs nothing: what it is made of is in memory.
+        get<BoardsListViewModel>().also { it.viewModelScope.launch { it.uiState.collect {} } }
+    }
     private val boardContentViewModel: BoardContentViewModel by lazy { get() }
     private val newsViewModel: NewsViewModel by lazy { get() }
 
@@ -142,10 +149,10 @@ class KoinIOSHelper : KoinComponent {
     /**
      * Uploads what was left without network in every module (see
      * `SyncAllPendingChangesUseCase`). `PendingSyncCoordinator` calls it when the app returns to
-     * the foreground and from the background task. Returns how many changes it uploaded.
+     * the foreground, when it leaves it and from the background task.
      */
     @Throws(Exception::class)
-    suspend fun syncAllPendingChanges(): Int = get<SyncAllPendingChangesUseCase>()().synced
+    suspend fun syncAllPendingChanges(): PendingSyncOutcome = get<SyncAllPendingChangesUseCase>()()
 
     /** How many changes are left to upload, to avoid scheduling the background task in vain. */
     @Throws(Exception::class)
@@ -256,6 +263,12 @@ class KoinIOSHelper : KoinComponent {
     }
 
     /**
+     * How the screen of a board opens. The ViewModel is one for all the boards, and until it is told which one to load
+     * its state is the one of the last board that was open.
+     */
+    fun openingBoardUiState(): BoardUiState = BoardUiState()
+
+    /**
      * Get a wrapper for observing pending sync count for current board
      */
     fun observeBoardContentPendingSyncCount(): FlowWrapper<Int> {
@@ -291,6 +304,9 @@ class KoinIOSHelper : KoinComponent {
         return getNewsViewModel().uiState.asWrapper()
     }
 
+    /** Whether [error] of the News state is a sync that failed, and not a change such as adding a feed. */
+    fun isNewsSyncFailure(error: UiText): Boolean = error.isSyncFailure()
+
     // MARK: - Notes Flow Wrappers
 
     /**
@@ -300,6 +316,13 @@ class KoinIOSHelper : KoinComponent {
     fun observeNotesUiState(): FlowWrapper<NotesUiState> {
         return getNotesViewModel().uiState.asWrapper()
     }
+
+    /**
+     * How the Notes screen opens: with what there is, but on the list. SwiftUI opens a note when it sees the selection
+     * change, so one that was left open has to arrive once the list is there.
+     */
+    fun openingNotesUiState(): NotesUiState =
+        getNotesViewModel().uiState.value.copy(selectedNote = null, isEditing = false)
 
     // MARK: - News Actions (wrapper methods for sealed class actions)
 
