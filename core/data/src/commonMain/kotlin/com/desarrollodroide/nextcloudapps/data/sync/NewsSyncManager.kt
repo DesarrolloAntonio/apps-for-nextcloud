@@ -39,7 +39,7 @@ class NewsSyncManager(
     internal companion object {
         /** `type` of the News API: 0 feed, 1 folder, 2 starred, 3 all. */
         private const val FEED_ITEMS_TYPE = 0
-        private const val STARRED_ITEMS_TYPE = 2
+        const val STARRED_ITEMS_TYPE = 2
 
         /** Cap on the rounds of [drainPendingChanges]. See why there. */
         const val MAX_PUSH_ROUNDS = 5

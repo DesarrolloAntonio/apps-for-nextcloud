@@ -168,8 +168,8 @@ class NewsLossTest {
 
     @Test
     fun `an old article that changes elsewhere does not hide the ones still to download`() = runTest {
-        // The first download was cut after one page.
-        var left = 3
+        // The first download was cut after one page and the starred ones.
+        var left = 4
         server.before = { if (left-- == 0) throw RuntimeException("offline") }
         repository.performInitialSync(account)
         server.before = {}
@@ -206,7 +206,7 @@ class NewsLossTest {
 
     @Test
     fun `a page of older articles does not undo what a sync has brought meanwhile`() = runTest {
-        var left = 3
+        var left = 4
         server.before = { if (left-- == 0) throw RuntimeException("offline") }
         repository.performInitialSync(account)
         server.before = {}
@@ -376,9 +376,40 @@ class NewsLossTest {
         assertEquals(articles.toSet(), room.items.value.keys)
     }
 
+    /** They are usually old, and with thousands of articles their page takes an hour to come. */
+    @Test
+    fun `the starred articles do not wait for their page`() = runTest {
+        server.change(articles[0], starred = true)
+        var asked = 0
+        // Folders, feeds, the first page and the starred ones. Then the network goes.
+        server.before = { if (++asked > 4) throw RuntimeException("offline") }
+
+        repository.performInitialSync(account)
+
+        assertEquals(setOf(articles[0], articles[4], articles[5]), room.items.value.keys)
+        assertTrue(item(articles[0]).starred)
+
+        server.before = {}
+        repository.fetchOlderItems(account).getOrThrow()
+        assertEquals(articles.toSet(), room.items.value.keys)
+        assertTrue(item(articles[0]).starred)
+    }
+
+    @Test
+    fun `without the list of the starred ones the rest is still downloaded`() = runTest {
+        server.change(articles[0], starred = true)
+        var asked = 0
+        server.before = { if (++asked == 4) throw RuntimeException("offline") }
+
+        firstSync()
+
+        assertEquals(articles.toSet(), room.items.value.keys)
+        assertTrue(item(articles[0]).starred)
+    }
+
     @Test
     fun `an interrupted download goes on where it was and once finished asks for nothing`() = runTest {
-        var left = 4
+        var left = 5
         server.before = { if (left-- == 0) throw RuntimeException("offline") }
         assertTrue(repository.performInitialSync(account).isFailure)
         assertEquals(4, room.items.value.size)

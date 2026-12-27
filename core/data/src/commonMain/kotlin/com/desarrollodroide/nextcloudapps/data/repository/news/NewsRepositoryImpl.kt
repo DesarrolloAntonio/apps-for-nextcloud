@@ -7,6 +7,7 @@ import com.desarrollodroide.nextcloudapps.data.database.dao.NewsFolderDao
 import com.desarrollodroide.nextcloudapps.data.database.dao.NewsItemDao
 import com.desarrollodroide.nextcloudapps.data.database.mappers.toDomain
 import com.desarrollodroide.nextcloudapps.data.database.mappers.toEntity
+import com.desarrollodroide.nextcloudapps.data.sync.NewsSyncManager
 import com.desarrollodroide.nextcloudapps.data.sync.NewsSyncMemory
 import com.desarrollodroide.nextcloudapps.data.sync.inFolders
 import com.desarrollodroide.nextcloudapps.data.sync.refreshSubscriptions
@@ -93,7 +94,7 @@ class NewsRepositoryImpl(
         // Folders and feeds first: they are small and fill the sidebar.
         newsApi.refreshSubscriptions(account.id, newsFolderDao, newsFeedDao)
         onProgress?.invoke(0)
-        val total = downloadOlderItems(account.id, onProgress)
+        val total = downloadOlderItems(account.id, isFirst = true, onProgress)
         logger.d { "Initial sync complete: $total articles" }
     }.onFailure { e -> logger.e(e) { "Initial sync failed" } }
 
@@ -117,8 +118,14 @@ class NewsRepositoryImpl(
     /**
      * Downloads all the articles, page by page and from the newest to the oldest one. If it is interrupted, the next
      * time it goes on where it was, and once it has finished it has nothing to do. Returns how many.
+     *
+     * @param isFirst there is nothing here yet: the starred ones go right behind the first page.
      */
-    private suspend fun downloadOlderItems(accountId: String, onProgress: ((Int) -> Unit)? = null): Int {
+    private suspend fun downloadOlderItems(
+        accountId: String,
+        isFirst: Boolean = false,
+        onProgress: ((Int) -> Unit)? = null
+    ): Int {
         val timesClearedBefore = timesCleared
         // It is not worked out from the oldest one stored: that one can have come on its own, for having changed.
         if (!newsItemDao.hasItems(accountId)) memory.forgetDownload()
@@ -143,8 +150,29 @@ class NewsRepositoryImpl(
                 total += items.size
                 onProgress?.invoke(total)
             }
+            if (isFirst && downTo == null) downloadStarred(accountId, timesClearedBefore)
         }
         return total
+    }
+
+    /**
+     * What somebody stars is usually old, and with thousands of articles its page can take an hour to come. Until then
+     * "Starred" would be empty, as if there were none.
+     */
+    private suspend fun downloadStarred(accountId: String, timesClearedBefore: Int) {
+        val starred = try {
+            newsApi.getItems(batchSize = -1, type = NewsSyncManager.STARRED_ITEMS_TYPE, getRead = true).items
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            logger.w(e) { "The starred articles will come with their pages" }
+            return
+        }
+        saving.withLock {
+            if (timesCleared == timesClearedBefore) {
+                newsItemDao.saveMissing(accountId, starred.map { it.toEntity(accountId) })
+            }
+        }
     }
 
     // ==================== Item state: optimistic update in Room ====================
