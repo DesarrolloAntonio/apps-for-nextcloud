@@ -1,5 +1,6 @@
 package com.desarrollodroide.nextcloudapps.data.repository.bookmarks
 
+import com.desarrollodroide.nextcloudapps.common.utils.suspendRunCatching
 import com.desarrollodroide.nextcloudapps.data.database.dao.BookmarkDao
 import com.desarrollodroide.nextcloudapps.data.database.mappers.toDomain
 import com.desarrollodroide.nextcloudapps.domain.repository.bookmarks.BookmarkTrashRepository
@@ -14,85 +15,50 @@ internal class BookmarkTrashRepositoryImpl(
     private val bookmarkDao: BookmarkDao
 ) : BookmarkTrashRepository {
 
-    override suspend fun getDeletedBookmarks(account: NextcloudAccount): Result<List<Bookmark>> {
-        return try {
-            val response = bookmarksApi.getDeletedBookmarks()
-            Result.success(response.data?.map { it.toDomain() } ?: emptyList())
-        } catch (e: Exception) {
-            Result.failure(e)
-        }
+    override suspend fun getDeletedBookmarks(account: NextcloudAccount): Result<List<Bookmark>> = suspendRunCatching {
+        bookmarksApi.getDeletedBookmarks().data?.map { it.toDomain() } ?: emptyList()
     }
 
-    override suspend fun getDeletedFolders(account: NextcloudAccount): Result<List<Folder>> {
-        return try {
-            val response = bookmarksApi.getDeletedFolders()
-            Result.success(response.data?.map { it.toDomain() } ?: emptyList())
-        } catch (e: Exception) {
-            Result.failure(e)
-        }
+    override suspend fun getDeletedFolders(account: NextcloudAccount): Result<List<Folder>> = suspendRunCatching {
+        bookmarksApi.getDeletedFolders().data?.map { it.toDomain() } ?: emptyList()
     }
 
     override suspend fun restoreBookmark(
         account: NextcloudAccount,
         folderId: Int,
         bookmarkId: Int
-    ): Result<Unit> {
-        return try {
-            bookmarksApi.undeleteBookmark(folderId, bookmarkId)
-            Result.success(Unit)
-        } catch (e: Exception) {
-            Result.failure(e)
-        }
+    ): Result<Unit> = suspendRunCatching {
+        bookmarksApi.undeleteBookmark(folderId, bookmarkId)
     }
 
     override suspend fun restoreFolder(
         account: NextcloudAccount,
         folderId: Int
-    ): Result<Unit> {
-        return try {
-            bookmarksApi.undeleteFolder(folderId)
-            Result.success(Unit)
-        } catch (e: Exception) {
-            Result.failure(e)
-        }
+    ): Result<Unit> = suspendRunCatching {
+        bookmarksApi.undeleteFolder(folderId)
     }
 
-    override suspend fun emptyTrash(account: NextcloudAccount): Result<Unit> {
-        return try {
-            bookmarksApi.emptyTrash()
-            Result.success(Unit)
-        } catch (e: Exception) {
-            Result.failure(e)
-        }
+    override suspend fun emptyTrash(account: NextcloudAccount): Result<Unit> = suspendRunCatching {
+        bookmarksApi.emptyTrash()
     }
 
     override suspend fun permanentlyDeleteBookmark(
         account: NextcloudAccount,
         folderId: Int,
         bookmarkId: Int
-    ): Result<Unit> {
-        return try {
-            bookmarksApi.hardDeleteBookmarkInFolder(folderId, bookmarkId)
-            // The local cache may still have it.
-            try {
-                val accountId = "${account.username}@${account.serverUrl}"
-                bookmarkDao.deleteBookmark(bookmarkId, accountId)
-            } catch (_: Exception) { /* cache cleanup is best-effort */ }
-            Result.success(Unit)
-        } catch (e: Exception) {
-            Result.failure(e)
-        }
+    ): Result<Unit> = suspendRunCatching {
+        bookmarksApi.hardDeleteBookmarkInFolder(folderId, bookmarkId)
+        // The local cache may still have it.
+        try {
+            val accountId = "${account.username}@${account.serverUrl}"
+            bookmarkDao.deleteBookmark(bookmarkId, accountId)
+        } catch (_: Exception) { /* cache cleanup is best-effort */ }
     }
 
     override suspend fun permanentlyDeleteFolder(
         account: NextcloudAccount,
         folderId: Int
-    ): Result<Unit> {
-        return try {
-            bookmarksApi.hardDeleteFolder(folderId)
-            Result.success(Unit)
-        } catch (e: Exception) {
-            Result.failure(e)
-        }
+    ): Result<Unit> = suspendRunCatching {
+        bookmarksApi.hardDeleteFolder(folderId)
     }
 }

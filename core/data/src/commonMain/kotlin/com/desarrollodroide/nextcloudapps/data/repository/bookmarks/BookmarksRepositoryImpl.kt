@@ -1,6 +1,7 @@
 package com.desarrollodroide.nextcloudapps.data.repository.bookmarks
 
 import co.touchlab.kermit.Logger
+import com.desarrollodroide.nextcloudapps.common.utils.suspendRunCatching
 import com.desarrollodroide.nextcloudapps.data.database.dao.BookmarkDao
 import com.desarrollodroide.nextcloudapps.data.database.dao.BookmarkFolderDao
 import com.desarrollodroide.nextcloudapps.data.database.dao.BookmarkTagDao
@@ -114,70 +115,60 @@ class BookmarksRepositoryImpl(
         untagged: Boolean?,
         duplicated: Boolean?,
         rootOnly: Boolean
-    ): Result<List<Bookmark>> {
-        return try {
-            val before = bookmarkDao.getAllBookmarks(account.bookmarksId)
-            val response = bookmarksApi.getBookmarks(
-                tags = tags,
-                folder = folder,
-                url = url,
-                page = page,
-                limit = limit,
-                sortBy = sortBy,
-                search = search,
-                conjunction = conjunction,
-                unavailable = unavailable,
-                archived = archived,
-                untagged = untagged,
-                duplicated = duplicated,
-                rootOnly = rootOnly
-            )
-            val bookmarks = response.data?.map { it.toDomain() } ?: emptyList()
+    ): Result<List<Bookmark>> = suspendRunCatching {
+        val before = bookmarkDao.getAllBookmarks(account.bookmarksId)
+        val response = bookmarksApi.getBookmarks(
+            tags = tags,
+            folder = folder,
+            url = url,
+            page = page,
+            limit = limit,
+            sortBy = sortBy,
+            search = search,
+            conjunction = conjunction,
+            unavailable = unavailable,
+            archived = archived,
+            untagged = untagged,
+            duplicated = duplicated,
+            rootOnly = rootOnly
+        )
+        val bookmarks = response.data?.map { it.toDomain() } ?: emptyList()
 
-            // Cache results when fetching without server-only filters
-            if (duplicated == null && unavailable == null && untagged == null) {
-                try {
-                    val accId = account.bookmarksId
-                    val now = bookmarkDao.getAllBookmarks(accId)
-                    val protected = protectedIds(before, now)
-                    val dirtyTags = serverTagNamesWithPendingLocalEdit(accId)
-                    val twins = twinsOfPending(now, bookmarks)
-                    bookmarkDao.upsertBookmarks(
-                        bookmarks.filterNot { it.isShadowedByPending(protected, dirtyTags) || it.id in twins }
-                            .map { it.toEntity(accId) }
-                    )
-                } catch (e: Exception) {
-                    logger.w(e) { "Failed to cache bookmarks" }
-                }
+        // Cache results when fetching without server-only filters
+        if (duplicated == null && unavailable == null && untagged == null) {
+            try {
+                val accId = account.bookmarksId
+                val now = bookmarkDao.getAllBookmarks(accId)
+                val protected = protectedIds(before, now)
+                val dirtyTags = serverTagNamesWithPendingLocalEdit(accId)
+                val twins = twinsOfPending(now, bookmarks)
+                bookmarkDao.upsertBookmarks(
+                    bookmarks.filterNot { it.isShadowedByPending(protected, dirtyTags) || it.id in twins }
+                        .map { it.toEntity(accId) }
+                )
+            } catch (e: Exception) {
+                logger.w(e) { "Failed to cache bookmarks" }
             }
-
-            Result.success(bookmarks)
-        } catch (e: Exception) {
-            Result.failure(e)
         }
+
+        bookmarks
     }
 
     override suspend fun pruneBookmarksNotIn(
         account: NextcloudAccount,
         serverIds: List<Int>
-    ): Result<Unit> {
-        return try {
-            val accId = account.bookmarksId
-            val serverIdSet = serverIds.toHashSet()
-            // Only SYNCED rows are candidates, so offline-pending edits are preserved. Compute the
-            // small "gone from the server" set in memory and delete just those — avoids passing the
-            // whole account into an IN() clause (SQLite variable-count limit) on large accounts.
-            val stale = bookmarkDao.getSyncedBookmarkIds(accId).filterNot { it in serverIdSet }
-            if (stale.isNotEmpty()) {
-                bookmarkDao.deleteBookmarksByIds(accId, stale)
-                logger.d { "Pruned ${stale.size} bookmark(s) removed on the server: $stale" }
-            }
-            Result.success(Unit)
-        } catch (e: Exception) {
-            logger.w(e) { "Failed to prune bookmarks" }
-            Result.failure(e)
+    ): Result<Unit> = suspendRunCatching {
+        val accId = account.bookmarksId
+        val serverIdSet = serverIds.toHashSet()
+        // Only SYNCED rows are candidates, so offline-pending edits are preserved. Compute the
+        // small "gone from the server" set in memory and delete just those — avoids passing the
+        // whole account into an IN() clause (SQLite variable-count limit) on large accounts.
+        val stale = bookmarkDao.getSyncedBookmarkIds(accId).filterNot { it in serverIdSet }
+        if (stale.isNotEmpty()) {
+            bookmarkDao.deleteBookmarksByIds(accId, stale)
+            logger.d { "Pruned ${stale.size} bookmark(s) removed on the server: $stale" }
         }
-    }
+    }.onFailure { e -> logger.w(e) { "Failed to prune bookmarks" } }
 
     @OptIn(ExperimentalTime::class)
     override suspend fun createBookmark(
@@ -244,15 +235,8 @@ class BookmarksRepositoryImpl(
     override suspend fun getBookmark(
         account: NextcloudAccount,
         bookmarkId: Int
-    ): Result<Bookmark> {
-        return try {
-            val response = bookmarksApi.getBookmark(bookmarkId)
-            response.item?.toDomain()?.let {
-                Result.success(it)
-            } ?: Result.failure(IllegalStateException("Bookmark not found"))
-        } catch (e: Exception) {
-            Result.failure(e)
-        }
+    ): Result<Bookmark> = suspendRunCatching {
+        bookmarksApi.getBookmark(bookmarkId).item?.toDomain() ?: error("Bookmark not found")
     }
 
     @OptIn(ExperimentalTime::class)
@@ -268,12 +252,9 @@ class BookmarksRepositoryImpl(
         if (existing == null) {
             // Moving needs to know where it is and whose it is: done blindly, the server can delete it.
             if (request.folders != null) return Result.failure(NotPossibleException(UiMessage.REASON_REFRESH))
-            return try {
+            return suspendRunCatching {
                 bookmarksApi.updateBookmark(bookmarkId, request.toDTO()).item?.toDomain()
-                    ?.let { Result.success(it) }
-                    ?: Result.failure(IllegalStateException("Failed to update bookmark"))
-            } catch (e: Exception) {
-                Result.failure(e)
+                    ?: error("Failed to update bookmark")
             }
         }
         if (existing.syncStatus == BookmarksSyncStatus.PENDING_DELETE) {
@@ -397,14 +378,9 @@ class BookmarksRepositoryImpl(
     override suspend fun clickBookmark(
         account: NextcloudAccount,
         url: String
-    ): Result<Unit> {
-        return try {
-            bookmarksApi.clickBookmark(url)
-            bookmarkDao.countClick(url, account.bookmarksId)
-            Result.success(Unit)
-        } catch (e: Exception) {
-            Result.failure(e)
-        }
+    ): Result<Unit> = suspendRunCatching {
+        bookmarksApi.clickBookmark(url)
+        bookmarkDao.countClick(url, account.bookmarksId)
     }
 
     override fun observeBookmarks(

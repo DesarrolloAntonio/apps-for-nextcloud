@@ -1,5 +1,6 @@
 package com.desarrollodroide.nextcloudapps.data.repository.notes
 
+import com.desarrollodroide.nextcloudapps.common.utils.suspendRunCatching
 import com.desarrollodroide.nextcloudapps.model.notes.NoteDraft
 import com.desarrollodroide.nextcloudapps.data.sync.InFlightUploads
 import com.desarrollodroide.nextcloudapps.data.sync.TempIds
@@ -19,6 +20,7 @@ import com.desarrollodroide.nextcloudapps.model.text.NotPossibleException
 import com.desarrollodroide.nextcloudapps.model.text.UiMessage
 import com.desarrollodroide.nextcloudapps.network.api.notes.NotesApi
 import com.desarrollodroide.nextcloudapps.model.HttpException
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.NonCancellable
 import com.desarrollodroide.nextcloudapps.network.ktor.isAuthorizationFailure
@@ -118,6 +120,8 @@ class NotesRepositoryImpl(
             val cached = (if (category != null) cachedEntities.filter { it.category == category } else cachedEntities)
                 .map { it.toDomain() }
             Result.success(cached)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             logger.w(e) { "Failed to fetch notes" }
             Result.failure(e)
@@ -129,18 +133,15 @@ class NotesRepositoryImpl(
         noteId: Int
     ): Result<Note> {
         val id = accountId(account)
-        return try {
+        return suspendRunCatching {
             val before = noteDao.getAllNotes(id)
             val note = notesApi.getNote(noteId).orUnreadable().toDomain()
             // The row no longer comes from the list.
             if (before.none { it.id == noteId && it.etag == note.etag }) forgetListEtag(id)
             noteDao.storeFromServer(id, before, listOf(note.toEntity(id)), complete = false)
             // With changes that have not been uploaded, the note is the one on the device.
-            Result.success(noteDao.getNoteById(noteId, id)?.toDomain() ?: note)
-        } catch (e: Exception) {
-            logger.w(e) { "Failed to fetch note $noteId" }
-            Result.failure(e)
-        }
+            noteDao.getNoteById(noteId, id)?.toDomain() ?: note
+        }.onFailure { e -> logger.w(e) { "Failed to fetch note $noteId" } }
     }
 
     @OptIn(ExperimentalTime::class)

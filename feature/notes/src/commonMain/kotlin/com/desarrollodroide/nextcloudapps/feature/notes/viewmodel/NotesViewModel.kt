@@ -28,7 +28,6 @@ import com.desarrollodroide.nextcloudapps.model.text.uiText
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -349,8 +348,6 @@ class NotesViewModel(
                 // Room observer will pick up the cached data automatically
                 _uiState.update { it.copy(isLoading = false, isRefreshing = false) }
             }.onFailure { error ->
-                // The repository returns the cancellation as one more failure: another load is already running.
-                ensureActive()
                 val hasCachedData = _uiState.value.allNotes.isNotEmpty()
                 if (hasCachedData) {
                     logger.d { "Network failed, showing cached notes" }

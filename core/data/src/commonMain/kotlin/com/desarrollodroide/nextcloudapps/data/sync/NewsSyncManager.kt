@@ -1,6 +1,7 @@
 package com.desarrollodroide.nextcloudapps.data.sync
 
 import co.touchlab.kermit.Logger
+import com.desarrollodroide.nextcloudapps.common.utils.suspendRunCatching
 import com.desarrollodroide.nextcloudapps.data.database.dao.NewsFeedDao
 import com.desarrollodroide.nextcloudapps.data.database.dao.NewsFolderDao
 import com.desarrollodroide.nextcloudapps.data.database.dao.NewsItemDao
@@ -10,6 +11,7 @@ import com.desarrollodroide.nextcloudapps.model.news.NewsReadSyncStatus
 import com.desarrollodroide.nextcloudapps.model.news.NewsStarSyncStatus
 import com.desarrollodroide.nextcloudapps.network.api.news.NewsApi
 import com.desarrollodroide.nextcloudapps.network.model.response.news.NewsFeedDTO
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -166,6 +168,8 @@ class NewsSyncManager(
 
             logger.d { "Push complete: $synced items synced" }
             Result.success(synced)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             logger.e(e) { "Push failed after syncing $synced items" }
             Result.failure(e)
@@ -177,34 +181,28 @@ class NewsSyncManager(
     /**
      * Brings the articles changed since the last time, and the folders and feeds as they are now.
      */
-    internal suspend fun pullUpdates(accountId: String): Result<Unit> {
-        return try {
-            val lastModified = newsItemDao.getMaxLastModified(accountId)
-            if (lastModified == null && newsFeedDao.getFeeds(accountId).isEmpty()) {
-                logger.d { "Nothing stored: the initial sync is needed" }
-                return Result.success(Unit)
-            }
-
-            // The articles are asked for before the feeds and saved after them. That way an article without its feed
-            // is of one that has just been deleted. The other way round it could be of a new one, and be refused.
-            val updated = lastModified?.let { newsApi.getUpdatedItems(lastModified = it).items }.orEmpty()
-            val feedsResponse = newsApi.refreshSubscriptions(accountId, newsFolderDao, newsFeedDao)
-            val feedIds = feedsResponse.feeds.map { it.id }.toSet()
-            newsItemDao.saveUpdates(updated.filter { it.feedId in feedIds }.map { it.toEntity(accountId) })
-            // The server has just said how these are, stars included.
-            memory.starsToCheck -= updated.map { it.id }.toSet()
-
-            // What the server has purged does not come among the updated ones.
-            markPurgedAsRead(accountId, feedsResponse.feeds)
-            reconcileStarredCount(accountId, feedsResponse.starredCount)
-
-            logger.d { "Pull complete: ${feedIds.size} feeds, ${updated.size} updated articles" }
-            Result.success(Unit)
-        } catch (e: Exception) {
-            logger.e(e) { "Pull failed" }
-            Result.failure(e)
+    internal suspend fun pullUpdates(accountId: String): Result<Unit> = suspendRunCatching {
+        val lastModified = newsItemDao.getMaxLastModified(accountId)
+        if (lastModified == null && newsFeedDao.getFeeds(accountId).isEmpty()) {
+            logger.d { "Nothing stored: the initial sync is needed" }
+            return Result.success(Unit)
         }
-    }
+
+        // The articles are asked for before the feeds and saved after them. That way an article without its feed
+        // is of one that has just been deleted. The other way round it could be of a new one, and be refused.
+        val updated = lastModified?.let { newsApi.getUpdatedItems(lastModified = it).items }.orEmpty()
+        val feedsResponse = newsApi.refreshSubscriptions(accountId, newsFolderDao, newsFeedDao)
+        val feedIds = feedsResponse.feeds.map { it.id }.toSet()
+        newsItemDao.saveUpdates(updated.filter { it.feedId in feedIds }.map { it.toEntity(accountId) })
+        // The server has just said how these are, stars included.
+        memory.starsToCheck -= updated.map { it.id }.toSet()
+
+        // What the server has purged does not come among the updated ones.
+        markPurgedAsRead(accountId, feedsResponse.feeds)
+        reconcileStarredCount(accountId, feedsResponse.starredCount)
+
+        logger.d { "Pull complete: ${feedIds.size} feeds, ${updated.size} updated articles" }
+    }.onFailure { e -> logger.e(e) { "Pull failed" } }
 
     // ==================== Reconciliation ====================
 

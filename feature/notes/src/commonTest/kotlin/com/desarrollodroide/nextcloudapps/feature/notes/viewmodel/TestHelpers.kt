@@ -1,7 +1,6 @@
 package com.desarrollodroide.nextcloudapps.feature.notes.viewmodel
 
 import com.desarrollodroide.nextcloudapps.model.notes.NoteDraft
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import com.desarrollodroide.nextcloudapps.model.notes.NotesListStyle
 import com.desarrollodroide.nextcloudapps.model.ThemeMode
@@ -96,8 +95,7 @@ class FakeNotesRepository : NotesRepository {
         category: String?
     ): Result<List<Note>> {
         getNotesCalls.add(category)
-        // Like the real one, which returns the cancellation as one more failure.
-        try { getNotesGate?.await() } catch (e: CancellationException) { return Result.failure(e) }
+        getNotesGate?.await()
         return getNotesResult
     }
 

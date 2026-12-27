@@ -24,7 +24,6 @@ import com.desarrollodroide.nextcloudapps.model.text.count
 import com.desarrollodroide.nextcloudapps.model.text.text
 import com.desarrollodroide.nextcloudapps.model.text.uiText
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -253,8 +252,6 @@ class BookmarksViewModel(
             }
             // The cards are part of the view: without waiting for them, it would say "Nothing shared yet" meanwhile.
             folderCardsJob?.join()
-            // The repository returns the cancellation as one more failure: the view is no longer on screen.
-            ensureActive()
 
             result.onSuccess { bookmarks ->
                 val truncated = bookmarks.size > SERVER_FILTER_LIMIT
@@ -418,7 +415,6 @@ class BookmarksViewModel(
                 filter == BookmarkFilter.TRASH -> getBookmarksUseCase.getDeletedFolders(account)
                 else -> return@launch
             }
-            ensureActive()
             result.onSuccess { folders ->
                 // The server returns a deleted folder twice when its parent is deleted too, and a repeated key
                 // crashes the list.

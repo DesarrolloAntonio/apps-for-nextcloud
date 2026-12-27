@@ -1,6 +1,7 @@
 package com.desarrollodroide.nextcloudapps.data.repository.bookmarks
 
 import co.touchlab.kermit.Logger
+import com.desarrollodroide.nextcloudapps.common.utils.suspendRunCatching
 import com.desarrollodroide.nextcloudapps.data.database.dao.BookmarkDao
 import com.desarrollodroide.nextcloudapps.data.database.dao.BookmarkFolderDao
 import com.desarrollodroide.nextcloudapps.data.database.dao.BookmarkTagDao
@@ -78,43 +79,39 @@ internal class BookmarkFoldersRepositoryImpl(
         account: NextcloudAccount,
         root: Int,
         layers: Int?
-    ): Result<List<Folder>> {
-        return try {
-            val before = bookmarkFolderDao.getFolders(account.bookmarksId)
-            val response = bookmarksApi.getFolderHierarchy(root, layers)
-            val folders = response.data?.map { it.toDomain() } ?: emptyList()
+    ): Result<List<Folder>> = suspendRunCatching {
+        val before = bookmarkFolderDao.getFolders(account.bookmarksId)
+        val response = bookmarksApi.getFolderHierarchy(root, layers)
+        val folders = response.data?.map { it.toDomain() } ?: emptyList()
 
-            // Cache folders (flatten hierarchy for storage), never clobbering pending offline rows.
-            if (root == -1) {
-                try {
-                    val accId = account.bookmarksId
-                    val protected = protectedFolderIds(accId, before)
-                    val flattened = folders.flattenToEntities(accId)
-                    val twins = twinsOfPending(accId, account.username, flattened)
-                    bookmarkFolderDao.upsertFolders(flattened.filter { it.id !in protected && it.id !in twins })
+        // Cache folders (flatten hierarchy for storage), never clobbering pending offline rows.
+        if (root == -1) {
+            try {
+                val accId = account.bookmarksId
+                val protected = protectedFolderIds(accId, before)
+                val flattened = folders.flattenToEntities(accId)
+                val twins = twinsOfPending(accId, account.username, flattened)
+                bookmarkFolderDao.upsertFolders(flattened.filter { it.id !in protected && it.id !in twins })
 
-                    // Prunes the folders deleted on the server. Only the FULL tree is pruned: with `layers` the
-                    // response is truncated in depth, so deep folders would not appear in `flattened` and
-                    // pruning would delete them while alive. And only SYNCED rows, so creations/renames/deletes
-                    // made offline are not thrown away.
-                    if (layers == null) {
-                        val serverIds = flattened.map { it.id }.toHashSet()
-                        val stale = bookmarkFolderDao.getSyncedFolderIds(accId)
-                            .filterNot { it in serverIds || it in protected }
-                        if (stale.isNotEmpty()) {
-                            bookmarkFolderDao.deleteFoldersByIds(accId, stale)
-                            logger.d { "Pruned ${stale.size} folder(s) that are no longer on the server: $stale" }
-                        }
+                // Prunes the folders deleted on the server. Only the FULL tree is pruned: with `layers` the
+                // response is truncated in depth, so deep folders would not appear in `flattened` and
+                // pruning would delete them while alive. And only SYNCED rows, so creations/renames/deletes
+                // made offline are not thrown away.
+                if (layers == null) {
+                    val serverIds = flattened.map { it.id }.toHashSet()
+                    val stale = bookmarkFolderDao.getSyncedFolderIds(accId)
+                        .filterNot { it in serverIds || it in protected }
+                    if (stale.isNotEmpty()) {
+                        bookmarkFolderDao.deleteFoldersByIds(accId, stale)
+                        logger.d { "Pruned ${stale.size} folder(s) that are no longer on the server: $stale" }
                     }
-                } catch (e: Exception) {
-                    logger.w(e) { "Failed to cache folders" }
                 }
+            } catch (e: Exception) {
+                logger.w(e) { "Failed to cache folders" }
             }
-
-            Result.success(folders)
-        } catch (e: Exception) {
-            Result.failure(e)
         }
+
+        folders
     }
 
     override suspend fun createFolder(
@@ -165,12 +162,9 @@ internal class BookmarkFoldersRepositoryImpl(
         val existing = bookmarkFolderDao.getFolderById(UploadedIds.folder(folderId), id)
         // Not in the local cache: fall back to a direct online update. Offline + uncached → failure.
         if (existing == null) {
-            return try {
+            return suspendRunCatching {
                 bookmarksApi.updateFolder(folderId, request.toDTO()).item?.toDomain()
-                    ?.let { Result.success(it) }
-                    ?: Result.failure(IllegalStateException("Failed to update folder"))
-            } catch (e: Exception) {
-                Result.failure(e)
+                    ?: error("Failed to update folder")
             }
         }
         if (existing.syncStatus == BookmarksSyncStatus.PENDING_DELETE) {
@@ -260,13 +254,8 @@ internal class BookmarkFoldersRepositoryImpl(
         account: NextcloudAccount,
         folderId: Int,
         fields: List<String>
-    ): Result<String> {
-        return try {
-            val response = bookmarksApi.getFolderHash(folderId, fields)
-            Result.success(response.data)
-        } catch (e: Exception) {
-            Result.failure(e)
-        }
+    ): Result<String> = suspendRunCatching {
+        bookmarksApi.getFolderHash(folderId, fields).data
     }
 
     // Root-hash persistence (change detection). Kept per account in Settings, so it outlives the ViewModel:
@@ -297,44 +286,36 @@ internal class BookmarkFoldersRepositoryImpl(
         }
     }
 
-    override suspend fun getSharedWithMeFolderIds(account: NextcloudAccount): Result<List<Int>> {
-        return try {
-            Result.success(bookmarksApi.getSharedFolders().data.map { it.id })
-        } catch (e: Exception) {
-            Result.failure(e)
-        }
+    override suspend fun getSharedWithMeFolderIds(account: NextcloudAccount): Result<List<Int>> = suspendRunCatching {
+        bookmarksApi.getSharedFolders().data.map { it.id }
     }
 
     override suspend fun getSharedWithMeFolders(
         account: NextcloudAccount
-    ): Result<List<Folder>> {
-        return try {
-            val sharedFoldersResponse = bookmarksApi.getSharedFolders()
-            val folderIds = sharedFoldersResponse.data.map { it.id }
-            if (folderIds.isEmpty()) {
-                return Result.success(emptyList())
-            }
-
-            // In parallel, not in series. `/folder/shared` only returns ids, so there is one request per
-            // folder, and each can take more than a second.
-            val folders = coroutineScope {
-                folderIds.chunked(PARALLEL_REQUESTS).flatMap { batch ->
-                    batch.map { folderId ->
-                        async {
-                            try {
-                                bookmarksApi.getFolder(folderId).item?.toDomain()
-                            } catch (e: Exception) {
-                                logger.w(e) { "Failed to fetch shared folder $folderId" }
-                                null
-                            }
-                        }
-                    }.awaitAll()
-                }.filterNotNull()
-            }
-            Result.success(folders)
-        } catch (e: Exception) {
-            Result.failure(e)
+    ): Result<List<Folder>> = suspendRunCatching {
+        val sharedFoldersResponse = bookmarksApi.getSharedFolders()
+        val folderIds = sharedFoldersResponse.data.map { it.id }
+        if (folderIds.isEmpty()) {
+            return Result.success(emptyList())
         }
+
+        // In parallel, not in series. `/folder/shared` only returns ids, so there is one request per
+        // folder, and each can take more than a second.
+        val folders = coroutineScope {
+            folderIds.chunked(PARALLEL_REQUESTS).flatMap { batch ->
+                batch.map { folderId ->
+                    async {
+                        try {
+                            bookmarksApi.getFolder(folderId).item?.toDomain()
+                        } catch (e: Exception) {
+                            logger.w(e) { "Failed to fetch shared folder $folderId" }
+                            null
+                        }
+                    }
+                }.awaitAll()
+            }.filterNotNull()
+        }
+        folders
     }
 
     // Trash ---------------------------------------------------------------

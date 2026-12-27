@@ -25,7 +25,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -131,10 +130,7 @@ class NewsViewModel(
                 observeAccount(account)
 
                 // Sync in background (isLoading is already true from default state)
-                val synced = newsSyncManager.performFullSync(account.id)
-                // It returns the cancellation as one more failure: another account is being loaded.
-                ensureActive()
-                synced.fold(
+                newsSyncManager.performFullSync(account.id).fold(
                     onSuccess = {
                         // If no data after full sync, perform initial sync (DB was empty)
                         if (_uiState.value.items.isEmpty() && _uiState.value.feeds.isEmpty()) {
