@@ -13,7 +13,10 @@ import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.SessionUseCas
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.models.BookmarkFilter
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.models.BookmarkSortBy
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.models.BookmarkViewMode
+import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.models.BookmarksPlace
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.models.BookmarksUiState
+import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.models.canManage
+import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.models.place
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.bookmarks.Bookmark
 import com.desarrollodroide.nextcloudapps.model.bookmarks.Folder
@@ -148,7 +151,15 @@ class BookmarksViewModel(
         observeFoldersJob?.cancel()
         observeFoldersJob = viewModelScope.launch {
             manageFoldersUseCase.observeFolders(account).collect { folders ->
-                _uiState.update { it.copy(folders = folders, writableSharedFolders = sharedFolders.writableIn(folders)) }
+                val openId = _uiState.value.selectedFolder?.id
+                _uiState.update {
+                    it.withFolders(folders).copy(writableSharedFolders = sharedFolders.writableIn(folders))
+                }
+                // The server has given its id to the open folder: what is in it is looked for with the new one.
+                if (_uiState.value.selectedFolder?.id != openId) {
+                    applyBookmarksFilter()
+                    loadFolderCards()
+                }
             }
         }
     }
@@ -399,6 +410,24 @@ class BookmarksViewModel(
     }
 
     fun navigateToRoot() = selectFilter(BookmarkFilter.ALL)
+
+    /** Goes back to where the user was. The screen survives the system killing the app and this ViewModel does not. */
+    fun restorePlace(place: BookmarksPlace) {
+        val state = _uiState.value
+        val isSomewhere = state.place != BookmarksPlace()
+        if (isSomewhere || place == BookmarksPlace()) return
+        // Without the ones that are no longer there.
+        val path = place.folderIds.mapNotNull { state.folders.find(it) }
+        openView {
+            it.copy(
+                activeFilter = if (path.isEmpty()) place.filter else BookmarkFilter.ALL,
+                selectedFolder = path.lastOrNull(),
+                folderStack = path.dropLast(1),
+                folderEntryFilter = place.filter.takeIf { path.isNotEmpty() },
+                selectedTags = place.tags
+            )
+        }
+    }
 
     /**
      * The folders that the current view shows as cards: the ones inside a folder, the shared ones or the deleted ones.

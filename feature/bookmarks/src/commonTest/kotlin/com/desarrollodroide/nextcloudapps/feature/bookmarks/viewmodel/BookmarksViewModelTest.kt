@@ -10,6 +10,10 @@ import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.SessionUseCas
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.models.BookmarkFilter
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.models.BookmarkSortBy
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.models.BookmarkViewMode
+import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.models.BookmarksPlace
+import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.models.BookmarksUiState
+import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.models.canOpen
+import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.models.place
 import com.desarrollodroide.nextcloudapps.model.bookmarks.Folder
 import com.desarrollodroide.nextcloudapps.model.text.UiMessage
 import com.desarrollodroide.nextcloudapps.model.text.UiText
@@ -1098,6 +1102,152 @@ class BookmarksViewModelTest {
 
         assertEquals(listOf(1, 5), bookmarksRepo.updateBookmarkCalls.map { it.second })
         assertEquals(UiMessage.BOOKMARKS_MOVED.count(2), viewModel.uiState.value.snackbarMessage)
+    }
+
+    // ── The open folder follows its own ──
+
+    @Test
+    fun `renaming the open folder or the one above it changes the title and the way up`() = runTest {
+        val child = testFolder(id = 4, title = "Child", parentFolder = 3)
+        val parent = testFolder(id = 3, title = "Parent", children = listOf(child))
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+        givenFolders(parent)
+        viewModel.navigateToFolder(parent)
+        viewModel.navigateToFolder(child)
+
+        givenFolders(parent.copy(title = "New parent", children = listOf(child.copy(title = "New child"))))
+
+        assertEquals("New child", viewModel.uiState.value.selectedFolder?.title)
+        assertEquals(listOf("New parent"), viewModel.uiState.value.folderStack.map { it.title })
+    }
+
+    @Test
+    fun `a folder created offline stays open with its bookmarks when the server gives it its id`() = runTest {
+        bookmarksRepo.observeBookmarksResult = listOf(testBookmark(id = 1, folders = listOf(-5)))
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+        givenFolders(testFolder(id = 8), testFolder(id = -5, title = "New"))
+        viewModel.jumpToFolder(testFolder(id = -5, title = "New"))
+        assertEquals(listOf(1), viewModel.uiState.value.bookmarks.map { it.id })
+
+        // In this order: the folder first and then what is in it.
+        givenFolders(testFolder(id = 8), testFolder(id = 42, title = "New"))
+        bookmarksRepo.observeBookmarksResult = listOf(testBookmark(id = 1, folders = listOf(42)))
+        advanceUntilIdle()
+
+        assertEquals(42, viewModel.uiState.value.selectedFolder?.id)
+        assertEquals(listOf(1), viewModel.uiState.value.bookmarks.map { it.id })
+    }
+
+    @Test
+    fun `so does one inside another one that was not on the server either`() = runTest {
+        val child = testFolder(id = -5, title = "Child", parentFolder = -4)
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+        givenFolders(testFolder(id = -4, title = "Parent", children = listOf(child)))
+        viewModel.jumpToFolder(child)
+
+        val uploaded = testFolder(id = 42, title = "Child", parentFolder = 40)
+        givenFolders(testFolder(id = 40, title = "Parent", children = listOf(uploaded)))
+
+        assertEquals(uploaded, viewModel.uiState.value.selectedFolder)
+    }
+
+    @Test
+    fun `an open folder that is gone is not taken for another one with its name`() = runTest {
+        // The server did not accept it, and there was already one called the same.
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+        givenFolders(testFolder(id = 7, title = "New"), testFolder(id = -5, title = "New"))
+        viewModel.jumpToFolder(testFolder(id = -5, title = "New"))
+        givenFolders(testFolder(id = 7, title = "New"))
+        assertEquals(-5, viewModel.uiState.value.selectedFolder?.id)
+
+        // One of the server that is no longer there has been deleted: a new one is another one.
+        givenFolders(testFolder(id = 7, title = "New"))
+        viewModel.jumpToFolder(testFolder(id = 7, title = "New"))
+        givenFolders(testFolder(id = 9, title = "New"))
+        assertEquals(7, viewModel.uiState.value.selectedFolder?.id)
+    }
+
+    // ── Back to where the user was ──
+
+    @Test
+    fun `after the system kills the app the open folder is opened again with the way up`() = runTest {
+        bookmarksRepo.observeBookmarksResult =
+            listOf(testBookmark(id = 1, folders = listOf(4)), testBookmark(id = 2, folders = listOf(-1)))
+        val child = testFolder(id = 4, parentFolder = 3)
+        val parent = testFolder(id = 3, children = listOf(child))
+        bookmarksRepo.getFolderHierarchyResult = Result.success(listOf(parent))
+        val killed = createViewModel()
+        killed.selectFilter(BookmarkFilter.SHARED_WITH_YOU)
+        killed.navigateToFolder(parent)
+        killed.navigateToFolder(child)
+        val place = killed.uiState.value.place
+
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.canOpen(place))
+        viewModel.restorePlace(place)
+
+        assertEquals(place, viewModel.uiState.value.place)
+        assertEquals(listOf(1), viewModel.uiState.value.bookmarks.map { it.id })
+        assertTrue(viewModel.navigateUp())
+        assertEquals(3, viewModel.uiState.value.selectedFolder?.id)
+        assertTrue(viewModel.navigateUp())
+        assertEquals(BookmarkFilter.SHARED_WITH_YOU, viewModel.uiState.value.activeFilter)
+    }
+
+    @Test
+    fun `a filter and a tag are also opened again`() = runTest {
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+
+        viewModel.restorePlace(BookmarksPlace(filter = BookmarkFilter.TRASH))
+        assertEquals(BookmarkFilter.TRASH, viewModel.uiState.value.activeFilter)
+        assertNull(viewModel.uiState.value.folderEntryFilter, "there is no folder to leave")
+
+        viewModel.navigateToRoot()
+        viewModel.restorePlace(BookmarksPlace(tags = setOf("kotlin")))
+        assertEquals(setOf("kotlin"), viewModel.uiState.value.selectedTags)
+    }
+
+    @Test
+    fun `a folder that is no longer there leaves you in what is left of the way`() = runTest {
+        bookmarksRepo.getFolderHierarchyResult = Result.success(listOf(testFolder(id = 3)))
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+
+        viewModel.restorePlace(BookmarksPlace(folderIds = listOf(3, 4)))
+        assertEquals(listOf(3), viewModel.uiState.value.place.folderIds)
+
+        viewModel.navigateToRoot()
+        viewModel.restorePlace(BookmarksPlace(filter = BookmarkFilter.SHARED_WITH_YOU, folderIds = listOf(4)))
+        assertEquals(BookmarksPlace(filter = BookmarkFilter.SHARED_WITH_YOU), viewModel.uiState.value.place)
+    }
+
+    @Test
+    fun `whoever is already somewhere stays there`() = runTest {
+        // Turning the phone restores the screen too, with the ViewModel alive.
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+        viewModel.selectFilter(BookmarkFilter.RECENT)
+
+        viewModel.restorePlace(BookmarksPlace(filter = BookmarkFilter.TRASH))
+
+        assertEquals(BookmarkFilter.RECENT, viewModel.uiState.value.activeFilter)
+    }
+
+    @Test
+    fun `a folder is not looked for until there are folders`() {
+        val account = BookmarksUiState(currentUserId = "alice")
+        val folder = BookmarksPlace(folderIds = listOf(3))
+
+        assertFalse(BookmarksUiState().canOpen(BookmarksPlace()))
+        assertTrue(account.canOpen(BookmarksPlace(filter = BookmarkFilter.TRASH)))
+        assertFalse(account.canOpen(folder))
+        assertTrue(account.copy(folders = listOf(testFolder(id = 8))).canOpen(folder))
     }
 
     // ── Foreign folders must not enter a batch ──

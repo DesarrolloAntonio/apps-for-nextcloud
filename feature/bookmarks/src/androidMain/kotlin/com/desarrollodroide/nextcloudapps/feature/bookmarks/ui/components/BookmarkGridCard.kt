@@ -1,32 +1,40 @@
 package com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.components
 
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.layout
-import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.desarrollodroide.nextcloudapps.bookmarks.R
-import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenu
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.models.BookmarkAction
+import com.desarrollodroide.nextcloudapps.feature.ui.theme.AppTheme
+import com.desarrollodroide.nextcloudapps.feature.ui.theme.ThemePreviews
 import com.desarrollodroide.nextcloudapps.model.bookmarks.Bookmark
-import com.desarrollodroide.nextcloudapps.ui.R as UiR
 
-@OptIn(ExperimentalFoundationApi::class)
+/** A bookmark in the grid. In the list it is a [BookmarkCard]. */
 @Composable
 fun BookmarkGridCard(
     bookmark: Bookmark,
@@ -37,32 +45,28 @@ fun BookmarkGridCard(
     isBulkMode: Boolean = false,
     onLongClick: (() -> Unit)? = null,
     /** Trash mode: shows Restore / Delete permanently instead of the normal menu. */
-    inTrash: Boolean = false
+    inTrash: Boolean = false,
+    /** Not uploaded to the server yet. */
+    isPending: Boolean = false
 ) {
-    var showMenu by remember { mutableStateOf(false) }
-
     Card(
         modifier = modifier
             .fillMaxWidth()
             // Same tag as the list row: so a test for "open bookmark N" works in the list AND in
             // the grid without duplicating.
             .testTag("bm_row_${bookmark.id}")
-            .combinedClickable(
-                onClick = onClick,
-                onLongClick = onLongClick
-            ),
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick),
         // 28dp like the list card: switching from grid to list must not change the shape of
         // the same bookmark.
         shape = RoundedCornerShape(28.dp),
         colors = CardDefaults.cardColors(
-            containerColor = if (isSelected)
+            containerColor = if (isSelected) {
                 MaterialTheme.colorScheme.primaryContainer
-            else
+            } else {
                 MaterialTheme.colorScheme.surfaceContainer
+            }
         ),
-        elevation = CardDefaults.cardElevation(
-            defaultElevation = 0.dp
-        )
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
         Column(
             modifier = Modifier
@@ -70,170 +74,121 @@ fun BookmarkGridCard(
                 .padding(12.dp),
             verticalArrangement = Arrangement.SpaceBetween
         ) {
-            // Top section with favicon/checkbox and menu
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.Top
             ) {
                 if (isBulkMode) {
-                    Checkbox(
-                        checked = isSelected,
-                        onCheckedChange = { onClick() },
-                        modifier = Modifier
-                            .size(40.dp)
-                            .testTag("bm_row_checkbox_${bookmark.id}")
-                    )
+                    BookmarkCheckbox(bookmark.id, isSelected, onClick)
                 } else {
-                    Box(
+                    BookmarkFavicon(
+                        bookmark = bookmark,
+                        imageSize = 26.dp,
+                        letterSize = 20.sp,
                         modifier = Modifier
                             .size(48.dp)
                             .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.1f)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        BookmarkFavicon(bookmarkId = bookmark.id, imageSize = 26.dp) {
-                            Text(
-                                text = getDomainFirstLetter(bookmark.url),
-                                color = MaterialTheme.colorScheme.primary,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 20.sp
-                            )
-                        }
-                    }
-                }
-
-                if (!isBulkMode) {
-                    Box {
-                        IconButton(
-                            onClick = { showMenu = true },
-                            modifier = Modifier
-                                .size(32.dp)
-                                .testTag("bm_row_menu_${bookmark.id}")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.MoreVert,
-                                contentDescription = stringResource(UiR.string.common_more_options),
-                                modifier = Modifier.size(20.dp),
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-
-                        AppDropdownMenu(
-                            expanded = showMenu,
-                            onDismissRequest = { showMenu = false }
-                        ) {
-                            BookmarkActionsMenuItems(
-                                bookmark = bookmark,
-                                inTrash = inTrash,
-                                onActionClick = onActionClick,
-                                onDismiss = { showMenu = false }
-                            )
-                        }
-                    }
+                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.1f))
+                    )
+                    BookmarkMenuButton(
+                        bookmark = bookmark,
+                        inTrash = inTrash,
+                        onActionClick = onActionClick,
+                        modifier = Modifier.size(32.dp),
+                        iconSize = 20.dp
+                    )
                 }
             }
 
-            // Middle section with title and domain. No `weight`: a child with weight never goes past its share, and a
-            // long title would squash the domain. The outer `SpaceBetween` centres it.
-            Column {
-                Text(
-                    text = bookmark.title.ifEmpty { getDomainFromUrl(bookmark.url) },
-                    fontWeight = FontWeight.Medium,
-                    fontSize = 14.sp,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
+            // No `weight`: a child with weight never goes past its share, and a long title would squash the domain.
+            // The outer `SpaceBetween` centres it.
+            TitleAndDomain(bookmark)
 
-                Spacer(modifier = Modifier.height(4.dp))
-
-                Text(
-                    text = getDomainFromUrl(bookmark.url),
-                    fontSize = 11.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-
-            // Bottom section with tags and indicators
             Column {
                 if (bookmark.tags.isNotEmpty()) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        bookmark.tags.take(2).forEach { tag ->
-                            Box(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(4.dp))
-                                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.1f))
-                                    .padding(horizontal = 6.dp, vertical = 2.dp)
-                            ) {
-                                Text(
-                                    text = tag,
-                                    fontSize = 10.sp,
-                                    color = MaterialTheme.colorScheme.primary,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                        }
-                        if (bookmark.tags.size > 2) {
-                            Box(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(4.dp))
-                                    .background(MaterialTheme.colorScheme.surfaceVariant)
-                                    .padding(horizontal = 6.dp, vertical = 2.dp)
-                            ) {
-                                Text(
-                                    text = "+${bookmark.tags.size - 2}",
-                                    fontSize = 10.sp,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-                    }
-
+                    Tags(bookmark.tags)
                     Spacer(modifier = Modifier.height(4.dp))
                 }
-
-                // Status indicators
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    if (!bookmark.available) {
-                        Icon(
-                            imageVector = Icons.Default.LinkOff,
-                            contentDescription = stringResource(R.string.bookmarks_unavailable),
-                            modifier = Modifier.size(14.dp),
-                            tint = MaterialTheme.colorScheme.error
-                        )
-                    }
-
-                    if (bookmark.clickcount > 0) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.TouchApp,
-                                contentDescription = null,
-                                modifier = Modifier.size(12.dp),
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
-                            )
-                            Spacer(modifier = Modifier.width(2.dp))
-                            Text(
-                                text = "${bookmark.clickcount}",
-                                fontSize = 10.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
-                            )
-                        }
-                    }
-                }
+                Marks(bookmark, isPending)
             }
         }
+    }
+}
+
+@Composable
+private fun TitleAndDomain(bookmark: Bookmark) {
+    val domain = domainOf(bookmark.url)
+    Column {
+        Text(
+            text = bookmark.title.ifEmpty { domain },
+            fontWeight = FontWeight.Medium,
+            fontSize = 14.sp,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            color = MaterialTheme.colorScheme.onSurface
+        )
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(
+            text = domain,
+            fontSize = 11.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+/** The first tags, and how many more there are. */
+@Composable
+private fun Tags(tags: List<String>) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        val colors = MaterialTheme.colorScheme
+        tags.take(MAX_TAGS).forEach { tag ->
+            CardTag(tag, containerColor = colors.primary.copy(alpha = 0.1f), labelColor = colors.primary)
+        }
+        if (tags.size > MAX_TAGS) {
+            CardTag(
+                text = "+${tags.size - MAX_TAGS}",
+                containerColor = colors.surfaceVariant,
+                labelColor = colors.onSurfaceVariant
+            )
+        }
+    }
+}
+
+private const val MAX_TAGS = 2
+
+@Composable
+private fun CardTag(text: String, containerColor: Color, labelColor: Color) {
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(4.dp))
+            .background(containerColor)
+            .padding(horizontal = 6.dp, vertical = 2.dp)
+    ) {
+        Text(
+            text = text,
+            fontSize = 10.sp,
+            color = labelColor,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+@Composable
+private fun Marks(bookmark: Bookmark, isPending: Boolean) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        if (!bookmark.available) UnavailableIcon()
+        if (bookmark.clickcount > 0) ClickCount(bookmark.clickcount, iconSize = 12.dp, fontSize = 10.sp)
+        if (isPending) PendingLabel(Modifier.align(Alignment.CenterVertically))
     }
 }
 
@@ -259,16 +214,44 @@ private fun Modifier.squareOrTaller(): Modifier = layout { measurable, constrain
     layout(placeable.width, placeable.height) { placeable.placeRelative(0, 0) }
 }
 
-private fun getDomainFromUrl(url: String): String {
-    return try {
-        val cleanUrl = url.removePrefix("http://").removePrefix("https://").removePrefix("www.")
-        cleanUrl.substringBefore("/")
-    } catch (e: Exception) {
-        url
+// region Previews
+
+@ThemePreviews
+@Composable
+private fun BookmarkGridCardPreview() {
+    AppTheme {
+        // The narrowest the grid makes them.
+        BookmarkGridCard(PreviewBookmarks.full, onClick = {}, onActionClick = {}, modifier = Modifier.width(160.dp))
     }
 }
 
-private fun getDomainFirstLetter(url: String): String {
-    val domain = getDomainFromUrl(url)
-    return domain.firstOrNull()?.uppercase() ?: "B"
+@ThemePreviews
+@Composable
+private fun BookmarkGridCardPendingPreview() {
+    AppTheme {
+        BookmarkGridCard(
+            bookmark = PreviewBookmarks.broken.copy(clickcount = 7),
+            onClick = {},
+            onActionClick = {},
+            modifier = Modifier.width(160.dp),
+            isPending = true
+        )
+    }
 }
+
+@ThemePreviews
+@Composable
+private fun BookmarkGridCardSelectedPreview() {
+    AppTheme {
+        BookmarkGridCard(
+            bookmark = PreviewBookmarks.bare,
+            onClick = {},
+            onActionClick = {},
+            modifier = Modifier.width(160.dp),
+            isSelected = true,
+            isBulkMode = true
+        )
+    }
+}
+
+// endregion

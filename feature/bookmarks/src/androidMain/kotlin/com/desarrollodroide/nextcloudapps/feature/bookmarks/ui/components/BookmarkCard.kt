@@ -1,39 +1,53 @@
 package com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.components
 
-import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.Row
-import androidx.compose.material.icons.filled.CloudOff
-import androidx.compose.material.icons.filled.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material.icons.filled.Archive
+import androidx.compose.material.icons.filled.FolderCopy
+import androidx.compose.material.icons.filled.LinkOff
+import androidx.compose.material.icons.filled.TouchApp
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.desarrollodroide.nextcloudapps.bookmarks.R
-import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenu
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.models.BookmarkAction
+import com.desarrollodroide.nextcloudapps.feature.ui.theme.AppTheme
+import com.desarrollodroide.nextcloudapps.feature.ui.theme.ThemePreviews
 import com.desarrollodroide.nextcloudapps.model.bookmarks.Bookmark
-import com.desarrollodroide.nextcloudapps.ui.R as UiR
 
-@OptIn(ExperimentalFoundationApi::class)
+/** A bookmark in the list. In the grid it is a [BookmarkGridCard]. */
 @Composable
 fun BookmarkCard(
     bookmark: Bookmark,
@@ -54,31 +68,23 @@ fun BookmarkCard(
     /** Not uploaded to the server yet. */
     isPending: Boolean = false
 ) {
-    var showMenu by remember { mutableStateOf(false) }
-
     Card(
         modifier = modifier
             .fillMaxWidth()
             // The id and not the title, which is typed by the user: it can repeat, and it changes when edited.
             .testTag("bm_row_${bookmark.id}")
-            .combinedClickable(
-                onClick = onClick,
-                onLongClick = onLongClick
-            ),
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick),
         // 28dp, like the note and Deck cards.
         shape = RoundedCornerShape(28.dp),
         colors = CardDefaults.cardColors(
             // surfaceContainer (one tint step above surface) so that the card stands out from the background.
             containerColor = when {
                 isSelected -> MaterialTheme.colorScheme.primaryContainer
-                bookmark.archivedFile != null ->
-                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f)
+                bookmark.archivedFile != null -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f)
                 else -> MaterialTheme.colorScheme.surfaceContainer
             }
         ),
-        elevation = CardDefaults.cardElevation(
-            defaultElevation = 0.dp
-        )
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
         Column(
             modifier = Modifier
@@ -88,46 +94,26 @@ fun BookmarkCard(
                 // edge instead of looking adrift. Other text/content keep the 16dp inset.
                 .padding(start = 16.dp, end = 4.dp, top = 16.dp, bottom = 16.dp)
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.Top
-            ) {
-                // Checkbox in bulk mode or favicon
+            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
                 if (isBulkMode) {
-                    Checkbox(
-                        checked = isSelected,
-                        onCheckedChange = { onClick() },
-                        modifier = Modifier
-                            .size(40.dp)
-                            .testTag("bm_row_checkbox_${bookmark.id}")
-                    )
+                    BookmarkCheckbox(bookmark.id, isSelected, onClick)
                 } else {
-                    // A theme surface and not a wash of primary, which is barely distinguishable on `surfaceContainer`.
-                    Box(
+                    BookmarkFavicon(
+                        bookmark = bookmark,
+                        imageSize = 24.dp,
+                        letterSize = 17.sp,
                         modifier = Modifier
                             .size(44.dp)
                             .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.surfaceContainerHighest),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        BookmarkFavicon(bookmarkId = bookmark.id) {
-                            Text(
-                                text = getDomainFirstLetter(bookmark.url),
-                                color = MaterialTheme.colorScheme.primary,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 17.sp
-                            )
-                        }
-                    }
+                            // A theme surface and not a wash of primary, which is barely distinguishable on
+                            // `surfaceContainer`.
+                            .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+                    )
                 }
 
                 Spacer(modifier = Modifier.width(14.dp))
 
-                // Title, URL and info
-                Column(
-                    modifier = Modifier.weight(1f)
-                ) {
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = bookmark.title.ifEmpty { bookmark.url },
                         style = MaterialTheme.typography.titleMedium,
@@ -136,97 +122,8 @@ fun BookmarkCard(
                         overflow = TextOverflow.Ellipsis,
                         color = MaterialTheme.colorScheme.onSurface
                     )
-
                     Spacer(modifier = Modifier.height(4.dp))
-
-                    // Domain + inline indicators
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Text(
-                            text = getDomainFromUrl(bookmark.url),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f, fill = false)
-                        )
-
-                        if (bookmark.clickcount > 0) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(2.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.TouchApp,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(14.dp),
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
-                                )
-                                Text(
-                                    text = "${bookmark.clickcount}",
-                                    fontSize = 12.sp,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
-                                )
-                            }
-                        }
-
-                        if (isPending) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(50))
-                                    .background(MaterialTheme.colorScheme.tertiaryContainer)
-                                    .padding(horizontal = 8.dp, vertical = 2.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.CloudOff,
-                                    contentDescription = stringResource(UiR.string.common_not_synchronized),
-                                    modifier = Modifier.size(12.dp),
-                                    tint = MaterialTheme.colorScheme.onTertiaryContainer
-                                )
-                                Text(
-                                    text = stringResource(UiR.string.common_pending),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onTertiaryContainer,
-                                    modifier = Modifier.padding(start = 4.dp)
-                                )
-                            }
-                        }
-
-                        if (!bookmark.available) {
-                            Icon(
-                                imageVector = Icons.Default.LinkOff,
-                                contentDescription = stringResource(R.string.bookmarks_unavailable),
-                                modifier = Modifier.size(14.dp),
-                                tint = MaterialTheme.colorScheme.error
-                            )
-                        }
-
-                        if (bookmark.archivedFile != null) {
-                            Icon(
-                                imageVector = Icons.Default.Archive,
-                                contentDescription = stringResource(R.string.bookmarks_archived_mark),
-                                modifier = Modifier.size(14.dp),
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
-                            )
-                        }
-
-                        if (bookmark.folders.size > 1) {
-                            Icon(
-                                imageVector = Icons.Default.FolderCopy,
-                                contentDescription = pluralStringResource(
-                                    R.plurals.bookmarks_in_folder_count,
-                                    bookmark.folders.size,
-                                    bookmark.folders.size
-                                ),
-                                modifier = Modifier.size(14.dp),
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
-                            )
-                        }
-                    }
-
+                    DomainAndMarks(bookmark, isPending)
                     if (bookmark.description.isNotEmpty()) {
                         Spacer(modifier = Modifier.height(6.dp))
                         Text(
@@ -239,98 +136,140 @@ fun BookmarkCard(
                     }
                 }
 
-                // Menu button (hidden in bulk mode)
-                if (!isBulkMode) {
-                    Box {
-                        IconButton(
-                            onClick = { showMenu = true },
-                            modifier = Modifier.testTag("bm_row_menu_${bookmark.id}")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.MoreVert,
-                                contentDescription = stringResource(UiR.string.common_more_options),
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-
-                        AppDropdownMenu(
-                            expanded = showMenu,
-                            onDismissRequest = { showMenu = false }
-                        ) {
-                            BookmarkActionsMenuItems(
-                                bookmark = bookmark,
-                                inTrash = inTrash,
-                                onActionClick = onActionClick,
-                                onDismiss = { showMenu = false }
-                            )
-                        }
-                    }
-                }
+                if (!isBulkMode) BookmarkMenuButton(bookmark, inTrash, onActionClick)
             }
 
-            // Tags
             if (bookmark.tags.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(12.dp))
                 // In selection mode the WHOLE card is a selection target: a tag that took the tap would change the
                 // filter with bookmarks already selected.
-                val effectiveOnTagClick = if (isBulkMode) null else onTagClick
-                Spacer(modifier = Modifier.height(12.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    bookmark.tags.take(3).forEach { tag ->
-                        TagChip(
-                            text = tag,
-                            containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                            labelColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                            onClick = effectiveOnTagClick?.let { { it(tag) } }
-                        )
-                    }
-                    if (bookmark.tags.size > 3) {
-                        // "+N" does not filter by anything in particular: it is a count, not a control.
-                        TagChip(
-                            text = "+${bookmark.tags.size - 3}",
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                            labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                            onClick = null
-                        )
-                    }
-                }
+                Tags(bookmark.tags, onTagClick = onTagClick.takeIf { !isBulkMode })
             }
-
         }
     }
 }
 
-private fun getDomainFromUrl(url: String): String {
-    return try {
-        val cleanUrl = url.removePrefix("http://").removePrefix("https://").removePrefix("www.")
-        cleanUrl.substringBefore("/")
-    } catch (e: Exception) {
-        url
+/** What ticks a card while several are being selected. */
+@Composable
+internal fun BookmarkCheckbox(bookmarkId: Int, isSelected: Boolean, onClick: () -> Unit) {
+    Checkbox(
+        checked = isSelected,
+        onCheckedChange = { onClick() },
+        modifier = Modifier
+            .size(40.dp)
+            .testTag("bm_row_checkbox_$bookmarkId")
+    )
+}
+
+/** How many times it has been opened. */
+@Composable
+internal fun ClickCount(count: Int, iconSize: Dp, fontSize: TextUnit) {
+    val color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
+        Icon(
+            imageVector = Icons.Default.TouchApp,
+            contentDescription = null,
+            modifier = Modifier.size(iconSize),
+            tint = color
+        )
+        Text(text = "$count", fontSize = fontSize, color = color)
     }
 }
 
-private fun getDomainFirstLetter(url: String): String {
-    val domain = getDomainFromUrl(url)
-    return domain.firstOrNull()?.uppercase() ?: "B"
+/** The mark of a broken link. */
+@Composable
+internal fun UnavailableIcon() = MarkIcon(
+    icon = Icons.Default.LinkOff,
+    contentDescription = stringResource(R.string.bookmarks_unavailable),
+    tint = MaterialTheme.colorScheme.error
+)
+
+@Composable
+private fun MarkIcon(
+    icon: ImageVector,
+    contentDescription: String,
+    tint: Color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+) {
+    Icon(
+        imageVector = icon,
+        contentDescription = contentDescription,
+        modifier = Modifier.size(14.dp),
+        tint = tint
+    )
 }
 
-private val previewBookmark = Bookmark(
-    id = 1,
-    url = "https://docs.nextcloud.com/server/latest/admin_manual/configuration_server/occ_command.html",
-    title = "Using the occ command",
-    description = "The occ command manual, which is where half of Nextcloud gets fixed.",
-    added = 1_756_000_000L,
-    tags = listOf("nextcloud", "admin", "cli")
-)
+@Composable
+private fun DomainAndMarks(bookmark: Bookmark, isPending: Boolean) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Text(
+            text = domainOf(bookmark.url),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f, fill = false)
+        )
+        if (bookmark.clickcount > 0) ClickCount(bookmark.clickcount, iconSize = 14.dp, fontSize = 12.sp)
+        if (isPending) PendingLabel()
+        if (!bookmark.available) UnavailableIcon()
+        if (bookmark.archivedFile != null) {
+            MarkIcon(Icons.Default.Archive, stringResource(R.string.bookmarks_archived_mark))
+        }
+        val folderCount = bookmark.folders.size
+        if (folderCount > 1) {
+            MarkIcon(
+                icon = Icons.Default.FolderCopy,
+                contentDescription = pluralStringResource(
+                    R.plurals.bookmarks_in_folder_count,
+                    folderCount,
+                    folderCount
+                )
+            )
+        }
+    }
+}
+
+/** The first tags, and how many more there are. */
+@Composable
+private fun Tags(tags: List<String>, onTagClick: ((String) -> Unit)?) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        tags.take(MAX_TAGS).forEach { tag ->
+            CardTag(
+                text = tag,
+                containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                labelColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                onClick = onTagClick?.let { { it(tag) } }
+            )
+        }
+        if (tags.size > MAX_TAGS) {
+            // "+N" does not filter by anything in particular: it is a count, not a control.
+            CardTag(
+                text = "+${tags.size - MAX_TAGS}",
+                containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                onClick = null
+            )
+        }
+    }
+}
+
+private const val MAX_TAGS = 3
 
 /**
  * A card tag. With [onClick] it behaves like a chip; without it, it is just text with a background
  * (no ripple, no button role for TalkBack).
  */
 @Composable
-private fun TagChip(
+private fun CardTag(
     text: String,
     containerColor: Color,
     labelColor: Color,
@@ -355,34 +294,28 @@ private fun TagChip(
     }
 }
 
-@Preview
+// region Previews
+
+@ThemePreviews
 @Composable
-fun BookmarkCardPreview() {
-    MaterialTheme {
-        BookmarkCard(bookmark = previewBookmark, onClick = {}, onActionClick = {})
-    }
+private fun BookmarkCardPreview() {
+    AppTheme { BookmarkCard(bookmark = PreviewBookmarks.full, onClick = {}, onActionClick = {}, isPending = true) }
 }
 
 // No title and no description: the card has to cope with the URL alone without leaving gaps.
-@Preview
+@ThemePreviews
 @Composable
-fun BookmarkCardBarePreview() {
-    MaterialTheme {
-        BookmarkCard(
-            bookmark = previewBookmark.copy(title = "", description = "", tags = emptyList()),
-            onClick = {},
-            onActionClick = {}
-        )
-    }
+private fun BookmarkCardBarePreview() {
+    AppTheme { BookmarkCard(bookmark = PreviewBookmarks.bare, onClick = {}, onActionClick = {}) }
 }
 
 // Multi-selection mode, selected.
-@Preview
+@ThemePreviews
 @Composable
-fun BookmarkCardSelectedPreview() {
-    MaterialTheme {
+private fun BookmarkCardSelectedPreview() {
+    AppTheme {
         BookmarkCard(
-            bookmark = previewBookmark,
+            bookmark = PreviewBookmarks.full,
             onClick = {},
             onActionClick = {},
             isSelected = true,
@@ -391,11 +324,4 @@ fun BookmarkCardSelectedPreview() {
     }
 }
 
-// In the trash the menu only offers Restore / Delete permanently.
-@Preview
-@Composable
-fun BookmarkCardInTrashPreview() {
-    MaterialTheme {
-        BookmarkCard(bookmark = previewBookmark, onClick = {}, onActionClick = {}, inTrash = true)
-    }
-}
+// endregion

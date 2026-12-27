@@ -83,6 +83,7 @@
     <string name="bookmarks_start_saving_your_favorite_websites_and">Empieza a guardar tus webs y artículos favoritos</string>
     <string name="bookmarks_add_your_first_bookmark">Añade tu primer marcador</string>
     <string name="bookmarks_url">URL *</string>
+    <string name="bookmarks_url_label">URL</string>
     <string name="bookmarks_please_enter_a_valid_url">Escribe una URL válida</string>
     <string name="bookmarks_https_will_be_added_automatically">https:// se añade automáticamente</string>
     <string name="bookmarks_bookmark_title">Título del marcador</string>

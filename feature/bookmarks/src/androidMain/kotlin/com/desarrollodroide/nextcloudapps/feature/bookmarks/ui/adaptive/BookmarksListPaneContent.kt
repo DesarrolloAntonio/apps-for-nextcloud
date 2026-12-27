@@ -1,35 +1,52 @@
 package com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.adaptive
 
+import androidx.activity.compose.BackHandler
+import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyGridState
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.automirrored.filled.ViewList
-import androidx.compose.material.icons.filled.*
-import androidx.compose.material3.*
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
-import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
-import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
-import androidx.activity.compose.BackHandler
-import androidx.compose.runtime.*
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.DeleteSweep
+import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material.icons.filled.Sync
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -39,656 +56,386 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.desarrollodroide.nextcloudapps.bookmarks.R
-import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenu
-import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenuSelectableItem
-import com.desarrollodroide.nextcloudapps.feature.ui.components.TopBarButton
-import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.components.BookmarkCard
-import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.components.BookmarkGridCard
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.components.BulkEditingBar
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.components.EmptyBookmarksContent
-import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.components.FolderCard
+import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.components.rememberNotices
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.models.BookmarkAction
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.models.BookmarkFilter
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.models.BookmarkSortBy
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.models.BookmarkViewMode
+import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.models.BookmarksUiState
+import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.models.folderCards
+import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.models.tagsToFilterBy
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppCreateFab
-import com.desarrollodroide.nextcloudapps.feature.ui.components.BackdropBlurTopBar
+import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenu
+import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenuSelectableItem
+import com.desarrollodroide.nextcloudapps.feature.ui.components.AppPane
+import com.desarrollodroide.nextcloudapps.feature.ui.components.AppSearchField
 import com.desarrollodroide.nextcloudapps.feature.ui.components.ErrorContent
 import com.desarrollodroide.nextcloudapps.feature.ui.components.FocusSink
-import com.desarrollodroide.nextcloudapps.feature.ui.components.StayAtTop
-import com.desarrollodroide.nextcloudapps.feature.ui.components.backdropBlurSource
-import com.desarrollodroide.nextcloudapps.feature.ui.components.rememberBackdropBlurState
-import com.desarrollodroide.nextcloudapps.feature.ui.components.AppSearchField
+import com.desarrollodroide.nextcloudapps.feature.ui.components.TopBarButton
+import com.desarrollodroide.nextcloudapps.feature.ui.text.asString
 import com.desarrollodroide.nextcloudapps.model.bookmarks.Bookmark
 import com.desarrollodroide.nextcloudapps.model.bookmarks.Folder
 import com.desarrollodroide.nextcloudapps.ui.R as UiR
 
-/**
- * Content pane for the bookmarks adaptive layout.
- * Shows the bookmarks list/grid with search, tag chips, and folder navigation.
- */
-@OptIn(ExperimentalMaterial3Api::class)
+/** What can be done in the list of bookmarks. */
+data class BookmarksListActions(
+    val onQueryChange: (String) -> Unit,
+    val onSortChange: (BookmarkSortBy) -> Unit,
+    val onViewModeChange: (BookmarkViewMode) -> Unit,
+    val onRefresh: () -> Unit,
+    val onNewBookmark: () -> Unit,
+    val onBookmarkClick: (Bookmark) -> Unit,
+    val onBookmarkAction: (BookmarkAction) -> Unit,
+    val onTagClick: (String) -> Unit,
+    /** Opens it or, in the trash, where a folder cannot be looked into, brings it back. */
+    val onFolderClick: (Folder) -> Unit,
+    /** Up one folder. False if there is none above, and the list has to be left. */
+    val onUp: () -> Boolean,
+    val onEmptyTrash: () -> Unit,
+    val onNoticeShown: () -> Unit,
+    val selection: BookmarkSelectionActions
+)
+
+/** What can be done with the bookmarks that are ticked. */
+data class BookmarkSelectionActions(
+    /** With the first one the selection starts. */
+    val onToggle: (Int) -> Unit,
+    val onSelectAll: () -> Unit,
+    val onClear: () -> Unit,
+    val onDelete: () -> Unit,
+    val onMove: () -> Unit,
+    val onAddTags: () -> Unit
+)
+
+/** The bookmarks of a view, a folder or a tag, as a list or as a grid. On a tablet it is the pane on the right. */
 @Composable
 fun BookmarksListPaneContent(
-    bookmarks: List<Bookmark>,
-    /** Bookmarks not uploaded yet ("Pending" label). */
-    pendingBookmarkIds: Set<Int> = emptySet(),
-    currentFolderChildren: List<Folder>,
-    tags: List<String>,
-    selectedFolder: Folder?,
-    selectedTags: Set<String>,
-    folderStack: List<Folder>,
-    activeFilter: BookmarkFilter,
-    searchQuery: String,
-    sortBy: BookmarkSortBy,
-    viewMode: BookmarkViewMode,
-    isLoading: Boolean,
-    isRefreshing: Boolean,
-    error: String?,
-    /** Number of bookmark/folder mutations queued offline — drives the sync badge. */
-    pendingSyncCount: Int = 0,
-    isBulkMode: Boolean,
-    selectedBookmarks: Set<Int>,
-    onSearchQueryChange: (String) -> Unit,
-    onSortByChange: (BookmarkSortBy) -> Unit,
-    onViewModeChange: (BookmarkViewMode) -> Unit,
-    onBookmarkClick: (Bookmark) -> Unit,
-    onBookmarkLongClick: (Int) -> Unit,
-    onFolderClick: (Folder) -> Unit,
-    onNavigateUp: () -> Boolean,
-    onRefresh: () -> Unit,
-    onCreateBookmark: () -> Unit,
-    onTagToggled: (String) -> Unit,
-    onSelectAll: () -> Unit,
-    onClearSelection: () -> Unit,
-    onBulkDelete: () -> Unit,
-    onBulkMove: () -> Unit,
-    onBulkTag: () -> Unit,
+    state: BookmarksUiState,
+    actions: BookmarksListActions,
     /** The arrow when there is no folder to go up to. Null where there is nothing to go back to. */
     onBackClick: (() -> Unit)?,
     /** The same for the system back, which always has somewhere to go. */
-    onSystemBack: () -> Unit,
-    onActionClick: (BookmarkAction) -> Unit,
-    /** Invoked when a folder card is tapped while on the TRASH filter. */
-    onRestoreFolder: (Folder) -> Unit = {},
-    /** Invoked when the user confirms emptying the trash. */
-    onEmptyTrash: () -> Unit = {},
-    /** Pending snackbar message, or null. See [onSnackbarShown]. */
-    snackbarMessage: String? = null,
-    /** Called once the snackbar has been shown, so the VM clears the message. */
-    onSnackbarShown: () -> Unit = {},
-    /** Monotonic counter; when it changes, the list scrolls to the first item. */
-    scrollToTopEvent: Int = 0
+    onSystemBack: () -> Unit
 ) {
-    var showSortMenu by remember { mutableStateOf(false) }
-    var showFab by remember { mutableStateOf(true) }
-    var previousScrollOffset by remember { mutableIntStateOf(0) }
-    var showEmptyTrashConfirm by remember { mutableStateOf(false) }
-    // Show the pull spinner only when the pull started in THIS pane — both panes
-    // share uiState.isRefreshing, so the sidebar pull must not light up the list.
-    var refreshStartedHere by remember { mutableStateOf(false) }
-    LaunchedEffect(isRefreshing) { if (!isRefreshing) refreshStartedHere = false }
-    val backdropBlur = rememberBackdropBlurState()
+    var addButton by remember { mutableStateOf(AddButtonVisibility()) }
+    // Saveable, like the other dialogs: turning the device recreates the Activity, and the question would vanish.
+    var asksToEmptyTrash by rememberSaveable { mutableStateOf(false) }
 
-    // In bulk-selection mode, system back exits the selection instead of navigating away. Composed inside the scaffold
-    // so it takes priority over the scaffold's own back handling.
-    BackHandler(enabled = isBulkMode) {
-        onClearSelection()
-    }
-
-    // The system back does the same as the arrow: up one folder and, if there is no parent, it leaves. The scaffold on
-    // its own would change the pane without the ViewModel knowing, and on a tablet it would leave it empty.
-    BackHandler(enabled = !isBulkMode) {
-        if (!onNavigateUp()) onSystemBack()
-    }
-
-    // When inside a folder, show only tags from bookmarks in that folder
-    val displayTags = remember(bookmarks, selectedFolder, tags) {
-        if (selectedFolder != null) {
-            bookmarks.flatMap { it.tags }.distinct().sorted()
-        } else {
-            tags
+    // While selecting, back ends the selection. Otherwise it does the same as the arrow: up one folder and, if there is
+    // none above, it leaves. It is composed inside the scaffold to have priority over its own back, which would change
+    // the pane without the ViewModel knowing, and on a tablet it would leave it empty.
+    BackHandler {
+        when {
+            state.isBulkMode -> actions.selection.onClear()
+            !actions.onUp() -> onSystemBack()
         }
     }
 
-    // Snackbar
-    val snackbarHostState = remember { SnackbarHostState() }
-
-    // Feed the SnackbarHost from the ViewModel's snackbar messages, including every action error
-    // and the notice that the server did not empty the trash, then clear the message in the VM.
-    LaunchedEffect(snackbarMessage) {
-        snackbarMessage?.let { message ->
-            snackbarHostState.showSnackbar(message)
-            onSnackbarShown()
+    AppPane(
+        bar = { BookmarksBar(state, actions, onBackClick, onEmptyTrash = { asksToEmptyTrash = true }) },
+        snackbar = rememberNotices(state.snackbarMessage, actions.onNoticeShown),
+        floatingButton = {
+            NewBookmarkButton(state, isInTheWay = !addButton.isVisible, onClick = actions.onNewBookmark)
+        }
+    ) { room ->
+        val error = state.error
+        when {
+            state.isLoading && state.bookmarks.isEmpty() -> LoadingContent(Modifier.padding(room))
+            error != null -> ErrorContent(error.asString(), actions.onRefresh, Modifier.padding(room))
+            // Only when there are no folders either: `Shared with you` has no bookmarks, only cards of folders.
+            state.bookmarks.isEmpty() && state.folderCards.isEmpty() -> EmptyBookmarksContent(
+                onCreateBookmark = actions.onNewBookmark,
+                activeFilter = state.activeFilter,
+                searchQuery = state.searchQuery,
+                modifier = Modifier.padding(room)
+            )
+            else -> BookmarksItems(state, actions, room, onScroll = { addButton = addButton.at(it) })
         }
     }
 
-
-    val screenTitle = when {
-        activeFilter == BookmarkFilter.ROOT -> stringResource(UiR.string.common_no_folder)
-        activeFilter == BookmarkFilter.RECENT -> stringResource(R.string.bookmarks_recent)
-        activeFilter == BookmarkFilter.FREQUENTLY_CLICKED ->
-            stringResource(R.string.bookmarks_frequently_clicked_title_case)
-        activeFilter == BookmarkFilter.SHARED_WITH_YOU -> stringResource(R.string.bookmarks_shared_with_you_title_case)
-        activeFilter == BookmarkFilter.ARCHIVED -> stringResource(R.string.bookmarks_archived)
-        activeFilter == BookmarkFilter.DUPLICATED -> stringResource(R.string.bookmarks_duplicated)
-        activeFilter == BookmarkFilter.BROKEN_LINKS -> stringResource(R.string.bookmarks_broken_links_title_case)
-        // Every filter needs its own title, otherwise the bar says "Bookmarks" and there is no way
-        // to tell you are in a filtered view.
-        activeFilter == BookmarkFilter.UNTAGGED -> stringResource(R.string.bookmarks_untagged)
-        activeFilter == BookmarkFilter.TRASH -> stringResource(R.string.bookmarks_trash)
-        selectedFolder != null -> selectedFolder.title
-        else -> stringResource(UiR.string.common_bookmarks)
-    }
-
-    Surface(
-        modifier = Modifier.fillMaxSize(),
-        color = MaterialTheme.colorScheme.background
-    ) {
-        Scaffold(
-            modifier = Modifier.fillMaxSize(),
-            containerColor = Color.Transparent,
-            snackbarHost = { SnackbarHost(snackbarHostState) },
-            topBar = {
-                BackdropBlurTopBar(state = backdropBlur) {
-                Column {
-                    // FIRST on purpose: the automatic focus on entry lands here instead of on the search field, so the
-                    // keyboard does not open by itself.
-                    FocusSink()
-                    if (isBulkMode) {
-                        BulkEditingBar(
-                            selectedCount = selectedBookmarks.size,
-                            onSelectAll = onSelectAll,
-                            onClearSelection = onClearSelection,
-                            onDelete = onBulkDelete,
-                            onMoveToFolder = onBulkMove,
-                            onAddTags = onBulkTag,
-                            allowsEditing = activeFilter != BookmarkFilter.TRASH
-                        )
-                    } else {
-                        TopAppBar(
-                            title = {
-                                Column {
-                                    Text(
-                                        text = screenTitle,
-                                        fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.onBackground
-                                    )
-                                    // Breadcrumb for folder navigation (only shown when nested)
-                                    if (selectedFolder != null && folderStack.isNotEmpty()) {
-                                        val breadcrumb = folderStack.joinToString(" > ") { it.title }
-                                        Text(
-                                            text = breadcrumb,
-                                            fontSize = 12.sp,
-                                            color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f)
-                                        )
-                                    }
-                                }
-                            },
-                            navigationIcon = {
-                                // The arrow goes up the folder hierarchy and, when there is no parent, falls
-                                // back to `onBackClick`, which is null on tablets because both panes are
-                                // already visible. A top-level folder leaves the stack empty, so the arrow is
-                                // shown only if it has somewhere to go.
-                                val canGoUp = selectedFolder != null &&
-                                    (folderStack.isNotEmpty() || onBackClick != null)
-                                if (canGoUp) {
-                                    // With a background circle, as in Notes, Deck and News.
-                                    TopBarButton(
-                                        icon = Icons.AutoMirrored.Filled.ArrowBack,
-                                        contentDescription = stringResource(UiR.string.common_back),
-                                        onClick = {
-                                            if (!onNavigateUp()) {
-                                                onBackClick?.invoke()
-                                            }
-                                        }
-                                    )
-                                } else if (selectedFolder == null && onBackClick != null) {
-                                    TopBarButton(
-                                        icon = Icons.AutoMirrored.Filled.ArrowBack,
-                                        contentDescription = stringResource(UiR.string.common_back),
-                                        onClick = onBackClick
-                                    )
-                                }
-                            },
-                            actions = {
-                                // Pending offline changes: tap to push them now and refresh. Bookmarks have no
-                                // conflicts, so there is no separate warning badge, unlike in Notes.
-                                if (pendingSyncCount > 0) {
-                                    TopBarButton(
-                                        icon = Icons.Default.Sync,
-                                        contentDescription = stringResource(UiR.string.common_sync_pending_changes),
-                                        onClick = onRefresh,
-                                        modifier = Modifier.padding(end = 4.dp),
-                                        count = pendingSyncCount
-                                    )
-                                }
-                                // Empty trash button — only visible inside the trash filter
-                                // when there's at least one item to delete.
-                                if (activeFilter == BookmarkFilter.TRASH &&
-                                    (bookmarks.isNotEmpty() || currentFolderChildren.isNotEmpty())
-                                ) {
-                                    val emptyTrashText = stringResource(R.string.bookmarks_empty_trash_permanently)
-                                    FilledIconButton(
-                                        onClick = { showEmptyTrashConfirm = true },
-                                        colors = IconButtonDefaults.filledIconButtonColors(
-                                            containerColor = MaterialTheme.colorScheme.errorContainer,
-                                            contentColor = MaterialTheme.colorScheme.onErrorContainer
-                                        ),
-                                        // The description goes on the button so that TalkBack announces "Empty trash,
-                                        // button" even if the inner Icon's description is not merged.
-                                        modifier = Modifier.testTag("bm_empty_trash").semantics {
-                                            contentDescription = emptyTrashText
-                                            role = Role.Button
-                                        }
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Default.DeleteSweep,
-                                            contentDescription = null
-                                        )
-                                    }
-                                }
-                                // View mode toggle — description reflects the action (what the
-                                // tap will DO), not the current state, which is standard a11y
-                                // practice for toggle buttons.
-                                TopBarButton(
-                                    icon = if (viewMode == BookmarkViewMode.GRID)
-                                        Icons.AutoMirrored.Filled.ViewList
-                                    else
-                                        Icons.Default.GridView,
-                                    contentDescription = stringResource(
-                                        if (viewMode == BookmarkViewMode.GRID) R.string.bookmarks_switch_to_list_view
-                                        else R.string.bookmarks_switch_to_grid_view
-                                    ),
-                                    onClick = {
-                                        onViewModeChange(
-                                            if (viewMode == BookmarkViewMode.GRID)
-                                                BookmarkViewMode.LIST
-                                            else
-                                                BookmarkViewMode.GRID
-                                        )
-                                    },
-                                    modifier = Modifier.testTag("bm_viewmode_toggle")
-                                )
-
-                                // Sort button (opens a dropdown)
-                                // Only where the sort order really applies. In Recent, Frequently
-                                // clicked and the views that come straight from the server the menu
-                                // would open and the list would not change.
-                                if (activeFilter.supportsSorting) {
-                                TopBarButton(
-                                    icon = Icons.AutoMirrored.Filled.Sort,
-                                    contentDescription = stringResource(R.string.bookmarks_sort_options),
-                                    onClick = { showSortMenu = true },
-                                    modifier = Modifier.testTag("bm_sort_menu")
-                                )
-
-                                val effectiveSortBy = when (activeFilter) {
-                                    BookmarkFilter.FREQUENTLY_CLICKED -> BookmarkSortBy.CLICK_COUNT
-                                    BookmarkFilter.RECENT -> BookmarkSortBy.ADDED
-                                    else -> sortBy
-                                }
-
-                                AppDropdownMenu(
-                                    expanded = showSortMenu,
-                                    onDismissRequest = { showSortMenu = false }
-                                ) {
-                                    BookmarkSortBy.entries.forEach { sort ->
-                                        AppDropdownMenuSelectableItem(
-                                            text = when (sort) {
-                                                BookmarkSortBy.LAST_MODIFIED ->
-                                                    stringResource(UiR.string.common_last_modified)
-                                                BookmarkSortBy.TITLE -> stringResource(R.string.bookmarks_title)
-                                                BookmarkSortBy.URL -> "URL"
-                                                BookmarkSortBy.CLICK_COUNT ->
-                                                    stringResource(R.string.bookmarks_most_visited)
-                                                BookmarkSortBy.ADDED -> stringResource(R.string.bookmarks_date_added)
-                                            },
-                                            selected = effectiveSortBy == sort,
-                                            onClick = {
-                                                onSortByChange(sort)
-                                                showSortMenu = false
-                                            },
-                                            // The tag comes from the enum: if a sort order is added later,
-                                            // it is tagged automatically and no test is left blind.
-                                            modifier = Modifier.testTag(
-                                                "bm_sort_option_" + sort.name.lowercase()
-                                            )
-                                        )
-                                    }
-                                }
-                                }
-                            },
-                            colors = TopAppBarDefaults.topAppBarColors(
-                                containerColor = Color.Transparent
-                            )
-                        )
-                    }
-
-                    // Search bar
-                    if (!isBulkMode) {
-                        AppSearchField(
-                            value = searchQuery,
-                            onValueChange = onSearchQueryChange,
-                            placeholder = stringResource(R.string.bookmarks_search_bookmarks),
-                            modifier = Modifier
-                                .padding(horizontal = 16.dp)
-                                .padding(bottom = 8.dp)
-                        )
-
-                        // Tags filter (horizontal scrollable) — shows only local tags when in a folder
-                        if (displayTags.isNotEmpty() && activeFilter == BookmarkFilter.ALL) {
-                            LazyRow(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = 4.dp),
-                                contentPadding = PaddingValues(horizontal = 16.dp),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                items(displayTags) { tag ->
-                                    val on = selectedTags.contains(tag)
-                                    // Default colors (`secondaryContainer`) and a checkmark, like the category
-                                    // chips in Notes. With `primary` a selected tag would weigh more on screen
-                                    // than the bookmarks themselves.
-                                    FilterChip(
-                                        selected = on,
-                                        onClick = { onTagToggled(tag) },
-                                        label = { Text(tag) },
-                                        leadingIcon = if (on) {
-                                            {
-                                                Icon(
-                                                    imageVector = Icons.Default.Check,
-                                                    contentDescription = null,
-                                                    modifier = Modifier.size(18.dp)
-                                                )
-                                            }
-                                        } else null
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-                }
-            },
-            floatingActionButton = {
-                AnimatedVisibility(
-                    // Not in the trash: the bookmark would be created in the root and would not be visible from here.
-                    // `EmptyBookmarksContent` follows the same rule in the computed views.
-                    visible = showFab && !isLoading && error == null && !isBulkMode &&
-                        activeFilter != BookmarkFilter.TRASH,
-                    enter = fadeIn() + slideInVertically(initialOffsetY = { it * 2 }),
-                    exit = fadeOut() + slideOutVertically(targetOffsetY = { it * 2 })
-                ) {
-                    // The shared `AppCreateFab`, so that the button does not change color from screen to screen.
-                    AppCreateFab(
-                        modifier = Modifier.testTag("bm_fab_add"),
-                        contentDescription = stringResource(R.string.bookmarks_add_bookmark),
-                        onClick = onCreateBookmark
-                    )
-                }
-            }
-        ) { paddingValues ->
-            val topInset = paddingValues.calculateTopPadding()
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(
-                        top = if (backdropBlur.isSupported) 0.dp else topInset,
-                        bottom = paddingValues.calculateBottomPadding()
-                    )
-                    .backdropBlurSource(backdropBlur)
-            ) {
-                // When the backdrop-blur source consumes the TopBar space, the outer
-                // Box has top=0 so content can render under the blur. Loading / empty /
-                // error overlays need their own top-inset padding to stay visible
-                // instead of sitting hidden behind the TopAppBar + search bar.
-                val overlayTopPadding = if (backdropBlur.isSupported) topInset else 0.dp
-                // Searching narrows the folder cards too. Otherwise, in the trash and in *Shared with you*, the folders
-                // that do not match would cover the bookmarks that do.
-                val visibleFolders = if (searchQuery.isBlank()) currentFolderChildren
-                    else currentFolderChildren.filter { it.title.contains(searchQuery, ignoreCase = true) }
-                when {
-                    isLoading && bookmarks.isEmpty() -> {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(top = overlayTopPadding),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            CircularProgressIndicator(
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                        }
-                    }
-
-                    error != null -> {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(top = overlayTopPadding)
-                        ) {
-                            ErrorContent(
-                                error = error,
-                                onRetry = onRefresh
-                            )
-                        }
-                    }
-
-                    // Empty only when BOTH lists are: `Shared with you` leaves `bookmarks` empty on
-                    // purpose and fills the folder cards.
-                    //
-                    // `visibleFolders` and not the whole list, so that a search with no matches says "no results".
-                    bookmarks.isEmpty() && visibleFolders.isEmpty() && !isLoading -> {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(top = overlayTopPadding)
-                        ) {
-                            EmptyBookmarksContent(
-                                onCreateBookmark = onCreateBookmark,
-                                activeFilter = activeFilter,
-                                searchQuery = searchQuery
-                            )
-                        }
-                    }
-
-                    else -> {
-                        val pullToRefreshState = rememberPullToRefreshState()
-
-                        PullToRefreshBox(
-                            isRefreshing = isRefreshing && refreshStartedHere,
-                            onRefresh = {
-                                refreshStartedHere = true
-                                onRefresh()
-                            },
-                            state = pullToRefreshState,
-                            modifier = Modifier.fillMaxSize(),
-                            // Push the spinner below the (blurred) top bar so it
-                            // isn't hidden/blurred behind it while pulling.
-                            indicator = {
-                                PullToRefreshDefaults.Indicator(
-                                    state = pullToRefreshState,
-                                    isRefreshing = isRefreshing && refreshStartedHere,
-                                    modifier = Modifier
-                                        .align(Alignment.TopCenter)
-                                        .padding(top = overlayTopPadding)
-                                )
-                            }
-                        ) {
-                            // Folder cards appear when browsing inside a folder with no tag or search applied, and in
-                            // the filters where folders ARE the content:
-                            // - SHARED_WITH_YOU → folders other users shared with me
-                            // - TRASH → deleted folders awaiting restore/permanent delete
-                            val showFolders = visibleFolders.isNotEmpty() && when (activeFilter) {
-                                // These folders are not in the sidebar, so they have to be drawn here on tablets too.
-                                BookmarkFilter.SHARED_WITH_YOU,
-                                BookmarkFilter.TRASH -> true
-                                // Inside a folder, its subfolders are cards on phone and tablet. At the root they are
-                                // omitted: the sidebar already shows them, and the flat list includes their bookmarks.
-                                BookmarkFilter.ALL -> selectedFolder != null && selectedTags.isEmpty()
-                                else -> false
-                            }
-                            // The scroll goes back to the top whenever the view changes (filter, folder, tag or search):
-                            // the old offset would land on a random spot of the new list.
-                            val scrollKey = listOf(
-                                activeFilter,
-                                selectedFolder?.id ?: -1,
-                                selectedTags,
-                                searchQuery
-                            )
-                            val firstKey = visibleFolders.firstOrNull()?.id?.takeIf { showFolders }
-                                ?: bookmarks.firstOrNull()?.id
-                            // A new bookmark takes the list to its top, once: coming back to this pane must not.
-                            var handledScrollToTop by rememberSaveable { mutableIntStateOf(scrollToTopEvent) }
-
-                            if (viewMode == BookmarkViewMode.GRID) {
-                                val gridState = rememberSaveable(scrollKey, saver = LazyGridState.Saver) { LazyGridState() }
-                                StayAtTop(gridState, firstKey)
-                                LaunchedEffect(scrollToTopEvent) {
-                                    val isNew = scrollToTopEvent > handledScrollToTop
-                                    handledScrollToTop = scrollToTopEvent
-                                    if (isNew) gridState.animateScrollToItem(0)
-                                }
-
-                                LazyVerticalGrid(
-                                    state = gridState,
-                                    columns = GridCells.Adaptive(minSize = 160.dp),
-                                    modifier = Modifier.fillMaxSize(),
-                                    contentPadding = PaddingValues(
-                                        start = 16.dp,
-                                        end = 16.dp,
-                                        top = if (backdropBlur.isSupported) topInset + 16.dp else 16.dp,
-                                        bottom = 80.dp
-                                    ),
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                                ) {
-                                    if (showFolders) {
-                                        items(
-                                            items = visibleFolders,
-                                            key = { "folder_${it.id}" }
-                                        ) { folder ->
-                                            FolderCard(
-                                                folder = folder,
-                                                // Inside trash the folder can't be browsed, tap restores it.
-                                                onClick = if (activeFilter == BookmarkFilter.TRASH) {
-                                                    { onRestoreFolder(folder) }
-                                                } else {
-                                                    { onFolderClick(folder) }
-                                                }
-                                            )
-                                        }
-                                    }
-
-                                    items(
-                                        items = bookmarks,
-                                        key = { it.id }
-                                    ) { bookmark ->
-                                        BookmarkGridCard(
-                                            bookmark = bookmark,
-                                            isSelected = selectedBookmarks.contains(bookmark.id),
-                                            isBulkMode = isBulkMode,
-                                            onClick = { onBookmarkClick(bookmark) },
-                                            onLongClick = { onBookmarkLongClick(bookmark.id) },
-                                            onActionClick = { onActionClick(it) },
-                                            inTrash = activeFilter == BookmarkFilter.TRASH
-                                        )
-                                    }
-                                }
-                            } else {
-                                val listState = rememberSaveable(scrollKey, saver = LazyListState.Saver) { LazyListState() }
-                                StayAtTop(listState, firstKey)
-
-                                LaunchedEffect(listState.firstVisibleItemScrollOffset) {
-                                    val currentOffset = listState.firstVisibleItemScrollOffset
-                                    if (kotlin.math.abs(currentOffset - previousScrollOffset) > 10) {
-                                        showFab = currentOffset < previousScrollOffset ||
-                                                listState.firstVisibleItemIndex == 0
-                                        previousScrollOffset = currentOffset
-                                    }
-                                }
-
-                                LaunchedEffect(scrollToTopEvent) {
-                                    val isNew = scrollToTopEvent > handledScrollToTop
-                                    handledScrollToTop = scrollToTopEvent
-                                    if (isNew) listState.animateScrollToItem(0)
-                                }
-
-                                LazyColumn(
-                                    state = listState,
-                                    modifier = Modifier.fillMaxSize(),
-                                    contentPadding = PaddingValues(
-                                        start = 16.dp,
-                                        end = 16.dp,
-                                        top = if (backdropBlur.isSupported) topInset + 16.dp else 16.dp,
-                                        bottom = 80.dp
-                                    ),
-                                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                                ) {
-                                    if (showFolders) {
-                                        items(
-                                            items = visibleFolders,
-                                            key = { "folder_${it.id}" }
-                                        ) { folder ->
-                                            FolderCard(
-                                                folder = folder,
-                                                // Inside trash the folder can't be browsed, tap restores it.
-                                                onClick = if (activeFilter == BookmarkFilter.TRASH) {
-                                                    { onRestoreFolder(folder) }
-                                                } else {
-                                                    { onFolderClick(folder) }
-                                                }
-                                            )
-                                        }
-                                    }
-
-                                    items(
-                                        items = bookmarks,
-                                        key = { it.id }
-                                    ) { bookmark ->
-                                        BookmarkCard(
-                                            isPending = bookmark.id in pendingBookmarkIds,
-                                            bookmark = bookmark,
-                                            isSelected = selectedBookmarks.contains(bookmark.id),
-                                            isBulkMode = isBulkMode,
-                                            onClick = { onBookmarkClick(bookmark) },
-                                            onLongClick = { onBookmarkLongClick(bookmark.id) },
-                                            onActionClick = { onActionClick(it) },
-                                            inTrash = activeFilter == BookmarkFilter.TRASH,
-                                            // Same action as the chips above: it toggles the tag in the filter.
-                                            onTagClick = onTagToggled
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    if (showEmptyTrashConfirm) {
-        AlertDialog(
-            onDismissRequest = { showEmptyTrashConfirm = false },
-            title = { Text(stringResource(R.string.bookmarks_empty_trash_question)) },
-            text = {
-                Text(stringResource(R.string.bookmarks_this_will_permanently_delete_all_items))
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        showEmptyTrashConfirm = false
-                        onEmptyTrash()
-                    }
-                ) { Text(stringResource(R.string.bookmarks_empty_trash), color = MaterialTheme.colorScheme.error) }
-            },
-            dismissButton = {
-                TextButton(onClick = { showEmptyTrashConfirm = false }) {
-                    Text(stringResource(UiR.string.common_cancel))
-                }
+    if (asksToEmptyTrash) {
+        EmptyTrashDialog(
+            onDismiss = { asksToEmptyTrash = false },
+            onConfirm = {
+                asksToEmptyTrash = false
+                actions.onEmptyTrash()
             }
         )
     }
+}
+
+@Composable
+private fun LoadingContent(modifier: Modifier = Modifier) {
+    Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
+    }
+}
+
+// region The bar
+
+/** What there is above the list: the name of the view or, while selecting, what to do with the selection. */
+@Composable
+private fun BookmarksBar(
+    state: BookmarksUiState,
+    actions: BookmarksListActions,
+    onBackClick: (() -> Unit)?,
+    onEmptyTrash: () -> Unit
+) {
+    Column {
+        // FIRST on purpose: the automatic focus on entry lands here instead of on the search field, so the
+        // keyboard does not open by itself.
+        FocusSink()
+        if (state.isBulkMode) {
+            BulkEditingBar(
+                selectedCount = state.selectedBookmarks.size,
+                actions = actions.selection,
+                allowsEditing = state.activeFilter != BookmarkFilter.TRASH
+            )
+        } else {
+            ViewBar(state, actions, onBackClick, onEmptyTrash)
+            AppSearchField(
+                value = state.searchQuery,
+                onValueChange = actions.onQueryChange,
+                placeholder = stringResource(R.string.bookmarks_search_bookmarks),
+                modifier = Modifier
+                    .padding(horizontal = 16.dp)
+                    .padding(bottom = 8.dp)
+            )
+            val tags = remember(state.activeFilter, state.selectedFolder, state.bookmarks, state.tags) {
+                state.tagsToFilterBy
+            }
+            if (tags.isNotEmpty()) TagChips(tags, state.selectedTags, actions.onTagClick)
+        }
+    }
+}
+
+/** Not an `AppPaneBar`: the way to the folder would not look the same under the name. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ViewBar(
+    state: BookmarksUiState,
+    actions: BookmarksListActions,
+    onBackClick: (() -> Unit)?,
+    onEmptyTrash: () -> Unit
+) {
+    TopAppBar(
+        title = { ViewName(state) },
+        navigationIcon = { UpButton(state, actions.onUp, onBackClick) },
+        actions = {
+            PendingButton(state.pendingSyncCount, onClick = actions.onRefresh)
+            val hasSomething = state.bookmarks.isNotEmpty() || state.currentFolderChildren.isNotEmpty()
+            if (state.activeFilter == BookmarkFilter.TRASH && hasSomething) EmptyTrashButton(onEmptyTrash)
+            ViewModeButton(state.viewMode, actions.onViewModeChange)
+            // Only where the order really applies. In Recent, Frequently clicked and the views that come straight from
+            // the server the menu would open and the list would not change.
+            if (state.activeFilter.supportsSorting) SortButton(state.sortBy, actions.onSortChange)
+        },
+        colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
+    )
+}
+
+@Composable
+private fun ViewName(state: BookmarksUiState) {
+    Column {
+        Text(
+            text = state.selectedFolder?.title ?: stringResource(state.activeFilter.title),
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onBackground
+        )
+        // The way to the folder, only when it is inside another one.
+        if (state.folderStack.isNotEmpty()) {
+            Text(
+                text = state.folderStack.joinToString(" > ") { it.title },
+                fontSize = 12.sp,
+                color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f)
+            )
+        }
+    }
+}
+
+/** Each view has its own: with "Bookmarks" in all of them there would be no way to tell which one is open. */
+@get:StringRes
+private val BookmarkFilter.title: Int
+    get() = when (this) {
+        BookmarkFilter.ALL -> UiR.string.common_bookmarks
+        BookmarkFilter.ROOT -> UiR.string.common_no_folder
+        BookmarkFilter.RECENT -> R.string.bookmarks_recent
+        BookmarkFilter.FREQUENTLY_CLICKED -> R.string.bookmarks_frequently_clicked_title_case
+        BookmarkFilter.SHARED_WITH_YOU -> R.string.bookmarks_shared_with_you_title_case
+        BookmarkFilter.ARCHIVED -> R.string.bookmarks_archived
+        BookmarkFilter.DUPLICATED -> R.string.bookmarks_duplicated
+        BookmarkFilter.BROKEN_LINKS -> R.string.bookmarks_broken_links_title_case
+        BookmarkFilter.UNTAGGED -> R.string.bookmarks_untagged
+        BookmarkFilter.TRASH -> R.string.bookmarks_trash
+    }
+
+/**
+ * Goes up the folders and, when there is none above, does [onBackClick], which is null on tablets because the two panes
+ * are in view. It is only there if it has somewhere to go.
+ */
+@Composable
+private fun UpButton(state: BookmarksUiState, onUp: () -> Boolean, onBackClick: (() -> Unit)?) {
+    if (state.folderStack.isEmpty() && onBackClick == null) return
+    TopBarButton(
+        icon = Icons.AutoMirrored.Filled.ArrowBack,
+        contentDescription = stringResource(UiR.string.common_back),
+        onClick = { if (!onUp()) onBackClick?.invoke() }
+    )
+}
+
+/**
+ * The changes made offline: pressing uploads them now and refreshes. Bookmarks have no conflicts, so there is no
+ * separate warning, unlike in Notes.
+ */
+@Composable
+private fun PendingButton(count: Int, onClick: () -> Unit) {
+    if (count == 0) return
+    TopBarButton(
+        icon = Icons.Default.Sync,
+        contentDescription = stringResource(UiR.string.common_sync_pending_changes),
+        onClick = onClick,
+        modifier = Modifier.padding(end = 4.dp),
+        count = count
+    )
+}
+
+@Composable
+private fun EmptyTrashButton(onClick: () -> Unit) {
+    val description = stringResource(R.string.bookmarks_empty_trash_permanently)
+    FilledIconButton(
+        onClick = onClick,
+        colors = IconButtonDefaults.filledIconButtonColors(
+            containerColor = MaterialTheme.colorScheme.errorContainer,
+            contentColor = MaterialTheme.colorScheme.onErrorContainer
+        ),
+        // The description goes on the button so that TalkBack announces "Empty trash, button" even if the inner
+        // Icon's description is not merged.
+        modifier = Modifier.testTag("bm_empty_trash").semantics {
+            contentDescription = description
+            role = Role.Button
+        }
+    ) {
+        Icon(imageVector = Icons.Default.DeleteSweep, contentDescription = null)
+    }
+}
+
+/** Its icon and its description are of what it will DO, not of how the list is now, as is usual in a toggle. */
+@Composable
+private fun ViewModeButton(viewMode: BookmarkViewMode, onChange: (BookmarkViewMode) -> Unit) {
+    val isGrid = viewMode == BookmarkViewMode.GRID
+    TopBarButton(
+        icon = if (isGrid) Icons.AutoMirrored.Filled.ViewList else Icons.Default.GridView,
+        contentDescription = stringResource(
+            if (isGrid) R.string.bookmarks_switch_to_list_view else R.string.bookmarks_switch_to_grid_view
+        ),
+        onClick = { onChange(if (isGrid) BookmarkViewMode.LIST else BookmarkViewMode.GRID) },
+        modifier = Modifier.testTag("bm_viewmode_toggle")
+    )
+}
+
+@Composable
+private fun SortButton(sortBy: BookmarkSortBy, onChange: (BookmarkSortBy) -> Unit) {
+    var isOpen by remember { mutableStateOf(false) }
+    TopBarButton(
+        icon = Icons.AutoMirrored.Filled.Sort,
+        contentDescription = stringResource(R.string.bookmarks_sort_options),
+        onClick = { isOpen = true },
+        modifier = Modifier.testTag("bm_sort_menu")
+    )
+    AppDropdownMenu(expanded = isOpen, onDismissRequest = { isOpen = false }) {
+        BookmarkSortBy.entries.forEach { option ->
+            AppDropdownMenuSelectableItem(
+                text = stringResource(option.label),
+                selected = option == sortBy,
+                onClick = {
+                    onChange(option)
+                    isOpen = false
+                },
+                // The tag comes from the enum: if a sort order is added later, it is tagged automatically and no test
+                // is left blind.
+                modifier = Modifier.testTag("bm_sort_option_" + option.name.lowercase())
+            )
+        }
+    }
+}
+
+@get:StringRes
+private val BookmarkSortBy.label: Int
+    get() = when (this) {
+        BookmarkSortBy.LAST_MODIFIED -> UiR.string.common_last_modified
+        BookmarkSortBy.TITLE -> R.string.bookmarks_title
+        BookmarkSortBy.URL -> R.string.bookmarks_url_label
+        BookmarkSortBy.CLICK_COUNT -> R.string.bookmarks_most_visited
+        BookmarkSortBy.ADDED -> R.string.bookmarks_date_added
+    }
+
+@Composable
+private fun TagChips(tags: List<String>, selectedTags: Set<String>, onTagClick: (String) -> Unit) {
+    LazyRow(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp),
+        contentPadding = PaddingValues(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        items(tags) { tag ->
+            val isOn = tag in selectedTags
+            // Default colors (`secondaryContainer`) and a checkmark, like the category chips in Notes. With `primary` a
+            // selected tag would weigh more on screen than the bookmarks themselves.
+            FilterChip(
+                selected = isOn,
+                onClick = { onTagClick(tag) },
+                label = { Text(tag) },
+                leadingIcon = if (isOn) {
+                    {
+                        Icon(
+                            imageVector = Icons.Default.Check,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                } else null
+            )
+        }
+    }
+}
+
+// endregion
+
+/** @param isInTheWay it would cover what is being read. */
+@Composable
+private fun NewBookmarkButton(state: BookmarksUiState, isInTheWay: Boolean, onClick: () -> Unit) {
+    AnimatedVisibility(
+        // Not in the trash: the bookmark would be created in the root and would not be visible from here.
+        // `EmptyBookmarksContent` follows the same rule in the computed views.
+        visible = !isInTheWay && !state.isLoading && state.error == null && !state.isBulkMode &&
+            state.activeFilter != BookmarkFilter.TRASH,
+        enter = fadeIn() + slideInVertically(initialOffsetY = { it * 2 }),
+        exit = fadeOut() + slideOutVertically(targetOffsetY = { it * 2 })
+    ) {
+        AppCreateFab(
+            modifier = Modifier.testTag("bm_fab_add"),
+            contentDescription = stringResource(R.string.bookmarks_add_bookmark),
+            onClick = onClick
+        )
+    }
+}
+
+@Composable
+private fun EmptyTrashDialog(onDismiss: () -> Unit, onConfirm: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.bookmarks_empty_trash_question)) },
+        text = { Text(stringResource(R.string.bookmarks_this_will_permanently_delete_all_items)) },
+        confirmButton = {
+            TextButton(onClick = onConfirm) {
+                Text(stringResource(R.string.bookmarks_empty_trash), color = MaterialTheme.colorScheme.error)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(UiR.string.common_cancel)) }
+        }
+    )
 }

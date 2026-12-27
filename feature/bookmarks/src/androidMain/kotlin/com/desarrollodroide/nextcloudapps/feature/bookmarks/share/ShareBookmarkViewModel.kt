@@ -6,7 +6,7 @@ import com.desarrollodroide.nextcloudapps.domain.usecase.bookmarks.GetBookmarksU
 import com.desarrollodroide.nextcloudapps.domain.usecase.bookmarks.ManageBookmarksUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.bookmarks.ManageFoldersUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.SessionUseCase
-import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.dialogs.flattenFolders
+import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.models.destinationsFor
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.text.UiMessage
 import com.desarrollodroide.nextcloudapps.model.text.UiText
@@ -106,7 +106,7 @@ class ShareBookmarkViewModel(
         manageFolders.observeFolders(session).collect { tree ->
             // Only own folders: in the ones shared with me the server may not allow writing, and finding
             // out which ones do means asking folder by folder.
-            val folders = flattenFolders(tree, session.username, writableSharedFolders = emptySet())
+            val folders = tree.destinationsFor(session.username, writableShared = emptySet())
                 .map { ShareFolderOption(it.folder.id, it.folder.title, it.depth) }
             _state.update { current ->
                 when (current) {
