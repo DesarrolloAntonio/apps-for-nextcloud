@@ -129,6 +129,7 @@ struct SettingsFullView: View {
             .onTapGesture {
                 withAnimation { selectedAccentColor = color }
             }
+            .colorChoiceAccessibility(Color(hex: color), isSelected: isSelected)
     }
 
     // MARK: - Share
@@ -139,12 +140,13 @@ struct SettingsFullView: View {
     private var shareGroup: some View {
         MistGroup {
             ForEach(Array(ShareStore.Target.allCases.enumerated()), id: \.element) { index, target in
-                MistRow(title: String(localized: "Save to \(target.title)"),
+                let title = String(localized: "Save to \(target.title)")
+                MistRow(title: title,
                         subtitle: shareTargets[target] == false ? String(localized: "Hidden from the share sheet") : String(localized: "Shown in the share sheet"),
                         systemImage: target.systemImage,
                         accent: .sky,
                         isLast: index == ShareStore.Target.allCases.count - 1) {
-                    Toggle("", isOn: Binding(
+                    Toggle(title, isOn: Binding(
                         get: { shareTargets[target] ?? true },
                         set: { enabled in
                             ShareStore.setEnabled(target, enabled)

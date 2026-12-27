@@ -53,38 +53,48 @@ struct NotesListPane<Header: View>: View {
 
     @ViewBuilder
     private var content: some View {
-        if viewModel.isLoading && viewModel.allNotes.isEmpty {
+        if viewModel.phase == .loading {
             VStack {
                 header()
                 Spacer()
                 AppLoadingView(message: AppStrings.loadingNotes)
                 Spacer()
             }
+        } else if viewModel.phase == .failed {
+            centered {
+                AppEmptyStateView.loadFailed(viewModel.uiState.error) { Task { await viewModel.refresh() } }
+            }
         } else if viewModel.notes.isEmpty {
-            emptyState
+            centered { emptyState }
         } else {
             list
         }
     }
 
-    /// Empty state wrapped in a scrollable ScrollView so pull-to-refresh works even
+    @ViewBuilder
+    private var emptyState: some View {
+        if viewModel.searchQuery.isEmpty {
+            AppEmptyStateView.noNotes { onCreateNote() }
+        } else {
+            AppEmptyStateView(
+                icon: "magnifyingglass",
+                title: String(localized: "No results found"),
+                description: String(localized: "No notes match your search")
+            )
+        }
+    }
+
+    /// What goes in the place of the notes, wrapped in a scrollable ScrollView so pull-to-refresh works even
     /// when there are no notes. A plain VStack is not scrollable, so `.refreshable`
     /// never fires. GeometryReader + minHeight keeps the content vertically centered.
-    private var emptyState: some View {
-        GeometryReader { proxy in
+    private func centered(@ViewBuilder _ message: () -> some View) -> some View {
+        let message = message()
+        return GeometryReader { proxy in
             ScrollView {
                 VStack {
                     header()
                     Spacer(minLength: 0)
-                    if viewModel.searchQuery.isEmpty {
-                        AppEmptyStateView.noNotes { onCreateNote() }
-                    } else {
-                        AppEmptyStateView(
-                            icon: "magnifyingglass",
-                            title: String(localized: "No results found"),
-                            description: String(localized: "No notes match your search")
-                        )
-                    }
+                    message
                     Spacer(minLength: 0)
                 }
                 .frame(minWidth: proxy.size.width, minHeight: proxy.size.height)

@@ -69,6 +69,12 @@ struct BookmarksSidebarContent: View {
                     .padding(.horizontal, MistScheme.pad)
                     .padding(.bottom, 26)
 
+                // On iPhone the list, which says it too, is one tap away. On iPad it is next to this.
+                if !usesTintedSidebarBackground && viewModel.phase == .failed {
+                    AppEmptyStateView.loadFailed(viewModel.uiState.error) { Task { await viewModel.refresh() } }
+                        .padding(.bottom, 26)
+                }
+
                 if viewModel.isFolderSelectionMode {
                     bulkSelectionBar
                         .padding(.bottom, 26)
@@ -268,7 +274,7 @@ struct BookmarksSidebarContent: View {
                              viewModel.selectFilter(.noFolder)
                              onNavigate()
                          }) {
-                if let count = viewModel.folderCounts[-1], count > 0 {
+                if let count = viewModel.count(inFolder: -1), count > 0 {
                     Text("\(count)")
                         .font(.system(size: 15))
                         .foregroundStyle(s.tertiary)
@@ -309,7 +315,7 @@ struct BookmarksSidebarContent: View {
                 BookmarksSidebarTagRow(
                     tag: tag,
                     isSelected: viewModel.selectedTags.contains(tag),
-                    count: viewModel.tagCounts[tag],
+                    count: viewModel.count(ofTag: tag),
                     showsTopSeparator: index > 0 || viewModel.tags.count > 5,
                     onToggle: {
                         viewModel.selectTag(tag)
@@ -434,17 +440,15 @@ struct BookmarksBookmarkListContent: View {
 
                 tagChips
 
-                // "Shared with You", Trash and the inside of a folder have folders that live in
-                // `currentFolderChildren`, not `bookmarks`. Render them as cards above the list; for
-                // other views this is empty.
-                let folderCards = folderCardsForActiveFilter
-                let hasContent = !viewModel.bookmarks.isEmpty || !folderCards.isEmpty
-
-                if viewModel.isLoading && !hasContent {
+                if viewModel.phase == .loading {
                     Spacer()
                     AppLoadingView(message: AppStrings.loadingBookmarks)
                     Spacer()
-                } else if !hasContent {
+                } else if viewModel.phase == .failed {
+                    Spacer()
+                    AppEmptyStateView.loadFailed(viewModel.uiState.error) { Task { await viewModel.refresh() } }
+                    Spacer()
+                } else if viewModel.phase == .empty {
                     Spacer()
                     emptyStateView
                     Spacer()
@@ -453,7 +457,7 @@ struct BookmarksBookmarkListContent: View {
                         viewModel: viewModel,
                         editingBookmark: $editingBookmark,
                         detailBookmark: $detailBookmark,
-                        folders: folderCards
+                        folders: viewModel.folderCards
                     )
                 }
             }
@@ -489,30 +493,13 @@ struct BookmarksBookmarkListContent: View {
     private var summaryParts: [String] {
         let links = viewModel.bookmarks.count
         if viewModel.selectedFolder != nil || [.trash, .sharedWithYou].contains(viewModel.activeFilter) {
-            let folders = folderCardsForActiveFilter.count
+            let folders = viewModel.folderCards.count
             return [
                 String(localized: "\(folders) folders"),
                 String(localized: "\(links) links")
             ]
         }
         return [String(localized: "\(links) of \(viewModel.totalBookmarkCount)")] + [viewModel.effectiveOrderLabel].compactMap { $0 }
-    }
-
-    /// Folders to render as cards in the content pane:
-    /// - "Shared with You" (folders shared with me) and Trash (deleted folders), whose folders
-    ///   only exist in `currentFolderChildren`.
-    /// - Browsing INSIDE a folder (`selectedFolder != nil`, filter is ALL): its subfolders, to go
-    ///   down without going back to the sidebar's tree (same as Android's in-folder folder cards).
-    /// Root "All bookmarks" stays card-free (the sidebar already lists the root folders).
-    private var folderCardsForActiveFilter: [Folder] {
-        switch viewModel.activeFilter {
-        case .sharedWithYou, .trash:
-            return viewModel.currentFolderChildren
-        case .all where viewModel.selectedFolder != nil:
-            return viewModel.currentFolderChildren
-        default:
-            return []
-        }
     }
 
     @ViewBuilder

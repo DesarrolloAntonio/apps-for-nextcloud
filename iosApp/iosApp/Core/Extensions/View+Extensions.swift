@@ -63,6 +63,18 @@ extension View {
     }
 }
 
+// MARK: - Colors to choose from
+
+extension View {
+    /// For a circle of color that is chosen with a tap gesture. To VoiceOver it is a button, with the name the system
+    /// gives to that color in the language of the device.
+    func colorChoiceAccessibility(_ color: Color, isSelected: Bool) -> some View {
+        accessibilityElement()
+            .accessibilityLabel(UIColor(color).accessibilityName)
+            .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
+    }
+}
+
 // MARK: - Environment in modal presentations
 
 extension View {

@@ -20,9 +20,15 @@ class CardDetailsViewModelWrapper: ObservableObject {
     /// Whether the lists above are the real ones, and not empty because nobody has asked for them yet.
     private(set) var attachmentsLoaded = false
     private(set) var commentsLoaded = false
-    @Published private(set) var isLoadingAttachments = false
-    @Published private(set) var isLoadingComments = false
-    @Published private(set) var isLoadingActivity = false
+    private(set) var activityLoaded = false
+    /// Being asked for right now, so as not to ask twice.
+    @Published private var isFetchingAttachments = false
+    @Published private var isFetchingComments = false
+    @Published private var isFetchingActivity = false
+    /// Nothing to show until it arrives. Coming back to a tab asks again, but what it had stays on screen meanwhile.
+    var isLoadingAttachments: Bool { isFetchingAttachments && !attachmentsLoaded }
+    var isLoadingComments: Bool { isFetchingComments && !commentsLoaded }
+    var isLoadingActivity: Bool { isFetchingActivity && !activityLoaded }
     /// The load failed (usually offline). Without this the tab would say "No Comments", as if the card had
     /// none, because network errors are silenced on purpose (they are not alerts).
     @Published private(set) var attachmentsLoadFailed = false
@@ -180,8 +186,8 @@ class CardDetailsViewModelWrapper: ObservableObject {
     // MARK: - Load Data
 
     func loadAttachments() {
-        guard !isLoadingAttachments else { return }
-        isLoadingAttachments = true
+        guard !isFetchingAttachments else { return }
+        isFetchingAttachments = true
 
         Task {
             do {
@@ -197,7 +203,7 @@ class CardDetailsViewModelWrapper: ObservableObject {
                     self.error = error.userMessage
                 }
             }
-            self.isLoadingAttachments = false
+            self.isFetchingAttachments = false
         }
     }
 
@@ -221,8 +227,8 @@ class CardDetailsViewModelWrapper: ObservableObject {
     }
 
     func loadComments() {
-        guard !isLoadingComments else { return }
-        isLoadingComments = true
+        guard !isFetchingComments else { return }
+        isFetchingComments = true
 
         Task {
             do {
@@ -237,18 +243,19 @@ class CardDetailsViewModelWrapper: ObservableObject {
                     self.error = error.userMessage
                 }
             }
-            self.isLoadingComments = false
+            self.isFetchingComments = false
         }
     }
 
     func loadActivity() {
-        guard !isLoadingActivity else { return }
-        isLoadingActivity = true
+        guard !isFetchingActivity else { return }
+        isFetchingActivity = true
 
         Task {
             do {
                 let result = try await koinHelper.getCardActivity(cardId: card.id)
                 self.activities = Array(result)
+                self.activityLoaded = true
                 self.activityLoadFailed = false
             } catch {
                 self.activityLoadFailed = true
@@ -257,7 +264,7 @@ class CardDetailsViewModelWrapper: ObservableObject {
                     self.error = error.userMessage
                 }
             }
-            self.isLoadingActivity = false
+            self.isFetchingActivity = false
         }
     }
 

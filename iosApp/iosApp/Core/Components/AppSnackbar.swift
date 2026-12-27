@@ -11,9 +11,13 @@ import SwiftUI
 /// otherwise the same message would reappear on the next recomposition.
 struct AppSnackbar: ViewModifier {
     let message: String?
+    /// Over a screen that shows the same messages, such as in a sheet. The one there is when it opens is already below.
+    var isOverAnother = false
     let onShown: () -> Void
 
     @State private var visible: String?
+    /// The last message taken, until the ViewModel clears it: the same one arriving twice is shown once.
+    @State private var taken: String?
     /// It is cancelled and rescheduled if another message arrives before the previous one expires.
     @State private var dismissTask: Task<Void, Never>?
 
@@ -43,7 +47,10 @@ struct AppSnackbar: ViewModifier {
                 }
             }
             .animation(.easeInOut(duration: 0.2), value: visible)
-            .onChange(of: message) { _, newValue in
+            // `initial`: the message can be there before the screen, from something that ended with the section closed.
+            .onChange(of: message, initial: !isOverAnother) { _, newValue in
+                guard newValue != taken else { return }
+                taken = newValue
                 guard let newValue, !newValue.isEmpty else { return }
                 visible = newValue
                 dismissTask?.cancel()
@@ -66,7 +73,11 @@ struct AppSnackbar: ViewModifier {
 extension View {
     /// Draws `message` as a snackbar and calls `onShown` when it goes away, so the ViewModel
     /// clears its state. Place it at the screen root, not per row.
-    func appSnackbar(message: String?, onShown: @escaping () -> Void) -> some View {
-        modifier(AppSnackbar(message: message, onShown: onShown))
+    func appSnackbar(
+        message: String?,
+        isOverAnother: Bool = false,
+        onShown: @escaping () -> Void
+    ) -> some View {
+        modifier(AppSnackbar(message: message, isOverAnother: isOverAnother, onShown: onShown))
     }
 }

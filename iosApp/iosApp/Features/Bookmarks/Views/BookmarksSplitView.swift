@@ -83,7 +83,7 @@ struct BookmarksSplitView: View {
             }
         }
         .sheet(item: $folderDetails) { folder in
-            FolderDetailsSheet(folder: folder, count: viewModel.folderCounts[folder.id])
+            FolderDetailsSheet(folder: folder, count: viewModel.count(inFolder: folder.id))
         }
         .sheet(item: $folderToMove) { folder in
             FolderPickerSheet(
@@ -114,7 +114,7 @@ struct BookmarksSplitView: View {
         } message: {
             Text("This permanently deletes every bookmark and folder in trash. This action cannot be undone.")
         }
-        .errorAlert(error: $viewModel.error)
+        .errorAlert(viewModel.error) { viewModel.dismissError() }
     }
 
     // MARK: - Sidebar

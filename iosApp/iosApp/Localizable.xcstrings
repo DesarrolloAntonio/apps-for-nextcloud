@@ -1806,6 +1806,16 @@
         }
       }
     },
+    "Couldn't load" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido cargar"
+          }
+        }
+      }
+    },
     "Couldn't load attachments" : {
       "localizations" : {
         "es" : {
@@ -4739,6 +4749,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Restaurar"
+          }
+        }
+      }
+    },
+    "Retry" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reintentar"
           }
         }
       }

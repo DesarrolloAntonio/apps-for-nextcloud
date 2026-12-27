@@ -437,11 +437,8 @@ enum UpcomingCategory {
 // MARK: - ViewModel Wrapper
 
 @MainActor
-class UpcomingCardsViewModelWrapper: ObservableObject {
-    @Published private(set) var uiState: UpcomingCardsUiState
-
+class UpcomingCardsViewModelWrapper: KotlinState<UpcomingCardsUiState> {
     private let viewModel: UpcomingCardsViewModel
-    private var uiStateCancellable: Cancellable?
 
     var overdueCards: [Card] { Array(uiState.overdueCards) }
     var todayCards: [Card] { Array(uiState.todayCards) }
@@ -449,7 +446,9 @@ class UpcomingCardsViewModelWrapper: ObservableObject {
     var next7DaysCards: [Card] { Array(uiState.next7DaysCards) }
     var laterCards: [Card] { Array(uiState.laterCards) }
     var noDueDateCards: [Card] { Array(uiState.noDueDateCards) }
-    var isLoading: Bool { uiState.isLoading }
+    var isLoading: Bool {
+        listPhase(hasContent: !isEmpty, isLoading: uiState.isLoading, hasFailed: false) == .loading
+    }
     /// Boards are still being fetched; the list may grow.
     var isFetchingBoards: Bool { uiState.isFetchingBoards }
     /// The notice of a ⋮ action that failed.
@@ -468,29 +467,8 @@ class UpcomingCardsViewModelWrapper: ObservableObject {
     }
 
     init() {
-        self.uiState = UpcomingCardsUiState(
-            overdueCards: [],
-            todayCards: [],
-            tomorrowCards: [],
-            next7DaysCards: [],
-            laterCards: [],
-            noDueDateCards: [],
-            isLoading: true,
-            expandedSections: Set(),
-            actionError: nil,
-            isFetchingBoards: false
-        )
-        self.viewModel = KoinHelper.shared.getUpcomingCardsViewModel()
-        observeState()
-    }
-
-    private func observeState() {
-        let wrapper = KoinIOSHelperKt.koinHelper.observeUpcomingCardsUiState()
-        uiStateCancellable = wrapper.watch { [weak self] state in
-            Task { @MainActor in
-                self?.uiState = state
-            }
-        }
+        viewModel = KoinHelper.shared.getUpcomingCardsViewModel()
+        super.init(KoinIOSHelperKt.koinHelper.observeUpcomingCardsUiState())
     }
 
     // MARK: - Card menu actions
@@ -543,9 +521,5 @@ class UpcomingCardsViewModelWrapper: ObservableObject {
         guard let boardId = try? await viewModel.findBoardIdOfStack(stackId: card.stackId) else { return false }
         KoinHelper.shared.getBoardContentViewModel().loadBoard(boardId: boardId.int32Value)
         return true
-    }
-
-    deinit {
-        uiStateCancellable?.cancel()
     }
 }

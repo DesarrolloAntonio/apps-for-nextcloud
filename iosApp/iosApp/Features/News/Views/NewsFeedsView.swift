@@ -117,10 +117,13 @@ struct NewsFeedsView: View {
         // and nothing here needs it, since the actions are in menus and not in `swipeActions`.
         ScrollView {
             VStack(spacing: 0) {
-                if viewModel.isLoading && viewModel.feeds.isEmpty {
+                if viewModel.phase == .loading {
                     NewsLoadingView(initialSyncProgress: viewModel.initialSyncProgress)
                         .frame(maxWidth: .infinity)
                         .padding(.top, 60)
+                } else if viewModel.phase == .failed {
+                    AppEmptyStateView.loadFailed(viewModel.loadFailure) { Task { await viewModel.refresh() } }
+                        .padding(.top, 40)
                 } else if viewModel.feeds.isEmpty {
                     AppEmptyStateView.noFeeds(accentColor: themeManager.accentColor) {
                         showAddFeedSheet = true

@@ -67,7 +67,8 @@ struct NewsSplitView: View {
                 selectedArticle = nil
             }
         }
-        .onChange(of: viewModel.isLoading) { _, isLoading in
+        // `initial`: the feeds may already be loaded from the last time News was open.
+        .onChange(of: viewModel.isLoading, initial: true) { _, isLoading in
             // After sync completes, if Kotlin didn't select any feed, fall back to Unread filter. Not over an open
             // folder: adding a feed also ends a load.
             if !isLoading && viewModel.selectedFeed == nil && selectedFeed == nil && selectedFolder == nil
@@ -186,10 +187,13 @@ struct NewsSplitView: View {
             // Same glass groups as the iPhone. See `NewsFeedsView.feedsContent`.
             ScrollView {
                 VStack(spacing: 0) {
-                    if viewModel.isLoading && viewModel.feeds.isEmpty {
+                    if viewModel.phase == .loading {
                         NewsLoadingView(initialSyncProgress: viewModel.initialSyncProgress)
                             .frame(maxWidth: .infinity)
                             .padding(.top, 60)
+                    } else if viewModel.phase == .failed {
+                        AppEmptyStateView.loadFailed(viewModel.loadFailure) { Task { await viewModel.refresh() } }
+                            .padding(.top, 40)
                     } else if viewModel.feeds.isEmpty {
                         AppEmptyStateView.noFeeds(accentColor: themeManager.accentColor) {
                             showAddFeedSheet = true
@@ -386,7 +390,7 @@ struct NewsSplitView: View {
             // No background of its own: the pane would stay system white while the feeds download, with no
             // sign that it is loading.
             Group {
-                if viewModel.isLoading || viewModel.initialSyncProgress != nil {
+                if viewModel.isLoading || viewModel.initialSyncProgress != nil || viewModel.phase == .loading {
                     NewsLoadingView(initialSyncProgress: viewModel.initialSyncProgress)
                 } else {
                     ContentUnavailableView(

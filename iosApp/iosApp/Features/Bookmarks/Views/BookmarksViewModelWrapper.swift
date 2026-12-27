@@ -3,29 +3,19 @@ import ComposeApp
 
 // MARK: - ViewModel Wrapper
 
-/// Thin wrapper that observes Kotlin BookmarksViewModel state and exposes it to SwiftUI.
-/// Follows the same pattern as NewsViewModelWrapper.
+/// The state of the shared `BookmarksViewModel`, and what can be done with it.
 @MainActor
-class BookmarksViewModelWrapper: ObservableObject {
-    /// The UI state from Kotlin ViewModel - single source of truth
-    @Published private(set) var uiState: BookmarksUiState
+class BookmarksViewModelWrapper: KotlinState<BookmarksUiState> {
     /// The text of the search field. It goes up at once, so it only differs from the ViewModel's when that one has
-    /// changed it (opening another view clears the search): see `observeState`.
-    @Published var searchQuery: String = "" {
+    /// changed it (opening another view clears the search): see `take`.
+    @Published var searchQuery: String {
         didSet {
             if searchQuery != oldValue { viewModel.updateSearchQuery(query: searchQuery) }
         }
     }
-    /// The alert sets it to `nil` when it is closed, and the ViewModel has to know: otherwise its next change of
-    /// state would bring the alert back.
-    @Published var error: String? {
-        didSet {
-            if error == nil && oldValue != nil { viewModel.clearError() }
-        }
-    }
+    @Published private var failure = FailureNotice()
 
     private let viewModel: BookmarksViewModel
-    private var uiStateCancellable: Cancellable?
 
     // MARK: - Computed Properties
 
@@ -38,6 +28,33 @@ class BookmarksViewModelWrapper: ObservableObject {
     var tags: [String] { Array(uiState.tags) }
     var selectedTags: Set<String> { uiState.selectedTags }
     var isLoading: Bool { uiState.isLoading }
+    var error: String? { failure.alert }
+
+    /// The one of the open view, with its folder cards. The ViewModel only has an error when a view could not be loaded.
+    var phase: ListPhase {
+        listPhase(
+            hasContent: !uiState.bookmarks.isEmpty || !folderCards.isEmpty,
+            isLoading: isLoading || uiState.isRefreshing,
+            hasFailed: uiState.error != nil
+        )
+    }
+
+    /// Folders to render as cards in the content pane:
+    /// - "Shared with You" (folders shared with me) and Trash (deleted folders), whose folders
+    ///   only exist in `currentFolderChildren`.
+    /// - Browsing INSIDE a folder (`selectedFolder != nil`, filter is ALL): its subfolders, to go
+    ///   down without going back to the sidebar's tree (same as Android's in-folder folder cards).
+    /// Root "All bookmarks" stays card-free (the sidebar already lists the root folders).
+    var folderCards: [Folder] {
+        switch activeFilter {
+        case .sharedWithYou, .trash:
+            return currentFolderChildren
+        case .all where selectedFolder != nil:
+            return currentFolderChildren
+        default:
+            return []
+        }
+    }
     var isGridView: Bool { uiState.viewMode == .grid }
     var selectedFolder: Folder? { uiState.selectedFolder }
     /// There is a folder above the open one, so going back goes up to it.
@@ -49,34 +66,18 @@ class BookmarksViewModelWrapper: ObservableObject {
     }
     var currentFolderChildren: [Folder] { Array(uiState.currentFolderChildren) }
     var totalBookmarkCount: Int { Int(uiState.totalBookmarkCount) }
-    var tagCounts: [String: Int] {
-        // Bridge via NSDictionary + NSNumber instead of casting to [String: KotlinInt].
-        // Kotlin Map<String, Int> values arrive as __NSCFNumber at runtime — the
-        // forced cast to KotlinInt looks like it succeeds on the outer Dictionary
-        // type but crashes on iteration ("Could not cast '__NSCFNumber' to
-        // 'ComposeAppInt'"). NSNumber casts are polymorphic and work for both.
-        let kotlinMap = uiState.tagCounts as NSDictionary
-        var result: [String: Int] = [:]
-        for (key, value) in kotlinMap {
-            if let k = key as? String, let v = (value as? NSNumber)?.intValue {
-                result[k] = v
-            }
-        }
-        return result
+    /// How many bookmarks have this tag. One look at the Kotlin map: every row asks for its own.
+    func count(ofTag tag: String) -> Int? {
+        // As an `NSDictionary`. The values of a Kotlin map arrive as `__NSCFNumber`, and taking them for the `KotlinInt`
+        // its Swift type promises crashes.
+        let counts = uiState.tagCounts as NSDictionary
+        return (counts[tag] as? NSNumber)?.intValue
     }
-    var folderCounts: [Int32: Int] {
-        // Same NSNumber bridging as tagCounts — Map<Int, Int> values come back
-        // as __NSCFNumber and the forced cast to [KotlinInt: KotlinInt] crashes
-        // on iteration.
-        let kotlinMap = uiState.folderCounts as NSDictionary
-        var result: [Int32: Int] = [:]
-        for (key, value) in kotlinMap {
-            if let k = (key as? NSNumber)?.int32Value,
-               let v = (value as? NSNumber)?.intValue {
-                result[k] = v
-            }
-        }
-        return result
+    /// How many bookmarks there are in this folder; `-1` is the root.
+    func count(inFolder folderId: Int32) -> Int? {
+        let counts = uiState.folderCounts as NSDictionary
+        // The key has to be made from an `Int32`: from an `Int` it would be a Kotlin `Long`, which is not in the map.
+        return (counts[NSNumber(value: folderId)] as? NSNumber)?.intValue
     }
     /// Can I **manage** this folder (rename, move, delete, share)? Mine, and the ones shared with write access.
     func canManageFolder(_ folder: Folder) -> Bool {
@@ -180,67 +181,23 @@ class BookmarksViewModelWrapper: ObservableObject {
     // MARK: - Init
 
     init() {
-        self.uiState = BookmarksUiState(
-            bookmarks: [],
-            folders: [],
-            tags: [],
-            selectedFolder: nil,
-            folderStack: [],
-            currentFolderChildren: [],
-            selectedTags: Set(),
-            searchQuery: "",
-            isLoading: true,
-            isRefreshing: false,
-            error: nil,
-            pendingSyncCount: 0,
-            pendingBookmarkIds: Set(),
-            activeFilter: .all,
-            folderEntryFilter: nil,
-            scrollToTopEvent: 0,
-            sortBy: .lastModified,
-            viewMode: .list,
-            snackbarMessage: nil,
-            showCreateFolderDialog: false,
-            editingFolder: nil,
-            folderToDelete: nil,
-            showMoveFolderPicker: false,
-            movingFolder: nil,
-            totalBookmarkCount: 0,
-            folderCounts: [:],
-            tagCounts: [:],
-            editingTag: nil,
-            selectedBookmark: nil,
-            selectedBookmarks: Set(),
-            isBulkMode: false,
-            folderToShowDetails: nil,
-            selectedFolders: Set(),
-            isFolderSelectionMode: false,
-            sharingFolder: nil,
-            folderShares: [],
-            folderPublicLink: nil,
-            isLoadingShares: false,
-            currentUserId: nil,
-            writableSharedFolders: Set()
-        )
-        self.viewModel = KoinHelper.shared.getBookmarksViewModel()
-        observeState()
+        viewModel = KoinHelper.shared.getBookmarksViewModel()
+        let flow = KoinIOSHelperKt.koinHelper.observeBookmarksUiState()
+        searchQuery = flow.currentValue()?.searchQuery ?? ""
+        super.init(flow)
     }
 
-    private func observeState() {
-        let wrapper = KoinIOSHelperKt.koinHelper.observeBookmarksUiState()
-        uiStateCancellable = wrapper.watch { [weak self] state in
-            Task { @MainActor in
-                self?.uiState = state
-                // Compared with what the ViewModel has NOW and not with this state, which is already late: taking
-                // back the echo of what was typed would eat letters.
-                if let query = wrapper.currentValue()?.searchQuery, query != self?.searchQuery {
-                    self?.searchQuery = query
-                }
-                if state.error?.localized != self?.error {
-                    self?.error = state.error?.localized
-                }
-            }
-        }
+    override func take(_ new: BookmarksUiState) {
+        super.take(new)
+        failure.take(new.error, isLoad: true, phase: phase)
+        // Compared with what the ViewModel has NOW and not with this state, which is already late: taking back the
+        // echo of what was typed would eat letters.
+        if now.searchQuery != searchQuery { searchQuery = now.searchQuery }
+    }
+
+    func dismissError() {
+        failure = FailureNotice()
+        viewModel.clearError()
     }
 
     // MARK: - Bookmark Actions
@@ -455,9 +412,5 @@ class BookmarksViewModelWrapper: ObservableObject {
 
     func clearSnackbar() {
         viewModel.clearSnackbar()
-    }
-
-    deinit {
-        uiStateCancellable?.cancel()
     }
 }

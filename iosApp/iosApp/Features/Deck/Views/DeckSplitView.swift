@@ -17,6 +17,8 @@ struct DeckSplitView: View {
     @State private var boardToEdit: Board?
     @State private var boardToClone: Board?
     @State private var boardForDetails: Board?
+    /// The board of the last details sheet, which is no longer in `boardForDetails` once it has closed.
+    @State private var detailsBoardId: Int32?
     @State private var columnVisibility: NavigationSplitViewVisibility = .all
 
     /// The open board as it is now. `selectedBoard` is the board as it was when it was tapped, and since then it may
@@ -60,7 +62,8 @@ struct DeckSplitView: View {
             if openBoard == nil { selectedBoard = nil }
         }
         // Auto-select the first board so the detail pane isn't empty on iPad.
-        .onChange(of: viewModel.isLoading) { _, isLoading in
+        // `initial`: the boards may already be loaded from the last time Deck was open.
+        .onChange(of: viewModel.isLoading, initial: true) { _, isLoading in
             if !isLoading && selectedBoard == nil && !showUpcomingCards {
                 if let firstActive = viewModel.boards.first(where: { !$0.archived }) {
                     selectedBoard = firstActive
@@ -76,8 +79,16 @@ struct DeckSplitView: View {
         .sheet(item: $boardToClone) { board in
             cloneBoardSheetContent(for: board)
         }
-        .sheet(item: $boardForDetails) { board in
+        // The open board reads its labels and its people when it is loaded. What is changed in the sheet would not be
+        // there to choose until it is opened again.
+        .sheet(item: $boardForDetails, onDismiss: {
+            // Not under "Upcoming cards": a card open there works on its own board, and this would change it for another.
+            if !showUpcomingCards, let board = openBoard, board.id == detailsBoardId {
+                BoardWorkspaceViewModelWrapper.readAgain(boardId: board.id)
+            }
+        }) { board in
             BoardDetailsSheet(board: board)
+                .onAppear { detailsBoardId = board.id }
         }
     }
 
@@ -102,7 +113,7 @@ struct DeckSplitView: View {
         } else {
             // Same background as the rest: without it, the panel stays system white.
             Group {
-                if viewModel.isLoading {
+                if viewModel.isLoading || viewModel.phase == .loading {
                     AppLoadingView(message: AppStrings.loadingBoards)
                 } else {
                     ContentUnavailableView(

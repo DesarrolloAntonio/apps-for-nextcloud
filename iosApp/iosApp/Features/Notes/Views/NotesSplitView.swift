@@ -50,7 +50,7 @@ struct NotesSplitView: View {
         .navigationSplitViewStyle(.balanced)
         // A single background for all panes: with one per pane there is a cut at the divider.
         .mistSharedCanvas(tint: nil)
-        .errorAlert(error: $viewModel.error)
+        .errorAlert(viewModel.error) { viewModel.dismissError() }
         .sheet(isPresented: $showConflicts) {
             NoteConflictSheetView(viewModel: viewModel, isPresented: $showConflicts)
         }

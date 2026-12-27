@@ -392,7 +392,7 @@ struct ShareFolderSheet: View {
                 }
             }
             // The one of the screen is drawn under this sheet: a user that does not exist would give no sign.
-            .appSnackbar(message: viewModel.snackbarMessage) { viewModel.clearSnackbar() }
+            .appSnackbar(message: viewModel.snackbarMessage, isOverAnother: true) { viewModel.clearSnackbar() }
         }
     }
 }

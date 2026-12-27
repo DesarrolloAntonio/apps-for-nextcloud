@@ -173,7 +173,7 @@ struct BookmarksSidebarFolderTree: View {
         BookmarksSidebarFolderRow(
             folder: folder,
             isSelected: viewModel.selectedFolder?.id == folder.id,
-            count: viewModel.folderCounts[folder.id],
+            count: viewModel.count(inFolder: folder.id),
             level: level,
             isExpanded: children.isEmpty ? nil : expandedIds.contains(folder.id),
             onToggleExpand: {

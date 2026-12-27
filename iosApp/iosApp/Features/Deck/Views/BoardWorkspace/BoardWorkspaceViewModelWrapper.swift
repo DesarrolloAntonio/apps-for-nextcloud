@@ -2,17 +2,16 @@ import SwiftUI
 import ComposeApp
 
 @MainActor
-class BoardWorkspaceViewModelWrapper: ObservableObject {
-    @Published private(set) var uiState: BoardUiState
+class BoardWorkspaceViewModelWrapper: KotlinState<BoardUiState> {
     @Published private(set) var pendingSyncCount: Int = 0
     @Published private(set) var pendingSyncItems: [PendingSyncOperation] = []
     @Published private(set) var error: String?
 
     private let viewModel: BoardContentViewModel
-    private var uiStateCancellable: Cancellable?
-    private var syncCountCancellable: Cancellable?
-    private var syncItemsCancellable: Cancellable?
-    private var refreshingCancellable: Cancellable?
+    private let boardId: Int32
+    private var isFirstState = true
+    /// See `readAgain`.
+    private static var isReadingAgain = false
 
     // Session info for authenticated image loading
     // These are computed properties to always get fresh values after login
@@ -50,64 +49,38 @@ class BoardWorkspaceViewModelWrapper: ObservableObject {
     }
 
     init(boardId: Int32) {
-        self.uiState = BoardUiState(
-            board: nil,
-            stacks: [],
-            allStacks: [],
-            isLoading: true,
-            error: nil,
-            showArchivedCards: false,
-            showCardCoverImages: true,
-            isCompactMode: false,
-            filterByTags: Set(),
-            filterByUsers: Set(),
-            filterByStatus: .all,
-            filterByDueDate: .all,
-            // Kotlin default values do not reach Obj-C: every new `BoardUiState` field has to be added here
-            // by hand or iOS stops compiling. And in the SAME ORDER as the `data class`: Swift does not accept
-            // reordered arguments.
-            hasActiveFilters: false,
-            boardSearchQuery: "",
-            activeFiltersCount: 0,
-            initialLoadComplete: false,
-            stacksReady: false
-        )
-        self.viewModel = KoinHelper.shared.getBoardContentViewModel()
-
-        observeState()
+        let helper = KoinIOSHelperKt.koinHelper
+        viewModel = KoinHelper.shared.getBoardContentViewModel()
+        self.boardId = boardId
+        super.init(helper.observeBoardContentUiState(), opening: helper.openingBoardUiState())
+        follow(helper.observeBoardContentPendingSyncCount()) { [weak self] in self?.pendingSyncCount = $0.intValue }
+        follow(helper.observePendingSyncItems()) { [weak self] in
+            self?.pendingSyncItems = ($0 as? [PendingSyncOperation]) ?? []
+        }
+        follow(FlowWrapper<KotlinBoolean>(flow: viewModel.isRefreshing)) { [weak self] in
+            self?.isRefreshingNow = $0.boolValue
+        }
+        Self.isReadingAgain = false
         viewModel.loadBoard(boardId: boardId)
     }
 
-    private func observeState() {
-        let uiStateWrapper = KoinIOSHelperKt.koinHelper.observeBoardContentUiState()
-        uiStateCancellable = uiStateWrapper.watch { [weak self] state in
-            Task { @MainActor in
-                self?.uiState = state
-                // Don't show network/offline errors as alerts - handled via pending sync
-                let shown = state.error.flatMap { NetworkErrorUtils.isNetworkError($0) ? nil : $0.localized }
-                if self?.error != shown { self?.error = shown }
-            }
+    override func take(_ new: BoardUiState) {
+        if isFirstState {
+            isFirstState = false
+            // The ViewModel is one for all the boards, and the first thing it says is what it had: the last board that
+            // was open, maybe with its error. It is only of use if it is this one.
+            guard new.board?.id == boardId else { return }
         }
+        super.take(new)
 
-        let syncCountWrapper = KoinIOSHelperKt.koinHelper.observeBoardContentPendingSyncCount()
-        syncCountCancellable = syncCountWrapper.watch { [weak self] count in
-            Task { @MainActor in
-                self?.pendingSyncCount = count.intValue
-            }
+        if Self.isReadingAgain, (new.error as? UiText.Of)?.message == .boardNotDownloaded {
+            Self.isReadingAgain = false
+            viewModel.clearError()
+            return
         }
-
-        refreshingCancellable = FlowWrapper<KotlinBoolean>(flow: viewModel.isRefreshing).watch { [weak self] value in
-            Task { @MainActor in
-                self?.isRefreshingNow = value.boolValue
-            }
-        }
-
-        let syncItemsWrapper = KoinIOSHelperKt.koinHelper.observePendingSyncItems()
-        syncItemsCancellable = syncItemsWrapper.watch { [weak self] items in
-            Task { @MainActor in
-                self?.pendingSyncItems = (items as? [PendingSyncOperation]) ?? []
-            }
-        }
+        // Don't show network/offline errors as alerts - handled via pending sync
+        let shown = new.error.flatMap { NetworkErrorUtils.isNetworkError($0) ? nil : $0.localized }
+        if error != shown { error = shown }
     }
 
     func dismissError() {
@@ -291,18 +264,23 @@ class BoardWorkspaceViewModelWrapper: ObservableObject {
     /// archived cards if they are shown) and waits for its real `isRefreshing`, so
     /// the indicator does not go away until the data arrives (see `AwaitLoading.swift`).
     func refresh() async {
+        Self.isReadingAgain = false
         viewModel.refresh()
         await awaitLoadingFinished { [weak self] in self?.isRefreshingNow ?? false }
+    }
+
+    /// The open board has been changed from another screen, such as its labels. What is saved is read first, and then
+    /// the server is asked. Nobody has asked for that, so without network its failure is not told: what is on screen is
+    /// as good as it was.
+    ///
+    /// It is not of one instance because the ViewModel is one for all of them, and whoever changes the board from
+    /// outside does not have the one on screen.
+    static func readAgain(boardId: Int32) {
+        isReadingAgain = true
+        KoinHelper.shared.getBoardContentViewModel().loadBoard(boardId: boardId)
     }
 
     /// Mirror of `BoardContentViewModel.isRefreshing`. Without SKIE a `StateFlow`'s `.value` does not
     /// reach Swift, so it is observed with the same `FlowWrapper` that `KoinIOSHelper` uses.
     private var isRefreshingNow = false
-
-    deinit {
-        uiStateCancellable?.cancel()
-        syncCountCancellable?.cancel()
-        syncItemsCancellable?.cancel()
-        refreshingCancellable?.cancel()
-    }
 }

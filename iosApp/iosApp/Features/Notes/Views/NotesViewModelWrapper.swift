@@ -3,21 +3,19 @@ import ComposeApp
 
 // MARK: - ViewModel Wrapper
 
-/// Thin wrapper that observes Kotlin `NotesViewModel` state and exposes it to SwiftUI.
-/// Mirrors the BookmarksViewModelWrapper / NewsViewModelWrapper pattern.
+/// The state of the shared `NotesViewModel`, and what can be done with it.
 @MainActor
-class NotesViewModelWrapper: ObservableObject {
-    @Published private(set) var uiState: NotesUiState
+class NotesViewModelWrapper: KotlinState<NotesUiState> {
     /// The text of the search field. It goes up at once, so it only differs from the ViewModel's when that one has
-    /// changed it: see `observeState`.
-    @Published var searchQuery: String = "" {
+    /// changed it: see `take`.
+    @Published var searchQuery: String {
         didSet {
             if searchQuery != oldValue { viewModel.updateSearchQuery(query: searchQuery) }
         }
     }
+    @Published private var failure = FailureNotice()
 
     private let viewModel: NotesViewModel
-    private var uiStateCancellable: Cancellable?
 
     // MARK: - Computed properties
 
@@ -45,13 +43,18 @@ class NotesViewModelWrapper: ObservableObject {
         guard let id = editingNoteId else { return false }
         return allNotes.first { $0.id == id }?.readonly ?? false
     }
-    /// The alert sets it to `nil` when it is closed, and the ViewModel has to know: otherwise its next state, one
-    /// per key typed, would bring the alert back.
-    @Published var error: String? {
-        didSet {
-            if error == nil && oldValue != nil { viewModel.clearError() }
-        }
+    var error: String? { failure.alert }
+
+    /// A category with nothing in it is neither loading nor a failure: only not having any note at all is.
+    var phase: ListPhase {
+        let hasNone = uiState.allNotes.isEmpty
+        return listPhase(
+            hasContent: !uiState.notes.isEmpty,
+            isLoading: isLoading && hasNone,
+            hasFailed: uiState.error != nil && hasNone
+        )
     }
+
     var snackbarMessage: String? { uiState.snackbarMessage?.localized }
     var showDeleteDialog: Bool { uiState.showDeleteDialog }
     var isGridView: Bool { uiState.viewMode == .grid }
@@ -86,86 +89,43 @@ class NotesViewModelWrapper: ObservableObject {
 
     /// Phone list style (Compact chips vs Sidebar categories), persisted in the shared VM.
     /// Kept apart from `uiState` ON PURPOSE: the change has to be synchronous so it can be wrapped in
-    /// `withAnimation`. Through `uiState` the new value arrives inside a later `Task`, outside the
-    /// animation transaction, and the button bar jumps. See `toggleListStyle()`.
+    /// `withAnimation`. Through `uiState` the new value arrives later, outside the animation
+    /// transaction, and the button bar jumps. See `toggleListStyle()`.
     @Published private(set) var listStyle: NotesListStyle
 
     // MARK: - Init
 
     init() {
-        // Grab the ViewModel BEFORE building the state: it is needed to seed `listStyle` with the saved
-        // value. See `NotesViewModel.currentListStyle()` for the reason.
-        let notesViewModel = KoinHelper.shared.getNotesViewModel()
-
-        let initialState = NotesUiState(
-            notes: [],
-            allNotes: [],
-            categories: [],
-            selectedNote: nil,
-            selectedCategory: nil,
-            searchQuery: "",
-            isLoading: true,
-            isRefreshing: false,
-            error: nil,
-            showFavoritesOnly: false,
-            sortBy: .lastModified,
-            viewMode: .list,
-            isEditing: false,
-            // Id of the note being edited, independent of selectedNote. Kotlin default values do not cross to
-            // Obj-C, so this init has to be kept by hand every time NotesUiState gains a field.
-            editingNoteId: nil,
-            editorSession: 0,
-            editorTextVersion: 0,
-            editTitle: "",
-            editContent: "",
-            editCategory: "",
-            showDeleteDialog: false,
-            snackbarMessage: nil,
-            pendingSyncCount: 0,
-            pendingNoteIds: [],
-            conflictCount: 0,
-            conflicts: [],
-            resolvingConflictId: nil,
-            resolveConflictError: nil,
-            // The saved style, not the default one. If `.compact` is set blindly here, the first frame draws the
-            // wrong screen and the button bar stretches and shrinks on entering the section.
-            listStyle: notesViewModel.currentListStyle()
-        )
-        self.uiState = initialState
-        self.listStyle = initialState.listStyle
-        self.viewModel = notesViewModel
-        observeState()
-        // This object lives as long as the screen; the Kotlin ViewModel, as long as the session.
-        notesViewModel.onScreenOpened()
+        let helper = KoinIOSHelperKt.koinHelper
+        viewModel = KoinHelper.shared.getNotesViewModel()
+        // This object lives as long as the screen; the Kotlin ViewModel, as long as the session. It goes before reading
+        // the state, which then already says that it is loading.
+        viewModel.onScreenOpened()
+        let opening = helper.openingNotesUiState()
+        searchQuery = opening.searchQuery
+        // The saved one from the first frame: it chooses the screen, and with the wrong one the button bar would stretch
+        // and shrink on entering the section.
+        listStyle = opening.listStyle
+        super.init(helper.observeNotesUiState(), opening: opening)
     }
 
-    private func observeState() {
-        let wrapper = KoinIOSHelperKt.koinHelper.observeNotesUiState()
-        uiStateCancellable = wrapper.watch { [weak self] state in
-            Task { @MainActor in
-                self?.uiState = state
-                // Compared with what the ViewModel has NOW and not with this state, which is already late: taking
-                // back the echo of what was typed would eat letters.
-                if let query = wrapper.currentValue()?.searchQuery, query != self?.searchQuery {
-                    self?.searchQuery = query
-                }
-                if state.error?.localized != self?.error {
-                    self?.error = state.error?.localized
-                }
-                // Normally it already matches, because `toggleListStyle()` changes it immediately. This only covers
-                // the style changing through another path (another screen, or startup).
-                if state.listStyle != self?.listStyle {
-                    self?.listStyle = state.listStyle
-                }
-            }
-        }
-    }
-
-    deinit {
-        uiStateCancellable?.cancel()
+    override func take(_ new: NotesUiState) {
+        super.take(new)
+        failure.take(new.error, isLoad: true, phase: phase)
+        // Compared with what the ViewModel has NOW and not with this state, which is already late: taking back the
+        // echo of what was typed would eat letters.
+        if now.searchQuery != searchQuery { searchQuery = now.searchQuery }
+        // Normally it already matches, because `toggleListStyle()` changes it immediately. This only covers the style
+        // changing through another path (another screen, or startup).
+        if new.listStyle != listStyle { listStyle = new.listStyle }
     }
 
     // MARK: - Actions
+
+    func dismissError() {
+        failure = FailureNotice()
+        viewModel.clearError()
+    }
 
     func refresh() async {
         viewModel.loadNotes()

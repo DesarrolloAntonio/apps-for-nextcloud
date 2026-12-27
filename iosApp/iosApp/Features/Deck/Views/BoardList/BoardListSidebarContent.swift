@@ -66,10 +66,13 @@ struct BoardListSidebarContent: View {
     private var listContent: some View {
         ScrollView {
             VStack(spacing: 0) {
-                if viewModel.isLoading && viewModel.boards.isEmpty {
+                if viewModel.phase == .loading {
                     loadingView
                         .frame(maxWidth: .infinity)
                         .padding(.top, 60)
+                } else if viewModel.phase == .failed {
+                    AppEmptyStateView.loadFailed(viewModel.loadFailure) { Task { await viewModel.refresh() } }
+                        .padding(.top, 40)
                 } else if filteredBoards.isEmpty && !viewModel.isLoading {
                     emptyStateView
                         .padding(.top, 40)
