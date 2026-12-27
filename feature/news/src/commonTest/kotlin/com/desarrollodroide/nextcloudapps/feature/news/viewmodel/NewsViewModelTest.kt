@@ -627,6 +627,43 @@ class NewsViewModelTest {
         assertEquals(failed(UiMessage.FEED_NOT_RENAMED, "Rename failed"), viewModel.uiState.value.error)
     }
 
+    @Test
+    fun `renaming the open feed changes its title too`() = runTest {
+        setupSession()
+        val viewModel = createViewModel()
+        val feed = newsRepo.feedsFlow.value.single()
+        viewModel.onAction(NewsUiAction.SelectFeed(feed))
+
+        newsRepo.feedsFlow.value = listOf(feed.copy(title = "New Name", folderId = 4))
+
+        assertEquals("New Name", viewModel.uiState.value.selectedFeed?.title)
+        // Moved to another folder, the sidebar has to look for it there.
+        assertEquals(4L, viewModel.uiState.value.selectedFeed?.folderId)
+    }
+
+    @Test
+    fun `the open feed stays open while the list comes without it`() = runTest {
+        setupSession()
+        val viewModel = createViewModel()
+        val feed = newsRepo.feedsFlow.value.single()
+        viewModel.onAction(NewsUiAction.SelectFeed(feed))
+
+        newsRepo.feedsFlow.value = emptyList()
+
+        assertEquals(feed, viewModel.uiState.value.selectedFeed)
+    }
+
+    @Test
+    fun `a change in the feeds does not open any`() = runTest {
+        setupSession()
+        newsRepo.feedsFlow.value = listOf(testNewsFeed(id = 1, unreadCount = 0))
+        val viewModel = createViewModel()
+
+        newsRepo.feedsFlow.value = listOf(testNewsFeed(id = 1, unreadCount = 3))
+
+        assertNull(viewModel.uiState.value.selectedFeed)
+    }
+
     // MARK: - MoveFeed
 
     @Test
@@ -727,6 +764,21 @@ class NewsViewModelTest {
         viewModel.onAction(NewsUiAction.RenameFolder(folderId = 1, newName = "New Name"))
 
         assertEquals(failed(UiMessage.FOLDER_NOT_RENAMED, "Rename failed"), viewModel.uiState.value.error)
+    }
+
+    @Test
+    fun `renaming the open folder changes its title too`() = runTest {
+        setupSession()
+        val folder = testNewsFolder(id = 3, name = "Old Name")
+        newsRepo.foldersFlow.value = listOf(folder)
+        val viewModel = createViewModel()
+        viewModel.onAction(NewsUiAction.SelectFolder(folder))
+
+        newsRepo.foldersFlow.value = listOf(testNewsFolder(id = 1), folder.copy(name = "New Name"))
+        assertEquals("New Name", viewModel.uiState.value.selectedFolder?.name)
+
+        newsRepo.foldersFlow.value = emptyList()
+        assertEquals("New Name", viewModel.uiState.value.selectedFolder?.name)
     }
 
     // MARK: - ClearError
@@ -867,6 +919,22 @@ class NewsViewModelTest {
 
         assertEquals(feedWithUnread, result)
         assertEquals(feedWithUnread, viewModel.uiState.value.selectedFeed)
+    }
+
+    @Test
+    fun `autoSelectFirstUnreadFeed takes the first one of the sidebar`() = runTest {
+        authRepo.currentSession = testAccount()
+        newsRepo.foldersFlow.value = listOf(testNewsFolder(id = 2), testNewsFolder(id = 1))
+        val loose = testNewsFeed(id = 10)
+        val inLastFolder = testNewsFeed(id = 11, folderId = 1)
+        val read = testNewsFeed(id = 12, folderId = 2, unreadCount = 0)
+        val first = testNewsFeed(id = 13, folderId = 2)
+        newsRepo.feedsFlow.value = listOf(loose, inLastFolder, read, first)
+
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+
+        assertEquals(first, viewModel.autoSelectFirstUnreadFeed())
     }
 
     @Test

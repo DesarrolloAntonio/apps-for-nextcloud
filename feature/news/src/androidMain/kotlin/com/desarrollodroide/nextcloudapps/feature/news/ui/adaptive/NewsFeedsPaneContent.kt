@@ -1,649 +1,258 @@
 package com.desarrollodroide.nextcloudapps.feature.news.ui.adaptive
 
-import androidx.compose.foundation.layout.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.outlined.*
-import androidx.compose.material3.*
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.runtime.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.CreateNewFolder
+import androidx.compose.material.icons.outlined.RssFeed
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Sync
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.Alignment
-import com.desarrollodroide.nextcloudapps.feature.ui.components.SyncIconButton
-import com.desarrollodroide.nextcloudapps.feature.ui.components.TopBarButton
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.style.TextOverflow
+import com.desarrollodroide.nextcloudapps.feature.news.ui.components.previewNews
+import com.desarrollodroide.nextcloudapps.feature.news.ui.content.NewsFeedsContent
+import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsFilter
+import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsUiState
+import com.desarrollodroide.nextcloudapps.feature.ui.components.AppCreateFab
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenu
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenuItem
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppMenuAccent
-import com.desarrollodroide.nextcloudapps.feature.news.ui.content.NewsFeedsContent
-import com.desarrollodroide.nextcloudapps.feature.news.ui.models.FolderTapBehavior
-import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsFilter
-import com.desarrollodroide.nextcloudapps.feature.ui.components.AppCreateFab
+import com.desarrollodroide.nextcloudapps.feature.ui.components.AppPaneBar
 import com.desarrollodroide.nextcloudapps.feature.ui.components.BackdropBlurTopBar
+import com.desarrollodroide.nextcloudapps.feature.ui.components.SyncIconButton
+import com.desarrollodroide.nextcloudapps.feature.ui.components.TopBarButton
 import com.desarrollodroide.nextcloudapps.feature.ui.components.backdropBlurSource
 import com.desarrollodroide.nextcloudapps.feature.ui.components.rememberBackdropBlurState
+import com.desarrollodroide.nextcloudapps.feature.ui.theme.AppTheme
+import com.desarrollodroide.nextcloudapps.feature.ui.theme.ThemePreviews
 import com.desarrollodroide.nextcloudapps.model.news.NewsFeed
 import com.desarrollodroide.nextcloudapps.model.news.NewsFolder
-import com.desarrollodroide.nextcloudapps.model.text.UiText
+import com.desarrollodroide.nextcloudapps.model.text.UiMessage
+import com.desarrollodroide.nextcloudapps.model.text.text
 import com.desarrollodroide.nextcloudapps.news.R
 import com.desarrollodroide.nextcloudapps.ui.R as UiR
 
+/** What can be done in the list of feeds. */
+data class NewsFeedsActions(
+    val onFeedClick: (NewsFeed) -> Unit,
+    val onFolderClick: (NewsFolder) -> Unit,
+    val onToggleFolder: (Long) -> Unit,
+    /** Unread or Starred, of the whole account. */
+    val onFilterClick: (NewsFilter) -> Unit,
+    val onQueryChange: (String) -> Unit,
+    val onRefresh: () -> Unit,
+    val onSync: () -> Unit,
+    val onDismissError: () -> Unit,
+    val onSettingsClick: () -> Unit,
+    val subscriptions: NewsSubscriptionActions
+)
+
+/** What can be done with the feeds themselves and with their folders. */
+data class NewsSubscriptionActions(
+    val onCreateFeed: (url: String, folderId: Long?) -> Unit,
+    val onRenameFeed: (feedId: Long, name: String) -> Unit,
+    /** Without a folder it is left outside all of them. */
+    val onMoveFeed: (feedId: Long, folderId: Long?) -> Unit,
+    val onDeleteFeed: (Long) -> Unit,
+    val onCreateFolder: (String) -> Unit,
+    val onRenameFolder: (folderId: Long, name: String) -> Unit,
+    val onDeleteFolder: (Long) -> Unit
+)
+
 /**
- * Content for the feeds list pane in the adaptive layout.
- * Contains the TopAppBar, NewsFeedsContent (with search bar), and dialogs.
+ * The feeds and their folders: the sidebar of News on a tablet, and its first screen on a phone.
+ *
+ * @param isExpanded the articles are beside it. Then it says which feed is open, and leaves to them the button to sync
+ *   and the refresh wheel, which would be twice on screen.
+ * @param expandedFolders the folders that show their feeds.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun NewsFeedsPaneContent(
-    folders: List<NewsFolder>,
-    /**
-     * ALL the account's folders, for the destination pickers. With "Hide empty folders" on, [folders] lacks a newly
-     * created one, and there would be no way to put the first feed in it.
-     */
-    allFolders: List<NewsFolder> = folders,
-    feeds: List<NewsFeed>,
-    selectedFeed: NewsFeed?,
-    selectedFolder: NewsFolder?,
-    currentFilter: NewsFilter,
-    totalUnreadCount: Int,
-    totalStarredCount: Int,
-    isLoading: Boolean,
-    isRefreshing: Boolean,
-    error: UiText? = null,
-    onDismissError: () -> Unit = {},
+    state: NewsUiState,
+    actions: NewsFeedsActions,
     expandedFolders: Set<Long>,
-    isExpanded: Boolean = false,
-    searchQuery: String = "",
-    onSearchQueryChange: (String) -> Unit = {},
-    searchResultCountByFeed: Map<Long, Int> = emptyMap(),
-    searchResultUnreadCount: Int = 0,
-    searchResultStarredCount: Int = 0,
-    onFeedClick: (NewsFeed) -> Unit,
-    onFolderClick: (NewsFolder) -> Unit,
-    onUnreadClick: () -> Unit,
-    onStarredClick: () -> Unit,
-    onRefresh: () -> Unit,
-    onToggleFolderExpand: (Long) -> Unit,
-    /** The "Expand folder by tapping" setting. */
-    folderTapBehavior: FolderTapBehavior = FolderTapBehavior.ENTIRE_ROW,
+    isExpanded: Boolean,
     onBackClick: () -> Unit,
-    onSettingsClick: () -> Unit,
-    onCreateFeed: (String, Long?) -> Unit,
-    onCreateFolder: (String) -> Unit,
-    pendingSyncCount: Int = 0,
-    onSyncClick: () -> Unit = {},
-    /** So the wheel spins while syncing. */
-    isSyncing: Boolean = false,
-    onRenameFolder: (Long, String) -> Unit = { _, _ -> },
-    onDeleteFolder: (Long) -> Unit = { _ -> },
-    onRenameFeed: (Long, String) -> Unit = { _, _ -> },
-    onMoveFeed: (Long, Long?) -> Unit = { _, _ -> },
-    onDeleteFeed: (Long) -> Unit = { _ -> },
-    initialSyncProgress: Int? = null,
-    showRefreshIndicator: Boolean = true,
-    feedsListState: LazyListState = rememberLazyListState()
+    modifier: Modifier = Modifier,
+    listState: LazyListState = rememberLazyListState()
 ) {
-    var showAddMenu by remember { mutableStateOf(false) } // only for the top bar button (tablet)
-    var showAddFeedDialog by remember { mutableStateOf(false) }
-    var showAddFolderDialog by remember { mutableStateOf(false) }
-    var folderToRename by remember { mutableStateOf<NewsFolder?>(null) }
-    var folderToDelete by remember { mutableStateOf<NewsFolder?>(null) }
-    var feedToRename by remember { mutableStateOf<NewsFeed?>(null) }
-    var feedToMove by remember { mutableStateOf<NewsFeed?>(null) }
-    var feedToDelete by remember { mutableStateOf<NewsFeed?>(null) }
-    val backdropBlur = rememberBackdropBlurState()
+    val blur = rememberBackdropBlurState()
+    // Which dialog is open, and the id of the feed or folder it is about: with them it comes back after rotating.
+    var dialog by rememberSaveable { mutableStateOf<NewsFeedsDialog?>(null) }
+    var dialogTarget by rememberSaveable { mutableStateOf<Long?>(null) }
+    val openDialog = { which: NewsFeedsDialog, id: Long? ->
+        dialog = which
+        dialogTarget = id
+    }
 
-    Surface(
-        modifier = Modifier.fillMaxSize(),
-        color = MaterialTheme.colorScheme.background
-    ) {
-        Scaffold(
-            modifier = Modifier.fillMaxSize(),
-            containerColor = Color.Transparent,
-            topBar = {
-                BackdropBlurTopBar(state = backdropBlur) {
-                TopAppBar(
-                    title = {
-                        Text(
-                            text = stringResource(UiR.string.common_news),
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onBackground
-                        )
-                    },
-                    navigationIcon = {
-                        TopBarButton(
-                            icon = Icons.AutoMirrored.Outlined.ArrowBack,
-                            contentDescription = stringResource(UiR.string.common_back),
-                            onClick = onBackClick
-                        )
-                    },
-                    actions = {
-                        // Offline-first: pending read/star changes — tap to push now. On tablet the right pane, which
-                        // is always populated, has this same button, so here it would show twice.
-                        //
-                        // `|| isSyncing`: otherwise the button vanishes halfway through the
-                        // spin when the counter reaches 0.
-                        if (!isExpanded && (pendingSyncCount > 0 || isSyncing)) {
-                            SyncIconButton(
-                                isSyncing = isSyncing,
-                                onClick = onSyncClick,
-                                icon = Icons.Outlined.Sync,
-                                contentDescription = stringResource(UiR.string.common_sync_pending_changes),
-                                count = pendingSyncCount
-                            )
-                        }
+    Scaffold(
+        modifier = modifier.fillMaxSize(),
+        containerColor = MaterialTheme.colorScheme.background,
+        topBar = {
+            BackdropBlurTopBar(state = blur) {
+                FeedsTopBar(state, actions, isExpanded, onBackClick, onAdd = { openDialog(it, null) })
+            }
+        },
+        floatingActionButton = {
+            // On a tablet it would cover rows of this pane: there it is a button of the bar.
+            if (!isExpanded) {
+                AppCreateFab(contentDescription = stringResource(UiR.string.common_add)) { isOpen, close ->
+                    AddMenu(isOpen, close, onAdd = { openDialog(it, null) })
+                }
+            }
+        }
+    ) { insets ->
+        val top = insets.calculateTopPadding()
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(top = if (blur.isSupported) 0.dp else top)
+                .backdropBlurSource(blur)
+        ) {
+            NewsFeedsContent(
+                state = state,
+                actions = actions,
+                expandedFolders = expandedFolders,
+                isExpanded = isExpanded,
+                onOpenDialog = openDialog,
+                // Below, room for the FAB, or it covers the last folder.
+                room = PaddingValues(top = if (blur.isSupported) top else 0.dp, bottom = 88.dp),
+                listState = listState
+            )
+        }
+    }
 
-                        // A FAB on phone; on tablet it would sit inside the feeds pane and cover rows.
-                        if (isExpanded) {
-                            Box {
-                                TopBarButton(
-                                    icon = Icons.Outlined.Add,
-                                    contentDescription = stringResource(UiR.string.common_add),
-                                    onClick = { showAddMenu = true }
-                                )
-                                AppDropdownMenu(
-                                    expanded = showAddMenu,
-                                    onDismissRequest = { showAddMenu = false }
-                                ) {
-                                    NewsAddMenuItems(
-                                        onNewFeed = { showAddMenu = false; showAddFeedDialog = true },
-                                        onNewFolder = { showAddMenu = false; showAddFolderDialog = true }
-                                    )
-                                }
-                            }
-                        }
+    dialog?.let {
+        NewsFeedsDialogs(
+            dialog = it,
+            targetId = dialogTarget,
+            feeds = state.feeds,
+            folders = state.folders,
+            actions = actions.subscriptions,
+            onDismiss = { dialog = null }
+        )
+    }
+}
 
-                        // Settings — last
-                        TopBarButton(
-                            icon = Icons.Outlined.Settings,
-                            contentDescription = stringResource(UiR.string.common_settings),
-                            onClick = onSettingsClick
-                        )
-                    },
-                    colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = Color.Transparent,
-                        scrolledContainerColor = Color.Transparent
+@Composable
+private fun FeedsTopBar(
+    state: NewsUiState,
+    actions: NewsFeedsActions,
+    isExpanded: Boolean,
+    onBackClick: () -> Unit,
+    onAdd: (NewsFeedsDialog) -> Unit
+) {
+    var isAddMenuOpen by remember { mutableStateOf(false) }
+    AppPaneBar(
+        title = stringResource(UiR.string.common_news),
+        onBackClick = onBackClick,
+        actions = {
+            // `|| isSyncing`: otherwise the button vanishes halfway through the spin when the counter reaches 0.
+            if (!isExpanded && (state.pendingSyncCount > 0 || state.isSyncing)) {
+                SyncIconButton(
+                    isSyncing = state.isSyncing,
+                    onClick = actions.onSync,
+                    icon = Icons.Outlined.Sync,
+                    contentDescription = stringResource(UiR.string.common_sync_pending_changes),
+                    count = state.pendingSyncCount
+                )
+            }
+            if (isExpanded) {
+                Box {
+                    TopBarButton(
+                        icon = Icons.Outlined.Add,
+                        contentDescription = stringResource(UiR.string.common_add),
+                        onClick = { isAddMenuOpen = true }
                     )
-                )
-                }
-            },
-            floatingActionButton = {
-                if (!isExpanded) {
-                    AppCreateFab(contentDescription = stringResource(UiR.string.common_add)) { expanded, dismiss ->
-                        AppDropdownMenu(expanded = expanded, onDismissRequest = dismiss) {
-                            NewsAddMenuItems(
-                                onNewFeed = { dismiss(); showAddFeedDialog = true },
-                                onNewFolder = { dismiss(); showAddFolderDialog = true }
-                            )
-                        }
-                    }
+                    AddMenu(isAddMenuOpen, onDismiss = { isAddMenuOpen = false }, onAdd = onAdd)
                 }
             }
-        ) { paddingValues ->
-            val topInset = paddingValues.calculateTopPadding()
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(top = if (backdropBlur.isSupported) 0.dp else topInset)
-                    .backdropBlurSource(backdropBlur)
-            ) {
-                NewsFeedsContent(
-                    isSyncing = isSyncing,
-                    // Room for the FAB, or it covers the last folder.
-                    bottomPadding = PaddingValues(bottom = 88.dp),
-                    error = error,
-                    onDismissError = onDismissError,
-                    folders = folders,
-                    feeds = feeds,
-                    selectedFeed = selectedFeed,
-                    selectedFolder = selectedFolder,
-                    currentFilter = currentFilter,
-                    totalUnreadCount = totalUnreadCount,
-                    totalStarredCount = totalStarredCount,
-                    isLoading = isLoading,
-                    isRefreshing = isRefreshing,
-                    expandedFolders = expandedFolders,
-                    searchQuery = searchQuery,
-                    onSearchQueryChange = onSearchQueryChange,
-                    searchResultCountByFeed = searchResultCountByFeed,
-                    searchResultUnreadCount = searchResultUnreadCount,
-                    searchResultStarredCount = searchResultStarredCount,
-                    onFeedClick = onFeedClick,
-                    onFolderClick = onFolderClick,
-                    onUnreadClick = onUnreadClick,
-                    onStarredClick = onStarredClick,
-                    onRefresh = onRefresh,
-                    onToggleFolderExpand = onToggleFolderExpand,
-                    folderTapBehavior = folderTapBehavior,
-                    onFolderRename = { folder -> folderToRename = folder },
-                    onFolderDelete = { folder -> folderToDelete = folder },
-                    onFeedRename = { feed -> feedToRename = feed },
-                    onFeedMove = { feed -> feedToMove = feed },
-                    onFeedDelete = { feed -> feedToDelete = feed },
-                    modifier = Modifier.fillMaxSize(),
-                    initialSyncProgress = initialSyncProgress,
-                    showRefreshIndicator = showRefreshIndicator,
-                    feedsListState = feedsListState,
-                    topPadding = if (backdropBlur.isSupported) {
-                        PaddingValues(top = topInset)
-                    } else {
-                        PaddingValues(0.dp)
-                    }
-                )
-            }
-        }
-    }
-
-    // Add feed dialog
-    if (showAddFeedDialog) {
-        AddFeedDialog(
-            folders = allFolders,
-            onDismiss = { showAddFeedDialog = false },
-            onConfirm = { url, folderId ->
-                onCreateFeed(url, folderId)
-                showAddFeedDialog = false
-            }
-        )
-    }
-
-    // Add folder dialog
-    if (showAddFolderDialog) {
-        AddFolderDialog(
-            onDismiss = { showAddFolderDialog = false },
-            onConfirm = { name ->
-                onCreateFolder(name)
-                showAddFolderDialog = false
-            }
-        )
-    }
-
-    // Rename folder dialog
-    folderToRename?.let { folder ->
-        RenameFolderDialog(
-            initialName = folder.name,
-            onDismiss = { folderToRename = null },
-            onConfirm = { newName ->
-                onRenameFolder(folder.id, newName)
-                folderToRename = null
-            }
-        )
-    }
-
-    // Delete folder confirmation dialog
-    folderToDelete?.let { folder ->
-        AlertDialog(
-            onDismissRequest = { folderToDelete = null },
-            title = { Text(stringResource(R.string.news_delete_folder)) },
-            text = {
-                Text(stringResource(R.string.news_will_be_removed_its_feeds_are_kept_outside, folder.name))
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        onDeleteFolder(folder.id)
-                        folderToDelete = null
-                    }
-                ) {
-                    Text(stringResource(UiR.string.common_delete), color = MaterialTheme.colorScheme.error)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { folderToDelete = null }) {
-                    Text(stringResource(UiR.string.common_cancel))
-                }
-            }
-        )
-    }
-
-    // Rename feed. The title belongs to the client: the server keeps whatever is set and does not
-    // overwrite it with the RSS one.
-    feedToRename?.let { feed ->
-        RenameFeedDialog(
-            initialTitle = feed.title,
-            onDismiss = { feedToRename = null },
-            onConfirm = { newTitle ->
-                onRenameFeed(feed.id, newTitle)
-                feedToRename = null
-            }
-        )
-    }
-
-    // Move feed to another folder (or take it out to the root).
-    feedToMove?.let { feed ->
-        MoveFeedDialog(
-            feed = feed,
-            folders = allFolders,
-            onDismiss = { feedToMove = null },
-            onConfirm = { folderId ->
-                onMoveFeed(feed.id, folderId)
-                feedToMove = null
-            }
-        )
-    }
-
-    // Unsubscribe from a feed.
-    feedToDelete?.let { feed ->
-        AlertDialog(
-            onDismissRequest = { feedToDelete = null },
-            title = { Text(stringResource(R.string.news_unsubscribe_question)) },
-            text = {
-                Text(
-                    stringResource(R.string.news_and_its_articles_will_be_removed_from_the, feed.title)
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        onDeleteFeed(feed.id)
-                        feedToDelete = null
-                    }
-                ) {
-                    Text(stringResource(R.string.news_unsubscribe), color = MaterialTheme.colorScheme.error)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { feedToDelete = null }) {
-                    Text(stringResource(UiR.string.common_cancel))
-                }
-            }
-        )
-    }
-}
-
-@Composable
-private fun RenameFeedDialog(
-    initialTitle: String,
-    onDismiss: () -> Unit,
-    onConfirm: (String) -> Unit
-) {
-    var title by remember { mutableStateOf(initialTitle) }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.news_rename_feed)) },
-        text = {
-            OutlinedTextField(
-                value = title,
-                onValueChange = { title = it },
-                label = { Text(stringResource(R.string.news_feed_name)) },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth()
+            TopBarButton(
+                icon = Icons.Outlined.Settings,
+                contentDescription = stringResource(UiR.string.common_settings),
+                onClick = actions.onSettingsClick
             )
-        },
-        confirmButton = {
-            TextButton(
-                onClick = { onConfirm(title.trim()) },
-                enabled = title.isNotBlank() && title.trim() != initialTitle
-            ) {
-                Text(stringResource(UiR.string.common_save))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(UiR.string.common_cancel)) }
         }
     )
 }
 
+/** The menu of the "+": the one of the bar on a tablet, and the one of the FAB on a phone. */
 @Composable
-private fun MoveFeedDialog(
-    feed: NewsFeed,
-    folders: List<NewsFolder>,
-    onDismiss: () -> Unit,
-    onConfirm: (Long?) -> Unit
-) {
-    // `folderId == 0L` is the root in the News API; it is shown as "No folder".
-    val currentFolderId = feed.folderId?.takeIf { it != 0L }
-    var selected by remember { mutableStateOf(currentFolderId) }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.news_move_feed)) },
-        text = {
-            Column {
-                Text(
-                    text = feed.title,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Spacer(modifier = Modifier.height(12.dp))
-                // With no folders the only option would be the one it already has, so just say so.
-                if (folders.isEmpty()) {
-                    Text(stringResource(R.string.news_you_dont_have_any_folders_yet_create_one))
-                } else {
-                    Column(modifier = Modifier.selectableGroup()) {
-                        MoveFeedOption(
-                            label = stringResource(UiR.string.common_no_folder),
-                            selected = selected == null,
-                            onClick = { selected = null }
-                        )
-                        folders.forEach { folder ->
-                            MoveFeedOption(
-                                label = folder.name,
-                                selected = selected == folder.id,
-                                onClick = { selected = folder.id }
-                            )
-                        }
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(
-                onClick = { onConfirm(selected) },
-                enabled = folders.isNotEmpty() && selected != currentFolderId
-            ) {
-                Text(stringResource(UiR.string.common_move))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(UiR.string.common_cancel)) }
-        }
-    )
-}
-
-@Composable
-private fun MoveFeedOption(
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .selectable(selected = selected, onClick = onClick, role = Role.RadioButton)
-            .padding(vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        RadioButton(selected = selected, onClick = null)
-        Spacer(modifier = Modifier.width(8.dp))
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodyLarge,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
+private fun AddMenu(isOpen: Boolean, onDismiss: () -> Unit, onAdd: (NewsFeedsDialog) -> Unit) {
+    AppDropdownMenu(expanded = isOpen, onDismissRequest = onDismiss) {
+        AppDropdownMenuItem(
+            text = stringResource(R.string.news_new_feed),
+            icon = Icons.Outlined.RssFeed,
+            accent = AppMenuAccent.Orange,
+            onClick = { onDismiss(); onAdd(NewsFeedsDialog.NEW_FEED) }
+        )
+        AppDropdownMenuItem(
+            text = stringResource(UiR.string.common_new_folder),
+            icon = Icons.Outlined.CreateNewFolder,
+            accent = AppMenuAccent.Blue,
+            onClick = { onDismiss(); onAdd(NewsFeedsDialog.NEW_FOLDER) }
         )
     }
 }
 
-@Composable
-private fun AddFeedDialog(
-    folders: List<NewsFolder>,
-    onDismiss: () -> Unit,
-    onConfirm: (String, Long?) -> Unit
-) {
-    var feedUrl by remember { mutableStateOf("") }
-    var selectedFolderId by remember { mutableStateOf<Long?>(null) }
-    var showFolderDropdown by remember { mutableStateOf(false) }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.news_add_feed)) },
-        text = {
-            Column {
-                OutlinedTextField(
-                    value = feedUrl,
-                    onValueChange = { feedUrl = it },
-                    label = { Text(stringResource(R.string.news_feed_url)) },
-                    placeholder = { Text("https://example.com/feed.xml") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                if (folders.isNotEmpty()) {
-                    Spacer(modifier = Modifier.height(16.dp))
-
-                    Box {
-                        OutlinedTextField(
-                            value = folders.find { it.id == selectedFolderId }?.name ?: stringResource(UiR.string.common_no_folder),
-                            onValueChange = {},
-                            readOnly = true,
-                            label = { Text(stringResource(R.string.news_folder_optional)) },
-                            trailingIcon = {
-                                IconButton(onClick = { showFolderDropdown = true }) {
-                                    Icon(Icons.Outlined.ArrowDropDown, contentDescription = null)
-                                }
-                            },
-                            modifier = Modifier.fillMaxWidth()
-                        )
-
-                        DropdownMenu(
-                            expanded = showFolderDropdown,
-                            onDismissRequest = { showFolderDropdown = false }
-                        ) {
-                            DropdownMenuItem(
-                                text = { Text(stringResource(UiR.string.common_no_folder)) },
-                                onClick = {
-                                    selectedFolderId = null
-                                    showFolderDropdown = false
-                                }
-                            )
-                            folders.forEach { folder ->
-                                DropdownMenuItem(
-                                    text = { Text(folder.name) },
-                                    onClick = {
-                                        selectedFolderId = folder.id
-                                        showFolderDropdown = false
-                                    }
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(
-                onClick = { onConfirm(feedUrl, selectedFolderId) },
-                enabled = feedUrl.isNotBlank()
-            ) {
-                Text(stringResource(UiR.string.common_add))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(UiR.string.common_cancel))
-            }
-        }
+private val previewActions = NewsFeedsActions(
+    onFeedClick = {}, onFolderClick = {}, onToggleFolder = {}, onFilterClick = {}, onQueryChange = {}, onRefresh = {},
+    onSync = {}, onDismissError = {}, onSettingsClick = {},
+    subscriptions = NewsSubscriptionActions(
+        onCreateFeed = { _, _ -> }, onRenameFeed = { _, _ -> }, onMoveFeed = { _, _ -> }, onDeleteFeed = {},
+        onCreateFolder = {}, onRenameFolder = { _, _ -> }, onDeleteFolder = {}
     )
-}
+)
 
 @Composable
-private fun AddFolderDialog(
-    onDismiss: () -> Unit,
-    onConfirm: (String) -> Unit
-) {
-    var folderName by remember { mutableStateOf("") }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.news_add_folder)) },
-        text = {
-            OutlinedTextField(
-                value = folderName,
-                onValueChange = { folderName = it },
-                label = { Text(stringResource(R.string.news_folder_name)) },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth()
-            )
-        },
-        confirmButton = {
-            TextButton(
-                onClick = { onConfirm(folderName) },
-                enabled = folderName.isNotBlank()
-            ) {
-                Text(stringResource(UiR.string.common_add))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(UiR.string.common_cancel))
-            }
-        }
-    )
+private fun PanePreview(state: NewsUiState, isExpanded: Boolean = false) {
+    AppTheme {
+        NewsFeedsPaneContent(
+            state = state,
+            actions = previewActions,
+            expandedFolders = setOf(1),
+            isExpanded = isExpanded,
+            onBackClick = {}
+        )
+    }
 }
 
+@ThemePreviews
 @Composable
-private fun RenameFolderDialog(
-    initialName: String,
-    onDismiss: () -> Unit,
-    onConfirm: (String) -> Unit
-) {
-    var folderName by remember { mutableStateOf(initialName) }
+private fun NewsFeedsPreview() = PanePreview(previewNews.copy(pendingSyncCount = 2))
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.news_rename_folder)) },
-        text = {
-            OutlinedTextField(
-                value = folderName,
-                onValueChange = { folderName = it },
-                label = { Text(stringResource(UiR.string.common_folder_name)) },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth()
-            )
-        },
-        confirmButton = {
-            TextButton(
-                onClick = { onConfirm(folderName.trim()) },
-                enabled = folderName.isNotBlank() && folderName.trim() != initialName
-            ) {
-                Text(stringResource(UiR.string.common_save))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(UiR.string.common_cancel))
-            }
-        }
-    )
-}
-
-/** The two entries of News' "+" menu, shared by the top bar button (tablet) and the FAB (phone). */
+@ThemePreviews
 @Composable
-private fun ColumnScope.NewsAddMenuItems(
-    onNewFeed: () -> Unit,
-    onNewFolder: () -> Unit,
-) {
-    AppDropdownMenuItem(
-        text = stringResource(R.string.news_new_feed),
-        icon = Icons.Outlined.RssFeed,
-        accent = AppMenuAccent.Orange,
-        onClick = onNewFeed
-    )
-    AppDropdownMenuItem(
-        text = stringResource(UiR.string.common_new_folder),
-        icon = Icons.Outlined.CreateNewFolder,
-        accent = AppMenuAccent.Blue,
-        onClick = onNewFolder
-    )
-}
+private fun NewsFeedsOnTabletPreview() =
+    PanePreview(previewNews.copy(selectedFeed = previewNews.feeds.first()), isExpanded = true)
+
+@ThemePreviews
+@Composable
+private fun NewsFeedsOfflinePreview() = PanePreview(previewNews.copy(showingSavedArticles = true))
+
+@ThemePreviews
+@Composable
+private fun NewsFeedsEmptyPreview() = PanePreview(NewsUiState(isLoading = false))
+
+@ThemePreviews
+@Composable
+private fun NewsFeedsErrorPreview() =
+    PanePreview(NewsUiState(isLoading = false, error = UiMessage.NEWS_NOT_SYNCED.text()))
+
+@ThemePreviews
+@Composable
+private fun NewsFeedsLoadingPreview() = PanePreview(NewsUiState(initialSyncProgress = 120))
