@@ -199,11 +199,3 @@ internal val cookieLikeShape: Shape = RoundedCornerShape(
     bottomEnd = CornerSize(18.dp),
     bottomStart = CornerSize(14.dp)
 )
-
-/** Where the row [index] falls in a group of [size], which is drawn as a single block. */
-internal fun positionOf(index: Int, size: Int): ListGroupPosition = when {
-    size == 1 -> ListGroupPosition.Single
-    index == 0 -> ListGroupPosition.Top
-    index == size - 1 -> ListGroupPosition.Bottom
-    else -> ListGroupPosition.Middle
-}

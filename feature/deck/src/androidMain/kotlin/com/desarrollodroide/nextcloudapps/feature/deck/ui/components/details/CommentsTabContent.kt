@@ -52,9 +52,9 @@ import com.desarrollodroide.nextcloudapps.feature.deck.previewdata.DeckPreviewDa
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.LocalDeckSession
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.content.CardCommentActions
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.content.NoCardActions
-import com.desarrollodroide.nextcloudapps.feature.deck.ui.dialogs.DeleteDialog
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.models.TabItems
 import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.CommentDraft
+import com.desarrollodroide.nextcloudapps.feature.ui.components.ConfirmDeleteDialog
 import com.desarrollodroide.nextcloudapps.feature.ui.components.ExpressiveShape
 import com.desarrollodroide.nextcloudapps.feature.ui.components.asShape
 import com.desarrollodroide.nextcloudapps.feature.ui.theme.AppTheme
@@ -122,9 +122,10 @@ fun CommentsTabContent(
     }
 
     deletingId?.let { id ->
-        DeleteDialog(
+        ConfirmDeleteDialog(
             title = stringResource(R.string.deck_delete_comment),
             text = stringResource(R.string.deck_are_you_sure_you_want_to_delete_this),
+            icon = null,
             onDismiss = { deletingId = null },
             onConfirm = {
                 deletingId = null

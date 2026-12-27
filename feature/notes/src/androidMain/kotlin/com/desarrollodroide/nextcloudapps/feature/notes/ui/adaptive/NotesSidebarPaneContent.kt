@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -16,8 +15,6 @@ import androidx.compose.material.icons.automirrored.filled.Notes
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.ViewAgenda
 import androidx.compose.material.icons.outlined.StarBorder
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -31,15 +28,14 @@ import com.desarrollodroide.nextcloudapps.feature.notes.ui.models.NotesUiState
 import com.desarrollodroide.nextcloudapps.feature.notes.ui.models.countNotes
 import com.desarrollodroide.nextcloudapps.feature.notes.ui.models.isShowing
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppCreateFab
+import com.desarrollodroide.nextcloudapps.feature.ui.components.AppPane
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppPaneBar
-import com.desarrollodroide.nextcloudapps.feature.ui.components.BackdropBlurTopBar
 import com.desarrollodroide.nextcloudapps.feature.ui.components.ListGroupPosition
 import com.desarrollodroide.nextcloudapps.feature.ui.components.PullToRefresh
 import com.desarrollodroide.nextcloudapps.feature.ui.components.SectionLabel
 import com.desarrollodroide.nextcloudapps.feature.ui.components.SidebarItem
 import com.desarrollodroide.nextcloudapps.feature.ui.components.TopBarButton
-import com.desarrollodroide.nextcloudapps.feature.ui.components.backdropBlurSource
-import com.desarrollodroide.nextcloudapps.feature.ui.components.rememberBackdropBlurState
+import com.desarrollodroide.nextcloudapps.feature.ui.components.positionOf
 import com.desarrollodroide.nextcloudapps.feature.ui.theme.AppTheme
 import com.desarrollodroide.nextcloudapps.feature.ui.theme.ThemePreviews
 import com.desarrollodroide.nextcloudapps.notes.R
@@ -67,29 +63,17 @@ fun NotesSidebarPaneContent(
     onBackClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    // On a tablet each pane blurs ITS OWN content, so the two bars would have different tones, with a visible seam in
-    // the middle of the header. The sidebar has hardly any content to pass underneath, so its blur is the one turned
-    // off.
-    val blur = rememberBackdropBlurState(enabled = !isExpanded)
-    // Not an `AppPane`: it ends above the navigation bar, and here the rows pass under it.
-    Scaffold(
-        modifier = modifier.fillMaxSize(),
-        containerColor = MaterialTheme.colorScheme.background,
-        topBar = { BackdropBlurTopBar(blur) { NotesSidebarBar(state, actions, isExpanded, onBackClick) } },
-        floatingActionButton = {
+    AppPane(
+        bar = { NotesSidebarBar(state, actions, isExpanded, onBackClick) },
+        modifier = modifier,
+        // Of the two panes of a tablet, the one without blur is this one: it has hardly any content to pass underneath.
+        hasBlur = !isExpanded,
+        isUnderSystemBar = true,
+        floatingButton = {
             if (!isExpanded) AppCreateFab(stringResource(R.string.notes_new_note), onClick = actions.onNewNote)
         }
-    ) { insets ->
-        val top = insets.calculateTopPadding()
-        val room = PaddingValues(top = if (blur.isSupported) top else 0.dp)
-        PullToRefresh(
-            isRefreshing = state.isRefreshing,
-            onRefresh = actions.onRefresh,
-            room = room,
-            modifier = Modifier.padding(top = if (blur.isSupported) 0.dp else top).backdropBlurSource(blur)
-        ) {
-            NoteFilters(state, actions, room)
-        }
+    ) { room ->
+        PullToRefresh(state.isRefreshing, actions.onRefresh, room) { NoteFilters(state, actions, room) }
     }
 }
 
@@ -201,13 +185,6 @@ private fun LazyListScope.categories(state: NotesUiState, counts: NoteCounts, ac
             )
         }
     }
-}
-
-private fun positionOf(index: Int, rowCount: Int): ListGroupPosition = when {
-    rowCount == 1 -> ListGroupPosition.Single
-    index == 0 -> ListGroupPosition.Top
-    index == rowCount - 1 -> ListGroupPosition.Bottom
-    else -> ListGroupPosition.Middle
 }
 
 // region Previews

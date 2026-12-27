@@ -2,8 +2,6 @@ package com.desarrollodroide.nextcloudapps.feature.news.ui.adaptive
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
@@ -12,8 +10,6 @@ import androidx.compose.material.icons.outlined.CreateNewFolder
 import androidx.compose.material.icons.outlined.RssFeed
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Sync
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -31,12 +27,10 @@ import com.desarrollodroide.nextcloudapps.feature.ui.components.AppCreateFab
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenu
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenuItem
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppMenuAccent
+import com.desarrollodroide.nextcloudapps.feature.ui.components.AppPane
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppPaneBar
-import com.desarrollodroide.nextcloudapps.feature.ui.components.BackdropBlurTopBar
 import com.desarrollodroide.nextcloudapps.feature.ui.components.SyncIconButton
 import com.desarrollodroide.nextcloudapps.feature.ui.components.TopBarButton
-import com.desarrollodroide.nextcloudapps.feature.ui.components.backdropBlurSource
-import com.desarrollodroide.nextcloudapps.feature.ui.components.rememberBackdropBlurState
 import com.desarrollodroide.nextcloudapps.feature.ui.theme.AppTheme
 import com.desarrollodroide.nextcloudapps.feature.ui.theme.ThemePreviews
 import com.desarrollodroide.nextcloudapps.model.news.NewsFeed
@@ -90,7 +84,6 @@ fun NewsFeedsPaneContent(
     modifier: Modifier = Modifier,
     listState: LazyListState = rememberLazyListState()
 ) {
-    val blur = rememberBackdropBlurState()
     // Which dialog is open, and the id of the feed or folder it is about: with them it comes back after rotating.
     var dialog by rememberSaveable { mutableStateOf<NewsFeedsDialog?>(null) }
     var dialogTarget by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -99,15 +92,11 @@ fun NewsFeedsPaneContent(
         dialogTarget = id
     }
 
-    Scaffold(
-        modifier = modifier.fillMaxSize(),
-        containerColor = MaterialTheme.colorScheme.background,
-        topBar = {
-            BackdropBlurTopBar(state = blur) {
-                FeedsTopBar(state, actions, isExpanded, onBackClick, onAdd = { openDialog(it, null) })
-            }
-        },
-        floatingActionButton = {
+    AppPane(
+        bar = { FeedsTopBar(state, actions, isExpanded, onBackClick, onAdd = { openDialog(it, null) }) },
+        modifier = modifier,
+        isUnderSystemBar = true,
+        floatingButton = {
             // On a tablet it would cover rows of this pane: there it is a button of the bar.
             if (!isExpanded) {
                 AppCreateFab(contentDescription = stringResource(UiR.string.common_add)) { isOpen, close ->
@@ -115,25 +104,17 @@ fun NewsFeedsPaneContent(
                 }
             }
         }
-    ) { insets ->
-        val top = insets.calculateTopPadding()
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(top = if (blur.isSupported) 0.dp else top)
-                .backdropBlurSource(blur)
-        ) {
-            NewsFeedsContent(
-                state = state,
-                actions = actions,
-                expandedFolders = expandedFolders,
-                isExpanded = isExpanded,
-                onOpenDialog = openDialog,
-                // Below, room for the FAB, or it covers the last folder.
-                room = PaddingValues(top = if (blur.isSupported) top else 0.dp, bottom = 88.dp),
-                listState = listState
-            )
-        }
+    ) { room ->
+        NewsFeedsContent(
+            state = state,
+            actions = actions,
+            expandedFolders = expandedFolders,
+            isExpanded = isExpanded,
+            onOpenDialog = openDialog,
+            // Below, room for the FAB, or it covers the last folder.
+            room = PaddingValues(top = room.calculateTopPadding(), bottom = 88.dp),
+            listState = listState
+        )
     }
 
     dialog?.let {

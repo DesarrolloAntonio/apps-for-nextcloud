@@ -53,6 +53,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.desarrollodroide.nextcloudapps.deck.R
 import com.desarrollodroide.nextcloudapps.feature.deck.previewdata.DeckPreviewData
+import com.desarrollodroide.nextcloudapps.feature.ui.components.ConfirmDeleteDialog
 import com.desarrollodroide.nextcloudapps.feature.ui.text.asString
 import com.desarrollodroide.nextcloudapps.feature.ui.theme.AppTheme
 import com.desarrollodroide.nextcloudapps.feature.ui.theme.ThemePreviews
@@ -135,7 +136,7 @@ private fun PendingSyncContent(
     }
 
     items.find { it.id == discardingId }?.let { item ->
-        DeleteDialog(
+        ConfirmDeleteDialog(
             title = stringResource(R.string.deck_discard_this_change),
             text = "${item.title.asString()} — ${item.description.asString()}\n\n" +
                 // What happens depends on the operation type: always saying "it is lost" would be false
@@ -146,7 +147,8 @@ private fun PendingSyncContent(
                 discardingId = null
                 onDiscard(item)
             },
-            confirmText = stringResource(UiR.string.common_discard)
+            confirmText = stringResource(UiR.string.common_discard),
+            icon = null
         )
     }
 }

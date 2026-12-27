@@ -32,8 +32,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.desarrollodroide.nextcloudapps.feature.ui.theme.AppTheme
+import com.desarrollodroide.nextcloudapps.feature.ui.theme.ThemePreviews
 import com.desarrollodroide.nextcloudapps.ui.R
 
 /** What to do with something that changed on the device and on the server at the same time. */
@@ -199,10 +200,10 @@ private fun VersionPreview(label: String, body: String) {
     }
 }
 
-@Preview(showBackground = true, heightDp = 720)
+@ThemePreviews
 @Composable
 private fun ConflictChoicePreview() {
-    MaterialTheme {
+    AppTheme {
         Column(modifier = Modifier.padding(20.dp)) {
             ConflictChoice(
                 title = "Shopping list",

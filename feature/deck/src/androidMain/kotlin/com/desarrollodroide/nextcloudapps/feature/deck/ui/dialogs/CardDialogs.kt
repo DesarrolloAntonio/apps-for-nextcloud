@@ -6,6 +6,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.desarrollodroide.nextcloudapps.deck.R
+import com.desarrollodroide.nextcloudapps.feature.ui.components.ConfirmDeleteDialog
 import com.desarrollodroide.nextcloudapps.model.deck.Board
 import com.desarrollodroide.nextcloudapps.model.deck.Card
 import com.desarrollodroide.nextcloudapps.model.deck.Stack
@@ -76,9 +77,10 @@ fun CardDialogs(
                 }
             )
         }
-        CardDialog.Kind.DELETE -> DeleteDialog(
+        CardDialog.Kind.DELETE -> ConfirmDeleteDialog(
             title = stringResource(R.string.deck_delete_card),
             text = stringResource(R.string.deck_delete_this_cant_be_undone, card.title),
+            icon = null,
             onDismiss = onDismiss,
             onConfirm = {
                 actions.onDelete(card)

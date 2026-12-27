@@ -18,25 +18,19 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.automirrored.filled.ViewList
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Sync
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -45,7 +39,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -70,7 +63,9 @@ import com.desarrollodroide.nextcloudapps.feature.ui.components.AppCreateFab
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenu
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenuSelectableItem
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppPane
+import com.desarrollodroide.nextcloudapps.feature.ui.components.AppPaneBar
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppSearchField
+import com.desarrollodroide.nextcloudapps.feature.ui.components.ConfirmDeleteDialog
 import com.desarrollodroide.nextcloudapps.feature.ui.components.ErrorContent
 import com.desarrollodroide.nextcloudapps.feature.ui.components.FocusSink
 import com.desarrollodroide.nextcloudapps.feature.ui.components.TopBarButton
@@ -156,7 +151,11 @@ fun BookmarksListPaneContent(
     }
 
     if (asksToEmptyTrash) {
-        EmptyTrashDialog(
+        ConfirmDeleteDialog(
+            title = stringResource(R.string.bookmarks_empty_trash_question),
+            text = stringResource(R.string.bookmarks_this_will_permanently_delete_all_items),
+            confirmText = stringResource(R.string.bookmarks_empty_trash),
+            icon = null,
             onDismiss = { asksToEmptyTrash = false },
             onConfirm = {
                 asksToEmptyTrash = false
@@ -183,18 +182,44 @@ private fun BookmarksBar(
     onBackClick: (() -> Unit)?,
     onEmptyTrash: () -> Unit
 ) {
-    Column {
-        // FIRST on purpose: the automatic focus on entry lands here instead of on the search field, so the
-        // keyboard does not open by itself.
-        FocusSink()
-        if (state.isBulkMode) {
+    if (state.isBulkMode) {
+        Column {
+            // As in an `AppPaneBar`: the focus on entry lands here and not on a button.
+            FocusSink()
             BulkEditingBar(
                 selectedCount = state.selectedBookmarks.size,
                 actions = actions.selection,
                 allowsEditing = state.activeFilter != BookmarkFilter.TRASH
             )
-        } else {
-            ViewBar(state, actions, onBackClick, onEmptyTrash)
+        }
+    } else {
+        ViewBar(state, actions, onBackClick, onEmptyTrash)
+    }
+}
+
+@Composable
+private fun ViewBar(
+    state: BookmarksUiState,
+    actions: BookmarksListActions,
+    onBackClick: (() -> Unit)?,
+    onEmptyTrash: () -> Unit
+) {
+    // Up the folders and, with none above, wherever `onBackClick` goes, which is null on tablets because the two panes
+    // are in view. The arrow is only there if it has somewhere to go.
+    val hasArrow = state.folderStack.isNotEmpty() || onBackClick != null
+    AppPaneBar(
+        title = { ViewName(state) },
+        onBackClick = if (hasArrow) ({ if (!actions.onUp()) onBackClick?.invoke() }) else null,
+        actions = {
+            PendingButton(state.pendingSyncCount, onClick = actions.onRefresh)
+            val hasSomething = state.bookmarks.isNotEmpty() || state.currentFolderChildren.isNotEmpty()
+            if (state.activeFilter == BookmarkFilter.TRASH && hasSomething) EmptyTrashButton(onEmptyTrash)
+            ViewModeButton(state.viewMode, actions.onViewModeChange)
+            // Only where the order really applies. In Recent, Frequently clicked and the views that come straight from
+            // the server the menu would open and the list would not change.
+            if (state.activeFilter.supportsSorting) SortButton(state.sortBy, actions.onSortChange)
+        },
+        below = {
             AppSearchField(
                 value = state.searchQuery,
                 onValueChange = actions.onQueryChange,
@@ -208,31 +233,6 @@ private fun BookmarksBar(
             }
             if (tags.isNotEmpty()) TagChips(tags, state.selectedTags, actions.onTagClick)
         }
-    }
-}
-
-/** Not an `AppPaneBar`: the way to the folder would not look the same under the name. */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun ViewBar(
-    state: BookmarksUiState,
-    actions: BookmarksListActions,
-    onBackClick: (() -> Unit)?,
-    onEmptyTrash: () -> Unit
-) {
-    TopAppBar(
-        title = { ViewName(state) },
-        navigationIcon = { UpButton(state, actions.onUp, onBackClick) },
-        actions = {
-            PendingButton(state.pendingSyncCount, onClick = actions.onRefresh)
-            val hasSomething = state.bookmarks.isNotEmpty() || state.currentFolderChildren.isNotEmpty()
-            if (state.activeFilter == BookmarkFilter.TRASH && hasSomething) EmptyTrashButton(onEmptyTrash)
-            ViewModeButton(state.viewMode, actions.onViewModeChange)
-            // Only where the order really applies. In Recent, Frequently clicked and the views that come straight from
-            // the server the menu would open and the list would not change.
-            if (state.activeFilter.supportsSorting) SortButton(state.sortBy, actions.onSortChange)
-        },
-        colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
     )
 }
 
@@ -270,20 +270,6 @@ private val BookmarkFilter.title: Int
         BookmarkFilter.UNTAGGED -> R.string.bookmarks_untagged
         BookmarkFilter.TRASH -> R.string.bookmarks_trash
     }
-
-/**
- * Goes up the folders and, when there is none above, does [onBackClick], which is null on tablets because the two panes
- * are in view. It is only there if it has somewhere to go.
- */
-@Composable
-private fun UpButton(state: BookmarksUiState, onUp: () -> Boolean, onBackClick: (() -> Unit)?) {
-    if (state.folderStack.isEmpty() && onBackClick == null) return
-    TopBarButton(
-        icon = Icons.AutoMirrored.Filled.ArrowBack,
-        contentDescription = stringResource(UiR.string.common_back),
-        onClick = { if (!onUp()) onBackClick?.invoke() }
-    )
-}
 
 /**
  * The changes made offline: pressing uploads them now and refreshes. Bookmarks have no conflicts, so there is no
@@ -421,21 +407,4 @@ private fun NewBookmarkButton(state: BookmarksUiState, isInTheWay: Boolean, onCl
             onClick = onClick
         )
     }
-}
-
-@Composable
-private fun EmptyTrashDialog(onDismiss: () -> Unit, onConfirm: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.bookmarks_empty_trash_question)) },
-        text = { Text(stringResource(R.string.bookmarks_this_will_permanently_delete_all_items)) },
-        confirmButton = {
-            TextButton(onClick = onConfirm) {
-                Text(stringResource(R.string.bookmarks_empty_trash), color = MaterialTheme.colorScheme.error)
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(UiR.string.common_cancel)) }
-        }
-    )
 }

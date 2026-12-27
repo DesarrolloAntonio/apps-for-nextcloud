@@ -66,6 +66,8 @@ class FakeAuthRepository : AuthRepository {
     var savedCredentials: SavedCredentials? = null
     /** Null = it is a Nextcloud and answers from the address it is asked at. */
     var validateServerResult: ServerValidationResult? = null
+    /** While it is not completed, the server does not answer. */
+    var validateServerGate: CompletableDeferred<Unit>? = null
     var probeLoginEndpointResult: ServerValidationResult? = null
 
     fun validAt(serverUrl: String) = ServerValidationResult.Valid(
@@ -133,6 +135,7 @@ class FakeAuthRepository : AuthRepository {
 
     override suspend fun validateServer(serverUrl: String): ServerValidationResult {
         validateServerCalls.add(serverUrl)
+        validateServerGate?.await()
         return validateServerResult ?: validAt(serverUrl)
     }
 

@@ -25,6 +25,7 @@ import com.desarrollodroide.nextcloudapps.feature.deck.ui.dialogs.RenameDialog
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.models.DeckUiState
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.models.boardIds
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppCreateFab
+import com.desarrollodroide.nextcloudapps.feature.ui.components.AppPane
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppPaneBar
 import com.desarrollodroide.nextcloudapps.feature.ui.components.TopBarButton
 import com.desarrollodroide.nextcloudapps.feature.ui.theme.AppTheme
@@ -90,10 +91,9 @@ fun BoardListPaneContent(
 ) {
     var dialog by rememberSaveable { mutableStateOf<BoardListDialog?>(null) }
 
-    DeckListPane(
-        bar = {
-            BoardListBar(pendingCount, isExpanded, onBackClick, onOpen = { dialog = it })
-        },
+    AppPane(
+        bar = { BoardListBar(pendingCount, isExpanded, onBackClick, onOpen = { dialog = it }) },
+        isUnderSystemBar = true,
         // Without boards it is said in place of the list, and stays.
         snackbar = rememberErrorSnackbar(state.error.takeIf { state.boards.isNotEmpty() }, actions.onErrorShown),
         floatingButton = {
@@ -104,7 +104,7 @@ fun BoardListPaneContent(
                 )
             }
         }
-    ) { top ->
+    ) { room ->
         BoardListContent(
             state = state,
             actions = actions,
@@ -122,7 +122,7 @@ fun BoardListPaneContent(
                     BoardMenuAction.Delete -> dialog = BoardListDialog.Delete(board.id)
                 }
             },
-            topPadding = top,
+            topPadding = room.calculateTopPadding(),
             bottomPadding = if (isExpanded) 0.dp else 88.dp // room for the FAB
         )
     }

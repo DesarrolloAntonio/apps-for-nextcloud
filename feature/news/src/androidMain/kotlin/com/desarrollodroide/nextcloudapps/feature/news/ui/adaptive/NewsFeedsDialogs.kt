@@ -35,6 +35,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.desarrollodroide.nextcloudapps.feature.news.ui.components.previewNews
+import com.desarrollodroide.nextcloudapps.feature.ui.components.ConfirmDeleteDialog
 import com.desarrollodroide.nextcloudapps.feature.ui.theme.AppTheme
 import com.desarrollodroide.nextcloudapps.feature.ui.theme.ThemePreviews
 import com.desarrollodroide.nextcloudapps.model.news.NewsFeed
@@ -101,10 +102,11 @@ internal fun NewsFeedsDialogs(
             )
         }
         NewsFeedsDialog.DELETE_FEED -> feed?.let {
-            DeleteDialog(
+            ConfirmDeleteDialog(
                 title = stringResource(R.string.news_unsubscribe_question),
                 text = stringResource(R.string.news_and_its_articles_will_be_removed_from_the, it.title),
                 confirmText = stringResource(R.string.news_unsubscribe),
+                icon = null,
                 onDismiss = onDismiss,
                 onConfirm = {
                     actions.onDeleteFeed(it.id)
@@ -136,10 +138,10 @@ internal fun NewsFeedsDialogs(
             )
         }
         NewsFeedsDialog.DELETE_FOLDER -> folder?.let {
-            DeleteDialog(
+            ConfirmDeleteDialog(
                 title = stringResource(R.string.news_delete_folder),
                 text = stringResource(R.string.news_will_be_removed_its_feeds_are_kept_outside, it.name),
-                confirmText = stringResource(UiR.string.common_delete),
+                icon = null,
                 onDismiss = onDismiss,
                 onConfirm = {
                     actions.onDeleteFolder(it.id)
@@ -177,25 +179,6 @@ private fun TextDialog(
             TextButton(onClick = { onConfirm(text) }, enabled = text.isNotBlank() && text.trim() != initialText) {
                 Text(confirmText)
             }
-        },
-        dismissButton = { CancelButton(onDismiss) }
-    )
-}
-
-@Composable
-private fun DeleteDialog(
-    title: String,
-    text: String,
-    confirmText: String,
-    onDismiss: () -> Unit,
-    onConfirm: () -> Unit
-) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(title) },
-        text = { Text(text) },
-        confirmButton = {
-            TextButton(onClick = onConfirm) { Text(confirmText, color = MaterialTheme.colorScheme.error) }
         },
         dismissButton = { CancelButton(onDismiss) }
     )

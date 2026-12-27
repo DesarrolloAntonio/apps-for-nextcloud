@@ -23,13 +23,16 @@ import com.desarrollodroide.nextcloudapps.ui.R
  *
  * It fills the width; the margins around it are up to the caller. On a screen that opens with it in view, put a
  * [FocusSink] before it or the keyboard opens by itself.
+ *
+ * @param onClear what the button to clear it does. By default it only empties it, and the keyboard stays.
  */
 @Composable
 fun AppSearchField(
     value: String,
     onValueChange: (String) -> Unit,
     placeholder: String,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onClear: () -> Unit = { onValueChange("") }
 ) {
     TextField(
         value = value,
@@ -50,7 +53,7 @@ fun AppSearchField(
         },
         trailingIcon = {
             if (value.isNotEmpty()) {
-                IconButton(onClick = { onValueChange("") }) {
+                IconButton(onClick = onClear) {
                     Icon(
                         imageVector = Icons.Default.Clear,
                         contentDescription = stringResource(R.string.common_clear_search),

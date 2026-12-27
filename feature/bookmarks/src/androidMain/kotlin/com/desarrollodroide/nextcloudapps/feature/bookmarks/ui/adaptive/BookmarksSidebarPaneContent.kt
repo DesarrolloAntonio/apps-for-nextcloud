@@ -32,8 +32,6 @@ import androidx.compose.material.icons.outlined.CreateNewFolder
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -57,18 +55,17 @@ import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenu
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenuDivider
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenuItem
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppMenuAccent
+import com.desarrollodroide.nextcloudapps.feature.ui.components.AppPane
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppPaneBar
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppSearchField
-import com.desarrollodroide.nextcloudapps.feature.ui.components.BackdropBlurTopBar
 import com.desarrollodroide.nextcloudapps.feature.ui.components.FocusSink
 import com.desarrollodroide.nextcloudapps.feature.ui.components.ListGroupPosition
 import com.desarrollodroide.nextcloudapps.feature.ui.components.PullToRefresh
 import com.desarrollodroide.nextcloudapps.feature.ui.components.SectionLabel
 import com.desarrollodroide.nextcloudapps.feature.ui.components.SidebarItem
 import com.desarrollodroide.nextcloudapps.feature.ui.components.TopBarButton
-import com.desarrollodroide.nextcloudapps.feature.ui.components.backdropBlurSource
 import com.desarrollodroide.nextcloudapps.feature.ui.components.connectedListItemShape
-import com.desarrollodroide.nextcloudapps.feature.ui.components.rememberBackdropBlurState
+import com.desarrollodroide.nextcloudapps.feature.ui.components.positionOf
 import com.desarrollodroide.nextcloudapps.ui.R as UiR
 
 /** What can be done in the sidebar of Bookmarks. */
@@ -106,38 +103,24 @@ fun BookmarksSidebarPaneContent(
     isExpanded: Boolean,
     onBackClick: () -> Unit
 ) {
-    val blur = rememberBackdropBlurState()
     // On tablets the list tells the notices, since it is in view at the same time. On phones they are needed here too:
     // "Couldn't sync" would only be told after entering a list, too late to make sense.
     val notices = rememberNotices(state.snackbarMessage.takeIf { !isExpanded }, actions.onNoticeShown)
 
-    // Not an `AppPane`: its content ends above the navigation bar, and this list goes on under it.
-    Scaffold(
-        modifier = Modifier.fillMaxSize(),
-        containerColor = MaterialTheme.colorScheme.background,
-        snackbarHost = { SnackbarHost(notices) },
-        topBar = {
-            BackdropBlurTopBar(state = blur) {
-                AppPaneBar(
-                    title = stringResource(UiR.string.common_bookmarks),
-                    onBackClick = onBackClick,
-                    // A FAB on phones; on tablets it would cover the ⋮ of a folder.
-                    actions = { if (isExpanded) AddButton(actions) }
-                )
-            }
+    AppPane(
+        bar = {
+            AppPaneBar(
+                title = stringResource(UiR.string.common_bookmarks),
+                onBackClick = onBackClick,
+                // A FAB on phones; on tablets it would cover the ⋮ of a folder.
+                actions = { if (isExpanded) AddButton(actions) }
+            )
         },
-        floatingActionButton = { if (!isExpanded) AddFab(actions) }
-    ) { insets ->
-        val top = insets.calculateTopPadding()
-        val room = PaddingValues(top = if (blur.isSupported) top else 0.dp)
-        PullToRefresh(
-            isRefreshing = state.isRefreshing,
-            onRefresh = actions.onRefresh,
-            room = room,
-            modifier = Modifier
-                .padding(top = if (blur.isSupported) 0.dp else top)
-                .backdropBlurSource(blur)
-        ) {
+        isUnderSystemBar = true,
+        snackbar = notices,
+        floatingButton = { if (!isExpanded) AddFab(actions) }
+    ) { room ->
+        PullToRefresh(state.isRefreshing, actions.onRefresh, room) {
             // The tag search is a `TextField` inside the list. When coming back from a tag, the `LazyColumn` restores
             // its position with the field already visible, and the pane's initial focus would go to it: the keyboard
             // would pop up and the list would jump. Tapping the field still focuses it normally.
@@ -200,13 +183,6 @@ private fun SidebarList(state: BookmarksUiState, actions: BookmarksSidebarAction
 
         item { Spacer(modifier = Modifier.height(32.dp)) }
     }
-}
-
-private fun positionOf(index: Int, size: Int): ListGroupPosition = when {
-    size == 1 -> ListGroupPosition.Single
-    index == 0 -> ListGroupPosition.Top
-    index == size - 1 -> ListGroupPosition.Bottom
-    else -> ListGroupPosition.Middle
 }
 
 // region Views

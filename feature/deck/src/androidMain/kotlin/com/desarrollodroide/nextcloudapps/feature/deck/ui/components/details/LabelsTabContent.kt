@@ -43,8 +43,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.desarrollodroide.nextcloudapps.deck.R
 import com.desarrollodroide.nextcloudapps.feature.deck.previewdata.DeckPreviewData
-import com.desarrollodroide.nextcloudapps.feature.deck.ui.dialogs.DeleteDialog
 import com.desarrollodroide.nextcloudapps.feature.deck.utils.ColorUtils
+import com.desarrollodroide.nextcloudapps.feature.ui.components.ConfirmDeleteDialog
 import com.desarrollodroide.nextcloudapps.feature.ui.theme.AppTheme
 import com.desarrollodroide.nextcloudapps.feature.ui.theme.ThemePreviews
 import com.desarrollodroide.nextcloudapps.model.deck.Label
@@ -114,9 +114,10 @@ private fun LabelDialogs(dialog: LabelDialog?, labels: List<Label>, actions: Lab
             )
         }
         is LabelDialog.Delete -> labels.find { it.id == dialog.labelId }?.let { label ->
-            DeleteDialog(
+            ConfirmDeleteDialog(
                 title = stringResource(R.string.deck_delete_label),
                 text = stringResource(R.string.deck_are_you_sure_you_want_to_delete_this_will, label.title),
+                icon = null,
                 onDismiss = onDismiss,
                 onConfirm = {
                     actions.onDelete(label.id)

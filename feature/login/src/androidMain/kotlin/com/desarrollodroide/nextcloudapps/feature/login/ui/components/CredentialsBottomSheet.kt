@@ -35,17 +35,23 @@ import com.desarrollodroide.nextcloudapps.feature.ui.text.asString
 import com.desarrollodroide.nextcloudapps.login.R
 import com.desarrollodroide.nextcloudapps.ui.R as UiR
 
+/** What can be done to sign in with a name and a password. */
+internal data class CredentialsActions(
+    /** Opens the sheet or closes it. */
+    val onToggle: () -> Unit,
+    val onUsernameChange: (String) -> Unit,
+    val onPasswordChange: (String) -> Unit,
+    val onRememberChange: (Boolean) -> Unit,
+    val onSignIn: () -> Unit
+)
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun CredentialsBottomSheet(
     serverUrl: String,
     manualLoginState: ManualLoginState,
     loginUiState: LoginUiState,
-    onManualUsernameChange: (String) -> Unit,
-    onManualPasswordChange: (String) -> Unit,
-    onRememberSessionChange: (Boolean) -> Unit,
-    onManualLogin: () -> Unit,
-    onDismiss: () -> Unit,
+    actions: CredentialsActions,
     sheetState: SheetState
 ) {
     val usernameFocusRequester = remember { FocusRequester() }
@@ -60,7 +66,7 @@ internal fun CredentialsBottomSheet(
             manualLoginState.password.isNotBlank()
 
     ModalBottomSheet(
-        onDismissRequest = onDismiss,
+        onDismissRequest = actions.onToggle,
         sheetState = sheetState,
         containerColor = MaterialTheme.colorScheme.surface,
         dragHandle = { BottomSheetDefaults.DragHandle() },
@@ -92,7 +98,7 @@ internal fun CredentialsBottomSheet(
                     fontWeight = FontWeight.Bold
                 )
                 IconButton(
-                    onClick = onDismiss,
+                    onClick = actions.onToggle,
                     modifier = Modifier
                         .background(
                             color = MaterialTheme.colorScheme.surfaceVariant,
@@ -118,7 +124,7 @@ internal fun CredentialsBottomSheet(
             // Username field
             StyledTextField(
                 value = manualLoginState.username,
-                onValueChange = onManualUsernameChange,
+                onValueChange = actions.onUsernameChange,
                 placeholder = stringResource(R.string.login_username),
                 leadingIcon = Icons.Default.Person,
                 contentType = ContentType.Username,
@@ -137,7 +143,7 @@ internal fun CredentialsBottomSheet(
             // Password field
             StyledTextField(
                 value = manualLoginState.password,
-                onValueChange = onManualPasswordChange,
+                onValueChange = actions.onPasswordChange,
                 placeholder = stringResource(R.string.login_password),
                 leadingIcon = Icons.Default.Lock,
                 contentType = ContentType.Password,
@@ -151,7 +157,7 @@ internal fun CredentialsBottomSheet(
                     imeAction = ImeAction.Go
                 ),
                 keyboardActions = KeyboardActions(
-                    onGo = { onManualLogin() }
+                    onGo = { actions.onSignIn() }
                 ),
                 modifier = Modifier.focusRequester(passwordFocusRequester)
             )
@@ -163,7 +169,7 @@ internal fun CredentialsBottomSheet(
             ) {
                 Switch(
                     checked = manualLoginState.rememberSession,
-                    onCheckedChange = onRememberSessionChange,
+                    onCheckedChange = actions.onRememberChange,
                     colors = SwitchDefaults.colors(
                         checkedThumbColor = Color.White,
                         checkedTrackColor = MaterialTheme.colorScheme.primary
@@ -210,7 +216,7 @@ internal fun CredentialsBottomSheet(
 
             // Sign In button
             Button(
-                onClick = onManualLogin,
+                onClick = actions.onSignIn,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(54.dp),

@@ -30,20 +30,15 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
-import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.Inventory2
 import androidx.compose.material.icons.outlined.Schedule
-import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.SearchOff
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TextField
-import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -69,6 +64,7 @@ import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.board.Board
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.models.DeckUiState
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.models.activeBoards
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.models.archivedBoards
+import com.desarrollodroide.nextcloudapps.feature.ui.components.AppSearchField
 import com.desarrollodroide.nextcloudapps.feature.ui.components.ErrorContent
 import com.desarrollodroide.nextcloudapps.feature.ui.components.PullToRefresh
 import com.desarrollodroide.nextcloudapps.feature.ui.text.asString
@@ -314,47 +310,17 @@ private fun ArchivedHeader(count: Int, isOpen: Boolean, onClick: () -> Unit) {
     }
 }
 
-/** An `AppSearchField` that puts the keyboard away when it is cleared. */
 @Composable
 private fun BoardSearchField(query: String, onQueryChange: (String) -> Unit, modifier: Modifier = Modifier) {
     val focusManager = LocalFocusManager.current
-    val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    TextField(
+    AppSearchField(
         value = query,
         onValueChange = onQueryChange,
-        modifier = modifier.fillMaxWidth(),
-        placeholder = { Text(text = stringResource(R.string.deck_search_boards), color = muted.copy(alpha = 0.6f)) },
-        leadingIcon = {
-            Icon(
-                Icons.Outlined.Search,
-                contentDescription = stringResource(UiR.string.common_search),
-                tint = muted.copy(alpha = 0.6f)
-            )
-        },
-        trailingIcon = {
-            if (query.isNotEmpty()) {
-                IconButton(
-                    onClick = {
-                        onQueryChange("")
-                        focusManager.clearFocus()
-                    }
-                ) {
-                    Icon(
-                        Icons.Outlined.Close,
-                        contentDescription = stringResource(UiR.string.common_clear_search),
-                        tint = muted
-                    )
-                }
-            }
-        },
-        colors = TextFieldDefaults.colors(
-            focusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
-            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
-            focusedIndicatorColor = Color.Transparent,
-            unfocusedIndicatorColor = Color.Transparent,
-            cursorColor = MaterialTheme.colorScheme.primary
-        ),
-        shape = RoundedCornerShape(28.dp),
-        singleLine = true
+        placeholder = stringResource(R.string.deck_search_boards),
+        modifier = modifier,
+        onClear = {
+            onQueryChange("")
+            focusManager.clearFocus()
+        }
     )
 }

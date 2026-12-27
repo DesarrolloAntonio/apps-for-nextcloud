@@ -69,4 +69,19 @@ class RepositoryRulesTest {
         emptyList(),
         kotlin("/src/[a-zA-Z]*Test/").having(Regex("""^import (io\.mockk|org\.mockito|app\.cash\.turbine)\."""))
     )
+
+    /**
+     * A color written by hand follows neither the dark theme nor the palette of the user: it has to come from
+     * `MaterialTheme.colorScheme`. These are the ones there are. When one goes, its number goes down with it.
+     */
+    @Test
+    fun `no feature writes more colors by hand`() {
+        val today = mapOf("deck" to 17, "login" to 2, "news" to 4, "notes" to 2, "settings" to 27, "ui" to 19)
+        val written = kotlin("/feature/[a-z]+/src/androidMain/")
+            // The theme is where they have to be.
+            .filterNot { it.invariantSeparatorsPath.endsWith("/feature/ui/theme/Color.kt") }
+            .groupingBy { it.relativeTo(root).invariantSeparatorsPath.split("/")[1] }
+            .fold(0) { count, file -> count + Regex("""\bColor\(0x""").findAll(file.readText()).count() }
+        assertEquals(emptyMap(), written.filter { (feature, count) -> count > (today[feature] ?: 0) })
+    }
 }

@@ -22,17 +22,12 @@ import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.MarkEmailUnread
 import androidx.compose.material.icons.filled.RssFeed
 import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextField
-import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -49,12 +44,13 @@ import com.desarrollodroide.nextcloudapps.feature.news.ui.components.CountPill
 import com.desarrollodroide.nextcloudapps.feature.news.ui.components.NewsErrorBanner
 import com.desarrollodroide.nextcloudapps.feature.news.ui.components.NewsFeedItem
 import com.desarrollodroide.nextcloudapps.feature.news.ui.components.NewsFolderItem
-import com.desarrollodroide.nextcloudapps.feature.news.ui.components.positionOf
 import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsFilter
 import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsUiState
+import com.desarrollodroide.nextcloudapps.feature.ui.components.AppSearchField
 import com.desarrollodroide.nextcloudapps.feature.ui.components.ListGroupPosition
 import com.desarrollodroide.nextcloudapps.feature.ui.components.PullToRefresh
 import com.desarrollodroide.nextcloudapps.feature.ui.components.SectionLabel
+import com.desarrollodroide.nextcloudapps.feature.ui.components.positionOf
 import com.desarrollodroide.nextcloudapps.feature.ui.text.asString
 import com.desarrollodroide.nextcloudapps.model.news.NewsFeed
 import com.desarrollodroide.nextcloudapps.model.text.UiText
@@ -80,7 +76,7 @@ internal fun NewsFeedsContent(
     PullToRefresh(
         isRefreshing = state.isRefreshing && !isExpanded,
         onRefresh = actions.onRefresh,
-        room = PaddingValues(top = room.calculateTopPadding())
+        room = room
     ) {
         if (state.isLoading && state.feeds.isEmpty() && state.visibleFolders.isEmpty()) {
             LoadingFeeds(state.initialSyncProgress)
@@ -203,48 +199,15 @@ private fun FeedsList(
 @Composable
 private fun ArticleSearchField(query: String, onQueryChange: (String) -> Unit) {
     val focusManager = LocalFocusManager.current
-    val colors = MaterialTheme.colorScheme
-    TextField(
+    AppSearchField(
         value = query,
         onValueChange = onQueryChange,
-        modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
-        placeholder = {
-            Text(
-                text = stringResource(R.string.news_search_all_articles),
-                color = colors.onSurfaceVariant.copy(alpha = 0.6f)
-            )
-        },
-        leadingIcon = {
-            Icon(
-                Icons.Outlined.Search,
-                contentDescription = stringResource(UiR.string.common_search),
-                tint = colors.onSurfaceVariant.copy(alpha = 0.6f)
-            )
-        },
-        trailingIcon = {
-            if (query.isNotEmpty()) {
-                IconButton(onClick = {
-                    onQueryChange("")
-                    focusManager.clearFocus()
-                }) {
-                    Icon(
-                        Icons.Outlined.Close,
-                        contentDescription = stringResource(UiR.string.common_clear_search),
-                        tint = colors.onSurfaceVariant
-                    )
-                }
-            }
-        },
-        colors = TextFieldDefaults.colors(
-            // `surfaceContainer` and not `surface`: it has to stand out from the background without an elevation.
-            focusedContainerColor = colors.surfaceContainer,
-            unfocusedContainerColor = colors.surfaceContainer,
-            focusedIndicatorColor = Color.Transparent,
-            unfocusedIndicatorColor = Color.Transparent,
-            cursorColor = colors.primary
-        ),
-        shape = RoundedCornerShape(28.dp),
-        singleLine = true
+        placeholder = stringResource(R.string.news_search_all_articles),
+        modifier = Modifier.padding(bottom = 8.dp),
+        onClear = {
+            onQueryChange("")
+            focusManager.clearFocus()
+        }
     )
 }
 

@@ -1,5 +1,4 @@
 <resources>
-    <string name="login_loading">Cargando…</string>
     <string name="login_close_scanner">Cerrar escáner</string>
     <string name="login_point_the_camera_at_the_qr_code_from">Apunta con la cámara al código QR de\nAjustes → Seguridad → Crear nueva contraseña de app</string>
     <string name="login_camera_access_is_needed_to_scan_the_login">Hace falta la cámara para escanear el código de inicio de sesión. Puedes dar permiso en los ajustes de Android → Aplicaciones → Apps for Nextcloud → Permisos, o iniciar sesión con la dirección de tu servidor.</string>

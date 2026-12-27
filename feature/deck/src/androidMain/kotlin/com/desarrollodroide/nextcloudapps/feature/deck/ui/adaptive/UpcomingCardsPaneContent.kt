@@ -1,7 +1,6 @@
 package com.desarrollodroide.nextcloudapps.feature.deck.ui.adaptive
 
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.LinearProgressIndicator
@@ -18,6 +17,7 @@ import com.desarrollodroide.nextcloudapps.feature.deck.ui.components.card.NoCard
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.content.UpcomingCardsContent
 import com.desarrollodroide.nextcloudapps.feature.deck.ui.models.UpcomingCardsUiState
 import com.desarrollodroide.nextcloudapps.feature.deck.utils.DateUtils
+import com.desarrollodroide.nextcloudapps.feature.ui.components.AppPane
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppPaneBar
 import com.desarrollodroide.nextcloudapps.feature.ui.components.PullToRefresh
 import com.desarrollodroide.nextcloudapps.feature.ui.theme.AppTheme
@@ -39,15 +39,17 @@ fun UpcomingCardsPaneContent(
     snackbar: SnackbarHostState,
     onBackClick: (() -> Unit)?
 ) {
-    DeckListPane(
+    AppPane(
         bar = { AppPaneBar(title = stringResource(R.string.deck_upcoming_cards), onBackClick = onBackClick) },
+        isUnderSystemBar = true,
         snackbar = snackbar
-    ) { top ->
+    ) { room ->
+        val top = room.calculateTopPadding()
         PullToRefresh(
             // The progress bar below says that the boards are arriving: this is only the gesture.
             isRefreshing = false,
             onRefresh = actions.onRefresh,
-            room = PaddingValues(top = top)
+            room = room
         ) {
             Box {
                 UpcomingCardsContent(state, actions, topPadding = top)

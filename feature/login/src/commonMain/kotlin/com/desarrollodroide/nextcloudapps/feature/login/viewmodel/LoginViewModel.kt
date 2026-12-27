@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import co.touchlab.kermit.Logger
 import com.desarrollodroide.nextcloudapps.common.utils.isValidServerUrl
+import com.desarrollodroide.nextcloudapps.common.utils.suspendRunCatching
 import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.LoginUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.SessionUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.UnsentChangesException
@@ -98,8 +99,9 @@ class LoginViewModel(
      * [startLoginFlow]. The outcome is rendered inline under the server
      * field, so the user gets feedback before they ever tap Connect.
      *
-     * `collectLatest` cancels an in-flight `validateServer()` call if the
-     * user keeps typing — we never show the outcome of a stale URL.
+     * `collectLatest` cancels an in-flight `validateServer()` call when a new
+     * URL is about to be checked. In the silence before that the old call can
+     * still answer, so [showValidation] leaves out the outcome of a stale URL.
      *
      * `drop(1)` skips the initial default URL emission so we don't fire a
      * validation request the moment the screen opens (that would feel like
@@ -141,14 +143,15 @@ class LoginViewModel(
             }
         }
 
-    private suspend fun runInlineValidation(url: String) {
-        _loginFormState.update {
-            it.copy(serverValidation = ServerValidationUiState.Checking)
-        }
+    /** Only while [url] is still the one in the field. */
+    private fun showValidation(url: String, validation: ServerValidationUiState) = _loginFormState.update {
+        if (it.serverUrl.trim() == url) it.copy(serverValidation = validation) else it
+    }
 
-        val result = try {
-            validateServer(url)
-        } catch (e: Exception) {
+    private suspend fun runInlineValidation(url: String) {
+        showValidation(url, ServerValidationUiState.Checking)
+
+        val result = suspendRunCatching { validateServer(url) }.getOrElse { e ->
             logger.w(e) { "Inline validation threw unexpectedly" }
             ServerValidationResult.Unknown(cause = e.message)
         }
@@ -163,7 +166,7 @@ class LoginViewModel(
                 )
         }
         logger.d { "Inline validation result for $url -> $uiState" }
-        _loginFormState.update { it.copy(serverValidation = uiState) }
+        showValidation(url, uiState)
     }
 
     /**

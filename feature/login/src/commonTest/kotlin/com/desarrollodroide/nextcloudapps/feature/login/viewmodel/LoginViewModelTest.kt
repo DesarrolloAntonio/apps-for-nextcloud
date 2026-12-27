@@ -3,6 +3,7 @@ package com.desarrollodroide.nextcloudapps.feature.login.viewmodel
 import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.LoginUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.SessionUseCase
 import com.desarrollodroide.nextcloudapps.feature.login.ui.models.LoginUiState
+import com.desarrollodroide.nextcloudapps.feature.login.ui.models.ServerValidationUiState
 import com.desarrollodroide.nextcloudapps.model.AuthResult
 import com.desarrollodroide.nextcloudapps.model.PollEndpoint
 import com.desarrollodroide.nextcloudapps.model.PollResponse
@@ -263,6 +264,38 @@ class LoginViewModelTest {
         viewModel.updateServerUrl("not a url")
 
         assertTrue(viewModel.loginFormState.value.urlError)
+    }
+
+    // The answer about an address arrives when another one is already typed, in the pause before that one is checked.
+
+    private fun validationOf(viewModel: LoginViewModel) = viewModel.loginFormState.value.serverValidation
+
+    @Test
+    fun `the answer about the previous address is not shown with the new one`() = runTest {
+        authRepo.validateServerGate = CompletableDeferred()
+        val viewModel = createViewModel()
+        viewModel.updateServerUrl("https://old.example.com")
+        advanceTimeBy(1_000)
+        assertEquals(ServerValidationUiState.Checking, validationOf(viewModel))
+
+        viewModel.updateServerUrl("https://new.example.com")
+        authRepo.validateServerGate?.complete(Unit)
+        advanceTimeBy(100)
+
+        assertEquals(ServerValidationUiState.Idle, validationOf(viewModel))
+    }
+
+    @Test
+    fun `the new address gets its own answer`() = runTest {
+        val viewModel = createViewModel()
+        viewModel.updateServerUrl("https://old.example.com")
+        advanceTimeBy(1_000)
+
+        viewModel.updateServerUrl("https://new.example.com")
+        advanceTimeBy(1_000)
+
+        assertEquals(listOf("https://old.example.com", "https://new.example.com"), authRepo.validateServerCalls)
+        assertEquals(ServerValidationUiState.Valid(version = "33.0.0"), validationOf(viewModel))
     }
 
     @Test

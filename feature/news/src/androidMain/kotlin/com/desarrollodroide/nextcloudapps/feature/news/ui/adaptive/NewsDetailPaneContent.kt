@@ -3,7 +3,6 @@ package com.desarrollodroide.nextcloudapps.feature.news.ui.adaptive
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -23,7 +22,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -42,11 +40,9 @@ import com.desarrollodroide.nextcloudapps.feature.news.ui.components.pullToDismi
 import com.desarrollodroide.nextcloudapps.feature.news.ui.components.rememberPullToDismiss
 import com.desarrollodroide.nextcloudapps.feature.news.ui.components.shareArticle
 import com.desarrollodroide.nextcloudapps.feature.news.ui.content.NewsDetailContent
+import com.desarrollodroide.nextcloudapps.feature.ui.components.AppPane
 import com.desarrollodroide.nextcloudapps.feature.ui.components.BackdropBlurBottomBar
-import com.desarrollodroide.nextcloudapps.feature.ui.components.BackdropBlurTopBar
 import com.desarrollodroide.nextcloudapps.feature.ui.components.TopBarButton
-import com.desarrollodroide.nextcloudapps.feature.ui.components.backdropBlurSource
-import com.desarrollodroide.nextcloudapps.feature.ui.components.rememberBackdropBlurState
 import com.desarrollodroide.nextcloudapps.feature.ui.theme.AppTheme
 import com.desarrollodroide.nextcloudapps.feature.ui.theme.ThemePreviews
 import com.desarrollodroide.nextcloudapps.model.news.NewsItem
@@ -77,40 +73,31 @@ fun NewsDetailPaneContent(
     onBackClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val blur = rememberBackdropBlurState()
     val pull = rememberPullToDismiss(onDismiss = onBackClick)
 
+    // What is left behind when the article is pulled down.
     Box(modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-        Scaffold(
-            modifier = Modifier.fillMaxSize().pullToDismiss(pull),
-            containerColor = Color.Transparent,
-            topBar = { BackdropBlurTopBar(state = blur) { DetailTopBar(onBackClick) } },
-            bottomBar = {
+        AppPane(
+            bar = { DetailTopBar(onBackClick) },
+            modifier = Modifier.pullToDismiss(pull),
+            bottomBar = { blur ->
                 BackdropBlurBottomBar(state = blur) {
                     DetailToolbar(item, previous, next, actions, isBlurred = blur.isSupported)
                 }
             }
-        ) { insets ->
-            val bars = PaddingValues(top = insets.calculateTopPadding(), bottom = insets.calculateBottomPadding())
-            val none = PaddingValues(0.dp)
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(if (blur.isSupported) none else bars)
-                    .backdropBlurSource(blur)
-            ) {
-                NewsDetailContent(
-                    item = item,
-                    feedTitle = feedTitle,
-                    // The addresses are remote content: `openUrl` only lets http and https through.
-                    onOpenInBrowser = { openUrl(it) },
-                    contentPadding = if (blur.isSupported) bars else none
-                )
-            }
+        ) { room ->
+            NewsDetailContent(
+                item = item,
+                feedTitle = feedTitle,
+                // The addresses are remote content: `openUrl` only lets http and https through.
+                onOpenInBrowser = { openUrl(it) },
+                contentPadding = room
+            )
         }
     }
 }
 
+/** Not an `AppPaneBar`: that one starts 1 dp lower, for its `FocusSink`. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun DetailTopBar(onBackClick: () -> Unit) {

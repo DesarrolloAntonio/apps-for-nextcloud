@@ -13,6 +13,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
+import com.desarrollodroide.nextcloudapps.feature.ui.theme.AppTheme
+import com.desarrollodroide.nextcloudapps.feature.ui.theme.ThemePreviews
 import com.desarrollodroide.nextcloudapps.ui.R
 
 /**
@@ -22,6 +24,7 @@ import com.desarrollodroide.nextcloudapps.ui.R
  *
  * @param text what is lost, or where it can be recovered from.
  * @param confirmText null, "Delete".
+ * @param icon null, none, and then the title goes to the left and not in the middle.
  * @param isDestructive false leaves the confirm button in the usual colour instead of `error`.
  * @param textMaxLines beyond them [text] is cut with an ellipsis, for a name inside it that can be very long.
  */
@@ -32,7 +35,7 @@ fun ConfirmDeleteDialog(
     onDismiss: () -> Unit,
     onConfirm: () -> Unit,
     confirmText: String? = null,
-    icon: ImageVector = Icons.Default.Delete,
+    icon: ImageVector? = Icons.Default.Delete,
     confirmTestTag: String? = null,
     cancelTestTag: String? = null,
     isDestructive: Boolean = true,
@@ -44,12 +47,8 @@ fun ConfirmDeleteDialog(
         // though they are on screen.
         modifier = Modifier.exposeTestTags(),
         onDismissRequest = onDismiss,
-        icon = {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.error
-            )
+        icon = icon?.let {
+            { Icon(imageVector = it, contentDescription = null, tint = MaterialTheme.colorScheme.error) }
         },
         title = { Text(title) },
         text = {
@@ -78,4 +77,32 @@ fun ConfirmDeleteDialog(
             }
         }
     )
+}
+
+@ThemePreviews
+@Composable
+private fun ConfirmDeleteDialogPreview() {
+    AppTheme {
+        ConfirmDeleteDialog(
+            title = "Delete note",
+            text = "\"Shopping\" will be deleted. This can't be undone.",
+            onDismiss = {},
+            onConfirm = {}
+        )
+    }
+}
+
+@ThemePreviews
+@Composable
+private fun ConfirmDeleteDialogWithoutIconPreview() {
+    AppTheme {
+        ConfirmDeleteDialog(
+            title = "Empty trash?",
+            text = "Everything in it will be deleted for good.",
+            onDismiss = {},
+            onConfirm = {},
+            confirmText = "Empty trash",
+            icon = null
+        )
+    }
 }

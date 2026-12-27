@@ -1,6 +1,5 @@
 package com.desarrollodroide.nextcloudapps.feature.news.ui.adaptive
 
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -18,7 +17,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -42,11 +40,9 @@ import com.desarrollodroide.nextcloudapps.feature.news.ui.models.MarkAllScope
 import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsFilter
 import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsSortOption
 import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsUiState
-import com.desarrollodroide.nextcloudapps.feature.ui.components.BackdropBlurTopBar
+import com.desarrollodroide.nextcloudapps.feature.ui.components.AppPane
 import com.desarrollodroide.nextcloudapps.feature.ui.components.SyncIconButton
 import com.desarrollodroide.nextcloudapps.feature.ui.components.TopBarButton
-import com.desarrollodroide.nextcloudapps.feature.ui.components.backdropBlurSource
-import com.desarrollodroide.nextcloudapps.feature.ui.components.rememberBackdropBlurState
 import com.desarrollodroide.nextcloudapps.feature.ui.theme.AppTheme
 import com.desarrollodroide.nextcloudapps.feature.ui.theme.ThemePreviews
 import com.desarrollodroide.nextcloudapps.model.news.NewsFeed
@@ -92,12 +88,10 @@ fun NewsArticlesPaneContent(
     listState: LazyListState = rememberLazyListState()
 ) {
     var isAskingToMarkAll by remember { mutableStateOf(false) }
-    val blur = rememberBackdropBlurState()
 
-    Scaffold(
-        modifier = modifier.fillMaxSize(),
-        containerColor = MaterialTheme.colorScheme.background,
-        topBar = { BackdropBlurTopBar(state = blur) { ArticlesTopBar(state, actions, onBackClick) } },
+    AppPane(
+        bar = { ArticlesTopBar(state, actions, onBackClick) },
+        modifier = modifier,
         bottomBar = {
             ArticlesToolbar(
                 state = state,
@@ -107,26 +101,16 @@ fun NewsArticlesPaneContent(
                 onMarkAll = { isAskingToMarkAll = true }.takeIf { articles.isNotEmpty() }
             )
         }
-    ) { insets ->
-        val bars = PaddingValues(top = insets.calculateTopPadding(), bottom = insets.calculateBottomPadding())
-        val none = PaddingValues(0.dp)
-        Box(
-            // Blurred bars have the list passing under them, and it is the list that leaves room for them.
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(if (blur.isSupported) none else bars)
-                .backdropBlurSource(blur)
-        ) {
-            ArticlesWithNotice(
-                state = state,
-                articles = articles,
-                activeFilter = state.activeFilter(localFilter),
-                actions = actions,
-                openArticleId = state.selectedItem?.id.takeIf { isExpanded },
-                room = if (blur.isSupported) bars else none,
-                listState = listState
-            )
-        }
+    ) { room ->
+        ArticlesWithNotice(
+            state = state,
+            articles = articles,
+            activeFilter = state.activeFilter(localFilter),
+            actions = actions,
+            openArticleId = state.selectedItem?.id.takeIf { isExpanded },
+            room = room,
+            listState = listState
+        )
     }
 
     if (isAskingToMarkAll) {
@@ -141,6 +125,7 @@ fun NewsArticlesPaneContent(
     }
 }
 
+/** Not an `AppPaneBar`: that one starts 1 dp lower, for its `FocusSink`. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ArticlesTopBar(state: NewsUiState, actions: NewsArticlesActions, onBackClick: (() -> Unit)?) {

@@ -38,7 +38,6 @@ import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -58,14 +57,13 @@ import com.desarrollodroide.nextcloudapps.feature.news.ui.models.ImageSize
 import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsSettings
 import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsSortOption
 import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsSwipeAction
+import com.desarrollodroide.nextcloudapps.feature.ui.components.AppPane
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppPaneBar
-import com.desarrollodroide.nextcloudapps.feature.ui.components.BackdropBlurTopBar
 import com.desarrollodroide.nextcloudapps.feature.ui.components.ExpressiveShape
+import com.desarrollodroide.nextcloudapps.feature.ui.components.LocalBackdropBlurEnabled
 import com.desarrollodroide.nextcloudapps.feature.ui.components.SettingsGroup
 import com.desarrollodroide.nextcloudapps.feature.ui.components.SettingsRow
 import com.desarrollodroide.nextcloudapps.feature.ui.components.SettingsSectionHeader
-import com.desarrollodroide.nextcloudapps.feature.ui.components.backdropBlurSource
-import com.desarrollodroide.nextcloudapps.feature.ui.components.rememberBackdropBlurState
 import com.desarrollodroide.nextcloudapps.feature.ui.theme.AppTheme
 import com.desarrollodroide.nextcloudapps.feature.ui.theme.ThemePreviews
 import com.desarrollodroide.nextcloudapps.news.R
@@ -79,26 +77,18 @@ fun NewsSettingsPaneContent(
     onBackClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val blur = rememberBackdropBlurState()
-    Scaffold(
-        modifier = modifier.fillMaxSize(),
-        containerColor = MaterialTheme.colorScheme.background,
-        topBar = {
-            BackdropBlurTopBar(state = blur) {
-                AppPaneBar(title = stringResource(R.string.news_news_settings), onBackClick = onBackClick)
-            }
-        }
-    ) { insets ->
-        val bars = PaddingValues(top = insets.calculateTopPadding(), bottom = insets.calculateBottomPadding())
-        val none = PaddingValues(0.dp)
+    AppPane(
+        bar = { AppPaneBar(title = stringResource(R.string.news_news_settings), onBackClick = onBackClick) },
+        modifier = modifier,
+        // With solid bars the rows end above the one of the system too.
+        isUnderSystemBar = LocalBackdropBlurEnabled.current
+    ) { room ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(if (blur.isSupported) none else bars)
-                .backdropBlurSource(blur)
                 .verticalScroll(rememberScrollState())
                 // The rows pass under the bars, so the room for them scrolls too.
-                .padding(if (blur.isSupported) bars else none)
+                .padding(room)
                 .padding(horizontal = 16.dp)
         ) {
             DisplaySettings(settings, onSettingsChange)

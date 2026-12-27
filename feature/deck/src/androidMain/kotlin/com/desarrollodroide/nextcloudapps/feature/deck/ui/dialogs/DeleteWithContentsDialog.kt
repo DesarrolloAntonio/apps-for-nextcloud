@@ -18,35 +18,9 @@ import com.desarrollodroide.nextcloudapps.feature.ui.theme.ThemePreviews
 import com.desarrollodroide.nextcloudapps.ui.R as UiR
 
 /**
- * Asks before deleting one thing: a card, a comment, a label… Neither this one nor [DeleteWithContentsDialog] closes
- * itself: [onConfirm] has to take it off the screen.
- *
- * @param confirmText null, "Delete".
+ * The `ConfirmDeleteDialog` of a list or a board, with a warning: everything inside goes with it. It does not close
+ * itself either: [onConfirm] has to take it off the screen.
  */
-@Composable
-fun DeleteDialog(
-    title: String,
-    text: String,
-    onDismiss: () -> Unit,
-    onConfirm: () -> Unit,
-    confirmText: String? = null
-) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(title) },
-        text = { Text(text) },
-        confirmButton = {
-            TextButton(onClick = onConfirm) {
-                Text(confirmText ?: stringResource(UiR.string.common_delete), color = MaterialTheme.colorScheme.error)
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(UiR.string.common_cancel)) }
-        }
-    )
-}
-
-/** The one for a list or a board, with a warning: everything inside goes with it. */
 @Composable
 fun DeleteWithContentsDialog(title: String, text: String, onDismiss: () -> Unit, onConfirm: () -> Unit) {
     AlertDialog(
@@ -72,19 +46,6 @@ fun DeleteWithContentsDialog(title: String, text: String, onDismiss: () -> Unit,
             TextButton(onClick = onDismiss) { Text(stringResource(UiR.string.common_cancel)) }
         }
     )
-}
-
-@ThemePreviews
-@Composable
-private fun DeleteDialogPreview() {
-    AppTheme {
-        DeleteDialog(
-            title = stringResource(R.string.deck_delete_card),
-            text = stringResource(R.string.deck_delete_this_cant_be_undone, "Shopping"),
-            onDismiss = {},
-            onConfirm = {}
-        )
-    }
 }
 
 @ThemePreviews

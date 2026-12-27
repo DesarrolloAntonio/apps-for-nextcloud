@@ -59,7 +59,7 @@ internal fun NewsListContent(
     PullToRefresh(
         isRefreshing = state.isRefreshing,
         onRefresh = actions.onRefresh,
-        room = PaddingValues(top = room.calculateTopPadding()),
+        room = room,
         modifier = modifier
     ) {
         when {
