@@ -43,7 +43,7 @@ struct ActivityRow: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
-            Image(systemName: iconForType(activity.type))
+            Image(systemName: icon)
                 .font(.subheadline)
                 .foregroundStyle(.tint)
                 .frame(width: 24, height: 24)
@@ -60,12 +60,21 @@ struct ActivityRow: View {
         .padding(.vertical, 4)
     }
 
-    private func iconForType(_ type: String) -> String {
-        switch type {
-        case "card_created": return "plus.circle"
-        case "card_updated": return "pencil.circle"
-        case "card_deleted": return "trash.circle"
-        case "comment_created": return "bubble.left"
+    private var icon: String {
+        switch ActivityKindKt.activityKindOf(iconUrl: activity.icon, sentence: activity.subject) {
+        case .comment: return "bubble.left"
+        case .attachment: return "paperclip"
+        case .label: return "tag"
+        case .created: return "plus.circle"
+        case .deleted: return "trash.circle"
+        case .archived: return "archivebox"
+        case .restored: return "arrow.uturn.backward.circle"
+        case .moved: return "arrow.right.circle"
+        case .description_: return "text.alignleft"
+        case .dueDate: return "calendar"
+        case .done: return "checkmark.circle"
+        case .assigned: return "person"
+        case .renamed, .changed: return "pencil.circle"
         default: return "clock"
         }
     }

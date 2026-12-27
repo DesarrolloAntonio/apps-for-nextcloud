@@ -32,9 +32,9 @@ struct BoardWorkspaceView: View {
     }
 
     /// Creating, renaming, moving and deleting lists needs `manage`; the cards also work with `edit`. Without them
-    /// the server returns 403, so what would fail is not offered. Same rules as Android (`BoardTabsContent`).
+    /// the server returns 403, so what would fail is not offered.
     private var canManage: Bool { board.permissions.manage }
-    private var canEdit: Bool { canManage || board.permissions.edit }
+    private var canEdit: Bool { board.permissions.canEditCards }
 
     /// The card detail and the move/copy sheet show the same error, and they are the ones on top.
     private var errorToShow: String? {
@@ -392,7 +392,7 @@ struct BoardWorkspaceView: View {
         case .editTitle:
             cardToEditTitle = card
         case .toggleDone:
-            viewModel.toggleCardDone(cardId: card.id, stackId: stackId, isDone: card.done?.isEmpty == false)
+            viewModel.toggleCardDone(cardId: card.id, stackId: stackId, isDone: card.isDone)
         case .archive:
             viewModel.archiveCard(cardId: card.id, stackId: stackId)
         case .unarchive:

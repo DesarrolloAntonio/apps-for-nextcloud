@@ -60,7 +60,7 @@ class CardDetailsViewModelWrapper: ObservableObject {
                 if let board = state.board {
                     self.availableLabels = Array(board.labels)
                     self.availableUsers = Array(self.viewModel.getAvailableBoardUsers())
-                    self.canEdit = board.permissions.edit || board.permissions.manage
+                    self.canEdit = board.permissions.canEditCards
                 }
                 self.refreshCard()
                 self.stackTitle = state.allStacks.first(where: { $0.id == self.card.stackId })?.title
@@ -115,7 +115,7 @@ class CardDetailsViewModelWrapper: ObservableObject {
     }
 
     func toggleDone() {
-        let currentlyDone = !(card.done?.isEmpty ?? true)
+        let currentlyDone = card.isDone
         viewModel.toggleCardDone(cardId: card.id, stackId: card.stackId, currentlyDone: currentlyDone)
         let formatter = ISO8601DateFormatter()
         let newDoneValue = currentlyDone ? nil : formatter.string(from: Date())
@@ -216,7 +216,7 @@ class CardDetailsViewModelWrapper: ObservableObject {
                     attachmentId: attachment.id,
                     type: attachment.type
                 )
-                self.attachments.removeAll { $0.id == attachment.id }
+                self.attachments.removeAll { $0.idInCard == attachment.idInCard }
             } catch {
                 // It is not queued, so being offline has to be said too: it is still there and nothing will delete it.
                 self.error = NetworkErrorUtils.isNetworkError(error)

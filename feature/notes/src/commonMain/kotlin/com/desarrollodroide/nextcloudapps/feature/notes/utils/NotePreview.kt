@@ -1,10 +1,14 @@
 package com.desarrollodroide.nextcloudapps.feature.notes.utils
 
 // Android, the JVM and iOS each have their own regex engine, and these have to work in all of them: every `]` is
-// escaped, and the numbers go by their three categories because Kotlin/Native does not know `\p{N}`.
+// escaped, and the numbers go by their three categories because Kotlin/Native does not know `\p{N}`. Nor do they look
+// back (`(?<!…)`): Kotlin/Native goes to the beginning of the text each time, and a long note would freeze the list.
 
 /** A letter, a digit or an underscore, in any language. */
 private const val WORD = "[\\p{L}\\p{Nd}\\p{Nl}\\p{No}_]"
+
+/** What can go before an emphasis: the beginning, or anything that is not of a word. */
+private const val BEFORE = "(^|[^\\p{L}\\p{Nd}\\p{Nl}\\p{No}_])"
 
 /**
  * The marks of Markdown and what is left of each one, in the order they have to go. They are compiled once: every card
@@ -15,13 +19,14 @@ private val MARKDOWN_MARKS: List<Pair<Regex, String>> = listOf(
     lines("^```.*$") to "",
     lines("^#{1,6}\\s+") to "",
     // Task checkboxes BEFORE the bullets, or a loose "[ ]" is left in the summary.
-    lines("^\\s*[-*+]\\s+\\[[ xX]\\]\\s*") to "",
-    lines("^\\s*[-*+]\\s+") to "",
-    lines("^\\s*\\d+\\.\\s+") to "",
-    lines("^\\s*>\\s?") to "",
+    // The margin is only of its line: a `\s*` would take the blank lines too, and going back over many of them is slow.
+    lines("^[ \\t]*[-*+]\\s+\\[[ xX]\\]\\s*") to "",
+    lines("^[ \\t]*[-*+]\\s+") to "",
+    lines("^[ \\t]*\\d+\\.\\s+") to "",
+    lines("^[ \\t]*>\\s?") to "",
     // Tables: the separator row (|---|---|) says nothing, so it goes entirely; in the others the pipes become spaces.
-    lines("^\\s*\\|?[\\s:|-]*-[\\s:|-]*\\|?\\s*$") to "",
-    lines("^\\s*\\|(.*)\\|\\s*$") to "$1",
+    lines("^[ \\t\\r:|-]*-[ \\t\\r:|-]*$") to "",
+    lines("^[ \\t]*\\|(.*)\\|\\s*$") to "$1",
     Regex("\\|") to " ",
     Regex("!?\\[([^\\]]*)\\]\\([^)]*\\)") to "$1",
     Regex("\\*\\*(.+?)\\*\\*") to "$1",
@@ -30,8 +35,8 @@ private val MARKDOWN_MARKS: List<Pair<Regex, String>> = listOf(
     Regex("`+([^`]*)`+") to "$1",
     // The underscore marks emphasis ONLY outside a word, as in CommonMark. Otherwise `OFFLINE_EDIT_BACK` would be drawn
     // as `OFFLINEEDITBACK`.
-    Regex("(?<!$WORD)__(.+?)__(?!$WORD)") to "$1",
-    Regex("(?<!$WORD)_(.+?)_(?!$WORD)") to "$1",
+    Regex("${BEFORE}__(.+?)__(?!$WORD)") to "$1$2",
+    Regex("${BEFORE}_(.+?)_(?!$WORD)") to "$1$2",
     Regex("\\s+") to " "
 )
 

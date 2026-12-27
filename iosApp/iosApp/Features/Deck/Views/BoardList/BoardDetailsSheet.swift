@@ -266,10 +266,9 @@ struct ShareTabView: View {
     @State private var userToRemove: AclRule?
     @State private var userToEdit: AclRule?
 
-    /// The server only lets share and change permissions with these, so nothing that would fail is offered. Same
-    /// rules as Android (`ShareTabContent`).
+    /// The server only lets share and change permissions with these, so nothing that would fail is offered.
     private var canManage: Bool { board.permissions.manage }
-    private var canShare: Bool { canManage || board.permissions.share }
+    private var canShare: Bool { board.permissions.canShareBoard }
 
     var body: some View {
         ScrollView {

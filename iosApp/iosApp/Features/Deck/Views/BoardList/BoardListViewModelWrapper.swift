@@ -8,14 +8,22 @@ import ComposeApp
 class BoardListViewModelWrapper: KotlinState<DeckUiState> {
     @Published private(set) var pendingSyncCount: Int = 0
     @Published private(set) var pendingSyncItems: [PendingSyncOperation] = []
+    private var pendingBoardIds: Set<KotlinInt> = []
     @Published private var failure = FailureNotice()
 
     private let viewModel: BoardsListViewModel
     /// The last thing asked for was a new board, and not a load. When the server refuses it with a text of its own,
     /// the text does not say which of the two it is about.
     private var hasAskedForBoard = false
+    private var hasSearched = false
 
+    /// All of them, whatever the search says.
     var boards: [Board] { Array(uiState.boards) }
+    /// The ones that the search lets through. The archived ones are apart.
+    var activeBoards: [Board] { Array(uiState.activeBoards) }
+    var archivedBoards: [Board] { Array(uiState.archivedBoards) }
+    /// The search that those two answer to. The text of the field is a moment ahead of it.
+    var searchQuery: String { uiState.searchQuery }
     var isLoading: Bool { uiState.isLoading }
     var error: String? { failure.alert }
 
@@ -33,7 +41,7 @@ class BoardListViewModelWrapper: KotlinState<DeckUiState> {
     }
 
     func hasPendingSync(boardId: Int32) -> Bool {
-        pendingSyncItems.contains { $0.entityId == boardId && $0.type.name.hasPrefix("BOARD_") }
+        pendingBoardIds.contains(KotlinInt(int: boardId))
     }
 
     init() {
@@ -42,8 +50,17 @@ class BoardListViewModelWrapper: KotlinState<DeckUiState> {
         super.init(helper.observeBoardsListUiState())
         follow(helper.observePendingSyncCount()) { [weak self] in self?.pendingSyncCount = $0.intValue }
         follow(helper.observePendingSyncItems()) { [weak self] in
-            self?.pendingSyncItems = ($0 as? [PendingSyncOperation]) ?? []
+            let items = ($0 as? [PendingSyncOperation]) ?? []
+            self?.pendingBoardIds = BoardListKt.boardIds(items)
+            self?.pendingSyncItems = items
         }
+    }
+
+    deinit {
+        // The ViewModel outlives the screen, which opens with an empty field.
+        guard hasSearched else { return }
+        let shared = viewModel
+        Task { @MainActor in shared.updateSearchQuery(query: "") }
     }
 
     override func take(_ new: DeckUiState) {
@@ -71,6 +88,13 @@ class BoardListViewModelWrapper: KotlinState<DeckUiState> {
         if let boardId = selectedBoardId, boards.contains(where: { $0.id == boardId }) {
             viewModel.selectBoard(boardId: boardId)
         }
+    }
+
+    /// Looks for a board by its title. The field keeps its own text and never takes the one of the ViewModel, which
+    /// comes back late: it would eat letters.
+    func search(_ text: String) {
+        hasSearched = true
+        viewModel.updateSearchQuery(query: text)
     }
 
     func createBoard(title: String, color: String) {

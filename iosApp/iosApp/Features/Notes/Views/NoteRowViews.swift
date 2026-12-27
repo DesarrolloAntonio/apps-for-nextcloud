@@ -241,46 +241,19 @@ private struct NoteActions: View {
 // MARK: - Helpers
 
 enum NoteContentUtils {
-    /// Strips common markdown for a clean text preview.
+    private static let previews = NSCache<NSString, NSString>()
+
+    /// The beginning of a note without its Markdown, in one line.
     ///
-    /// Twin of `stripMarkdown` in `NoteCard.kt` (androidMain). If you change one, change the other:
-    /// the Android side has tests in `StripMarkdownTest`.
+    /// Taking it out costs milliseconds, and every row asks for its own each time the list is drawn. So it is done once,
+    /// and only with the first part of the note.
     static func preview(of content: String) -> String {
-        var s = content
-        let patterns: [(String, String)] = [
-            // Code block fences: removed; the code stays.
-            ("(?m)^```.*$", ""),
-            ("(?m)^#{1,6}\\s+", ""),
-            // Task checkboxes BEFORE bullets, or a stray "[ ]" is left.
-            ("(?m)^\\s*[-*+]\\s+\\[[ xX]\\]\\s*", ""),
-            ("(?m)^\\s*[-*+]\\s+", ""),
-            ("(?m)^\\s*\\d+\\.\\s+", ""),
-            ("(?m)^\\s*>\\s?", ""),
-            // Tables: the separator row says nothing; in the other rows the pipes become spaces. Without
-            // this the summary would read "… | a | b | |---|---| | 1 | 2 | …".
-            ("(?m)^\\s*\\|?[\\s:|-]*-[\\s:|-]*\\|?\\s*$", ""),
-            ("(?m)^\\s*\\|(.*)\\|\\s*$", "$1"),
-            ("\\|", " "),
-            ("!?\\[([^\\]]*)\\]\\([^)]*\\)", "$1"),
-            ("\\*\\*(.+?)\\*\\*", "$1"),
-            ("\\*(.+?)\\*", "$1"),
-            ("~~(.+?)~~", "$1"),
-            ("`+([^`]*)`+", "$1"),
-            // An underscore only marks emphasis OUTSIDE a word, as in CommonMark: matching the inner ones
-            // would turn `SOME_LONG_NAME` into `SOMELONGNAME`.
-            ("(?<![\\p{L}\\p{N}_])__(.+?)__(?![\\p{L}\\p{N}_])", "$1"),
-            ("(?<![\\p{L}\\p{N}_])_(.+?)_(?![\\p{L}\\p{N}_])", "$1")
-        ]
-        for (pattern, replacement) in patterns {
-            s = s.replacingOccurrences(of: pattern, with: replacement, options: .regularExpression)
-        }
-        // Collapse repeated whitespace
-        s = s.replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression)
-        s = s.trimmingCharacters(in: .whitespacesAndNewlines)
-        if s.count > 200 {
-            return String(s.prefix(200)) + "…"
-        }
-        return s
+        let beginning = String(content.prefix(1_000))
+        if let known = previews.object(forKey: beginning as NSString) { return known as String }
+        let text = NotePreviewKt.stripMarkdown(content: beginning)
+        let preview = text.count > 200 ? String(text.prefix(200)) + "…" : text
+        previews.setObject(preview as NSString, forKey: beginning as NSString)
+        return preview
     }
 
     /// Format Unix epoch seconds → "Jan 5, 2026" or relative-ish string.

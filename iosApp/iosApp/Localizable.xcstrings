@@ -6010,6 +6010,16 @@
         }
       }
     },
+    "Mark notes as favorite to see them here" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Marca notas como favoritas para verlas aquí"
+          }
+        }
+      }
+    },
     "Markdown notes" : {
       "localizations" : {
         "es" : {
@@ -6530,6 +6540,16 @@
         }
       }
     },
+    "No favorites yet" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aún no hay favoritas"
+          }
+        }
+      }
+    },
     "No Feeds" : {
       "localizations" : {
         "es" : {
@@ -6626,6 +6646,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No hay notas"
+          }
+        }
+      }
+    },
+    "No notes in \"%@\"" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No hay notas en «%@»"
           }
         }
       }
@@ -6756,6 +6786,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Notes"
+          }
+        }
+      }
+    },
+    "Notes in this category will appear here" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aquí aparecerán las notas de esta categoría"
           }
         }
       }

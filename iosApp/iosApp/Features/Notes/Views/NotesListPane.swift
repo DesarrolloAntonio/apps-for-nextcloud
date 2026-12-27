@@ -71,17 +71,40 @@ struct NotesListPane<Header: View>: View {
         }
     }
 
+    /// Why there is nothing to show, which is not always that there are no notes.
     @ViewBuilder
     private var emptyState: some View {
-        if viewModel.searchQuery.isEmpty {
-            AppEmptyStateView.noNotes { onCreateNote() }
-        } else {
+        switch viewModel.uiState.emptyReason {
+        case .noSearchResults:
             AppEmptyStateView(
                 icon: "magnifyingglass",
                 title: String(localized: "No results found"),
                 description: String(localized: "No notes match your search")
             )
+        case .noFavorites:
+            AppEmptyStateView(
+                icon: "star",
+                title: String(localized: "No favorites yet"),
+                description: String(localized: "Mark notes as favorite to see them here")
+            )
+        case .noCategoryNotes:
+            AppEmptyStateView(
+                icon: "tag",
+                title: String(localized: "No notes in \"\(categoryName)\""),
+                description: String(localized: "Notes in this category will appear here"),
+                actionTitle: AppStrings.createNote,
+                onAction: onCreateNote
+            )
+        // Swift asks for this case because the enum is Kotlin's: `.noNotes`.
+        default:
+            AppEmptyStateView.noNotes { onCreateNote() }
         }
+    }
+
+    /// The ones without a category have an empty name.
+    private var categoryName: String {
+        let name = viewModel.selectedCategory ?? ""
+        return name.isEmpty ? String(localized: "Uncategorized") : name
     }
 
     /// What goes in the place of the notes, wrapped in a scrollable ScrollView so pull-to-refresh works even

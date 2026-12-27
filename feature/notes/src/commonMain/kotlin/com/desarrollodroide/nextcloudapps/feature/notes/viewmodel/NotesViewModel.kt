@@ -138,15 +138,6 @@ class NotesViewModel(
         RefusedNoteChange.Kind.DELETE -> UiMessage.NOTE_DELETE_REFUSED.text(title)
     }
 
-    /**
-     * The saved style, **without waiting for any flow**, for the `init` of the Swift wrapper: it builds its first
-     * `NotesUiState` by hand and has to start on the right screen (see [_uiState]).
-     *
-     * It is a method because without SKIE a Kotlin `StateFlow` reaches Swift as a protocol whose `value` is not
-     * typed. One that returns an exported enum crosses without surprises.
-     */
-    fun currentListStyle(): NotesListStyle = _uiState.value.listStyle
-
     /** Persist the phone list style; the observer above updates the UI state. */
     fun setNotesListStyle(style: NotesListStyle) {
         viewModelScope.launch { settingsRepository.setNotesListStyle(style) }

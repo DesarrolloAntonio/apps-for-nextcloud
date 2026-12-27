@@ -3,6 +3,9 @@ package com.desarrollodroide.nextcloudapps.feature.notes.utils
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.measureTime
 
 /** The summary of a note in the lists. It runs on iOS too: its regex engine is not the one of the JVM. */
 class StripMarkdownTest {
@@ -51,6 +54,33 @@ class StripMarkdownTest {
         // The negative pair: without this, the test above would also pass with a cleaner that never touches the `_`.
         assertEquals("hello world", stripMarkdown("_hello_ world"))
         assertEquals("hello world", stripMarkdown("__hello__ world"))
+    }
+
+    @Test
+    fun `what is around an emphasis with underscores stays`() {
+        assertEquals("one two three", stripMarkdown("one _two_ three"))
+        assertEquals("one two (three)", stripMarkdown("_one_ __two__ (_three_)"))
+        assertEquals("one two", stripMarkdown("one\n_two_"))
+    }
+
+    @Test
+    fun `a long note does not freeze the list`() {
+        val page = "- [ ] a *task* of some_long_name\n\nAnd a _paragraph_ with a [link](https://example.com).\n\n"
+
+        val time = measureTime {
+            stripMarkdown(page.repeat(250))
+            assertEquals("above below", stripMarkdown("above" + "\n".repeat(1_000) + "below"))
+        }
+
+        assertTrue(time < 20.seconds, "it took $time")
+    }
+
+    @Test
+    fun `the lines that end as in Windows are the same`() {
+        val note = "- one\n\n  - two\n\n| a | b |\n|---|:-:|\n| 1 | 2 |\n"
+
+        assertEquals("one two a b 1 2", stripMarkdown(note))
+        assertEquals("one two a b 1 2", stripMarkdown(note.replace("\n", "\r\n")))
     }
 
     @Test

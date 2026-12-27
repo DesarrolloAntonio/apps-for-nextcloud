@@ -75,7 +75,7 @@ struct NotesSplitView: View {
                     subtitle: String(localized: "everything you've written"),
                     systemImage: "note.text",
                     tint: accent,
-                    isSelected: !viewModel.showFavoritesOnly && viewModel.selectedCategory == nil
+                    isSelected: viewModel.isShowing(nil)
                 ) {
                     show { viewModel.selectCategory(nil) }
                 }
@@ -116,7 +116,7 @@ struct NotesSplitView: View {
                         ForEach(Array(viewModel.categories.enumerated()), id: \.element) { index, category in
                             NotesSidebarCategoryRow(
                                 category: category,
-                                isSelected: viewModel.selectedCategory == category,
+                                isSelected: viewModel.isShowing(category),
                                 count: viewModel.countForCategory(category),
                                 showsTopSeparator: index > 0,
                                 onSelect: { show { viewModel.selectCategory(category) } }
@@ -126,7 +126,7 @@ struct NotesSplitView: View {
                             NotesSidebarCategoryRow(
                                 category: String(localized: "Uncategorized"),
                                 // "" is the sentinel for "no category"; nil would be "all".
-                                isSelected: viewModel.selectedCategory == "",
+                                isSelected: viewModel.isShowing(""),
                                 count: viewModel.uncategorizedCount,
                                 icon: "tag.slash.fill",
                                 showsTopSeparator: !viewModel.categories.isEmpty,

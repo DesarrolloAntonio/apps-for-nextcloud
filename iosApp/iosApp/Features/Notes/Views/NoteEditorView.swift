@@ -217,10 +217,7 @@ struct NoteEditorView: View {
                 }
                 // Nextcloud Notes derives the title from the first line, so a note with only a body can be saved. It
                 // is only blocked if there is NOTHING to save, which is also what the server rejects.
-                .disabled(
-                    viewModel.editTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
-                    viewModel.editContent.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                )
+                .disabled(viewModel.isDraftBlank)
             }
         } else if let note = viewModel.selectedNote {
             ToolbarItemGroup(placement: .primaryAction) {

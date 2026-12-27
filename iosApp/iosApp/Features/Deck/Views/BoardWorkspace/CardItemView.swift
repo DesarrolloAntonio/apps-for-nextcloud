@@ -65,7 +65,6 @@ struct CardItemView: View {
     }
 
     /// `done` is an ISO-8601 string, not a boolean: done = not empty.
-    private var isDone: Bool { card.done?.isEmpty == false }
 
     /// The same green as Android.
     private static let doneColor = Color(red: 0.30, green: 0.69, blue: 0.31)
@@ -116,7 +115,7 @@ struct CardItemView: View {
 
                 // Done card: green check plus when it was done. It goes BEFORE the labels, as on Android
                 // (`CardIndicators.kt`), and with the same green.
-                if let done = card.done, !done.isEmpty {
+                if card.isDone, let done = card.done {
                     HStack(spacing: 4) {
                         Image(systemName: "checkmark.circle")
                         Text(DateUtils.shared.formatDueDate(dateString: done))
@@ -177,7 +176,7 @@ struct CardItemView: View {
         HStack(spacing: 8) {
             // Due date. It goes FIRST, as on the web and on Android (`CardIndicators.kt`), and is hidden
             // if the card is done, same rule as there.
-            if !isDone, let dueDate = card.duedate, !dueDate.isEmpty {
+            if !card.isDone, let dueDate = card.duedate, !dueDate.isEmpty {
                 dueDateBadge(dueDate: dueDate)
             }
 
@@ -252,7 +251,7 @@ struct CardItemView: View {
     /// The due date of the compact card: the colour says how it is going, and the date is in the detail.
     private func compactDueDateIcon(dueDate: String) -> some View {
         let isToday = DateUtils.shared.isToday(dateString: dueDate)
-        let color: Color = if isDone {
+        let color: Color = if card.isDone {
             Self.doneColor
         } else if DateUtils.shared.isOverdue(dateString: dueDate) {
             .red
@@ -273,7 +272,7 @@ struct CardItemView: View {
         let cornerRadius: CGFloat = 11 // Slightly less than card's 12 to account for border
 
         return HStack(spacing: 2) {
-            ForEach(imageAttachments, id: \.id) { attachment in
+            ForEach(imageAttachments, id: \.idInCard) { attachment in
                 let imageUrl = AttachmentUtils.shared.buildAttachmentPreviewUrl(
                     serverUrl: serverUrl,
                     cardId: card.id,
@@ -335,8 +334,8 @@ struct CardItemView: View {
                 onAction(.toggleDone)
             } label: {
                 Label(
-                    isDone ? "Mark as not done" : "Mark as done",
-                    systemImage: isDone ? "xmark.circle" : "checkmark.circle"
+                    card.isDone ? "Mark as not done" : "Mark as done",
+                    systemImage: card.isDone ? "xmark.circle" : "checkmark.circle"
                 )
             }
 

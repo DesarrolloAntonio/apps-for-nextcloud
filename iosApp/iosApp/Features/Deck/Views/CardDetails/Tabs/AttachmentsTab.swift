@@ -31,7 +31,7 @@ struct AttachmentsTab: View {
             } else {
                 ScrollView {
                     LazyVStack(spacing: 0) {
-                        ForEach(attachments, id: \.id) { attachment in
+                        ForEach(attachments, id: \.idInCard) { attachment in
                             AttachmentRow(
                                 attachment: attachment,
                                 onDelete: onDelete.map { _ in { deleting = attachment } }

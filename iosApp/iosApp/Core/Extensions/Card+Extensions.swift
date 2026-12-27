@@ -44,3 +44,9 @@ extension Card {
         )
     }
 }
+
+extension Attachment {
+    /// What tells an attachment from the others of its card. The ones of Deck and the ones of Files are numbered apart,
+    /// so two of them can have the same `id`.
+    var idInCard: String { "\(type)-\(id)" }
+}

@@ -39,10 +39,9 @@ class NotesViewModelWrapper: KotlinState<NotesUiState> {
     var editCategory: String { uiState.editCategory }
     /// The note in the editor is shared with you without write permission. It is known a moment after opening it,
     /// when its detail arrives.
-    var isEditedNoteReadOnly: Bool {
-        guard let id = editingNoteId else { return false }
-        return allNotes.first { $0.id == id }?.readonly ?? false
-    }
+    var isEditedNoteReadOnly: Bool { uiState.editedNote?.readonly ?? false }
+    /// There is nothing to save, which the server rejects.
+    var isDraftBlank: Bool { uiState.isDraftBlank }
     var error: String? { failure.alert }
 
     /// A category with nothing in it is neither loading nor a failure: only not having any note at all is.
@@ -68,13 +67,28 @@ class NotesViewModelWrapper: KotlinState<NotesUiState> {
         }
     }
 
+    /// Whether the list is showing this category: `nil` is all the notes, and an empty name the ones without a category.
+    func isShowing(_ category: String?) -> Bool { uiState.isShowing(category: category) }
+
+    // The counts go through all the notes, and typing in the editor changes the state with each key. So they are counted
+    // when somebody draws them, once per state.
+    private var countsOfState: NoteCounts?
+    private var counts: NoteCounts {
+        if let countsOfState { return countsOfState }
+        let counts = NoteCountsKt.countNotes(notes: uiState.allNotes)
+        countsOfState = counts
+        return counts
+    }
+
     /// Total counts for sidebar badges.
-    var allNotesCount: Int { allNotes.count }
-    var favoritesCount: Int { allNotes.filter { $0.favorite }.count }
+    var allNotesCount: Int { Int(counts.all) }
+    var favoritesCount: Int { Int(counts.favorites) }
     /// Notes without a category, which have their own "Uncategorized" row.
-    var uncategorizedCount: Int { allNotes.filter { $0.category.isEmpty }.count }
+    var uncategorizedCount: Int { Int(counts.uncategorized) }
     func countForCategory(_ category: String) -> Int {
-        allNotes.filter { $0.category == category }.count
+        // As an `NSDictionary`: see `BookmarksViewModelWrapper.count(ofTag:)`.
+        let byCategory = counts.byCategory as NSDictionary
+        return (byCategory[category] as? NSNumber)?.intValue ?? 0
     }
 
     /// Offline-first: queued pending sync changes + deferred-412 conflicts.
@@ -110,6 +124,7 @@ class NotesViewModelWrapper: KotlinState<NotesUiState> {
     }
 
     override func take(_ new: NotesUiState) {
+        countsOfState = nil
         super.take(new)
         failure.take(new.error, isLoad: true, phase: phase)
         // Compared with what the ViewModel has NOW and not with this state, which is already late: taking back the

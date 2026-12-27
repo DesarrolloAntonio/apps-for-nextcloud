@@ -45,6 +45,7 @@ struct BoardListSidebarContent: View {
             .navigationTitle("Boards")
             .navigationBarTitleDisplayMode(.large)
             .searchable(text: $searchText, prompt: "Search")
+            .onChange(of: searchText) { _, text in viewModel.search(text) }
             .toolbar { toolbarContent }
             .errorAlert(viewModel.error) { viewModel.dismissError() }
             .sheet(isPresented: $showPendingSyncSheet) {
@@ -73,7 +74,7 @@ struct BoardListSidebarContent: View {
                 } else if viewModel.phase == .failed {
                     AppEmptyStateView.loadFailed(viewModel.loadFailure) { Task { await viewModel.refresh() } }
                         .padding(.top, 40)
-                } else if filteredBoards.isEmpty && !viewModel.isLoading {
+                } else if viewModel.activeBoards.isEmpty && viewModel.archivedBoards.isEmpty && !viewModel.isLoading {
                     emptyStateView
                         .padding(.top, 40)
                 } else {
@@ -112,7 +113,7 @@ struct BoardListSidebarContent: View {
 
     private var activeBoardsSection: some View {
         MistGroup {
-            ForEach(Array(activeBoards.enumerated()), id: \.element.id) { index, board in
+            ForEach(Array(viewModel.activeBoards.enumerated()), id: \.element.id) { index, board in
                 Button {
                     openBoard(board)
                 } label: {
@@ -125,6 +126,7 @@ struct BoardListSidebarContent: View {
 
     @ViewBuilder
     private var archivedBoardsSection: some View {
+        let archivedBoards = viewModel.archivedBoards
         if !archivedBoards.isEmpty {
             MistGroupLabel(String(localized: "Archived (\(archivedBoards.count))")) {
                 // A "Show/Hide" in the header instead of a `DisclosureGroup`: the archive is a footnote,
@@ -173,22 +175,6 @@ struct BoardListSidebarContent: View {
         )
     }
 
-    // MARK: - Computed Properties
-
-    private var filteredBoards: [Board] {
-        let query = searchText.lowercased()
-        guard !query.isEmpty else { return viewModel.boards }
-        return viewModel.boards.filter { $0.title.lowercased().contains(query) }
-    }
-
-    private var activeBoards: [Board] {
-        filteredBoards.filter { !$0.archived }
-    }
-
-    private var archivedBoards: [Board] {
-        filteredBoards.filter { $0.archived }
-    }
-
     // MARK: - Loading & Empty States
 
     private var loadingView: some View {
@@ -199,7 +185,7 @@ struct BoardListSidebarContent: View {
         // Searching for something that is not there is NOT "you have no boards": showing "Create your
         // first board" on an account with 20 boards is a lie. Here the `.searchable` bar does not
         // disappear (the system keeps it), so it is enough to change the text.
-        if searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+        if viewModel.searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             return AnyView(
                 AppEmptyStateView.noBoards {
                     showCreateSheet = true
@@ -207,7 +193,7 @@ struct BoardListSidebarContent: View {
             )
         }
         return AnyView(
-            ContentUnavailableView.search(text: searchText)
+            ContentUnavailableView.search(text: viewModel.searchQuery)
         )
     }
 
