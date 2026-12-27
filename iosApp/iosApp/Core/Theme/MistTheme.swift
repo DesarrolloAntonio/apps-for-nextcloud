@@ -174,6 +174,53 @@ struct MistWash {
     let fade: Double
 }
 
+// MARK: - Over a map or a photo
+
+/// Over a map or a photo there is anything behind, and the glass lets it through: here everything is opaque.
+extension MistScheme {
+    /// What cards, badges and the edges of the pins are made of.
+    var solidSurface: Color { isDark ? Color(hex: "221E30") : .white }
+
+    /// A line on the map that is not the one that is being looked at.
+    var mapFaded: Color { isDark ? Color(hex: "6B6480") : Color(hex: "9A93AD") }
+
+    /// The ink of an accent as a fill, with what is written on it: the pins, the numbers of the stops.
+    func inkPair(_ a: MistAccent) -> MistAccentPair {
+        MistAccentPair(bg: accent(a).fg, fg: isDark ? canvas : .white)
+    }
+
+    /// The same with the accent of the user, which can be any colour: what is chosen, the pins of what is planned.
+    func inkPair(_ accent: Color) -> MistAccentPair {
+        let ink = accent.mistInk(dark: isDark)
+        return MistAccentPair(bg: ink, fg: isDark ? canvas : ink.mistOnColor)
+    }
+
+    /// Makes white text readable on any photo.
+    static let photoScrim = LinearGradient(
+        stops: [
+            .init(color: Color(hex: "0C0A14").opacity(0), location: 0.28),
+            .init(color: Color(hex: "0C0A14").opacity(0.78), location: 1)
+        ],
+        startPoint: .top, endPoint: .bottom
+    )
+    /// Behind a control or a text that goes on a photo.
+    static let photoControl = Color(hex: "0C0A14").opacity(0.45)
+    /// Around a photo that takes the whole screen.
+    static let photoBackdrop = Color.black
+
+    // Radii of what has a photo in it.
+    static let photoCardRadius: CGFloat = 28
+    static let photoRadius: CGFloat = 22
+    static let thumbnailRadius: CGFloat = 15
+}
+
+extension View {
+    /// The shadow of what is over a map. The long one of the cards would be lost there.
+    func mistMapShadow() -> some View {
+        shadow(color: .black.opacity(0.32), radius: 3, y: 2)
+    }
+}
+
 // MARK: - Background
 
 /// The lavender with the three blobs. It goes under everything and is what the glass refracts.
@@ -444,6 +491,7 @@ extension NextcloudApp {
         case .bookmarks: return MistAppPalette(from: "5AA9F5", to: "0A6FD0", glyph: "085DAF")
         case .news:      return MistAppPalette(from: "FF8C78", to: "D6412A", glyph: "B43723")
         case .notes:     return MistAppPalette(from: "FFC24B", to: "D98A00", glyph: "B67400")
+        case .tripbook:  return MistAppPalette(from: "4CCBA6", to: "0E8F72", glyph: "0A6650")
         }
     }
 }

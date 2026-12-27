@@ -1,0 +1,51 @@
+package com.desarrollodroide.nextcloudapps.domain.usecase.tripbook
+
+import com.desarrollodroide.nextcloudapps.model.tripbook.RouteLeg
+import com.desarrollodroide.nextcloudapps.model.tripbook.RouteSegment
+import com.desarrollodroide.nextcloudapps.model.tripbook.Stop
+import com.desarrollodroide.nextcloudapps.model.tripbook.Trip
+import com.desarrollodroide.nextcloudapps.model.tripbook.TripRoute
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+class TripLinesTest {
+
+    private val stops = listOf(
+        Stop("a", "t", name = "A", date = "2026-07-10", latitude = 47.0, longitude = 10.0),
+        Stop("b", "t", name = "B", date = "2026-07-11", latitude = 47.0, longitude = 11.0),
+        Stop("c", "t", name = "C", date = "2026-07-12", latitude = 47.0, longitude = 12.0),
+    )
+
+    private fun trip(route: TripRoute? = null, stops: List<Stop> = this.stops) =
+        buildTrip(Trip("t", "Alps"), stops, emptyList(), emptyList(), 300, route)
+
+    @Test
+    fun `without a route they are straight lines with the colour of the day they lead to`() {
+        val lines = trip().lines()
+        assertEquals(listOf(2, 3), lines.map { it.day })
+        assertEquals(listOf(10.0 to 11.0, 11.0 to 12.0), lines.map { it.points.first().longitude to it.points.last().longitude })
+        assertTrue(lines.all { it.isEstimate })
+    }
+
+    @Test
+    fun `a way that comes in one piece is cut at the stops`() {
+        // The road does not go through the very point of the stop.
+        val road = listOf(10.0, 10.5, 11.01, 11.5, 12.0).map { listOf(it, 47.1) }
+        val legs = listOf(RouteLeg("a", "b", "road", 90, 60), RouteLeg("b", "c", "road", 90, 60))
+        val lines = trip(TripRoute(180, listOf(RouteSegment("road", road)), legs)).lines()
+        assertEquals(listOf(listOf(10.0, 10.5, 11.01), listOf(11.01, 11.5, 12.0)), lines.map { line -> line.points.map { it.longitude } })
+        assertEquals(listOf(2 to false, 3 to false), lines.map { it.day to it.isEstimate })
+    }
+
+    @Test
+    fun `two stops in the same point have no line between them`() {
+        val same = stops.take(2).map { it.copy(longitude = 10.0) } + stops.last()
+        val road = listOf(10.0, 11.0, 12.0).map { listOf(it, 47.0) }
+        val legs = listOf(RouteLeg("a", "b", "straight", 0, null), RouteLeg("b", "c", "road", 180, 60))
+        val lines = trip(TripRoute(180, listOf(RouteSegment("road", road)), legs), same).lines()
+        assertEquals(listOf(3), lines.map { it.day })
+        assertEquals(3, lines.single().points.size)
+        assertTrue(trip(stops = stops.take(1)).lines().isEmpty())
+    }
+}

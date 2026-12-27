@@ -43,6 +43,9 @@ import com.desarrollodroide.nextcloudapps.feature.news.navigation.NewsNavigator
 import com.desarrollodroide.nextcloudapps.feature.news.navigation.newsNavGraph
 import com.desarrollodroide.nextcloudapps.feature.notes.navigation.NotesNavigator
 import com.desarrollodroide.nextcloudapps.feature.notes.navigation.notesNavGraph
+import com.desarrollodroide.nextcloudapps.feature.tripbook.navigation.TripbookNavigator
+import com.desarrollodroide.nextcloudapps.feature.tripbook.navigation.TripbookRoutes
+import com.desarrollodroide.nextcloudapps.feature.tripbook.navigation.tripbookNavGraph
 import com.desarrollodroide.nextcloudapps.feature.settings.navigation.SettingsNavigator
 import com.desarrollodroide.nextcloudapps.feature.settings.navigation.SettingsRoutes
 import com.desarrollodroide.nextcloudapps.feature.settings.navigation.settingsNavGraph
@@ -119,6 +122,10 @@ fun NextcloudNavHost(
             navController.navigateOnce(NotesRoutes.GRAPH)
         }
 
+        override fun goToTripbook() {
+            navController.navigateOnce(TripbookRoutes.GRAPH)
+        }
+
         override fun goToSettings() {
             navController.navigateOnce(SettingsRoutes.SCREEN)
         }
@@ -168,6 +175,26 @@ fun NextcloudNavHost(
         }
     }
 
+    val tripbookNavigator = object : TripbookNavigator {
+        override fun navigateUp() {
+            navController.popOnce()
+        }
+
+        override fun openPlace(placeId: String) {
+            navController.navigateOnce(TripbookRoutes.place(placeId))
+        }
+
+        override fun openPlaceForm(placeId: String?) {
+            navController.navigateOnce(TripbookRoutes.placeForm(placeId))
+        }
+
+        override fun openTrip(tripId: String) {
+            navController.navigateOnce(TripbookRoutes.trip(tripId))
+        }
+
+        override fun graphEntry() = navController.getBackStackEntry(TripbookRoutes.GRAPH)
+    }
+
     NavHost(
         modifier = modifier,
         navController = navController,
@@ -199,6 +226,10 @@ fun NextcloudNavHost(
 
         notesNavGraph(
             navigator = notesNavigator
+        )
+
+        tripbookNavGraph(
+            navigator = tripbookNavigator
         )
     }
 

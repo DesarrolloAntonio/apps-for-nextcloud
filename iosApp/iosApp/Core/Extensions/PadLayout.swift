@@ -16,3 +16,21 @@ import UIKit
 func isPadLayout(_ horizontalSizeClass: UserInterfaceSizeClass?) -> Bool {
     UIDevice.current.userInterfaceIdiom == .pad && horizontalSizeClass == .regular
 }
+
+/// Keeps the interface there is while something is being written over it. Changing from one to the other makes the open
+/// section again, and what is over it would close with what was written.
+@MainActor
+final class PadLayoutHold: ObservableObject {
+    /// The interface there was when it began, for the time it lasts.
+    @Published private(set) var held: Bool?
+
+    func begin(isPad: Bool) {
+        if held == nil { held = isPad }
+    }
+
+    func end() {
+        if held != nil { held = nil }
+    }
+
+    func isPad(_ horizontalSizeClass: UserInterfaceSizeClass?) -> Bool { held ?? isPadLayout(horizontalSizeClass) }
+}

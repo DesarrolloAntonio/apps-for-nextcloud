@@ -40,4 +40,8 @@ final class KoinHelper {
     func getNotesViewModel() -> NotesViewModel {
         helper.getNotesViewModel()
     }
+
+    func getTripbookViewModel() -> TripbookViewModel {
+        helper.getTripbookViewModel()
+    }
 }

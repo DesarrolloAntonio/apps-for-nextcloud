@@ -3,7 +3,14 @@ package com.desarrollodroide.nextcloudapps.data.sync
 import com.desarrollodroide.nextcloudapps.data.database.entities.BookmarkTagEntity
 import com.desarrollodroide.nextcloudapps.data.database.entities.NoteEntity
 import com.desarrollodroide.nextcloudapps.data.database.entities.PendingCloneOpEntity
+import com.desarrollodroide.nextcloudapps.data.database.entities.TripbookDownloadEntity
+import com.desarrollodroide.nextcloudapps.data.database.entities.TripbookOfflinePhotoEntity
+import com.desarrollodroide.nextcloudapps.data.database.entities.TripbookPhotoUploadEntity
+import com.desarrollodroide.nextcloudapps.data.database.entities.TripbookRouteEntity
 import com.desarrollodroide.nextcloudapps.data.repository.deck.FakeDeckServer
+import com.desarrollodroide.nextcloudapps.data.tripbook.TripbookType
+import com.desarrollodroide.nextcloudapps.data.tripbook.string
+import com.desarrollodroide.nextcloudapps.data.tripbook.uuidV7
 import com.desarrollodroide.nextcloudapps.domain.sync.OfflineModule
 import com.desarrollodroide.nextcloudapps.domain.usecase.deck.ManageBoardUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.ObservePendingOfflineChangesUseCase
@@ -14,8 +21,10 @@ import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.PollResponse
 import com.desarrollodroide.nextcloudapps.model.notes.NoteDraft
 import com.desarrollodroide.nextcloudapps.model.notes.NotesSyncStatus
+import com.desarrollodroide.nextcloudapps.model.tripbook.PlaceDraft
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.JsonPrimitive
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -50,6 +59,9 @@ class EveryModuleTest {
         val folder = newsServer.addFolder("Blogs")
         newsServer.addArticle(newsServer.addFeed("https://example.org/feed", folder))
         news.performInitialSync(ana).getOrThrow()
+
+        tripbookServer.add(TripbookType.PLACE, uuidV7(), "name" to JsonPrimitive("Hallstatt"))
+        tripbookQueue.sync(ana).getOrThrow()
     }
 
     /** One change in each module, two in Bookmarks, and a note that waits for the user to choose a version. */
@@ -63,6 +75,7 @@ class EveryModuleTest {
         bookmarks.createBookmark(ana, "https://example.org", "Example", "", folders = listOf(-1)).getOrThrow()
         bookmarks.createFolder(ana, "Later").getOrThrow()
         notes.saveDraft(ana, noteId = null, NoteDraft("Shopping", "Milk", ""), opened = null).getOrThrow()
+        tripbook.savePlace(ana, PlaceDraft(name = "Bled"))
         noteDao.upsertNote(
             NoteEntity(
                 id = 7, title = "Ideas", content = "Mine", conflictRemoteContent = "Theirs", accountId = "ana@https://c",
@@ -81,15 +94,15 @@ class EveryModuleTest {
     @Test
     fun `each module counts what is waiting in it`() = runTest {
         download()
-        assertEquals(mapOf("bookmarks" to 0, "deck" to 0, "news" to 0, "notes" to 0), waiting())
+        assertEquals(mapOf("bookmarks" to 0, "deck" to 0, "news" to 0, "notes" to 0, "tripbook" to 0), waiting())
 
         changeOffline()
 
-        assertEquals(mapOf("bookmarks" to 2, "deck" to 1, "news" to 1, "notes" to 1), waiting())
+        assertEquals(mapOf("bookmarks" to 2, "deck" to 1, "news" to 1, "notes" to 1, "tripbook" to 1), waiting())
         val pending = modules.koin.get<ObservePendingOfflineChangesUseCase>()
-        assertEquals(5, pending(ana).first())
-        assertEquals(4, pending(ana, includeReading = false).first(), "reading does not start an upload")
-        assertEquals(6, pending.onlyHere(ana).first(), "the note with two versions would be lost too")
+        assertEquals(6, pending(ana).first())
+        assertEquals(5, pending(ana, includeReading = false).first(), "reading does not start an upload")
+        assertEquals(7, pending.onlyHere(ana).first(), "the note with two versions would be lost too")
     }
 
     @Test
@@ -105,6 +118,7 @@ class EveryModuleTest {
         assertTrue(modules.deckServer.boards.values.any { it.title == "Trip" })
         assertTrue(modules.newsServer.articles.values.none { it.unread })
         assertEquals(listOf("Example"), modules.bookmarksServer.marks.values.map { it.title })
+        assertTrue(modules.tripbookServer.rows.values.any { it.fields.string("name") == "Bled" })
     }
 
     /** How many rows are in each table, and how many things are known about the server. */
@@ -117,7 +131,11 @@ class EveryModuleTest {
             "card copies" to deck.cloneOps.size, "Deck ETags" to deckSettings.keys.size,
             "news folders" to newsRoom.folders.value.size, "feeds" to newsRoom.feeds.value.size,
             "articles" to newsRoom.items.value.size, "whether News is whole" to if (newsMemory.hasAllArticles) 1 else 0,
-            "notes" to noteDao.stored.size
+            "notes" to noteDao.stored.size,
+            "places" to tripbookStore.data.value.rows.size, "place changes" to tripbookStore.data.value.entries.size,
+            "Tripbook cursor" to listOfNotNull(tripbookStore.data.value.state).size,
+            "photo uploads" to tripbookDao.uploads.value.size, "routes" to tripbookDao.routes.value.size,
+            "trip downloads" to tripbookDao.downloads.value.size, "trip photos" to tripbookDao.offlinePhotos.value.size
         )
     }
 
@@ -126,6 +144,11 @@ class EveryModuleTest {
         bookmarkTagDao.upsertTags(listOf(BookmarkTagEntity("kotlin", accountId = "ana@https://c")))
         bookmarksSettings.putString("bookmarks_root_hash_1", "abc")
         deckDatabase.pendingCloneOpDao().insert(PendingCloneOpEntity(-9, milk.id, board.id, todo.id))
+        val owner = "ana@https://c"
+        tripbookDao.putUpload(TripbookPhotoUploadEntity(owner, "photo", "uploads/photo.jpg", "image/jpeg", 0))
+        tripbookDao.putRoute(TripbookRouteEntity(owner, "trip", "{}"))
+        tripbookDao.putDownload(TripbookDownloadEntity(owner, "trip", isComplete = true, mapBytes = 0, mapSignature = null))
+        tripbookDao.putOfflinePhoto(TripbookOfflinePhotoEntity(owner, "other", "trip", "trips/trip/other", 1))
     }
 
     @Test

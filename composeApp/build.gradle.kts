@@ -48,6 +48,7 @@ kotlin {
             export(projects.feature.deck)
             export(projects.feature.bookmarks)
             export(projects.feature.notes)
+            export(projects.feature.tripbook)
             export(projects.feature.login)
         }
     }
@@ -91,6 +92,7 @@ kotlin {
             api(projects.feature.bookmarks)
             api(projects.feature.news)
             api(projects.feature.notes)
+            api(projects.feature.tripbook)
 
             // Core modules (api for iOS export)
             api(projects.core.model)
@@ -255,6 +257,8 @@ android {
         androidTestImplementation(libs.androidx.uiautomator)
         androidTestImplementation(libs.kotlinx.coroutines.test)
         androidTestImplementation(libs.androidx.security.crypto)
+        // To make an album in the Photos app of the server, which the client of the app cannot do
+        androidTestImplementation(libs.okhttp)
 
         // Test Orchestrator - runs each test in isolated process
         androidTestUtil(libs.androidx.test.orchestrator)

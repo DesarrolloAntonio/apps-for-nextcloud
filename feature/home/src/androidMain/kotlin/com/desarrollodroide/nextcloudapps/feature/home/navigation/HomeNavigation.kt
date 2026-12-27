@@ -11,6 +11,7 @@ interface HomeNavigator {
     fun goToBookmarks()
     fun goToNews()
     fun goToNotes()
+    fun goToTripbook()
     fun goToSettings()
 }
 
@@ -29,6 +30,7 @@ fun NavGraphBuilder.homeNavGraph(
                         NextcloudApp.BOOKMARKS -> navigator.goToBookmarks()
                         NextcloudApp.NEWS -> navigator.goToNews()
                         NextcloudApp.NOTES -> navigator.goToNotes()
+                        NextcloudApp.TRIPBOOK -> navigator.goToTripbook()
                     }
                 },
                 onSettingsClick = {

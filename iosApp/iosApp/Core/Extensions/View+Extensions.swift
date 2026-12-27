@@ -45,6 +45,7 @@ extension View {
     func deleteConfirmation<Item>(
         _ title: String,
         item: Binding<Item?>,
+        identifier: String = "",
         message: @escaping (Item) -> String,
         onDelete: @escaping (Item) -> Void
     ) -> some View {
@@ -57,6 +58,7 @@ extension View {
         return alert(title, isPresented: isPresented, presenting: item.wrappedValue) { waiting in
             Button("Cancel", role: .cancel) { }
             Button("Delete", role: .destructive) { onDelete(waiting) }
+                .accessibilityIdentifier(identifier)
         } message: { waiting in
             Text(message(waiting))
         }

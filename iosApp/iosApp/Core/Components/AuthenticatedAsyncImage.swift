@@ -10,6 +10,15 @@ struct AuthenticatedAsyncImage: View {
     var showLoadingIndicator: Bool = true
     var showErrorIcon: Bool = true
     var cornerRadius: CGFloat = 0
+    /// The image is kept on the device and read from it from then on, also without a connection. Only for an address
+    /// that changes when its image does.
+    var keepsCopy = false
+    /// Another address of the same image, for when this one cannot be loaded: the small one is often here already.
+    var fallbackUrl: String?
+    /// Where there is nothing else to look at, what is said when there is no image.
+    var errorText: String?
+    /// What VoiceOver says of the image.
+    var label: String?
 
     @State private var image: UIImage?
     @State private var isLoading = true
@@ -30,6 +39,7 @@ struct AuthenticatedAsyncImage: View {
                         .aspectRatio(contentMode: contentMode)
                         .frame(width: geometry.size.width, height: geometry.size.height)
                         .clipped()
+                        .accessibilityLabel(label ?? "")
                 } else if isLoading {
                     if showLoadingIndicator {
                         ProgressView()
@@ -37,6 +47,8 @@ struct AuthenticatedAsyncImage: View {
                     } else {
                         Color.clear
                     }
+                } else if hasError, let errorText {
+                    ContentUnavailableView(errorText, systemImage: "photo.badge.exclamationmark")
                 } else if hasError && showErrorIcon {
                     Image(systemName: "photo")
                         .foregroundStyle(.secondary)
@@ -81,32 +93,25 @@ struct AuthenticatedAsyncImage: View {
 
     @MainActor
     private func loadImageWithAuth(url imageUrl: URL, auth authToUse: String) async {
-        var request = URLRequest(url: imageUrl)
-        request.setValue(authToUse, forHTTPHeaderField: "Authorization")
-        request.setValue("application/json", forHTTPHeaderField: "Accept")
-
-        do {
-            let (data, response) = try await URLSession.shared.data(for: request)
-
-            guard let httpResponse = response as? HTTPURLResponse,
-                  httpResponse.statusCode == 200 else {
-                isLoading = false
-                hasError = true
-                return
-            }
-
-            if let loadedImage = UIImage(data: data) {
-                await MainActor.run {
-                    self.image = loadedImage
-                    self.isLoading = false
-                }
-            } else {
-                isLoading = false
-                hasError = true
-            }
-        } catch {
-            isLoading = false
-            hasError = true
+        var loaded = await loadedImage(imageUrl, auth: authToUse)
+        if loaded == nil, let other = fallbackUrl.flatMap(URL.init), other != imageUrl {
+            loaded = await loadedImage(other, auth: authToUse)
         }
+        image = loaded
+        hasError = loaded == nil
+        isLoading = false
+    }
+
+    private func loadedImage(_ imageUrl: URL, auth: String) async -> UIImage? {
+        var request = URLRequest(url: imageUrl)
+        request.setValue(auth, forHTTPHeaderField: "Authorization")
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        if keepsCopy, let kept = ImageCache.image(for: request) { return kept }
+
+        guard let (data, response) = try? await URLSession.shared.data(for: request),
+              (response as? HTTPURLResponse)?.statusCode == 200,
+              let image = UIImage(data: data) else { return nil }
+        if keepsCopy { ImageCache.keep(data, response, for: request) }
+        return image
     }
 }

@@ -1,5 +1,19 @@
 package com.desarrollodroide.nextcloudapps.data.di
 
+import com.desarrollodroide.nextcloudapps.data.database.di.tripbookDatabaseModule
+import com.desarrollodroide.nextcloudapps.data.tripbook.PlacePhotoUploader
+import com.desarrollodroide.nextcloudapps.data.tripbook.RoomTripbookStore
+import com.desarrollodroide.nextcloudapps.data.tripbook.TripDownloadsRepositoryImpl
+import com.desarrollodroide.nextcloudapps.data.tripbook.TripbookFiles
+import com.desarrollodroide.nextcloudapps.data.tripbook.TripbookOnlineRepositoryImpl
+import com.desarrollodroide.nextcloudapps.data.tripbook.TripbookRepositoryImpl
+import com.desarrollodroide.nextcloudapps.data.tripbook.TripbookStore
+import com.desarrollodroide.nextcloudapps.data.tripbook.TripbookSyncManager
+import com.desarrollodroide.nextcloudapps.domain.repository.tripbook.TripDownloadsRepository
+import com.desarrollodroide.nextcloudapps.domain.repository.tripbook.TripbookOnlineRepository
+import com.desarrollodroide.nextcloudapps.domain.repository.tripbook.TripbookRepository
+import com.desarrollodroide.nextcloudapps.domain.sync.TripbookSyncManagerContract
+import com.desarrollodroide.nextcloudapps.network.di.tripbook.tripbookNetworkModule
 import com.desarrollodroide.nextcloudapps.data.database.di.bookmarksDatabaseModule
 import com.desarrollodroide.nextcloudapps.data.database.di.deckDatabaseModule
 import com.desarrollodroide.nextcloudapps.data.database.di.newsDatabaseModule
@@ -61,10 +75,12 @@ val dataModule = module {
         bookmarksNetworkModule,
         newsNetworkModule,
         notesNetworkModule,
+        tripbookNetworkModule,
         deckDatabaseModule,
         newsDatabaseModule,
         bookmarksDatabaseModule,
-        notesDatabaseModule
+        notesDatabaseModule,
+        tripbookDatabaseModule
     )
 
     single<Settings> {
@@ -210,5 +226,28 @@ val dataModule = module {
             bookmarkFolderDao = get(),
             bookmarkTagDao = get()
         )
+    }
+
+    single<TripbookStore> { RoomTripbookStore(database = get()) }
+
+    single<TripbookRepository> {
+        TripbookRepositoryImpl(store = get(), dao = get(), api = get(), files = get(), maps = getOrNull(),
+            // Asked for when it is needed: the downloads need this one.
+            stopDownloads = { get<TripDownloadsRepository>().stopAll() }
+        )
+    }
+
+    single<TripbookSyncManagerContract> {
+        TripbookSyncManager(api = get(), store = get(), dao = get(), photos = get())
+    }
+
+    single { TripbookFiles() }
+
+    single { PlacePhotoUploader(api = get(), store = get(), dao = get(), files = get()) }
+
+    single<TripbookOnlineRepository> { TripbookOnlineRepositoryImpl(api = get(), sync = get(), store = get()) }
+
+    single<TripDownloadsRepository> {
+        TripDownloadsRepositoryImpl(api = get(), trips = get(), dao = get(), files = get(), maps = getOrNull())
     }
 }

@@ -101,12 +101,15 @@ struct BookmarksListView: View {
             }
         }
         .sheet(isPresented: $showCreateFolderSheet) {
-            FolderNameSheet(title: String(localized: "New Folder"), initialName: "") { name in
+            NameSheet(title: String(localized: "New Folder"), placeholder: String(localized: "Folder name")) { name in
                 viewModel.createFolder(title: name)
             }
         }
         .sheet(item: $folderToRename) { folder in
-            FolderNameSheet(title: String(localized: "Rename Folder"), initialName: folder.title) { name in
+            NameSheet(
+                title: String(localized: "Rename Folder"), placeholder: String(localized: "Folder name"),
+                initialName: folder.title
+            ) { name in
                 viewModel.renameFolder(folder, newTitle: name)
             }
         }

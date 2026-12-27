@@ -359,4 +359,24 @@
     <string name="message_login_code_not_redeemed">No se ha podido usar ese código de inicio de sesión. Genera otro y vuelve a intentarlo.</string>
     <string name="message_login_code_not_recognised">El servidor no reconoce ese código (401).</string>
     <string name="message_login_code_not_redeemed_because">No se ha podido canjear el código (%1$s).</string>
+    <string name="message_text_too_long">Es demasiado largo: %1$s caracteres como máximo.</string>
+    <string name="message_place_name_required">Ponle un nombre al lugar</string>
+    <string name="message_place_link_not_valid">Esa dirección web no es válida</string>
+    <string name="message_place_not_saved">No se ha podido guardar el lugar</string>
+    <string name="message_place_not_deleted">No se ha podido eliminar el lugar</string>
+    <string name="message_place_deleted">«%1$s» eliminado</string>
+    <string name="message_collection_name_required">Ponle un nombre a la colección</string>
+    <string name="message_category_name_required">Ponle un nombre a la categoría</string>
+    <string name="message_trip_name_required">Ponle un nombre al viaje</string>
+    <string name="message_trip_dates_not_valid">El viaje no puede acabar antes de empezar</string>
+    <string name="message_tripbook_change_not_saved">No se ha podido guardar el cambio</string>
+    <string name="message_tripbook_not_synced">No se ha podido sincronizar Tripbook</string>
+    <string name="message_showing_saved_tripbook">Sin conexión. Esto es lo que hay guardado en este dispositivo.</string>
+    <string name="message_photo_too_large">La foto ocupa más de 25 MB</string>
+    <string name="message_photo_not_added">No se pudo añadir la foto</string>
+    <string name="message_place_not_found_on_the_web">No se ha encontrado nada con ese nombre</string>
+    <string name="message_tripbook_online_failed">No se pudo hacer en el servidor</string>
+    <string name="message_trip_not_downloaded">No se pudo descargar el viaje entero</string>
+    <string name="message_web_search_late">Tu servidor aún no lo ha buscado. Prueba otra vez dentro de unos minutos</string>
+    <string name="message_deleted_on_another_device">Se ha borrado en otro dispositivo</string>
 </resources>

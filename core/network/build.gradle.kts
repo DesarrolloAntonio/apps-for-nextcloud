@@ -6,6 +6,7 @@ kotlin {
     sourceSets {
         androidMain.dependencies {
             implementation(libs.ktor.client.android)
+            implementation(libs.okhttp)
         }
         commonMain.dependencies {
             implementation(projects.core.model)

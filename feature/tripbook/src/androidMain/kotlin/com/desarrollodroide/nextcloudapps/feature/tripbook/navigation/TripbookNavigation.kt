@@ -1,0 +1,205 @@
+package com.desarrollodroide.nextcloudapps.feature.tripbook.navigation
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Luggage
+import androidx.compose.material.icons.filled.Place
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavBackStackEntry
+import androidx.navigation.NavGraphBuilder
+import androidx.navigation.NavType
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.navigation
+import androidx.navigation.navArgument
+import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.TripPane
+import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.TripbookScreen
+import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.TripbookSnackbar
+import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.common.GoneContent
+import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.common.keptWhile
+import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.map.point
+import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.placeActions
+import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.places.PlaceDetailContent
+import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.places.PlaceFormActions
+import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.places.PlaceFormScreen
+import com.desarrollodroide.nextcloudapps.feature.tripbook.viewmodel.PlaceFormViewModel
+import com.desarrollodroide.nextcloudapps.feature.tripbook.viewmodel.TripbookViewModel
+import com.desarrollodroide.nextcloudapps.model.tripbook.PlaceDraft
+import com.desarrollodroide.nextcloudapps.tripbook.R
+import kotlinx.serialization.json.Json
+import org.koin.compose.viewmodel.koinViewModel
+
+interface TripbookNavigator {
+    fun navigateUp()
+    fun openPlace(placeId: String)
+
+    /** Null for a new one. */
+    fun openPlaceForm(placeId: String?)
+    fun openTrip(tripId: String)
+
+    /** The entry of the whole graph: its screens share the ViewModel, and with it the filters and the data. */
+    fun graphEntry(): NavBackStackEntry
+}
+
+fun NavGraphBuilder.tripbookNavGraph(navigator: TripbookNavigator) {
+    navigation(route = TripbookRoutes.GRAPH, startDestination = TripbookRoutes.MAIN) {
+        composable(TripbookRoutes.MAIN) { entry ->
+            TripbookScreen(
+                viewModel = sharedViewModel(navigator, entry),
+                onBackClick = navigator::navigateUp,
+                onOpenPlace = navigator::openPlace,
+                onOpenPlaceForm = navigator::openPlaceForm,
+                onOpenTrip = navigator::openTrip
+            )
+        }
+
+        composable(
+            route = TripbookRoutes.PLACE,
+            arguments = listOf(navArgument(TripbookRoutes.PLACE_ID) { type = NavType.StringType })
+        ) { entry ->
+            val placeId = entry.savedStateHandle.get<String>(TripbookRoutes.PLACE_ID).orEmpty()
+            PlaceRoute(placeId, sharedViewModel(navigator, entry), navigator)
+        }
+
+        composable(
+            route = TripbookRoutes.TRIP,
+            arguments = listOf(navArgument(TripbookRoutes.TRIP_ID) { type = NavType.StringType })
+        ) { entry ->
+            val tripId = entry.savedStateHandle.get<String>(TripbookRoutes.TRIP_ID).orEmpty()
+            TripRoute(tripId, sharedViewModel(navigator, entry), navigator)
+        }
+
+        composable(
+            route = TripbookRoutes.PLACE_FORM,
+            arguments = listOf(
+                navArgument(TripbookRoutes.PLACE_ID) {
+                    type = NavType.StringType
+                    nullable = true
+                }
+            )
+        ) { entry ->
+            val placeId = entry.savedStateHandle.get<String>(TripbookRoutes.PLACE_ID)
+            PlaceFormRoute(placeId, sharedViewModel(navigator, entry), navigator)
+        }
+    }
+}
+
+@Composable
+private fun sharedViewModel(navigator: TripbookNavigator, entry: NavBackStackEntry): TripbookViewModel {
+    val owner = remember(entry) { navigator.graphEntry() }
+    return koinViewModel(viewModelStoreOwner = owner)
+}
+
+@Composable
+private fun PlaceRoute(placeId: String, viewModel: TripbookViewModel, navigator: TripbookNavigator) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    var isWriting by remember { mutableStateOf(false) }
+    val item = keptWhile(isWriting, placeId, state.place(placeId))
+    Box(Modifier.fillMaxSize()) {
+        if (item != null) {
+            PlaceDetailContent(
+                item = item,
+                visits = state.visitsTo(placeId),
+                collections = state.library.collections,
+                images = state.images,
+                actions = placeActions(viewModel, placeId, navigator::openPlaceForm, onDeleted = navigator::navigateUp),
+                onBackClick = navigator::navigateUp,
+                isGone = state.place(placeId) == null,
+                onWritingChange = { isWriting = it }
+            )
+        } else {
+            GoneContent(
+                Icons.Filled.Place, stringResource(R.string.tripbook_place_is_gone), state.isRead, navigator::navigateUp
+            )
+        }
+        TripbookSnackbar(viewModel, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
+    }
+}
+
+@Composable
+private fun TripRoute(tripId: String, viewModel: TripbookViewModel, navigator: TripbookNavigator) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    var isWriting by remember { mutableStateOf(false) }
+    val trip = keptWhile(isWriting, tripId, state.trip(tripId))
+    Box(Modifier.fillMaxSize()) {
+        if (trip != null) {
+            TripPane(
+                trip = trip,
+                viewModel = viewModel,
+                onOpenPlace = navigator::openPlace,
+                onClose = navigator::navigateUp,
+                isWide = false,
+                onBackClick = navigator::navigateUp,
+                isGone = state.trip(tripId) == null,
+                onWritingChange = { isWriting = it }
+            )
+        } else {
+            GoneContent(
+                Icons.Filled.Luggage, stringResource(R.string.tripbook_trip_is_gone), state.isRead, navigator::navigateUp
+            )
+        }
+        TripbookSnackbar(viewModel, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
+    }
+}
+
+@Composable
+private fun PlaceFormRoute(placeId: String?, viewModel: TripbookViewModel, navigator: TripbookNavigator) {
+    val formViewModel = koinViewModel<PlaceFormViewModel>()
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val form by formViewModel.uiState.collectAsStateWithLifecycle()
+    // The ViewModel outlives a rotation, but not the system closing the app to give its memory to another one.
+    var writing by rememberSaveable(stateSaver = writingSaver) { mutableStateOf(null) }
+    LaunchedEffect(placeId) {
+        writing?.let { (draft, original) -> formViewModel.restore(draft, original) }
+        formViewModel.open(placeId)
+    }
+    LaunchedEffect(form.draft, form.original, form.isReady) {
+        if (form.isReady) writing = form.draft to form.original
+    }
+    LaunchedEffect(form.savedId) {
+        form.savedId?.let { id ->
+            navigator.navigateUp()
+            viewModel.placeSaved(id, form.photosToImport)
+        }
+    }
+    PlaceFormScreen(
+        form = form,
+        nearby = remember(state.library) { state.library.places.mapNotNull { it.place.point } },
+        actions = PlaceFormActions(
+            onEdit = formViewModel::edit,
+            onTagText = formViewModel::setTagText,
+            onAddTag = formViewModel::addTag,
+            onRemoveTag = formViewModel::removeTag,
+            onToggleCollection = formViewModel::toggleCollection,
+            onSaveCategory = formViewModel::saveCategory,
+            onDeleteCategory = formViewModel::deleteCategory,
+            onNewCollection = { collection -> formViewModel.createCollection(collection) },
+            onSave = formViewModel::save,
+            onClose = navigator::navigateUp,
+            onFillIn = formViewModel::fillIn,
+            onStopFillingIn = formViewModel::stopFillingIn,
+            onToggleSuggestion = formViewModel::toggleSuggestion,
+            onFindLocations = formViewModel::findLocations,
+            onChooseLocation = formViewModel::chooseLocation,
+            onCloseLocations = formViewModel::closeLocations
+        )
+    )
+}
+
+/** The place as it is written and as it was opened. */
+private val writingSaver = listSaver<Pair<PlaceDraft, PlaceDraft>?, String>(
+    save = { places -> places?.toList().orEmpty().map { Json.encodeToString(PlaceDraft.serializer(), it) } },
+    restore = { saved -> saved.map { Json.decodeFromString(PlaceDraft.serializer(), it) }.let { it[0] to it[1] } }
+)

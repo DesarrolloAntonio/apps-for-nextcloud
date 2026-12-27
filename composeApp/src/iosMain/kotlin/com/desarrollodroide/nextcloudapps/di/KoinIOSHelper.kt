@@ -1,5 +1,26 @@
 package com.desarrollodroide.nextcloudapps.di
 
+import com.desarrollodroide.nextcloudapps.domain.usecase.tripbook.TripLine
+import com.desarrollodroide.nextcloudapps.domain.usecase.tripbook.cluster
+import com.desarrollodroide.nextcloudapps.domain.usecase.tripbook.lines
+import com.desarrollodroide.nextcloudapps.domain.usecase.tripbook.matching
+import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.models.PickedImage
+import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.models.PlaceFormUiState
+import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.models.TripImportUiState
+import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.models.TripShareUiState
+import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.models.TripbookUiState
+import com.desarrollodroide.nextcloudapps.feature.tripbook.viewmodel.PlaceFormViewModel
+import com.desarrollodroide.nextcloudapps.feature.tripbook.viewmodel.TripImportViewModel
+import com.desarrollodroide.nextcloudapps.feature.tripbook.viewmodel.TripShareViewModel
+import com.desarrollodroide.nextcloudapps.feature.tripbook.viewmodel.TripbookViewModel
+import com.desarrollodroide.nextcloudapps.model.tripbook.GeoPoint
+import com.desarrollodroide.nextcloudapps.model.tripbook.PlaceFilter
+import com.desarrollodroide.nextcloudapps.model.tripbook.PlaceItem
+import com.desarrollodroide.nextcloudapps.model.tripbook.PlaceSort
+import com.desarrollodroide.nextcloudapps.model.tripbook.TripDetails
+import com.desarrollodroide.nextcloudapps.model.tripbook.TripStop
+import com.desarrollodroide.nextcloudapps.util.toByteArray
+import platform.Foundation.NSData
 import androidx.lifecycle.viewModelScope
 import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.PendingSyncOutcome
 import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.SessionUseCase
@@ -41,11 +62,13 @@ import com.desarrollodroide.nextcloudapps.model.deck.Comment
 import com.desarrollodroide.nextcloudapps.model.deck.PendingSyncOperation
 import com.desarrollodroide.nextcloudapps.util.FlowWrapper
 import com.desarrollodroide.nextcloudapps.util.asWrapper
+import kotlin.coroutines.resume
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.get
 import kotlin.time.Duration.Companion.seconds
@@ -86,6 +109,10 @@ class KoinIOSHelper : KoinComponent {
     private var upcomingCardsViewModelRef: UpcomingCardsViewModel? = null
     private var bookmarksViewModelRef: BookmarksViewModel? = null
     private var notesViewModelRef: NotesViewModel? = null
+    private var tripbookViewModelRef: TripbookViewModel? = null
+    private var placeFormViewModelRef: PlaceFormViewModel? = null
+    private var tripImportViewModelRef: TripImportViewModel? = null
+    private var tripShareViewModelRef: TripShareViewModel? = null
 
     private val upcomingCardsViewModel: UpcomingCardsViewModel
         get() = upcomingCardsViewModelRef ?: get<UpcomingCardsViewModel>().also { upcomingCardsViewModelRef = it }
@@ -93,6 +120,14 @@ class KoinIOSHelper : KoinComponent {
         get() = bookmarksViewModelRef ?: get<BookmarksViewModel>().also { bookmarksViewModelRef = it }
     private val notesViewModel: NotesViewModel
         get() = notesViewModelRef ?: get<NotesViewModel>().also { notesViewModelRef = it }
+    private val tripbookViewModel: TripbookViewModel
+        get() = tripbookViewModelRef ?: get<TripbookViewModel>().also { tripbookViewModelRef = it }
+    private val placeFormViewModel: PlaceFormViewModel
+        get() = placeFormViewModelRef ?: get<PlaceFormViewModel>().also { placeFormViewModelRef = it }
+    private val tripImportViewModel: TripImportViewModel
+        get() = tripImportViewModelRef ?: get<TripImportViewModel>().also { tripImportViewModelRef = it }
+    private val tripShareViewModel: TripShareViewModel
+        get() = tripShareViewModelRef ?: get<TripShareViewModel>().also { tripShareViewModelRef = it }
 
     /**
      * Releases the ViewModels that do not follow the session, so the next one creates them from scratch.
@@ -105,7 +140,10 @@ class KoinIOSHelper : KoinComponent {
      * so that they finish saving what was being written.
      */
     fun resetFeatureViewModels() {
-        val old = listOfNotNull(upcomingCardsViewModelRef, bookmarksViewModelRef, notesViewModelRef)
+        val old = listOfNotNull(
+            upcomingCardsViewModelRef, bookmarksViewModelRef, notesViewModelRef, tripbookViewModelRef,
+            placeFormViewModelRef, tripImportViewModelRef, tripShareViewModelRef
+        )
         MainScope().launch {
             delay(30.seconds)
             old.forEach { it.viewModelScope.cancel() }
@@ -113,6 +151,10 @@ class KoinIOSHelper : KoinComponent {
         upcomingCardsViewModelRef = null
         bookmarksViewModelRef = null
         notesViewModelRef = null
+        tripbookViewModelRef = null
+        placeFormViewModelRef = null
+        tripImportViewModelRef = null
+        tripShareViewModelRef = null
     }
 
     // MARK: - ViewModels (return cached instances)
@@ -132,6 +174,14 @@ class KoinIOSHelper : KoinComponent {
     fun getNewsViewModel(): NewsViewModel = newsViewModel
 
     fun getNotesViewModel(): NotesViewModel = notesViewModel
+
+    fun getTripbookViewModel(): TripbookViewModel = tripbookViewModel
+
+    fun getPlaceFormViewModel(): PlaceFormViewModel = placeFormViewModel
+
+    fun getTripImportViewModel(): TripImportViewModel = tripImportViewModel
+
+    fun getTripShareViewModel(): TripShareViewModel = tripShareViewModel
 
     // MARK: - Rejected session
 
@@ -323,6 +373,66 @@ class KoinIOSHelper : KoinComponent {
      */
     fun openingNotesUiState(): NotesUiState =
         getNotesViewModel().uiState.value.copy(selectedNote = null, isEditing = false)
+
+    // MARK: - Tripbook
+
+    fun observeTripbookUiState(): FlowWrapper<TripbookUiState> = getTripbookViewModel().uiState.asWrapper()
+
+    fun observePlaceFormUiState(): FlowWrapper<PlaceFormUiState> = getPlaceFormViewModel().uiState.asWrapper()
+
+    fun observeTripImportUiState(): FlowWrapper<TripImportUiState> = getTripImportViewModel().uiState.asWrapper()
+
+    fun observeTripShareUiState(): FlowWrapper<TripShareUiState> = getTripShareViewModel().uiState.asWrapper()
+
+    /**
+     * For a form that opens: its ViewModel starts from nothing. Here nobody clears the one before when its screen
+     * closes, and opening the same place again would bring back what was discarded.
+     */
+    fun startPlaceForm() {
+        placeFormViewModelRef?.viewModelScope?.cancel()
+        placeFormViewModelRef = null
+    }
+
+    /** The same for bringing photos: what an import that was left alone ends with is not of the next one. */
+    fun startTripImport() {
+        tripImportViewModelRef?.viewModelScope?.cancel()
+        tripImportViewModelRef = null
+    }
+
+    /**
+     * Keeps the [count] photos the user has chosen, to take them up when there is a connection. [read] is asked for
+     * them one by one, by their place among the chosen ones, and answers with the image and its type, or with nothing if
+     * it cannot be read.
+     */
+    fun tripbookAddPhotos(placeId: String, count: Int, read: (index: Int, onRead: (NSData?, String) -> Unit) -> Unit) {
+        val images = List(count) { index ->
+            suspend {
+                suspendCancellableCoroutine<PickedImage?> { continuation ->
+                    read(index) { image, mime ->
+                        continuation.resume(image?.let { PickedImage(it.toByteArray(), mime) })
+                    }
+                }
+            }
+        }
+        getTripbookViewModel().addPhotos(placeId, images)
+    }
+
+    /** The parts of the way of a trip, each with the number of its day. */
+    fun tripLines(trip: TripDetails): List<TripLine> = trip.lines()
+
+    /** The stops that would be one on top of another at [zoom], in groups. */
+    fun stopGroups(stops: List<TripStop>, zoom: Double, radius: Double): List<List<TripStop>> =
+        cluster(stops.filter { it.position != null }, zoom, radius) { it.position!! }.map { it.items }
+
+    /** The same for the places. */
+    fun placeGroups(places: List<PlaceItem>, zoom: Double, radius: Double): List<List<PlaceItem>> =
+        cluster(places.filter { it.place.hasPosition }, zoom, radius) {
+            GeoPoint(it.place.latitude!!, it.place.longitude!!)
+        }.map { it.items }
+
+    /** The places whose name, address or notes have [query], by their name. */
+    fun placesMatching(places: List<PlaceItem>, query: String): List<PlaceItem> =
+        places.matching(PlaceFilter(query = query, sort = PlaceSort.NAME))
 
     // MARK: - News Actions (wrapper methods for sealed class actions)
 

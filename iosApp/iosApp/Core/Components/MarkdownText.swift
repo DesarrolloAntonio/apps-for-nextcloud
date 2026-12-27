@@ -187,12 +187,12 @@ struct MarkdownText: View {
     private func renderBlock(_ block: Block) -> some View {
         switch block {
         case .heading(let level, let text):
-            renderInlineText(text)
+            Text(Self.inline(text))
                 .font(fontForHeading(level))
                 .fontWeight(.bold)
 
         case .paragraph(let text):
-            renderInlineText(text)
+            Text(Self.inline(text))
                 .font(.body)
 
         case .bulletList(let items):
@@ -201,7 +201,7 @@ struct MarkdownText: View {
                     HStack(alignment: .top, spacing: 8) {
                         Text("•")
                             .font(.body)
-                        renderInlineText(item)
+                        Text(Self.inline(item))
                             .font(.body)
                     }
                 }
@@ -214,7 +214,7 @@ struct MarkdownText: View {
                         Text("\(index + 1).")
                             .font(.body)
                             .foregroundStyle(.secondary)
-                        renderInlineText(item)
+                        Text(Self.inline(item))
                             .font(.body)
                     }
                 }
@@ -227,7 +227,7 @@ struct MarkdownText: View {
                         Image(systemName: item.checked ? "checkmark.square.fill" : "square")
                             .font(.body)
                             .foregroundStyle(item.checked ? accent : .secondary)
-                        renderInlineText(item.text)
+                        Text(Self.inline(item.text))
                             .font(.body)
                             .strikethrough(item.checked, color: .secondary)
                             .foregroundStyle(item.checked ? .secondary : .primary)
@@ -240,7 +240,7 @@ struct MarkdownText: View {
                 Rectangle()
                     .fill(Color.secondary.opacity(0.3))
                     .frame(width: 3)
-                renderInlineText(text)
+                Text(Self.inline(text))
                     .font(.body)
                     .italic()
                     .foregroundStyle(.secondary)
@@ -277,15 +277,15 @@ struct MarkdownText: View {
     /// The **inline** markdown (bold, italic, code, strikethrough, links) is parsed by the system; here only the
     /// blocks are split, which `Text` cannot do. Apple's parser also handles `<https://…>` links (what the Deck
     /// web stores when pasting a URL) and leaves `snake_case` alone.
-    private func renderInlineText(_ text: String) -> Text {
+    static func inline(_ text: String) -> AttributedString {
         // `PreservingWhitespace`: the paragraph arrives with its line breaks and they must be kept.
         let options = AttributedString.MarkdownParsingOptions(
             interpretedSyntax: .inlineOnlyPreservingWhitespace
         )
         guard let attributed = try? AttributedString(markdown: text, options: options) else {
-            return Text(text)
+            return AttributedString(text)
         }
-        return Text(attributed)
+        return attributed
     }
 }
 

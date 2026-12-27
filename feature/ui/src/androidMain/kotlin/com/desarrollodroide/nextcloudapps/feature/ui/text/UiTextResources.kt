@@ -304,4 +304,24 @@ private fun UiMessage.resource(): Int = when (this) {
     UiMessage.LOGIN_CODE_NOT_REDEEMED -> R.string.message_login_code_not_redeemed
     UiMessage.LOGIN_CODE_NOT_RECOGNISED -> R.string.message_login_code_not_recognised
     UiMessage.LOGIN_CODE_NOT_REDEEMED_BECAUSE -> R.string.message_login_code_not_redeemed_because
+    UiMessage.TEXT_TOO_LONG -> R.string.message_text_too_long
+    UiMessage.PLACE_NAME_REQUIRED -> R.string.message_place_name_required
+    UiMessage.PLACE_LINK_NOT_VALID -> R.string.message_place_link_not_valid
+    UiMessage.PLACE_NOT_SAVED -> R.string.message_place_not_saved
+    UiMessage.PLACE_NOT_DELETED -> R.string.message_place_not_deleted
+    UiMessage.PLACE_DELETED -> R.string.message_place_deleted
+    UiMessage.COLLECTION_NAME_REQUIRED -> R.string.message_collection_name_required
+    UiMessage.CATEGORY_NAME_REQUIRED -> R.string.message_category_name_required
+    UiMessage.TRIP_NAME_REQUIRED -> R.string.message_trip_name_required
+    UiMessage.TRIP_DATES_NOT_VALID -> R.string.message_trip_dates_not_valid
+    UiMessage.TRIPBOOK_CHANGE_NOT_SAVED -> R.string.message_tripbook_change_not_saved
+    UiMessage.TRIPBOOK_NOT_SYNCED -> R.string.message_tripbook_not_synced
+    UiMessage.SHOWING_SAVED_TRIPBOOK -> R.string.message_showing_saved_tripbook
+    UiMessage.PHOTO_TOO_LARGE -> R.string.message_photo_too_large
+    UiMessage.PHOTO_NOT_ADDED -> R.string.message_photo_not_added
+    UiMessage.PLACE_NOT_FOUND_ON_THE_WEB -> R.string.message_place_not_found_on_the_web
+    UiMessage.TRIPBOOK_ONLINE_FAILED -> R.string.message_tripbook_online_failed
+    UiMessage.TRIP_NOT_DOWNLOADED -> R.string.message_trip_not_downloaded
+    UiMessage.WEB_SEARCH_LATE -> R.string.message_web_search_late
+    UiMessage.DELETED_ON_ANOTHER_DEVICE -> R.string.message_deleted_on_another_device
 }

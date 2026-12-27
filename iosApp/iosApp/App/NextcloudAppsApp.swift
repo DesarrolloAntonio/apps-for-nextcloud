@@ -17,7 +17,9 @@ struct NextcloudAppsApp: App {
         #endif
 
         // Initialize Koin when app starts
-        KoinInitKt.doInitKoin(forgetShareDestinations: { ShareStore.forgetAccount() })
+        KoinInitKt.doInitKoin(
+            forgetShareDestinations: { ShareStore.forgetAccount() }, offlineMaps: MapLibreOfflineMaps()
+        )
 
         // Upload of whatever was left without network, in the background. Apple requires registering it
         // before the end of launch; see PendingSyncCoordinator.

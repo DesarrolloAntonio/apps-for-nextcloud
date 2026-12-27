@@ -10,6 +10,9 @@ kotlin {
 
             // The JSON contract with the iOS share extension (usecase/share).
             implementation(libs.kotlinx.serialization.json)
+
+            // The days of a trip.
+            implementation(libs.kotlinx.datetime)
         }
         
         commonTest.dependencies {

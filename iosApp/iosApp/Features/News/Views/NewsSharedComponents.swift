@@ -55,32 +55,13 @@ struct NewsSavedArticlesNotice: View {
 struct NewsSyncBanner: View {
     let progress: Int?
 
-    @Environment(\.colorScheme) private var colorScheme
-    @Environment(\.appAccent) private var accent
-
     var body: some View {
-        let s = MistScheme.current(colorScheme)
-        HStack(spacing: 14) {
-            ProgressView()
-                .controlSize(.large)
-                .tint(accent)
-            VStack(alignment: .leading, spacing: 3) {
-                Text("Syncing articles…")
-                    .font(.headline)
-                    .foregroundStyle(s.label)
-                Text(progress.map { "\($0) articles downloaded" } ?? "Downloading feeds and articles")
-                    .font(.subheadline)
-                    .monospacedDigit()
-                    .foregroundStyle(s.secondary)
-                    .contentTransition(.numericText())
-            }
-            Spacer(minLength: 0)
-        }
-        .padding(.vertical, 18)
-        .padding(.horizontal, 20)
-        .mistCard()
+        ProgressBanner(
+            title: String(localized: "Syncing articles…"),
+            subtitle: progress.map { String(localized: "\($0) articles downloaded") }
+                ?? String(localized: "Downloading feeds and articles")
+        )
         .padding(.horizontal, MistScheme.pad)
-        .accessibilityElement(children: .combine)
         .animation(.default, value: progress)
     }
 }

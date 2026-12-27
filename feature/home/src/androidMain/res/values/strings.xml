@@ -5,6 +5,8 @@
     <string name="home_save_your_favorite_links">Save your favorite links</string>
     <string name="home_rss_feed_reader">RSS feed reader</string>
     <string name="home_markdown_notes">Markdown notes</string>
+    <string name="home_places_and_trips">Places and trips</string>
+    <string name="home_tripbook" translatable="false">Tripbook</string>
     <string name="home_more_apps">More apps</string>
     <string name="home_coming_soon">Coming soon</string>
     <string name="home_soon">SOON</string>

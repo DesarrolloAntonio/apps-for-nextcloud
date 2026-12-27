@@ -223,44 +223,6 @@ private struct BookmarkURLSection: View {
     }
 }
 
-// MARK: - Folder Name Sheet
-
-/// Reusable sheet for creating or renaming folders.
-struct FolderNameSheet: View {
-    @Environment(\.dismiss) private var dismiss
-    let title: String
-    @State private var name: String
-    let onSave: (String) -> Void
-
-    init(title: String, initialName: String, onSave: @escaping (String) -> Void) {
-        self.title = title
-        self._name = State(initialValue: initialName)
-        self.onSave = onSave
-    }
-
-    var body: some View {
-        NavigationStack {
-            Form {
-                TextField("Folder name", text: $name)
-            }
-            .navigationTitle(title)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") {
-                        onSave(name)
-                        dismiss()
-                    }
-                    .disabled(name.isEmpty)
-                }
-            }
-        }
-    }
-}
-
 // MARK: - Folder details
 
 /// Read-only info sheet for a folder (Android-parity "Details" action).

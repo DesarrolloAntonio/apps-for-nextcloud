@@ -17,6 +17,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material.icons.filled.Luggage
 import androidx.compose.material.icons.filled.RssFeed
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.automirrored.filled.StickyNote2
@@ -113,6 +114,16 @@ private val HOME_TILES = listOf(
         restShape = ExpressiveShape.Flower,
         pressShape = ExpressiveShape.Squircle,
         app = NextcloudApp.NOTES,
+    ),
+    HomeTile(
+        key = "tripbook",
+        label = R.string.home_tripbook,
+        description = R.string.home_places_and_trips,
+        icon = Icons.Filled.Luggage,
+        accent = ExpressiveAccent.Rose,
+        restShape = ExpressiveShape.Burst,
+        pressShape = ExpressiveShape.Sunny,
+        app = NextcloudApp.TRIPBOOK,
     ),
     HomeTile(
         key = "more",

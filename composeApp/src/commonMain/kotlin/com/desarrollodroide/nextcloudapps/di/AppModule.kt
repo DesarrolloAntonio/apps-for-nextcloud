@@ -8,6 +8,7 @@ import com.desarrollodroide.nextcloudapps.feature.deck.di.deckFeatureModule
 import com.desarrollodroide.nextcloudapps.feature.settings.di.settingsFeatureModule
 import com.desarrollodroide.nextcloudapps.feature.news.di.newsFeatureModule
 import com.desarrollodroide.nextcloudapps.feature.notes.di.notesFeatureModule
+import com.desarrollodroide.nextcloudapps.feature.tripbook.di.tripbookFeatureModule
 import org.koin.dsl.module
 
 /**
@@ -25,6 +26,7 @@ val appModule = module {
         bookmarksFeatureModule,
         newsFeatureModule,
         notesFeatureModule,
+        tripbookFeatureModule,
         settingsFeatureModule
     )
 }

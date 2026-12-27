@@ -1,0 +1,110 @@
+package com.desarrollodroide.nextcloudapps.e2e.tripbook
+
+import androidx.test.uiautomator.By
+import com.desarrollodroide.nextcloudapps.e2e.deck.NetworkHelper
+import com.desarrollodroide.nextcloudapps.model.tripbook.PlaceDraft
+import com.desarrollodroide.nextcloudapps.model.tripbook.StopDraft
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonPrimitive
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** The trips of Tripbook against a real server. */
+class TripbookTripsE2ETest : TripbookE2EBase() {
+
+    private fun stopField(stopId: String, name: String): String? =
+        TripbookFixture.onServer(stopId, "stops")?.get(name)?.jsonPrimitive?.contentOrNull
+
+    @Test
+    fun aTripMadeHereOpensAndReachesTheServer() {
+        openTripbook()
+        find("tb_tab_trips").click()
+        find("tb_new_trip").click()
+        find("tb_trip_name").text = "QA_Weekend in Prague"
+        find("tb_trip_save").click()
+        find("tb_trip")
+        findText("QA_Weekend in Prague")
+        findText("An empty trip")
+        val id = TripbookFixture.tripId("QA_Weekend in Prague")
+        waitFor("the trip is on the server") { TripbookFixture.onServer(id, "trips") != null }
+    }
+
+    @Test
+    fun aStopAtOneOfMyPlacesVisitsIt() {
+        val place = TripbookFixture.createPlace(
+            PlaceDraft(name = "QA_Hallstatt", latitude = 47.5622, longitude = 13.6493)
+        )
+        val trip = TripbookFixture.createTrip("QA_Alps", "2026-07-10", "2026-07-11")
+        openTrip(trip)
+        find("tb_add_stop_1").click()
+        find("tb_stop_place").click()
+        find("tb_choose_$place").click()
+        find("tb_stop_save").click()
+        find("tb_stop_1")
+        findText("In your places")
+        waitFor("the place is visited on the server") {
+            TripbookFixture.onServer(place)?.get("status")?.jsonPrimitive?.contentOrNull == "visited"
+        }
+    }
+
+    @Test
+    fun aPlaceNearAStopIsSuggestedAndNotDecided() {
+        TripbookFixture.createPlace(PlaceDraft(name = "QA_Bled", latitude = 46.3636, longitude = 14.0938))
+        val trip = TripbookFixture.createTrip("QA_Alps", "2026-07-10", "2026-07-10")
+        val stop = TripbookFixture.createStop(
+            StopDraft(tripId = trip, date = "2026-07-10", name = "By the lake", latitude = 46.3640, longitude = 14.0940)
+        )
+        openTrip(trip)
+        findText("Is this QA_Bled?")
+        findText("Yes, I was here").click()
+        findText("QA_Bled")
+        assertTrue(isGone(By.text("Yes, I was here")))
+        waitFor("the server has the answer") { stopField(stop, "match") == "confirmed" }
+    }
+
+    @Test
+    fun theOrderOfTheStopsIsTheOneOfTheUser() {
+        val trip = TripbookFixture.createTrip("QA_Alps", "2026-07-10", "2026-07-10")
+        TripbookFixture.createStop(StopDraft(tripId = trip, date = "2026-07-10", name = "First"))
+        TripbookFixture.createStop(StopDraft(tripId = trip, date = "2026-07-10", name = "Second"))
+        openTrip(trip)
+        find("tb_stop_menu_2").click()
+        findText("Move up").click()
+        waitFor("the second is the first one") {
+            TripbookFixture.trip(trip).stops.map { it.stop.name } == listOf("Second", "First")
+        }
+    }
+
+    @Test
+    fun aTripIsWrittenWithoutAConnection() {
+        val trip = TripbookFixture.createTrip("QA_Alps", "2026-07-10", "2026-07-11")
+        TripbookFixture.sync()
+        openTrip(trip)
+        NetworkHelper.goOffline()
+        find("tb_day_note_1").click()
+        find("tb_note").text = "It rained all day"
+        find("tb_note_save").click()
+        findText("It rained all day")
+        assertNull("it is somewhere else", device.findObject(By.res("tb_note")))
+        NetworkHelper.goOnline()
+        waitFor("the server has the note") {
+            val row = runCatching { TripbookFixture.onServer(trip, "trips") }.getOrNull()
+            "It rained all day" in row.toString()
+        }
+    }
+
+    @Test
+    fun aTripIsDeletedOnTheServerToo() {
+        val trip = TripbookFixture.createTrip("QA_Alps")
+        TripbookFixture.sync()
+        openTrip(trip)
+        find("tb_trip_menu").click()
+        find("tb_trip_delete").click()
+        find("tb_trip_delete_confirm").click()
+        findText("No trips yet")
+        waitFor("the server deletes it") { TripbookFixture.onServer(trip, "trips") == null }
+        assertEquals(0, TripbookFixture.tripCount())
+    }
+}

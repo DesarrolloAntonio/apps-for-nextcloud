@@ -359,4 +359,24 @@
     <string name="message_login_code_not_redeemed">Couldn\'t use that login code. Generate a new one and try again.</string>
     <string name="message_login_code_not_recognised">The server doesn\'t recognise that code (401).</string>
     <string name="message_login_code_not_redeemed_because">Couldn\'t redeem the code (%1$s).</string>
+    <string name="message_text_too_long">That\'s too long: %1$s characters at most.</string>
+    <string name="message_place_name_required">Give the place a name</string>
+    <string name="message_place_link_not_valid">That web address isn\'t valid</string>
+    <string name="message_place_not_saved">Couldn\'t save the place</string>
+    <string name="message_place_not_deleted">Couldn\'t delete the place</string>
+    <string name="message_place_deleted">“%1$s” deleted</string>
+    <string name="message_collection_name_required">Give the collection a name</string>
+    <string name="message_category_name_required">Give the category a name</string>
+    <string name="message_trip_name_required">Give the trip a name</string>
+    <string name="message_trip_dates_not_valid">The trip can\'t end before it starts</string>
+    <string name="message_tripbook_change_not_saved">Couldn\'t save the change</string>
+    <string name="message_tripbook_not_synced">Couldn\'t sync Tripbook</string>
+    <string name="message_showing_saved_tripbook">No connection. This is what\'s saved on this device.</string>
+    <string name="message_photo_too_large">The photo is larger than 25 MB</string>
+    <string name="message_photo_not_added">Couldn\'t add the photo</string>
+    <string name="message_place_not_found_on_the_web">Nothing was found with that name</string>
+    <string name="message_tripbook_online_failed">Couldn\'t do it on the server</string>
+    <string name="message_trip_not_downloaded">Couldn\'t download the whole trip</string>
+    <string name="message_web_search_late">Your server hasn\'t looked for it yet. Try again in a few minutes</string>
+    <string name="message_deleted_on_another_device">It was deleted on another device</string>
 </resources>

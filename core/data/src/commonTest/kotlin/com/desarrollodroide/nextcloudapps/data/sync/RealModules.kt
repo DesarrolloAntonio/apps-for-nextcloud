@@ -18,6 +18,13 @@ import com.desarrollodroide.nextcloudapps.data.repository.news.NewsRepositoryImp
 import com.desarrollodroide.nextcloudapps.data.repository.nextcloud.AuthRepositoryImpl
 import com.desarrollodroide.nextcloudapps.data.repository.notes.FakeNoteDao
 import com.desarrollodroide.nextcloudapps.data.repository.notes.NotesRepositoryImpl
+import com.desarrollodroide.nextcloudapps.data.tripbook.FakeTripbookDao
+import com.desarrollodroide.nextcloudapps.data.tripbook.FakeTripbookServer
+import com.desarrollodroide.nextcloudapps.data.tripbook.FakeTripbookStore
+import com.desarrollodroide.nextcloudapps.data.tripbook.PlacePhotoUploader
+import com.desarrollodroide.nextcloudapps.data.tripbook.TripbookRepositoryImpl
+import com.desarrollodroide.nextcloudapps.data.tripbook.TripbookSyncManager
+import com.desarrollodroide.nextcloudapps.data.tripbook.testFiles
 import com.desarrollodroide.nextcloudapps.domain.di.nextcloudDomainModule
 import com.desarrollodroide.nextcloudapps.domain.repository.bookmarks.BookmarksRepository
 import com.desarrollodroide.nextcloudapps.domain.repository.deck.board.BoardRepository
@@ -25,10 +32,12 @@ import com.desarrollodroide.nextcloudapps.domain.repository.deck.stack.StackRepo
 import com.desarrollodroide.nextcloudapps.domain.repository.news.NewsRepository
 import com.desarrollodroide.nextcloudapps.domain.repository.nextcloud.AuthRepository
 import com.desarrollodroide.nextcloudapps.domain.repository.notes.NotesRepository
+import com.desarrollodroide.nextcloudapps.domain.repository.tripbook.TripbookRepository
 import com.desarrollodroide.nextcloudapps.domain.sync.BookmarksSyncManagerContract
 import com.desarrollodroide.nextcloudapps.domain.sync.NewsSyncManagerContract
 import com.desarrollodroide.nextcloudapps.domain.sync.NotesSyncManagerContract
 import com.desarrollodroide.nextcloudapps.domain.sync.SyncManager
+import com.desarrollodroide.nextcloudapps.domain.sync.TripbookSyncManagerContract
 import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.PlatformAccountData
 import com.desarrollodroide.nextcloudapps.network.ktor.NextcloudNetworkSession
 import com.russhwolf.settings.MapSettings
@@ -67,6 +76,16 @@ internal class RealModules {
     val newsMemory = NewsSyncMemory(MapSettings())
     val news = NewsRepositoryImpl(newsServer, newsRoom.itemDao, newsRoom.feedDao, newsRoom.folderDao, newsMemory)
 
+    val tripbookServer = FakeTripbookServer()
+    val tripbookDao = FakeTripbookDao()
+    val tripbookStore = FakeTripbookStore(tripbookDao)
+    private val tripbookFiles = testFiles()
+    val tripbook = TripbookRepositoryImpl(tripbookStore, tripbookDao, tripbookServer, tripbookFiles)
+    val tripbookQueue = TripbookSyncManager(
+        tripbookServer, tripbookStore, tripbookDao,
+        PlacePhotoUploader(tripbookServer, tripbookStore, tripbookDao, tripbookFiles)
+    )
+
     val accounts =
         AuthRepositoryImpl(NobodyAsks, SettingsInMemory(), NextcloudNetworkSession(), Dispatchers.Unconfined)
 
@@ -90,6 +109,8 @@ internal class RealModules {
                 single<NewsSyncManagerContract> {
                     NewsSyncManager(newsServer, newsRoom.itemDao, newsRoom.feedDao, newsRoom.folderDao, newsMemory)
                 }
+                single<TripbookRepository> { tripbook }
+                single<TripbookSyncManagerContract> { tripbookQueue }
             }
         )
     }.koin
