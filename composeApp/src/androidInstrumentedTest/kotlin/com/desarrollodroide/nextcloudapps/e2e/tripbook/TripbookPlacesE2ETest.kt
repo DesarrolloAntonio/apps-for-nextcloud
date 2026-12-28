@@ -1,6 +1,7 @@
 package com.desarrollodroide.nextcloudapps.e2e.tripbook
 
 import androidx.test.uiautomator.By
+import androidx.test.uiautomator.Direction
 import com.desarrollodroide.nextcloudapps.e2e.deck.NetworkHelper
 import com.desarrollodroide.nextcloudapps.model.tripbook.PlaceDraft
 import com.desarrollodroide.nextcloudapps.model.tripbook.PlaceStatus
@@ -9,6 +10,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Test
 
@@ -37,6 +39,29 @@ class TripbookPlacesE2ETest : TripbookE2EBase() {
         val id = TripbookFixture.placeId("QA_Hallstatt")
         waitFor("the place is on the server") { TripbookFixture.onServer(id) != null }
         assertEquals("place", field(id, "category"))
+    }
+
+    @Test
+    fun aCollectionFarDownOpensAndTheListIsStillThereWhenComingBack() {
+        val ids = (10..39).map { TripbookFixture.createCollection("QA_Col_$it") }
+        TripbookFixture.createPlace(PlaceDraft(name = "QA_Inside", collectionIds = listOf(ids.last())))
+        TripbookFixture.createPlace(PlaceDraft(name = "QA_Outside"))
+        val last = By.res("tb_collection_${ids.last()}")
+        openTripbook()
+        find("tb_tab_collections").click()
+        find("tb_collection_${ids.first()}")
+        repeat(8) {
+            if (waitFresh(last, 700) == null) find("tb_collections").scroll(Direction.DOWN, 0.6f)
+        }
+        find("tb_collection_${ids.last()}").click()
+        findText("QA_Inside")
+        assertNull("a place of no collection is in it", device.findObject(By.text("QA_Outside")))
+        device.pressBack()
+        assertNotNull("the list went back to its start", waitFresh(last, 5_000))
+        assertNull(device.findObject(By.res("tb_collection_${ids.first()}")))
+        device.findObject(By.clazz("android.widget.EditText")).text = "qa_cól_10"
+        find("tb_collection_${ids.first()}")
+        assertTrue("the others are still there", isGone(last))
     }
 
     @Test

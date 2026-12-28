@@ -157,6 +157,38 @@ final class TripbookUITest: BaseUITest {
         }
     }
 
+    func testACollectionOpensFromItsListAndGoesBackToIt() throws {
+        let lakes = try server.add("collection", ["name": name("Ávila lakes")])
+        let other = try server.add("collection", ["name": name("Other")])
+        let inside = try server.add("place", ["name": name("Inside"), "latitude": 40.66, "longitude": -4.7])
+        let outside = try server.add("place", ["name": name("Outside")])
+        try server.add("membership", ["placeId": inside, "collectionId": lakes])
+        launchAppAuthenticated()
+        openTripbook()
+        find("tb_place_\(outside)", timeout: serverTimeout)
+        find("tb_tab_collections").tap()
+        find("tb_collection_\(other)", timeout: serverTimeout)
+        keep(app.screenshot(), as: "collections")
+        let search = app.searchFields.firstMatch
+        if !search.exists { app.swipeDown() }
+        search.tap()
+        search.typeText("avila lak")
+        XCTAssert(element("tb_collection_\(other)").waitForNonExistence(timeout: longTimeout))
+        find("tb_collection_\(lakes)").tap()
+        find("tb_place_\(inside)")
+        XCTAssertFalse(element("tb_place_\(outside)").exists, "A place of no collection is in it")
+        keep(app.screenshot(), as: "collection_open")
+        find("tb_collection_menu").tap()
+        find("tb_collection_map").tap()
+        find("tb_map_all")
+        Thread.sleep(forTimeInterval: 4)
+        keep(app.screenshot(), as: "collection_map")
+        app.navigationBars.buttons.firstMatch.tap()
+        find("tb_place_\(inside)")
+        app.navigationBars.buttons.firstMatch.tap()
+        find("tb_collection_\(lakes)")
+    }
+
     func testATaskOfTheNotesIsReadWithItsStyleAndTicked() throws {
         let notes = "- [ ] Book **the tower**\n- [ ] Look at [the map](https://example.com)"
         let id = try server.add("place", ["name": name("Task"), "description": notes])
