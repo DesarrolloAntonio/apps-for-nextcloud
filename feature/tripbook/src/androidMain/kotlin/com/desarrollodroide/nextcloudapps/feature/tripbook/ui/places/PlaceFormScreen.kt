@@ -484,23 +484,42 @@ private fun TagsField(form: PlaceFormUiState, actions: PlaceFormActions) {
 @Composable
 private fun CollectionsField(form: PlaceFormUiState, actions: PlaceFormActions) {
     var isCreating by rememberSaveable { mutableStateOf(false) }
+    var isChoosing by rememberSaveable { mutableStateOf(false) }
     Column {
         FormLabel(stringResource(R.string.tripbook_collections))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            form.collections.forEach { item ->
+            // Only the ones it is in: all of them can be a hundred.
+            form.collections.filter { it.id in form.draft.collectionIds }.forEach { item ->
                 AppChip(
                     text = item.collection.name,
-                    selected = item.id in form.draft.collectionIds,
+                    selected = true,
                     onClick = { actions.onToggleCollection(item.id) },
                     icon = Icons.Outlined.Folder
                 )
             }
             AssistChip(
-                onClick = { isCreating = true },
-                label = { Text(stringResource(R.string.tripbook_new_collection)) },
-                leadingIcon = { Icon(Icons.Filled.Add, contentDescription = null) }
+                onClick = { if (form.collections.isEmpty()) isCreating = true else isChoosing = true },
+                label = {
+                    Text(
+                        stringResource(
+                            if (form.collections.isEmpty()) R.string.tripbook_new_collection
+                            else R.string.tripbook_choose_collections
+                        )
+                    )
+                },
+                leadingIcon = { Icon(Icons.Filled.Add, contentDescription = null) },
+                modifier = Modifier.testTag("tb_choose_collections")
             )
         }
+    }
+    if (isChoosing) {
+        CollectionPickerSheet(
+            collections = form.collections,
+            chosen = form.draft.collectionIds,
+            onToggle = actions.onToggleCollection,
+            onNewCollection = { isCreating = true },
+            onDismiss = { isChoosing = false }
+        )
     }
     if (isCreating) {
         CollectionDialog(PlaceCollection(), onDismiss = { isCreating = false }) { collection, _ ->

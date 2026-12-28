@@ -10,6 +10,7 @@ struct PlaceFormSheet: View {
     @State private var isAskingToDiscard = false
     @State private var isChoosingPoint = false
     @State private var isMakingCollection = false
+    @State private var isChoosingCollections = false
     @State private var editedCategory: PlaceCategory?
     @FocusState private var isWritingLocation: Bool
 
@@ -82,6 +83,7 @@ struct PlaceFormSheet: View {
         )) {
             LocationsSheet(locations: state.locations ?? []) { form.viewModel.chooseLocation(location: $0) }
         }
+        .sheet(isPresented: $isChoosingCollections) { CollectionPicker(form: form) }
         .sheet(isPresented: $isMakingCollection) {
             CollectionSheet(collection: CollectionSheet.new) { collection, _ in
                 form.viewModel.createCollection(collection: collection)
@@ -198,19 +200,23 @@ struct PlaceFormSheet: View {
         VStack(spacing: 0) {
             MistGroupLabel(String(localized: "Collections"))
             FlowLayout {
-                ForEach(state.collections) { item in
+                // Only the ones it is in: all of them can be a hundred.
+                ForEach(state.collections.filter { form.draft.collectionIds.contains($0.id) }) { item in
                     FilterChip(
                         text: item.collection.name,
-                        isSelected: form.draft.collectionIds.contains(item.id),
+                        isSelected: true,
                         systemImage: "folder",
                         size: .regular
                     ) { form.viewModel.toggleCollection(collectionId: item.id) }
                 }
                 FilterChip(
-                    text: String(localized: "New collection"), isSelected: false, systemImage: "plus", size: .regular
+                    text: state.collections.isEmpty
+                        ? String(localized: "New collection") : String(localized: "Choose collections"),
+                    isSelected: false, systemImage: "plus", size: .regular
                 ) {
-                    isMakingCollection = true
+                    if state.collections.isEmpty { isMakingCollection = true } else { isChoosingCollections = true }
                 }
+                .accessibilityIdentifier("tb_choose_collections")
             }
             .padding(.horizontal, MistScheme.pad)
             .frame(maxWidth: .infinity, alignment: .leading)

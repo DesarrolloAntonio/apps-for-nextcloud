@@ -3,6 +3,7 @@ package com.desarrollodroide.nextcloudapps.feature.tripbook.ui.models
 import com.desarrollodroide.nextcloudapps.domain.usecase.tripbook.toItem
 import com.desarrollodroide.nextcloudapps.domain.usecase.tripbook.visitsTo
 import com.desarrollodroide.nextcloudapps.model.text.UiText
+import com.desarrollodroide.nextcloudapps.model.tripbook.CollectionItem
 import com.desarrollodroide.nextcloudapps.model.tripbook.PlaceFilter
 import com.desarrollodroide.nextcloudapps.model.tripbook.PlaceItem
 import com.desarrollodroide.nextcloudapps.model.tripbook.PlaceLibrary
@@ -48,6 +49,9 @@ data class TripbookUiState(
     val isWorking: Boolean = false,
     val snackbarMessage: UiText? = null,
 ) {
+    /** The collection whose places are the only ones in [places]. */
+    val openCollection: CollectionItem? get() = library.collections.firstOrNull { it.id == filter.collectionId }
+
     fun place(id: String): PlaceItem? = library.places.firstOrNull { it.id == id }
 
     fun trip(id: String): TripDetails? = allTrips.firstOrNull { it.trip.id == id }

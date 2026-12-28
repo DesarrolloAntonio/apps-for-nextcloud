@@ -29,11 +29,14 @@ struct PlacesMapView: View {
         }
         .ignoresSafeArea()
         .overlay(alignment: .top) {
-            HStack(spacing: 8) {
-                StatusKey(status: .planned, model: model)
-                StatusKey(status: .visited, model: model)
+            // Choosing one of them leaves the collection, and its screen is the one below.
+            if model.state.openCollection == nil {
+                HStack(spacing: 8) {
+                    StatusKey(status: .planned, model: model)
+                    StatusKey(status: .visited, model: model)
+                }
+                .padding(.top, 8)
             }
-            .padding(.top, 8)
         }
         .overlay(alignment: .bottom) {
             VStack(alignment: .trailing, spacing: 10) {
@@ -48,7 +51,7 @@ struct PlacesMapView: View {
             .padding(.bottom, 8)
         }
         .onGeometryChange(for: EdgeInsets.self) { $0.safeAreaInsets } action: { insets = $0 }
-        .navigationTitle("Map")
+        .navigationTitle(model.state.openCollection?.collection.name ?? String(localized: "Map"))
         .navigationBarTitleDisplayMode(.inline)
         .searchable(text: $model.query, prompt: "Search places")
         .toolbar {

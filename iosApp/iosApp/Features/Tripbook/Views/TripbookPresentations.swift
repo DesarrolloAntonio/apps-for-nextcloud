@@ -119,7 +119,8 @@ private struct TripbookSheets: ViewModifier {
         case .collection(let collection):
             CollectionSheet(
                 collection: collection,
-                isGone: model.state.isRead && !model.state.library.collections.contains { $0.id == collection.id }
+                isGone: !collection.id.isEmpty && model.state.isRead
+                    && !model.state.library.collections.contains { $0.id == collection.id }
             ) { viewModel.saveCollection(collection: $0, before: $1) }
         case .filters:
             PlaceFiltersSheet(model: model)

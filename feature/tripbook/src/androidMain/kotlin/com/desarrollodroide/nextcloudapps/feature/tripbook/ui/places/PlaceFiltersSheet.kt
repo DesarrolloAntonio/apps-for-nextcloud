@@ -12,14 +12,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.outlined.Folder
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Slider
@@ -70,7 +66,6 @@ fun PlaceFiltersSheet(
     state: TripbookUiState,
     onFilterChange: (PlaceFilter) -> Unit,
     onClear: () -> Unit,
-    onNewCollection: () -> Unit,
     onHomeChange: (HomePoint?) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -106,7 +101,7 @@ fun PlaceFiltersSheet(
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.weight(1f)
                 )
-                TextButton(onClick = onClear, enabled = filter.isActive) {
+                TextButton(onClick = onClear, enabled = filter.copy(collectionId = null).isActive) {
                     Text(stringResource(R.string.tripbook_clear_all))
                 }
             }
@@ -158,25 +153,6 @@ fun PlaceFiltersSheet(
                             modifier = Modifier.semantics { contentDescription = spoken }
                         )
                     }
-                }
-            }
-            Section(stringResource(R.string.tripbook_collection)) {
-                Chips {
-                    state.library.collections.forEach { item ->
-                        val isOn = filter.collectionId == item.id
-                        AppChip(
-                            text = item.collection.name,
-                            selected = isOn,
-                            icon = Icons.Outlined.Folder,
-                            onClick = { onFilterChange(filter.copy(collectionId = item.id.takeIf { !isOn })) }
-                        )
-                    }
-                    AssistChip(
-                        onClick = onNewCollection,
-                        label = { Text(stringResource(R.string.tripbook_new_collection)) },
-                        leadingIcon = { Icon(Icons.Filled.Add, contentDescription = null) },
-                        modifier = Modifier.testTag("tb_new_collection")
-                    )
                 }
             }
             if (state.library.tags.isNotEmpty()) {

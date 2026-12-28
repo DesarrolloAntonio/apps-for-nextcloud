@@ -50,6 +50,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.AttentionBanner
 import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.common.PreviewData
+import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.common.placeCountText
 import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.models.TripbookUiState
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenu
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenuSelectableItem
@@ -78,16 +79,17 @@ data class PlacesActions(
     val onNewPlace: () -> Unit,
     val onQueryChange: (String) -> Unit,
     val onStatusChange: (PlaceStatus?) -> Unit,
-    val onCollectionChange: (String?) -> Unit,
     val onSortChange: (PlaceSort) -> Unit,
     val onFiltersClick: () -> Unit,
     val onClearFilter: () -> Unit,
     val onRefresh: () -> Unit,
     val onAttentionClick: () -> Unit,
+    val onSeeOnMap: () -> Unit,
     val onEditCollection: (PlaceCollection) -> Unit,
     val onDeleteCollection: (PlaceCollection) -> Unit,
 )
 
+/** The places: all of them, or the ones of the collection that is open. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PlacesContent(
@@ -105,6 +107,7 @@ fun PlacesContent(
     val blur = rememberBackdropBlurState()
     val gridState = rememberLazyGridState()
     val filter = state.filter
+    val collection = state.openCollection
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -112,7 +115,10 @@ fun PlacesContent(
         topBar = {
             BackdropBlurTopBar(state = blur) {
                 AppPaneBar(
-                    title = stringResource(R.string.tripbook_places),
+                    title = collection?.collection?.name ?: stringResource(R.string.tripbook_places),
+                    subtitle = collection?.let {
+                        it.collection.description?.takeIf(String::isNotBlank) ?: placeCountText(it.placeCount)
+                    },
                     onBackClick = onBackClick,
                     actions = {
                         PendingButton(state, actions.onRefresh)
@@ -124,6 +130,13 @@ fun PlacesContent(
                             modifier = Modifier.testTag("tb_filters")
                         )
                         SortButton(filter.sort, actions.onSortChange)
+                        if (collection != null) {
+                            CollectionMenu(
+                                onSeeOnMap = actions.onSeeOnMap,
+                                onEdit = { actions.onEditCollection(collection.collection) },
+                                onDelete = { actions.onDeleteCollection(collection.collection) }
+                            )
+                        }
                     }
                 ) {
                     AppSearchField(
@@ -132,7 +145,7 @@ fun PlacesContent(
                         placeholder = stringResource(R.string.tripbook_search_places),
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp).testTag("tb_search")
                     )
-                    if (showChips) PlaceChips(state, actions)
+                    if (showChips && collection == null) PlaceChips(state, actions)
                 }
             }
         }
@@ -198,16 +211,6 @@ private fun LazyGridScope.header(state: TripbookUiState, actions: PlacesActions)
             AttentionBanner(state.attention.size, actions.onAttentionClick)
         }
     }
-    state.library.collections.firstOrNull { it.id == state.filter.collectionId }?.let { item ->
-        wide("collection") {
-            CollectionHeader(
-                collection = item.collection,
-                count = item.placeCount,
-                onEdit = { actions.onEditCollection(item.collection) },
-                onDelete = { actions.onDeleteCollection(item.collection) }
-            )
-        }
-    }
     val next = state.places.firstOrNull { !it.place.isVisited && it.cover != null }
     if (!state.filter.isActive && next != null) {
         wide("next") {
@@ -229,6 +232,13 @@ private fun LazyGridScope.header(state: TripbookUiState, actions: PlacesActions)
                     actionText = stringResource(R.string.tripbook_new_place),
                     actionIcon = Icons.Filled.Add,
                     onAction = actions.onNewPlace,
+                    modifier = Modifier.padding(top = 48.dp)
+                )
+            } else if (state.openCollection?.placeCount == 0) {
+                EmptyContent(
+                    icon = Icons.Outlined.Folder,
+                    title = stringResource(R.string.tripbook_collection_empty),
+                    subtitle = stringResource(R.string.tripbook_collection_empty_hint),
                     modifier = Modifier.padding(top = 48.dp)
                 )
             } else {
@@ -302,7 +312,7 @@ private fun PlaceChips(state: TripbookUiState, actions: PlacesActions) {
             .horizontalScroll(rememberScrollState())
             .padding(horizontal = 16.dp, vertical = 4.dp)
     ) {
-        val isAll = filter.status == null && filter.collectionId == null
+        val isAll = filter.status == null
         AppChip(
             text = stringResource(R.string.tripbook_all_count, state.library.places.size),
             selected = isAll,
@@ -321,15 +331,6 @@ private fun PlaceChips(state: TripbookUiState, actions: PlacesActions) {
             onClick = { actions.onStatusChange(PlaceStatus.VISITED.takeIf { filter.status != it }) },
             modifier = Modifier.testTag("tb_chip_visited")
         )
-        state.library.collections.forEach { item ->
-            val isOn = filter.collectionId == item.id
-            AppChip(
-                text = item.collection.name,
-                selected = isOn,
-                onClick = { actions.onCollectionChange(item.id.takeIf { !isOn }) },
-                icon = Icons.Outlined.Folder
-            )
-        }
     }
 }
 
@@ -355,7 +356,7 @@ fun AppChip(
 }
 
 private val previewActions = PlacesActions(
-    onPlaceClick = {}, onNewPlace = {}, onQueryChange = {}, onStatusChange = {}, onCollectionChange = {},
+    onPlaceClick = {}, onNewPlace = {}, onQueryChange = {}, onStatusChange = {}, onSeeOnMap = {},
     onSortChange = {}, onFiltersClick = {}, onClearFilter = {}, onRefresh = {}, onAttentionClick = {},
     onEditCollection = {}, onDeleteCollection = {}
 )

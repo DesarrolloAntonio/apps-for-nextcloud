@@ -10,6 +10,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Luggage
 import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.Place
@@ -75,7 +76,7 @@ fun TripbookSidebar(
                 SidebarItem(
                     icon = Icons.Filled.Place,
                     label = stringResource(R.string.tripbook_all_places),
-                    selected = isPlaces && filter.status == null && filter.collectionId == null,
+                    selected = isPlaces && filter.status == null,
                     onClick = { onStatus(null) },
                     position = ListGroupPosition.Top,
                     count = state.library.places.size
@@ -131,18 +132,27 @@ fun TripbookSidebar(
                 )
             }
             val collections = state.library.collections
-            if (collections.isNotEmpty()) {
-                label("collections_label", R.string.tripbook_collections)
-                itemsIndexed(collections, key = { _, item -> item.id }) { index, item ->
-                    SidebarItem(
-                        icon = Icons.Outlined.Folder,
-                        label = item.collection.name,
-                        selected = isPlaces && filter.collectionId == item.id,
-                        onClick = { onCollection(item.id) },
-                        position = positionOf(index, collections.size),
-                        count = item.placeCount
-                    )
-                }
+            val isCollections = section == TripbookSection.COLLECTIONS
+            label("collections_label", R.string.tripbook_collections)
+            item("collections") {
+                SidebarItem(
+                    icon = Icons.Filled.Folder,
+                    label = stringResource(R.string.tripbook_all_collections),
+                    selected = isCollections && filter.collectionId == null,
+                    onClick = { onSection(TripbookSection.COLLECTIONS) },
+                    position = positionOf(0, collections.size + 1),
+                    count = collections.size
+                )
+            }
+            itemsIndexed(collections, key = { _, item -> item.id }) { index, item ->
+                SidebarItem(
+                    icon = Icons.Outlined.Folder,
+                    label = item.collection.name,
+                    selected = isCollections && filter.collectionId == item.id,
+                    onClick = { onCollection(item.id) },
+                    position = positionOf(index + 1, collections.size + 1),
+                    count = item.placeCount
+                )
             }
         }
     }

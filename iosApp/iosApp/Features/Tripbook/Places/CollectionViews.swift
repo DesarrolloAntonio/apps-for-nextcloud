@@ -7,6 +7,7 @@ struct CollectionHeader: View {
     let item: CollectionItem
     @ObservedObject var model: TripbookViewModelWrapper
     @Binding var sheet: TripbookSheet?
+    let onSeeOnMap: () -> Void
     @State private var deleted: PlaceCollection?
 
     var body: some View {
@@ -22,6 +23,10 @@ struct CollectionHeader: View {
             }
             Spacer(minLength: 0)
             MistMoreMenu {
+                Button(action: onSeeOnMap) {
+                    SwiftUI.Label("See on the map", systemImage: "map")
+                }
+                .accessibilityIdentifier("tb_collection_map")
                 Button { sheet = .collection(item.collection) } label: {
                     SwiftUI.Label("Rename", systemImage: "pencil")
                 }

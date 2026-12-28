@@ -10,6 +10,8 @@ struct PlacesContent: View {
     var showsChips = true
     /// The one that is open beside the list, on an iPad.
     var selectedPlaceId: String?
+    /// Of the collection that is open.
+    var onSeeOnMap: () -> Void = {}
     let onOpen: (String) -> Void
     /// Grows with the text: with very large text there is one place in each row.
     @ScaledMetric(relativeTo: .subheadline) private var cardWidth: CGFloat = 156
@@ -37,8 +39,8 @@ struct PlacesContent: View {
         if !state.attention.isEmpty {
             AttentionBanner(count: state.attention.count) { sheet = .attention }
         }
-        if let open = state.library.collections.first(where: { $0.id == state.filter.collectionId }) {
-            CollectionHeader(item: open, model: model, sheet: $sheet)
+        if let open = state.openCollection {
+            CollectionHeader(item: open, model: model, sheet: $sheet, onSeeOnMap: onSeeOnMap)
         }
         if !state.filter.isActive, let next = state.places.first(where: { !$0.place.isVisited && $0.cover != nil }) {
             NextAdventuresCard(item: next, plannedCount: Int(state.library.plannedCount), images: state.images) {
@@ -75,6 +77,13 @@ struct PlacesContent: View {
                 actionTitle: String(localized: "New place")
             ) { sheet = .placeForm(nil) }
             .padding(.top, 40)
+        } else if state.openCollection?.placeCount == 0 {
+            AppEmptyStateView(
+                icon: "folder",
+                title: String(localized: "No places in this collection"),
+                description: String(localized: "Open or create a place, and choose this collection when you edit it.")
+            )
+            .padding(.top, 40)
         } else {
             AppEmptyStateView(
                 icon: "magnifyingglass",
@@ -96,7 +105,7 @@ private struct PlaceChips: View {
         FilterChipRow {
             FilterChip(
                 text: String(localized: "All \(library.places.count)"),
-                isSelected: filter.status == nil && filter.collectionId == nil,
+                isSelected: filter.status == nil,
                 size: .regular
             ) { model.viewModel.setStatus(status: nil) }
             .accessibilityIdentifier("tb_chip_all")
@@ -112,12 +121,6 @@ private struct PlaceChips: View {
                 size: .regular
             ) { model.viewModel.setStatus(status: filter.status == .visited ? nil : .visited) }
             .accessibilityIdentifier("tb_chip_visited")
-            ForEach(library.collections) { item in
-                let isOn = filter.collectionId == item.id
-                FilterChip(text: item.collection.name, isSelected: isOn, systemImage: "folder", size: .regular) {
-                    model.viewModel.setCollection(collectionId: isOn ? nil : item.id)
-                }
-            }
         }
     }
 }

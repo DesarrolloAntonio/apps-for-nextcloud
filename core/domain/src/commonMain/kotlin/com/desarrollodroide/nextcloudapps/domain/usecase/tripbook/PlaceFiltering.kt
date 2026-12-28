@@ -3,6 +3,7 @@ package com.desarrollodroide.nextcloudapps.domain.usecase.tripbook
 import com.desarrollodroide.nextcloudapps.model.tripbook.PlaceFilter
 import com.desarrollodroide.nextcloudapps.model.tripbook.PlaceItem
 import com.desarrollodroide.nextcloudapps.model.tripbook.PlaceSort
+import com.desarrollodroide.nextcloudapps.model.tripbook.foldForSearch
 
 /** The places that pass [filter], in its order. */
 fun List<PlaceItem>.matching(filter: PlaceFilter): List<PlaceItem> {
@@ -36,34 +37,3 @@ private fun comparator(sort: PlaceSort): Comparator<PlaceItem> {
 }
 
 private const val SECONDS = 60
-
-/** Lower case and without accents, as a person looks for a name: `avila` finds `Ávila`. */
-internal fun String.foldForSearch(): String = buildString(length) {
-    for (char in this@foldForSearch.lowercase()) append(FOLDED[char] ?: char)
-}
-
-private val FOLDED: Map<Char, String> = buildMap {
-    fun put(plain: String, accented: String) = accented.forEach { put(it, plain) }
-    put("a", "àáâãäåāăą")
-    put("c", "çćĉċč")
-    put("d", "ďđ")
-    put("e", "èéêëēĕėęě")
-    put("g", "ĝğġģ")
-    put("h", "ĥħ")
-    put("i", "ìíîïĩīĭįı")
-    put("j", "ĵ")
-    put("k", "ķ")
-    put("l", "ĺļľŀł")
-    put("n", "ñńņňŉ")
-    put("o", "òóôõöøōŏő")
-    put("r", "ŕŗř")
-    put("s", "śŝşšș")
-    put("t", "ţťŧț")
-    put("u", "ùúûüũūŭůűų")
-    put("w", "ŵ")
-    put("y", "ýÿŷ")
-    put("z", "źżž")
-    put("ae", "æ")
-    put("oe", "œ")
-    put("ss", "ß")
-}

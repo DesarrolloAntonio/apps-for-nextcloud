@@ -20,10 +20,8 @@ struct TripbookSidebar: View {
                 places.padding(.bottom, 26)
                 MistGroupLabel(String(localized: "Trips"))
                 trips.padding(.bottom, 26)
-                if !state.library.collections.isEmpty {
-                    MistGroupLabel(String(localized: "Collections"))
-                    collections
-                }
+                MistGroupLabel(String(localized: "Collections"))
+                collections
             }
             .padding(.top, 8)
             .padding(.bottom, 40)
@@ -75,7 +73,10 @@ struct TripbookSidebar: View {
                 String(localized: "Visited"), "checkmark.circle.fill", count: Int(state.library.visitedCount),
                 isOn: isPlaces && filter.status == .visited
             ) { showPlaces(.visited) }
-            row(String(localized: "Map"), "map", isOn: selection == .map) { onSelect(.map) }
+            row(String(localized: "Map"), "map", isOn: selection == .map) {
+                if state.openCollection != nil { model.viewModel.setCollection(collectionId: nil) }
+                onSelect(.map)
+            }
         }
     }
 
@@ -97,10 +98,14 @@ struct TripbookSidebar: View {
 
     private var collections: some View {
         MistGroup {
-            ForEach(Array(state.library.collections.enumerated()), id: \.element.id) { index, item in
+            row(
+                String(localized: "All collections"), "folder.fill", count: state.library.collections.count,
+                isOn: selection == .collections, isFirst: true
+            ) { onSelect(.collections) }
+            ForEach(state.library.collections) { item in
                 row(
                     item.collection.name, "folder", count: Int(item.placeCount),
-                    isOn: selection == .places && state.filter.collectionId == item.id, isFirst: index == 0
+                    isOn: selection == .places && state.filter.collectionId == item.id
                 ) {
                     model.viewModel.setCollection(collectionId: item.id)
                     onSelect(.places)
@@ -123,6 +128,10 @@ struct TripbookSidebar: View {
                     .accessibilityIdentifier("tb_new_place")
                 Button { sheet = .newTrip } label: { SwiftUI.Label("New trip", systemImage: "suitcase.rolling") }
                     .accessibilityIdentifier("tb_new_trip")
+                Button { sheet = .collection(CollectionSheet.new) } label: {
+                    SwiftUI.Label("New collection", systemImage: "folder.badge.plus")
+                }
+                .accessibilityIdentifier("tb_new_collection")
             } label: {
                 Image(systemName: "plus")
             }

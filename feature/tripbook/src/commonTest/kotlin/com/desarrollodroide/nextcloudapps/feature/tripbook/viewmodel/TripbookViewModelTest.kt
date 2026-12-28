@@ -163,7 +163,7 @@ class TripbookViewModelTest {
     // ==================== Filters ====================
 
     @Test
-    fun `the status and the collection do not add up because their chips are in the same row`() = runTest(dispatcher) {
+    fun `a collection opens with all its places and choosing a status closes it`() = runTest(dispatcher) {
         repository.library.value = library(place("A", visited = true), place("B", collections = listOf("c")), collections = listOf("c"))
         val viewModel = viewModel()
         viewModel.setStatus(PlaceStatus.VISITED)
@@ -171,6 +171,32 @@ class TripbookViewModelTest {
         viewModel.setCollection("c")
         assertEquals(listOf("B"), viewModel.uiState.value.places.map { it.id })
         assertNull(viewModel.uiState.value.filter.status)
+        viewModel.setStatus(PlaceStatus.VISITED)
+        assertNull(viewModel.uiState.value.openCollection)
+    }
+
+    @Test
+    fun `a collection does not open with what was being looked for among all the places`() = runTest(dispatcher) {
+        repository.library.value = library(place("A"), place("B", collections = listOf("c")), collections = listOf("c"))
+        val viewModel = viewModel()
+        viewModel.setQuery("A")
+        viewModel.setCollection("c")
+        assertEquals(listOf("B"), viewModel.uiState.value.places.map { it.id })
+        viewModel.setQuery("B")
+        viewModel.setCollection(null)
+        assertEquals(2, viewModel.uiState.value.places.size)
+    }
+
+    @Test
+    fun `clearing the filters does not leave the collection that is open`() = runTest(dispatcher) {
+        repository.library.value = library(place("A"), place("B", collections = listOf("c")), collections = listOf("c"))
+        val viewModel = viewModel()
+        viewModel.setCollection("c")
+        viewModel.setFilter(viewModel.uiState.value.filter.copy(minRating = 5))
+        assertEquals(emptyList(), viewModel.uiState.value.places)
+        viewModel.clearFilter()
+        assertEquals(listOf("B"), viewModel.uiState.value.places.map { it.id })
+        assertEquals("c", viewModel.uiState.value.openCollection?.id)
     }
 
     @Test

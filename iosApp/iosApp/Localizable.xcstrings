@@ -737,16 +737,6 @@
         }
       }
     },
-    "Collection" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Colección"
-          }
-        }
-      }
-    },
     "Collections" : {
       "localizations" : {
         "es" : {
@@ -10302,6 +10292,96 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cada año"
+          }
+        }
+      }
+    },
+    "All collections" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todas las colecciones"
+          }
+        }
+      }
+    },
+    "Choose collections" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elegir colecciones"
+          }
+        }
+      }
+    },
+    "No places in this collection" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No hay lugares en esta colección"
+          }
+        }
+      }
+    },
+    "Open or create a place, and choose this collection when you edit it." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abre o crea un lugar y, al editarlo, elige esta colección."
+          }
+        }
+      }
+    },
+    "No collections yet" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aún no hay colecciones"
+          }
+        }
+      }
+    },
+    "Keep together the places that go together: a region, a kind of trip, a wish list." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Junta los lugares que van juntos: una región, un tipo de viaje, una lista de deseos."
+          }
+        }
+      }
+    },
+    "Search collections" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buscar colecciones"
+          }
+        }
+      }
+    },
+    "See on the map" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ver en el mapa"
+          }
+        }
+      }
+    },
+    "No collection has “%@” in its name." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ninguna colección tiene «%@» en el nombre."
           }
         }
       }

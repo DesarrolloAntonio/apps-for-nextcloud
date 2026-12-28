@@ -56,6 +56,7 @@ import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.common.name
 import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.common.style
 import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.models.ImageAccess
 import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.models.TripbookUiState
+import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.places.AppChip
 import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.places.DriveTime
 import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.places.RatingLabel
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppSearchField
@@ -85,6 +86,8 @@ fun PlacesMapContent(
     onQueryChange: (String) -> Unit,
     onStatusChange: (PlaceStatus?) -> Unit,
     onFiltersClick: () -> Unit,
+    /** The map can be of one collection: then it goes back to all the places. */
+    onCloseCollection: () -> Unit,
     onBackClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
     /** What the bar at the bottom covers. */
@@ -165,8 +168,18 @@ fun PlacesMapContent(
                 )
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
-                StatusChip(PlaceStatus.PLANNED, state.filter.status, onStatusChange)
-                StatusChip(PlaceStatus.VISITED, state.filter.status, onStatusChange)
+                val collection = state.openCollection
+                if (collection != null) {
+                    AppChip(
+                        text = collection.collection.name,
+                        selected = true,
+                        onClick = onCloseCollection,
+                        modifier = Modifier.testTag("tb_map_collection")
+                    )
+                } else {
+                    StatusChip(PlaceStatus.PLANNED, state.filter.status, onStatusChange)
+                    StatusChip(PlaceStatus.VISITED, state.filter.status, onStatusChange)
+                }
             }
         }
 

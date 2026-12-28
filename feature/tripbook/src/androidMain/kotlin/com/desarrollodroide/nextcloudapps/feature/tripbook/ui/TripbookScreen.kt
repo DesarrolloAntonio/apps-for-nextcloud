@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Luggage
 import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.Place
@@ -44,6 +45,7 @@ import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.common.keptWhile
 import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.map.PlacesMapContent
 import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.models.ImportStep
 import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.places.CollectionDialog
+import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.places.CollectionsContent
 import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.places.DeleteCollectionDialog
 import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.places.PlaceActions
 import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.places.PlaceDetailContent
@@ -69,10 +71,10 @@ import com.desarrollodroide.nextcloudapps.model.tripbook.TripbookAvailability
 import com.desarrollodroide.nextcloudapps.tripbook.R
 import kotlinx.serialization.json.Json
 
-enum class TripbookSection { PLACES, TRIPS, MAP }
+enum class TripbookSection { PLACES, COLLECTIONS, TRIPS, MAP }
 
 /**
- * Places, trips and map. On a phone each one takes the whole screen and what is opened goes on top of it; from 840 dp the
+ * Places, collections, trips and map. On a phone each one takes the whole screen and what is opened goes on top of it; from 840 dp the
  * sidebar takes the place of the bar at the bottom, and from 1200 dp the place that is opened stays beside the list.
  */
 @Composable
@@ -108,6 +110,8 @@ fun TripbookScreen(
         return
     }
 
+    val collection = state.openCollection
+    val closeCollection = { if (state.filter.collectionId != null) viewModel.setCollection(null) }
     val openPlace = { id: String -> if (hasDetailPane) selectedPlaceId = id else onOpenPlace(id) }
     // With the sidebar in view the trip takes the place of the gallery.
     val openTrip = { id: String ->
@@ -123,12 +127,12 @@ fun TripbookScreen(
         onNewPlace = { onOpenPlaceForm(null) },
         onQueryChange = viewModel::setQuery,
         onStatusChange = viewModel::setStatus,
-        onCollectionChange = viewModel::setCollection,
         onSortChange = { viewModel.setFilter(state.filter.copy(sort = it)) },
         onFiltersClick = { areFiltersOpen = true },
         onClearFilter = viewModel::clearFilter,
         onRefresh = viewModel::refresh,
         onAttentionClick = { isAttentionOpen = true },
+        onSeeOnMap = { section = TripbookSection.MAP },
         onEditCollection = { editedCollectionId = it.id },
         onDeleteCollection = { deletedCollectionId = it.id }
     )
@@ -141,10 +145,22 @@ fun TripbookScreen(
         val arrow = onBackClick.takeIf { !hasSidebar }
         val covered = if (hasSidebar) 0.dp else TABS_HEIGHT
         when (section) {
-            TripbookSection.PLACES -> PlacesContent(
+            // Coming back from one, the list is where it was.
+            TripbookSection.COLLECTIONS if collection == null -> panes.SaveableStateProvider("collections") {
+                CollectionsContent(
+                    state = state,
+                    onCollectionClick = viewModel::setCollection,
+                    onNewCollection = { editedCollectionId = "" },
+                    onRefresh = viewModel::refresh,
+                    onBackClick = arrow,
+                    bottomPadding = if (hasSidebar) FAB_HEIGHT else covered,
+                    modifier = modifier
+                )
+            }
+            TripbookSection.PLACES, TripbookSection.COLLECTIONS -> PlacesContent(
                 state = state,
                 actions = actions,
-                onBackClick = arrow,
+                onBackClick = if (collection != null) closeCollection else arrow,
                 selectedPlaceId = selectedPlaceId.takeIf { hasDetailPane },
                 showChips = !hasSidebar,
                 bottomPadding = if (hasSidebar) FAB_HEIGHT else covered,
@@ -180,6 +196,7 @@ fun TripbookScreen(
                 onQueryChange = viewModel::setQuery,
                 onStatusChange = viewModel::setStatus,
                 onFiltersClick = { areFiltersOpen = true },
+                onCloseCollection = closeCollection,
                 onBackClick = arrow,
                 bottomPadding = covered,
                 modifier = modifier
@@ -187,16 +204,32 @@ fun TripbookScreen(
         }
     }
     val fab: @Composable () -> Unit = {
-        val isTrips = section == TripbookSection.TRIPS
-        AppCreateFab(
-            contentDescription = stringResource(if (isTrips) R.string.tripbook_new_trip else R.string.tripbook_new_place),
-            onClick = { if (isTrips) isMakingTrip = true else onOpenPlaceForm(null) },
-            modifier = Modifier.testTag(if (isTrips) "tb_new_trip" else "tb_new_place")
-        )
+        when (section) {
+            TripbookSection.TRIPS -> AppCreateFab(
+                contentDescription = stringResource(R.string.tripbook_new_trip),
+                onClick = { isMakingTrip = true },
+                modifier = Modifier.testTag("tb_new_trip")
+            )
+            TripbookSection.COLLECTIONS if collection == null -> AppCreateFab(
+                contentDescription = stringResource(R.string.tripbook_new_collection),
+                onClick = { editedCollectionId = "" },
+                modifier = Modifier.testTag("tb_new_collection")
+            )
+            else -> AppCreateFab(
+                contentDescription = stringResource(R.string.tripbook_new_place),
+                onClick = { onOpenPlaceForm(null) },
+                modifier = Modifier.testTag("tb_new_place")
+            )
+        }
     }
 
     // They are sections and not screens: back goes to the first one before leaving.
-    BackHandler(enabled = section != TripbookSection.PLACES) { section = TripbookSection.PLACES }
+    val showAllPlaces = {
+        closeCollection()
+        section = TripbookSection.PLACES
+    }
+    BackHandler(enabled = section != TripbookSection.PLACES, onBack = showAllPlaces)
+    BackHandler(enabled = section == TripbookSection.COLLECTIONS && collection != null, onBack = closeCollection)
     val isTripOpen = section == TripbookSection.TRIPS && trip != null
     BackHandler(enabled = isTripOpen) { selectedTripId = null }
     // It is opened beside the list. When the window gets too narrow for the two, it takes the place of the list: it would
@@ -234,6 +267,7 @@ fun TripbookScreen(
                     selectedTripId = selectedTripId,
                     onSection = {
                         uncover()
+                        closeCollection()
                         section = it
                         selectedTripId = null
                     },
@@ -245,7 +279,7 @@ fun TripbookScreen(
                     },
                     onCollection = {
                         uncover()
-                        section = TripbookSection.PLACES
+                        section = TripbookSection.COLLECTIONS
                         viewModel.setCollection(it)
                     },
                     onBackClick = onBackClick,
@@ -269,7 +303,12 @@ fun TripbookScreen(
                 tabs = listOf(
                     FloatingTab(
                         Icons.Filled.Place, stringResource(R.string.tripbook_places), section == TripbookSection.PLACES,
-                        onClick = { section = TripbookSection.PLACES }, testTag = "tb_tab_places"
+                        onClick = showAllPlaces, testTag = "tb_tab_places"
+                    ),
+                    FloatingTab(
+                        Icons.Filled.Folder, stringResource(R.string.tripbook_collections),
+                        section == TripbookSection.COLLECTIONS,
+                        onClick = { section = TripbookSection.COLLECTIONS }, testTag = "tb_tab_collections"
                     ),
                     FloatingTab(
                         Icons.Filled.Luggage, stringResource(R.string.tripbook_trips), section == TripbookSection.TRIPS,
@@ -277,7 +316,11 @@ fun TripbookScreen(
                     ),
                     FloatingTab(
                         Icons.Filled.Map, stringResource(R.string.tripbook_map), section == TripbookSection.MAP,
-                        onClick = { section = TripbookSection.MAP }, testTag = "tb_tab_map"
+                        onClick = {
+                            closeCollection()
+                            section = TripbookSection.MAP
+                        },
+                        testTag = "tb_tab_map"
                     )
                 ),
                 floatingActionButton = fab,
@@ -314,7 +357,6 @@ fun TripbookScreen(
             state = state,
             onFilterChange = viewModel::setFilter,
             onClear = viewModel::clearFilter,
-            onNewCollection = { editedCollectionId = "" },
             onHomeChange = viewModel::setHome,
             onDismiss = { areFiltersOpen = false }
         )

@@ -10,6 +10,8 @@ import com.desarrollodroide.nextcloudapps.domain.repository.tripbook.TripbookRep
 import com.desarrollodroide.nextcloudapps.domain.usecase.tripbook.buildTrip
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.deck.toggleTaskAt
+import com.desarrollodroide.nextcloudapps.model.text.NotPossibleException
+import com.desarrollodroide.nextcloudapps.model.text.UiMessage
 import com.desarrollodroide.nextcloudapps.model.tripbook.BuiltInCategory
 import com.desarrollodroide.nextcloudapps.model.tripbook.CategoryLook
 import com.desarrollodroide.nextcloudapps.model.tripbook.CollectionItem
@@ -30,18 +32,17 @@ import com.desarrollodroide.nextcloudapps.model.tripbook.TripDetails
 import com.desarrollodroide.nextcloudapps.model.tripbook.TripDraft
 import com.desarrollodroide.nextcloudapps.model.tripbook.TripPhoto
 import com.desarrollodroide.nextcloudapps.model.tripbook.TripRoute
-import com.desarrollodroide.nextcloudapps.network.api.tripbook.TripbookApi
 import com.desarrollodroide.nextcloudapps.model.tripbook.TripbookSettings
+import com.desarrollodroide.nextcloudapps.model.tripbook.foldForSearch
+import com.desarrollodroide.nextcloudapps.network.api.tripbook.TripbookApi
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.IO
-import com.desarrollodroide.nextcloudapps.model.text.UiMessage
-import com.desarrollodroide.nextcloudapps.model.text.NotPossibleException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -96,7 +97,7 @@ internal class TripbookRepositoryImpl(
                             ?: CategoryLook(BuiltInCategory.of(place.category) ?: BuiltInCategory.GENERAL, null)
                     )
                 },
-                collections = collections.sortedBy { it.name.lowercase() }
+                collections = collections.sortedBy { it.name.foldForSearch() }
                     .map { CollectionItem(it, byCollection[it.id].orEmpty().distinctBy { m -> m.placeId }.size) },
                 categories = categories.sortedBy { it.name.lowercase() },
                 settings = config,

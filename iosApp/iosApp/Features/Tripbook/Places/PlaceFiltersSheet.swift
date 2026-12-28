@@ -7,7 +7,6 @@ struct PlaceFiltersSheet: View {
     @Environment(\.colorScheme) private var colorScheme
     @ObservedObject var model: TripbookViewModelWrapper
     @State private var isChoosingHome = false
-    @State private var isMakingCollection = false
 
     private var state: TripbookUiState { model.state }
     private var filter: PlaceFilter { model.state.filter }
@@ -36,7 +35,6 @@ struct PlaceFiltersSheet: View {
                     driveTime
                     section("Category") { categories }
                     section("Rating") { ratings }
-                    section("Collection") { collections }
                     if !state.library.tags.isEmpty { section("Tags") { tags } }
                 }
                 .padding(.top, 8)
@@ -61,7 +59,7 @@ struct PlaceFiltersSheet: View {
                 SheetCloseItem { dismiss() }
                 ToolbarItem(placement: .primaryAction) {
                     Button("Clear all") { model.viewModel.clearFilter() }
-                        .disabled(!filter.isActive)
+                        .disabled(!filter.with(collectionId: .some(nil)).isActive)
                 }
             }
         }
@@ -71,11 +69,6 @@ struct PlaceFiltersSheet: View {
                 nearby: state.library.places.compactMap(\.place.point),
                 style: .home
             ) { model.viewModel.setHome(home: HomePoint(lat: $0.latitude, lon: $0.longitude, label: nil)) }
-        }
-        .sheet(isPresented: $isMakingCollection) {
-            CollectionSheet(collection: CollectionSheet.new) {
-                model.viewModel.saveCollection(collection: $0, before: $1)
-            }
         }
         .tripbookMessages(model)
     }
@@ -147,20 +140,6 @@ struct PlaceFiltersSheet: View {
             }
             .accessibilityLabel(String(localized: "At least \(stars) stars"))
         }
-    }
-
-    @ViewBuilder
-    private var collections: some View {
-        ForEach(state.library.collections) { item in
-            let isOn = filter.collectionId == item.id
-            FilterChip(text: item.collection.name, isSelected: isOn, systemImage: "folder", size: .regular) {
-                set(filter.with(collectionId: .some(isOn ? nil : item.id)))
-            }
-        }
-        FilterChip(text: String(localized: "New collection"), isSelected: false, systemImage: "plus", size: .regular) {
-            isMakingCollection = true
-        }
-        .accessibilityIdentifier("tb_new_collection")
     }
 
     private var tags: some View {

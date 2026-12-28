@@ -3,6 +3,7 @@
     <string name="tripbook_about">≈ %1$s</string>
     <string name="tripbook_add_photos">Añadir fotos</string>
     <string name="tripbook_add_stop">Añadir parada</string>
+    <string name="tripbook_all_collections">Todas las colecciones</string>
     <string name="tripbook_all_count">Todos %1$d</string>
     <string name="tripbook_all_days">Todos los días</string>
     <string name="tripbook_all_places">Todos los lugares</string>
@@ -24,6 +25,7 @@
     <string name="tripbook_category_route">Ruta</string>
     <string name="tripbook_category_tour">Visita</string>
     <string name="tripbook_change_home">Cambiar la casa</string>
+    <string name="tripbook_choose_collections">Elegir colecciones</string>
     <string name="tripbook_choose_dates">Elegir las fechas</string>
     <string name="tripbook_choose_from_places">Elegir uno de tus lugares</string>
     <string name="tripbook_choose_on_map">Elegir en el mapa</string>
@@ -31,6 +33,8 @@
     <string name="tripbook_clear_all">Quitar todos</string>
     <string name="tripbook_clear_filters">Quitar los filtros</string>
     <string name="tripbook_collection">Colección</string>
+    <string name="tripbook_collection_empty">No hay lugares en esta colección</string>
+    <string name="tripbook_collection_empty_hint">Abre o crea un lugar y, al editarlo, elige esta colección.</string>
     <string name="tripbook_collections">Colecciones</string>
     <string name="tripbook_color">Color</string>
     <string name="tripbook_copy_link">Copiar enlace</string>
@@ -118,6 +122,9 @@
     <string name="tripbook_no">No</string>
     <string name="tripbook_no_address">No se ha encontrado ninguna dirección. Prueba con menos palabras.</string>
     <string name="tripbook_no_albums">No hay álbumes</string>
+    <string name="tripbook_no_collection_found">Ninguna colección tiene «%1$s» en el nombre.</string>
+    <string name="tripbook_no_collections">Aún no hay colecciones</string>
+    <string name="tripbook_no_collections_hint">Junta los lugares que van juntos: una región, un tipo de viaje, una lista de deseos.</string>
     <string name="tripbook_no_date">Sin fecha</string>
     <string name="tripbook_no_folders">Aquí dentro no hay carpetas</string>
     <string name="tripbook_no_name">Sin nombre</string>
@@ -159,9 +166,11 @@
     <string name="tripbook_remove_home">Quitar la casa</string>
     <string name="tripbook_remove_place">Quitar el lugar</string>
     <string name="tripbook_rename_collection">Renombrar colección</string>
+    <string name="tripbook_search_collections">Buscar colecciones</string>
     <string name="tripbook_search_places">Buscar lugares</string>
     <string name="tripbook_search_trips">Buscar viajes</string>
     <string name="tripbook_see_in_app_store">Ver Tripbook en la tienda de apps</string>
+    <string name="tripbook_see_on_map">Ver en el mapa</string>
     <string name="tripbook_server_too_old">Actualiza Tripbook en tu servidor</string>
     <string name="tripbook_server_too_old_text">La versión de tu servidor es demasiado antigua para esta app. Pide a tu administrador que la actualice.</string>
     <string name="tripbook_set_home">Poner mi casa</string>

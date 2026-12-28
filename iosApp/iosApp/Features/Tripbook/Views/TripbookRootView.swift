@@ -53,15 +53,16 @@ struct TripbookBackButton: View {
     }
 }
 
-/// Places and trips under the same title. What is opened goes on top.
+/// Places, collections and trips under the same title. What is opened goes on top.
 struct TripbookPhoneView: View {
     private enum Section: Hashable, CaseIterable {
-        case places, trips
+        case places, collections, trips
     }
 
     @Environment(\.colorScheme) private var colorScheme
     @ObservedObject var model: TripbookViewModelWrapper
     @State private var section: Section = .places
+    @State private var collectionQuery = ""
     @State private var sheet: TripbookSheet?
     @State private var openPlaceId: String?
     @State private var openTripId: String?
@@ -78,12 +79,16 @@ struct TripbookPhoneView: View {
                 MistSegmented(
                     items: Section.allCases,
                     selection: $section,
-                    title: { $0 == .places ? String(localized: "Places") : String(localized: "Trips") },
-                    identifier: { $0 == .places ? "tb_tab_places" : "tb_tab_trips" }
+                    title: title,
+                    identifier: { "tb_tab_\($0)" }
                 )
                 .padding(.horizontal, MistScheme.pad)
                 switch section {
                 case .places: PlacesContent(model: model, sheet: $sheet) { openPlaceId = $0 }
+                case .collections:
+                    CollectionsContent(model: model, query: collectionQuery, sheet: $sheet) {
+                        model.viewModel.setCollection(collectionId: $0)
+                    }
                 case .trips: TripsContent(model: model, sheet: $sheet) { openTripId = $0 }
                 }
             }
@@ -94,11 +99,12 @@ struct TripbookPhoneView: View {
         .navigationTitle("Tripbook")
         .navigationBarTitleDisplayMode(.large)
         .searchable(
-            text: section == .places ? $model.query : $model.tripQuery,
-            prompt: section == .places ? "Search places" : "Search trips"
+            text: searched,
+            prompt: section == .places ? "Search places" : section == .trips ? "Search trips" : "Search collections"
         )
         .toolbar { toolbar }
         .navigationDestination(item: $openPlaceId) { PlaceScreen(placeId: $0, model: model) }
+        .navigationDestination(isPresented: isCollectionOpen) { CollectionScreen(model: model) }
         .navigationDestination(item: $openTripId) { TripScreen(tripId: $0, model: model) }
         .navigationDestination(isPresented: $isMapOpen) { PlacesMapScreen(model: model) }
         .tripbookSheets($sheet, model: model) { id in
@@ -108,9 +114,38 @@ struct TripbookPhoneView: View {
         .tripbookMessages(model)
     }
 
+    private func title(_ section: Section) -> String {
+        switch section {
+        case .places: String(localized: "Places")
+        case .collections: String(localized: "Collections")
+        case .trips: String(localized: "Trips")
+        }
+    }
+
+    private var searched: Binding<String> {
+        switch section {
+        case .places: $model.query
+        case .collections: $collectionQuery
+        case .trips: $model.tripQuery
+        }
+    }
+
+    private var isCollectionOpen: Binding<Bool> {
+        Binding(
+            get: { model.state.openCollection != nil },
+            set: { if !$0 { model.viewModel.setCollection(collectionId: nil) } }
+        )
+    }
+
     private var summary: String {
         String(localized: "\(model.state.library.places.count) places") + " · "
             + String(localized: "\(model.state.allTrips.count) trips")
+    }
+
+    private func add(_ label: LocalizedStringKey, _ identifier: String, _ opened: TripbookSheet) -> some View {
+        Button { sheet = opened } label: { Image(systemName: "plus") }
+            .accessibilityLabel(label)
+            .accessibilityIdentifier(identifier)
     }
 
     @ToolbarContentBuilder
@@ -121,13 +156,11 @@ struct TripbookPhoneView: View {
                 .accessibilityLabel("Map")
                 .accessibilityIdentifier("tb_tab_map")
             if section == .places { FiltersButton(model: model, sheet: $sheet) }
-            Button {
-                sheet = section == .places ? .placeForm(nil) : .newTrip
-            } label: {
-                Image(systemName: "plus")
+            switch section {
+            case .places: add("New place", "tb_new_place", .placeForm(nil))
+            case .collections: add("New collection", "tb_new_collection", .collection(CollectionSheet.new))
+            case .trips: add("New trip", "tb_new_trip", .newTrip)
             }
-            .accessibilityLabel(section == .places ? "New place" : "New trip")
-            .accessibilityIdentifier(section == .places ? "tb_new_place" : "tb_new_trip")
         }
     }
 }

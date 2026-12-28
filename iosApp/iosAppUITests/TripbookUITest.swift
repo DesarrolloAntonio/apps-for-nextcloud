@@ -298,7 +298,7 @@ final class TripbookUITest: BaseUITest {
             app.swipeUp()
         }
         // One that is wider than its row pushes the whole form out of the screen.
-        let chip = app.buttons["New collection"].firstMatch
+        let chip = find("tb_choose_collections")
         XCTAssert(chip.exists)
         XCTAssertLessThanOrEqual(chip.frame.width, app.frame.width - 32, "It does not fit between the margins")
         XCTAssert(find("tb_place_save").isHittable)

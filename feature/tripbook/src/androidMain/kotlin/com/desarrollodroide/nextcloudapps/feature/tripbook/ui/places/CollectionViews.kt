@@ -7,26 +7,36 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CreateNewFolder
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -46,63 +56,116 @@ import androidx.compose.ui.unit.dp
 import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.common.CATEGORY_COLORS
 import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.common.CATEGORY_ICONS
 import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.common.CategoryMark
-import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.common.placeCountText
 import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.common.styleOf
 import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.common.tooLong
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenu
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenuItem
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppMenuAccent
+import com.desarrollodroide.nextcloudapps.feature.ui.components.AppSearchField
 import com.desarrollodroide.nextcloudapps.feature.ui.components.ConfirmDeleteDialog
 import com.desarrollodroide.nextcloudapps.feature.ui.components.NameDialog
+import com.desarrollodroide.nextcloudapps.feature.ui.components.TopBarButton
 import com.desarrollodroide.nextcloudapps.feature.ui.components.exposeTestTags
+import com.desarrollodroide.nextcloudapps.model.tripbook.CollectionItem
 import com.desarrollodroide.nextcloudapps.model.tripbook.PlaceCategory
 import com.desarrollodroide.nextcloudapps.model.tripbook.PlaceCollection
 import com.desarrollodroide.nextcloudapps.model.tripbook.TripbookLimits
+import com.desarrollodroide.nextcloudapps.model.tripbook.named
 import com.desarrollodroide.nextcloudapps.tripbook.R
 import com.desarrollodroide.nextcloudapps.ui.R as UiR
 
+/** What can be done with the collection that is open. */
 @Composable
-fun CollectionHeader(
-    collection: PlaceCollection,
-    count: Int,
-    onEdit: () -> Unit,
-    onDelete: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    var isMenuOpen by remember { mutableStateOf(false) }
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = modifier.fillMaxWidth().padding(start = 4.dp)) {
-        Column(Modifier.weight(1f)) {
-            Text(collection.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-            Text(
-                collection.description?.takeIf { it.isNotBlank() } ?: placeCountText(count),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+fun CollectionMenu(onSeeOnMap: () -> Unit, onEdit: () -> Unit, onDelete: () -> Unit) {
+    var isOpen by remember { mutableStateOf(false) }
+    val choose = { action: () -> Unit ->
+        isOpen = false
+        action()
+    }
+    Box {
+        TopBarButton(
+            Icons.Filled.MoreVert,
+            stringResource(UiR.string.common_more_options),
+            onClick = { isOpen = true },
+            modifier = Modifier.testTag("tb_collection_menu")
+        )
+        AppDropdownMenu(expanded = isOpen, onDismissRequest = { isOpen = false }) {
+            AppDropdownMenuItem(
+                text = stringResource(R.string.tripbook_see_on_map),
+                icon = Icons.Filled.Map,
+                accent = AppMenuAccent.Green,
+                onClick = { choose(onSeeOnMap) },
+                modifier = Modifier.testTag("tb_collection_map")
+            )
+            AppDropdownMenuItem(
+                text = stringResource(UiR.string.common_rename),
+                icon = Icons.Filled.Edit,
+                accent = AppMenuAccent.Blue,
+                onClick = { choose(onEdit) }
+            )
+            AppDropdownMenuItem(
+                text = stringResource(UiR.string.common_delete),
+                icon = Icons.Filled.Delete,
+                isDestructive = true,
+                onClick = { choose(onDelete) }
             )
         }
-        Box {
-            IconButton(onClick = { isMenuOpen = true }, modifier = Modifier.testTag("tb_collection_menu")) {
-                Icon(Icons.Filled.MoreVert, stringResource(UiR.string.common_more_options))
-            }
-            AppDropdownMenu(expanded = isMenuOpen, onDismissRequest = { isMenuOpen = false }) {
-                AppDropdownMenuItem(
-                    text = stringResource(UiR.string.common_rename),
-                    icon = Icons.Filled.Edit,
-                    accent = AppMenuAccent.Blue,
-                    onClick = {
-                        isMenuOpen = false
-                        onEdit()
-                    }
+    }
+}
+
+/** The collections a place is in, to be ticked. With a search: there can be a hundred of them. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun CollectionPickerSheet(
+    collections: List<CollectionItem>,
+    chosen: List<String>,
+    onToggle: (String) -> Unit,
+    onNewCollection: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var query by rememberSaveable { mutableStateOf("") }
+    val shown = remember(collections, query) { collections.named(query) }
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        Column(Modifier.exposeTestTags().fillMaxHeight(0.9f)) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 20.dp)) {
+                Text(
+                    stringResource(R.string.tripbook_collections),
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f)
                 )
-                AppDropdownMenuItem(
-                    text = stringResource(UiR.string.common_delete),
-                    icon = Icons.Filled.Delete,
-                    isDestructive = true,
-                    onClick = {
-                        isMenuOpen = false
-                        onDelete()
-                    }
-                )
+                TextButton(onClick = onNewCollection, modifier = Modifier.testTag("tb_picker_new")) {
+                    Text(stringResource(R.string.tripbook_new_collection))
+                }
             }
+            AppSearchField(
+                value = query,
+                onValueChange = { query = it },
+                placeholder = stringResource(R.string.tripbook_search_collections),
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp).testTag("tb_picker_search")
+            )
+            LazyColumn(Modifier.weight(1f)) {
+                items(shown, key = { it.id }) { item ->
+                    val isOn = item.id in chosen
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .toggleable(value = isOn, role = Role.Checkbox) { onToggle(item.id) }
+                            .heightIn(min = 52.dp)
+                            .padding(horizontal = 20.dp)
+                            .testTag("tb_pick_${item.id}")
+                    ) {
+                        Checkbox(checked = isOn, onCheckedChange = null)
+                        Text(item.collection.name, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                    }
+                }
+            }
+            Button(
+                onClick = onDismiss,
+                modifier = Modifier.fillMaxWidth().padding(20.dp).heightIn(min = 52.dp).testTag("tb_picker_done")
+            ) { Text(stringResource(UiR.string.common_close)) }
         }
     }
 }

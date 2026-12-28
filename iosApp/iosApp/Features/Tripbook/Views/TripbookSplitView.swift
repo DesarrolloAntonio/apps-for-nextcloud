@@ -5,7 +5,7 @@ import ComposeApp
 /// With room for it, the place that is opened stays beside the list and the map of a trip beside its days.
 struct TripbookSplitView: View {
     enum Selection: Hashable {
-        case places, map, trips
+        case places, map, collections, trips
         case trip(String)
     }
 
@@ -18,6 +18,7 @@ struct TripbookSplitView: View {
     /// Beside the list or on top, depending on the room there is.
     @State private var openPlaceId: String?
     @State private var width: CGFloat = 0
+    @State private var collectionQuery = ""
 
     private static let paneWidth: CGFloat = 400
     private static let sidebarWidth: CGFloat = 300
@@ -66,6 +67,7 @@ struct TripbookSplitView: View {
         switch selection {
         case .places: places
         case .map: PlacesMapView(model: model, sheet: $sheet) { openPlaceId = $0 }
+        case .collections: collections
         case .trips: trips
         case .trip(let id):
             if let trip = model.trip(id) {
@@ -86,7 +88,7 @@ struct TripbookSplitView: View {
     private var places: some View {
         HStack(spacing: 0) {
             ScrollView {
-                PlacesContent(model: model, sheet: $sheet, showsChips: false, selectedPlaceId: placeInPane?.id) {
+                PlacesContent(model: model, sheet: $sheet, showsChips: false, selectedPlaceId: placeInPane?.id, onSeeOnMap: seeOnMap) {
                     openPlaceId = $0
                 }
                 .padding(.top, 8)
@@ -120,14 +122,34 @@ struct TripbookSplitView: View {
 
     private var placesTitle: String {
         let filter = model.state.filter
-        if let collection = model.state.library.collections.first(where: { $0.id == filter.collectionId }) {
-            return collection.collection.name
-        }
+        if let collection = model.state.openCollection { return collection.collection.name }
         switch filter.status {
         case .planned: return String(localized: "Planned")
         case .visited: return String(localized: "Visited")
         default: return String(localized: "All places")
         }
+    }
+
+    private func seeOnMap() {
+        openPlaceId = nil
+        selection = .map
+    }
+
+    // MARK: - Collections
+
+    private var collections: some View {
+        ScrollView {
+            CollectionsContent(model: model, query: collectionQuery, sheet: $sheet) {
+                model.viewModel.setCollection(collectionId: $0)
+                selection = .places
+            }
+            .padding(.top, 8)
+            .padding(.bottom, 40)
+        }
+        .refreshable { await model.refresh() }
+        .navigationTitle("All collections")
+        .navigationBarTitleDisplayMode(.inline)
+        .searchable(text: $collectionQuery, prompt: "Search collections")
     }
 
     // MARK: - Trips

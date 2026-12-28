@@ -215,11 +215,13 @@ class TripbookViewModel(
     fun setStatus(status: PlaceStatus?) =
         setFilter(_uiState.value.filter.copy(status = status, collectionId = null))
 
+    /** Opens a collection, or with null closes it. What was being looked for was among other places. */
     fun setCollection(collectionId: String?) =
-        setFilter(_uiState.value.filter.copy(collectionId = collectionId, status = null))
+        setFilter(_uiState.value.filter.copy(collectionId = collectionId, status = null, query = ""))
 
-    /** Everything again, in the same order. */
-    fun clearFilter() = setFilter(PlaceFilter(sort = _uiState.value.filter.sort))
+    /** Everything again, in the same order. A collection that is open is where the user is, and not a filter. */
+    fun clearFilter() =
+        setFilter(_uiState.value.filter.let { PlaceFilter(sort = it.sort, collectionId = it.collectionId) })
 
     fun setVisited(placeId: String, visited: Boolean) = change {
         managePlaces.setStatus(it, placeId, if (visited) PlaceStatus.VISITED else PlaceStatus.PLANNED)
