@@ -50,9 +50,8 @@ class TripbookPlacesE2ETest : TripbookE2EBase() {
         openTripbook()
         find("tb_tab_collections").click()
         find("tb_collection_${ids.first()}")
-        repeat(8) {
-            if (waitFresh(last, 700) == null) find("tb_collections").scroll(Direction.DOWN, 0.6f)
-        }
+        // To the very end: one that is under the bar of the tabs cannot be tapped.
+        repeat(8) { find("tb_collections").scroll(Direction.DOWN, 0.6f) }
         find("tb_collection_${ids.last()}").click()
         findText("QA_Inside")
         assertNull("a place of no collection is in it", device.findObject(By.text("QA_Outside")))

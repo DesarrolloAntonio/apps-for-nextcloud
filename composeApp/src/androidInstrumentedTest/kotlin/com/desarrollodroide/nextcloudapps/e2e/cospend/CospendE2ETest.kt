@@ -231,7 +231,13 @@ class CospendE2ETest : BaseE2ETest() {
         addElsewhere(project, "Boat", 30.0, members.getValue("Ana"), members.values)
         val share = CospendFixture.shareWithB(project, level = 1)
         AuthHelper.injectAuthenticatedSession(E2ETestConfig.accountB)
-        openCospend()
+        launchApp()
+        find("home_tile_cospend").click()
+        // The other account may have projects of its own, and then this one does not open by itself.
+        waitFor("the project is on screen") { device.hasObject(By.textContains("Shared")) }
+        if (!device.hasObject(By.res("co_bills"))) findText("Shared").click()
+        find("co_bills")
+        waitFor(1_000)
         openBill(project, "Boat")
         assertNull(device.findObject(By.res("co_edit_bill")))
         assertNull(device.findObject(By.res("co_move_to_bin")))
@@ -243,7 +249,7 @@ class CospendE2ETest : BaseE2ETest() {
         CospendFixture.stopSharing(project, share)
         CospendFixture.sync()
         assertNull(CospendFixture.project(project))
-        findText("No projects yet")
+        waitUntilGone(By.textContains("Shared"))
         assertFalse(showsHttp401())
     }
 
