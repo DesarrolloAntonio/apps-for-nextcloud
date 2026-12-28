@@ -64,7 +64,6 @@ struct TaskSectionsView: View {
             TaskRowView(
                 row: item.row,
                 now: state.now,
-                showsDay: section.kind != .today && section.kind != .day,
                 isSelected: item.id == selectedTaskId,
                 onOpen: { onOpenTask(item.id) },
                 onSetDone: { isDone in

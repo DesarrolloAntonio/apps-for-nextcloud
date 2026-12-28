@@ -126,6 +126,7 @@
     <string name="tasks_needs_you">Te necesita</string>
     <string name="tasks_set_in_another_app">%1$s · puesto en otra app</string>
     <string name="tasks_title_hint">Nombre de la tarea</string>
+    <string name="tasks_notes">Notas</string>
     <string name="tasks_notes_hint">Escribe algo…</string>
     <string name="tasks_notes_finish">Terminar de escribir</string>
     <string name="tasks_new_tag">Etiqueta nueva</string>

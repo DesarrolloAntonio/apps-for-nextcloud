@@ -113,7 +113,7 @@ internal fun TaskNotes(notes: String, canChange: Boolean, onNotes: (notes: Strin
     if (notes.isBlank() && !canChange) return
     var isWriting by rememberSaveable { mutableStateOf(false) }
     SectionHeader(
-        text = stringResource(UiR.string.common_notes),
+        text = stringResource(R.string.tasks_notes),
         aside = null,
         isFirst = false,
         action = if (!canChange) null else ({
@@ -182,7 +182,7 @@ private fun NotesField(notes: String, onNotes: (notes: String, from: String) -> 
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
     val colors = MaterialTheme.colorScheme
-    val label = stringResource(UiR.string.common_notes)
+    val label = stringResource(R.string.tasks_notes)
     Column(Modifier.padding(12.dp)) {
         MarkdownToolbar(onAction = { field = applyMarkdown(field, it) })
         BasicTextField(

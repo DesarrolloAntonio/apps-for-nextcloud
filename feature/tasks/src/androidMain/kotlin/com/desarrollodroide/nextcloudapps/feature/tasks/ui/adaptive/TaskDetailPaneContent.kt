@@ -8,7 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -16,8 +16,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -120,28 +119,30 @@ internal fun TaskDetailPaneContent(
     key(task.id) {
         Column(
             modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).imePadding()
-                .verticalScroll(rememberScrollState()).navigationBarsPadding().testTag("task_detail")
+                .testTag("task_detail")
         ) {
-            // Without it the title would take the focus, and the keyboard would open just by coming in.
-            FocusSink()
-            Header(detail, onBackClick, actions)
-            Column(modifier = Modifier.padding(horizontal = 16.dp).padding(bottom = 32.dp)) {
-                if (canChange) {
-                    DoneButton(task.isClosed) { actions.onSetDone(task.id, !task.isClosed) }
-                } else {
-                    Box(Modifier.padding(top = 12.dp)) { ReadOnlyNotice(detail.list) }
+            // It does not scroll: the way back is always there, and nothing goes under the clock.
+            if (onBackClick != null) TopBar(detail, onBackClick, actions) else Spacer(Modifier.statusBarsPadding())
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).navigationBarsPadding()) {
+                Header(detail, isAlone = onBackClick != null, actions)
+                Column(modifier = Modifier.padding(horizontal = 16.dp).padding(bottom = 32.dp)) {
+                    if (canChange) {
+                        DoneButton(task.isClosed) { actions.onSetDone(task.id, !task.isClosed) }
+                    } else {
+                        Box(Modifier.padding(top = 12.dp)) { ReadOnlyNotice(detail.list) }
+                    }
+                    val attributes = attributesOf(task, now, actions.takeIf { canChange })
+                    val missing = if (canChange) missingOf(task, actions) else emptyList()
+                    if (attributes.isNotEmpty() || missing.isNotEmpty()) {
+                        TaskAttributes(
+                            attributes = attributes,
+                            modifier = Modifier.padding(top = 12.dp),
+                            missing = if (missing.isEmpty()) null else ({ missing.forEach { it() } })
+                        )
+                    }
+                    Subtasks(detail, now, actions)
+                    TaskNotes(task.notes, canChange) { notes, from -> actions.onNotes(task.id, notes, from) }
                 }
-                val attributes = attributesOf(task, now, actions.takeIf { canChange })
-                val missing = if (canChange) missingOf(task, actions) else emptyList()
-                if (attributes.isNotEmpty() || missing.isNotEmpty()) {
-                    TaskAttributes(
-                        attributes = attributes,
-                        modifier = Modifier.padding(top = 12.dp),
-                        missing = if (missing.isEmpty()) null else ({ missing.forEach { it() } })
-                    )
-                }
-                Subtasks(detail, now, actions)
-                TaskNotes(task.notes, canChange) { notes, from -> actions.onNotes(task.id, notes, from) }
             }
         }
     }
@@ -185,7 +186,6 @@ private fun Subtasks(detail: TaskDetail, now: TaskDate, actions: TaskDetailActio
                 row = row,
                 now = now,
                 shape = groupShape(index, detail.subtasks.size),
-                showsDay = true,
                 onClick = { actions.onOpen(row.task.id) },
                 onSetDone = { actions.onSetDone(row.task.id, it) },
                 onToggleSubtasks = { actions.onToggleSubtasks(row.task.id, !row.isExpanded) }
@@ -195,29 +195,45 @@ private fun Subtasks(detail: TaskDetail, now: TaskDate, actions: TaskDetailActio
 }
 
 @Composable
-private fun Header(detail: TaskDetail, onBackClick: (() -> Unit)?, actions: TaskDetailActions) {
-    val isAlone = onBackClick != null
+private fun TopBar(detail: TaskDetail, onBackClick: () -> Unit, actions: TaskDetailActions) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+        modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .statusBarsPadding().padding(horizontal = 20.dp).padding(top = 8.dp).heightIn(min = 48.dp)
+    ) {
+        HeaderButton(Icons.AutoMirrored.Filled.ArrowBack, UiR.string.common_back, onBackClick)
+        if (detail.canChange) MoreMenu(actions)
+    }
+}
+
+/** @param isAlone false on a tablet, where the task is a card next to its list and has no [TopBar]. */
+@Composable
+private fun Header(detail: TaskDetail, isAlone: Boolean, actions: TaskDetailActions) {
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
         shape = if (isAlone) RoundedCornerShape(bottomStart = 40.dp, bottomEnd = 40.dp) else RoundedCornerShape(32.dp),
         modifier = Modifier.fillMaxWidth()
-            .then(if (isAlone) Modifier else Modifier.windowInsetsPadding(WindowInsets.statusBars).padding(16.dp))
+            .then(if (isAlone) Modifier else Modifier.padding(16.dp))
     ) {
+        // Without it the title would take the focus, and the keyboard would open just by coming in. Under the rest, so
+        // that it takes no room between this and the bar.
+        FocusSink()
         Column(
             verticalArrangement = Arrangement.spacedBy(4.dp),
-            modifier = Modifier
-                .then(if (isAlone) Modifier.windowInsetsPadding(WindowInsets.statusBars) else Modifier)
-                .padding(start = 20.dp, end = 20.dp, bottom = 22.dp)
+            modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 22.dp)
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(min = 48.dp)
-            ) {
-                onBackClick?.let { HeaderButton(Icons.AutoMirrored.Filled.ArrowBack, UiR.string.common_back, it) }
-                Box(Modifier.weight(1f)) { if (!isAlone) detail.list?.let { ListName(it) } }
-                if (detail.canChange) MoreMenu(actions)
+            if (isAlone) {
+                detail.list?.let { ListName(it, Modifier.padding(top = 8.dp)) }
+            } else {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(min = 48.dp)
+                ) {
+                    Box(Modifier.weight(1f)) { detail.list?.let { ListName(it) } }
+                    if (detail.canChange) MoreMenu(actions)
+                }
             }
-            if (isAlone) detail.list?.let { ListName(it, Modifier.padding(top = 4.dp)) }
             if (detail.canChange) {
                 TaskTitleField(detail.task.title) { title, from -> actions.onRename(detail.task.id, title, from) }
             } else {

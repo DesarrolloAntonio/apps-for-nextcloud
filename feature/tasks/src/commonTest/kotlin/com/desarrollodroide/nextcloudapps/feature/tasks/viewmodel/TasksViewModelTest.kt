@@ -556,6 +556,45 @@ class TasksViewModelTest {
     }
 
     @Test
+    fun `what a list does not take is not offered to be saved in it`() = test {
+        fill()
+        val viewModel = viewModel()
+        advanceUntilIdle()
+        val problem = TaskProblem(repository.tasks.value.first(), TaskProblem.Kind.NOT_ALLOWED, "Home")
+
+        assertEquals(listOf("Lab"), viewModel.uiState.value.listsToSave(problem).map { it.name })
+    }
+
+    @Test
+    fun `a list that goes away while it is open is told by its name`() = test {
+        fill()
+        val viewModel = viewModel()
+        advanceUntilIdle()
+        viewModel.show(TasksView.LIST, listId = 2)
+        assertFalse(viewModel.uiState.value.isListGone)
+
+        repository.lists.value = listOf(TaskList(1, "Home"))
+        advanceUntilIdle()
+
+        assertTrue(viewModel.uiState.value.isListGone)
+        assertEquals(UiMessage.TASK_LIST_GONE.text("Lab"), viewModel.uiState.value.snackbarMessage)
+    }
+
+    @Test
+    fun `a list that goes away while another one is open is not told`() = test {
+        fill()
+        val viewModel = viewModel()
+        advanceUntilIdle()
+        viewModel.show(TasksView.LIST, listId = 1)
+
+        repository.lists.value = listOf(TaskList(1, "Home"))
+        advanceUntilIdle()
+
+        assertFalse(viewModel.uiState.value.isListGone)
+        assertNull(viewModel.uiState.value.snackbarMessage)
+    }
+
+    @Test
     fun `what happened while uploading is told once`() = test {
         fill()
         notices.value = listOf(UiMessage.TASK_DELETE_REFUSED.text("a"))

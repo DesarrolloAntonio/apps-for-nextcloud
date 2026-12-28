@@ -5512,6 +5512,23 @@
         }
       }
     },
+    "TASK_LIST_GONE" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"%1$@\" is not on the server any more, or it is not shared with you"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«%1$@» ya no está en el servidor o han dejado de compartirla contigo"
+          }
+        }
+      }
+    },
     "TASK_LIST_NAME_EMPTY" : {
       "extractionState" : "manual",
       "localizations" : {

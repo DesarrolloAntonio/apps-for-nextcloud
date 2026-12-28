@@ -251,6 +251,7 @@ private fun UiMessage.resource(): Int = when (this) {
     UiMessage.TASKS_NOT_LOADED -> R.string.message_tasks_not_loaded
     UiMessage.TASK_LIST_NOT_CREATED -> R.string.message_task_list_not_created
     UiMessage.TASK_LIST_NAME_EMPTY -> R.string.message_task_list_name_empty
+    UiMessage.TASK_LIST_GONE -> R.string.message_task_list_gone
     UiMessage.TASK_TITLE_EMPTY -> R.string.message_task_title_empty
     UiMessage.TASK_READ_ONLY -> R.string.message_task_read_only
     UiMessage.TASK_NOT_ON_DEVICE -> R.string.message_task_not_on_device

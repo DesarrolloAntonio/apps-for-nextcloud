@@ -98,7 +98,11 @@ class TasksViewModel(
                 combine(getTasksUseCase.observeLists(account), getTasksUseCase.observeTasks(account), ::Pair)
                     .collect { (lists, all) ->
                         tasks = all
+                        val open = _uiState.value.list.takeIf { _uiState.value.view == TasksView.LIST }
                         arrange { it.copy(lists = lists, needsFirstList = it.needsFirstList && lists.isEmpty()) }
+                        if (open != null && lists.none { it.id == open.id }) {
+                            _uiState.update { it.copy(snackbarMessage = UiMessage.TASK_LIST_GONE.text(open.name)) }
+                        }
                         openAdded()
                         isShown.complete(Unit)
                     }

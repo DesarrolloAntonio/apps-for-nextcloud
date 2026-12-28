@@ -25,6 +25,7 @@ enum class TasksSortBy {
  * @property list null when it goes without saying, as in the view of the list itself.
  * @property subtasks how many it has right inside, and [subtasksDone] how many of them are closed.
  * @property canChange false in a list that can only be read.
+ * @property showsDay whether the day of the task has to be told in it. If not, its section says it already.
  */
 data class TaskRow(
     val task: Task,
@@ -33,7 +34,8 @@ data class TaskRow(
     val subtasks: Int = 0,
     val subtasksDone: Int = 0,
     val isExpanded: Boolean = false,
-    val canChange: Boolean = true
+    val canChange: Boolean = true,
+    val showsDay: Boolean = true
 )
 
 /**
@@ -108,4 +110,14 @@ data class TasksUiState(
 
     /** Where a task can be written. */
     val writableLists: List<TaskList> get() = lists.filter { it.canWrite }
+
+    /** The open list is not on the server any more. */
+    val isListGone: Boolean get() = view == TasksView.LIST && list == null && lists.isNotEmpty()
+
+    /**
+     * Where what was written in the task of [problem] can be saved. Not in its own list, which has just refused it: until
+     * the lists are brought again, it still says that it can be written.
+     */
+    fun listsToSave(problem: TaskProblem): List<TaskList> =
+        writableLists.filter { it.id != problem.task.listId }
 }

@@ -37,7 +37,7 @@ struct TaskProblemsSheet: View {
             }
             .navigationDestination(item: $savingTaskId) { taskId in
                 ScrollView {
-                    TaskListChoice(lists: model.state.writableLists) { list in
+                    TaskListChoice(lists: lists(for: taskId)) { list in
                         savingTaskId = nil
                         model.perform { $0.answer(taskId: taskId, answer: TaskAnswerSaveIn(listId: list.id)) }
                     }
@@ -49,6 +49,10 @@ struct TaskProblemsSheet: View {
         }
         // When none is left it closes by itself.
         .onChange(of: problems.isEmpty) { if problems.isEmpty { dismiss() } }
+    }
+
+    private func lists(for taskId: Int64) -> [TaskList] {
+        problems.first { $0.task.id == taskId }.map { model.state.listsToSave(problem: $0) } ?? []
     }
 }
 

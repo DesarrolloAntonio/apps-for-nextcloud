@@ -58,19 +58,13 @@ import com.desarrollodroide.nextcloudapps.model.tasks.TaskDate
 import com.desarrollodroide.nextcloudapps.model.tasks.TaskList
 import com.desarrollodroide.nextcloudapps.model.tasks.TaskSync
 import com.desarrollodroide.nextcloudapps.tasks.R
-import com.desarrollodroide.nextcloudapps.ui.R as UiR
 
-/**
- * A task of a list.
- *
- * @param showsDay false where the section already says it, so that only the time is told.
- */
+/** A task of a list. */
 @Composable
 internal fun TaskItem(
     row: TaskRow,
     now: TaskDate,
     shape: Shape,
-    showsDay: Boolean,
     onClick: () -> Unit,
     onSetDone: (Boolean) -> Unit,
     onToggleSubtasks: () -> Unit,
@@ -95,7 +89,7 @@ internal fun TaskItem(
             TaskMark(task, onSetDone.takeIf { row.canChange })
             Column(modifier = Modifier.weight(1f).padding(vertical = 10.dp)) {
                 TaskTitle(task)
-                TaskFacts(row, now, showsDay)
+                TaskFacts(row, now)
             }
             if (task.isImportant && !task.isClosed) {
                 Icon(
@@ -183,14 +177,11 @@ private fun TaskMark(task: Task, onSetDone: ((Boolean) -> Unit)?) {
 }
 
 @Composable
-private fun TaskFacts(row: TaskRow, now: TaskDate, showsDay: Boolean) {
+private fun TaskFacts(row: TaskRow, now: TaskDate) {
     val task = row.task
     val date = if (task.isClosed) null else task.due ?: task.start
     val isLate = !task.isClosed && task.due?.isBefore(now) == true
-    // A day that is behind is always told: under "Today" it would look like it is for today.
-    val dateText = date?.let {
-        if (showsDay || it.epochDay < now.epochDay) it.fullText(now) else it.timeText()
-    }
+    val dateText = date?.let { if (row.showsDay) it.fullText(now) else it.timeText() }
     if (row.list == null && dateText == null && row.subtasks == 0 && task.repeat == null && task.tags.isEmpty() &&
         task.notes.isBlank() && task.sync == TaskSync.SAVED
     ) return
@@ -199,7 +190,7 @@ private fun TaskFacts(row: TaskRow, now: TaskDate, showsDay: Boolean) {
         dateText?.let {
             Fact(
                 text = it,
-                icon = Icons.Outlined.CalendarToday.takeIf { showsDay || isLate },
+                icon = Icons.Outlined.CalendarToday.takeIf { row.showsDay || isLate },
                 color = if (isLate) MaterialTheme.colorScheme.error else null
             )
         }
@@ -214,7 +205,7 @@ private fun TaskFacts(row: TaskRow, now: TaskDate, showsDay: Boolean) {
         if (task.notes.isNotBlank()) {
             Icon(
                 imageVector = Icons.AutoMirrored.Outlined.Notes,
-                contentDescription = stringResource(UiR.string.common_notes),
+                contentDescription = stringResource(R.string.tasks_notes),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(16.dp)
             )

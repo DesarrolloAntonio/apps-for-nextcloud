@@ -11,6 +11,7 @@ import com.desarrollodroide.nextcloudapps.model.tasks.TaskStatus
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 private const val TODAY = 20_000L
 private const val NOON = 12 * 60
@@ -91,6 +92,33 @@ class TasksArrangementTest {
             listOf("TODAY+0: late, today", "DAY+1: tomorrow, starts tomorrow", "DAY+6: sixth"),
             told(TasksView.WEEK)
         )
+    }
+
+    @Test
+    fun `a day is told unless its section says it already`() {
+        add("ends tomorrow", start = day(0), due = day(1, 1080))
+        add("this evening", due = day(0, 1080))
+        add("behind", start = day(0), due = day(-1))
+        add("ends on friday", start = day(2), due = day(4))
+        add("on its day", due = day(2))
+
+        fun showsDay(view: TasksView) = arrangement().sections(view).flatMap { section ->
+            section.rows.map { Triple(section.kind, it.task.title, it.showsDay) }
+        }.toSet()
+
+        assertEquals(
+            setOf(
+                Triple(Kind.TODAY, "ends tomorrow", true),
+                Triple(Kind.TODAY, "this evening", false),
+                Triple(Kind.OVERDUE, "behind", true)
+            ),
+            showsDay(TasksView.TODAY)
+        )
+        assertEquals(
+            setOf(Triple(Kind.DAY, "ends on friday", true), Triple(Kind.DAY, "on its day", false)),
+            showsDay(TasksView.WEEK).filter { it.first == Kind.DAY }.toSet()
+        )
+        assertTrue(arrangement().sections(TasksView.ALL).single().rows.all { it.showsDay })
     }
 
     @Test

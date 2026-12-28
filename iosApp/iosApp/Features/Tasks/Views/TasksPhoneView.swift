@@ -104,6 +104,7 @@ struct TasksPhoneView: View {
 
 /// One of the lists, or a view of all of them.
 private struct TasksPlaceScreen: View {
+    @Environment(\.dismiss) private var dismiss
     @ObservedObject var model: TasksModel
     @State private var sheet: TasksSheet?
     @State private var openTaskId: Int64?
@@ -130,6 +131,8 @@ private struct TasksPlaceScreen: View {
             isIn = true
             openTaskId = model.openTaskId
         }
+        // There is nothing left to see in it. The notice says why.
+        .onChange(of: model.state.isListGone) { if model.state.isListGone { dismiss() } }
         .onChange(of: openTaskId) { if openTaskId == nil { model.closeTask() } }
         .opensNewTask(model, isOnTop: openTaskId == nil) { openTaskId = $0 }
         .tasksSheets($sheet, model: model)

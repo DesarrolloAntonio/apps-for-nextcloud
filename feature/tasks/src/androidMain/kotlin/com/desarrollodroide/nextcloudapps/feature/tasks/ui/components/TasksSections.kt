@@ -96,7 +96,7 @@ internal fun TasksSections(
                     }
                     if (showsDone) {
                         rows(
-                            section, key, now, showsDay = true,
+                            section, key, now,
                             selectedTaskId, onTaskClick, onSetDone, onToggleSubtasks
                         )
                     }
@@ -115,7 +115,6 @@ internal fun TasksSections(
                     if (section.kind != Kind.TASKS) item(key = key) { NamedHeader(section, now, isFirst) }
                     rows(
                         section, key, now,
-                        showsDay = section.kind == Kind.TASKS || section.kind == Kind.OVERDUE,
                         selectedTaskId, onTaskClick, onSetDone, onToggleSubtasks
                     )
                 }
@@ -128,7 +127,6 @@ private fun LazyListScope.rows(
     section: TasksSection,
     key: String,
     now: TaskDate,
-    showsDay: Boolean,
     selectedTaskId: Long?,
     onTaskClick: (Long) -> Unit,
     onSetDone: (Long, Boolean) -> Unit,
@@ -139,7 +137,6 @@ private fun LazyListScope.rows(
             row = row,
             now = now,
             shape = groupShape(index, section.rows.size),
-            showsDay = showsDay,
             isSelected = row.task.id == selectedTaskId,
             onClick = { onTaskClick(row.task.id) },
             onSetDone = { onSetDone(row.task.id, it) },

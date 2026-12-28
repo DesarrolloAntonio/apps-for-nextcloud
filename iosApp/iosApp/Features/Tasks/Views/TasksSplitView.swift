@@ -48,6 +48,8 @@ struct TasksSplitView: View {
         .onChange(of: model.state) {
             if let id = path.last, model.isGone(id) { path.removeLast() }
         }
+        // There is nothing left to see in it. The notice says why.
+        .onChange(of: model.state.isListGone) { if model.state.isListGone { show(.today) } }
         .opensNewTask(model, isOnTop: true) { path.append($0) }
         .tasksSheets($sheet, model: model)
         .tasksNotices(model)

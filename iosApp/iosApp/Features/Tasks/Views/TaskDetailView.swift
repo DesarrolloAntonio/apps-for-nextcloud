@@ -301,7 +301,7 @@ struct TaskDetailView: View {
                                     .padding(.leading, 52)
                             }
                             TaskRowView(
-                                row: item.row, now: now, showsDay: true,
+                                row: item.row, now: now,
                                 onOpen: { onOpenTask(item.id) },
                                 onSetDone: { isDone in
                                     withAnimation { model.perform { $0.setDone(taskId: item.id, isDone: isDone) } }

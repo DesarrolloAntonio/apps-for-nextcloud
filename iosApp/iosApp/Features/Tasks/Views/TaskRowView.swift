@@ -7,8 +7,6 @@ struct TaskRowView: View {
     @Environment(\.appAccent) private var accent
     let row: TaskRow
     let now: TaskDate
-    /// `false` where the section already says it, so that only the time is told.
-    let showsDay: Bool
     var isSelected = false
     let onOpen: () -> Void
     let onSetDone: (Bool) -> Void
@@ -28,7 +26,7 @@ struct TaskRowView: View {
                             .strikethrough(task.isClosed)
                             .foregroundStyle(task.isClosed ? s.secondary : s.label)
                             .lineLimit(3)
-                        TaskFacts(row: row, now: now, showsDay: showsDay)
+                        TaskFacts(row: row, now: now)
                     }
                     .multilineTextAlignment(.leading)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -119,7 +117,6 @@ private struct TaskFacts: View {
     @Environment(\.colorScheme) private var colorScheme
     let row: TaskRow
     let now: TaskDate
-    let showsDay: Bool
 
     private static let maxTags = 3
 
@@ -134,7 +131,7 @@ private struct TaskFacts: View {
             FlowLayout(spacing: 11, lineSpacing: 3) {
                 if let list = row.list { TaskListName(list: list) }
                 if let date {
-                    TaskFact(date, icon: showsDay || isLate ? "calendar" : nil, color: isLate ? s.error : nil)
+                    TaskFact(date, icon: row.showsDay || isLate ? "calendar" : nil, color: isLate ? s.error : nil)
                 }
                 if row.subtasks > 0 {
                     TaskFact(
@@ -163,8 +160,7 @@ private struct TaskFacts: View {
     private var dateText: String? {
         let task = row.task
         guard !task.isClosed, let date = task.due ?? task.start else { return nil }
-        // A day that is behind is always told: under "Today" it would look like it is for today.
-        return showsDay || date.epochDay < now.epochDay ? date.fullText(now: now) : date.timeText
+        return row.showsDay ? date.fullText(now: now) : date.timeText
     }
 }
 

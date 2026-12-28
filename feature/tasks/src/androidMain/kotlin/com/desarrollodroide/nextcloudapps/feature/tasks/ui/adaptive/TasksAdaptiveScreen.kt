@@ -173,6 +173,14 @@ fun TasksAdaptiveScreen(
         hadTask = state.openTask != null
     }
 
+    // The open list may go away too. With nothing left to see in it, it goes back, and the notice says why.
+    LaunchedEffect(state.isListGone) {
+        if (!state.isListGone) return@LaunchedEffect
+        while (navigator.currentDestination?.pane != ListDetailPaneScaffoldRole.List) {
+            if (!navigator.navigateBack(BackNavigationBehavior.PopLatest)) break
+        }
+    }
+
     if (state.lists.isEmpty()) {
         WithoutLists(state, viewModel::refresh, onBackClick)
         return
@@ -294,12 +302,12 @@ private fun Problems(state: TasksUiState, viewModel: TasksViewModel, onDismiss: 
             onDismiss = onDismiss
         )
     }
-    savingTaskId?.let { taskId ->
+    state.problems.firstOrNull { it.task.id == savingTaskId }?.let { problem ->
         ListChoiceSheet(
             title = stringResource(R.string.tasks_save_in_list),
-            lists = state.writableLists,
+            lists = state.listsToSave(problem),
             selectedId = null,
-            onPick = { savingTaskId = null; viewModel.answer(taskId, TaskAnswer.SaveIn(it.id)) },
+            onPick = { savingTaskId = null; viewModel.answer(problem.task.id, TaskAnswer.SaveIn(it.id)) },
             onDismiss = { savingTaskId = null }
         )
     }

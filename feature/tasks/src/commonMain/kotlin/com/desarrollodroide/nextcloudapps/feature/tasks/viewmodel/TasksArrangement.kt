@@ -162,14 +162,17 @@ internal class TasksArrangement(
         } else {
             tasks.sortedWith(order())
         }
-        return TasksSection(kind, rowsOf(sorted, inList, depth = 0, because), tasks.size, day)
+        val told = if (kind == Kind.TODAY) now.epochDay else day?.epochDay
+        return TasksSection(kind, rowsOf(sorted, inList, depth = 0, because, told), tasks.size, day)
     }
 
+    /** @param toldDay the day that the section says already. */
     private fun rowsOf(
         tasks: List<Task>,
         inList: Boolean,
         depth: Int,
-        because: ((Task) -> Boolean)? = null
+        because: ((Task) -> Boolean)? = null,
+        toldDay: Long? = null
     ): List<TaskRow> = tasks.flatMap { task ->
         val inside = childrenOf(task)
         val isThereForOthers = because != null && !because(task) && inside.any { it.orAnyInside(because) }
@@ -181,9 +184,11 @@ internal class TasksArrangement(
             subtasks = inside.size,
             subtasksDone = inside.count { it.isClosed },
             isExpanded = isExpanded,
-            canChange = task.canChange
+            canChange = task.canChange,
+            showsDay = toldDay == null || (task.due ?: task.start)?.epochDay != toldDay
         )
-        listOf(row) + if (isExpanded) rowsOf(inside.sortedWith(order()), inList, depth + 1, because) else emptyList()
+        if (!isExpanded) return@flatMap listOf(row)
+        listOf(row) + rowsOf(inside.sortedWith(order()), inList, depth + 1, because, toldDay)
     }
 
     private fun order(): Comparator<Task> {

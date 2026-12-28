@@ -301,6 +301,7 @@
     <string name="message_tasks_not_loaded">Failed to load tasks</string>
     <string name="message_task_list_not_created">Failed to create the list</string>
     <string name="message_task_list_name_empty">The list needs a name</string>
+    <string name="message_task_list_gone">\"%1$s\" is not on the server any more, or it is not shared with you</string>
     <string name="message_task_title_empty">Write what there is to do</string>
     <string name="message_task_read_only">This list can only be read</string>
     <string name="message_task_not_on_device">This task is not here any more</string>

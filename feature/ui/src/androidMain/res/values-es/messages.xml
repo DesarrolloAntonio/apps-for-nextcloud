@@ -301,6 +301,7 @@
     <string name="message_tasks_not_loaded">No se han podido cargar las tareas</string>
     <string name="message_task_list_not_created">No se ha podido crear la lista</string>
     <string name="message_task_list_name_empty">La lista necesita un nombre</string>
+    <string name="message_task_list_gone">«%1$s» ya no está en el servidor o han dejado de compartirla contigo</string>
     <string name="message_task_title_empty">Escribe qué hay que hacer</string>
     <string name="message_task_read_only">Esta lista es sólo de lectura</string>
     <string name="message_task_not_on_device">Esta tarea ya no está</string>
