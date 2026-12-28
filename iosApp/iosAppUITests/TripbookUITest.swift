@@ -589,20 +589,33 @@ private struct TripbookServer {
         return status
     }
 
-    func rows(_ type: String) throws -> [[String: Any]] {
-        var all: [String: [String: Any]] = [:]
+    /// What the server has said so far. Asking for everything each time goes past the requests that it takes in a minute.
+    private final class Known {
         var cursor = 0
+        var rows: [String: [String: [String: Any]]] = [:]
+    }
+
+    private static let known = Known()
+
+    func rows(_ type: String) throws -> [[String: Any]] {
+        let known = Self.known
         while true {
-            let page = try call("GET", "/sync/pull?cursor=\(cursor)&limit=500")
-            let changes = page["changes"] as? [String: Any]
-            for row in changes?[type] as? [[String: Any]] ?? [] {
-                // A drive time has the id of its place.
-                if let id = (row["id"] ?? row["placeId"]) as? String { all[id] = row }
+            let page = try call("GET", "/sync/pull?cursor=\(known.cursor)&limit=500")
+            if page["reset"] as? Bool == true { known.rows = [:] }
+            for (type, rows) in page["changes"] as? [String: Any] ?? [:] {
+                for row in rows as? [[String: Any]] ?? [] {
+                    // A drive time has the id of its place.
+                    if let id = (row["id"] ?? row["placeId"]) as? String { known.rows[type, default: [:]][id] = row }
+                }
             }
-            guard page["hasMore"] as? Bool == true, let next = page["cursor"] as? Int, next > cursor else { break }
-            cursor = next
+            for (type, ids) in page["deleted"] as? [String: Any] ?? [:] {
+                for id in ids as? [String] ?? [] { known.rows[type]?[id] = nil }
+            }
+            guard let next = page["cursor"] as? Int, next != known.cursor else { break }
+            known.cursor = next
+            guard page["hasMore"] as? Bool == true else { break }
         }
-        return Array(all.values)
+        return Array(known.rows[type, default: [:]].values)
     }
 
     func row(_ type: String, named name: String) throws -> [String: Any]? {
