@@ -563,6 +563,23 @@ abstract class BaseE2ETest {
     }
 
     /**
+     * Expand the Archived boards section.
+     * Scrolls down if the section is not immediately visible.
+     */
+    protected fun expandArchivedSection(): Boolean {
+        // The *Archived* section sits at the END of the board list and the test account accumulates quite a few
+        // boards. `findScrolling` scrolls until it finds the section or the list runs out.
+        repeat(3) {
+            if (device.hasObject(By.desc("Collapse"))) return true
+            val archivedSection = findScrolling(By.textContains("Archived")) ?: return false
+            archivedSection.click()
+            // The list may be still moving after a scroll, and then the tap falls beside the section.
+            if (waitUntilShown(By.desc("Collapse"), 3_000)) return true
+        }
+        return false
+    }
+
+    /**
      * What scrolls on the screen. The list goes under the top bar, and a finger that starts on the bar does not move it:
      * the usual margin of a gesture, 10 %, falls right there, and the list could go down but never back up.
      */

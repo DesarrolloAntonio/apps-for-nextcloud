@@ -269,23 +269,6 @@ class BoardOfflineE2ETest : BaseE2ETest() {
     }
 
     /**
-     * Expand the Archived boards section.
-     * Scrolls down if the section is not immediately visible.
-     */
-    private fun expandArchivedSection(): Boolean {
-        // The *Archived* section sits at the END of the board list and the test account accumulates quite a few
-        // boards. `findScrolling` scrolls until it finds the section or the list runs out.
-        repeat(3) {
-            if (device.hasObject(By.desc("Collapse"))) return true
-            val archivedSection = findScrolling(By.textContains("Archived")) ?: return false
-            archivedSection.click()
-            // The list may be still moving after a scroll, and then the tap falls beside the section.
-            if (waitUntilShown(By.desc("Collapse"), 3_000)) return true
-        }
-        return false
-    }
-
-    /**
      * Delete a board (used for cleanup).
      */
     private fun deleteBoard(boardName: String) {

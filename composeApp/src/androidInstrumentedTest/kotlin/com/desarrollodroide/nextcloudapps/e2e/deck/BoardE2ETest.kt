@@ -273,15 +273,8 @@ class BoardE2ETest : BaseE2ETest() {
 
         // The clone is in the "Archived" section: expand it first to see it.
         // It lives at the END of the board list, so it may not fit on screen.
-        val archivedSection = findScrolling(By.textContains("Archived"))
-        if (archivedSection != null) {
-            archivedSection.click()
-            waitFor(1500)
-            takeScreenshot("09_archived_section_expanded")
-        } else {
-            takeScreenshot("09_no_archived_section_found")
-            throw AssertionError("Archived section not found")
-        }
+        assertTrue("There should be an archived section", expandArchivedSection())
+        takeScreenshot("09_archived_section_expanded")
 
         // Now the clone should be visible
         var cloneVisibleInArchived = boardExists("(copy)")
