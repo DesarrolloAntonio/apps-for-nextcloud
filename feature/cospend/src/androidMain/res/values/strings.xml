@@ -38,6 +38,8 @@
     <string name="cospend_no_expenses_hint">Add the first one: who paid, how much and for whom.</string>
     <string name="cospend_no_name">No name</string>
     <string name="cospend_no_payment">No payment method</string>
+    <string name="cospend_no_people">There\'s nobody in this project yet</string>
+    <string name="cospend_no_people_hint">People are added in Cospend, on your server. After that, you can write down expenses here.</string>
     <string name="cospend_no_projects">No projects yet</string>
     <string name="cospend_no_projects_hint">Create one in Cospend on your server, or ask someone to share theirs with you.</string>
     <string name="cospend_nobody">nobody</string>

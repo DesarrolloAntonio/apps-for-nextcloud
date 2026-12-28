@@ -44,6 +44,8 @@ data class CospendProject(
     val myBalance: Double? get() = myMemberId?.let { balances[it] }
 
     val canEditBills: Boolean get() = !isGone && access >= CospendAccess.PARTICIPANT
+    /** An expense needs someone who paid it. */
+    val canAddBills: Boolean get() = canEditBills && activeMembers.isNotEmpty()
     val canDeleteBills: Boolean get() = canEditBills && !isDeletionDisabled
 
     fun member(id: Long): CospendMember? = members.firstOrNull { it.id == id }

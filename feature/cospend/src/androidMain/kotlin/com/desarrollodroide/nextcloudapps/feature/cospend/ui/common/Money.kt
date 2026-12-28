@@ -27,8 +27,8 @@ fun moneyText(
 ): String {
     val format = NumberFormat.getCurrencyInstance(locale) as DecimalFormat
     // A code before the amount needs some air; a symbol does not.
-    val goesFirst = format.toPattern().startsWith('¤')
-    val symbol = if (goesFirst && currency.lastOrNull()?.isLetter() == true) "$currency$NO_BREAK_SPACE" else currency
+    val needsAir = format.goesFirst && currency.lastOrNull()?.isLetter() == true
+    val symbol = if (needsAir) "$currency$NO_BREAK_SPACE" else currency
     format.decimalFormatSymbols = format.decimalFormatSymbols.apply { currencySymbol = symbol }
     format.minimumFractionDigits = DECIMALS
     format.maximumFractionDigits = DECIMALS
@@ -39,6 +39,12 @@ fun moneyText(
     val text = format.format(value).trim { it.isWhitespace() || it == NO_BREAK_SPACE }
     return if (isSigned && value > 0) "+$text" else text
 }
+
+/** Whether the language of the device writes `€24.50`, and not `24,50 €`. */
+fun currencyGoesFirst(locale: Locale = Locale.getDefault()): Boolean =
+    (NumberFormat.getCurrencyInstance(locale) as DecimalFormat).goesFirst
+
+private val DecimalFormat.goesFirst: Boolean get() = toPattern().startsWith('¤')
 
 /** The one that amounts are written with in the language of the device. */
 fun decimalSeparator(locale: Locale = Locale.getDefault()): Char =

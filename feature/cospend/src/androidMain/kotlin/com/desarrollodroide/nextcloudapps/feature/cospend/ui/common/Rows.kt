@@ -2,6 +2,7 @@ package com.desarrollodroide.nextcloudapps.feature.cospend.ui.common
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,6 +19,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -32,6 +34,9 @@ import com.desarrollodroide.nextcloudapps.model.cospend.myPartOf
 
 /** The width that the lists do not go over: on a tablet the amounts would be too far from their names. */
 val MAX_LIST_WIDTH: Dp = 720.dp
+
+/** The font scale up to which an expense and its amounts fit in the same line of a phone. */
+private const val LARGEST_SIDE_BY_SIDE = 1.3f
 
 /** A row of a group: the first and the last one have the round corners. */
 @Composable
@@ -71,6 +76,8 @@ fun BillRow(
     onClick: (() -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
 ) = GroupRow(index, count, modifier, onClick) {
+    // With large letters the amounts would leave no room for the name: they go below it.
+    val isStacked = trailing == null && LocalDensity.current.fontScale > LARGEST_SIDE_BY_SIDE
     CategoryIcon(project.category(bill.categoryId))
     Column(Modifier.weight(1f)) {
         Text(
@@ -88,30 +95,38 @@ fun BillRow(
                 if (trailing == null) whoPaid else "${moneyText(bill.amount, project.currency)} · $whoPaid",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
         }
-    }
-    if (trailing != null) {
-        trailing()
-    } else {
-        Column(horizontalAlignment = Alignment.End) {
-            Text(
-                moneyText(bill.amount, project.currency),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1
-            )
-            yourPartText(bill, project)?.let {
-                Text(
-                    it,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1
-                )
-            }
+        if (isStacked) {
+            FlowRow(
+                horizontalArrangement = Arrangement.SpaceBetween,
+                itemVerticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth()
+            ) { BillAmounts(bill, project) }
         }
+    }
+    if (trailing != null) trailing()
+    else if (!isStacked) Column(horizontalAlignment = Alignment.End) { BillAmounts(bill, project) }
+}
+
+/** How much it was, and how much of it is for the user. */
+@Composable
+private fun BillAmounts(bill: CospendBill, project: CospendProject) {
+    Text(
+        moneyText(bill.amount, project.currency),
+        style = MaterialTheme.typography.titleMedium,
+        fontWeight = FontWeight.Bold,
+        maxLines = 1
+    )
+    yourPartText(bill, project)?.let {
+        Text(
+            it,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1
+        )
     }
 }
 

@@ -31,6 +31,17 @@ class CospendProjectTest {
     }
 
     @Test
+    fun `without anyone in the project there is nobody to add an expense for`() {
+        val project = CospendProject("p", "Trip", access = CospendAccess.ADMIN)
+        assertFalse(project.canAddBills)
+        assertFalse(project.copy(members = listOf(CospendMember(1, "Ana", isActive = false))).canAddBills)
+        assertTrue(project.copy(members = listOf(CospendMember(1, "Ana"))).canAddBills)
+        assertFalse(
+            project.copy(members = listOf(CospendMember(1, "Ana")), access = CospendAccess.VIEWER).canAddBills
+        )
+    }
+
+    @Test
     fun `nothing is written in a project that is gone`() {
         assertFalse(CospendProject("p", "Trip", access = CospendAccess.ADMIN, isGone = true).canEditBills)
     }

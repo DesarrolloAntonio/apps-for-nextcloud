@@ -11,6 +11,7 @@ import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.cospend.CospendAnswer
 import com.desarrollodroide.nextcloudapps.model.cospend.CospendAttention
 import com.desarrollodroide.nextcloudapps.model.text.UiMessage
+import com.desarrollodroide.nextcloudapps.model.text.UiText
 import com.desarrollodroide.nextcloudapps.model.text.text
 import com.desarrollodroide.nextcloudapps.model.text.uiText
 import kotlinx.coroutines.CompletableDeferred
@@ -123,12 +124,17 @@ class CospendViewModel(
                         isLoading = false,
                         isRefreshing = false,
                         error = if (hasSaved) null else error.uiText(UiMessage.COSPEND_NOT_SYNCED),
-                        snackbarMessage = if (hasSaved) UiMessage.SHOWING_SAVED_EXPENSES.text() else it.snackbarMessage
+                        snackbarMessage = if (hasSaved) error.withSavedText() else it.snackbarMessage
                     )
                 }
             }
         }
     }
+
+    /** Only what did not get to the server is about the connection. */
+    private fun Throwable.withSavedText(): UiText =
+        if (uiText() == UiMessage.SERVER_NOT_REACHED.text()) UiMessage.SHOWING_SAVED_EXPENSES.text()
+        else uiText(UiMessage.COSPEND_NOT_SYNCED)
 
     /**
      * What has just been changed goes up a moment later, so that several changes in a row go together. Without a

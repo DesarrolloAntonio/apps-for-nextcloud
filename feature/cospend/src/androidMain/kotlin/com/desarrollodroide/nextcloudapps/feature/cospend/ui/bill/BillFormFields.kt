@@ -53,6 +53,7 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import com.desarrollodroide.nextcloudapps.cospend.R
 import com.desarrollodroide.nextcloudapps.feature.cospend.ui.common.cleanAmountInput
+import com.desarrollodroide.nextcloudapps.feature.cospend.ui.common.currencyGoesFirst
 import com.desarrollodroide.nextcloudapps.feature.cospend.ui.common.dayOf
 import com.desarrollodroide.nextcloudapps.feature.cospend.ui.common.dayText
 import com.desarrollodroide.nextcloudapps.feature.cospend.ui.common.decimalSeparator
@@ -116,6 +117,7 @@ private fun AmountField(form: BillFormUiState, currency: String, onChange: (Doub
     }
     val focus = LocalFocusManager.current
     val label = stringResource(R.string.cospend_amount)
+    val goesFirst = currencyGoesFirst()
     val style = MaterialTheme.typography.displayLarge.copy(
         fontWeight = FontWeight.ExtraBold,
         color = MaterialTheme.colorScheme.onBackground
@@ -125,13 +127,7 @@ private fun AmountField(form: BillFormUiState, currency: String, onChange: (Doub
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
         modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
     ) {
-        if (currency.isNotEmpty()) {
-            Text(
-                currency,
-                style = MaterialTheme.typography.headlineMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
+        if (goesFirst) Currency(currency)
         BasicTextField(
             value = written,
             onValueChange = { value ->
@@ -159,7 +155,18 @@ private fun AmountField(form: BillFormUiState, currency: String, onChange: (Doub
                 }
             }
         )
+        if (!goesFirst) Currency(currency)
     }
+}
+
+@Composable
+private fun Currency(currency: String) {
+    if (currency.isEmpty()) return
+    Text(
+        currency,
+        style = MaterialTheme.typography.headlineMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant
+    )
 }
 
 /** What an expense can go without, in one line. */

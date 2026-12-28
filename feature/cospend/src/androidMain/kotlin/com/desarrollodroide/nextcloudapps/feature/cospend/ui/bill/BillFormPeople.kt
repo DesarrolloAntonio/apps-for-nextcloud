@@ -4,9 +4,6 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.FlowRowScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -51,39 +48,32 @@ private fun SectionTitle(text: String, detail: String = "") = Row(Modifier.fillM
     Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun WhoPaid(form: BillFormUiState, project: CospendProject, onChoose: (Long) -> Unit) {
     SectionTitle(stringResource(R.string.cospend_who_paid))
-    FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-        maxItemsInEachRow = PER_ROW,
-        modifier = Modifier.fillMaxWidth().selectableGroup()
-    ) {
-        form.members.forEach { member ->
-            val isPayer = member.id == form.draft.payerId
-            val colors = MaterialTheme.colorScheme
-            Surface(
-                shape = RoundedCornerShape(if (isPayer) 24.dp else 14.dp),
-                color = if (isPayer) colors.primary else colors.surfaceContainer,
-                contentColor = if (isPayer) colors.onPrimary else colors.onSurface,
-                modifier = Modifier.weight(1f).testTag("co_payer_${member.id}")
-                    .selectable(isPayer, role = Role.RadioButton) { onChoose(member.id) }
-            ) {
-                Box(Modifier.heightIn(min = 48.dp).padding(horizontal = 8.dp), Alignment.Center) {
-                    Text(
-                        memberName(member, project), style = MaterialTheme.typography.labelLarge, maxLines = 1,
-                        overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center
-                    )
-                }
+    PeopleGrid(
+        form.members, form.members.map { memberName(it, project) }, MaterialTheme.typography.labelLarge,
+        padding = PAYER_PADDING, modifier = Modifier.selectableGroup()
+    ) { member, modifier ->
+        val isPayer = member.id == form.draft.payerId
+        val colors = MaterialTheme.colorScheme
+        Surface(
+            shape = RoundedCornerShape(if (isPayer) 24.dp else 14.dp),
+            color = if (isPayer) colors.primary else colors.surfaceContainer,
+            contentColor = if (isPayer) colors.onPrimary else colors.onSurface,
+            modifier = modifier.testTag("co_payer_${member.id}")
+                .selectable(isPayer, role = Role.RadioButton) { onChoose(member.id) }
+        ) {
+            Box(Modifier.heightIn(min = 48.dp).padding(horizontal = PAYER_PADDING), Alignment.Center) {
+                Text(
+                    memberName(member, project), style = MaterialTheme.typography.labelLarge, maxLines = 1,
+                    overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center
+                )
             }
         }
-        FillRow(form.members.size)
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ForWhom(form: BillFormUiState, project: CospendProject, onToggle: (Long) -> Unit) {
     val count = form.draft.owerIds.distinct().size
@@ -93,21 +83,17 @@ internal fun ForWhom(form: BillFormUiState, project: CospendProject, onToggle: (
         else -> stringResource(R.string.cospend_by_weight)
     }
     SectionTitle(stringResource(R.string.cospend_for_whom), parts)
-    val shares = form.shares
-    FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-        maxItemsInEachRow = PER_ROW,
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        form.members.forEach { member ->
-            val part = shares[member.id]?.takeIf { form.draft.amount != null }?.let { moneyText(it, project.currency) }
-            OwerToggle(
-                member, memberName(member, project), member.id in form.draft.owerIds, part,
-                Modifier.weight(1f).testTag("co_ower_${member.id}")
-            ) { onToggle(member.id) }
-        }
-        FillRow(form.members.size)
+    val amounts = if (form.draft.amount == null) emptyMap() else form.shares.mapValues { (_, share) ->
+        moneyText(share, project.currency)
+    }
+    PeopleGrid(
+        form.members, form.members.map { memberName(it, project) }, MaterialTheme.typography.labelLarge,
+        padding = OWER_PADDING, amounts = amounts.values.toList(), amountStyle = MaterialTheme.typography.labelMedium
+    ) { member, modifier ->
+        OwerToggle(
+            member, memberName(member, project), member.id in form.draft.owerIds, amounts[member.id],
+            modifier.testTag("co_ower_${member.id}")
+        ) { onToggle(member.id) }
     }
 }
 
@@ -128,7 +114,7 @@ private fun OwerToggle(
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically),
-        modifier = Modifier.heightIn(min = 104.dp).padding(horizontal = 4.dp, vertical = 8.dp)
+        modifier = Modifier.heightIn(min = 104.dp).padding(horizontal = OWER_PADDING, vertical = 8.dp)
     ) {
         MemberAvatar(member, size = 38.dp)
         Text(name, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -143,12 +129,5 @@ private fun OwerToggle(
     }
 }
 
-/** The gaps of the last row, for the ones that are in it to be as wide as the others. */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun FlowRowScope.FillRow(count: Int) {
-    if (count <= PER_ROW) return
-    repeat((PER_ROW - count % PER_ROW) % PER_ROW) { Box(Modifier.weight(1f)) }
-}
-
-private const val PER_ROW = 4
+private val PAYER_PADDING = 8.dp
+private val OWER_PADDING = 4.dp

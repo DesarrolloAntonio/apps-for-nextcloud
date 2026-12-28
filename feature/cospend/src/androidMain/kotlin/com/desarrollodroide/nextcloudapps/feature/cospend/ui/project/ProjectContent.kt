@@ -90,7 +90,7 @@ fun ProjectContent(
                     testTag = "co_tab_balances"
                 )
             ),
-            floatingActionButton = if (!project.canEditBills) null else {
+            floatingActionButton = if (!project.canAddBills) null else {
                 {
                     AppCreateFab(
                         contentDescription = stringResource(R.string.cospend_new_expense),

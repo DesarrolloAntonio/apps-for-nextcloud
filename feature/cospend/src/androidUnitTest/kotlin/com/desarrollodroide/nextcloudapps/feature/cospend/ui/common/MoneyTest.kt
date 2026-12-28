@@ -23,6 +23,14 @@ class MoneyTest {
     }
 
     @Test
+    fun `the field of the amount has the currency where the amounts do`() {
+        listOf(Locale.US, Locale.UK, spain, Locale.GERMANY, Locale.FRANCE, Locale.JAPAN).forEach { locale ->
+            assertEquals(money(1.0, "€", locale).startsWith("€"), currencyGoesFirst(locale), locale.toString())
+        }
+        assertEquals(true to false, currencyGoesFirst(Locale.US) to currencyGoesFirst(spain))
+    }
+
+    @Test
     fun `without a currency there is only a number`() {
         assertEquals("24.50", money(24.5, ""))
         assertEquals("24,50", money(24.5, "", spain))

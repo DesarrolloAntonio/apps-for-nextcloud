@@ -14,6 +14,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
@@ -53,13 +54,14 @@ import com.desarrollodroide.nextcloudapps.feature.ui.components.AppPaneBar
 import com.desarrollodroide.nextcloudapps.feature.ui.components.EmptyContent
 import com.desarrollodroide.nextcloudapps.feature.ui.components.ErrorContent
 import com.desarrollodroide.nextcloudapps.feature.ui.components.PullToRefresh
+import com.desarrollodroide.nextcloudapps.feature.ui.components.StayAtTop
 import com.desarrollodroide.nextcloudapps.feature.ui.text.asString
 import com.desarrollodroide.nextcloudapps.feature.ui.theme.AppTheme
 import com.desarrollodroide.nextcloudapps.feature.ui.theme.ThemePreviews
 import com.desarrollodroide.nextcloudapps.model.cospend.CospendProject
 import com.desarrollodroide.nextcloudapps.model.cospend.isSettled
-import kotlin.math.abs
 import com.desarrollodroide.nextcloudapps.ui.R as UiR
+import kotlin.math.abs
 
 data class ProjectsActions(
     val onProjectClick: (String) -> Unit,
@@ -98,7 +100,10 @@ fun ProjectsContent(state: CospendUiState, actions: ProjectsActions, modifier: M
 @Composable
 private fun ProjectsGrid(state: CospendUiState, actions: ProjectsActions, contentPadding: PaddingValues) {
     var isArchiveOpen by rememberSaveable { mutableStateOf(false) }
+    val gridState = rememberLazyGridState()
+    StayAtTop(gridState, listOf(state.attention.isNotEmpty(), state.active.firstOrNull()?.id))
     LazyVerticalGrid(
+        state = gridState,
         columns = GridCells.Adaptive(minSize = 320.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),

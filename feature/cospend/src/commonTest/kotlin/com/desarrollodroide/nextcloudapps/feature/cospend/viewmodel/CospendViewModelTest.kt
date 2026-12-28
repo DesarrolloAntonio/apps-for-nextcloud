@@ -84,12 +84,27 @@ class CospendViewModelTest {
     @Test
     fun `a failure with something saved does not take it away`() = runTest(dispatcher) {
         repository.projects.value = listOf(CospendProject("trip", "Trip"))
-        sync.result = Result.failure(Exception())
+        sync.result = Result.failure(Exception("Unable to resolve host \"cloud.example.com\""))
         val viewModel = viewModel()
         assertNull(viewModel.state.error)
         assertEquals(UiMessage.SHOWING_SAVED_EXPENSES.text(), viewModel.state.snackbarMessage)
         viewModel.snackbarShown()
         assertNull(viewModel.state.snackbarMessage)
+    }
+
+    @Test
+    fun `a server that fails is not a missing connection`() = runTest(dispatcher) {
+        repository.projects.value = listOf(CospendProject("trip", "Trip"))
+        listOf("500 Internal Server Error", "503 Service Unavailable", "404 Not Found").forEach { status ->
+            sync.result = Result.failure(HttpException(status.take(3).toInt(), "Failed to fetch the projects: $status"))
+            val reason = UiMessage.SERVER_ANSWERED.text(status)
+            assertEquals(
+                UiMessage.WITH_REASON.text(UiMessage.COSPEND_NOT_SYNCED.text(), reason),
+                viewModel().state.snackbarMessage
+            )
+        }
+        sync.result = Result.failure(Exception())
+        assertEquals(UiMessage.COSPEND_NOT_SYNCED.text(), viewModel().state.snackbarMessage, "it does not say why")
     }
 
     @Test

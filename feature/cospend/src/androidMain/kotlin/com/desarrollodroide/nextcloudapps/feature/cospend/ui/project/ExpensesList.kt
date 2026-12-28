@@ -65,7 +65,8 @@ internal fun ExpensesList(
     }
     val days = remember(bills) { bills.groupBy { dayOf(it.timestamp) }.toList() }
     val listState = rememberLazyListState()
-    StayAtTop(listState, bills.firstOrNull()?.id)
+    val attention = state.attentionIn(project.id)
+    StayAtTop(listState, listOf(attention.isNotEmpty(), bills.firstOrNull()?.id))
     val width = Modifier.widthIn(max = MAX_LIST_WIDTH).fillMaxWidth()
     LazyColumn(
         state = listState,
@@ -74,7 +75,6 @@ internal fun ExpensesList(
         contentPadding = contentPadding,
         modifier = Modifier.fillMaxSize().testTag("co_bills")
     ) {
-        val attention = state.attentionIn(project.id)
         if (attention.isNotEmpty()) {
             item(key = "attention") {
                 AttentionBanner(attention.size, actions.onAttentionClick, width.padding(bottom = 9.dp))
@@ -83,13 +83,20 @@ internal fun ExpensesList(
         item(key = "summary") { Summary(project, onBalanceClick, width) }
         if (bills.isEmpty()) {
             item(key = "empty") {
+                val isNobodyThere = project.activeMembers.isEmpty()
                 EmptyContent(
                     icon = Icons.AutoMirrored.Outlined.ReceiptLong,
-                    title = stringResource(R.string.cospend_no_expenses),
-                    subtitle = stringResource(R.string.cospend_no_expenses_hint),
-                    actionText = stringResource(R.string.cospend_new_expense).takeIf { project.canEditBills },
+                    title = stringResource(
+                        if (isNobodyThere) R.string.cospend_no_people else R.string.cospend_no_expenses
+                    ),
+                    subtitle = when {
+                        isNobodyThere -> stringResource(R.string.cospend_no_people_hint)
+                        project.canAddBills -> stringResource(R.string.cospend_no_expenses_hint)
+                        else -> ""
+                    },
+                    actionText = stringResource(R.string.cospend_new_expense).takeIf { project.canAddBills },
                     actionIcon = Icons.Filled.Add,
-                    onAction = actions.onNewBill.takeIf { project.canEditBills },
+                    onAction = actions.onNewBill.takeIf { project.canAddBills },
                     modifier = Modifier.padding(top = 32.dp)
                 )
             }
