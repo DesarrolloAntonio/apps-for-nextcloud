@@ -530,7 +530,7 @@ abstract class BaseE2ETest {
         // An earlier search may have left the list at the end.
         repeat(maxScrolls) {
             if (device.hasObject(By.textContains("Search boards"))) return@repeat
-            device.findObject(By.scrollable(true))?.scroll(Direction.UP, 0.8f)
+            listOnScreen()?.scroll(Direction.UP, 0.8f)
             device.waitForIdle(500)
         }
         return findScrolling(By.textContains(boardName), maxScrolls)
@@ -546,7 +546,7 @@ abstract class BaseE2ETest {
         maxScrolls: Int = 12
     ): UiObject2? {
         findOnScreen(selector, 3_000)?.let { return clearOfGestureBar(it, selector) }
-        val scrollable = device.findObject(By.scrollable(true))
+        val scrollable = listOnScreen()
         repeat(maxScrolls) {
             if (scrollable == null) {
                 device.swipe(
@@ -562,10 +562,17 @@ abstract class BaseE2ETest {
         return null
     }
 
+    /**
+     * What scrolls on the screen. The list goes under the top bar, and a finger that starts on the bar does not move it:
+     * the usual margin of a gesture, 10 %, falls right there, and the list could go down but never back up.
+     */
+    protected fun listOnScreen(): UiObject2? =
+        device.findObject(By.scrollable(true))?.apply { setGestureMarginPercentage(0.15f) }
+
     /** What ends up at the very bottom is under the system's gesture bar, which takes the tap: the list goes up a bit. */
     private fun clearOfGestureBar(found: UiObject2, selector: androidx.test.uiautomator.BySelector): UiObject2 {
         if (found.visibleCenter.y < device.displayHeight * 0.95) return found
-        device.findObject(By.scrollable(true))?.scroll(Direction.DOWN, 0.2f)
+        listOnScreen()?.scroll(Direction.DOWN, 0.2f)
         waitFor(500)
         return findOnScreen(selector, 2_000) ?: found
     }

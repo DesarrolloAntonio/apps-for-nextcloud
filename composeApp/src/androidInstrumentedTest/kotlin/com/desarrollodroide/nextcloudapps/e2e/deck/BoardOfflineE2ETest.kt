@@ -262,7 +262,7 @@ class BoardOfflineE2ETest : BaseE2ETest() {
         } else {
             // No pending sync button visible - nothing to sync, or already synced
             // Try pull-to-refresh as fallback to reload
-            val scrollable = device.findObject(By.scrollable(true))
+            val scrollable = listOnScreen()
             scrollable?.swipe(Direction.DOWN, 0.5f)
             waitFor(3000)
         }
@@ -844,7 +844,7 @@ class BoardOfflineE2ETest : BaseE2ETest() {
 
         // Additional wait and pull to refresh to ensure UI updates
         waitFor(3000)
-        val scrollable = device.findObject(By.scrollable(true))
+        val scrollable = listOnScreen()
         scrollable?.swipe(Direction.DOWN, 0.5f)
         waitFor(5000)
         takeScreenshot("chain_06b_after_refresh")
@@ -994,7 +994,7 @@ class BoardOfflineE2ETest : BaseE2ETest() {
         var boardFoundInArchived = boardExists(boardName)
         if (!boardFoundInArchived) {
             // Try scrolling to find it
-            val scrollable = device.findObject(By.scrollable(true))
+            val scrollable = listOnScreen()
             scrollable?.scroll(Direction.DOWN, 0.3f)
             waitFor(1000)
             takeScreenshot("archive_07d_after_scroll")
@@ -1105,7 +1105,7 @@ class BoardOfflineE2ETest : BaseE2ETest() {
 
         // Board should now be back in active section (not in archived)
         // First scroll up to see active boards
-        val scrollable = device.findObject(By.scrollable(true))
+        val scrollable = listOnScreen()
         scrollable?.swipe(Direction.DOWN, 0.3f)
         waitFor(1000)
 

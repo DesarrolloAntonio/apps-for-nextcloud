@@ -248,7 +248,7 @@ class BoardE2ETest : BaseE2ETest() {
 
         // If not found, try scrolling
         if (!cloneAppeared) {
-            device.findObject(By.scrollable(true))?.scroll(Direction.DOWN, 0.5f)
+            listOnScreen()?.scroll(Direction.DOWN, 0.5f)
             waitFor(1000)
             takeScreenshot("07d_after_scroll")
         }
@@ -288,7 +288,7 @@ class BoardE2ETest : BaseE2ETest() {
 
         // If still not visible, try scrolling
         if (!cloneVisibleInArchived) {
-            device.findObject(By.scrollable(true))?.scroll(Direction.DOWN, 0.5f)
+            listOnScreen()?.scroll(Direction.DOWN, 0.5f)
             waitFor(1000)
             takeScreenshot("09b_after_scroll")
             cloneVisibleInArchived = boardExists("(copy)")
