@@ -34,6 +34,8 @@ import com.desarrollodroide.nextcloudapps.model.tripbook.TripStop
 import com.desarrollodroide.nextcloudapps.model.tripbook.TripbookAttention
 import com.desarrollodroide.nextcloudapps.model.tripbook.TripbookAvailability
 import com.desarrollodroide.nextcloudapps.model.tripbook.TripbookThing
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TestTimeSource
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -60,6 +62,7 @@ class TripbookViewModelTest {
     private val online = FakeTripbookOnline()
     private val downloads = FakeTripDownloads()
     private val notices = TripbookNotices()
+    private val clock = TestTimeSource()
     private val session = SessionUseCase(auth, emptyList(), clearWebViewCookies = {})
 
     @BeforeTest
@@ -70,7 +73,7 @@ class TripbookViewModelTest {
 
     private fun viewModel() = TripbookViewModel(
         ManagePlacesUseCase(repository), ManageTripsUseCase(repository), SyncTripbookUseCase(sync),
-        TripbookOnlineUseCase(online), DownloadTripsUseCase(downloads), session, notices
+        TripbookOnlineUseCase(online), DownloadTripsUseCase(downloads), session, notices, clock
     )
 
     private fun form() = PlaceFormViewModel(ManagePlacesUseCase(repository), TripbookOnlineUseCase(online), session)
@@ -158,6 +161,19 @@ class TripbookViewModelTest {
         sync.result = Result.success(TripbookAvailability.AVAILABLE)
         viewModel.refresh()
         assertFalse(viewModel.uiState.value.isUnavailable)
+    }
+
+    @Test
+    fun `coming back to the app asks for the news and going from one screen to another does not`() = runTest(dispatcher) {
+        val viewModel = viewModel()
+        assertEquals(1, sync.syncs)
+        viewModel.onScreenOpened()
+        assertEquals(1, sync.syncs)
+        clock += 11.seconds
+        viewModel.onScreenOpened()
+        assertEquals(2, sync.syncs)
+        viewModel.onScreenOpened()
+        assertEquals(2, sync.syncs)
     }
 
     // ==================== Filters ====================

@@ -64,6 +64,20 @@ class TripbookPlacesE2ETest : TripbookE2EBase() {
     }
 
     @Test
+    fun whatIsNewOnTheServerIsThereWhenComingBackToTheApp() {
+        val id = TripbookFixture.createPlace(PlaceDraft(name = "QA_Before"))
+        openPlace(id)
+        // Until the first sync is over, or it would be the one that brings it.
+        waitFor(12_000)
+        TripbookFixture.changeElsewhere("place", id, mapOf("name" to "QA_Meanwhile"))
+        assertNull("it arrived without coming back", waitFresh(By.text("QA_Meanwhile"), 4_000))
+        device.pressHome()
+        waitFor(3_000)
+        launchApp()
+        findText("QA_Meanwhile")
+    }
+
+    @Test
     fun aNameIsAskedForBeforeSaving() {
         openTripbook()
         find("tb_new_place").click()

@@ -157,6 +157,19 @@ final class TripbookUITest: BaseUITest {
         }
     }
 
+    func testWhatIsNewOnTheServerIsThereWhenComingBackToTheApp() throws {
+        launchAppAuthenticated()
+        openTripbook()
+        // Until the first sync is over, or it would be the one that brings it.
+        Thread.sleep(forTimeInterval: 12)
+        let id = try server.add("place", ["name": name("Meanwhile")])
+        XCTAssertFalse(element("tb_place_\(id)").waitForExistence(timeout: 4), "It arrived without coming back")
+        XCUIDevice.shared.press(.home)
+        Thread.sleep(forTimeInterval: 3)
+        app.activate()
+        find("tb_place_\(id)", timeout: serverTimeout)
+    }
+
     func testACollectionOpensFromItsListAndGoesBackToIt() throws {
         let lakes = try server.add("collection", ["name": name("Ávila lakes")])
         let other = try server.add("collection", ["name": name("Other")])

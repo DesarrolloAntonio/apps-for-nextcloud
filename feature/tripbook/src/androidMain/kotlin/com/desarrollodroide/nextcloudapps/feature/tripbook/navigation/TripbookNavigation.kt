@@ -17,6 +17,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavGraphBuilder
@@ -99,7 +101,9 @@ fun NavGraphBuilder.tripbookNavGraph(navigator: TripbookNavigator) {
 @Composable
 private fun sharedViewModel(navigator: TripbookNavigator, entry: NavBackStackEntry): TripbookViewModel {
     val owner = remember(entry) { navigator.graphEntry() }
-    return koinViewModel(viewModelStoreOwner = owner)
+    val viewModel = koinViewModel<TripbookViewModel>(viewModelStoreOwner = owner)
+    LifecycleEventEffect(Lifecycle.Event.ON_START) { viewModel.onScreenOpened() }
+    return viewModel
 }
 
 @Composable

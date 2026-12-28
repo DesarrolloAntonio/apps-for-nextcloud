@@ -1,6 +1,7 @@
 import SwiftUI
 import ComposeApp
 import PhotosUI
+import Combine
 
 /// Thin wrapper that observes the Kotlin `TripbookViewModel` and exposes it to SwiftUI, as in the other modules.
 @MainActor
@@ -21,7 +22,8 @@ final class TripbookViewModelWrapper: ObservableObject {
 
     /// The actions are called on it as they are: only what is awkward from Swift has a function here.
     let viewModel: TripbookViewModel
-    private var cancellable: Cancellable?
+    private var cancellable: ComposeApp.Cancellable?
+    private var comingBack: AnyCancellable?
 
     init(layout: PadLayoutHold) {
         self.layout = layout
@@ -44,6 +46,10 @@ final class TripbookViewModelWrapper: ObservableObject {
         }
         // This object lives as long as the screen; the Kotlin ViewModel, as long as the session.
         viewModel.onScreenOpened()
+        // There may be news on the server. From here and not with the `scenePhase` of a view: the ones that are under
+        // another are not told until they are seen again.
+        comingBack = NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)
+            .sink { [viewModel] _ in viewModel.onScreenOpened() }
     }
 
     deinit {

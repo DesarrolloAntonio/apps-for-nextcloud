@@ -198,7 +198,7 @@ fun TripbookScreen(
                 onFiltersClick = { areFiltersOpen = true },
                 onCloseCollection = closeCollection,
                 onBackClick = arrow,
-                bottomPadding = covered,
+                bottomPadding = if (hasSidebar) FAB_HEIGHT else covered,
                 modifier = modifier
             )
         }

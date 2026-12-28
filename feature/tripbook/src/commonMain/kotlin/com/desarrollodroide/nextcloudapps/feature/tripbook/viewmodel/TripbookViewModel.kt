@@ -30,6 +30,8 @@ import com.desarrollodroide.nextcloudapps.model.tripbook.StopDraft
 import com.desarrollodroide.nextcloudapps.model.tripbook.TripDraft
 import com.desarrollodroide.nextcloudapps.model.tripbook.TripFilter
 import com.desarrollodroide.nextcloudapps.model.tripbook.TripbookAttention
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeSource
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
@@ -58,6 +60,7 @@ class TripbookViewModel(
     private val downloads: DownloadTripsUseCase,
     private val sessionUseCase: SessionUseCase,
     private val notices: TripbookNotices,
+    private val clock: TimeSource = TimeSource.Monotonic,
 ) : ViewModel() {
 
     private val logger = Logger.withTag("TripbookViewModel")
@@ -68,6 +71,7 @@ class TripbookViewModel(
     private var currentAccount: NextcloudAccount? = null
     private val accountMutex = Mutex()
     private var syncJob: Job? = null
+    private var syncedAt = clock.markNow()
     private var uploadJob: Job? = null
     private var routeJob: Job? = null
     private var openTripId: String? = null
@@ -125,14 +129,18 @@ class TripbookViewModel(
         }
     }
 
-    /** The screen opens again. Where this ViewModel outlives the screen, `init` only loads the first time. */
+    /**
+     * A screen comes to the front: the app can have been away, and there may be news on the server. It can also be the
+     * user going from one screen to another, and the server is not asked for that.
+     */
     fun onScreenOpened() {
-        if (syncJob?.isActive != true) sync(isRefresh = false)
+        if (syncJob?.isActive != true && syncedAt.elapsedNow() > STALE_AFTER) sync(isRefresh = false)
     }
 
     fun refresh() = sync(isRefresh = true)
 
     private fun sync(isRefresh: Boolean) {
+        syncedAt = clock.markNow()
         syncJob?.cancel()
         syncJob = viewModelScope.launch {
             _uiState.update {
@@ -410,6 +418,7 @@ class TripbookViewModel(
 
     private companion object {
         const val UPLOAD_DELAY_MS = 2_000L
+        val STALE_AFTER = 10.seconds
         const val ROUTE_DELAY_MS = 500L
     }
 }

@@ -56,6 +56,7 @@ fun CollectionsContent(
 
     AppPane(
         modifier = modifier,
+        isUnderSystemBar = true,
         bar = {
             AppPaneBar(
                 title = stringResource(R.string.tripbook_collections),

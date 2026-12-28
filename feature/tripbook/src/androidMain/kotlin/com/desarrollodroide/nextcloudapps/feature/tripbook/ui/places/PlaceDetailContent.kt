@@ -1,5 +1,7 @@
 package com.desarrollodroide.nextcloudapps.feature.tripbook.ui.places
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -48,6 +50,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -56,7 +59,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -140,71 +145,79 @@ fun PlaceDetailContent(
         listOfNotNull(cover) + item.photos.filter { it.hasImage && it.id != cover?.id }
     }
 
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .imePadding()
-            .verticalScroll(rememberScrollState())
-            .navigationBarsPadding()
-            .testTag("tb_place_detail")
-    ) {
-        Hero(
-            item, photos, images,
-            actions.copy(onEdit = { notes.leave(actions.onEdit) }),
-            onBackClick = { notes.leave(onBackClick) },
-            onPhotoClick = { openPhotoId = it },
-            onAddPhotos = pickPhotos,
-            onDelete = { isDeleting = true }
-        )
-
-        Column(Modifier.widthIn(max = MAX_WIDTH).fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 10.dp)) {
-            Text(place.name, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-            Text(
-                listOfNotNull(item.category.name(), place.locationText?.takeIf { it.isNotBlank() }).joinToString(" · "),
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-
+    val scroll = rememberScrollState()
+    Box(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         Column(
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-            modifier = Modifier.widthIn(max = MAX_WIDTH).padding(horizontal = 16.dp, vertical = 16.dp)
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier
+                .fillMaxSize()
+                .imePadding()
+                .verticalScroll(scroll)
+                .navigationBarsPadding()
+                .testTag("tb_place_detail")
         ) {
-            Facts(item, visits, actions)
-            place.point?.let { point ->
-                PlaceMiniMap(
-                    point = point,
-                    name = place.name,
-                    style = item.category.style,
-                    isVisited = place.isVisited,
-                    clickLabel = stringResource(R.string.tripbook_open_in_maps),
-                    onClick = { context.openInMaps(point.latitude, point.longitude, place.name) },
-                    modifier = Modifier.fillMaxWidth().height(160.dp).testTag("tb_place_map")
+            Hero(
+                item, photos, images,
+                onPhotoClick = { openPhotoId = it },
+                onAddPhotos = pickPhotos
+            )
+
+            Column(Modifier.widthIn(max = MAX_WIDTH).fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 10.dp)) {
+                Text(place.name, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                Text(
+                    listOfNotNull(item.category.name(), place.locationText?.takeIf { it.isNotBlank() })
+                        .joinToString(" · "),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            NotesSection(
-                editor = notes,
-                notes = place.description.orEmpty(),
-                placeholder = stringResource(R.string.tripbook_notes_hint),
-                emptyText = stringResource(R.string.tripbook_no_notes),
-                inputTestTag = "tb_place_notes",
-                onChange = actions.onDescriptionChange,
-                isGone = isGone
-            )
-            val mine = collections.filter { it.id in item.collectionIds }
-            if (place.tags.isNotEmpty() || mine.isNotEmpty()) {
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.padding(horizontal = 4.dp)
-                ) {
-                    mine.forEach { CollectionLabel(it.collection.name) }
-                    place.tags.forEach { TagChip(it) }
+
+            Column(
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+                modifier = Modifier.widthIn(max = MAX_WIDTH).padding(horizontal = 16.dp, vertical = 16.dp)
+            ) {
+                Facts(item, visits, actions)
+                place.point?.let { point ->
+                    PlaceMiniMap(
+                        point = point,
+                        name = place.name,
+                        style = item.category.style,
+                        isVisited = place.isVisited,
+                        clickLabel = stringResource(R.string.tripbook_open_in_maps),
+                        onClick = { context.openInMaps(point.latitude, point.longitude, place.name) },
+                        modifier = Modifier.fillMaxWidth().height(160.dp).testTag("tb_place_map")
+                    )
+                }
+                NotesSection(
+                    editor = notes,
+                    notes = place.description.orEmpty(),
+                    placeholder = stringResource(R.string.tripbook_notes_hint),
+                    emptyText = stringResource(R.string.tripbook_no_notes),
+                    inputTestTag = "tb_place_notes",
+                    onChange = actions.onDescriptionChange,
+                    isGone = isGone
+                )
+                val mine = collections.filter { it.id in item.collectionIds }
+                if (place.tags.isNotEmpty() || mine.isNotEmpty()) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.padding(horizontal = 4.dp)
+                    ) {
+                        mine.forEach { CollectionLabel(it.collection.name) }
+                        place.tags.forEach { TagChip(it) }
+                    }
                 }
             }
         }
+        PlaceBar(
+            item,
+            scroll,
+            onEdit = { notes.leave(actions.onEdit) },
+            onBackClick = { notes.leave(onBackClick) },
+            onAddPhotos = pickPhotos,
+            onDelete = { isDeleting = true }
+        )
     }
 
     NotesEditorGuard(notes)
@@ -225,23 +238,54 @@ fun PlaceDetailContent(
     }
 }
 
+/**
+ * It does not scroll: the way back is always there. Once the photo is gone it has a background, so that what is written
+ * does not go under the clock.
+ */
+@Composable
+private fun PlaceBar(
+    item: PlaceItem,
+    scroll: ScrollState,
+    onEdit: () -> Unit,
+    onBackClick: () -> Unit,
+    onAddPhotos: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    val photoHeight = with(LocalDensity.current) { (PHOTO_HEIGHT - BAR_HEIGHT).toPx() }
+    val isOverPhoto by remember(photoHeight) { derivedStateOf { scroll.value < photoHeight } }
+    val background by animateColorAsState(
+        MaterialTheme.colorScheme.background.let { if (isOverPhoto) it.copy(alpha = 0f) else it }
+    )
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .drawBehind { drawRect(background) }
+            .statusBarsPadding()
+            .padding(horizontal = 8.dp, vertical = 4.dp)
+    ) {
+        TopBarButton(Icons.AutoMirrored.Filled.ArrowBack, stringResource(UiR.string.common_back), onBackClick)
+        Spacer(Modifier.weight(1f))
+        TopBarButton(
+            Icons.Filled.Edit, stringResource(UiR.string.common_edit), onEdit, Modifier.testTag("tb_place_edit")
+        )
+        PlaceMenu(item, onAddPhotos, onDelete)
+    }
+}
+
 /** The photos of the place, one by one, under the bar. */
 @Composable
 private fun Hero(
     item: PlaceItem,
     photos: List<PlacePhoto>,
     images: ImageAccess?,
-    actions: PlaceActions,
-    onBackClick: () -> Unit,
     onPhotoClick: (String) -> Unit,
     onAddPhotos: () -> Unit,
-    onDelete: () -> Unit,
 ) {
     val pager = rememberPagerState { photos.size }
     val style = item.category.style
     Box(Modifier.fillMaxWidth().height(324.dp)) {
         val shape = RoundedCornerShape(bottomStart = 40.dp, bottomEnd = 40.dp)
-        Box(Modifier.fillMaxWidth().height(288.dp).clip(shape)) {
+        Box(Modifier.fillMaxWidth().height(PHOTO_HEIGHT).clip(shape)) {
             if (photos.isEmpty()) {
                 PlaceImage(null, images, style, Modifier.fillMaxSize(), glyphSize = 96.dp)
             } else {
@@ -257,14 +301,6 @@ private fun Hero(
                     )
                 }
             }
-        }
-        Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 8.dp, vertical = 4.dp)) {
-            TopBarButton(Icons.AutoMirrored.Filled.ArrowBack, stringResource(UiR.string.common_back), onBackClick)
-            Spacer(Modifier.weight(1f))
-            TopBarButton(
-                Icons.Filled.Edit, stringResource(UiR.string.common_edit), actions.onEdit, Modifier.testTag("tb_place_edit")
-            )
-            PlaceMenu(item, onAddPhotos, onDelete)
         }
         if (photos.isEmpty()) {
             FilledTonalButton(
@@ -460,6 +496,10 @@ private fun CollectionLabel(name: String) {
 }
 
 private const val STARS = 5
+private val PHOTO_HEIGHT = 288.dp
+
+/** With the clock over it. */
+private val BAR_HEIGHT = 96.dp
 
 /** On a wide screen the text does not go from side to side. */
 private val MAX_WIDTH = 720.dp
