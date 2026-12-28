@@ -16,7 +16,8 @@ val nextcloudDomainModule = module {
         newsDomainModule,
         notesDomainModule,
         tripbookDomainModule,
-        tasksDomainModule
+        tasksDomainModule,
+        cospendDomainModule
     )
     
     factory {

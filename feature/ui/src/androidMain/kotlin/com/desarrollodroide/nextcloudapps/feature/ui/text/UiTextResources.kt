@@ -342,4 +342,18 @@ private fun UiMessage.resource(): Int = when (this) {
     UiMessage.TRIP_NOT_DOWNLOADED -> R.string.message_trip_not_downloaded
     UiMessage.WEB_SEARCH_LATE -> R.string.message_web_search_late
     UiMessage.DELETED_ON_ANOTHER_DEVICE -> R.string.message_deleted_on_another_device
+    UiMessage.COSPEND_NOT_SYNCED -> R.string.message_cospend_not_synced
+    UiMessage.SHOWING_SAVED_EXPENSES -> R.string.message_showing_saved_expenses
+    UiMessage.EXPENSE_AMOUNT_REQUIRED -> R.string.message_expense_amount_required
+    UiMessage.EXPENSE_PAYER_REQUIRED -> R.string.message_expense_payer_required
+    UiMessage.EXPENSE_OWERS_REQUIRED -> R.string.message_expense_owers_required
+    UiMessage.EXPENSE_NOT_SAVED -> R.string.message_expense_not_saved
+    UiMessage.EXPENSE_IS_GONE -> R.string.message_expense_is_gone
+    UiMessage.EXPENSE_IN_BIN -> R.string.message_expense_in_bin
+    UiMessage.EXPENSE_NOT_IN_BIN -> R.string.message_expense_not_in_bin
+    UiMessage.EXPENSE_NOT_DELETED -> R.string.message_expense_not_deleted
+    UiMessage.PROJECT_NOT_ALLOWED -> R.string.message_project_not_allowed
+    UiMessage.BIN_NOT_LOADED -> R.string.message_bin_not_loaded
+    UiMessage.BIN_NOT_EMPTIED -> R.string.message_bin_not_emptied
+    UiMessage.BIN_HAS_CHANGED -> R.string.message_bin_has_changed
 }

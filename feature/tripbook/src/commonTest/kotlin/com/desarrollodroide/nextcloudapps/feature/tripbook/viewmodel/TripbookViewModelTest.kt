@@ -345,6 +345,16 @@ class TripbookViewModelTest {
     }
 
     @Test
+    fun `saving twice adds one place`() = runTest(dispatcher) {
+        val form = form()
+        form.open(null)
+        form.edit { it.copy(name = "Hallstatt") }
+        form.save()
+        form.save()
+        assertEquals(1, repository.saved.size, "the screen takes a moment to go")
+    }
+
+    @Test
     fun `what cannot be saved is told and the form stays as it is`() = runTest(dispatcher) {
         val form = form()
         form.open(null)

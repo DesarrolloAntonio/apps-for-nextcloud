@@ -399,4 +399,18 @@
     <string name="message_trip_not_downloaded">No se pudo descargar el viaje entero</string>
     <string name="message_web_search_late">Tu servidor aún no lo ha buscado. Prueba otra vez dentro de unos minutos</string>
     <string name="message_deleted_on_another_device">Se ha borrado en otro dispositivo</string>
+    <string name="message_cospend_not_synced">No se han podido sincronizar los gastos</string>
+    <string name="message_showing_saved_expenses">Sin conexión. Esto es lo que hay guardado en este dispositivo.</string>
+    <string name="message_expense_amount_required">Escribe cuánto ha sido</string>
+    <string name="message_expense_payer_required">Elige quién ha pagado</string>
+    <string name="message_expense_owers_required">Elige para quién ha sido</string>
+    <string name="message_expense_not_saved">No se ha podido guardar el gasto</string>
+    <string name="message_expense_is_gone">Este gasto ya no está</string>
+    <string name="message_expense_in_bin">Movido a la papelera</string>
+    <string name="message_expense_not_in_bin">Ya no está en la papelera, así que no se ha eliminado</string>
+    <string name="message_expense_not_deleted">No se ha podido eliminar el gasto</string>
+    <string name="message_project_not_allowed">No puedes hacer eso en este proyecto</string>
+    <string name="message_bin_not_loaded">No se ha podido cargar la papelera</string>
+    <string name="message_bin_not_emptied">No se ha podido vaciar la papelera</string>
+    <string name="message_bin_has_changed">La papelera no se ha vaciado: tiene algo que has recuperado o que acaba de llegar</string>
 </resources>

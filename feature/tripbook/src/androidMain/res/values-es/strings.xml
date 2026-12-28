@@ -24,8 +24,6 @@
     <string name="tripbook_category_route">Ruta</string>
     <string name="tripbook_category_tour">Visita</string>
     <string name="tripbook_change_home">Cambiar la casa</string>
-    <string name="tripbook_changes_need_you_hint">No se pierde nada: tu versión sigue aquí hasta que decidas.</string>
-    <string name="tripbook_check_again">Comprobar otra vez</string>
     <string name="tripbook_choose_dates">Elegir las fechas</string>
     <string name="tripbook_choose_from_places">Elegir uno de tus lugares</string>
     <string name="tripbook_choose_on_map">Elegir en el mapa</string>
@@ -58,7 +56,6 @@
     <string name="tripbook_delete_trip">Borrar viaje</string>
     <string name="tripbook_delete_trip_text">El viaje, sus paradas y sus notas se borrarán también de tu Nextcloud. Las fotos se quedan en tus archivos.</string>
     <string name="tripbook_deleted_while_writing">Se ha borrado en otro dispositivo. Copia lo que quieras conservar.</string>
-    <string name="tripbook_discard_my_change">Descartar mi cambio</string>
     <string name="tripbook_download">Guardar en este dispositivo</string>
     <string name="tripbook_download_incomplete">Sin descargar del todo</string>
     <string name="tripbook_downloading">Descargando… %1$d %%</string>
@@ -165,7 +162,6 @@
     <string name="tripbook_search_places">Buscar lugares</string>
     <string name="tripbook_search_trips">Buscar viajes</string>
     <string name="tripbook_see_in_app_store">Ver Tripbook en la tienda de apps</string>
-    <string name="tripbook_see_them">Verlos</string>
     <string name="tripbook_server_too_old">Actualiza Tripbook en tu servidor</string>
     <string name="tripbook_server_too_old_text">La versión de tu servidor es demasiado antigua para esta app. Pide a tu administrador que la actualice.</string>
     <string name="tripbook_set_home">Poner mi casa</string>

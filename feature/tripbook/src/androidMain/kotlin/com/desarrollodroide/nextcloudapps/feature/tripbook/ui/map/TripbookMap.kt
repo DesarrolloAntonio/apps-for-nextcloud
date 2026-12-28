@@ -46,7 +46,7 @@ import com.desarrollodroide.nextcloudapps.domain.usecase.tripbook.CLOSE_ZOOM
 import com.desarrollodroide.nextcloudapps.domain.usecase.tripbook.MapCamera
 import com.desarrollodroide.nextcloudapps.domain.usecase.tripbook.MapPadding
 import com.desarrollodroide.nextcloudapps.domain.usecase.tripbook.cameraFor
-import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.common.openOutside
+import com.desarrollodroide.nextcloudapps.feature.ui.components.openOutside
 import com.desarrollodroide.nextcloudapps.model.tripbook.GeoPoint
 import com.desarrollodroide.nextcloudapps.tripbook.R
 import org.maplibre.android.MapLibre

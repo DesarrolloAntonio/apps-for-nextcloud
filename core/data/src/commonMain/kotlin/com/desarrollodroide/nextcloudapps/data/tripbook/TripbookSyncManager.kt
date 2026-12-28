@@ -3,6 +3,7 @@ package com.desarrollodroide.nextcloudapps.data.tripbook
 import co.touchlab.kermit.Logger
 import com.desarrollodroide.nextcloudapps.data.database.dao.TripbookDao
 import com.desarrollodroide.nextcloudapps.data.database.entities.TripbookPhotoUploadEntity
+import com.desarrollodroide.nextcloudapps.data.sync.key
 import com.desarrollodroide.nextcloudapps.domain.sync.TripbookSyncManagerContract
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.tripbook.AttentionAnswer

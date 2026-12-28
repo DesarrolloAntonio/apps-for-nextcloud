@@ -205,7 +205,8 @@ class PlaceFormViewModel(
     }
 
     fun save() {
-        if (_uiState.value.isSaving || !_uiState.value.isReady) return
+        // The screen takes a moment to go, and until then its button is there: a second tap would add another one.
+        if (!_uiState.value.canSave) return
         addTag(_uiState.value.tagText)
         val state = _uiState.value
         _uiState.update { it.copy(isSaving = true, error = null) }

@@ -35,5 +35,8 @@ data class PlaceFormUiState(
 ) {
     val isNew: Boolean get() = original.id == null
     val hasChanges: Boolean get() = draft != original || chosenSuggestions.isNotEmpty() || tagText.isNotBlank()
+
+    /** Once it is saved there is nothing else to save. */
+    val canSave: Boolean get() = isReady && !isSaving && savedId == null
     val photosToImport: List<PhotoSuggestion> get() = suggestions.filter { it.fullUrl in chosenSuggestions }
 }

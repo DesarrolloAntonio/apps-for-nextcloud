@@ -27,7 +27,6 @@ import androidx.navigation.navArgument
 import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.TripPane
 import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.TripbookScreen
 import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.TripbookSnackbar
-import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.common.GoneContent
 import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.common.keptWhile
 import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.map.point
 import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.placeActions
@@ -36,6 +35,7 @@ import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.places.PlaceFormAc
 import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.places.PlaceFormScreen
 import com.desarrollodroide.nextcloudapps.feature.tripbook.viewmodel.PlaceFormViewModel
 import com.desarrollodroide.nextcloudapps.feature.tripbook.viewmodel.TripbookViewModel
+import com.desarrollodroide.nextcloudapps.feature.ui.components.GoneContent
 import com.desarrollodroide.nextcloudapps.model.tripbook.PlaceDraft
 import com.desarrollodroide.nextcloudapps.tripbook.R
 import kotlinx.serialization.json.Json
@@ -121,7 +121,8 @@ private fun PlaceRoute(placeId: String, viewModel: TripbookViewModel, navigator:
             )
         } else {
             GoneContent(
-                Icons.Filled.Place, stringResource(R.string.tripbook_place_is_gone), state.isRead, navigator::navigateUp
+                Icons.Filled.Place, stringResource(R.string.tripbook_place_is_gone),
+                stringResource(R.string.tripbook_is_gone_hint), state.isRead, navigator::navigateUp, testTag = "tb_gone"
             )
         }
         TripbookSnackbar(viewModel, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
@@ -147,7 +148,8 @@ private fun TripRoute(tripId: String, viewModel: TripbookViewModel, navigator: T
             )
         } else {
             GoneContent(
-                Icons.Filled.Luggage, stringResource(R.string.tripbook_trip_is_gone), state.isRead, navigator::navigateUp
+                Icons.Filled.Luggage, stringResource(R.string.tripbook_trip_is_gone),
+                stringResource(R.string.tripbook_is_gone_hint), state.isRead, navigator::navigateUp, testTag = "tb_gone"
             )
         }
         TripbookSnackbar(viewModel, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())

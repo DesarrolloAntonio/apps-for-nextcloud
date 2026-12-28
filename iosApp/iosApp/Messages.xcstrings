@@ -290,6 +290,57 @@
         }
       }
     },
+    "BIN_HAS_CHANGED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The bin hasn't been emptied: it has something that you put back or that has just got there"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La papelera no se ha vaciado: tiene algo que has recuperado o que acaba de llegar"
+          }
+        }
+      }
+    },
+    "BIN_NOT_EMPTIED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't empty the bin"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido vaciar la papelera"
+          }
+        }
+      }
+    },
+    "BIN_NOT_LOADED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't load the bin"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido cargar la papelera"
+          }
+        }
+      }
+    },
     "BOARDS_NOT_REFRESHED" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1634,6 +1685,23 @@
         }
       }
     },
+    "COSPEND_NOT_SYNCED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't sync your expenses"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se han podido sincronizar los gastos"
+          }
+        }
+      }
+    },
     "DATE_AT" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1971,6 +2039,142 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tu cambio se descarta y vuelve la versión del servidor."
+          }
+        }
+      }
+    },
+    "EXPENSE_AMOUNT_REQUIRED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Write how much it was"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escribe cuánto ha sido"
+          }
+        }
+      }
+    },
+    "EXPENSE_IN_BIN" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Moved to the bin"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Movido a la papelera"
+          }
+        }
+      }
+    },
+    "EXPENSE_IS_GONE" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This expense isn't there any more"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este gasto ya no está"
+          }
+        }
+      }
+    },
+    "EXPENSE_NOT_DELETED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't delete the expense"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido eliminar el gasto"
+          }
+        }
+      }
+    },
+    "EXPENSE_NOT_IN_BIN" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It isn't in the bin any more, so it hasn't been deleted"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ya no está en la papelera, así que no se ha eliminado"
+          }
+        }
+      }
+    },
+    "EXPENSE_NOT_SAVED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't save the expense"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido guardar el gasto"
+          }
+        }
+      }
+    },
+    "EXPENSE_OWERS_REQUIRED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose who it was for"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elige para quién ha sido"
+          }
+        }
+      }
+    },
+    "EXPENSE_PAYER_REQUIRED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose who paid"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elige quién ha pagado"
           }
         }
       }
@@ -4308,6 +4512,23 @@
         }
       }
     },
+    "PROJECT_NOT_ALLOWED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You can't do that in this project"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No puedes hacer eso en este proyecto"
+          }
+        }
+      }
+    },
     "PUBLIC_LINK_CREATED" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4848,6 +5069,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No se ha podido sincronizar: se muestran los marcadores guardados"
+          }
+        }
+      }
+    },
+    "SHOWING_SAVED_EXPENSES" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No connection. This is what's saved on this device."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin conexión. Esto es lo que hay guardado en este dispositivo."
           }
         }
       }

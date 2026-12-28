@@ -1,13 +1,13 @@
 package com.desarrollodroide.nextcloudapps.feature.tripbook.ui.common
 
 import android.content.Context
-import android.content.Intent
 import android.net.Uri
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.core.net.toUri
 import com.desarrollodroide.nextcloudapps.feature.ui.components.localized
+import com.desarrollodroide.nextcloudapps.feature.ui.components.openOutside
 import com.desarrollodroide.nextcloudapps.model.tripbook.PlaceTravel
 import com.desarrollodroide.nextcloudapps.tripbook.R
 import kotlinx.datetime.LocalDate
@@ -53,11 +53,6 @@ fun dateText(date: String): String = runCatching { LocalDate.parse(date).localiz
 fun Context.openInMaps(latitude: Double, longitude: Double, name: String) {
     val position = "$latitude,$longitude"
     openOutside("geo:$position?q=$position(${Uri.encode(name)})".toUri())
-}
-
-/** Without an app for it there is nothing to open, and nothing breaks. */
-fun Context.openOutside(uri: Uri) {
-    runCatching { startActivity(Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
 }
 
 private const val SECONDS_PER_MINUTE = 60

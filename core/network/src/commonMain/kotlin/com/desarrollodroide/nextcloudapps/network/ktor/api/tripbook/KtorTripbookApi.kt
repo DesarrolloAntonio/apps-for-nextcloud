@@ -9,6 +9,8 @@ import com.desarrollodroide.nextcloudapps.network.api.tripbook.TripbookMutation
 import com.desarrollodroide.nextcloudapps.network.api.tripbook.TripbookPullPage
 import com.desarrollodroide.nextcloudapps.network.api.tripbook.TripbookPushResponse
 import com.desarrollodroide.nextcloudapps.network.ktor.NextcloudRequests
+import com.desarrollodroide.nextcloudapps.network.ktor.OCS_BASE
+import com.desarrollodroide.nextcloudapps.network.ktor.ocsData
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.retry
 import io.ktor.client.plugins.timeout

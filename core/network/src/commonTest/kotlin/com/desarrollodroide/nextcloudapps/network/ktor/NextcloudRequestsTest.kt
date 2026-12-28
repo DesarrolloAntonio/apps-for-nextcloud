@@ -32,6 +32,21 @@ class NextcloudRequestsTest {
         assertEquals("Failed to create note: 400 Bad Request. Error: The category is not valid", whole.message)
     }
 
+    @Test
+    fun `whoever tells its refusals apart gets its own failure and the others stay as they are`() = runTest {
+        class Refused(why: String) : Exception(why)
+        suspend fun create() = requests().send(
+            "create note", HttpMethod.Post, "/notes",
+            refusal = { status, answer -> if (status == HttpStatusCode.BadRequest) Refused(answer) else null }
+        )
+        server.answer = "The category is not valid"
+
+        server.status = HttpStatusCode.BadRequest
+        assertEquals("The category is not valid", assertFailsWith<Refused> { create() }.message)
+        server.status = HttpStatusCode.Forbidden
+        assertEquals("Failed to create note: 403 Forbidden", assertFailsWith<HttpException> { create() }.message)
+    }
+
     /** Another account can sign in while the app is open. */
     @Test
     fun `each request goes to the server of the session there is at that moment`() = runTest {

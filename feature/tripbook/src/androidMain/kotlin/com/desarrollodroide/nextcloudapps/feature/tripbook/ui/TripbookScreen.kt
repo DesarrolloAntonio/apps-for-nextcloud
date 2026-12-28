@@ -104,7 +104,7 @@ fun TripbookScreen(
 
     val availability = state.availability
     if (availability != null && availability != TripbookAvailability.AVAILABLE) {
-        UnavailableContent(availability, state.isRefreshing, viewModel::refresh, onBackClick)
+        TripbookUnavailableContent(availability, state.isRefreshing, viewModel::refresh, onBackClick)
         return
     }
 
@@ -322,7 +322,7 @@ fun TripbookScreen(
     // Closed with its last question. Otherwise the next one, hours later, would open it over whatever is being done.
     LaunchedEffect(state.attention.isEmpty()) { if (state.attention.isEmpty()) isAttentionOpen = false }
     if (isAttentionOpen && state.attention.isNotEmpty()) {
-        AttentionSheet(state, onAnswer = viewModel::answer, onDismiss = { isAttentionOpen = false })
+        TripbookAttentionSheet(state, onAnswer = viewModel::answer, onDismiss = { isAttentionOpen = false })
     }
     val collections = state.library.collections.map { it.collection }
     editedCollectionId?.let { id ->

@@ -4,6 +4,7 @@ import co.touchlab.kermit.Logger
 import com.desarrollodroide.nextcloudapps.data.database.dao.TripbookDao
 import com.desarrollodroide.nextcloudapps.data.database.entities.TripbookPhotoUploadEntity
 import com.desarrollodroide.nextcloudapps.data.database.entities.TripbookRouteEntity
+import com.desarrollodroide.nextcloudapps.data.sync.key
 import com.desarrollodroide.nextcloudapps.domain.repository.tripbook.OfflineMaps
 import com.desarrollodroide.nextcloudapps.domain.repository.tripbook.TripbookRepository
 import com.desarrollodroide.nextcloudapps.domain.usecase.tripbook.buildTrip
@@ -48,9 +49,6 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.decodeFromJsonElement
-
-/** The key of an account in the databases of the app. */
-internal val NextcloudAccount.key: String get() = "$username@$serverUrl"
 
 internal class TripbookRepositoryImpl(
     private val store: TripbookStore,

@@ -95,6 +95,7 @@ kotlin {
             api(projects.feature.notes)
             api(projects.feature.tripbook)
             api(projects.feature.tasks)
+            implementation(projects.feature.cospend)
 
             // Core modules (api for iOS export)
             api(projects.core.model)

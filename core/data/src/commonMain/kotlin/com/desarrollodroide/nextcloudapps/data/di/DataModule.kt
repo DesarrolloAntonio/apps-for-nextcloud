@@ -1,5 +1,10 @@
 package com.desarrollodroide.nextcloudapps.data.di
 
+import com.desarrollodroide.nextcloudapps.data.cospend.CospendRepositoryImpl
+import com.desarrollodroide.nextcloudapps.data.cospend.CospendStore
+import com.desarrollodroide.nextcloudapps.data.cospend.CospendSyncManager
+import com.desarrollodroide.nextcloudapps.data.cospend.RoomCospendStore
+import com.desarrollodroide.nextcloudapps.data.database.di.cospendDatabaseModule
 import com.desarrollodroide.nextcloudapps.data.database.di.tripbookDatabaseModule
 import com.desarrollodroide.nextcloudapps.data.tripbook.PlacePhotoUploader
 import com.desarrollodroide.nextcloudapps.data.tripbook.RoomTripbookStore
@@ -9,10 +14,13 @@ import com.desarrollodroide.nextcloudapps.data.tripbook.TripbookOnlineRepository
 import com.desarrollodroide.nextcloudapps.data.tripbook.TripbookRepositoryImpl
 import com.desarrollodroide.nextcloudapps.data.tripbook.TripbookStore
 import com.desarrollodroide.nextcloudapps.data.tripbook.TripbookSyncManager
+import com.desarrollodroide.nextcloudapps.domain.repository.cospend.CospendRepository
 import com.desarrollodroide.nextcloudapps.domain.repository.tripbook.TripDownloadsRepository
 import com.desarrollodroide.nextcloudapps.domain.repository.tripbook.TripbookOnlineRepository
 import com.desarrollodroide.nextcloudapps.domain.repository.tripbook.TripbookRepository
+import com.desarrollodroide.nextcloudapps.domain.sync.CospendSyncManagerContract
 import com.desarrollodroide.nextcloudapps.domain.sync.TripbookSyncManagerContract
+import com.desarrollodroide.nextcloudapps.network.di.cospend.cospendNetworkModule
 import com.desarrollodroide.nextcloudapps.network.di.tripbook.tripbookNetworkModule
 import com.desarrollodroide.nextcloudapps.data.database.di.bookmarksDatabaseModule
 import com.desarrollodroide.nextcloudapps.data.database.di.deckDatabaseModule
@@ -84,12 +92,14 @@ val dataModule = module {
         notesNetworkModule,
         tripbookNetworkModule,
         tasksNetworkModule,
+        cospendNetworkModule,
         deckDatabaseModule,
         newsDatabaseModule,
         bookmarksDatabaseModule,
         notesDatabaseModule,
         tripbookDatabaseModule,
-        tasksDatabaseModule
+        tasksDatabaseModule,
+        cospendDatabaseModule
     )
 
     single<Settings> {
@@ -278,4 +288,10 @@ val dataModule = module {
     single<TripDownloadsRepository> {
         TripDownloadsRepositoryImpl(api = get(), trips = get(), dao = get(), files = get(), maps = getOrNull())
     }
+
+    single<CospendStore> { RoomCospendStore(database = get()) }
+
+    single<CospendRepository> { CospendRepositoryImpl(store = get()) }
+
+    single<CospendSyncManagerContract> { CospendSyncManager(api = get(), store = get()) }
 }

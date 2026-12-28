@@ -1,5 +1,9 @@
 package com.desarrollodroide.nextcloudapps.data.sync
 
+import com.desarrollodroide.nextcloudapps.data.cospend.CospendRepositoryImpl
+import com.desarrollodroide.nextcloudapps.data.cospend.CospendSyncManager
+import com.desarrollodroide.nextcloudapps.data.cospend.FakeCospendServer
+import com.desarrollodroide.nextcloudapps.data.cospend.FakeCospendStore
 import com.desarrollodroide.nextcloudapps.data.repository.bookmarks.BookmarksRepositoryImpl
 import com.desarrollodroide.nextcloudapps.data.repository.bookmarks.FakeBookmarkDao
 import com.desarrollodroide.nextcloudapps.data.repository.bookmarks.FakeBookmarkFolderDao
@@ -30,6 +34,7 @@ import com.desarrollodroide.nextcloudapps.data.tripbook.TripbookSyncManager
 import com.desarrollodroide.nextcloudapps.data.tripbook.testFiles
 import com.desarrollodroide.nextcloudapps.domain.di.nextcloudDomainModule
 import com.desarrollodroide.nextcloudapps.domain.repository.bookmarks.BookmarksRepository
+import com.desarrollodroide.nextcloudapps.domain.repository.cospend.CospendRepository
 import com.desarrollodroide.nextcloudapps.domain.repository.deck.board.BoardRepository
 import com.desarrollodroide.nextcloudapps.domain.repository.deck.stack.StackRepository
 import com.desarrollodroide.nextcloudapps.domain.repository.news.NewsRepository
@@ -38,6 +43,7 @@ import com.desarrollodroide.nextcloudapps.domain.repository.notes.NotesRepositor
 import com.desarrollodroide.nextcloudapps.domain.repository.tasks.TasksRepository
 import com.desarrollodroide.nextcloudapps.domain.repository.tripbook.TripbookRepository
 import com.desarrollodroide.nextcloudapps.domain.sync.BookmarksSyncManagerContract
+import com.desarrollodroide.nextcloudapps.domain.sync.CospendSyncManagerContract
 import com.desarrollodroide.nextcloudapps.domain.sync.NewsSyncManagerContract
 import com.desarrollodroide.nextcloudapps.domain.sync.NotesSyncManagerContract
 import com.desarrollodroide.nextcloudapps.domain.sync.SyncManager
@@ -97,6 +103,11 @@ internal class RealModules {
     val tasks = TasksRepositoryImpl(tasksServer, tasksDao, tasksGuard)
     val tasksQueue = TasksSyncManager(tasksServer, tasksDao, tasksGuard)
 
+    val cospendServer = FakeCospendServer()
+    val cospendStore = FakeCospendStore()
+    val cospend = CospendRepositoryImpl(cospendStore)
+    val cospendQueue = CospendSyncManager(cospendServer, cospendStore)
+
     val accounts =
         AuthRepositoryImpl(NobodyAsks, SettingsInMemory(), NextcloudNetworkSession(), Dispatchers.Unconfined)
 
@@ -124,6 +135,8 @@ internal class RealModules {
                 single<TripbookSyncManagerContract> { tripbookQueue }
                 single<TasksRepository> { tasks }
                 single<TasksSyncManagerContract> { tasksQueue }
+                single<CospendRepository> { cospend }
+                single<CospendSyncManagerContract> { cospendQueue }
             }
         )
     }.koin

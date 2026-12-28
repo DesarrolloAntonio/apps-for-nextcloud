@@ -21,10 +21,14 @@ import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.SyncAllPendin
 import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.UnsentChangesException
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.PollResponse
+import com.desarrollodroide.nextcloudapps.model.cospend.CospendBillDraft
+import com.desarrollodroide.nextcloudapps.model.cospend.CospendMember
+import com.desarrollodroide.nextcloudapps.model.cospend.toDraft
 import com.desarrollodroide.nextcloudapps.model.notes.NoteDraft
 import com.desarrollodroide.nextcloudapps.model.notes.NotesSyncStatus
 import com.desarrollodroide.nextcloudapps.model.tasks.NewTask
 import com.desarrollodroide.nextcloudapps.model.tripbook.PlaceDraft
+import com.desarrollodroide.nextcloudapps.network.api.cospend.CospendBillFields
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.JsonPrimitive
@@ -69,13 +73,25 @@ class EveryModuleTest {
         tasksServer.addList("home")
         tasksServer.put("home", "Clean")
         tasksQueue.sync(ana).getOrThrow()
+
+        cospendServer.addProject("trip", CospendMember(1, "Ana"))
+        cospendServer.add("trip", CospendBillFields("Dinner", amount = 30.0, payer = 1, payedFor = "1", timestamp = 9))
+        cospendServer.clock += 100
+        cospendQueue.sync(ana).getOrThrow()
     }
 
     /**
-     * One change in each module, two in Bookmarks, a place without a name, which the server will not take, and a note and a
-     * task that wait for the user to choose a version.
+     * One change in each module, two in Bookmarks, a place without a name, which the server will not take, and three things
+     * that wait for the user to choose a version: a note, a task and the amount of an expense.
      */
     private suspend fun changeOffline() = with(modules) {
+        val dinner = cospend.observeBills(ana, "trip").first().single().toDraft()
+        cospend.changeBill(ana, dinner.copy(amount = 50.0), dinner)
+        val project = cospendServer.projects.getValue("trip")
+        cospendServer.change("trip", project.bills.keys.single()) { it.copy(amount = 40.0) }
+        cospendServer.clock += 100
+        cospendQueue.sync(ana).getOrThrow()
+
         deckServer.before = { throw RuntimeException("offline") }
         newsServer.before = { throw RuntimeException("offline") }
         bookmarksServer.isOffline = true
@@ -87,6 +103,7 @@ class EveryModuleTest {
         notes.saveDraft(ana, noteId = null, NoteDraft("Shopping", "Milk", ""), opened = null).getOrThrow()
         tripbook.savePlace(ana, PlaceDraft(name = "Bled"))
         tripbook.savePlace(ana, PlaceDraft(name = ""))
+        cospend.addBill(ana, "trip", CospendBillDraft(what = "Taxi", amount = 9.0, payerId = 1, owerIds = listOf(1)))
         noteDao.upsertNote(
             NoteEntity(
                 id = 7, title = "Ideas", content = "Mine", conflictRemoteContent = "Theirs", accountId = "ana@https://c",
@@ -113,19 +130,22 @@ class EveryModuleTest {
     @Test
     fun `each module counts what is waiting in it`() = runTest {
         download()
-        assertEquals(
-            mapOf("bookmarks" to 0, "deck" to 0, "news" to 0, "notes" to 0, "tasks" to 0, "tripbook" to 0), waiting()
-        )
+        val everyOne = listOf("bookmarks", "cospend", "deck", "news", "notes", "tasks", "tripbook")
+        assertEquals(everyOne, waiting().keys.sorted())
+        assertEquals(setOf(0), waiting().values.toSet())
 
         changeOffline()
 
         assertEquals(
-            mapOf("bookmarks" to 2, "deck" to 1, "news" to 1, "notes" to 1, "tasks" to 1, "tripbook" to 2), waiting()
+            mapOf(
+                "bookmarks" to 2, "cospend" to 1, "deck" to 1, "news" to 1, "notes" to 1, "tasks" to 1, "tripbook" to 2
+            ),
+            waiting()
         )
         val pending = modules.koin.get<ObservePendingOfflineChangesUseCase>()
-        assertEquals(8, pending(ana).first())
-        assertEquals(7, pending(ana, includeReading = false).first(), "reading does not start an upload")
-        assertEquals(10, pending.onlyHere(ana).first(), "the note and the task with two versions would be lost too")
+        assertEquals(9, pending(ana).first())
+        assertEquals(8, pending(ana, includeReading = false).first(), "reading does not start an upload")
+        assertEquals(12, pending.onlyHere(ana).first(), "what has two versions would be lost too")
     }
 
     @Test
@@ -144,7 +164,8 @@ class EveryModuleTest {
         assertTrue(modules.tripbookServer.rows.values.any { it.fields.string("name") == "Bled" })
         assertTrue(modules.tasksServer.files("home").values.any { "SUMMARY:Water the plants" in it })
         val onlyHere = modules.koin.get<ObservePendingOfflineChangesUseCase>().onlyHere(ana).first()
-        assertEquals(3, onlyHere, "the note and the task with two versions and the place without a name")
+        assertEquals(listOf("Taxi"), modules.cospendServer.billsOf("trip").map { it.what } - "Dinner")
+        assertEquals(4, onlyHere, "the note, the task and the expense with two versions, and the place without a name")
     }
 
     /** How many rows are in each table, and how many things are known about the server. */
@@ -163,7 +184,10 @@ class EveryModuleTest {
             "places" to tripbookStore.data.value.rows.size, "place changes" to tripbookStore.data.value.entries.size,
             "Tripbook cursor" to listOfNotNull(tripbookStore.data.value.state).size,
             "photo uploads" to tripbookDao.uploads.value.size, "routes" to tripbookDao.routes.value.size,
-            "trip downloads" to tripbookDao.downloads.value.size, "trip photos" to tripbookDao.offlinePhotos.value.size
+            "trip downloads" to tripbookDao.downloads.value.size, "trip photos" to tripbookDao.offlinePhotos.value.size,
+            "who the user is in Cospend" to listOfNotNull(cospendStore.account).size,
+            "projects" to cospendStore.projects.size, "expenses" to cospendStore.bills.size,
+            "expense changes" to cospendStore.entries.size
         )
     }
 

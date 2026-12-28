@@ -76,6 +76,10 @@
     <string name="common_discard_changes">¿Descartar los cambios?</string>
     <string name="common_discard_changes_text">Se perderá lo que has escrito.</string>
     <string name="common_keep_editing">Seguir editando</string>
+    <string name="common_changes_need_you_hint">No se pierde nada: tu versión sigue aquí hasta que decidas.</string>
+    <string name="common_check_again">Comprobar otra vez</string>
+    <string name="common_discard_my_change">Descartar mi cambio</string>
+    <string name="common_see_them">Verlos</string>
 
     <string name="ui_error_loading_image">No se ha podido cargar la imagen</string>
     <string name="ui_something_went_wrong">Algo ha fallado</string>

@@ -76,6 +76,10 @@
     <string name="common_discard_changes">Discard changes?</string>
     <string name="common_discard_changes_text">What you have written will be lost.</string>
     <string name="common_keep_editing">Keep editing</string>
+    <string name="common_changes_need_you_hint">Nothing is lost: your version stays here until you decide.</string>
+    <string name="common_check_again">Check again</string>
+    <string name="common_discard_my_change">Discard my change</string>
+    <string name="common_see_them">See them</string>
 
     <string name="ui_error_loading_image">Error loading image</string>
     <string name="ui_something_went_wrong">Something went wrong</string>

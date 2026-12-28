@@ -399,4 +399,18 @@
     <string name="message_trip_not_downloaded">Couldn\'t download the whole trip</string>
     <string name="message_web_search_late">Your server hasn\'t looked for it yet. Try again in a few minutes</string>
     <string name="message_deleted_on_another_device">It was deleted on another device</string>
+    <string name="message_cospend_not_synced">Couldn\'t sync your expenses</string>
+    <string name="message_showing_saved_expenses">No connection. This is what\'s saved on this device.</string>
+    <string name="message_expense_amount_required">Write how much it was</string>
+    <string name="message_expense_payer_required">Choose who paid</string>
+    <string name="message_expense_owers_required">Choose who it was for</string>
+    <string name="message_expense_not_saved">Couldn\'t save the expense</string>
+    <string name="message_expense_is_gone">This expense isn\'t there any more</string>
+    <string name="message_expense_in_bin">Moved to the bin</string>
+    <string name="message_expense_not_in_bin">It isn\'t in the bin any more, so it hasn\'t been deleted</string>
+    <string name="message_expense_not_deleted">Couldn\'t delete the expense</string>
+    <string name="message_project_not_allowed">You can\'t do that in this project</string>
+    <string name="message_bin_not_loaded">Couldn\'t load the bin</string>
+    <string name="message_bin_not_emptied">Couldn\'t empty the bin</string>
+    <string name="message_bin_has_changed">The bin hasn\'t been emptied: it has something that you put back or that has just got there</string>
 </resources>

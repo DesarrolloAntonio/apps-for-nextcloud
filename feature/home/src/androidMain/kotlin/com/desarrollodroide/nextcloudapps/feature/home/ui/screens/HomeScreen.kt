@@ -21,9 +21,9 @@ import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Luggage
 import androidx.compose.material.icons.filled.RssFeed
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.automirrored.filled.ReceiptLong
 import androidx.compose.material.icons.automirrored.filled.StickyNote2
 import androidx.compose.material.icons.filled.ViewKanban
-import androidx.compose.material.icons.outlined.Apps
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -54,29 +54,20 @@ import com.desarrollodroide.nextcloudapps.ui.R as UiR
 /**
  * How each tile is drawn: accent, resting shape and pressed shape.
  *
- * It lives here and not in [NextcloudApp] because these are design decisions, not model ones,
- * and because "More apps" is a tile that matches no app of the enum: it sums up all the
- * upcoming ones.
+ * It lives here and not in [NextcloudApp] because these are design decisions, not model ones.
  */
 private data class HomeTile(
-    val key: String,
     @param:StringRes val label: Int,
     @param:StringRes val description: Int,
     val icon: ImageVector,
     val accent: ExpressiveAccent,
     val restShape: ExpressiveShape,
     val pressShape: ExpressiveShape,
-    val app: NextcloudApp? = null,
-    @param:StringRes val badgeLabel: Int? = null,
-    val dimmed: Boolean = false,
-) {
-    /** `home_tile_deck`, `home_tile_more`…: the identifiers of the UI tests. */
-    val testTag: String get() = app?.testTag ?: "home_tile_$key"
-}
+    val app: NextcloudApp,
+)
 
 private val HOME_TILES = listOf(
     HomeTile(
-        key = "deck",
         label = UiR.string.common_deck,
         description = R.string.home_kanban_project_management,
         // A kanban board says what Deck is much better than the generic Dashboard square.
@@ -87,7 +78,6 @@ private val HOME_TILES = listOf(
         app = NextcloudApp.DECK,
     ),
     HomeTile(
-        key = "bookmarks",
         label = UiR.string.common_bookmarks,
         description = R.string.home_save_your_favorite_links,
         icon = Icons.Filled.Bookmark,
@@ -97,7 +87,6 @@ private val HOME_TILES = listOf(
         app = NextcloudApp.BOOKMARKS,
     ),
     HomeTile(
-        key = "news",
         label = UiR.string.common_news,
         description = R.string.home_rss_feed_reader,
         icon = Icons.Filled.RssFeed,
@@ -107,7 +96,6 @@ private val HOME_TILES = listOf(
         app = NextcloudApp.NEWS,
     ),
     HomeTile(
-        key = "notes",
         label = UiR.string.common_notes,
         description = R.string.home_markdown_notes,
         icon = Icons.AutoMirrored.Filled.StickyNote2,
@@ -117,7 +105,6 @@ private val HOME_TILES = listOf(
         app = NextcloudApp.NOTES,
     ),
     HomeTile(
-        key = "tripbook",
         label = R.string.home_tripbook,
         description = R.string.home_places_and_trips,
         icon = Icons.Filled.Luggage,
@@ -127,7 +114,6 @@ private val HOME_TILES = listOf(
         app = NextcloudApp.TRIPBOOK,
     ),
     HomeTile(
-        key = "tasks",
         label = UiR.string.common_tasks,
         description = R.string.home_todos_also_offline,
         icon = Icons.Filled.Checklist,
@@ -137,15 +123,13 @@ private val HOME_TILES = listOf(
         app = NextcloudApp.TASKS,
     ),
     HomeTile(
-        key = "more",
-        label = R.string.home_more_apps,
-        description = R.string.home_coming_soon,
-        icon = Icons.Outlined.Apps,
+        label = R.string.home_cospend,
+        description = R.string.home_shared_expenses,
+        icon = Icons.AutoMirrored.Filled.ReceiptLong,
         accent = ExpressiveAccent.Lilac,
         restShape = ExpressiveShape.Pentagon,
         pressShape = ExpressiveShape.Clover,
-        badgeLabel = R.string.home_soon,
-        dimmed = true,
+        app = NextcloudApp.COSPEND,
     ),
 )
 
@@ -153,8 +137,8 @@ private val HOME_TILES = listOf(
  * The suite launcher. Material 3 Expressive design.
  *
  * Everything —the icon row, the greeting and the grid— is a single block that scrolls together,
- * and the colour is concentrated in the icon shape instead of painting a whole card. With five
- * tiles that is what keeps the screen from looking like a board of colours.
+ * and the colour is concentrated in the icon shape instead of painting a whole card. With so
+ * many tiles that is what keeps the screen from looking like a board of colours.
  */
 @Composable
 fun HomeScreen(
@@ -184,7 +168,7 @@ fun HomeScreen(
             }
 
             for (tile in HOME_TILES) {
-                item(key = tile.key) {
+                item(key = tile.app) {
                     AppTile(
                         label = stringResource(tile.label),
                         description = stringResource(tile.description),
@@ -192,12 +176,8 @@ fun HomeScreen(
                         accent = tile.accent.colors(),
                         restShape = tile.restShape,
                         pressShape = tile.pressShape,
-                        modifier = Modifier.testTag(tile.testTag),
-                        // "More apps" has no onClick: with nowhere to go, a button that
-                        // sinks and does nothing is worse than a tile that cannot be pressed.
-                        onClick = tile.app?.let { app -> { onAppClick(app) } },
-                        badgeLabel = tile.badgeLabel?.let { stringResource(it) },
-                        dimmed = tile.dimmed,
+                        modifier = Modifier.testTag(tile.app.testTag),
+                        onClick = { onAppClick(tile.app) },
                     )
                 }
             }

@@ -28,7 +28,7 @@ struct PlaceFormSheet: View {
     private var tooLongNotes: String? { form.draft.description_.excess(over: TripbookLimits.shared.TEXT) }
 
     private var canSave: Bool {
-        state.isReady && !state.isSaving && !isGone
+        state.canSave && !isGone
             && tooLongName == nil && tooLongLocation == nil && tooLongNotes == nil
     }
 

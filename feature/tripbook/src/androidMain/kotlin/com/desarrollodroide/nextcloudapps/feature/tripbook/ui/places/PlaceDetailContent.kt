@@ -76,7 +76,6 @@ import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.common.PreviewData
 import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.common.dateText
 import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.common.name
 import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.common.openInMaps
-import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.common.openOutside
 import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.common.rememberNotesEditor
 import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.common.style
 import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.common.travelText
@@ -92,6 +91,7 @@ import com.desarrollodroide.nextcloudapps.feature.ui.components.ConfirmDeleteDia
 import com.desarrollodroide.nextcloudapps.feature.ui.components.ExpressiveShape
 import com.desarrollodroide.nextcloudapps.feature.ui.components.TagChip
 import com.desarrollodroide.nextcloudapps.feature.ui.components.TopBarButton
+import com.desarrollodroide.nextcloudapps.feature.ui.components.openOutside
 import com.desarrollodroide.nextcloudapps.feature.ui.theme.AppTheme
 import com.desarrollodroide.nextcloudapps.feature.ui.theme.ThemePreviews
 import com.desarrollodroide.nextcloudapps.model.tripbook.CollectionItem

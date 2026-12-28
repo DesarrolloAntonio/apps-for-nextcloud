@@ -35,6 +35,8 @@ internal class NextcloudRequests(
      * @param what completes "Failed to …" in the error: "delete note 7".
      * @param saysWhy whether what the server writes in a refusal goes in the error too. It is for the ones who read it:
      *   the log, and whoever looks for a reason in it.
+     * @param refusal what to throw instead of an [HttpException], from the status and what the server writes: for the
+     *   ones that tell the user why. With null, the usual.
      * @param fill the parameters, the body and whatever else is only of this one.
      */
     suspend fun send(
@@ -42,6 +44,7 @@ internal class NextcloudRequests(
         method: HttpMethod,
         path: String,
         saysWhy: Boolean = false,
+        refusal: ((HttpStatusCode, String) -> Exception?)? = null,
         fill: HttpRequestBuilder.() -> Unit = {}
     ): HttpResponse {
         val session = sessionProvider()
@@ -53,7 +56,8 @@ internal class NextcloudRequests(
         }
         if (response.status == HttpStatusCode.NotModified) throw NotModifiedException("Not modified: $basePath$path")
         if (!response.status.isSuccess()) {
-            val answer = if (saysWhy || isOcs) response.textOrNothing() else ""
+            val answer = if (saysWhy || isOcs || refusal != null) response.textOrNothing() else ""
+            refusal?.invoke(response.status, answer)?.let { throw it }
             // As with `failWithoutTheApp`: it is not about one thing that somebody has deleted, and it has to wait.
             val status = if (isOcs && NO_SUCH_API in answer) HttpStatusCode.ServiceUnavailable else response.status
             val reason = if (saysWhy) ". Error: $answer" else ""

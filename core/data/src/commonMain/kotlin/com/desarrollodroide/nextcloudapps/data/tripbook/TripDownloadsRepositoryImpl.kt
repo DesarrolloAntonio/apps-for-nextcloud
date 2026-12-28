@@ -4,6 +4,7 @@ import co.touchlab.kermit.Logger
 import com.desarrollodroide.nextcloudapps.data.database.dao.TripbookDao
 import com.desarrollodroide.nextcloudapps.data.database.entities.TripbookDownloadEntity
 import com.desarrollodroide.nextcloudapps.data.database.entities.TripbookOfflinePhotoEntity
+import com.desarrollodroide.nextcloudapps.data.sync.key
 import com.desarrollodroide.nextcloudapps.domain.repository.tripbook.OfflineMaps
 import com.desarrollodroide.nextcloudapps.domain.repository.tripbook.TripDownloadsRepository
 import com.desarrollodroide.nextcloudapps.domain.repository.tripbook.TripbookRepository

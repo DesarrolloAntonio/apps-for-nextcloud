@@ -1,4 +1,4 @@
-package com.desarrollodroide.nextcloudapps.feature.tripbook.ui.common
+package com.desarrollodroide.nextcloudapps.feature.ui.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -16,21 +16,26 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import com.desarrollodroide.nextcloudapps.feature.ui.components.EmptyContent
-import com.desarrollodroide.nextcloudapps.feature.ui.components.TopBarButton
-import com.desarrollodroide.nextcloudapps.tripbook.R
-import com.desarrollodroide.nextcloudapps.ui.R as UiR
+import com.desarrollodroide.nextcloudapps.ui.R
 import kotlinx.coroutines.delay
 
 /**
- * The screen of something that is not in the database. There is always a way back, and after a moment it says so: one that
- * has just been made takes a little to arrive.
+ * The screen of something that is not in the database. There is always a way back, and after a moment it says so: one
+ * that has just been made takes a little to arrive.
+ *
+ * @param testTag of the text, which is only there once it is known that there is nothing.
  */
 @Composable
-fun GoneContent(icon: ImageVector, title: String, isRead: Boolean, onBackClick: () -> Unit) {
+fun GoneContent(
+    icon: ImageVector,
+    title: String,
+    hint: String,
+    isRead: Boolean,
+    onBackClick: () -> Unit,
+    testTag: String? = null
+) {
     var isGone by remember { mutableStateOf(false) }
     LaunchedEffect(isRead) {
         delay(ARRIVAL_MS)
@@ -38,10 +43,10 @@ fun GoneContent(icon: ImageVector, title: String, isRead: Boolean, onBackClick: 
     }
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).statusBarsPadding()) {
         if (isGone) {
-            EmptyContent(icon, title, stringResource(R.string.tripbook_is_gone_hint), Modifier.testTag("tb_gone"))
+            EmptyContent(icon, title, hint, Modifier.optionalTestTag(testTag))
         }
         TopBarButton(
-            Icons.AutoMirrored.Filled.ArrowBack, stringResource(UiR.string.common_back), onBackClick,
+            Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.common_back), onBackClick,
             Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
         )
     }

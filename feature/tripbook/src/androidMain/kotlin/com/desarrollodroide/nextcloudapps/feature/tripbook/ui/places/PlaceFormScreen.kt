@@ -60,10 +60,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -80,6 +77,7 @@ import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.map.LocationPicker
 import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.map.PlaceMiniMap
 import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.models.PlaceFormUiState
 import com.desarrollodroide.nextcloudapps.feature.ui.components.DiscardChangesDialog
+import com.desarrollodroide.nextcloudapps.feature.ui.components.FormError
 import com.desarrollodroide.nextcloudapps.feature.ui.components.TopBarButton
 import com.desarrollodroide.nextcloudapps.feature.ui.text.asString
 import com.desarrollodroide.nextcloudapps.feature.ui.theme.AppTheme
@@ -149,13 +147,13 @@ fun PlaceFormScreen(
                     actions = {
                         Button(
                             onClick = actions.onSave,
-                            enabled = form.isReady && !form.isSaving,
+                            enabled = form.canSave,
                             modifier = Modifier.padding(end = 8.dp).testTag("tb_place_save")
                         ) { Text(stringResource(UiR.string.common_save)) }
                     }
                 )
                 // Beside the button, and not in the form: this one can be anywhere in it when they touch "Save".
-                form.error?.let { FormError(it.asString()) }
+                form.error?.let { FormError(it.asString(), Modifier.testTag("tb_place_error")) }
             }
         }
     ) { padding ->
@@ -208,19 +206,6 @@ fun PlaceFormScreen(
         )
     }
 }
-
-@Composable
-private fun FormError(text: String) = Text(
-    text,
-    color = MaterialTheme.colorScheme.onErrorContainer,
-    style = MaterialTheme.typography.bodyMedium,
-    modifier = Modifier
-        .fillMaxWidth()
-        .background(MaterialTheme.colorScheme.errorContainer)
-        .padding(horizontal = 16.dp, vertical = 12.dp)
-        .semantics { liveRegion = LiveRegionMode.Polite }
-        .testTag("tb_place_error")
-)
 
 private val PlaceDraft.point: GeoPoint?
     get() {

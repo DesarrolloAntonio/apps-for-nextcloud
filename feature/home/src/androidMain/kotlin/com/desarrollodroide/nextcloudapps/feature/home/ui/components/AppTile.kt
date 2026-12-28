@@ -26,7 +26,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -63,8 +62,6 @@ fun AppTile(
     badgeCount: Int? = null,
     /** What [badgeCount] means when read aloud ("3 pending cards"); the bare number says nothing. */
     badgeContentDescription: String? = null,
-    badgeLabel: String? = null,
-    dimmed: Boolean = false,
     iconContainerSize: Dp = 80.dp,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
@@ -97,7 +94,6 @@ fun AppTile(
                     Modifier
                 }
             )
-            .alpha(if (dimmed) 0.72f else 1f)
             .semantics(mergeDescendants = true) {
                 badgeContentDescription?.let { stateDescription = it }
             },
@@ -121,23 +117,14 @@ fun AppTile(
                 )
             }
 
-            // The counter and "SOON" share the spot and the border: a border in the background colour
-            // is what makes them read as cut out of the shape instead of stuck on top.
-            when {
-                badgeCount != null -> TileBadge(
+            // A border in the background colour is what makes it read as cut out of the shape instead of stuck on top.
+            if (badgeCount != null) {
+                TileBadge(
                     text = if (badgeCount > 99) "99+" else badgeCount.toString(),
                     container = MaterialTheme.colorScheme.error,
                     content = MaterialTheme.colorScheme.onError,
                     scale = shrink,
                     modifier = Modifier.offset(x = 2.dp, y = (-2).dp),
-                )
-
-                badgeLabel != null -> TileBadge(
-                    text = badgeLabel,
-                    container = MaterialTheme.colorScheme.tertiaryContainer,
-                    content = MaterialTheme.colorScheme.onTertiaryContainer,
-                    scale = shrink,
-                    modifier = Modifier.offset(x = 10.dp, y = (-4).dp),
                 )
             }
         }

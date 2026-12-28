@@ -19,6 +19,9 @@ import androidx.compose.runtime.setValue
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.compose.currentBackStackEntryAsState
 import com.desarrollodroide.nextcloudapps.R
+import com.desarrollodroide.nextcloudapps.feature.cospend.navigation.CospendNavigator
+import com.desarrollodroide.nextcloudapps.feature.cospend.navigation.CospendRoutes
+import com.desarrollodroide.nextcloudapps.feature.cospend.navigation.cospendNavGraph
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import androidx.compose.ui.Modifier
@@ -133,6 +136,10 @@ fun NextcloudNavHost(
             navController.navigateOnce(TasksRoutes.GRAPH)
         }
 
+        override fun goToCospend() {
+            navController.navigateOnce(CospendRoutes.GRAPH)
+        }
+
         override fun goToSettings() {
             navController.navigateOnce(SettingsRoutes.SCREEN)
         }
@@ -208,6 +215,30 @@ fun NextcloudNavHost(
         }
     }
 
+    val cospendNavigator = object : CospendNavigator {
+        override fun navigateUp() {
+            navController.popOnce()
+        }
+
+        override fun openProject(projectId: String) {
+            navController.navigateOnce(CospendRoutes.project(projectId))
+        }
+
+        override fun openBill(projectId: String, billId: Long) {
+            navController.navigateOnce(CospendRoutes.bill(projectId, billId))
+        }
+
+        override fun openBillForm(projectId: String, billId: Long?, copyOf: Long?) {
+            navController.navigateOnce(CospendRoutes.billForm(projectId, billId, copyOf))
+        }
+
+        override fun openBin(projectId: String) {
+            navController.navigateOnce(CospendRoutes.bin(projectId))
+        }
+
+        override fun graphEntry() = navController.getBackStackEntry(CospendRoutes.GRAPH)
+    }
+
     NavHost(
         modifier = modifier,
         navController = navController,
@@ -247,6 +278,10 @@ fun NextcloudNavHost(
 
         tasksNavGraph(
             navigator = tasksNavigator
+        )
+
+        cospendNavGraph(
+            navigator = cospendNavigator
         )
     }
 

@@ -1,5 +1,6 @@
 package com.desarrollodroide.nextcloudapps.data.tripbook
 
+import com.desarrollodroide.nextcloudapps.data.sync.key
 import com.desarrollodroide.nextcloudapps.data.tripbook.TripbookType.CATEGORY
 import com.desarrollodroide.nextcloudapps.data.tripbook.TripbookType.COLLECTION
 import com.desarrollodroide.nextcloudapps.data.tripbook.TripbookType.MEMBERSHIP

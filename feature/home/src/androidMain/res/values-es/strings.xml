@@ -7,8 +7,6 @@
     <string name="home_markdown_notes">Notas en Markdown</string>
     <string name="home_places_and_trips">Lugares y viajes</string>
     <string name="home_todos_also_offline">Tareas, también sin conexión</string>
-    <string name="home_more_apps">Más apps</string>
-    <string name="home_coming_soon">Próximamente</string>
-    <string name="home_soon">PRONTO</string>
     <string name="home_back">de nuevo!</string>
+    <string name="home_shared_expenses">Gastos compartidos</string>
 </resources>
