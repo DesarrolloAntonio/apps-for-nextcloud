@@ -1,7 +1,7 @@
 import SwiftUI
 import ComposeApp
 
-/// The collection that is open, over its places.
+/// The collection that is open, over its places. Its name is the title of the screen.
 struct CollectionHeader: View {
     @Environment(\.colorScheme) private var colorScheme
     let item: CollectionItem
@@ -13,14 +13,9 @@ struct CollectionHeader: View {
     var body: some View {
         let s = MistScheme.current(colorScheme)
         HStack(spacing: 12) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(item.collection.name)
-                    .font(.title3.bold())
-                    .foregroundStyle(s.label)
-                Text(subtitle)
-                    .font(.subheadline)
-                    .foregroundStyle(s.secondary)
-            }
+            Text(subtitle)
+                .font(.subheadline)
+                .foregroundStyle(s.secondary)
             Spacer(minLength: 0)
             MistMoreMenu {
                 Button(action: onSeeOnMap) {
