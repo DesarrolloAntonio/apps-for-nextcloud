@@ -100,7 +100,7 @@ final class DeckStackOfflineUITest: BaseUITest {
 
     /// Enters a stack name in the Add Stack or Rename Stack sheet.
     private func enterStackName(_ name: String) {
-        let nameField = app.textFields["Enter stack name"]
+        let nameField = app.textFields["Enter list name"]
         XCTAssert(
             nameField.waitForExistence(timeout: timeout),
             "Stack name field should be visible"
@@ -157,6 +157,7 @@ final class DeckStackOfflineUITest: BaseUITest {
 
         let menuButton = app.buttons["stack_menu_\(stackName)"]
         if menuButton.waitForExistence(timeout: timeout) {
+            scrollBoardUntilOnScreen(menuButton)
             menuButton.tap()
         } else {
             stackText.press(forDuration: 1.5)
@@ -320,7 +321,7 @@ final class DeckStackOfflineUITest: BaseUITest {
         menuButton.tap()
         waitFor(shortWait)
 
-        let reorderItem = app.buttons["Reorder Stacks"]
+        let reorderItem = app.buttons["Reorder lists"]
         XCTAssert(
             reorderItem.waitForExistence(timeout: timeout),
             "'Reorder Stacks' menu item should be visible"
@@ -329,7 +330,7 @@ final class DeckStackOfflineUITest: BaseUITest {
         waitFor(mediumWait)
 
         XCTAssert(
-            app.staticTexts["Reorder Stacks"].waitForExistence(timeout: timeout),
+            app.staticTexts["Reorder lists"].waitForExistence(timeout: timeout),
             "Reorder Stacks sheet should be visible"
         )
     }
@@ -469,11 +470,11 @@ final class DeckStackOfflineUITest: BaseUITest {
         tapMenuItem("Rename")
 
         XCTAssert(
-            waitForText("Rename Stack"),
+            waitForText("Rename list"),
             "Rename Stack sheet should appear"
         )
 
-        let nameField = app.textFields["Enter stack name"]
+        let nameField = app.textFields["Enter list name"]
         XCTAssert(nameField.waitForExistence(timeout: timeout), "Name field should exist")
         nameField.clearAndTypeText(renamedName)
         takeScreenshot("off_rename_04_name_entered")
@@ -695,9 +696,9 @@ final class DeckStackOfflineUITest: BaseUITest {
         openStackMenu(stackName)
         tapMenuItem("Rename")
 
-        XCTAssert(waitForText("Rename Stack"), "Rename sheet should appear")
+        XCTAssert(waitForText("Rename list"), "Rename sheet should appear")
 
-        let editField = app.textFields["Enter stack name"]
+        let editField = app.textFields["Enter list name"]
         XCTAssert(editField.waitForExistence(timeout: timeout), "Name field should exist")
         editField.clearAndTypeText(renamedName)
         tapSave()
@@ -777,9 +778,9 @@ final class DeckStackOfflineUITest: BaseUITest {
         openStackMenu(originalName)
         tapMenuItem("Rename")
 
-        XCTAssert(waitForText("Rename Stack"), "Rename sheet should appear")
+        XCTAssert(waitForText("Rename list"), "Rename sheet should appear")
 
-        let editField = app.textFields["Enter stack name"]
+        let editField = app.textFields["Enter list name"]
         XCTAssert(editField.waitForExistence(timeout: timeout), "Name field should exist")
         editField.clearAndTypeText(renamedName)
         tapSave()

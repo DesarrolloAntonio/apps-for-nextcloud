@@ -533,7 +533,10 @@ private struct TripbookServer {
     /// Not the one of the Android tests, which delete all of theirs.
     static let prefix = "IOS_QA_"
 
-    struct Refused: Error { let what: String }
+    struct Refused: LocalizedError {
+        let what: String
+        var errorDescription: String? { what }
+    }
 
     /// Another device each time, or the server would take these changes for others it has already seen.
     private func push(_ mutations: [[String: Any]]) throws {
