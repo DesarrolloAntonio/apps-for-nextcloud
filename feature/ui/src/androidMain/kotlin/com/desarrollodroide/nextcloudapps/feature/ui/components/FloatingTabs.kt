@@ -3,14 +3,16 @@ package com.desarrollodroide.nextcloudapps.feature.ui.components
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.shrinkHorizontally
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalFloatingToolbar
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButton
@@ -19,7 +21,25 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.dp
+
+/** A tab without its label, with the air around its icon. */
+private val TAB_WIDTH = 56.dp
+
+/** The button next to the bar, with the gap between both. */
+private val FAB_WIDTH = 64.dp
+
+/** What the bar leaves free: its own edges and a margin to the ones of the screen. */
+private val AROUND_WIDTH = 32.dp
+
+/** How small a label may get, next to its size with the normal font of the system. */
+private const val SMALLEST_FIT = 0.8f
 
 /**
  * One of the tabs of [FloatingTabs].
@@ -39,7 +59,7 @@ data class FloatingTab(
  * A floating bar of mutually exclusive tabs, for the bottom of a screen.
  *
  * Only the SELECTED tab shows its label, which expands horizontally: that way several tabs and the [actions] fit in the
- * width of a phone.
+ * width of a phone. If there is not enough room for it, it gets a little smaller, or only the icon is left.
  *
  * It uses the native [HorizontalFloatingToolbar], which brings its own pill container: a blurred bar behind it would
  * paint the background twice.
@@ -48,7 +68,7 @@ data class FloatingTab(
  *   measures its width minus the FAB, and a forced full width makes that subtraction negative and crashes.
  * @param floatingActionButton drawn next to the bar, in its own slot.
  *   `FloatingToolbarDefaults.StandardFloatingActionButton` is the one that fits it.
- * @param actions what goes after the tabs, inside the bar.
+ * @param actions what goes after the tabs, inside the bar. Its width is not counted when the label is made to fit.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -58,12 +78,13 @@ fun FloatingTabs(
     floatingActionButton: (@Composable () -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {}
 ) {
-    val content: @Composable RowScope.() -> Unit = {
-        tabs.forEach { FloatingTabButton(it) }
-        actions()
-    }
-
-    Box(modifier = modifier, contentAlignment = Alignment.Center) {
+    BoxWithConstraints(modifier = modifier, contentAlignment = Alignment.Center) {
+        val fabWidth = if (floatingActionButton == null) 0.dp else FAB_WIDTH
+        val labelRoom = maxWidth - AROUND_WIDTH - TAB_WIDTH * tabs.size - fabWidth
+        val content: @Composable RowScope.() -> Unit = {
+            tabs.forEach { FloatingTabButton(it, labelRoom) }
+            actions()
+        }
         if (floatingActionButton != null) {
             HorizontalFloatingToolbar(
                 expanded = true,
@@ -78,7 +99,7 @@ fun FloatingTabs(
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun FloatingTabButton(tab: FloatingTab) {
+private fun FloatingTabButton(tab: FloatingTab, labelRoom: Dp) {
     ToggleButton(
         checked = tab.selected,
         onCheckedChange = { isChecked -> if (isChecked) tab.onClick() },
@@ -90,17 +111,40 @@ private fun FloatingTabButton(tab: FloatingTab) {
         )
     ) {
         Icon(imageVector = tab.icon, contentDescription = tab.label)
+        val room = labelRoom - ButtonDefaults.IconSpacing
+        val style = styleToFit(tab.label, room)
         AnimatedVisibility(
-            visible = tab.selected,
+            visible = tab.selected && style != null,
             enter = expandHorizontally(animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec()),
             exit = shrinkHorizontally(animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec())
         ) {
             Text(
                 text = tab.label,
-                modifier = Modifier.padding(start = ButtonDefaults.IconSpacing),
+                style = style ?: LocalTextStyle.current,
+                modifier = Modifier.padding(start = ButtonDefaults.IconSpacing).widthIn(max = room),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
         }
     }
+}
+
+/**
+ * The style with which the label fits in [room]: with a big font, or in a narrow phone, the bar would not fit on the
+ * screen. Null if it would have to be too small to be read: then the icon goes alone.
+ */
+@Composable
+private fun styleToFit(label: String, room: Dp): TextStyle? {
+    val style = LocalTextStyle.current
+    val width = rememberTextMeasurer().measure(label, style, maxLines = 1).size.width
+    val density = LocalDensity.current
+    val fit = with(density) { (room.toPx() - 1) / width }
+    if (fit >= 1) return style
+    if (fit < SMALLEST_FIT / density.fontScale) return null
+    fun TextUnit.fitted() = if (isSp) with(density) { (toPx() * fit).toSp() } else this
+    return style.copy(
+        fontSize = style.fontSize.fitted(),
+        letterSpacing = style.letterSpacing.fitted(),
+        lineHeight = style.lineHeight.fitted()
+    )
 }
