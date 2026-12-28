@@ -5,8 +5,8 @@
   <img src="art/banner.webp" alt="Apps for Nextcloud on a tablet, a foldable, an Android phone and an iPhone">
 </picture>
 
-One app for five things of your Nextcloud: **Deck**, **Notes**, **Tasks**, **Bookmarks** and **News**. It talks
-to your own server, works offline and syncs when the connection comes back.
+One app for seven things of your Nextcloud: **Deck**, **Notes**, **Tasks**, **Bookmarks**, **News**, **Tripbook** and
+**Cospend**. It talks to your own server, works offline and syncs when the connection comes back.
 
 [Get it on Google Play](https://play.google.com/store/apps/details?id=com.desarrollodroide.nextcloudapps)
 · F-Droid and IzzyOnDroid: on the way
@@ -42,8 +42,13 @@ to your own server, works offline and syncs when the connection comes back.
 **Tasks.** Your task lists and the shared ones, with subtasks, dates, priority, tags and the tasks that repeat. The
 server needs no app for it: they are the same as in Nextcloud Tasks, Tasks.org or Thunderbird.
 
-You can create and edit cards, notes, tasks and bookmarks without a connection; the changes upload when the
-network is back. Each module works on its own, so you only need the server apps you actually use.
+**Tripbook.** Your places with their photos and collections, and your trips day by day on a map. A trip can be kept on the
+device to use it without a connection.
+
+**Cospend.** Shared expenses: who paid, for whom, and what each one owes. Only on Android for now.
+
+You can create and edit cards, notes, tasks, bookmarks, places, trips and expenses without a connection; the changes
+upload when the network is back. Each module works on its own, so you only need the server apps you actually use.
 
 ### Tablets and foldables
 
@@ -65,15 +70,17 @@ Nine palettes on Android, or the colours of your wallpaper, in light and dark.
 
 ## What you need
 
-A phone or tablet with Android 12 or later, and a Nextcloud server with Deck, Notes, Bookmarks or
-News installed. Nothing else goes on the server.
+A phone or tablet with Android 12 or later, and a Nextcloud server with the apps you want to use
+installed: Deck, Notes, Bookmarks, News, Tripbook or Cospend. Nothing else goes on the server.
 
 The iOS app lives in this repository too (`iosApp/`, SwiftUI) and needs iOS 26 or later. It isn't on
 the App Store yet, but you can build it yourself with Xcode.
 
 ## Privacy
 
-Your data goes only to the Nextcloud server you sign in to. There are no ads, no tracking and no
+Your data goes only to the Nextcloud server you sign in to. There are two exceptions, both in Tripbook and
+without your session: the map comes from OpenFreeMap, which sees the area you look at, and the photos it can suggest for a
+place are shown from Wikimedia. There are no ads, no tracking and no
 analytics, and you don't need an account with me. The details are in the
 [privacy policy](https://nextcloudapps.desarrollodroide.es/privacy/).
 

@@ -20,6 +20,7 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.desarrollodroide.nextcloudapps.common.utils.openUrl
@@ -149,7 +150,8 @@ internal fun LogoSection() {
         Text(
             text = stringResource(R.string.login_app_names),
             fontSize = 14.sp,
-            color = Color.White.copy(alpha = 0.8f)
+            color = Color.White.copy(alpha = 0.8f),
+            textAlign = TextAlign.Center
         )
     }
 }

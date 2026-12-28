@@ -100,8 +100,9 @@ struct LoginView: View {
                     .tracking(-1.1)
                     .foregroundStyle(s.label)
 
-                Text("Deck · Bookmarks · News · Notes · Tasks")
+                Text("Deck · Bookmarks · News · Notes · Tasks · Tripbook")
                     .font(.system(size: 15))
+                    .multilineTextAlignment(.center)
                     .foregroundStyle(s.secondary)
             }
         }

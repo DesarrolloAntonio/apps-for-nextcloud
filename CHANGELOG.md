@@ -12,6 +12,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   for the next days, subtasks, notes, dates, priority, tags and search. Everything can be changed without a
   connection, and when the same thing was changed elsewhere it asks. Tasks that repeat go on to their next date. The
   server needs no app for it, and what other apps wrote in a task is kept.
+- Tripbook: your places with their photos, notes and collections, and your trips day by day with their map. They can be
+  written without a connection, and a trip can be kept on the device to use it without one. The map comes from
+  OpenFreeMap.
+- Cospend, on Android: the projects with their expenses, who paid and for whom, the balances and the bin. Expenses can be
+  written without a connection, and if somebody else changed the same amount it asks.
+
+### Changed
+- Deck: what is done in a board is saved on the device before anything else, and goes up later. Before, with a server that
+  did not answer, a change took up to half a minute to be seen, and was lost if the app was closed meanwhile.
+- Deck: a card that somebody else deleted comes back when a text of it had been changed here, with a connection too.
+- News: in a new device the starred articles come first, whatever their age.
+- The screens of all the apps share their bars, search fields, empty states and dialogs.
+
+### Fixed
+- Signing in with an email, or with the name written in another way, no longer takes your boards and folders for the ones of
+  somebody else: "Assign to me" works, and a comment is not sent twice when its answer is lost.
+- Deck: two attachments with the same number, one of Deck and one of Files, no longer take the place of each other.
+- Deck: an attachment goes to the board of its card, although another board is opened while it goes up.
+- Deck: transferring a board no longer says that the session is over.
+- News: it no longer jumps to a feed when the first download ends with the list of all the articles open.
+- News: accented letters and symbols that a page writes with a name, such as `&eacute;`, are shown as they are.
+- On iOS, a very long note no longer freezes the list of notes.
+- Signing in: the tick of a server that answers is no longer left there for another address written afterwards.
+
+## [1.1.0]
+
+### Added
 - The code is open source under the GNU GPL v3.
 - An `fdroid` build variant with no proprietary dependencies, for F-Droid and IzzyOnDroid. The
   `play` variant keeps the Google Play in-app review prompt.

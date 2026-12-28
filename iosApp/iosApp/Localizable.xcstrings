@@ -8749,12 +8749,12 @@
         }
       }
     },
-    "Deck · Bookmarks · News · Notes · Tasks" : {
+    "Deck · Bookmarks · News · Notes · Tasks · Tripbook" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Deck · Bookmarks · News · Notes · Tasks"
+            "value" : "Deck · Bookmarks · News · Notes · Tasks · Tripbook"
           }
         }
       }

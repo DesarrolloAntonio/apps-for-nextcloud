@@ -6,7 +6,7 @@
     <string name="login_back_to_login">Volver al inicio de sesión</string>
     <string name="login_connecting_to_server">Conectando con el servidor…</string>
     <string name="login_nextcloud">Nextcloud</string>
-    <string name="login_app_names">Deck · Bookmarks · News · Notes · Tasks</string>
+    <string name="login_app_names">Deck · Bookmarks · News · Notes · Tasks · Tripbook · Cospend</string>
     <string name="login_connect_to_server">Conectar con tu servidor</string>
     <string name="login_enter_your_nextcloud_server_address">Escribe la dirección de tu servidor Nextcloud</string>
     <string name="login_e_g_cloud_yourdomain_com">p. ej., cloud.tudominio.com</string>
