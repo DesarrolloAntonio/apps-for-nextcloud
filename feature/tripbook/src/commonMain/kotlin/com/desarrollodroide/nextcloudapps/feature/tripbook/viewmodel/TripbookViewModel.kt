@@ -167,7 +167,7 @@ class TripbookViewModel(
                         isLoading = false,
                         isRefreshing = false,
                         error = if (hasSaved) null else error.failureText(UiMessage.TRIPBOOK_NOT_SYNCED),
-                        snackbarMessage = if (hasSaved) UiMessage.SHOWING_SAVED_TRIPBOOK.text() else it.snackbarMessage
+                        snackbarMessage = if (hasSaved) error.withSavedText() else it.snackbarMessage
                     )
                 }
             }

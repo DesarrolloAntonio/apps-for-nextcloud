@@ -108,6 +108,16 @@ class TripbookViewModelTest {
     }
 
     @Test
+    fun `a server that fails is not told as a missing connection`() = runTest(dispatcher) {
+        repository.library.value = library(place("A"))
+        sync.result = Result.failure(HttpException(503, "Failed to fetch the changes: 503 Service Unavailable"))
+        val state = viewModel().uiState.value
+        assertEquals(listOf("A"), state.places.map { it.id })
+        val reason = UiMessage.SERVER_ANSWERED.text("503 Service Unavailable")
+        assertEquals(UiMessage.WITH_REASON.text(UiMessage.TRIPBOOK_NOT_SYNCED.text(), reason), state.snackbarMessage)
+    }
+
+    @Test
     fun `without a connection and nothing saved it says why it is empty`() = runTest(dispatcher) {
         sync.result = Result.failure(IllegalStateException("Unable to resolve host"))
         val state = viewModel().uiState.value

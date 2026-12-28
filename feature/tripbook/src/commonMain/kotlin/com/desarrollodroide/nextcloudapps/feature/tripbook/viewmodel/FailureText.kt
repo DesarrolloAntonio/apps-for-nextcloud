@@ -14,3 +14,8 @@ internal fun Throwable.failureText(whatFailed: UiMessage): UiText {
     val text = uiText(whatFailed)
     return if (text is UiText.Raw && this !is HttpException) whatFailed.text() else text
 }
+
+/** The same for a sync, with what was saved on screen. Only what did not get to the server is about the connection. */
+internal fun Throwable.withSavedText(): UiText =
+    if (uiText() == UiMessage.SERVER_NOT_REACHED.text()) UiMessage.SHOWING_SAVED_TRIPBOOK.text()
+    else failureText(UiMessage.TRIPBOOK_NOT_SYNCED)
