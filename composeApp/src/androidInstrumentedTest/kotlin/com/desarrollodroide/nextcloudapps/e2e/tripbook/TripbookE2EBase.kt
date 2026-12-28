@@ -37,9 +37,11 @@ abstract class TripbookE2EBase : BaseE2ETest() {
 
     protected fun isGone(what: BySelector): Boolean {
         val limit = System.currentTimeMillis() + TIMEOUT
+        clearA11yCache()
         while (device.hasObject(what)) {
             if (System.currentTimeMillis() > limit) return false
             waitFor(500)
+            clearA11yCache()
         }
         return true
     }
@@ -68,9 +70,15 @@ abstract class TripbookE2EBase : BaseE2ETest() {
 
     protected fun waitFor(what: String, timeout: Long = TIMEOUT, condition: () -> Boolean) {
         val limit = System.currentTimeMillis() + timeout
+        // What it looks at on screen may be a copy from before the last change.
+        clearA11yCache()
         while (!condition()) {
-            if (System.currentTimeMillis() > limit) throw AssertionError("It did not happen: $what")
+            if (System.currentTimeMillis() > limit) {
+                takeScreenshot("tripbook_did_not_happen")
+                throw AssertionError("It did not happen: $what")
+            }
             Thread.sleep(500)
+            clearA11yCache()
         }
     }
 

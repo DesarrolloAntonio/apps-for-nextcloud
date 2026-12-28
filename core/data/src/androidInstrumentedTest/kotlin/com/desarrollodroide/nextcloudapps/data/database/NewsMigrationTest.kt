@@ -5,6 +5,7 @@ import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import androidx.sqlite.execSQL
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 
@@ -23,6 +24,12 @@ class NewsMigrationTest {
             .getDatabasePath("news-migration-test.db"),
         driver = BundledSQLiteDriver()
     )
+
+    /** The one of the last time stays on the device, already migrated. */
+    @Before
+    fun startWithNothing() {
+        InstrumentationRegistry.getInstrumentation().targetContext.deleteDatabase("news-migration-test.db")
+    }
 
     @Test
     fun eachPendingChangeGoesToItsOwnColumn() {
