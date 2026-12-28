@@ -214,6 +214,18 @@ class SettingsViewModelTest {
         assertEquals(1, viewModel.state.value.pendingOfflineChanges)
     }
 
+    @Test
+    fun `learning who the user is does not count the pending changes again`() = runTest {
+        // Meanwhile it would say that nothing is lost by signing out.
+        deck.pendingCount.value = 3
+        val viewModel = createViewModel()
+
+        authRepo.currentSession = authRepo.currentSession?.copy(userId = "ana")
+
+        assertEquals(1, deck.observedAccounts.size)
+        assertEquals(3, viewModel.state.value.pendingOfflineChanges)
+    }
+
     // MARK: - Logout
 
     @Test

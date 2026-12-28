@@ -68,7 +68,7 @@ data class BookmarksUiState(
     val folderShares: List<Share> = emptyList(),
     val folderPublicLink: String? = null,
     val isLoadingShares: Boolean = false,
-    // Current account's username, to tell own folders from ones shared WITH me
+    // The id of the user on the server, to tell own folders from ones shared WITH me
     // (folder.userId == currentUserId → mine; different → foreign).
     val currentUserId: String? = null,
     /**

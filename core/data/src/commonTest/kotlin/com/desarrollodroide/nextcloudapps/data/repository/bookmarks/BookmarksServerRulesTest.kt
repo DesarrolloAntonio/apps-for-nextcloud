@@ -90,6 +90,22 @@ class BookmarksServerRulesTest {
     // ── Moving a bookmark ──
 
     @Test
+    fun `whoever signs in with their email moves their bookmarks as anybody else`() = runTest {
+        // Taken for somebody else's, it would be copied and go off the device until the next download.
+        folder(1); bookmark(10, 1)
+        val signedIn = account.copy(username = "alice@example.com", userId = "alice")
+        val row = dao.stored.single().copy(accountId = "alice@example.com@https://cloud.test.com")
+        dao.stored.clear()
+        dao.stored += row
+
+        val moved = repository.updateBookmark(signedIn, 10, UpdateBookmarkRequest(folders = listOf(-1)))
+
+        assertTrue(moved.isSuccess)
+        assertEquals(listOf(-1), server.bookmarks.getValue(10).folders)
+        assertEquals(BookmarksSyncStatus.SYNCED, local(10)?.syncStatus)
+    }
+
+    @Test
     fun `moving a bookmark between my folders is one request`() = runTest {
         folder(1); folder(2); bookmark(10, 1)
 

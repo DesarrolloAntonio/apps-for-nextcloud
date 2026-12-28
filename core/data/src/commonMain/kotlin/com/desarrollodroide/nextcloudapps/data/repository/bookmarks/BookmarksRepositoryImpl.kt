@@ -320,8 +320,8 @@ class BookmarksRepositoryImpl(
             // Everything pending, not only what is happening now (see `pendingUpdateRequest`).
             val refusal = InFlightUploads.track(InFlightUploads.BOOKMARKS, updated.id) {
                 val there = ServerFolders(bookmarksApi)
-                val first = uploader.uploadEdit(updated, account.username, there)
-                first ?: uploader.uploadTheRest(updated.id, id, account.username, there)
+                val first = uploader.uploadEdit(updated, account.uid, there)
+                first ?: uploader.uploadTheRest(updated.id, id, account.uid, there)
             }
             if (refusal != null) return Result.failure(NotPossibleException(refusal))
             Result.success(bookmarkDao.getBookmarkById(updated.id, id)?.toDomain() ?: updated.toDomain())
@@ -365,7 +365,7 @@ class BookmarksRepositoryImpl(
         return try {
             // If the server does not let it, it goes back to the list and the user is told.
             val refusal = InFlightUploads.track(InFlightUploads.BOOKMARKS, currentId) {
-                uploader.uploadDeletion(deleted, account.username)
+                uploader.uploadDeletion(deleted, account.uid)
             }
             if (refusal != null) Result.failure(NotPossibleException(refusal)) else Result.success(Unit)
         } catch (e: Exception) {

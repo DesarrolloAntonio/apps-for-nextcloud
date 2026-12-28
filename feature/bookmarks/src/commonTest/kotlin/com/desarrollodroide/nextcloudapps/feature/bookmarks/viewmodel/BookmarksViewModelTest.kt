@@ -12,6 +12,7 @@ import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.models.BookmarkSo
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.models.BookmarkViewMode
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.models.BookmarksPlace
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.models.BookmarksUiState
+import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.models.canManage
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.models.canOpen
 import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.models.place
 import com.desarrollodroide.nextcloudapps.model.bookmarks.Folder
@@ -1352,6 +1353,60 @@ class BookmarksViewModelTest {
         advanceUntilIdle()
 
         assertEquals(setOf(7), viewModel.uiState.value.selectedFolders)
+    }
+
+    /** The server says `testuser`, whatever they sign in with. */
+    private val signedInWithEmail = testAccount(username = "test@example.com")
+
+    private fun givenOneFolderOfMineAndOneSharedWithMe() {
+        bookmarksRepo.sharedWithMeFoldersResult = Result.success(listOf(testFolder(id = 7, userId = "otrousuario")))
+        bookmarksRepo.folderSharesById = mapOf(
+            7 to listOf(testShare(folderId = 7, participant = "testuser", canWrite = true))
+        )
+        bookmarksRepo.getFolderHierarchyResult =
+            Result.success(listOf(testFolder(id = 1, userId = "testuser"), testFolder(id = 7, userId = "otrousuario")))
+    }
+
+    private fun BookmarksViewModel.canManage() =
+        uiState.value.folders.filter { uiState.value.canManage(it) }.map { it.id }
+
+    @Test
+    fun `whoever signs in with their email can change their folders and the ones shared with them`() = runTest {
+        givenOneFolderOfMineAndOneSharedWithMe()
+        authRepo.currentSession = signedInWithEmail.copy(userId = "testuser")
+        val viewModel = createViewModel(withAccount = false)
+        advanceUntilIdle()
+
+        assertEquals(listOf(1, 7), viewModel.canManage())
+    }
+
+    @Test
+    fun `a session that learns who the user is unlocks their folders without downloading anything`() = runTest {
+        givenOneFolderOfMineAndOneSharedWithMe()
+        authRepo.currentSession = signedInWithEmail
+        authRepo.saveSession(signedInWithEmail)
+        val viewModel = createViewModel(withAccount = false)
+        advanceUntilIdle()
+        assertEquals(emptyList(), viewModel.canManage())
+        val downloads = bookmarksRepo.getBookmarksCalls.size
+
+        authRepo.saveSession(signedInWithEmail.copy(userId = "testuser"))
+        advanceUntilIdle()
+
+        assertEquals(listOf(1, 7), viewModel.canManage())
+        assertEquals(downloads, bookmarksRepo.getBookmarksCalls.size)
+    }
+
+    @Test
+    fun `another account that signs in is not taken for the one of this screen`() = runTest {
+        authRepo.saveSession(testAccount())
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+
+        authRepo.saveSession(testAccount(id = "another", username = "bob"))
+        advanceUntilIdle()
+
+        assertEquals("testuser", viewModel.uiState.value.currentUserId)
     }
 
     /**

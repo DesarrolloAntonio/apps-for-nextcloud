@@ -5,12 +5,14 @@ import com.desarrollodroide.nextcloudapps.common.utils.suspendRunCatching
 import com.desarrollodroide.nextcloudapps.data.database.DeckDatabase
 import com.desarrollodroide.nextcloudapps.data.database.inOneTransaction
 import com.desarrollodroide.nextcloudapps.data.database.mappers.toEntity
+import com.desarrollodroide.nextcloudapps.data.sync.UploadedIds
 import com.desarrollodroide.nextcloudapps.domain.repository.deck.attachment.AttachmentRepository
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.deck.Attachment
 import com.desarrollodroide.nextcloudapps.network.api.deck.DeckAttachmentsApi
 import com.desarrollodroide.nextcloudapps.network.mapper.toDomain
 
+/** What is open while it goes up is still asked for here with its temporary id: the server only knows the real one. */
 class AttachmentRepositoryImpl(
     private val attachmentsApi: DeckAttachmentsApi,
     private val database: DeckDatabase,
@@ -26,15 +28,19 @@ class AttachmentRepositoryImpl(
         stackId: Int,
         cardId: Int
     ): Result<List<Attachment>> = suspendRunCatching {
+        val card = UploadedIds.deck(cardId)
+        // The server does not know the card yet: it would answer the same 403 as to someone without permission.
+        if (card < 0) return Result.success(emptyList())
         // The endpoint ALSO returns deleted attachments for a while, with `deletedAt` set.
-        val attachments = attachmentsApi.getAttachments(boardId = boardId, stackId = stackId, cardId = cardId)
+        val attachments = attachmentsApi
+            .getAttachments(boardId = UploadedIds.deck(boardId), stackId = UploadedIds.deck(stackId), cardId = card)
             .map { it.toDomain() }
             .filter { it.deletedAt == 0 }
 
         // What the server sends is the whole list: whatever else is cached is gone.
         suspendRunCatching {
-            database.attachmentDao().replaceAttachmentsForCard(cardId, attachments.map { it.toEntity() })
-        }.onFailure { logger.w(it) { "Failed to cache the attachments of card $cardId" } }
+            database.attachmentDao().replaceAttachmentsForCard(card, attachments.map { it.toEntity() })
+        }.onFailure { logger.w(it) { "Failed to cache the attachments of card $card" } }
         attachments
     }.onFailure { logger.e(it) { "Failed to get attachments for card $cardId" } }
 
@@ -46,14 +52,15 @@ class AttachmentRepositoryImpl(
         fileName: String,
         fileData: ByteArray
     ): Result<Attachment> = suspendRunCatching {
+        val card = UploadedIds.deck(cardId)
         val attachment = attachmentsApi.uploadAttachment(
-            boardId = boardId,
-            stackId = stackId,
-            cardId = cardId,
+            boardId = UploadedIds.deck(boardId),
+            stackId = UploadedIds.deck(stackId),
+            cardId = card,
             fileName = fileName,
             fileData = fileData
         ).toDomain()
-        changeHere(cardId, added = 1) { database.attachmentDao().insertAttachments(listOf(attachment.toEntity())) }
+        changeHere(card, added = 1) { database.attachmentDao().insertAttachments(listOf(attachment.toEntity())) }
         attachment
     }.onFailure { logger.e(it) { "Failed to upload attachment for card $cardId" } }
 
@@ -65,14 +72,15 @@ class AttachmentRepositoryImpl(
         attachmentId: Int,
         type: String
     ): Result<Unit> = suspendRunCatching {
+        val card = UploadedIds.deck(cardId)
         attachmentsApi.deleteAttachment(
             type = type,
-            boardId = boardId,
-            stackId = stackId,
-            cardId = cardId,
+            boardId = UploadedIds.deck(boardId),
+            stackId = UploadedIds.deck(stackId),
+            cardId = card,
             attachmentId = attachmentId
         )
-        changeHere(cardId, added = -1) { database.attachmentDao().deleteAttachmentById(attachmentId) }
+        changeHere(card, added = -1) { database.attachmentDao().deleteAttachment(attachmentId, type) }
     }.onFailure { logger.e(it) { "Failed to delete attachment $attachmentId" } }
 
     /**

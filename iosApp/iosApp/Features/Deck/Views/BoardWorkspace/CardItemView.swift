@@ -378,7 +378,7 @@ struct CardItemView: View {
     /// Check if current user is assigned to this card
     private var isCurrentUserAssigned: Bool {
         guard let assignedUsers = card.assignedUsers else { return false }
-        let currentUserId = KoinIOSHelperKt.koinHelper.getSessionInfo().username
+        let currentUserId = KoinIOSHelperKt.koinHelper.getSessionInfo().uid
         return assignedUsers.contains { $0.participant.uid == currentUserId }
     }
 

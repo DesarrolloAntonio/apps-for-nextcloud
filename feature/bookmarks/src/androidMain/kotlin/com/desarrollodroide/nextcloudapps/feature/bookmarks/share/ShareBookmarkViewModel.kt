@@ -106,7 +106,7 @@ class ShareBookmarkViewModel(
         manageFolders.observeFolders(session).collect { tree ->
             // Only own folders: in the ones shared with me the server may not allow writing, and finding
             // out which ones do means asking folder by folder.
-            val folders = tree.destinationsFor(session.username, writableShared = emptySet())
+            val folders = tree.destinationsFor(session.uid, writableShared = emptySet())
                 .map { ShareFolderOption(it.folder.id, it.folder.title, it.depth) }
             _state.update { current ->
                 when (current) {

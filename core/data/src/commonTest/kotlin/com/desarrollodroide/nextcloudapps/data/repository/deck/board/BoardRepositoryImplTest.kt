@@ -13,6 +13,8 @@ import com.desarrollodroide.nextcloudapps.data.repository.deck.deckComment
 import com.desarrollodroide.nextcloudapps.data.repository.deck.deckLabel
 import com.desarrollodroide.nextcloudapps.data.repository.deck.deckStack
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
+import com.desarrollodroide.nextcloudapps.data.sync.TempIds
+import com.desarrollodroide.nextcloudapps.data.sync.UploadedIds
 import com.desarrollodroide.nextcloudapps.data.sync.createTestBoardDTO
 import com.desarrollodroide.nextcloudapps.model.HttpException
 import com.desarrollodroide.nextcloudapps.model.User
@@ -43,6 +45,7 @@ class BoardRepositoryImplTest {
     private lateinit var db: FakeDeckDatabase
     private lateinit var repository: BoardRepositoryImpl
     private lateinit var api: FakeDeckApi
+    private val activityApi = StubActivityApi()
 
     @BeforeTest
     fun setup() {
@@ -50,7 +53,7 @@ class BoardRepositoryImplTest {
         api = FakeDeckApi()
         repository = BoardRepositoryImpl(
             deckApi = api,
-            activityApi = StubActivityApi(),
+            activityApi = activityApi,
             database = db,
             settings = MapSettings(),
             inTransaction = { it() }
@@ -524,6 +527,19 @@ class BoardRepositoryImplTest {
         repository.fetchBoardsFromServer(account)
 
         assertEquals(listOf(null, "E1"), api.boardsIfNoneMatch)
+    }
+
+    // ── The activity of a card ──
+
+    @Test
+    fun `a card that has not gone up yet has no activity and nobody is asked for it`() = runTest {
+        val card = TempIds.next()
+        assertEquals(emptyList(), repository.getCardActivity(card).getOrThrow())
+        assertEquals(emptyList(), activityApi.cards)
+
+        UploadedIds.record(UploadedIds.DECK, card, 7)
+        repository.getCardActivity(card).getOrThrow()
+        assertEquals(listOf(7), activityApi.cards)
     }
 
     private val account = NextcloudAccount(

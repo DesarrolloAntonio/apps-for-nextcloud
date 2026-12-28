@@ -114,7 +114,7 @@ class CommentRepositoryImpl(
                 id = TempIds.next(),
                 objectId = UploadedIds.deck(cardId),
                 message = message,
-                actorId = account.username,
+                actorId = account.uid,
                 actorType = "users",
                 actorDisplayName = account.displayName ?: account.username,
                 creationDateTime = Instant.fromEpochSeconds(now()).toString(),

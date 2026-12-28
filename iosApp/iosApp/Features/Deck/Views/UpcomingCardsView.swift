@@ -127,7 +127,7 @@ struct UpcomingCardsView: View {
 
     /// The session user is among the card's assigned users.
     private func isAssignedToMe(_ card: Card) -> Bool {
-        let me = KoinIOSHelperKt.koinHelper.getSessionInfo().username
+        let me = KoinIOSHelperKt.koinHelper.getSessionInfo().uid
         guard !me.isEmpty, let assigned = card.assignedUsers else { return false }
         // `participant` is non-null in Kotlin, so in Swift it is NOT optional: a `?.` here does not compile.
         return assigned.contains { $0.participant.uid == me }

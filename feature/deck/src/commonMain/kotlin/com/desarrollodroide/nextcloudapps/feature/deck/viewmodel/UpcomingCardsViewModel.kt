@@ -222,11 +222,11 @@ class UpcomingCardsViewModel(
     }
 
     fun assignToMe(card: Card) = onCard(card, UiMessage.ACTION_ASSIGN_TO_ME) { account, boardId ->
-        manageCardsUseCase.assignUser(account, boardId, card.stackId, card.id, account.username)
+        manageCardsUseCase.assignUser(account, boardId, card.stackId, card.id, account.uid)
     }
 
     fun unassignMyself(card: Card) = onCard(card, UiMessage.ACTION_UNASSIGN_ME) { account, boardId ->
-        manageCardsUseCase.unassignUser(account, boardId, card.stackId, card.id, account.username)
+        manageCardsUseCase.unassignUser(account, boardId, card.stackId, card.id, account.uid)
     }
 
     fun updateCardTitle(card: Card, newTitle: String) = onCard(card, UiMessage.ACTION_RENAME) { account, boardId ->

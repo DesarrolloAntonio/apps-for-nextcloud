@@ -601,12 +601,12 @@ class BoardContentViewModel(
     }
 
     fun assignCurrentUserToCard(cardId: Int, stackId: Int) = write(UiMessage.CARD_NOT_ASSIGNED) { account, boardId ->
-        manageCardsUseCase.assignUser(account, boardId, stackId, cardId, account.username)
+        manageCardsUseCase.assignUser(account, boardId, stackId, cardId, account.uid)
     }
 
     fun unassignCurrentUserFromCard(cardId: Int, stackId: Int) =
         write(UiMessage.CARD_NOT_UNASSIGNED) { account, boardId ->
-            manageCardsUseCase.unassignUser(account, boardId, stackId, cardId, account.username)
+            manageCardsUseCase.unassignUser(account, boardId, stackId, cardId, account.uid)
         }
 
     fun assignUserToCard(cardId: Int, stackId: Int, user: Owner) =
@@ -805,13 +805,18 @@ class BoardContentViewModel(
     suspend fun getAttachments(cardId: Int, stackId: Int): Result<List<Attachment>> =
         cardRequests.attachments(cardId, stackId)
 
-    /** Uploads a file as a card attachment. */
+    /**
+     * Uploads a file as a card attachment.
+     *
+     * @param boardId the one of the card, which may not be the one that is open any more.
+     */
     suspend fun uploadAttachment(
+        boardId: Int,
         cardId: Int,
         stackId: Int,
         fileName: String,
         fileData: ByteArray
-    ): Result<Attachment> = cardRequests.uploadAttachment(cardId, stackId, fileName, fileData)
+    ): Result<Attachment> = cardRequests.uploadAttachment(boardId, cardId, stackId, fileName, fileData)
 
     suspend fun deleteAttachment(
         cardId: Int,

@@ -37,7 +37,7 @@ class DeckBoardReadTest {
         here.labels[7] = deckLabel(7, boardId = 1, title = "Urgent")
         listOf(100, 101).forEach { here.cardLabels += CardLabelCrossRef(it, labelId = 7) }
         here.assignedUsers["100|bob"] = AssignedUserEntity(1, 100, "bob", "Bob", "bob")
-        here.attachments[5] = AttachmentEntity(5, 102, "file", "cover.png", 1, 1, "bob")
+        here.attachments[5 to "file"] = AttachmentEntity(5, 102, "file", "cover.png", 1, 1, "bob")
     }
 
     private suspend fun board(): List<Stack> = phone.app.stacks.observeStacks(1).first()

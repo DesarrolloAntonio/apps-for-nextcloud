@@ -3,6 +3,7 @@ package com.desarrollodroide.nextcloudapps.data.repository.deck
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.desarrollodroide.nextcloudapps.data.database.DeckDatabase
 import com.desarrollodroide.nextcloudapps.data.database.createTestDatabase
+import com.desarrollodroide.nextcloudapps.data.database.entities.AttachmentEntity
 import com.desarrollodroide.nextcloudapps.data.database.entities.CardLabelCrossRef
 import com.desarrollodroide.nextcloudapps.data.database.mappers.toEntity
 import com.desarrollodroide.nextcloudapps.data.repository.deck.board.BoardRepositoryImpl
@@ -96,6 +97,21 @@ class BoardSyncInstrumentedTest {
         repository.mergeAndSaveBoards(listOf(board("Home sweet home", lastModified = 20))).getOrThrow()
 
         assertEquals(listOf("Urgent"), database.labelDao().getVisibleLabelsForCard(100).map { it.title })
+    }
+
+    /** The files of Deck and the ones of Files are numbered apart. */
+    @Test
+    fun twoFilesWithTheSameNumber_areBothOnTheCard() = runTest {
+        repository.mergeAndSaveBoards(listOf(board("Home", lastModified = 10))).getOrThrow()
+        database.cardDao().insertCard(card.toEntity())
+        fun file(type: String) = AttachmentEntity(5, 100, type, "$type.png", lastModified = 1, createdAt = 1, "me")
+        val dao = database.attachmentDao()
+
+        dao.replaceAttachmentsForCard(100, listOf(file("deck_file"), file("file")))
+        assertEquals(setOf("deck_file", "file"), dao.getAttachmentsForCard(100).map { it.type }.toSet())
+
+        dao.deleteAttachment(5, "file")
+        assertEquals(listOf(file("deck_file")), dao.getAttachmentsForCard(100))
     }
 
     /** Which tables wake up whoever has the board open is something that only the real Room knows. */

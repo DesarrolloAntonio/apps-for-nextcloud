@@ -107,7 +107,7 @@ class SignInAgainTest {
 }
 
 /** Whatever is typed to sign in, the server says that the user is `antonio`. */
-private object TheSamePerson : NextcloudAuthApi {
+internal object TheSamePerson : NextcloudAuthApi {
     override suspend fun getUserInfo(serverUrl: String, username: String, appPassword: String) =
         UserInfo(id = if (username == "maria") "maria" else "antonio")
 

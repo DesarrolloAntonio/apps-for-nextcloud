@@ -372,8 +372,20 @@ class FakeCardRepository : CardRepository {
 
     val uploadedIds = mutableMapOf<Int, Int>()
     override fun uploadedCardId(tempId: Int): Int? = uploadedIds[tempId]
-    override suspend fun assignUserToCard(account: NextcloudAccount, boardId: Int, stackId: Int, cardId: Int, userId: String) = assignUserResult
-    override suspend fun unassignUserFromCard(account: NextcloudAccount, boardId: Int, stackId: Int, cardId: Int, userId: String) = Result.success(Unit)
+    /** Who is put on a card (+) or taken off it (-), by the id that is sent. */
+    val assignments = mutableListOf<String>()
+    override suspend fun assignUserToCard(
+        account: NextcloudAccount, boardId: Int, stackId: Int, cardId: Int, userId: String
+    ): Result<AssignedUser> {
+        assignments += "+$userId"
+        return assignUserResult
+    }
+    override suspend fun unassignUserFromCard(
+        account: NextcloudAccount, boardId: Int, stackId: Int, cardId: Int, userId: String
+    ): Result<Unit> {
+        assignments += "-$userId"
+        return Result.success(Unit)
+    }
     override suspend fun assignLabelToCard(account: NextcloudAccount, boardId: Int, stackId: Int, cardId: Int, labelId: Int) = Result.success(Unit)
     override suspend fun removeLabelFromCard(account: NextcloudAccount, boardId: Int, stackId: Int, cardId: Int, labelId: Int) = Result.success(Unit)
 

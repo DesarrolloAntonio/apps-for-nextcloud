@@ -90,7 +90,7 @@ internal class BookmarkFoldersRepositoryImpl(
                 val accId = account.bookmarksId
                 val protected = protectedFolderIds(accId, before)
                 val flattened = folders.flattenToEntities(accId)
-                val twins = twinsOfPending(accId, account.username, flattened)
+                val twins = twinsOfPending(accId, account.uid, flattened)
                 bookmarkFolderDao.upsertFolders(flattened.filter { it.id !in protected && it.id !in twins })
 
                 // Prunes the folders deleted on the server. Only the FULL tree is pruned: with `layers` the
@@ -138,7 +138,7 @@ internal class BookmarkFoldersRepositoryImpl(
             if (parent.isTemporaryFolder()) return@track Result.success(optimistic.toDomain())
 
             try {
-                val real = uploader.create(optimistic, ServerFolders(bookmarksApi), account.username)
+                val real = uploader.create(optimistic, ServerFolders(bookmarksApi), account.uid)
                 logger.d { "✅ Folder synced: $tempId → ${real?.id}" }
                 Result.success((real ?: optimistic).toDomain())
             } catch (e: Exception) {
@@ -239,7 +239,7 @@ internal class BookmarkFoldersRepositoryImpl(
         }
         return try {
             val refused = InFlightUploads.track(InFlightUploads.BOOKMARK_FOLDERS, currentId) {
-                uploader.delete(listOf(deleted), account.username)
+                uploader.delete(listOf(deleted), account.uid)
             }
             if (refused.isEmpty()) Result.success(Unit)
             else Result.failure(NotPossibleException(UiMessage.REASON_NOT_ALLOWED))

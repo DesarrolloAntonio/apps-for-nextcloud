@@ -102,12 +102,12 @@ class BookmarksSyncManager(
         var synced = 0
         val folders = ServerFolders(bookmarksApi)
         // Folders first so a bookmark inside an offline-created folder finds a real parent id.
-        synced += pushPendingFolders(id, account.username, folders)
+        synced += pushPendingFolders(id, account.uid, folders)
         // Tags next. What waits in the bookmarks already has the new names: a tag that is there with its old name has
         // been put after renaming or deleting it, and must stay.
         synced += pushPendingTags(id)
         // Bookmarks last — their `folders` CSV now references real ids (rewritten above).
-        synced += pushPendingBookmarks(id, account.username, folders)
+        synced += pushPendingBookmarks(id, account.uid, folders)
         logger.d { "Push complete: $synced items synced" }
         return Result.success(synced)
     }

@@ -269,6 +269,8 @@ class NewsViewModel(
         if (state.currentFilter != NewsFilter.ALL || state.selectedItem != null || state.searchQuery.isNotBlank()) {
             return null
         }
+        // With "All" and nothing selected, that is the list of the whole account: a place like any other.
+        if (state.articlesPaneVisible) return null
 
         val feed = state.feedsInSidebarOrder.firstOrNull { it.unreadCount > 0 }
         logger.d { "autoSelectFirstUnreadFeed: '${feed?.title}' of ${state.feeds.size} feeds" }

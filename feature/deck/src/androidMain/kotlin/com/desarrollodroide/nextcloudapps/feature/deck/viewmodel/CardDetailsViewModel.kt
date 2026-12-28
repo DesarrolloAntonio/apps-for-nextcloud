@@ -41,9 +41,11 @@ data class CardFailure(val reason: UiText?, @param:StringRes val what: Int)
  * in [board], which Android and iOS share.
  *
  * @param openedCardId the card, as it was opened: see [BoardContentViewModel.getCardById].
+ * @param boardId its board. [board] can open another one while something of this card is on its way.
  */
 class CardDetailsViewModel(
     private val openedCardId: Int,
+    private val boardId: Int,
     private val board: BoardContentViewModel,
     private val savedState: SavedStateHandle,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
@@ -115,6 +117,7 @@ class CardDetailsViewModel(
      * @param read gives it, or null if it cannot be read. It can take long: the file may be big, or not on the device.
      */
     fun upload(read: () -> PickedFile?) {
+        val opened = card()
         _isUploading.value = true
         finish {
             try {
@@ -123,13 +126,14 @@ class CardDetailsViewModel(
                     _failure.value = CardFailure(reason = null, R.string.deck_couldnt_read_that_file)
                     return@finish
                 }
-                val card = card()
+                // While the file was being read the card may have got its real id. Or another board may have been
+                // opened, which does not have it.
+                val card = card() ?: opened
                 if (card == null) {
-                    // It has been deleted, or another board has been opened while the file was being read.
                     _failure.value = CardFailure(reason = null, R.string.deck_upload_failed)
                     return@finish
                 }
-                board.uploadAttachment(card.id, card.stackId, file.fileName, file.bytes)
+                board.uploadAttachment(boardId, card.id, card.stackId, file.fileName, file.bytes)
                     .onSuccess { new -> _files.update { it.copy(items = it.items.without(new) + new) } }
                     .onFailure { fail(it, R.string.deck_upload_failed) }
             } finally {

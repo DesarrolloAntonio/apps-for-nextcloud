@@ -24,9 +24,12 @@ class KtorTripbookOnlineApiTest {
 
     private val requests = mutableListOf<HttpRequestData>()
 
-    private fun api(answer: String): KtorTripbookOnlineApi {
+    private var timesAskedWhoTheyAre = 0
+
+    private fun api(answer: String, session: SessionInfo = this.session): KtorTripbookOnlineApi {
         val engine = MockEngine { request ->
             if (request.url.encodedPath.endsWith("/cloud/user")) {
+                timesAskedWhoTheyAre++
                 respond(ocs("""{"id":"ana","email":"ana@example.com"}"""))
             } else {
                 requests += request
@@ -58,6 +61,18 @@ class KtorTripbookOnlineApiTest {
         assertEquals("PROPFIND" to "1", request.method.value to request.headers["Depth"])
         assertTrue(request.url.encodedPath.startsWith("/remote.php/dav/photos/ana/"), request.url.encodedPath)
         assertTrue(sent().contains("<nc:nbItems/>"))
+    }
+
+    @Test
+    fun `the server is only asked who the user is if the session does not know`() = runTest {
+        val nothing = """<d:multistatus xmlns:d="DAV:"></d:multistatus>"""
+
+        api(nothing, session.copy(userId = "ana")).albums()
+        assertEquals(0, timesAskedWhoTheyAre)
+        api(nothing).albums()
+        assertEquals(1, timesAskedWhoTheyAre)
+
+        assertEquals(List(2) { "/remote.php/dav/photos/ana/albums/" }, requests.map { it.url.encodedPath })
     }
 
     @Test

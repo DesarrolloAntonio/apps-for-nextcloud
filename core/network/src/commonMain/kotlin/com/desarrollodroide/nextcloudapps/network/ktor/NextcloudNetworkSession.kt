@@ -16,6 +16,7 @@ class NextcloudNetworkSession {
     
     private var baseUrl: String? = null
     private var username: String? = null
+    private var userId: String? = null
     private var appPassword: String? = null
     private var authHeader: String? = null
 
@@ -44,10 +45,12 @@ class NextcloudNetworkSession {
     fun initializeSession(
         serverUrl: String,
         username: String,
-        appPassword: String
+        appPassword: String,
+        userId: String? = null
     ) {
         this.baseUrl = serverUrl.trimEnd('/')
         this.username = username
+        this.userId = userId
         this.appPassword = appPassword
         this.authHeader = "Basic ${Base64.encode("$username:$appPassword".encodeToByteArray())}"
         _rejected.value = false
@@ -59,6 +62,7 @@ class NextcloudNetworkSession {
     fun clearSession() {
         baseUrl = null
         username = null
+        userId = null
         appPassword = null
         authHeader = null
         _rejected.value = false
@@ -70,7 +74,8 @@ class NextcloudNetworkSession {
             baseUrl = baseUrl ?: "",
             username = username ?: "",
             appPassword = appPassword ?: "",
-            authHeader = authHeader ?: ""
+            authHeader = authHeader ?: "",
+            userId = userId
         )
     }
 

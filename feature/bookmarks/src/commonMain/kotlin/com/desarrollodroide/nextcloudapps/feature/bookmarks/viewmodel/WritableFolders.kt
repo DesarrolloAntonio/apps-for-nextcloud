@@ -38,14 +38,16 @@ internal class WritableFolders(
         sharedIds.map { id ->
             screen.scope.async {
                 slots.withPermit { manageShares.getFolderShares(account, id) }.onSuccess { shares ->
-                    val canWrite = shares.any { it.participant == account.username && it.canWrite }
+                    // As it is by now: the session may have learned the id of the user while this was on its way.
+                    val me = screen.account?.uid
+                    val canWrite = shares.any { it.participant == me && it.canWrite }
                     roots = if (canWrite) roots + id else roots - id
                     screen.update { it.copy(writableSharedFolders = writableIn(it.folders)) }
                 }
             }
         }.awaitAll()
 
-        logger.d { "Shared with ${account.username}: $sharedIds, writable: $roots" }
+        logger.d { "Shared with ${account.uid}: $sharedIds, writable: $roots" }
         // Also when nothing is shared any more, or nothing could be read.
         screen.update { it.copy(writableSharedFolders = writableIn(it.folders)) }
     }

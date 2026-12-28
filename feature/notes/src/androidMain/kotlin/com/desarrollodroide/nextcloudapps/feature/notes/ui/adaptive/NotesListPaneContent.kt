@@ -255,7 +255,9 @@ private fun EmptyNotes(state: NotesUiState, actions: NotesListActions, room: Pad
             Box(modifier = Modifier.fillParentMaxSize().padding(room), contentAlignment = Alignment.Center) {
                 EmptyNotesContent(
                     reason = state.emptyReason,
-                    categoryName = state.selectedCategory.orEmpty(),
+                    // The ones without a category have an empty name.
+                    categoryName = state.selectedCategory.orEmpty()
+                        .ifEmpty { stringResource(R.string.notes_uncategorized) },
                     onCreateNote = actions.onNewNote
                 )
             }

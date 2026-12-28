@@ -141,6 +141,14 @@ class ShareCardViewModelTest {
     }
 
     @Test
+    fun `whoever signs in with their email is still the owner of their boards`() = runTest {
+        authRepo.setSessionState(testAccount(username = "test@example.com").copy(userId = "testuser"))
+        boardRepo.boardsFlow.value = listOf(testBoard(id = 1).copy(permissions = Permissions(read = true)))
+
+        assertEquals(listOf(1), createViewModel().ready().boards.map { it.id })
+    }
+
+    @Test
     fun `opens on the board and list of the last time`() = runTest {
         boardRepo.boardsFlow.value = listOf(testBoard(id = 1), testBoard(id = 3, title = "Home"))
         stackRepo.stacksFlow.value = listOf(

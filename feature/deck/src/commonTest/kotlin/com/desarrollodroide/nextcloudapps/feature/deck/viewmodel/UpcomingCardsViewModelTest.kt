@@ -237,6 +237,16 @@ class UpcomingCardsViewModelTest {
     // MARK: - Lists of another board, for the move and copy dialog
 
     @Test
+    fun `assigning a card to me sends the id of the server and not what I sign in with`() = runTest {
+        authRepo.setSessionState(testAccount(username = "ana@example.com").copy(userId = "ana"))
+
+        viewModel.assignToMe(testCard(id = 1))
+        viewModel.unassignMyself(testCard(id = 1))
+
+        assertEquals(listOf("+ana", "-ana"), cardRepo.assignments)
+    }
+
+    @Test
     fun `choosing another board while the lists arrive is not a failure`() = runTest {
         authRepo.currentSession = testAccount()
         stackRepo.getStacksGate[2] = CompletableDeferred()

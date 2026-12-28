@@ -57,7 +57,7 @@ fun CardDetailsRoute(
     }
 
     val viewModel: CardDetailsViewModel = viewModel(viewModelStoreOwner = owner, key = "card-$openedCardId") {
-        CardDetailsViewModel(openedCardId, board, createSavedStateHandle())
+        CardDetailsViewModel(openedCardId, boardId, board, createSavedStateHandle())
     }
     ToastFailure(viewModel)
     val description = rememberDescription(card, board)

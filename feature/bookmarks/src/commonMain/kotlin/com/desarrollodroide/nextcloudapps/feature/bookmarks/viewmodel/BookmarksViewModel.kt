@@ -96,9 +96,10 @@ class BookmarksViewModel(
         viewModelScope.launch {
             screen.account = sessionUseCase.getCurrentSession()
             screen.account?.let { account ->
-                // Expose the logged-in username so the UI can tell own folders from ones shared
-                // WITH me (foreign folders get a limited action set — no Share/Move/Rename/Delete).
-                _uiState.update { it.copy(currentUserId = account.username) }
+                // So the UI can tell own folders from ones shared WITH me (foreign folders get a limited
+                // action set — no Share/Move/Rename/Delete).
+                _uiState.update { it.copy(currentUserId = account.uid) }
+                followUserId(account.id)
                 // Which foreign folders I can actually edit. It goes here and not in `loadFolders` because
                 // it doesn't depend on the tree: only the shared root is stored and its children inherit.
                 sharedFolders.load()
@@ -119,6 +120,18 @@ class BookmarksViewModel(
                 loadTags()
             } ?: run {
                 _uiState.update { it.copy(error = UiMessage.NOT_SIGNED_IN.text()) }
+            }
+        }
+    }
+
+    /** The session may learn who the user is while this is open: only what depends on it is looked at again. */
+    private fun followUserId(accountId: String) {
+        viewModelScope.launch {
+            sessionUseCase.sessionState.collect { account ->
+                if (account?.id != accountId || account.uid == _uiState.value.currentUserId) return@collect
+                screen.account = account
+                _uiState.update { it.copy(currentUserId = account.uid) }
+                sharedFolders.load()
             }
         }
     }

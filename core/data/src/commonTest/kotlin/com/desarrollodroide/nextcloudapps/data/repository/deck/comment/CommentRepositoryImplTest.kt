@@ -2,6 +2,7 @@ package com.desarrollodroide.nextcloudapps.data.repository.deck.comment
 
 import com.desarrollodroide.nextcloudapps.data.database.entities.CommentEntity
 import com.desarrollodroide.nextcloudapps.data.repository.deck.FakeDeckDatabase
+import com.desarrollodroide.nextcloudapps.data.sync.TempIds
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.network.api.deck.DeckCommentsApi
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.CommentDTO
@@ -59,6 +60,17 @@ class CommentRepositoryImplTest {
         val result = repository.getComments(account, cardId = 3)
 
         assertEquals(listOf("saved"), result.getOrThrow().map { it.message })
+    }
+
+    @Test
+    fun `a card that has not gone up yet shows its comments without asking the server`() = runTest {
+        api.failure = RuntimeException("403")
+        val card = TempIds.next()
+
+        assertEquals(emptyList(), repository.getComments(account, card).getOrThrow())
+        repository.createComment(account, card, message = "new", parentId = null).getOrThrow()
+
+        assertEquals(listOf("new"), repository.getComments(account, card).getOrThrow().map { it.message })
     }
 
     @Test

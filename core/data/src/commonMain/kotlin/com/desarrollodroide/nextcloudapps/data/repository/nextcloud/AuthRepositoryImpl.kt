@@ -1,6 +1,7 @@
 package com.desarrollodroide.nextcloudapps.data.repository.nextcloud
 
 import co.touchlab.kermit.Logger
+import com.desarrollodroide.nextcloudapps.common.utils.suspendRunCatching
 import com.desarrollodroide.nextcloudapps.data.security.SecureSettings
 import com.desarrollodroide.nextcloudapps.domain.repository.nextcloud.AuthRepository
 import com.desarrollodroide.nextcloudapps.model.*
@@ -124,14 +125,16 @@ class AuthRepositoryImpl(
                         displayName = userInfo?.displayName ?: username,
                         email = userInfo?.email,
                         appPassword = appPassword,
-                        avatarUrl = "$serverUrl/index.php/avatar/${username}/128",
-                        ownsAppPassword = true
+                        avatarUrl = avatarUrl(serverUrl, uid = userInfo?.id ?: username),
+                        ownsAppPassword = true,
+                        userId = userInfo?.id
                     )
 
                     networkSession.initializeSession(
                         serverUrl = serverUrl,
                         username = username,
-                        appPassword = appPassword
+                        appPassword = appPassword,
+                        userId = account.userId
                     )
 
                     logger.d { "Direct login successful for: $username" }
@@ -222,7 +225,8 @@ class AuthRepositoryImpl(
         networkSession.initializeSession(
             serverUrl = account.serverUrl,
             username = account.username,
-            appPassword = account.appPassword
+            appPassword = account.appPassword,
+            userId = account.userId
         )
         _sessionState.value = account
     }
@@ -230,17 +234,18 @@ class AuthRepositoryImpl(
     /** If this fails there is no session — and the caller has to know. */
     override suspend fun saveSession(account: NextcloudAccount): Result<Unit> = withContext(ioDispatcher) {
         try {
-            val sessionJson = json.encodeToString(NextcloudAccount.serializer(), account)
-            sessionMutex.withLock {
-                secureSettings.putString(KEY_CURRENT_SESSION, sessionJson)
-                open(account)
-            }
+            sessionMutex.withLock { store(account) }
             logger.d { "Session saved securely for: ${account.username}@${account.serverUrl}" }
             Result.success(Unit)
         } catch (e: Exception) {
             logger.e(e) { "Error saving session to secure storage" }
             Result.failure(e)
         }
+    }
+
+    private fun store(account: NextcloudAccount) {
+        secureSettings.putString(KEY_CURRENT_SESSION, json.encodeToString(NextcloudAccount.serializer(), account))
+        open(account)
     }
 
     override suspend fun clearSession() = withContext(ioDispatcher) {
@@ -319,10 +324,13 @@ class AuthRepositoryImpl(
             displayName = userInfo?.displayName ?: pollResponse.loginName,
             email = userInfo?.email,
             appPassword = pollResponse.appPassword,
-            avatarUrl = "$serverUrl/index.php/avatar/${pollResponse.loginName}/128",
-            ownsAppPassword = ownsAppPassword
+            avatarUrl = avatarUrl(serverUrl, uid = userInfo?.id ?: pollResponse.loginName),
+            ownsAppPassword = ownsAppPassword,
+            userId = userInfo?.id
         )
     }
+
+    private fun avatarUrl(serverUrl: String, uid: String) = "$serverUrl/index.php/avatar/$uid/128"
     
     /**
      * Behind a proxy that Nextcloud has not been told about, it believes that it is served over `http://` and says so.
@@ -350,6 +358,7 @@ class AuthRepositoryImpl(
 
             val isValid = userInfo != null
             logger.d { "Session validation: ${if (isValid) "valid" else "invalid"}" }
+            if (userInfo != null) keepUserId(account, userInfo.id)
 
             // `getUserInfo` throws if the server cannot be reached, so a `false` means that it answered and
             // said no. The session is not cleared here: that is for the caller to decide.
@@ -362,6 +371,21 @@ class AuthRepositoryImpl(
         }
     }
     
+    /**
+     * The sessions that do not say the id of the user get it as soon as the server does. [account] may not be the one
+     * that is open: it can be signing in, or have been closed since the server was asked.
+     */
+    private suspend fun keepUserId(account: NextcloudAccount, userId: String) {
+        if (account.userId != null) return
+        suspendRunCatching {
+            sessionMutex.withLock {
+                if (readStoredSession() == account) {
+                    store(account.copy(userId = userId, avatarUrl = avatarUrl(account.serverUrl, userId)))
+                }
+            }
+        }.onFailure { logger.w(it) { "Could not store the id of the user; it will be asked for again" } }
+    }
+
     /**
      * The password is NEVER persisted here.
      *

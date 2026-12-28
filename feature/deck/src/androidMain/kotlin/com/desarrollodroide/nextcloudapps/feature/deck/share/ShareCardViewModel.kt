@@ -115,7 +115,7 @@ class ShareCardViewModel(
         account = session
 
         observeBoards.observeAvailableBoards().collect { all ->
-            val boards = all.filter { it.canAddCards(session.username) }
+            val boards = all.filter { it.canAddCards(session.uid) }
                 .map { ShareDeckOption(it.id, it.title, it.color) }
             val current = _state.value
             // Saved: do not go back to Ready with a late emission (see ShareNoteViewModel).
@@ -150,8 +150,8 @@ class ShareCardViewModel(
         }
     }
 
-    private fun Board.canAddCards(username: String): Boolean =
-        permissions.edit || owner.uid == username
+    private fun Board.canAddCards(me: String): Boolean =
+        permissions.edit || owner.uid == me
 
     /** The board lists: the cached ones first, and the server refreshes them afterwards. */
     private fun loadStacks(boardId: Int, preferredStackId: Int?) {

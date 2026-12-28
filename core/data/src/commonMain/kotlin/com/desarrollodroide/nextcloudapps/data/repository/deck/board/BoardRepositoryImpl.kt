@@ -1084,6 +1084,10 @@ class BoardRepositoryImpl(
     override suspend fun getBoardActivity(boardId: Int): Result<List<Activity>> =
         suspendRunCatching { activityApi.getBoardActivity(boardId).map { it.toDomain() } }
 
-    override suspend fun getCardActivity(cardId: Int): Result<List<Activity>> =
-        suspendRunCatching { activityApi.getCardActivity(cardId).map { it.toDomain() } }
+    override suspend fun getCardActivity(cardId: Int): Result<List<Activity>> {
+        val card = UploadedIds.deck(cardId)
+        // The server does not know it yet.
+        if (card < 0) return Result.success(emptyList())
+        return suspendRunCatching { activityApi.getCardActivity(card).map { it.toDomain() } }
+    }
 }

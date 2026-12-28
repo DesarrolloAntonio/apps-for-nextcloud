@@ -22,8 +22,8 @@ interface AttachmentDao {
     )
     suspend fun getAttachmentsByBoardId(boardId: Int): List<AttachmentEntity>
 
-    @Query("DELETE FROM attachments WHERE id = :attachmentId")
-    suspend fun deleteAttachmentById(attachmentId: Int)
+    @Query("DELETE FROM attachments WHERE id = :attachmentId AND type = :type")
+    suspend fun deleteAttachment(attachmentId: Int, type: String)
 
     @Query("DELETE FROM attachments WHERE cardId = :cardId")
     suspend fun deleteAttachmentsForCard(cardId: Int)

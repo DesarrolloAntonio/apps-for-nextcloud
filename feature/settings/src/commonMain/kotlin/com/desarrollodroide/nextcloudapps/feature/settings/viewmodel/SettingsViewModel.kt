@@ -1,6 +1,7 @@
 package com.desarrollodroide.nextcloudapps.feature.settings.viewmodel
 
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChangedBy
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import co.touchlab.kermit.Logger
@@ -39,7 +40,8 @@ class SettingsViewModel(
      */
     private fun observeAccount() {
         viewModelScope.launch {
-            sessionUseCase.sessionState.collectLatest { account ->
+            // By its id: learning something else of the same account would start the count again.
+            sessionUseCase.sessionState.distinctUntilChangedBy { it?.id }.collectLatest { account ->
                 if (account == null) return@collectLatest
                 _state.update {
                     it.copy(

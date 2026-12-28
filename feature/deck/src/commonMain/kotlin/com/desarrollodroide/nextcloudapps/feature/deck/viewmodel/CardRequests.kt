@@ -37,12 +37,14 @@ internal class CardRequests(
     suspend fun attachments(cardId: Int, stackId: Int): Result<List<Attachment>> =
         onBoard { account, boardId -> manageAttachments.getAttachments(account, boardId, stackId, cardId) }
 
+    /** To [boardId] and not to the open board, which can be another one by the time the file has been read. */
     suspend fun uploadAttachment(
+        boardId: Int,
         cardId: Int,
         stackId: Int,
         fileName: String,
         fileData: ByteArray
-    ): Result<Attachment> = onBoard { account, boardId ->
+    ): Result<Attachment> = signedIn { account ->
         finishing {
             manageAttachments.uploadAttachment(
                 account = account,

@@ -123,6 +123,14 @@ class ShareBookmarkViewModelTest {
     }
 
     @Test
+    fun `whoever signs in with their email is offered their folders`() = runTest {
+        authRepo.currentSession = testAccount(username = "test@example.com").copy(userId = "testuser")
+        seedFolders(listOf(testFolder(id = 1, userId = "testuser"), testFolder(id = 7, userId = "bob")))
+
+        assertEquals(listOf(1), createViewModel().ready().folders.map { it.id })
+    }
+
+    @Test
     fun `only own folders are offered with their depth`() = runTest {
         // On folders shared with me the server may not allow writing: they are not offered, nor is
         // anything under them.

@@ -3,10 +3,11 @@ package com.desarrollodroide.nextcloudapps.data.database.entities
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
-import androidx.room.PrimaryKey
 
+/** The files of Deck and the ones of Files are numbered apart: two of them can have the same [id]. */
 @Entity(
     tableName = "attachments",
+    primaryKeys = ["id", "type"],
     foreignKeys = [
         ForeignKey(
             entity = CardEntity::class,
@@ -18,9 +19,9 @@ import androidx.room.PrimaryKey
     indices = [Index(value = ["cardId"])]
 )
 data class AttachmentEntity(
-    @PrimaryKey
     val id: Int,
     val cardId: Int,
+    /** `deck_file` or `file`. */
     val type: String,
     val data: String,
     val lastModified: Int,

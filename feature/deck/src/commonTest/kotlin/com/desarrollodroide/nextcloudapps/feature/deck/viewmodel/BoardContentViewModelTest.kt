@@ -329,6 +329,18 @@ class BoardContentViewModelTest {
     }
 
     @Test
+    fun `assigning a card to me sends the id of the server and not what I sign in with`() = runTest {
+        val viewModel = givenBoardWithStacks()
+        authRepo.setSessionState(testAccount(username = "ana@example.com").copy(userId = "ana"))
+        viewModel.loadBoard(1)
+
+        viewModel.assignCurrentUserToCard(cardId = 1, stackId = 10)
+        viewModel.unassignCurrentUserFromCard(cardId = 1, stackId = 10)
+
+        assertEquals(listOf("+ana", "-ana"), cardRepo.assignments)
+    }
+
+    @Test
     fun `a card created offline is still found when the server gives it its id`() = runTest {
         val viewModel = givenBoardWithStacks()
         cardRepo.uploadedIds[-5] = 1

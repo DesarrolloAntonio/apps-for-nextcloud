@@ -148,6 +148,7 @@ internal class KtorTripbookOnlineApi(
      * can be their e-mail, or the name of a company directory.
      */
     private suspend fun userId(session: SessionInfo): String {
+        session.userId?.let { return it }
         val key = session.baseUrl to session.username
         knownUser?.takeIf { it.first == key }?.let { return it.second }
         val data = requests.ocsData("ask who the user is", HttpMethod.Get, "/cloud/user").jsonObject

@@ -67,7 +67,8 @@ class FakeDeckStore {
     val labels = linkedMapOf<Int, LabelEntity>()
     val aclRules = linkedMapOf<Int, AclRuleEntity>()
     val comments = linkedMapOf<Int, CommentEntity>()
-    val attachments = linkedMapOf<Int, AttachmentEntity>()
+    /** By number and type, as in the real table. */
+    val attachments = linkedMapOf<Pair<Int, String>, AttachmentEntity>()
     val cardLabels = mutableSetOf<CardLabelCrossRef>()
     /** By `id|cardId`, as in the real table: somebody can be twice on a card, waiting and as the server has them. */
     val assignedUsers = linkedMapOf<String, AssignedUserEntity>()
@@ -825,7 +826,7 @@ class FakeAttachmentDao(private val store: FakeDeckStore) : AttachmentDao {
 
     override suspend fun insertAttachments(attachments: List<AttachmentEntity>) {
         store.access()
-        attachments.forEach { store.attachments[it.id] = it }
+        attachments.forEach { store.attachments[it.id to it.type] = it }
         store.touch()
     }
 
@@ -845,9 +846,9 @@ class FakeAttachmentDao(private val store: FakeDeckStore) : AttachmentDao {
         }
     }
 
-    override suspend fun deleteAttachmentById(attachmentId: Int) {
+    override suspend fun deleteAttachment(attachmentId: Int, type: String) {
         store.access()
-        store.attachments.remove(attachmentId)
+        store.attachments.remove(attachmentId to type)
         store.touch()
     }
 }
@@ -1138,8 +1139,14 @@ class FakeDeckApi : DeckApi {
 
 /** `BoardRepositoryImpl` asks for it in its constructor but does not use it in the sync routes. */
 class StubActivityApi : ActivityApi {
+    /** The cards whose activity has been asked for. */
+    val cards = mutableListOf<Int>()
+
     override suspend fun getBoardActivity(boardId: Int): List<ActivityDTO> = emptyList()
-    override suspend fun getCardActivity(cardId: Int): List<ActivityDTO> = emptyList()
+    override suspend fun getCardActivity(cardId: Int): List<ActivityDTO> {
+        cards += cardId
+        return emptyList()
+    }
 }
 
 // ── Builders ────────────────────────────────────────────────────────────────────────────────────

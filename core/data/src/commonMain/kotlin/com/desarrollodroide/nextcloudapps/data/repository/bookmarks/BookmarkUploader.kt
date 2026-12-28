@@ -165,7 +165,7 @@ internal class BookmarkUploader(
         UiMessage.REASON_NOT_ALLOWED
     }
 
-    /** @param me the user name of the account. */
+    /** @param me the id of the user on the server. */
     suspend fun uploadEdit(sent: BookmarkEntity, me: String, folders: ServerFolders): UiMessage? {
         val request = sent.pendingUpdateRequest()
         return try {

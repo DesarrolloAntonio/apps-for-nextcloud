@@ -24,6 +24,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -951,6 +952,34 @@ class NewsViewModelTest {
 
         assertEquals(selectedFeed, viewModel.uiState.value.selectedFeed)
         assertEquals(selectedFeed, result)
+    }
+
+    /** The first load, with the user looking at the list of the whole account or only at the feeds. */
+    private fun TestScope.firstLoad(isListOpen: Boolean): NewsViewModel {
+        setupSession()
+        newsRepo.feedsFlow.value = listOf(testNewsFeed(id = 1, unreadCount = 3))
+        val answer = CompletableDeferred<Unit>()
+        syncManager.fullSyncGate = answer
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+        viewModel.onAction(NewsUiAction.SetArticlesPaneVisible(isListOpen))
+
+        answer.complete(Unit)
+        advanceUntilIdle()
+        return viewModel
+    }
+
+    @Test
+    fun `the end of the first load does not take the user out of the list of the whole account`() = runTest {
+        val viewModel = firstLoad(isListOpen = true)
+
+        assertNull(viewModel.uiState.value.selectedFeed)
+        assertFalse(viewModel.uiState.value.isLoading)
+    }
+
+    @Test
+    fun `with only the feeds in sight the first load opens one with something to read`() = runTest {
+        assertEquals(1L, firstLoad(isListOpen = false).uiState.value.selectedFeed?.id)
     }
 
     // MARK: - UpdateSettings

@@ -15,9 +15,11 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 
 /** A device with the real code of Deck over a fake database. The app can die at any moment and be opened again. */
-internal class DeckPhone(private val server: FakeDeckServer) {
-
-    val account = NextcloudAccount(id = "1", serverUrl = "https://c", username = "ana", appPassword = "p")
+internal class DeckPhone(
+    private val server: FakeDeckServer,
+    val account: NextcloudAccount =
+        NextcloudAccount(id = "1", serverUrl = "https://c", username = "ana", appPassword = "p")
+) {
     val db = FakeDeckDatabase()
     val here = db.store
     val settings = MapSettings()

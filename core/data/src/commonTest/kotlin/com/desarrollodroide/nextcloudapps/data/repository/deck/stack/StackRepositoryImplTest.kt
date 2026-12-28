@@ -151,15 +151,15 @@ class StackRepositoryImplTest {
         db.store.cards[101] = deckCard(101, stackId = 10, lastModified = 2_000)
         db.store.cards[102] =
             deckCard(102, stackId = 10, lastModified = 1_000, syncStatus = SyncStatus.PENDING_UPDATE)
-        for (id in 100..102) db.store.attachments[id] = attachment(id, cardId = id)
+        for (id in 100..102) db.store.attachments[id to "file"] = attachment(id, cardId = id)
 
         // All three come with lastModified = 2000.
         val fromServer = listOf(stackDto(10, 1, (100..102).map { cardDto(it, stackId = 10, title = "Card $it") }))
         repository.saveStacksInTransaction(fromServer, boardId = 1, known = repository.asItIsNow(1))
 
-        assertNull(db.store.attachments[100], "the cover that was replaced is still shown")
-        assertNotNull(db.store.attachments[101], "the card has not changed: it is not worth another request")
-        assertNotNull(db.store.attachments[102], "the version of the server is not saved over a change of the user")
+        assertNull(db.store.attachments[100 to "file"], "the cover that was replaced is still shown")
+        assertNotNull(db.store.attachments[101 to "file"], "the card has not changed: it is not worth another request")
+        assertNotNull(db.store.attachments[102 to "file"], "the server does not replace a change of the user")
     }
 
     @Test

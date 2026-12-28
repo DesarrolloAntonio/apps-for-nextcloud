@@ -45,6 +45,7 @@ class CardDetailsViewModelTest {
 
     private val files = SlowAttachments()
     private val comments = SlowComments()
+    private val stacks = FakeStackRepository()
     private val picture = PickedFile("photo.jpg", byteArrayOf(1))
 
     @BeforeTest
@@ -57,9 +58,7 @@ class CardDetailsViewModelTest {
     private fun TestScope.openBoard(): BoardContentViewModel {
         val auth = FakeAuthRepository().apply { setSessionState(testAccount()) }
         val boards = FakeBoardRepository().apply { boardById = testBoard(id = 1) }
-        val stacks = FakeStackRepository().apply {
-            stacksFlow.value = listOf(testStack(id = 10, boardId = 1, cards = listOf(testCard(id = CARD))))
-        }
+        stacks.stacksFlow.value = listOf(testStack(id = 10, boardId = 1, cards = listOf(testCard(id = CARD))))
         val cards = FakeCardRepository()
         val sync = FakeSyncManager()
         val board = BoardContentViewModel(
@@ -84,7 +83,7 @@ class CardDetailsViewModelTest {
         board: BoardContentViewModel,
         savedState: SavedStateHandle = SavedStateHandle(),
         io: CoroutineDispatcher = UnconfinedTestDispatcher()
-    ) = CardDetailsViewModel(CARD, board, savedState, io)
+    ) = CardDetailsViewModel(CARD, boardId = 1, board, savedState, io)
 
     // region Comments
 
@@ -208,6 +207,20 @@ class CardDetailsViewModelTest {
     }
 
     @Test
+    fun `a file goes to the board of its card even if another one is opened while it is read`() = runTest {
+        val board = openBoard()
+        val viewModel = open(board, io = StandardTestDispatcher(testScheduler))
+
+        viewModel.upload { picture }
+        stacks.stacksFlow.value = listOf(testStack(id = 20, boardId = 2))
+        board.loadBoard(2)
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(listOf(Triple(1, 10, CARD)), files.destinations)
+        assertNull(viewModel.failure.value)
+    }
+
+    @Test
     fun `a file that cannot be read is said and nothing is uploaded`() = runTest {
         val viewModel = open(openBoard())
 
@@ -273,6 +286,8 @@ private class SlowAttachments(
     var list = CompletableDeferred<Result<List<Attachment>>>()
     val upload = CompletableDeferred<Result<Attachment>>()
     val uploaded = mutableListOf<String>()
+    /** The board, the list and the card of each one of [uploaded]. */
+    val destinations = mutableListOf<Triple<Int, Int, Int>>()
     val deleted = mutableListOf<Pair<Int, String>>()
 
     override suspend fun getAttachments(account: NextcloudAccount, boardId: Int, stackId: Int, cardId: Int) =
@@ -287,6 +302,7 @@ private class SlowAttachments(
         fileData: ByteArray
     ): Result<Attachment> {
         uploaded += fileName
+        destinations += Triple(boardId, stackId, cardId)
         return upload.await()
     }
 
