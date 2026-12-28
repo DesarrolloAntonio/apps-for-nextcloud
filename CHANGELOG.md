@@ -29,6 +29,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Signing in with an email, or with the name written in another way, no longer takes your boards and folders for the ones of
   somebody else: "Assign to me" works, and a comment is not sent twice when its answer is lost.
 - Logging out while something was being downloaded or uploaded no longer leaves part of the account on the device.
+- On Android, signing in again after the device lost the key of the saved session no longer fails now and then.
 - Deck: a board without lists opens without a connection. Before, it said that it had not been downloaded.
 - Deck: two attachments with the same number, one of Deck and one of Files, no longer take the place of each other.
 - Deck: an attachment goes to the board of its card, although another board is opened while it goes up.

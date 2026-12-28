@@ -36,7 +36,8 @@ class AndroidSecureSettings(private val context: Context) : SecureSettings {
             }
         }
         return try {
-            context.deleteSharedPreferences(FILE_NAME)
+            // Emptied, not deleted: a write still on its way to the disk would bring the deleted file back.
+            context.getSharedPreferences(FILE_NAME, Context.MODE_PRIVATE).edit(commit = true) { clear() }
             KeyStore.getInstance("AndroidKeyStore").apply { load(null) }.deleteEntry(MasterKey.DEFAULT_MASTER_KEY_ALIAS)
             open()
         } catch (e: Exception) {
