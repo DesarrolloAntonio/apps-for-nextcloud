@@ -2,6 +2,7 @@ package com.desarrollodroide.nextcloudapps.data.repository.deck.comment
 
 import com.desarrollodroide.nextcloudapps.data.database.entities.CommentEntity
 import com.desarrollodroide.nextcloudapps.data.repository.deck.FakeDeckDatabase
+import com.desarrollodroide.nextcloudapps.data.sync.SignOutGuard
 import com.desarrollodroide.nextcloudapps.data.sync.TempIds
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.network.api.deck.DeckCommentsApi
@@ -34,7 +35,9 @@ class CommentRepositoryImplTest {
     fun setup() {
         db = FakeDeckDatabase()
         api = FakeCommentsApi()
-        repository = CommentRepositoryImpl(commentsApi = api, database = db, inTransaction = db.store::transaction)
+        repository = CommentRepositoryImpl(
+            commentsApi = api, database = db, signOutGuard = SignOutGuard(), transaction = db.store::transaction
+        )
     }
 
     @Test

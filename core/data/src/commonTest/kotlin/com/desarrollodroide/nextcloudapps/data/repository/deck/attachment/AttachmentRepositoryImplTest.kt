@@ -3,15 +3,18 @@ package com.desarrollodroide.nextcloudapps.data.repository.deck.attachment
 import com.desarrollodroide.nextcloudapps.data.database.entities.AttachmentEntity
 import com.desarrollodroide.nextcloudapps.data.repository.deck.FakeDeckDatabase
 import com.desarrollodroide.nextcloudapps.data.repository.deck.deckCard
+import com.desarrollodroide.nextcloudapps.data.sync.SignOutGuard
 import com.desarrollodroide.nextcloudapps.data.sync.TempIds
 import com.desarrollodroide.nextcloudapps.data.sync.UploadedIds
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.network.api.deck.DeckAttachmentsApi
 import com.desarrollodroide.nextcloudapps.network.model.response.deck.AttachmentDTO
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.test.runTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -27,6 +30,7 @@ class AttachmentRepositoryImplTest {
     private lateinit var db: FakeDeckDatabase
     private lateinit var api: FakeAttachmentsApi
     private lateinit var repository: AttachmentRepositoryImpl
+    private val signOutGuard = SignOutGuard()
 
     private val account = NextcloudAccount(
         id = "test@https://cloud.test.com",
@@ -40,7 +44,7 @@ class AttachmentRepositoryImplTest {
     fun setup() {
         db = FakeDeckDatabase()
         api = FakeAttachmentsApi()
-        repository = AttachmentRepositoryImpl(api, db, inTransaction = db.store::transaction)
+        repository = AttachmentRepositoryImpl(api, db, signOutGuard, inTransaction = db.store::transaction)
     }
 
     @Test
@@ -154,6 +158,16 @@ class AttachmentRepositoryImplTest {
         assertEquals(emptyList<String>() to 2, onTheCard())
     }
 
+    @Test
+    fun `the files that arrive after signing out are not kept`() = runTest {
+        api.attachments = listOf(attachment(id = 5, name = "theirs.png"))
+        api.whileWaiting = { signOutGuard.clear { db.boardDao().deleteAllBoards() } }
+
+        assertFailsWith<CancellationException> { repository.getAttachments(account, 1, 2, cardId = 3) }
+
+        assertEquals(emptyMap(), db.store.attachments)
+    }
+
     // ── The files of Deck and the ones of Files are numbered apart ──
 
     @Test
@@ -213,7 +227,10 @@ private class FakeAttachmentsApi : DeckAttachmentsApi {
     /** The board, the list and the card of each request. */
     val askedFor = mutableListOf<Triple<Int, Int, Int>>()
 
+    var whileWaiting: suspend () -> Unit = {}
+
     override suspend fun getAttachments(boardId: Int, stackId: Int, cardId: Int): List<AttachmentDTO> {
+        whileWaiting()
         askedFor += Triple(boardId, stackId, cardId)
         return attachments
     }

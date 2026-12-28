@@ -51,14 +51,17 @@ class DeckQueueTest {
         api = ServerApi()
         comments = ServerComments()
         val settings = MapSettings()
-        val stacks = StackRepositoryImpl(api, db, settings, inTransaction = { it() })
+        val guard = SignOutGuard()
+        val stacks = StackRepositoryImpl(api, db, settings, guard, transaction = { it() })
         queue = DeckSyncManager(
             deckApi = api,
             commentsApi = comments,
-            boardRepository = BoardRepositoryImpl(api, StubActivityApi(), db, settings, inTransaction = { it() }),
+            boardRepository =
+                BoardRepositoryImpl(api, StubActivityApi(), db, settings, guard, transaction = { it() }),
             stackRepository = stacks,
-            cardRepository = CardRepositoryImpl(api, db, stacks, inTransaction = { it() }),
-            commentRepository = CommentRepositoryImpl(comments, db, db.store::transaction)
+            cardRepository = CardRepositoryImpl(api, db, stacks, guard, transaction = { it() }),
+            commentRepository = CommentRepositoryImpl(comments, db, guard, db.store::transaction),
+            signOutGuard = guard
         )
         db.store.boards[1] = deckBoard(1)
         db.store.stacks[10] = deckStack(10, boardId = 1)

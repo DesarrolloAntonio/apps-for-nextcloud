@@ -1,5 +1,6 @@
 package com.desarrollodroide.nextcloudapps.data.repository.deck.board
 
+import com.desarrollodroide.nextcloudapps.data.sync.SignOutGuard
 import com.desarrollodroide.nextcloudapps.model.deck.Label
 import com.desarrollodroide.nextcloudapps.data.database.entities.CardLabelCrossRef
 import com.desarrollodroide.nextcloudapps.data.database.entities.PendingCloneOpEntity
@@ -56,7 +57,8 @@ class BoardRepositoryImplTest {
             activityApi = activityApi,
             database = db,
             settings = MapSettings(),
-            inTransaction = { it() }
+            signOutGuard = SignOutGuard(),
+            transaction = { it() }
         )
     }
 

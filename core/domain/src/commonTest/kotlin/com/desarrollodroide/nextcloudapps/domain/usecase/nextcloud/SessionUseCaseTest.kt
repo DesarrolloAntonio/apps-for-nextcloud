@@ -2,6 +2,8 @@ package com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud
 
 import com.desarrollodroide.nextcloudapps.model.SessionInfo
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -225,16 +227,48 @@ class SessionUseCaseTest {
     // MARK: - Logout has to leave the device clean
 
     @Test
-    fun `logout clears the session LAST - after every module`() = runTest {
-        // The other way round, a cleanup step that needs the account finds it already dropped.
-        val sessionsWhenCleared = mutableListOf<Int>()
-        deck.onClear = { sessionsWhenCleared += authRepository.clearSessionCalls.size }
-        notes.onClear = { sessionsWhenCleared += authRepository.clearSessionCalls.size }
+    fun `logout clears the session FIRST - before every module and before the server answers`() = runTest {
+        // With the session open, a download that starts once its table is empty leaves this account on the device. The
+        // server takes seconds to delete the app password.
+        authRepository.currentSession = testAccount()
+        val timesClosed = mutableListOf<Int>()
+        deck.onClear = { timesClosed += authRepository.clearSessionCalls.size }
+        notes.onClear = { timesClosed += authRepository.clearSessionCalls.size }
+        authRepository.onRevoke = { timesClosed += authRepository.clearSessionCalls.size }
 
         useCase.logout()
 
-        assertEquals(listOf(0, 0), sessionsWhenCleared)
+        assertEquals(listOf(1, 1, 1), timesClosed)
         assertEquals(1, authRepository.clearSessionCalls.size)
+    }
+
+    @Test
+    fun `if the app dies while signing out it is still known whose the data is`() = runTest {
+        // It is what makes the next one to sign in delete it.
+        authRepository.currentSession = testAccount()
+        useCase.startSession(testAccount()).getOrThrow()
+        val owners = mutableListOf<String?>()
+        deck.onClear = { owners += authRepository.localDataOwner?.username }
+
+        useCase.logout()
+
+        assertEquals(listOf<String?>(testAccount().username), owners)
+        assertNull(authRepository.localDataOwner())
+    }
+
+    @Test
+    fun `leaving the screen halfway does not leave the account on the device`() = runTest {
+        authRepository.currentSession = testAccount()
+        useCase.startSession(testAccount()).getOrThrow()
+        lateinit var screen: Job
+        deck.onClear = { screen.cancel() }
+
+        screen = launch { useCase.logout() }
+        screen.join()
+
+        assertEquals(1, notes.clears)
+        assertNull(authRepository.localDataOwner())
+        assertEquals(listOf(testAccount()), authRepository.revokedPasswords)
     }
 
     @Test

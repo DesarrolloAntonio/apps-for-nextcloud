@@ -56,7 +56,8 @@ class BookmarksSyncManagerTest {
             bookmarksApi = fakeApi,
             bookmarkDao = dao,
             bookmarkFolderDao = folderDao,
-            bookmarkTagDao = tagDao
+            bookmarkTagDao = tagDao,
+            signOutGuard = SignOutGuard()
         )
     }
 

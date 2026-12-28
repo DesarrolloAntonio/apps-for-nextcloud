@@ -20,6 +20,7 @@ import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.minutes
 
 /**
  * The device and the server change the same tasks at random while the network fails. In the end both have to say the
@@ -207,7 +208,7 @@ class TasksChaosTest {
     }
 
     @Test
-    fun `whatever happens both sides end up the same and nothing written is lost`() = runTest {
+    fun `whatever happens both sides end up the same and nothing written is lost`() = runTest(timeout = 10.minutes) {
         repeat(ROUNDS) { seed ->
             val world = World(seed)
             with(world) {

@@ -38,7 +38,7 @@ class NotesSyncManagerTest {
 
     private val api = FakeNotesApi()
     private val dao = FakeNoteDao()
-    private val syncManager = NotesSyncManager(api, dao)
+    private val syncManager = NotesSyncManager(api, dao, SignOutGuard())
 
     @Test
     fun `a note deleted on the server and edited here is RECREATED - it is not lost`() = runTest {

@@ -1,5 +1,6 @@
 package com.desarrollodroide.nextcloudapps.data.repository.deck.card
 
+import com.desarrollodroide.nextcloudapps.data.sync.SignOutGuard
 import com.desarrollodroide.nextcloudapps.model.HttpException
 import com.desarrollodroide.nextcloudapps.data.database.dao.CardDao
 import com.desarrollodroide.nextcloudapps.data.sync.InFlightUploads
@@ -76,8 +77,11 @@ class CardRepositoryImplTest {
         repository = CardRepositoryImpl(
             deckApi = fakeDeckApi,
             database = fakeDatabase,
-            stackRepository = StackRepositoryImpl(fakeDeckApi, fakeDatabase, MapSettings(), inTransaction = { it() }),
-            inTransaction = { it() }
+            stackRepository = StackRepositoryImpl(
+                fakeDeckApi, fakeDatabase, MapSettings(), SignOutGuard(), transaction = { it() }
+            ),
+            signOutGuard = SignOutGuard(),
+            transaction = { it() }
         )
         // No card is out of a list, nor a list out of a board.
         for (id in 1..2) {

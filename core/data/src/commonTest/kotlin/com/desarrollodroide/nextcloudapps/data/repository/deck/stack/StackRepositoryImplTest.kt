@@ -7,6 +7,7 @@ import com.desarrollodroide.nextcloudapps.data.repository.deck.deckBoard
 import com.desarrollodroide.nextcloudapps.data.repository.deck.deckCard
 import com.desarrollodroide.nextcloudapps.data.repository.deck.deckComment
 import com.desarrollodroide.nextcloudapps.data.repository.deck.deckStack
+import com.desarrollodroide.nextcloudapps.data.sync.SignOutGuard
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.deck.Stack
 import com.desarrollodroide.nextcloudapps.model.deck.SyncStatus
@@ -40,7 +41,7 @@ class StackRepositoryImplTest {
     fun setup() {
         db = FakeDeckDatabase()
         api = FakeDeckApi()
-        repository = StackRepositoryImpl(api, db, MapSettings(), inTransaction = db.store::transaction)
+        repository = StackRepositoryImpl(api, db, MapSettings(), SignOutGuard(), transaction = db.store::transaction)
     }
 
     private fun stackDto(id: Int, boardId: Int, cards: List<CardDTO>) = StackDTO(
@@ -275,7 +276,7 @@ class StackRepositoryImplTest {
         val settings = MapSettings()
         api.getStacksResult = StacksResponse(listOf(stackDto(10, 1, emptyList())), etag = "fresh")
 
-        StackRepositoryImpl(deckApi = api, database = db, settings = settings)
+        StackRepositoryImpl(deckApi = api, database = db, settings = settings, signOutGuard = SignOutGuard())
             .getStacks(stackTestAccount, boardId = 1)
 
         assertTrue(settings.keys.none { "etag" in it }, "with it, the next load is a 304 and stays stale")

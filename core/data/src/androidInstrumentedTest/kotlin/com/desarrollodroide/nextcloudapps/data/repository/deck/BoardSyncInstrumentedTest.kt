@@ -8,6 +8,7 @@ import com.desarrollodroide.nextcloudapps.data.database.entities.CardLabelCrossR
 import com.desarrollodroide.nextcloudapps.data.database.mappers.toEntity
 import com.desarrollodroide.nextcloudapps.data.repository.deck.board.BoardRepositoryImpl
 import com.desarrollodroide.nextcloudapps.data.repository.deck.stack.StackRepositoryImpl
+import com.desarrollodroide.nextcloudapps.data.sync.SignOutGuard
 import com.desarrollodroide.nextcloudapps.model.deck.Board
 import com.desarrollodroide.nextcloudapps.model.deck.BoardSettings
 import com.desarrollodroide.nextcloudapps.model.deck.Card
@@ -79,7 +80,8 @@ class BoardSyncInstrumentedTest {
             deckApi = unused(DeckApi::class.java),
             activityApi = unused(ActivityApi::class.java),
             database = database,
-            settings = MapSettings()
+            settings = MapSettings(),
+            signOutGuard = SignOutGuard()
         )
     }
 
@@ -120,7 +122,7 @@ class BoardSyncInstrumentedTest {
         repository.mergeAndSaveBoards(listOf(board("Home", lastModified = 10))).getOrThrow()
         database.cardDao().insertCard(card.toEntity())
         database.labelDao().insertCardLabelCrossRef(CardLabelCrossRef(cardId = 100, labelId = 7))
-        val stacks = StackRepositoryImpl(unused(DeckApi::class.java), database, MapSettings())
+        val stacks = StackRepositoryImpl(unused(DeckApi::class.java), database, MapSettings(), SignOutGuard())
         val seen = Channel<List<String>>(Channel.UNLIMITED)
         val reading = launch(Dispatchers.Default) {
             stacks.observeStacks(1).collect { lists ->

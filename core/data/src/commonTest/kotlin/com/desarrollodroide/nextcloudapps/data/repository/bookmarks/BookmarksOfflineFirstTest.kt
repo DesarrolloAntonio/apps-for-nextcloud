@@ -2,6 +2,7 @@ package com.desarrollodroide.nextcloudapps.data.repository.bookmarks
 
 import com.desarrollodroide.nextcloudapps.data.database.mappers.toDomain
 import com.desarrollodroide.nextcloudapps.data.database.mappers.encodeTags
+import com.desarrollodroide.nextcloudapps.data.sync.SignOutGuard
 import com.desarrollodroide.nextcloudapps.domain.repository.bookmarks.BookmarksRepository
 import com.desarrollodroide.nextcloudapps.model.HttpException
 import com.desarrollodroide.nextcloudapps.data.database.dao.BookmarkDao
@@ -66,7 +67,8 @@ class BookmarksOfflineFirstTest {
             bookmarkDao = dao,
             bookmarkFolderDao = folderDao,
             bookmarkTagDao = tagDao,
-            settings = MapSettings()
+            settings = MapSettings(),
+            signOutGuard = SignOutGuard()
         )
     }
 

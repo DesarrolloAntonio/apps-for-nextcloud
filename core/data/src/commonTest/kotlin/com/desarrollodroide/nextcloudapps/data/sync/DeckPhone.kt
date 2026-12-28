@@ -29,12 +29,14 @@ internal class DeckPhone(
 
     /** What is in memory, and is made again when the app is opened. */
     inner class App {
-        val boards =
-            BoardRepositoryImpl(server, StubActivityApi(), db, settings, here::transaction) { server.now.toLong() }
-        val stacks = StackRepositoryImpl(server, db, settings, here::transaction) { server.now.toLong() }
-        val cards = CardRepositoryImpl(server, db, stacks, here::transaction) { server.now.toLong() }
-        val comments = CommentRepositoryImpl(server, db, here::transaction) { server.now.toLong() }
-        val queue = DeckSyncManager(server, server, boards, stacks, cards, comments)
+        private val guard = SignOutGuard()
+        val boards = BoardRepositoryImpl(server, StubActivityApi(), db, settings, guard, here::transaction) {
+            server.now.toLong()
+        }
+        val stacks = StackRepositoryImpl(server, db, settings, guard, here::transaction) { server.now.toLong() }
+        val cards = CardRepositoryImpl(server, db, stacks, guard, here::transaction) { server.now.toLong() }
+        val comments = CommentRepositoryImpl(server, db, guard, here::transaction) { server.now.toLong() }
+        val queue = DeckSyncManager(server, server, boards, stacks, cards, comments, guard)
         val manageBoards = ManageBoardUseCase(boards, queue)
     }
 

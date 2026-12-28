@@ -3,6 +3,7 @@ package com.desarrollodroide.nextcloudapps.data.repository.bookmarks
 import com.desarrollodroide.nextcloudapps.data.database.mappers.folderIds
 import com.desarrollodroide.nextcloudapps.data.database.mappers.tagList
 import com.desarrollodroide.nextcloudapps.data.sync.BookmarksSyncManager
+import com.desarrollodroide.nextcloudapps.data.sync.SignOutGuard
 import com.desarrollodroide.nextcloudapps.model.HttpException
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.bookmarks.BookmarksSyncStatus
@@ -24,8 +25,9 @@ class BookmarksNothingLostTest {
     private val dao = FakeBookmarkDao()
     private val folderDao = FakeBookmarkFolderDao()
     private val tagDao = FakeBookmarkTagDao()
-    private val repository = BookmarksRepositoryImpl(server, dao, folderDao, tagDao, MapSettings()) { clock }
-    private val queue = BookmarksSyncManager(server, dao, folderDao, tagDao) { clock }
+    private val guard = SignOutGuard()
+    private val repository = BookmarksRepositoryImpl(server, dao, folderDao, tagDao, MapSettings(), guard) { clock }
+    private val queue = BookmarksSyncManager(server, dao, folderDao, tagDao, guard) { clock }
 
     private val account = NextcloudAccount(
         id = "test-id", serverUrl = "https://cloud.test.com", username = "alice", appPassword = "pass",

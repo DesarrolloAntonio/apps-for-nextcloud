@@ -4,6 +4,7 @@ import com.desarrollodroide.nextcloudapps.data.database.entities.BookmarkEntity
 import com.desarrollodroide.nextcloudapps.data.database.entities.BookmarkFolderEntity
 import com.desarrollodroide.nextcloudapps.data.database.mappers.folderIds
 import com.desarrollodroide.nextcloudapps.data.sync.BookmarksSyncManager
+import com.desarrollodroide.nextcloudapps.data.sync.SignOutGuard
 import com.desarrollodroide.nextcloudapps.data.sync.TempIds
 import com.desarrollodroide.nextcloudapps.model.HttpException
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
@@ -60,8 +61,9 @@ class BookmarksServerRulesTest {
         dao = FakeBookmarkDao()
         folderDao = FakeBookmarkFolderDao()
         val tagDao = FakeBookmarkTagDao()
-        repository = BookmarksRepositoryImpl(server, dao, folderDao, tagDao, MapSettings())
-        queue = BookmarksSyncManager(server, dao, folderDao, tagDao)
+        val guard = SignOutGuard()
+        repository = BookmarksRepositoryImpl(server, dao, folderDao, tagDao, MapSettings(), guard)
+        queue = BookmarksSyncManager(server, dao, folderDao, tagDao, guard)
     }
 
     /** A bookmark that is on both sides. */

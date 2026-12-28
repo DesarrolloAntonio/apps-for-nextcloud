@@ -45,8 +45,9 @@ class NotesChaosTest {
         val random = Random(seed)
         val server = FakeNotesServer(lastId = (seed + 1) * 1000)
         val dao = FakeNoteDao()
-        var repository = NotesRepositoryImpl(server, dao)
-        var sync = NotesSyncManager(server, dao)
+        val guard = SignOutGuard()
+        var repository = NotesRepositoryImpl(server, dao, guard)
+        var sync = NotesSyncManager(server, dao, guard)
         val log = mutableListOf<String>()
 
         /** The words that have to be somewhere in the end: nobody has replaced or deleted them after seeing them. */
@@ -114,8 +115,8 @@ class NotesChaosTest {
                 block()
             } catch (e: AppKilled) {
                 log += "  the app dies"
-                repository = NotesRepositoryImpl(server, dao)
-                sync = NotesSyncManager(server, dao)
+                repository = NotesRepositoryImpl(server, dao, guard)
+                sync = NotesSyncManager(server, dao, guard)
                 editor = null
             }
         }

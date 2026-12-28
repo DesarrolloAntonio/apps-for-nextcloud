@@ -35,12 +35,13 @@ class DeckUploadTest {
     private val db = FakeDeckDatabase()
     private val here = db.store
     private val settings = MapSettings()
+    private val guard = SignOutGuard()
     private val boards =
-        BoardRepositoryImpl(server, StubActivityApi(), db, settings, inTransaction = { it() }) { server.now.toLong() }
-    private val stacks = StackRepositoryImpl(server, db, settings, inTransaction = { it() })
-    private val cards = CardRepositoryImpl(server, db, stacks, inTransaction = { it() }) { server.now.toLong() }
-    private val comments = CommentRepositoryImpl(server, db, here::transaction) { server.now.toLong() }
-    private val queue = DeckSyncManager(server, server, boards, stacks, cards, comments)
+        BoardRepositoryImpl(server, StubActivityApi(), db, settings, guard, { it() }) { server.now.toLong() }
+    private val stacks = StackRepositoryImpl(server, db, settings, guard, transaction = { it() })
+    private val cards = CardRepositoryImpl(server, db, stacks, guard, { it() }) { server.now.toLong() }
+    private val comments = CommentRepositoryImpl(server, db, guard, here::transaction) { server.now.toLong() }
+    private val queue = DeckSyncManager(server, server, boards, stacks, cards, comments, guard)
     private val manageBoards = ManageBoardUseCase(boards, queue)
 
     private val board = FakeDeckServer.SBoard(server.nextId(), "Home", "0082c9")

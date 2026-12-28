@@ -13,6 +13,7 @@ import com.desarrollodroide.nextcloudapps.data.database.mappers.serverNames
 import com.desarrollodroide.nextcloudapps.data.database.mappers.toDomain
 import com.desarrollodroide.nextcloudapps.data.database.mappers.toEntity
 import com.desarrollodroide.nextcloudapps.data.sync.InFlightUploads
+import com.desarrollodroide.nextcloudapps.data.sync.SignOutGuard
 import com.desarrollodroide.nextcloudapps.data.sync.TempIds
 import com.desarrollodroide.nextcloudapps.data.sync.UploadedIds
 import com.desarrollodroide.nextcloudapps.domain.repository.bookmarks.BookmarkFoldersRepository
@@ -40,18 +41,20 @@ class BookmarksRepositoryImpl(
     private val bookmarkFolderDao: BookmarkFolderDao,
     private val bookmarkTagDao: BookmarkTagDao,
     private val settings: Settings,
+    private val signOutGuard: SignOutGuard,
     now: () -> Long = ::secondsNow
 ) : BookmarksRepository,
     BookmarkFoldersRepository by BookmarkFoldersRepositoryImpl(
-        bookmarksApi, bookmarkDao, bookmarkFolderDao, bookmarkTagDao, settings, now
+        bookmarksApi, bookmarkDao, bookmarkFolderDao, bookmarkTagDao, settings, signOutGuard, now
     ),
-    BookmarkTagsRepository by BookmarkTagsRepositoryImpl(bookmarksApi, bookmarkDao, bookmarkTagDao),
+    BookmarkTagsRepository by BookmarkTagsRepositoryImpl(bookmarksApi, bookmarkDao, bookmarkTagDao, signOutGuard),
     BookmarkSharesRepository by BookmarkSharesRepositoryImpl(bookmarksApi),
     BookmarkTrashRepository by BookmarkTrashRepositoryImpl(bookmarksApi, bookmarkDao) {
 
     private val logger = Logger.withTag("BookmarksRepository")
 
-    private val uploader = BookmarkUploader(bookmarksApi, bookmarkDao, bookmarkFolderDao, bookmarkTagDao, now)
+    private val uploader =
+        BookmarkUploader(bookmarksApi, bookmarkDao, bookmarkFolderDao, bookmarkTagDao, signOutGuard, now)
 
     /**
      * Anti-clobber: a list never overwrites a row with unsynced local changes, nor one that has changed since the list
@@ -116,6 +119,7 @@ class BookmarksRepositoryImpl(
         duplicated: Boolean?,
         rootOnly: Boolean
     ): Result<List<Bookmark>> = suspendRunCatching {
+        val session = signOutGuard.begin()
         val before = bookmarkDao.getAllBookmarks(account.bookmarksId)
         val response = bookmarksApi.getBookmarks(
             tags = tags,
@@ -135,7 +139,7 @@ class BookmarksRepositoryImpl(
         val bookmarks = response.data?.map { it.toDomain() } ?: emptyList()
 
         // Cache results when fetching without server-only filters
-        if (duplicated == null && unavailable == null && untagged == null) {
+        if (duplicated == null && unavailable == null && untagged == null) session.save {
             try {
                 val accId = account.bookmarksId
                 val now = bookmarkDao.getAllBookmarks(accId)
@@ -199,7 +203,7 @@ class BookmarksRepositoryImpl(
         // The mark is set BEFORE inserting the row and kept until it has its real id: in that gap the
         // queue drain would take it for pending and upload it again (see InFlightUploads).
         return InFlightUploads.track(InFlightUploads.BOOKMARKS, tempId) {
-            createBookmarkOnline(optimistic)
+            signOutGuard.during { createBookmarkOnline(optimistic) }
         }
     }
 
@@ -394,7 +398,7 @@ class BookmarksRepositoryImpl(
         }
     }
 
-    override suspend fun clearLocalCache() {
+    override suspend fun clearLocalCache() = signOutGuard.clear {
         bookmarkDao.deleteAll()
         bookmarkFolderDao.deleteAll()
         bookmarkTagDao.deleteAll()
@@ -403,6 +407,7 @@ class BookmarksRepositoryImpl(
         // Swept by prefix because there is one key per account.
         val stale = settings.keys.filter { it.startsWith(ROOT_HASH_PREFIX) }
         stale.forEach { settings.remove(it) }
+        UploadedIds.forget(UploadedIds.BOOKMARKS, UploadedIds.BOOKMARK_FOLDERS)
         logger.d { "Cleared ${stale.size} persisted root hash(es)" }
     }
 }

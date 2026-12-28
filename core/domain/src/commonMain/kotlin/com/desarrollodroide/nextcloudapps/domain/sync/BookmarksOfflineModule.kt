@@ -14,5 +14,9 @@ class BookmarksOfflineModule(
 
     override fun observePendingCount(account: NextcloudAccount): Flow<Int> = syncManager.observePendingSyncCount(account)
 
-    override suspend fun clearLocalData() = repository.clearLocalCache()
+    override suspend fun clearLocalData() {
+        repository.clearLocalCache()
+        // They say the titles of the bookmarks, and whoever signs in next would read them.
+        syncManager.noticesShown(syncManager.notices.value)
+    }
 }

@@ -80,7 +80,8 @@ class DeckSyncManagerTest {
             boardRepository = fakeBoardRepository,
             stackRepository = fakeStackRepository,
             cardRepository = fakeCardRepository,
-            commentRepository = fakeCommentRepository
+            commentRepository = fakeCommentRepository,
+            signOutGuard = SignOutGuard()
         )
     }
     

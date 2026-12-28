@@ -117,6 +117,7 @@ class NewsSyncManager(
     }
 
     private suspend fun pushPendingChangesInternal(accountId: String): Result<Int> {
+        val session = memory.signOutGuard.begin()
         val pending = newsItemDao.getPendingSyncItems(accountId)
         if (pending.isEmpty()) {
             logger.d { "No pending changes to push" }
@@ -153,7 +154,7 @@ class NewsSyncManager(
                 synced += ids.size
             }
             pendingStar.chunked(PUSH_BATCH).forEach { ids ->
-                memory.starsToCheck += ids
+                session.saveIfOpen { memory.starsToCheck += ids }
                 newsApi.markMultipleItemsStarred(ids)
                 newsItemDao.markStarSyncedIfUnchanged(ids, NewsStarSyncStatus.PENDING_STAR)
                 synced += ids.size
@@ -182,6 +183,7 @@ class NewsSyncManager(
      * Brings the articles changed since the last time, and the folders and feeds as they are now.
      */
     internal suspend fun pullUpdates(accountId: String): Result<Unit> = suspendRunCatching {
+        val session = memory.signOutGuard.begin()
         val lastModified = newsItemDao.getMaxLastModified(accountId)
         if (lastModified == null && newsFeedDao.getFeeds(accountId).isEmpty()) {
             logger.d { "Nothing stored: the initial sync is needed" }
@@ -191,15 +193,17 @@ class NewsSyncManager(
         // The articles are asked for before the feeds and saved after them. That way an article without its feed
         // is of one that has just been deleted. The other way round it could be of a new one, and be refused.
         val updated = lastModified?.let { newsApi.getUpdatedItems(lastModified = it).items }.orEmpty()
-        val feedsResponse = newsApi.refreshSubscriptions(accountId, newsFolderDao, newsFeedDao)
+        val feedsResponse = newsApi.refreshSubscriptions(accountId, newsFolderDao, newsFeedDao, session)
         val feedIds = feedsResponse.feeds.map { it.id }.toSet()
-        newsItemDao.saveUpdates(updated.filter { it.feedId in feedIds }.map { it.toEntity(accountId) })
+        session.saveIfOpen {
+            newsItemDao.saveUpdates(updated.filter { it.feedId in feedIds }.map { it.toEntity(accountId) })
+        }
         // The server has just said how these are, stars included.
         memory.starsToCheck -= updated.map { it.id }.toSet()
 
         // What the server has purged does not come among the updated ones.
         markPurgedAsRead(accountId, feedsResponse.feeds)
-        reconcileStarredCount(accountId, feedsResponse.starredCount)
+        reconcileStarredCount(accountId, feedsResponse.starredCount, session)
 
         logger.d { "Pull complete: ${feedIds.size} feeds, ${updated.size} updated articles" }
     }.onFailure { e -> logger.e(e) { "Pull failed" } }
@@ -244,7 +248,11 @@ class NewsSyncManager(
      * A star put here on an article that the server has purged is accepted and forgotten: the server says nothing of
      * it, neither among the changes nor in the list. That one stays, because it is the only one there is.
      */
-    private suspend fun reconcileStarredCount(accountId: String, serverStarredCount: Int) {
+    private suspend fun reconcileStarredCount(
+        accountId: String,
+        serverStarredCount: Int,
+        session: SignOutGuard.Session
+    ) {
         val localStarredIds = newsItemDao.getStarredSyncedItemIds(accountId).toSet()
         val toCheck = memory.starsToCheck
         if (toCheck.isEmpty() && (localStarredIds - memory.starsOnlyHere).size <= serverStarredCount) return
@@ -267,7 +275,7 @@ class NewsSyncManager(
         }
 
         val onlyHere = (memory.starsOnlyHere + toCheck).intersect(localStarredIds) - serverStarredIds
-        memory.starsOnlyHere = onlyHere
+        session.saveIfOpen { memory.starsOnlyHere = onlyHere }
         memory.starsToCheck -= toCheck
 
         val idsToUnstar = localStarredIds - serverStarredIds - onlyHere

@@ -30,7 +30,8 @@ import kotlin.test.assertNotNull
 class SignInAgainTest {
 
     private val dao = FakeNoteDao()
-    private val notes = NotesRepositoryImpl(FakeNotesServer(), dao)
+    private val guard = SignOutGuard()
+    private val notes = NotesRepositoryImpl(FakeNotesServer(), dao, guard)
 
     /** What was asked when signing in again, and how many changes of `antonio` are still on the device afterwards. */
     private data class Ending(val isAsked: Boolean, val stillWaiting: Int)
@@ -45,7 +46,7 @@ class SignInAgainTest {
         )
         val session = SessionUseCase(
             authRepository = accounts,
-            offlineModules = listOf(NotesOfflineModule(NotesSyncManager(FakeNotesServer(), dao), notes)),
+            offlineModules = listOf(NotesOfflineModule(NotesSyncManager(FakeNotesServer(), dao, guard), notes)),
             clearWebViewCookies = {}
         )
         suspend fun signIn(name: String, address: String, isLosingThem: Boolean = false): Result<Unit> {

@@ -59,6 +59,9 @@ internal class FakeCospendServer : CospendApi {
     fun beforeNext(call: String, block: suspend () -> Unit) { before[call] = block }
     fun afterNext(call: String, block: suspend () -> Unit) { after[call] = block }
 
+    /** The same with any call. */
+    var afterwards: suspend () -> Unit = {}
+
     /** Nothing else is waiting to happen. */
     fun calm() {
         before.clear()
@@ -72,6 +75,7 @@ internal class FakeCospendServer : CospendApi {
         if (projectId != null && projectId !in projects) throw HttpException(401, call)
         val result = block()
         after.keys.firstOrNull { call.startsWith(it) }?.let { after.remove(it)!!() }
+        afterwards()
         return result
     }
 

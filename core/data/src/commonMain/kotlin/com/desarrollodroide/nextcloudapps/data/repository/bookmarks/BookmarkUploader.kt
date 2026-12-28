@@ -11,6 +11,7 @@ import com.desarrollodroide.nextcloudapps.data.database.mappers.flattenToEntitie
 import com.desarrollodroide.nextcloudapps.data.database.mappers.folderIds
 import com.desarrollodroide.nextcloudapps.data.database.mappers.toEntity
 import com.desarrollodroide.nextcloudapps.data.repository.notes.neverReachedTheServer
+import com.desarrollodroide.nextcloudapps.data.sync.SignOutGuard
 import com.desarrollodroide.nextcloudapps.data.sync.UploadedIds
 import com.desarrollodroide.nextcloudapps.model.HttpException
 import com.desarrollodroide.nextcloudapps.model.bookmarks.Bookmark
@@ -79,6 +80,7 @@ internal class BookmarkUploader(
     private val bookmarkDao: BookmarkDao,
     private val folderDao: BookmarkFolderDao,
     private val tagDao: BookmarkTagDao,
+    private val signOutGuard: SignOutGuard,
     private val now: () -> Long
 ) {
     private val logger = Logger.withTag("BookmarkUploader")
@@ -106,10 +108,13 @@ internal class BookmarkUploader(
         if (made == null) return null
         // It can be one that was already there, in more folders.
         val row = made.toEntity(bookmark.accountId).copy(folders = encodeFolderIds(made.folders.ifEmpty { target }))
-        UploadedIds.record(UploadedIds.BOOKMARKS, bookmark.id, row.id)
-        val isJoined = bookmarkDao.replacePendingBookmark(bookmark, row)
-        // It goes on with the id it had.
-        if (!isJoined) UploadedIds.record(UploadedIds.BOOKMARKS, bookmark.id, bookmark.id)
+        val isJoined = signOutGuard.save {
+            UploadedIds.record(UploadedIds.BOOKMARKS, bookmark.id, row.id)
+            bookmarkDao.replacePendingBookmark(bookmark, row).also {
+                // It goes on with the id it had.
+                if (!it) UploadedIds.record(UploadedIds.BOOKMARKS, bookmark.id, bookmark.id)
+            }
+        }
         return Created(if (isJoined) row else bookmark, isInItsFolder = target == wanted)
     }
 
@@ -158,10 +163,12 @@ internal class BookmarkUploader(
         // Somebody else's read-only folder, for example. It is not fixed by trying again.
         if (!e.isServerRejection()) throw e
         logger.w(e) { "The server refuses to delete bookmark ${bookmark.id}" }
-        val isHere = bookmarkDao.getBookmarkById(bookmark.id, bookmark.accountId) != null
         val isEdited = bookmark.id > 0 && bookmark.pendingFields != null
         val before = if (isEdited) BookmarksSyncStatus.PENDING_UPDATE else BookmarksSyncStatus.SYNCED
-        if (isHere) bookmarkDao.upsertBookmark(bookmark.copy(syncStatus = before))
+        signOutGuard.save {
+            val isHere = bookmarkDao.getBookmarkById(bookmark.id, bookmark.accountId) != null
+            if (isHere) bookmarkDao.upsertBookmark(bookmark.copy(syncStatus = before))
+        }
         UiMessage.REASON_NOT_ALLOWED
     }
 
@@ -434,15 +441,17 @@ internal class BookmarkUploader(
         folders: ServerFolders
     ): BookmarkFolderEntity {
         folders.add(server)
-        // First the id: whoever has the folder open looks for it as soon as the row changes.
-        UploadedIds.record(UploadedIds.BOOKMARK_FOLDERS, sent.id, server.id)
-        folderDao.replacePendingFolder(sent, server)
-        bookmarkDao.getAllBookmarks(sent.accountId).filter { sent.id in it.folderIds }.forEach { bookmark ->
-            val folders = bookmark.folderIds.map { if (it == sent.id) server.id else it }
-            bookmarkDao.upsertBookmark(bookmark.copy(folders = encodeFolderIds(folders)))
-        }
-        folderDao.getFolders(sent.accountId).filter { it.parentFolder == sent.id }.forEach {
-            folderDao.upsertFolder(it.copy(parentFolder = server.id))
+        signOutGuard.save {
+            // First the id: whoever has the folder open looks for it as soon as the row changes.
+            UploadedIds.record(UploadedIds.BOOKMARK_FOLDERS, sent.id, server.id)
+            folderDao.replacePendingFolder(sent, server)
+            bookmarkDao.getAllBookmarks(sent.accountId).filter { sent.id in it.folderIds }.forEach { bookmark ->
+                val inside = bookmark.folderIds.map { if (it == sent.id) server.id else it }
+                bookmarkDao.upsertBookmark(bookmark.copy(folders = encodeFolderIds(inside)))
+            }
+            folderDao.getFolders(sent.accountId).filter { it.parentFolder == sent.id }.forEach {
+                folderDao.upsertFolder(it.copy(parentFolder = server.id))
+            }
         }
         return server
     }
@@ -454,7 +463,7 @@ internal class BookmarkUploader(
      * left the device there would be nothing to restore, so its bookmarks stay without a folder, and so does what has not
      * been uploaded yet.
      */
-    suspend fun forgetFolder(accountId: String, folderId: Int) {
+    suspend fun forgetFolder(accountId: String, folderId: Int) = signOutGuard.save {
         val temporary = folderId.isTemporaryFolder()
         val all = folderDao.getFolders(accountId)
         val gone = mutableSetOf(folderId)

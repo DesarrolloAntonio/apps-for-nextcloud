@@ -1,5 +1,6 @@
 package com.desarrollodroide.nextcloudapps.data.repository.notes
 
+import com.desarrollodroide.nextcloudapps.data.sync.SignOutGuard
 import com.desarrollodroide.nextcloudapps.model.notes.NoteDraft
 import com.desarrollodroide.nextcloudapps.data.database.dao.NoteDao
 import com.desarrollodroide.nextcloudapps.data.database.entities.NoteEntity
@@ -50,7 +51,8 @@ class NotesRepositoryImplTest {
         fakeDao = FakeNoteDao()
         repository = NotesRepositoryImpl(
             notesApi = fakeApi,
-            noteDao = fakeDao
+            noteDao = fakeDao,
+            signOutGuard = SignOutGuard()
         )
     }
 

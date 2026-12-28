@@ -21,5 +21,9 @@ class NotesOfflineModule(
             waiting + conflicts
         }
 
-    override suspend fun clearLocalData() = repository.clearLocalCache()
+    override suspend fun clearLocalData() {
+        repository.clearLocalCache()
+        // They say the titles of the notes, and whoever signs in next would read them.
+        syncManager.refusedChangesShown(syncManager.refusedChanges.value)
+    }
 }

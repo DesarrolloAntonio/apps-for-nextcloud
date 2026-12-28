@@ -63,11 +63,13 @@ class BookmarksSyncManager(
     private val bookmarkDao: BookmarkDao,
     private val bookmarkFolderDao: BookmarkFolderDao,
     private val bookmarkTagDao: BookmarkTagDao,
+    private val signOutGuard: SignOutGuard,
     now: () -> Long = ::secondsNow
 ) : BookmarksSyncManagerContract {
     private val logger = Logger.withTag("BookmarksSyncManager")
     private val pushMutex = Mutex()
-    private val uploader = BookmarkUploader(bookmarksApi, bookmarkDao, bookmarkFolderDao, bookmarkTagDao, now)
+    private val uploader =
+        BookmarkUploader(bookmarksApi, bookmarkDao, bookmarkFolderDao, bookmarkTagDao, signOutGuard, now)
 
     private fun accountId(account: NextcloudAccount): String =
         "${account.username}@${account.serverUrl}"
@@ -76,11 +78,12 @@ class BookmarksSyncManager(
 
     override suspend fun pushPending(account: NextcloudAccount): Result<Int> =
         pushMutex.withLock {
+            val session = signOutGuard.begin()
             try {
-                pushPendingInternal(account)
+                signOutGuard.during { pushPendingInternal(account) }
             } finally {
-                // What cannot be created is tried, and refused, every time.
-                _notices.update { (it + noticesNow).distinct() }
+                // They have titles and names in them. And what cannot be created is tried, and refused, every time.
+                if (!session.isOver) _notices.update { (it + noticesNow).distinct() }
                 noticesNow.clear()
             }
         }

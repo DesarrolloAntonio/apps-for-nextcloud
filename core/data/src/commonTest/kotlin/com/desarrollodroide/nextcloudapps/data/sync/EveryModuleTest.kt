@@ -13,6 +13,8 @@ import com.desarrollodroide.nextcloudapps.data.repository.deck.FakeDeckServer
 import com.desarrollodroide.nextcloudapps.data.tripbook.TripbookType
 import com.desarrollodroide.nextcloudapps.data.tripbook.string
 import com.desarrollodroide.nextcloudapps.data.tripbook.uuidV7
+import com.desarrollodroide.nextcloudapps.domain.sync.BookmarksSyncManagerContract
+import com.desarrollodroide.nextcloudapps.domain.sync.NotesSyncManagerContract
 import com.desarrollodroide.nextcloudapps.domain.sync.OfflineModule
 import com.desarrollodroide.nextcloudapps.domain.usecase.deck.ManageBoardUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.ObservePendingOfflineChangesUseCase
@@ -21,6 +23,7 @@ import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.SyncAllPendin
 import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.UnsentChangesException
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.PollResponse
+import com.desarrollodroide.nextcloudapps.model.bookmarks.UpdateBookmarkRequest
 import com.desarrollodroide.nextcloudapps.model.cospend.CospendBillDraft
 import com.desarrollodroide.nextcloudapps.model.cospend.CospendMember
 import com.desarrollodroide.nextcloudapps.model.cospend.toDraft
@@ -168,33 +171,11 @@ class EveryModuleTest {
         assertEquals(4, onlyHere, "the note, the task and the expense with two versions, and the place without a name")
     }
 
-    /** How many rows are in each table, and how many things are known about the server. */
-    private fun kept(): Map<String, Int> = with(modules) {
-        val deck = deckDatabase.store
-        mapOf(
-            "bookmarks" to bookmarkDao.stored.size, "bookmark folders" to bookmarkFolderDao.stored.size,
-            "bookmark tags" to bookmarkTagDao.stored.size, "bookmark hashes" to bookmarksSettings.keys.size,
-            "boards" to deck.boards.size, "stacks" to deck.stacks.size, "cards" to deck.cards.size,
-            "card copies" to deck.cloneOps.size, "Deck ETags" to deckSettings.keys.size,
-            "news folders" to newsRoom.folders.value.size, "feeds" to newsRoom.feeds.value.size,
-            "articles" to newsRoom.items.value.size, "whether News is whole" to if (newsMemory.hasAllArticles) 1 else 0,
-            "notes" to noteDao.stored.size,
-            "tasks" to tasksDao.tasks.value.size, "task lists" to tasksDao.lists.value.size,
-            "task accounts" to tasksDao.accounts.size,
-            "places" to tripbookStore.data.value.rows.size, "place changes" to tripbookStore.data.value.entries.size,
-            "Tripbook cursor" to listOfNotNull(tripbookStore.data.value.state).size,
-            "photo uploads" to tripbookDao.uploads.value.size, "routes" to tripbookDao.routes.value.size,
-            "trip downloads" to tripbookDao.downloads.value.size, "trip photos" to tripbookDao.offlinePhotos.value.size,
-            "who the user is in Cospend" to listOfNotNull(cospendStore.account).size,
-            "projects" to cospendStore.projects.size, "expenses" to cospendStore.bills.size,
-            "expense changes" to cospendStore.entries.size
-        )
-    }
-
-    /** And of what is not changed offline above. */
+    /** Something in the tables that [changeOffline] leaves empty. */
     private suspend fun fillTheRest() = with(modules) {
         bookmarkTagDao.upsertTags(listOf(BookmarkTagEntity("kotlin", accountId = "ana@https://c")))
         bookmarksSettings.putString("bookmarks_root_hash_1", "abc")
+        newsMemory.starsToCheck = setOf(1)
         deckDatabase.pendingCloneOpDao().insert(PendingCloneOpEntity(-9, milk.id, board.id, todo.id))
         val owner = "ana@https://c"
         tripbookDao.putUpload(TripbookPhotoUploadEntity(owner, "photo", "uploads/photo.jpg", "image/jpeg", 0))
@@ -209,18 +190,46 @@ class EveryModuleTest {
         download()
         changeOffline()
         fillTheRest()
-        val before = kept()
+        val before = modules.kept()
         assertEquals(emptyMap(), before.filterValues { it == 0 }, "without anything to delete it would prove nothing")
 
         val asked = session.startSession(account("maria")).exceptionOrNull()
 
         assertIs<UnsentChangesException>(asked)
         assertEquals("ana", asked.owner.username)
-        assertEquals(before, kept(), "nothing is deleted yet")
+        assertEquals(before, modules.kept(), "nothing is deleted yet")
 
         session.startSession(account("maria"), discardUnsentChanges = true).getOrThrow()
 
-        assertEquals(emptyMap(), kept().filterValues { it != 0 })
+        assertEquals(emptyMap(), modules.kept().filterValues { it != 0 })
+    }
+
+    @Test
+    fun `what the server has refused is not told to the next account`() = runTest {
+        // They say the titles of what the one before had.
+        download()
+        with(modules) {
+            val note = notesServer.add("Ideas", "Theirs").id
+            val folder = bookmarksServer.addFolder("Later")
+            val mark = bookmarksServer.add("https://example.org", "Example")
+            notes.getNotes(ana).getOrThrow()
+            bookmarks.getFolderHierarchy(ana).getOrThrow()
+            bookmarks.getBookmarks(ana).getOrThrow()
+            notes.saveDraft(ana, note, NoteDraft("Ideas", "Mine", ""), NoteDraft("Ideas", "Theirs", "")).getOrThrow()
+            bookmarksServer.isOffline = true
+            bookmarks.updateBookmark(ana, mark, UpdateBookmarkRequest(folders = listOf(folder))).getOrThrow()
+            bookmarksServer.isOffline = false
+            notesServer.change(note) { it.copy(readonly = true) }
+            bookmarksServer.trashFolder(folder)
+        }
+        modules.koin.get<SyncAllPendingChangesUseCase>()()
+        fun told() = modules.koin.get<NotesSyncManagerContract>().refusedChanges.value.size to
+            modules.koin.get<BookmarksSyncManagerContract>().notices.value.size
+        assertEquals(1 to 1, told())
+
+        session.startSession(account("maria"), discardUnsentChanges = true).getOrThrow()
+
+        assertEquals(0 to 0, told())
     }
 
     @Test
@@ -232,7 +241,7 @@ class EveryModuleTest {
 
         session.startSession(account("maria"), discardUnsentChanges = true).getOrThrow()
 
-        val kept = kept()
+        val kept = modules.kept()
         assertEquals(0, kept["Deck ETags"])
         assertEquals(listOf(0, 0, 0), listOf(kept["bookmarks"], kept["articles"], kept["notes"]))
     }

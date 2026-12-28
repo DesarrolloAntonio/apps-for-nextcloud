@@ -5,6 +5,7 @@ import com.desarrollodroide.nextcloudapps.common.utils.suspendRunCatching
 import com.desarrollodroide.nextcloudapps.data.database.DeckDatabase
 import com.desarrollodroide.nextcloudapps.data.database.inOneTransaction
 import com.desarrollodroide.nextcloudapps.data.database.mappers.toEntity
+import com.desarrollodroide.nextcloudapps.data.sync.SignOutGuard
 import com.desarrollodroide.nextcloudapps.data.sync.UploadedIds
 import com.desarrollodroide.nextcloudapps.domain.repository.deck.attachment.AttachmentRepository
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
@@ -16,6 +17,7 @@ import com.desarrollodroide.nextcloudapps.network.mapper.toDomain
 class AttachmentRepositoryImpl(
     private val attachmentsApi: DeckAttachmentsApi,
     private val database: DeckDatabase,
+    private val signOutGuard: SignOutGuard,
     /** Only the tests set it: a transaction needs the connections of the real Room. */
     private val inTransaction: suspend (suspend () -> Unit) -> Unit = { database.inOneTransaction(it) }
 ) : AttachmentRepository {
@@ -28,6 +30,7 @@ class AttachmentRepositoryImpl(
         stackId: Int,
         cardId: Int
     ): Result<List<Attachment>> = suspendRunCatching {
+        val session = signOutGuard.begin()
         val card = UploadedIds.deck(cardId)
         // The server does not know the card yet: it would answer the same 403 as to someone without permission.
         if (card < 0) return Result.success(emptyList())
@@ -39,7 +42,9 @@ class AttachmentRepositoryImpl(
 
         // What the server sends is the whole list: whatever else is cached is gone.
         suspendRunCatching {
-            database.attachmentDao().replaceAttachmentsForCard(card, attachments.map { it.toEntity() })
+            session.save {
+                database.attachmentDao().replaceAttachmentsForCard(card, attachments.map { it.toEntity() })
+            }
         }.onFailure { logger.w(it) { "Failed to cache the attachments of card $card" } }
         attachments
     }.onFailure { logger.e(it) { "Failed to get attachments for card $cardId" } }
@@ -90,6 +95,7 @@ class AttachmentRepositoryImpl(
     private suspend fun changeHere(cardId: Int, added: Int, change: suspend () -> Unit) {
         suspendRunCatching {
             inTransaction {
+                // Nor if the session has been closed: then there is no card.
                 val card = database.cardDao().getCardById(cardId) ?: return@inTransaction
                 // With the others still to be asked for, one alone would look like all of them.
                 val isAllHere = database.attachmentDao().getAttachmentsForCard(cardId).size == card.attachmentCount

@@ -4,6 +4,8 @@ import com.desarrollodroide.nextcloudapps.domain.repository.nextcloud.AuthReposi
 import com.desarrollodroide.nextcloudapps.domain.repository.UserRepository
 import com.desarrollodroide.nextcloudapps.domain.sync.OfflineModule
 import com.desarrollodroide.nextcloudapps.model.*
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.flowOf
@@ -130,7 +132,11 @@ class FakeAuthRepository : AuthRepository {
     }
 
     val revokedPasswords = mutableListOf<NextcloudAccount>()
-    override suspend fun revokeAppPassword(account: NextcloudAccount) { revokedPasswords += account }
+    var onRevoke: () -> Unit = {}
+    override suspend fun revokeAppPassword(account: NextcloudAccount) {
+        onRevoke()
+        revokedPasswords += account
+    }
     override suspend fun clearSession() {
         clearSessionCalls.add(Unit)
         _sessionState.value = null
@@ -191,6 +197,8 @@ class FakeOfflineModule(
     override fun observeOnlyHereCount(account: NextcloudAccount) = flowOf(waiting + waitingForTheUser)
 
     override suspend fun clearLocalData() {
+        // As the database does: nothing is done for whoever has been cancelled.
+        currentCoroutineContext().ensureActive()
         clears++
         diary += "clear $name"
         onClear()

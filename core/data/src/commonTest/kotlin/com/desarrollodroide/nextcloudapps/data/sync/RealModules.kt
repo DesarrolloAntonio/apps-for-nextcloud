@@ -61,26 +61,29 @@ internal class RealModules {
 
     val notesServer = FakeNotesServer(lastId = 50_000)
     val noteDao = FakeNoteDao()
-    val notes = NotesRepositoryImpl(notesServer, noteDao)
+    private val notesGuard = SignOutGuard()
+    val notes = NotesRepositoryImpl(notesServer, noteDao, notesGuard)
 
     val bookmarksServer = FakeBookmarksServer()
     val bookmarkDao = FakeBookmarkDao()
     val bookmarkFolderDao = FakeBookmarkFolderDao()
     val bookmarkTagDao = FakeBookmarkTagDao()
     val bookmarksSettings = MapSettings()
-    val bookmarks =
-        BookmarksRepositoryImpl(bookmarksServer, bookmarkDao, bookmarkFolderDao, bookmarkTagDao, bookmarksSettings)
+    private val bookmarksGuard = SignOutGuard()
+    val bookmarks = BookmarksRepositoryImpl(
+        bookmarksServer, bookmarkDao, bookmarkFolderDao, bookmarkTagDao, bookmarksSettings, bookmarksGuard
+    )
 
     val deckServer = FakeDeckServer()
     val deckDatabase = FakeDeckDatabase()
     val deckSettings = MapSettings()
-    val boards = BoardRepositoryImpl(deckServer, StubActivityApi(), deckDatabase, deckSettings, { it() }) { 0 }
-    val stacks = StackRepositoryImpl(deckServer, deckDatabase, deckSettings, inTransaction = { it() })
-    val deckQueue = DeckSyncManager(
-        deckServer, deckServer, boards, stacks,
-        CardRepositoryImpl(deckServer, deckDatabase, stacks, { it() }) { 0 },
-        CommentRepositoryImpl(deckServer, deckDatabase, { it() })
-    )
+    private val deckGuard = SignOutGuard()
+    val boards =
+        BoardRepositoryImpl(deckServer, StubActivityApi(), deckDatabase, deckSettings, deckGuard, { it() }) { 0 }
+    val stacks = StackRepositoryImpl(deckServer, deckDatabase, deckSettings, deckGuard, { it() })
+    val cards = CardRepositoryImpl(deckServer, deckDatabase, stacks, deckGuard, { it() }) { 0 }
+    val comments = CommentRepositoryImpl(deckServer, deckDatabase, deckGuard, { it() })
+    val deckQueue = DeckSyncManager(deckServer, deckServer, boards, stacks, cards, comments, deckGuard)
 
     val newsServer = FakeNewsServer()
     val newsRoom = FakeNewsRoom()
@@ -119,10 +122,12 @@ internal class RealModules {
                 single<AuthRepository> { accounts }
                 single { PlatformAccountData {} }
                 single<NotesRepository> { notes }
-                single<NotesSyncManagerContract> { NotesSyncManager(notesServer, noteDao) }
+                single<NotesSyncManagerContract> { NotesSyncManager(notesServer, noteDao, notesGuard) }
                 single<BookmarksRepository> { bookmarks }
                 single<BookmarksSyncManagerContract> {
-                    BookmarksSyncManager(bookmarksServer, bookmarkDao, bookmarkFolderDao, bookmarkTagDao)
+                    BookmarksSyncManager(
+                        bookmarksServer, bookmarkDao, bookmarkFolderDao, bookmarkTagDao, bookmarksGuard
+                    )
                 }
                 single<BoardRepository> { boards }
                 single<StackRepository> { stacks }
@@ -140,4 +145,28 @@ internal class RealModules {
             }
         )
     }.koin
+
+    /** How many rows are in each table, and how many things are known about the server. */
+    fun kept(): Map<String, Int> {
+        val deck = deckDatabase.store
+        return mapOf(
+            "bookmarks" to bookmarkDao.stored.size, "bookmark folders" to bookmarkFolderDao.stored.size,
+            "bookmark tags" to bookmarkTagDao.stored.size, "bookmark hashes" to bookmarksSettings.keys.size,
+            "boards" to deck.boards.size, "stacks" to deck.stacks.size, "cards" to deck.cards.size,
+            "card copies" to deck.cloneOps.size, "Deck ETags" to deckSettings.keys.size,
+            "news folders" to newsRoom.folders.value.size, "feeds" to newsRoom.feeds.value.size,
+            "articles" to newsRoom.items.value.size, "whether News is whole" to if (newsMemory.hasAllArticles) 1 else 0,
+            "stars to check" to newsMemory.starsToCheck.size + newsMemory.starsOnlyHere.size,
+            "notes" to noteDao.stored.size,
+            "tasks" to tasksDao.tasks.value.size, "task lists" to tasksDao.lists.value.size,
+            "task accounts" to tasksDao.accounts.size,
+            "places" to tripbookStore.data.value.rows.size, "place changes" to tripbookStore.data.value.entries.size,
+            "Tripbook cursor" to listOfNotNull(tripbookStore.data.value.state).size,
+            "photo uploads" to tripbookDao.uploads.value.size, "routes" to tripbookDao.routes.value.size,
+            "trip downloads" to tripbookDao.downloads.value.size, "trip photos" to tripbookDao.offlinePhotos.value.size,
+            "who the user is in Cospend" to listOfNotNull(cospendStore.account).size,
+            "projects" to cospendStore.projects.size, "expenses" to cospendStore.bills.size,
+            "expense changes" to cospendStore.entries.size
+        )
+    }
 }

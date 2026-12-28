@@ -34,6 +34,9 @@ internal object UploadedIds {
         it - (module to realId) + ((module to tempId) to realId)
     }
 
+    /** The ones of an account that has left. */
+    fun forget(vararg modules: String) = ids.update { all -> all.filterKeys { (module, _) -> module !in modules } }
+
     const val NOTES = InFlightUploads.NOTES
     const val DECK = InFlightUploads.DECK
     const val BOOKMARKS = InFlightUploads.BOOKMARKS

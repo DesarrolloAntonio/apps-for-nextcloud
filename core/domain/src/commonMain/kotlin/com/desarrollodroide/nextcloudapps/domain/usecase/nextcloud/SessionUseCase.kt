@@ -7,8 +7,10 @@ import com.desarrollodroide.nextcloudapps.common.utils.clearWebViewSession
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.SavedCredentials
 import com.desarrollodroide.nextcloudapps.model.SessionInfo
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
 
 /**
  * What each platform keeps of an account by its own means: the images that have been seen, and the last board, category
@@ -109,31 +111,32 @@ class SessionUseCase(
     /**
      * Signs out and deletes from the device every trace of the previous account, and its app password from the server.
      *
-     * The ORDER matters: the caches are cleaned BEFORE dropping the session. The other way round, a cleanup
-     * step that needs the account (or that triggers a read) finds itself without a session.
+     * The ORDER matters: the session goes FIRST. While it is open anybody can start a download, and one that starts
+     * after its table has been emptied would leave this account there: the server takes seconds to delete the password.
+     * If the app dies halfway, whose the data is has not been forgotten: see [startSession].
      *
-     * Each step is isolated, so that one failure does not leave the rest of the account on disk.
+     * Each step is isolated, so that one failure does not leave the rest of the account on disk. And once it has begun it
+     * goes on to the end, also if whoever asked for it is gone.
      *
      * It also deletes the changes that have not been uploaded: the UI warns first with
      * [ObservePendingOfflineChangesUseCase].
      */
-    suspend fun logout() {
+    suspend fun logout() = withContext(NonCancellable) {
         logger.d { "Logging out user" }
 
+        var account: NextcloudAccount? = null
+        step("account") { account = authRepository.getCurrentSession() }
+        step("session") { authRepository.clearSession() }
+
         clearLocalData()
+        step("owner of the data") { authRepository.setLocalDataOwner(null) }
 
         // With the WebView session cookie still there, "Add account" would open the login page already
         // authenticated as the previous user.
         step("WebView cookies") { clearWebViewCookies() }
 
         // Otherwise it would go on opening the account, and one more would be left on the server for each sign-in.
-        step("app password") { authRepository.getCurrentSession()?.let { authRepository.revokeAppPassword(it) } }
-
-        // The session goes last: any of the cleanups above may need it.
-        step("session") {
-            authRepository.clearSession()
-            authRepository.setLocalDataOwner(null)
-        }
+        step("app password") { account?.let { authRepository.revokeAppPassword(it) } }
 
         logger.d { "Logout finished" }
     }

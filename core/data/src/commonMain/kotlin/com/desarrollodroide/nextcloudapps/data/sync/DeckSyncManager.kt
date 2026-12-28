@@ -27,7 +27,8 @@ class DeckSyncManager(
     boardRepository: BoardRepository,
     private val stackRepository: StackRepository,
     cardRepository: CardRepository,
-    commentRepository: CommentRepository
+    commentRepository: CommentRepository,
+    private val signOutGuard: SignOutGuard
 ) : SyncManager {
     private val logger = Logger.withTag("DeckSyncManager")
 
@@ -62,12 +63,12 @@ class DeckSyncManager(
         serverBoards: MutableList<Board>?
     ): Result<Int> = drainMutex.withLock { drain(serverBoards) }
 
-    private suspend fun drain(serverBoards: MutableList<Board>?): Result<Int> {
+    private suspend fun drain(serverBoards: MutableList<Board>?): Result<Int> = signOutGuard.during {
         // All the boards with their lists are a long answer to ask for when nothing goes up. What somebody is waiting
         // for is going up on its own, and most of the times it is all that there is.
         if (serverBoards == null) {
             uploadsOfTheUser.forEach { oneAtATime -> oneAtATime { } }
-            if (getPendingSyncCount() == 0) return Result.success(0)
+            if (getPendingSyncCount() == 0) return@during Result.success(0)
         }
         var synced = 0
 
@@ -79,7 +80,7 @@ class DeckSyncManager(
             currentCoroutineContext().ensureActive()
         }
 
-        return suspendRunCatching {
+        suspendRunCatching {
             // `details = true`: the twin adoption for stacks looks at `board.stacks`, and without details
             // the server sends them empty.
             val currentServerBoards = serverBoards ?: deckApi.getBoards(details = true)

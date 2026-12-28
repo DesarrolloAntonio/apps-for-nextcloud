@@ -89,12 +89,12 @@ class SignedInWithEmailTest {
             folderEntity(index + 1, "antonio@example.com@https://c").copy(userId = owner)
         }
         val bookmarks = BookmarksRepositoryImpl(
-            FakeBookmarksApi(), FakeBookmarkDao(), folders, FakeBookmarkTagDao(), MapSettings()
+            FakeBookmarksApi(), FakeBookmarkDao(), folders, FakeBookmarkTagDao(), MapSettings(), SignOutGuard()
         )
         val destinations = ExportShareDestinationsUseCase(
             auth,
             ObserveBoardsUseCase(auth, phone.app.boards, phone.app.stacks),
-            GetNotesUseCase(NotesRepositoryImpl(FakeNotesServer(), FakeNoteDao())),
+            GetNotesUseCase(NotesRepositoryImpl(FakeNotesServer(), FakeNoteDao(), SignOutGuard())),
             ManageFoldersUseCase(bookmarks)
         )
 

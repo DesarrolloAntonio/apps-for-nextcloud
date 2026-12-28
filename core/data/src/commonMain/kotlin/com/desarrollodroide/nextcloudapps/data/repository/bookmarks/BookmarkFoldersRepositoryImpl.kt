@@ -11,6 +11,7 @@ import com.desarrollodroide.nextcloudapps.data.database.mappers.flattenToEntitie
 import com.desarrollodroide.nextcloudapps.data.database.mappers.folderIds
 import com.desarrollodroide.nextcloudapps.data.database.mappers.toDomain
 import com.desarrollodroide.nextcloudapps.data.sync.InFlightUploads
+import com.desarrollodroide.nextcloudapps.data.sync.SignOutGuard
 import com.desarrollodroide.nextcloudapps.data.sync.TempIds
 import com.desarrollodroide.nextcloudapps.data.sync.UploadedIds
 import com.desarrollodroide.nextcloudapps.domain.repository.bookmarks.BookmarkFoldersRepository
@@ -41,11 +42,13 @@ internal class BookmarkFoldersRepositoryImpl(
     private val bookmarkFolderDao: BookmarkFolderDao,
     bookmarkTagDao: BookmarkTagDao,
     private val settings: Settings,
+    private val signOutGuard: SignOutGuard,
     now: () -> Long
 ) : BookmarkFoldersRepository {
 
     private val logger = Logger.withTag("BookmarkFoldersRepository")
-    private val uploader = BookmarkUploader(bookmarksApi, bookmarkDao, bookmarkFolderDao, bookmarkTagDao, now)
+    private val uploader =
+        BookmarkUploader(bookmarksApi, bookmarkDao, bookmarkFolderDao, bookmarkTagDao, signOutGuard, now)
 
     /**
      * The folders that a download must not touch: the ones with unsynced local changes, and the ones that have changed
@@ -80,12 +83,13 @@ internal class BookmarkFoldersRepositoryImpl(
         root: Int,
         layers: Int?
     ): Result<List<Folder>> = suspendRunCatching {
+        val session = signOutGuard.begin()
         val before = bookmarkFolderDao.getFolders(account.bookmarksId)
         val response = bookmarksApi.getFolderHierarchy(root, layers)
         val folders = response.data?.map { it.toDomain() } ?: emptyList()
 
         // Cache folders (flatten hierarchy for storage), never clobbering pending offline rows.
-        if (root == -1) {
+        if (root == -1) session.save {
             try {
                 val accId = account.bookmarksId
                 val protected = protectedFolderIds(accId, before)
@@ -138,7 +142,9 @@ internal class BookmarkFoldersRepositoryImpl(
             if (parent.isTemporaryFolder()) return@track Result.success(optimistic.toDomain())
 
             try {
-                val real = uploader.create(optimistic, ServerFolders(bookmarksApi), account.uid)
+                val real = signOutGuard.during {
+                    uploader.create(optimistic, ServerFolders(bookmarksApi), account.uid)
+                }
                 logger.d { "✅ Folder synced: $tempId → ${real?.id}" }
                 Result.success((real ?: optimistic).toDomain())
             } catch (e: Exception) {
@@ -255,8 +261,12 @@ internal class BookmarkFoldersRepositoryImpl(
         folderId: Int,
         fields: List<String>
     ): Result<String> = suspendRunCatching {
+        hashSession = signOutGuard.begin()
         bookmarksApi.getFolderHash(folderId, fields).data
     }
+
+    /** The one there was when the last hash was asked for. It is kept later, once everything it speaks of is here. */
+    private var hashSession: SignOutGuard.Session? = null
 
     // Root-hash persistence (change detection). Kept per account in Settings, so it outlives the ViewModel:
     // reopening an unchanged account can skip the whole /bookmark download.
@@ -265,9 +275,8 @@ internal class BookmarkFoldersRepositoryImpl(
         return stored.ifBlank { null }
     }
 
-    override suspend fun setPersistedRootHash(account: NextcloudAccount, hash: String) {
-        settings[rootHashKey(account)] = hash
-    }
+    override suspend fun setPersistedRootHash(account: NextcloudAccount, hash: String) =
+        (hashSession ?: signOutGuard.begin()).save { settings[rootHashKey(account)] = hash }
 
     /**
      * The number is the version of what is kept in Room. Changing it downloads everything once more: the tags with a

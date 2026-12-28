@@ -82,6 +82,9 @@ class FakeBookmarksServer(base: BookmarksApi = FakeBookmarksApi()) : BookmarksAp
     fun beforeNext(call: String, what: suspend () -> Unit) { before[call] = what }
     fun afterNext(call: String, what: suspend () -> Unit) { after[call] = what }
 
+    /** The same before any answer. */
+    var afterwards: suspend () -> Unit = {}
+
     fun calm() {
         isOffline = false
         before.clear()
@@ -97,6 +100,7 @@ class FakeBookmarksServer(base: BookmarksApi = FakeBookmarksApi()) : BookmarksAp
         before.remove(call)?.invoke()
         val result = block()
         after.remove(call)?.invoke()
+        afterwards()
         return result
     }
 

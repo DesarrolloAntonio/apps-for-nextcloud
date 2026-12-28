@@ -9,6 +9,7 @@ import com.desarrollodroide.nextcloudapps.data.database.mappers.serverNames
 import com.desarrollodroide.nextcloudapps.data.database.mappers.tagList
 import com.desarrollodroide.nextcloudapps.data.database.mappers.toBookmarkTagEntity
 import com.desarrollodroide.nextcloudapps.data.sync.InFlightUploads
+import com.desarrollodroide.nextcloudapps.data.sync.SignOutGuard
 import com.desarrollodroide.nextcloudapps.domain.repository.bookmarks.BookmarkTagsRepository
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.bookmarks.*
@@ -23,7 +24,8 @@ import kotlinx.coroutines.flow.map
 internal class BookmarkTagsRepositoryImpl(
     private val bookmarksApi: BookmarksApi,
     private val bookmarkDao: BookmarkDao,
-    private val bookmarkTagDao: BookmarkTagDao
+    private val bookmarkTagDao: BookmarkTagDao,
+    private val signOutGuard: SignOutGuard
 ) : BookmarkTagsRepository {
 
     private val logger = Logger.withTag("BookmarkTagsRepository")
@@ -32,12 +34,15 @@ internal class BookmarkTagsRepositoryImpl(
         account: NextcloudAccount
     ): Result<List<String>> {
         val accId = account.bookmarksId
+        val session = signOutGuard.begin()
         return try {
             val serverTags = bookmarksApi.getTags()
-            try {
-                reconcileTagCache(accId, serverTags)
-            } catch (e: Exception) {
-                logger.w(e) { "Failed to cache tags" }
+            session.save {
+                try {
+                    reconcileTagCache(accId, serverTags)
+                } catch (e: Exception) {
+                    logger.w(e) { "Failed to cache tags" }
+                }
             }
             // Return the reconciled local view so optimistic offline renames/deletes stay reflected.
             Result.success(cachedTagNames(accId))
@@ -112,6 +117,7 @@ internal class BookmarkTagsRepositoryImpl(
         // Another tag is going up: the queue takes this one.
         if (InFlightUploads.isInFlight(BOOKMARK_TAGS, ALL_TAGS)) return Result.success(Unit)
 
+        val session = signOutGuard.begin()
         return try {
             InFlightUploads.track(BOOKMARK_TAGS, ALL_TAGS) {
                 (serverNames - newTag).forEach { bookmarksApi.renameTag(it, RenameTagRequest(name = newTag).toDTO()) }
@@ -126,17 +132,16 @@ internal class BookmarkTagsRepositoryImpl(
             if (serverTags != null && newTag !in serverTags) {
                 logger.w { "The server accepted the rename '$originalName'→'$newTag' but did not apply it" }
                 // Undo the optimistic write so the screen does not lie.
-                bookmarkTagDao.renamePendingTag(
-                    newTag,
-                    id,
-                    BookmarkTagEntity(
-                        name = originalName,
-                        accountId = id,
-                        syncStatus = BookmarksSyncStatus.SYNCED,
-                        pendingOldName = null
-                    )
+                val original = BookmarkTagEntity(
+                    name = originalName,
+                    accountId = id,
+                    syncStatus = BookmarksSyncStatus.SYNCED,
+                    pendingOldName = null
                 )
-                rewriteTagInBookmarks(id, newTag, originalName)
+                session.save {
+                    bookmarkTagDao.renamePendingTag(newTag, id, original)
+                    rewriteTagInBookmarks(id, newTag, originalName)
+                }
                 return Result.failure(
                     NotPossibleException(UiMessage.TAG_STILL_THERE.text(originalName))
                 )

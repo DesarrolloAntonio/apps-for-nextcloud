@@ -11,6 +11,7 @@ import com.desarrollodroide.nextcloudapps.data.database.mappers.toEntity
 import com.desarrollodroide.nextcloudapps.data.sync.DeckCommentsUpload
 import com.desarrollodroide.nextcloudapps.data.sync.RefusedChanges
 import com.desarrollodroide.nextcloudapps.data.sync.RowChange
+import com.desarrollodroide.nextcloudapps.data.sync.SignOutGuard
 import com.desarrollodroide.nextcloudapps.data.sync.TempIds
 import com.desarrollodroide.nextcloudapps.data.sync.UploadedIds
 import com.desarrollodroide.nextcloudapps.data.sync.canBe
@@ -27,7 +28,6 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withContext
 import kotlin.time.Clock
 import kotlin.time.ExperimentalTime
 import kotlin.time.Instant
@@ -36,8 +36,9 @@ import kotlin.time.Instant
 class CommentRepositoryImpl(
     private val commentsApi: DeckCommentsApi,
     private val database: DeckDatabase,
+    private val signOutGuard: SignOutGuard,
     /** Only the tests set it: a transaction needs the connections of the real Room. */
-    private val inTransaction: suspend (suspend () -> Unit) -> Unit = { database.inOneTransaction(it) },
+    private val transaction: suspend (suspend () -> Unit) -> Unit = { database.inOneTransaction(it) },
     /** In seconds. */
     private val now: () -> Long = { Clock.System.now().epochSeconds }
 ) : CommentRepository {
@@ -47,9 +48,15 @@ class CommentRepositoryImpl(
     private val uploader = DeckCommentsUpload(commentsApi, this)
     private val uploadMutex = Mutex()
 
+    /** All or nothing, and nothing if the session is over. */
+    private suspend fun inTransaction(write: suspend () -> Unit) = signOutGuard.save { transaction(write) }
+
     override suspend fun oneUploadAtATime(block: suspend () -> Unit) = uploadMutex.withLock { block() }
 
-    override suspend fun getComments(account: NextcloudAccount, cardId: Int): Result<List<Comment>> {
+    override suspend fun getComments(
+        account: NextcloudAccount,
+        cardId: Int
+    ): Result<List<Comment>> = signOutGuard.during {
         val card = UploadedIds.deck(cardId)
         val isUpToDate = suspendRunCatching {
             // The server does not know the card yet: all its comments are here.
@@ -59,11 +66,11 @@ class CommentRepositoryImpl(
             }
         }
         val here = suspendRunCatching { commentDao.getVisibleCommentsByCardId(card).toDomainWithReplyTo() }
-        val failure = isUpToDate.exceptionOrNull() ?: return here
+        val failure = isUpToDate.exceptionOrNull() ?: return@during here
         logger.w(failure) { "Failed to get comments from server, using cached data" }
         // The cache only replaces the server if it has something. Returned empty as a success, it
         // would say "no comments" for a card that could not be queried.
-        return if (here.getOrNull().isNullOrEmpty()) Result.failure(failure) else here
+        if (here.getOrNull().isNullOrEmpty()) Result.failure(failure) else here
     }
 
     /** All of them: the server gives them by pages, and what is not asked for here cannot be read anywhere. */
@@ -107,7 +114,7 @@ class CommentRepositoryImpl(
         cardId: Int,
         message: String,
         parentId: Int?
-    ): Result<Comment> = withContext(NonCancellable) {
+    ): Result<Comment> = signOutGuard.during(NonCancellable) {
         suspendRunCatching {
             val parent = parentId?.let { idNow(it) }
             val written = Comment(
@@ -140,7 +147,7 @@ class CommentRepositoryImpl(
         cardId: Int,
         commentId: Int,
         message: String
-    ): Result<Comment> = withContext(NonCancellable) {
+    ): Result<Comment> = signOutGuard.during(NonCancellable) {
         suspendRunCatching {
             val id = idNow(commentId)
             var edit: RowChange<CommentEntity>? = null
@@ -181,7 +188,7 @@ class CommentRepositoryImpl(
         account: NextcloudAccount,
         cardId: Int,
         commentId: Int
-    ): Result<Unit> = withContext(NonCancellable) {
+    ): Result<Unit> = signOutGuard.during(NonCancellable) {
         suspendRunCatching {
             val id = idNow(commentId)
             inTransaction {
@@ -269,9 +276,9 @@ class CommentRepositoryImpl(
 
     override suspend fun commentUploaded(sent: Comment, saved: Comment) {
         val isNew = saved.id != sent.id
-        // First the id: whoever has the card open looks for it as soon as the row changes.
-        if (sent.id < 0) UploadedIds.record(UploadedIds.DECK, sent.id, saved.id)
         inTransaction {
+            // First the id: whoever has the card open looks for it as soon as the row changes.
+            if (sent.id < 0) UploadedIds.record(UploadedIds.DECK, sent.id, saved.id)
             refused.forget(sent.id)
             val local = commentDao.getCommentById(sent.id)
             if (isNew) {

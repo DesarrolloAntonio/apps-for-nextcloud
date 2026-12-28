@@ -41,7 +41,8 @@ class DeckSyncManagerCardLabelsTest {
             boardRepository = BaseFakeBoardRepository(),
             stackRepository = BaseFakeStackRepository(),
             cardRepository = cardRepository,
-            commentRepository = BaseFakeCommentRepository()
+            commentRepository = BaseFakeCommentRepository(),
+            signOutGuard = SignOutGuard()
         )
     }
 

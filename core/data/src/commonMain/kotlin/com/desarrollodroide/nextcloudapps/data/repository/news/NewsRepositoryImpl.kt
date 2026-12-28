@@ -7,6 +7,7 @@ import com.desarrollodroide.nextcloudapps.data.database.dao.NewsFolderDao
 import com.desarrollodroide.nextcloudapps.data.database.dao.NewsItemDao
 import com.desarrollodroide.nextcloudapps.data.database.mappers.toDomain
 import com.desarrollodroide.nextcloudapps.data.database.mappers.toEntity
+import com.desarrollodroide.nextcloudapps.data.sync.SignOutGuard
 import com.desarrollodroide.nextcloudapps.data.sync.NewsSyncManager
 import com.desarrollodroide.nextcloudapps.data.sync.NewsSyncMemory
 import com.desarrollodroide.nextcloudapps.data.sync.inFolders
@@ -38,10 +39,6 @@ class NewsRepositoryImpl(
     private val logger = Logger.withTag("NewsRepositoryImpl")
 
     private val olderItemsMutex = Mutex()
-
-    /** Between saving a page and deleting everything. It is never held while waiting for the server. */
-    private val saving = Mutex()
-    private var timesCleared = 0
 
     /** Nothing is put in a folder while it is being emptied to delete it. */
     private val arranging = Mutex()
@@ -90,11 +87,12 @@ class NewsRepositoryImpl(
         onProgress: ((itemsSynced: Int) -> Unit)?
     ): Result<Unit> = suspendRunCatching {
         logger.d { "Performing initial sync for account ${account.id}" }
+        val session = memory.signOutGuard.begin()
 
         // Folders and feeds first: they are small and fill the sidebar.
-        newsApi.refreshSubscriptions(account.id, newsFolderDao, newsFeedDao)
+        newsApi.refreshSubscriptions(account.id, newsFolderDao, newsFeedDao, session)
         onProgress?.invoke(0)
-        val total = downloadOlderItems(account.id, isFirst = true, onProgress)
+        val total = downloadOlderItems(account.id, session, isFirst = true, onProgress)
         logger.d { "Initial sync complete: $total articles" }
     }.onFailure { e -> logger.e(e) { "Initial sync failed" } }
 
@@ -102,7 +100,7 @@ class NewsRepositoryImpl(
         // Every return to News asks for it, and a page can take a minute on a slow server.
         if (!olderItemsMutex.tryLock()) return Result.success(0)
         return try {
-            val total = downloadOlderItems(account.id)
+            val total = downloadOlderItems(account.id, memory.signOutGuard.begin())
             if (total > 0) logger.d { "fetchOlderItems: completed $total older articles" }
             Result.success(total)
         } catch (e: CancellationException) {
@@ -123,34 +121,34 @@ class NewsRepositoryImpl(
      */
     private suspend fun downloadOlderItems(
         accountId: String,
+        session: SignOutGuard.Session,
         isFirst: Boolean = false,
         onProgress: ((Int) -> Unit)? = null
     ): Int {
-        val timesClearedBefore = timesCleared
         // It is not worked out from the oldest one stored: that one can have come on its own, for having changed.
         if (!newsItemDao.hasItems(accountId)) memory.forgetDownload()
         var total = 0
-        while (timesCleared == timesClearedBefore && !memory.hasAllArticles) {
+        while (!session.isOver && !memory.hasAllArticles) {
             val downTo = memory.downloadedDownTo
             val items = newsApi.getItems(batchSize = pageSize, offset = downTo ?: 0L, getRead = true).items
             val oldest = items.minOfOrNull { it.id }
             // A server that sends again what has already come has nothing else to give, and it would go on for ever.
             val isNew = oldest != null && (downTo == null || oldest < downTo)
-            saving.withLock {
-                // Somebody has signed out while the page was coming: it is of no use, and the next one would be of the
-                // account that has signed in.
-                if (timesCleared != timesClearedBefore) return total
+            val isSaved = session.saveIfOpen {
                 if (isNew) {
                     newsItemDao.saveMissing(accountId, items.map { it.toEntity(accountId) })
                     memory.downloadedDownTo = oldest
                 }
                 if (!isNew || items.size < pageSize) memory.hasAllArticles = true
             }
+            // Somebody has signed out while the page was coming: it is of no use, and the next one would be of the
+            // account that has signed in.
+            if (!isSaved) return total
             if (isNew) {
                 total += items.size
                 onProgress?.invoke(total)
             }
-            if (isFirst && downTo == null) downloadStarred(accountId, timesClearedBefore)
+            if (isFirst && downTo == null) downloadStarred(accountId, session)
         }
         return total
     }
@@ -159,7 +157,7 @@ class NewsRepositoryImpl(
      * What somebody stars is usually old, and with thousands of articles its page can take an hour to come. Until then
      * "Starred" would be empty, as if there were none.
      */
-    private suspend fun downloadStarred(accountId: String, timesClearedBefore: Int) {
+    private suspend fun downloadStarred(accountId: String, session: SignOutGuard.Session) {
         val starred = try {
             newsApi.getItems(batchSize = -1, type = NewsSyncManager.STARRED_ITEMS_TYPE, getRead = true).items
         } catch (e: CancellationException) {
@@ -168,11 +166,7 @@ class NewsRepositoryImpl(
             logger.w(e) { "The starred articles will come with their pages" }
             return
         }
-        saving.withLock {
-            if (timesCleared == timesClearedBefore) {
-                newsItemDao.saveMissing(accountId, starred.map { it.toEntity(accountId) })
-            }
-        }
+        session.saveIfOpen { newsItemDao.saveMissing(accountId, starred.map { it.toEntity(accountId) }) }
     }
 
     // ==================== Item state: optimistic update in Room ====================
@@ -232,12 +226,14 @@ class NewsRepositoryImpl(
         account: NextcloudAccount,
         name: String
     ): Result<NewsFolder> = suspendRunCatching {
+        val session = memory.signOutGuard.begin()
         val folderDto = newsApi.createFolder(name).folders.firstOrNull() ?: error("Failed to create folder")
-        newsFolderDao.upsertFolders(listOf(folderDto.toEntity(account.id)))
+        session.saveIfOpen { newsFolderDao.upsertFolders(listOf(folderDto.toEntity(account.id))) }
         NewsFolder(id = folderDto.id, name = folderDto.name)
     }
 
     override suspend fun deleteFolder(account: NextcloudAccount, folderId: Long): Result<Unit> = arranging.withLock {
+        val session = memory.signOutGuard.begin()
         try {
             // The server deletes a folder with its feeds and all their articles, and what is said here is that they are
             // kept. So they leave first, also the ones that are not known here yet, and it is only deleted when empty.
@@ -256,7 +252,7 @@ class NewsRepositoryImpl(
         } catch (e: Exception) {
             // Some of its feeds may have left already.
             try {
-                newsApi.refreshSubscriptions(account.id, newsFolderDao, newsFeedDao)
+                newsApi.refreshSubscriptions(account.id, newsFolderDao, newsFeedDao, session)
             } catch (again: Exception) {
                 logger.w(again) { "The folder is shown as it was until the next sync" }
             }
@@ -271,10 +267,11 @@ class NewsRepositoryImpl(
         folderId: Long,
         name: String
     ): Result<Unit> = suspendRunCatching {
+        val session = memory.signOutGuard.begin()
         newsApi.renameFolder(folderId, name)
         // Refresh from server
         val foldersResponse = newsApi.getFolders()
-        newsFolderDao.upsertFolders(foldersResponse.folders.map { it.toEntity(account.id) })
+        session.saveIfOpen { newsFolderDao.upsertFolders(foldersResponse.folders.map { it.toEntity(account.id) }) }
     }
 
     override suspend fun markFolderRead(
@@ -294,9 +291,10 @@ class NewsRepositoryImpl(
         folderId: Long?
     ): Result<NewsFeed> = arranging.withLock {
         suspendRunCatching {
-            requireFolder(account.id, folderId)
+            val session = memory.signOutGuard.begin()
+            requireFolder(account.id, folderId, session)
             val feed = newsApi.createFeed(url, folderId).feeds.firstOrNull() ?: error("Failed to create feed")
-            saveFeeds(account.id, listOf(feed))
+            saveFeeds(account.id, listOf(feed), session)
             NewsFeed(
                 id = feed.id, url = feed.url, title = feed.title, faviconLink = feed.faviconLink,
                 added = feed.added, folderId = feed.folderId, unreadCount = feed.unreadCount,
@@ -318,9 +316,10 @@ class NewsRepositoryImpl(
         folderId: Long?
     ): Result<Unit> = arranging.withLock {
         suspendRunCatching {
-            requireFolder(account.id, folderId)
+            val session = memory.signOutGuard.begin()
+            requireFolder(account.id, folderId, session)
             newsApi.moveFeed(feedId, folderId)
-            refreshFeeds(account.id)
+            saveFeeds(account.id, newsApi.getFeeds().feeds, session)
         }
     }
 
@@ -329,26 +328,27 @@ class NewsRepositoryImpl(
         feedId: Long,
         feedTitle: String
     ): Result<Unit> = suspendRunCatching {
+        val session = memory.signOutGuard.begin()
         newsApi.renameFeed(feedId, feedTitle)
-        refreshFeeds(account.id)
+        saveFeeds(account.id, newsApi.getFeeds().feeds, session)
     }
 
-    private suspend fun refreshFeeds(accountId: String) = saveFeeds(accountId, newsApi.getFeeds().feeds)
-
     /** A feed can be in a folder that has been created on the web and is not here until the next sync. */
-    private suspend fun saveFeeds(accountId: String, feeds: List<NewsFeedDTO>) {
-        val folderIds = newsFolderDao.getFolders(accountId).map { it.id }
-        newsFeedDao.upsertFeeds(feeds.map { it.toEntity(accountId) }.inFolders(folderIds))
+    private suspend fun saveFeeds(accountId: String, feeds: List<NewsFeedDTO>, session: SignOutGuard.Session) {
+        session.saveIfOpen {
+            val folderIds = newsFolderDao.getFolders(accountId).map { it.id }
+            newsFeedDao.upsertFeeds(feeds.map { it.toEntity(accountId) }.inFolders(folderIds))
+        }
     }
 
     /**
      * A folder deleted on the web still takes feeds until the server purges it, and then they are deleted with it. If
      * [folderId] is one of those, nothing is put in it and it is no longer offered here.
      */
-    private suspend fun requireFolder(accountId: String, folderId: Long?) {
+    private suspend fun requireFolder(accountId: String, folderId: Long?, session: SignOutGuard.Session) {
         if (folderId == null || folderId == 0L) return
         if (newsApi.getFolders().folders.any { it.id == folderId }) return
-        newsApi.refreshSubscriptions(accountId, newsFolderDao, newsFeedDao)
+        newsApi.refreshSubscriptions(accountId, newsFolderDao, newsFeedDao, session)
         throw NotPossibleException(UiMessage.REASON_PARENT_GONE)
     }
 
@@ -374,8 +374,7 @@ class NewsRepositoryImpl(
 
     override suspend fun clearLocalCache() {
         logger.d { "Clearing all News local cache" }
-        saving.withLock {
-            timesCleared++
+        memory.signOutGuard.clear {
             newsItemDao.deleteAll()
             newsFeedDao.deleteAll()
             newsFolderDao.deleteAll()

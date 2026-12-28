@@ -49,7 +49,8 @@ import kotlinx.coroutines.sync.withLock
  */
 class NotesSyncManager(
     private val notesApi: NotesApi,
-    private val noteDao: NoteDao
+    private val noteDao: NoteDao,
+    private val signOutGuard: SignOutGuard
 ) : NotesSyncManagerContract {
     private val logger = Logger.withTag("NotesSyncManager")
     private val pushMutex = Mutex()
@@ -79,10 +80,12 @@ class NotesSyncManager(
      */
     override suspend fun pushPending(account: NextcloudAccount): Result<Int> =
         pushMutex.withLock {
+            val session = signOutGuard.begin()
             try {
-                pushPendingInternal(account)
+                signOutGuard.during { pushPendingInternal(account) }
             } finally {
-                _refusedChanges.update { it + refusedNow }
+                // They have the titles of the notes in them.
+                if (!session.isOver) _refusedChanges.update { it + refusedNow }
                 refusedNow.clear()
             }
         }
@@ -178,8 +181,10 @@ class NotesSyncManager(
                     favorite = sent.favorite
                 ).orUnreadable().toDomain()
                 // First the id: an open editor looks for it as soon as the row changes.
-                UploadedIds.record(UploadedIds.NOTES, note.id, created.id)
-                noteDao.replacePendingNote(note.id, id, created.toEntity(id))
+                signOutGuard.save {
+                    UploadedIds.record(UploadedIds.NOTES, note.id, created.id)
+                    noteDao.replacePendingNote(note.id, id, created.toEntity(id))
+                }
                 true
             }
         } catch (e: Exception) {
@@ -194,8 +199,10 @@ class NotesSyncManager(
      * id first, so that if the upload fails there is nothing left to recognise.
      */
     private suspend fun adopt(id: String, note: NoteEntity, twin: NoteEntity): Boolean {
-        UploadedIds.record(UploadedIds.NOTES, note.id, twin.id)
-        noteDao.replacePendingNote(note.id, id, twin)
+        signOutGuard.save {
+            UploadedIds.record(UploadedIds.NOTES, note.id, twin.id)
+            noteDao.replacePendingNote(note.id, id, twin)
+        }
         val row = noteDao.getNoteById(twin.id, id)
         return row?.syncStatus != NotesSyncStatus.PENDING_UPDATE || pushUpdate(id, row)
     }
@@ -308,9 +315,11 @@ class NotesSyncManager(
             return true
         }
         logger.w { "Note ${note.id} no longer exists on the server; it is created again" }
-        val newId = TempIds.next()
-        UploadedIds.record(UploadedIds.NOTES, note.id, newId)
-        val recreated = noteDao.turnIntoNewNote(note.id, id, newId) ?: return true
+        val recreated = signOutGuard.save {
+            val newId = TempIds.next()
+            UploadedIds.record(UploadedIds.NOTES, note.id, newId)
+            noteDao.turnIntoNewNote(note.id, id, newId)
+        } ?: return true
         return pushCreate(id, recreated, unknownNotes = null)
     }
 
@@ -358,14 +367,17 @@ class NotesSyncManager(
         logger.w { "The server refuses to delete note ${note.id}: it goes back to the list" }
         // With no real id, the next list brings it.
         if (note.id < 0) noteDao.deleteNote(note.id, id)
-        else noteDao.upsertNote(
-            note.copy(
-                accountId = id,
-                // An edit that was waiting when it was deleted goes on waiting.
-                syncStatus = if (note.pendingFields == null) NotesSyncStatus.SYNCED else NotesSyncStatus.PENDING_UPDATE,
-                readonly = note.readonly || readOnly
+        else signOutGuard.save {
+            noteDao.upsertNote(
+                note.copy(
+                    accountId = id,
+                    // An edit that was waiting when it was deleted goes on waiting.
+                    syncStatus = if (note.pendingFields == null) NotesSyncStatus.SYNCED
+                        else NotesSyncStatus.PENDING_UPDATE,
+                    readonly = note.readonly || readOnly
+                )
             )
-        )
+        }
         refusedNow += RefusedNoteChange(note.title, RefusedNoteChange.Kind.DELETE)
     }
 

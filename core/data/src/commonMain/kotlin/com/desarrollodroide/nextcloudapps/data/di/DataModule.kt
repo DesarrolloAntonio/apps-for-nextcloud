@@ -125,6 +125,9 @@ val dataModule = module {
         )
     }
 
+    // One for each module, the same for everything in it that saves what the server sends.
+    for (module in listOf("bookmarks", "deck", "notes", "tasks")) single(named(module)) { SignOutGuard() }
+
     single<SyncManager> {
         DeckSyncManager(
             deckApi = get(),
@@ -132,7 +135,8 @@ val dataModule = module {
             boardRepository = get(),
             stackRepository = get(),
             cardRepository = get(),
-            commentRepository = get()
+            commentRepository = get(),
+            signOutGuard = get(named("deck"))
         )
     }
     
@@ -141,7 +145,8 @@ val dataModule = module {
             deckApi = get(),
             activityApi = get(),
             database = get(),
-            settings = get()
+            settings = get(),
+            signOutGuard = get(named("deck"))
         )
     }
     
@@ -149,7 +154,8 @@ val dataModule = module {
         CardRepositoryImpl(
             deckApi = get(),
             database = get(),
-            stackRepository = get()
+            stackRepository = get(),
+            signOutGuard = get(named("deck"))
         )
     }
     
@@ -157,21 +163,24 @@ val dataModule = module {
         StackRepositoryImpl(
             deckApi = get(),
             database = get(),
-            settings = get()
+            settings = get(),
+            signOutGuard = get(named("deck"))
         )
     }
     
     single<CommentRepository> {
         CommentRepositoryImpl(
             commentsApi = get(),
-            database = get()
+            database = get(),
+            signOutGuard = get(named("deck"))
         )
     }
     
     single<AttachmentRepository> {
         AttachmentRepositoryImpl(
             attachmentsApi = get(),
-            database = get()
+            database = get(),
+            signOutGuard = get(named("deck"))
         )
     }
     
@@ -187,18 +196,18 @@ val dataModule = module {
             bookmarkDao = get(),
             bookmarkFolderDao = get(),
             bookmarkTagDao = get(),
-            settings = get()
+            settings = get(),
+            signOutGuard = get(named("bookmarks"))
         )
     }
 
     single<NotesRepository> {
         NotesRepositoryImpl(
             notesApi = get(),
-            noteDao = get()
+            noteDao = get(),
+            signOutGuard = get(named("notes"))
         )
     }
-
-    single(named("tasks")) { SignOutGuard() }
 
     single<TasksRepository> {
         TasksRepositoryImpl(
@@ -245,7 +254,8 @@ val dataModule = module {
     single<NotesSyncManagerContract> {
         NotesSyncManager(
             notesApi = get(),
-            noteDao = get()
+            noteDao = get(),
+            signOutGuard = get(named("notes"))
         )
     }
 
@@ -262,7 +272,8 @@ val dataModule = module {
             bookmarksApi = get(),
             bookmarkDao = get(),
             bookmarkFolderDao = get(),
-            bookmarkTagDao = get()
+            bookmarkTagDao = get(),
+            signOutGuard = get(named("bookmarks"))
         )
     }
 

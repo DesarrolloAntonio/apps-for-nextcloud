@@ -5,7 +5,6 @@ import com.desarrollodroide.nextcloudapps.model.deck.Owner
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.NonCancellable
 import com.desarrollodroide.nextcloudapps.data.sync.CardChange
@@ -18,6 +17,7 @@ import com.desarrollodroide.nextcloudapps.data.sync.RefusedChanges
 import com.desarrollodroide.nextcloudapps.data.sync.RowChange
 import com.desarrollodroide.nextcloudapps.data.sync.pendingFieldSet
 import com.desarrollodroide.nextcloudapps.data.sync.pendingFieldsAfter
+import com.desarrollodroide.nextcloudapps.data.sync.SignOutGuard
 import com.desarrollodroide.nextcloudapps.data.sync.TempIds
 import com.desarrollodroide.nextcloudapps.data.sync.UploadedIds
 import co.touchlab.kermit.Logger
@@ -54,8 +54,9 @@ class CardRepositoryImpl(
     private val deckApi: DeckApi,
     private val database: DeckDatabase,
     private val stackRepository: StackRepository,
+    private val signOutGuard: SignOutGuard,
     /** Only the tests set it: a transaction needs the connections of the real Room. */
-    private val inTransaction: suspend (suspend () -> Unit) -> Unit = { database.inOneTransaction(it) },
+    private val transaction: suspend (suspend () -> Unit) -> Unit = { database.inOneTransaction(it) },
     /** In seconds. */
     private val now: () -> Long = { Clock.System.now().epochSeconds }
 ) : CardRepository {
@@ -72,6 +73,9 @@ class CardRepositoryImpl(
      * two changes of the same card cannot overlap, whatever they are.
      */
     private val updateMutex = Mutex()
+
+    /** All or nothing, and nothing if the session is over. */
+    private suspend fun inTransaction(write: suspend () -> Unit) = signOutGuard.save { transaction(write) }
 
     private val uploader = DeckCardsUpload(deckApi, stackRepository, this)
     private val labels = DeckCardLabelsUpload(deckApi, stackRepository, this)
@@ -133,7 +137,7 @@ class CardRepositoryImpl(
         )
         // The mark is set BEFORE inserting the row and kept until it has its real id: in that gap the
         // queue drain would take it for pending and upload it again (see InFlightUploads).
-        return withContext(NonCancellable) {
+        return signOutGuard.during(NonCancellable) {
             InFlightUploads.track(InFlightUploads.DECK, card.id) {
                 cardDao.insertCard(card.toEntity().copy(syncStatus = SyncStatus.PENDING_CREATE))
                 createOnServer(card)
@@ -221,7 +225,7 @@ class CardRepositoryImpl(
             restoreDuedate = source?.duedate
         )
         // The mark is set before the queue has it: a drain that runs in between would copy the card again.
-        return withContext(NonCancellable) {
+        return signOutGuard.during(NonCancellable) {
             InFlightUploads.track(InFlightUploads.DECK, tempId) { cloneCardOnline(op, optimisticCard) }
         }
     }
@@ -280,8 +284,8 @@ class CardRepositoryImpl(
             // Replace the optimistic placeholder with the real cloned card (saves its label relations).
             replacePendingCard(op.tempCardId, serverClone)
         }
-        serverClone.assignedUsers?.forEach { user ->
-            assignedUserDao.insertAssignedUser(user.toEntity(SyncStatus.SYNCED))
+        inTransaction {
+            serverClone.assignedUsers?.forEach { assignedUserDao.insertAssignedUser(it.toEntity(SyncStatus.SYNCED)) }
         }
         logger.d { "✅ Clone reconciled: temp ${op.tempCardId} → ${serverClone.id}" }
         return restoreWhatTheCloneDropped(op, serverClone, isNew = made == null)
@@ -337,10 +341,10 @@ class CardRepositoryImpl(
         stackId: Int,
         cardId: Int,
         request: UpdateCardRequest
-    ): Result<Card> = withContext(NonCancellable) {
+    ): Result<Card> = signOutGuard.during(NonCancellable) {
         // Whoever leaves the screen while it goes up has saved it.
         val change = save(cardNow(cardId), request)
-            ?: return@withContext Result.failure(
+            ?: return@during Result.failure(
                 IllegalStateException("Cannot update card $cardId: it is not in the local cache")
             )
         upload(change)
@@ -419,13 +423,13 @@ class CardRepositoryImpl(
         boardId: Int,
         stackId: Int,
         cardId: Int
-    ): Result<Unit> = withContext(NonCancellable) {
+    ): Result<Unit> = signOutGuard.during(NonCancellable) {
         val id = cardNow(cardId)
         // A card created offline that has not been uploaded yet does not exist on the server: it is deleted
         // here and that is it.
         if (id < 0) {
             discardPendingClone(id)
-            return@withContext Result.success(Unit)
+            return@during Result.success(Unit)
         }
         // The card disappears at once from everything that is on the screen, and the queue would take it for one that
         // was deleted offline: the second one to get there is refused.
@@ -480,9 +484,9 @@ class CardRepositoryImpl(
         newStackId: Int
     ): Result<List<Card>> {
         // Whoever leaves the screen while it goes up has moved it.
-        return withContext(NonCancellable) {
+        return signOutGuard.during(NonCancellable) {
             val change = place(cardNow(cardId), order, listNow(newStackId))
-                ?: return@withContext Result.failure(IllegalStateException("Card $cardId is not here"))
+                ?: return@during Result.failure(IllegalStateException("Card $cardId is not here"))
             upload(change).map {
                 cardDao.getVisibleCardsByStackId(it.stackId).map { card -> card.toDomain() }.ifEmpty { listOf(it) }
             }
@@ -610,7 +614,7 @@ class CardRepositoryImpl(
         stackId: Int,
         cardId: Int,
         userId: String
-    ): Result<AssignedUser> = withContext(NonCancellable) {
+    ): Result<AssignedUser> = signOutGuard.during(NonCancellable) {
         suspendRunCatching {
             val card = cardNow(cardId)
             val name = nameOf(userId, card)
@@ -647,7 +651,7 @@ class CardRepositoryImpl(
         stackId: Int,
         cardId: Int,
         userId: String
-    ): Result<Unit> = withContext(NonCancellable) {
+    ): Result<Unit> = signOutGuard.during(NonCancellable) {
         suspendRunCatching {
             val card = cardNow(cardId)
             inTransaction {
@@ -669,7 +673,7 @@ class CardRepositoryImpl(
         stackId: Int,
         cardId: Int,
         labelId: Int
-    ): Result<Unit> = withContext(NonCancellable) {
+    ): Result<Unit> = signOutGuard.during(NonCancellable) {
         suspendRunCatching {
             val card = cardNow(cardId)
             val label = labelNow(labelId)
@@ -692,7 +696,7 @@ class CardRepositoryImpl(
         stackId: Int,
         cardId: Int,
         labelId: Int
-    ): Result<Unit> = withContext(NonCancellable) {
+    ): Result<Unit> = signOutGuard.during(NonCancellable) {
         suspendRunCatching {
             val card = cardNow(cardId)
             val label = labelNow(labelId)
@@ -761,10 +765,10 @@ class CardRepositoryImpl(
     }
     
     /** All or nothing: with both cards here, the temporary one would go up again as another card. */
-    override suspend fun replacePendingCard(oldId: Int, newCard: Card, sent: Card?) {
+    override suspend fun replacePendingCard(oldId: Int, newCard: Card, sent: Card?) = inTransaction {
         // First the id: whoever has the card open looks for it as soon as the row changes.
         if (oldId < 0) UploadedIds.record(UploadedIds.DECK, oldId, newCard.id)
-        inTransaction { replace(oldId, newCard, sent) }
+        replace(oldId, newCard, sent)
     }
 
     private suspend fun replace(oldId: Int, newCard: Card, sent: Card?) {

@@ -3,6 +3,7 @@ package com.desarrollodroide.nextcloudapps.data.repository.notes
 import com.desarrollodroide.nextcloudapps.common.utils.suspendRunCatching
 import com.desarrollodroide.nextcloudapps.model.notes.NoteDraft
 import com.desarrollodroide.nextcloudapps.data.sync.InFlightUploads
+import com.desarrollodroide.nextcloudapps.data.sync.SignOutGuard
 import com.desarrollodroide.nextcloudapps.data.sync.TempIds
 import com.desarrollodroide.nextcloudapps.data.sync.UploadedIds
 import co.touchlab.kermit.Logger
@@ -35,7 +36,8 @@ import kotlin.time.ExperimentalTime
 
 class NotesRepositoryImpl(
     private val notesApi: NotesApi,
-    private val noteDao: NoteDao
+    private val noteDao: NoteDao,
+    private val signOutGuard: SignOutGuard
 ) : NotesRepository {
 
     private val logger = Logger.withTag("NotesRepository")
@@ -71,11 +73,12 @@ class NotesRepositoryImpl(
         notesEtagByAccount.remove(accountId)
     }
 
-    override suspend fun clearLocalCache() {
+    override suspend fun clearLocalCache() = signOutGuard.clear {
         noteDao.deleteAll()
         // Conditional-request state must die with the cache: a surviving ETag
         // would 304 the next full fetch and leave the wiped list empty.
         notesEtagByAccount.clear()
+        UploadedIds.forget(UploadedIds.NOTES)
     }
 
     // endregion
@@ -87,6 +90,7 @@ class NotesRepositoryImpl(
         category: String?
     ): Result<List<Note>> {
         val id = accountId(account)
+        val session = signOutGuard.begin()
         return try {
             val before = noteDao.getAllNotes(id)
             // Only send the conditional ETag for the full (uncategorized)
@@ -100,18 +104,20 @@ class NotesRepositoryImpl(
             val etag = notesApi.lastNotesEtag
             val notes = readable.map { it.toDomain() }
 
-            val storedAll = try {
-                noteDao.storeFromServer(
-                    id, before, notes.map { it.toEntity(id) },
-                    complete = category == null,
-                    unreadable = unreadable.map { it.id }.toSet()
-                )
-            } catch (e: Exception) {
-                logger.w(e) { "Failed to cache notes" }
-                false
+            session.save {
+                val storedAll = try {
+                    noteDao.storeFromServer(
+                        id, before, notes.map { it.toEntity(id) },
+                        complete = category == null,
+                        unreadable = unreadable.map { it.id }.toSet()
+                    )
+                } catch (e: Exception) {
+                    logger.w(e) { "Failed to cache notes" }
+                    false
+                }
+                // With something left out, the next request has to bring the list again instead of a 304.
+                if (category == null) notesEtagByAccount[id] = etag.takeIf { storedAll }
             }
-            // With something left out, the next request has to bring the list again instead of a 304.
-            if (category == null) notesEtagByAccount[id] = etag.takeIf { storedAll }
 
             Result.success(notes)
         } catch (e: NotModifiedException) {
@@ -133,12 +139,13 @@ class NotesRepositoryImpl(
         noteId: Int
     ): Result<Note> {
         val id = accountId(account)
+        val session = signOutGuard.begin()
         return suspendRunCatching {
             val before = noteDao.getAllNotes(id)
             val note = notesApi.getNote(noteId).orUnreadable().toDomain()
             // The row no longer comes from the list.
             if (before.none { it.id == noteId && it.etag == note.etag }) forgetListEtag(id)
-            noteDao.storeFromServer(id, before, listOf(note.toEntity(id)), complete = false)
+            session.save { noteDao.storeFromServer(id, before, listOf(note.toEntity(id)), complete = false) }
             // With changes that have not been uploaded, the note is the one on the device.
             noteDao.getNoteById(noteId, id)?.toDomain() ?: note
         }.onFailure { e -> logger.w(e) { "Failed to fetch note $noteId" } }
@@ -204,6 +211,7 @@ class NotesRepositoryImpl(
         forgetListEtag(id)
         logger.d { "📝 Optimistic note created locally: $tempId ($title)" }
 
+        val session = signOutGuard.begin()
         return try {
             val real = notesApi.createNote(
                 title = title,
@@ -212,8 +220,10 @@ class NotesRepositoryImpl(
                 favorite = favorite
             ).orUnreadable().toDomain()
             // Reconcile temp → real id (a plain upsert can't, the PK differs).
-            UploadedIds.record(UploadedIds.NOTES, tempId, real.id)
-            noteDao.replacePendingNote(tempId, id, real.toEntity(id))
+            session.save {
+                UploadedIds.record(UploadedIds.NOTES, tempId, real.id)
+                noteDao.replacePendingNote(tempId, id, real.toEntity(id))
+            }
             logger.d { "✅ Note synced: $tempId → ${real.id}" }
             Result.success(real)
         } catch (e: Exception) {
@@ -541,6 +551,7 @@ class NotesRepositoryImpl(
         } ?: return Result.success(Unit)
         if (existing.id < 0) return Result.success(Unit)
 
+        val session = signOutGuard.begin()
         return try {
             notesApi.deleteNote(existing.id)
             noteDao.deleteNote(existing.id, id)
@@ -554,7 +565,7 @@ class NotesRepositoryImpl(
                 // `readonly=false` (a server quirk). A rejection is not "offline": the note goes back to the
                 // list and the user is told.
                 logger.w(e) { "The server rejected deleting note $noteId (${e.statusCode}); not queued" }
-                noteDao.upsertNote(existing)
+                session.save { noteDao.upsertNote(existing) }
                 Result.failure(e)
             } else {
                 logger.w(e) { "Failed to delete note $noteId online (${e.statusCode}), kept PENDING_DELETE" }
@@ -601,6 +612,7 @@ class NotesRepositoryImpl(
         // "Keep both" creates a new note and the other two branches change content; in all cases the
         // stored ETag no longer describes what we have.
         forgetListEtag(id)
+        val session = signOutGuard.begin()
         return try {
             val remote = noteOnServer(noteId, id)
             when {
@@ -609,7 +621,7 @@ class NotesRepositoryImpl(
                 // does.
                 remote == null && resolution == NoteConflictResolution.KEEP_REMOTE ->
                     noteDao.replaceUnlessEdited(note, null)
-                remote == null -> {
+                remote == null -> session.save {
                     val newId = TempIds.next()
                     UploadedIds.record(UploadedIds.NOTES, noteId, newId)
                     noteDao.turnIntoNewNote(noteId, id, newId)

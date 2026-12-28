@@ -5,6 +5,14 @@ import com.russhwolf.settings.Settings
 /** What the sync of News has to remember from one launch to the next and is not in the articles. */
 class NewsSyncMemory(private val settings: Settings) {
 
+    /**
+     * It is here because this is what everything that saves the news has in common.
+     *
+     * The ViewModel of News outlives the session and waits for each answer to go on. So here nobody is stopped: what
+     * arrives late is left out, with [SignOutGuard.Session.saveIfOpen].
+     */
+    val signOutGuard = SignOutGuard()
+
     /** The download of the older articles goes on from this one. `null` if it has not started. */
     var downloadedDownTo: Long?
         get() = settings.getLongOrNull(KEY_DOWNLOADED_DOWN_TO)

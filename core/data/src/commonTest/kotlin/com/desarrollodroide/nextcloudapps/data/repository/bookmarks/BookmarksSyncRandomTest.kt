@@ -10,6 +10,7 @@ import com.desarrollodroide.nextcloudapps.data.database.mappers.serverNames
 import com.desarrollodroide.nextcloudapps.data.database.mappers.tagList
 import com.desarrollodroide.nextcloudapps.data.database.mappers.toDomain
 import com.desarrollodroide.nextcloudapps.data.sync.BookmarksSyncManager
+import com.desarrollodroide.nextcloudapps.data.sync.SignOutGuard
 import com.desarrollodroide.nextcloudapps.data.sync.UploadedIds
 import com.desarrollodroide.nextcloudapps.model.HttpException
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
@@ -80,8 +81,9 @@ class BookmarksSyncRandomTest {
         val folderDao = FakeBookmarkFolderDao()
         val tagDao = FakeBookmarkTagDao()
         val settings = MapSettings()
-        val repository = BookmarksRepositoryImpl(server, dao, folderDao, tagDao, settings) { clock }
-        val queue = BookmarksSyncManager(server, dao, folderDao, tagDao) { clock }
+        val guard = SignOutGuard()
+        val repository = BookmarksRepositoryImpl(server, dao, folderDao, tagDao, settings, guard) { clock }
+        val queue = BookmarksSyncManager(server, dao, folderDao, tagDao, guard) { clock }
         val log = mutableListOf<String>()
         val bookmarks = mutableListOf<Thing>()
         val folders = mutableListOf<Thing>()

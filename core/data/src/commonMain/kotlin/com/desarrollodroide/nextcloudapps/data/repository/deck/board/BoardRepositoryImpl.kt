@@ -6,6 +6,7 @@ import com.desarrollodroide.nextcloudapps.data.sync.DeckBoardsUpload
 import com.desarrollodroide.nextcloudapps.data.sync.DeckLabelsUpload
 import com.desarrollodroide.nextcloudapps.data.sync.RefusedChanges
 import com.desarrollodroide.nextcloudapps.data.sync.RowChange
+import com.desarrollodroide.nextcloudapps.data.sync.SignOutGuard
 import com.desarrollodroide.nextcloudapps.data.sync.UploadedIds
 import com.desarrollodroide.nextcloudapps.data.sync.hasSomethingToUpload
 import com.desarrollodroide.nextcloudapps.data.sync.TempIds
@@ -43,7 +44,6 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.withContext
 import kotlin.time.Clock
 import kotlin.time.ExperimentalTime
 
@@ -53,8 +53,9 @@ class BoardRepositoryImpl(
     private val activityApi: ActivityApi,
     private val database: DeckDatabase,
     private val settings: Settings,
+    private val signOutGuard: SignOutGuard,
     /** Only the tests set it: a transaction needs the connections of the real Room. */
-    private val inTransaction: suspend (suspend () -> Unit) -> Unit = { database.inOneTransaction(it) },
+    private val transaction: suspend (suspend () -> Unit) -> Unit = { database.inOneTransaction(it) },
     /** In seconds. */
     private val now: () -> Long = { Clock.System.now().epochSeconds }
 ) : BoardRepository {
@@ -67,6 +68,9 @@ class BoardRepositoryImpl(
     private val cardDao = database.cardDao()
     private val uploader = DeckBoardsUpload(deckApi, this)
     private val uploadMutex = Mutex()
+
+    /** All or nothing, and nothing if the session is over. */
+    private suspend fun inTransaction(write: suspend () -> Unit) = signOutGuard.save { transaction(write) }
 
     override suspend fun oneUploadAtATime(block: suspend () -> Unit) = uploadMutex.withLock { block() }
     private val labelUploader = DeckLabelsUpload(deckApi, this)
@@ -137,6 +141,16 @@ class BoardRepositoryImpl(
     /** The ones of the last download of the list, until it reaches Room. */
     private var knownAtDownload: Before? = null
 
+    /** And the session in which it was asked for. Signing out does not forget it: they may still be on their way. */
+    private var downloadSession: SignOutGuard.Session? = null
+
+    /** What was noted down of a download that has ended, or that is of nobody any more. */
+    private fun forgetDownload() {
+        etagToSave = null
+        hasEtagToSave = false
+        knownAtDownload = null
+    }
+
     private fun saveBoardsEtag(etag: String?) {
         if (etag.isNullOrBlank()) {
             settings.remove(KEY_BOARDS_ETAG)
@@ -201,8 +215,10 @@ class BoardRepositoryImpl(
     }
     
     override suspend fun fetchBoardsFromServer(account: NextcloudAccount): Result<List<Board>> = suspendRunCatching {
+        val session = signOutGuard.begin().also { downloadSession = it }
         knownAtDownload = asItIsNow()
         val response = deckApi.getBoards(details = true, ifNoneMatch = getBoardsEtag())
+        session.ensureOpen()
         // The ETag is NOT saved here: only once `mergeAndSaveBoards` has put this into Room.
         // Saved earlier, a sync cancelled in between (rotating the screen, leaving) would leave the new
         // ETag with the old data, and every following refresh would be a 304 over stale boards.
@@ -219,13 +235,14 @@ class BoardRepositoryImpl(
      * Saves boards with their ACL rules, labels, and stacks atomically.
      */
     override suspend fun mergeAndSaveBoards(serverBoards: List<Board>): Result<Unit> = suspendRunCatching {
-        isSomethingLeftOut = false
-        // What is written here meanwhile would be run over by what had been read before.
-        inTransaction { mergeAndSave(serverBoards) }
-        if (hasEtagToSave) saveBoardsEtag(etagToSave.takeIf { !isSomethingLeftOut })
-        etagToSave = null
-        hasEtagToSave = false
-        knownAtDownload = null
+        (downloadSession ?: signOutGuard.begin()).save {
+            isSomethingLeftOut = false
+            // What is written here meanwhile would be run over by what had been read before.
+            inTransaction { mergeAndSave(serverBoards) }
+            if (hasEtagToSave) saveBoardsEtag(etagToSave.takeIf { !isSomethingLeftOut })
+            forgetDownload()
+            downloadSession = null
+        }
     }.onFailure { logger.e("Failed to merge and save boards", it) }
 
     private suspend fun mergeAndSave(serverBoards: List<Board>) {
@@ -458,7 +475,7 @@ class BoardRepositoryImpl(
         account: NextcloudAccount,
         title: String,
         color: String
-    ): Result<Board> = withContext(NonCancellable) {
+    ): Result<Board> = signOutGuard.during(NonCancellable) {
         suspendRunCatching {
             val board = Board.createLocal(title = title, color = color).copy(id = TempIds.next(), lastModified = now())
             upsertBoard(board.toEntity().copy(syncStatus = SyncStatus.PENDING_CREATE))
@@ -483,12 +500,15 @@ class BoardRepositoryImpl(
         if (stackDao.getStacksByBoardId(boardId).isEmpty()) boardDao.deleteBoardById(boardId)
     }
 
-    override suspend fun refreshBoard(account: NextcloudAccount, boardId: Int): Result<Boolean> {
+    override suspend fun refreshBoard(
+        account: NextcloudAccount,
+        boardId: Int
+    ): Result<Boolean> = signOutGuard.during {
         val id = boardNow(boardId)
         // The server does not know it yet.
-        if (id < 0) return Result.success(false)
+        if (id < 0) return@during Result.success(false)
         val etag = boardDao.getBoardById(id)?.etag
-        return suspendRunCatching {
+        suspendRunCatching {
             val known = asItIsNow()
             val board = try {
                 deckApi.getBoard(boardId = id, ifNoneMatch = etag).toDomain().withDate(now())
@@ -515,7 +535,7 @@ class BoardRepositoryImpl(
         account: NextcloudAccount,
         boardId: Int,
         request: UpdateBoardRequest
-    ): Result<Board> = withContext(NonCancellable) {
+    ): Result<Board> = signOutGuard.during(NonCancellable) {
         suspendRunCatching {
             val change = save(boardNow(boardId), request)
             val board = change.written
@@ -563,7 +583,7 @@ class BoardRepositoryImpl(
     override suspend fun deleteBoard(
         account: NextcloudAccount,
         boardId: Int
-    ): Result<Unit> = withContext(NonCancellable) {
+    ): Result<Unit> = signOutGuard.during(NonCancellable) {
         suspendRunCatching {
             val before = markAsDeleted(boardNow(boardId))
             try {
@@ -625,6 +645,7 @@ class BoardRepositoryImpl(
         moveCardsToLeftStack: Boolean,
         restoreArchivedCards: Boolean
     ): Result<Board> = suspendRunCatching {
+        val session = signOutGuard.begin()
         val board = deckApi.cloneBoard(
             boardId = boardId,
             withCards = withCards,
@@ -634,7 +655,7 @@ class BoardRepositoryImpl(
             moveCardsToLeftStack = moveCardsToLeftStack,
             restoreArchivedCards = restoreArchivedCards
         ).toDomain().withDate(now())
-        upsertBoard(board.toEntity().copy(syncStatus = SyncStatus.SYNCED))
+        session.save { upsertBoard(board.toEntity().copy(syncStatus = SyncStatus.SYNCED)) }
 
         // Invalidate ETag to force full refresh on next sync
         // Without this, the server returns 304 and the cloned board disappears
@@ -646,8 +667,11 @@ class BoardRepositoryImpl(
         saveBoardsEtag(null)
     }
     
-    override suspend fun clearLocalCache() {
+    override suspend fun clearLocalCache() = signOutGuard.clear {
         logger.d { "Clearing all local Deck database cache" }
+        UploadedIds.forget(UploadedIds.DECK)
+        deletedOnTheWay.clear()
+        forgetDownload()
 
         labelDao.deleteAllLabels()
         boardDao.deleteAllBoards()
@@ -683,10 +707,10 @@ class BoardRepositoryImpl(
     }
     
     /** All or nothing: with both boards here, the temporary one would go up again as another board. */
-    override suspend fun replacePendingBoard(oldId: Int, newBoard: Board) {
+    override suspend fun replacePendingBoard(oldId: Int, newBoard: Board) = inTransaction {
         // First the id: whoever has the board open looks for it as soon as the row changes.
         if (oldId < 0) UploadedIds.record(UploadedIds.DECK, oldId, newBoard.id)
-        inTransaction { replace(oldId, newBoard) }
+        replace(oldId, newBoard)
     }
 
     private suspend fun replace(oldId: Int, newBoard: Board) {
@@ -916,9 +940,9 @@ class BoardRepositoryImpl(
     }
 
     override suspend fun labelUploaded(sent: Label, saved: Label) {
-        // First the id: whoever has the board open looks for it as soon as the row changes.
-        if (sent.id < 0) UploadedIds.record(UploadedIds.DECK, sent.id, saved.id)
         inTransaction {
+            // First the id: whoever has the board open looks for it as soon as the row changes.
+            if (sent.id < 0) UploadedIds.record(UploadedIds.DECK, sent.id, saved.id)
             refusedLabels.forget(sent.id)
             val local = labelDao.getLabelById(sent.id)
             when {
@@ -992,7 +1016,7 @@ class BoardRepositoryImpl(
         boardId: Int,
         title: String,
         color: String
-    ): Result<Label> = withContext(NonCancellable) {
+    ): Result<Label> = signOutGuard.during(NonCancellable) {
         suspendRunCatching {
             val label = Label(
                 id = TempIds.next(), title = title, color = color, boardId = boardNow(boardId), lastModified = now()
@@ -1018,7 +1042,7 @@ class BoardRepositoryImpl(
         labelId: Int,
         title: String,
         color: String
-    ): Result<Label> = withContext(NonCancellable) {
+    ): Result<Label> = signOutGuard.during(NonCancellable) {
         suspendRunCatching {
             val id = labelNow(labelId)
             var change: RowChange<LabelEntity>? = null
@@ -1047,7 +1071,7 @@ class BoardRepositoryImpl(
         account: NextcloudAccount,
         boardId: Int,
         labelId: Int
-    ): Result<Unit> = withContext(NonCancellable) {
+    ): Result<Unit> = signOutGuard.during(NonCancellable) {
         suspendRunCatching {
             val id = labelNow(labelId)
             var before: LabelEntity? = null

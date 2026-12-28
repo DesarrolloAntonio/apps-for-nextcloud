@@ -26,8 +26,9 @@ class NotesLostAnswerTest {
     // The app remembers in memory which id each note was given, so every test has its own.
     private val server = FakeNotesServer(lastId = firstId.also { firstId += 100 })
     private val dao = FakeNoteDao()
-    private val repository = NotesRepositoryImpl(server, dao)
-    private val sync = NotesSyncManager(server, dao)
+    private val guard = SignOutGuard()
+    private val repository = NotesRepositoryImpl(server, dao, guard)
+    private val sync = NotesSyncManager(server, dao, guard)
 
     /** The next request that starts with [request] is done, but its answer does not come back. */
     private fun loseAnswerOf(request: String, error: Exception = HttpException(504, "Gateway Timeout")) {

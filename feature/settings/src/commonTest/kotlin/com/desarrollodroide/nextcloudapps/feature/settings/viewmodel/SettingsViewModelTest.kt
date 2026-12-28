@@ -252,13 +252,12 @@ class SettingsViewModelTest {
 
         assertTrue(viewModel.state.value.isLoading)
         assertFalse(viewModel.state.value.shouldNavigateToLogin, "no navigation while the cleanup is half done")
-        assertEquals(0, authRepo.clearSessionCalls)
+        assertEquals(1, authRepo.clearSessionCalls, "a download could start meanwhile")
 
         gate.complete(Unit)
 
         assertFalse(viewModel.state.value.isLoading)
         assertTrue(viewModel.state.value.shouldNavigateToLogin)
-        assertEquals(1, authRepo.clearSessionCalls)
     }
 
     @Test

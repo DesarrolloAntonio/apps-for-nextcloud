@@ -6,6 +6,7 @@ import com.desarrollodroide.nextcloudapps.data.sync.hasSomethingToUpload
 import com.desarrollodroide.nextcloudapps.data.sync.ListChange
 import com.desarrollodroide.nextcloudapps.data.sync.RefusedChanges
 import com.desarrollodroide.nextcloudapps.data.sync.RowChange
+import com.desarrollodroide.nextcloudapps.data.sync.SignOutGuard
 import com.desarrollodroide.nextcloudapps.data.sync.TempIds
 import com.desarrollodroide.nextcloudapps.data.sync.UploadedIds
 import com.desarrollodroide.nextcloudapps.data.sync.pendingFieldSet
@@ -42,7 +43,6 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withContext
 import kotlin.time.Clock
 import kotlin.time.ExperimentalTime
 
@@ -51,8 +51,9 @@ class StackRepositoryImpl(
     private val deckApi: DeckApi,
     private val database: DeckDatabase,
     private val settings: Settings,
+    private val signOutGuard: SignOutGuard,
     /** Only the tests set it: a transaction needs the connections of the real Room. */
-    private val inTransaction: suspend (suspend () -> Unit) -> Unit = { database.inOneTransaction(it) },
+    private val transaction: suspend (suspend () -> Unit) -> Unit = { database.inOneTransaction(it) },
     /** In seconds. */
     private val now: () -> Long = { Clock.System.now().epochSeconds }
 ) : StackRepository {
@@ -63,6 +64,9 @@ class StackRepositoryImpl(
     private val labelDao = database.labelDao()
     private val uploader = DeckListsUpload(deckApi, this)
     private val uploadMutex = Mutex()
+
+    /** All or nothing, and nothing if the session is over. */
+    private suspend fun inTransaction(write: suspend () -> Unit) = signOutGuard.save { transaction(write) }
 
     override suspend fun oneUploadAtATime(block: suspend () -> Unit) = uploadMutex.withLock { block() }
 
@@ -89,11 +93,10 @@ class StackRepositoryImpl(
     override suspend fun getStacks(
         account: NextcloudAccount,
         boardId: Int
-    ): Result<List<Stack>> {
+    ): Result<List<Stack>> = signOutGuard.during {
         val id = boardNow(boardId)
         // The server does not know the board yet: all its lists are here.
-        if (id < 0) return suspendRunCatching { stackDao.getStacksByBoardId(id).map { it.toDomain() } }
-        return download(id)
+        if (id < 0) suspendRunCatching { stackDao.getStacksByBoardId(id).map { it.toDomain() } } else download(id)
     }
 
     private suspend fun download(boardId: Int): Result<List<Stack>> {
@@ -120,14 +123,16 @@ class StackRepositoryImpl(
         val known = asItIsNow(boardId)
         try {
             val response = deckApi.getStacks(boardId = boardId, ifNoneMatch = getStacksEtag(boardId))
-            val isAllSaved = saveStacksToDatabase(response.stacks, boardId, known)
-            // After saving, never before: with the ETag stored and the write failed, the server would
-            // answer 304 from then on and the board would stay stale. The same if something was left out.
-            saveStacksEtag(boardId, response.etag.takeIf { isAllSaved })
+            signOutGuard.save {
+                val isAllSaved = saveStacksToDatabase(response.stacks, boardId, known)
+                // After saving, never before: with the ETag stored and the write failed, the server would
+                // answer 304 from then on and the board would stay stale. The same if something was left out.
+                saveStacksEtag(boardId, response.etag.takeIf { isAllSaved })
+            }
         } catch (e: NotModifiedException) {
             logger.d { "Stacks for board $boardId already up to date" }
         }
-        markDownloaded(boardId)
+        signOutGuard.save { markDownloaded(boardId) }
     }
 
     /** With the temporary id of a board that is open while it goes up, it goes on with the real one. */
@@ -184,7 +189,7 @@ class StackRepositoryImpl(
         boardId: Int,
         title: String,
         order: Int
-    ): Result<Stack> = withContext(NonCancellable) {
+    ): Result<Stack> = signOutGuard.during(NonCancellable) {
         suspendRunCatching {
             val stack = add(boardNow(boardId), title, order)
             try {
@@ -234,7 +239,7 @@ class StackRepositoryImpl(
         stackId: Int,
         request: UpdateStackRequest,
         onServer: Stack?
-    ): Result<Stack> = withContext(NonCancellable) {
+    ): Result<Stack> = signOutGuard.during(NonCancellable) {
         suspendRunCatching {
             val change = save(stackNow(stackId), request)
             val stack = change.written
@@ -271,7 +276,7 @@ class StackRepositoryImpl(
         account: NextcloudAccount,
         boardId: Int,
         stackId: Int
-    ): Result<Unit> = withContext(NonCancellable) {
+    ): Result<Unit> = signOutGuard.during(NonCancellable) {
         suspendRunCatching {
             val before = markAsDeleted(stackNow(stackId))
             // Somebody may have moved to another list a card that was deleted in this one, so the card goes first: the
@@ -606,10 +611,10 @@ class StackRepositoryImpl(
     }
 
     /** All or nothing: with both lists here, the temporary one would go up again as another list. */
-    override suspend fun replacePendingStack(oldId: Int, newStack: Stack) {
+    override suspend fun replacePendingStack(oldId: Int, newStack: Stack) = inTransaction {
         // First the id: whoever has the board open looks for it as soon as the row changes.
         if (oldId < 0) UploadedIds.record(UploadedIds.DECK, oldId, newStack.id)
-        inTransaction { replace(oldId, newStack) }
+        replace(oldId, newStack)
     }
 
     private suspend fun replace(oldId: Int, newStack: Stack) {
@@ -727,12 +732,13 @@ class StackRepositoryImpl(
     }
 
     override suspend fun fetchArchivedCards(boardId: Int): Result<Unit> = suspendRunCatching {
+        val session = signOutGuard.begin()
         val board = boardNow(boardId)
         // The server does not know the board yet.
         if (board < 0) return@suspendRunCatching
         val known = asItIsNow(board)
         val archivedStacks = deckApi.getArchivedStacks(board)
-        inTransaction { saveArchivedCards(archivedStacks, board, known) }
+        session.save { inTransaction { saveArchivedCards(archivedStacks, board, known) } }
         logger.d { "✅ Saved ${archivedStacks.sumOf { it.cards.size }} archived cards for board $board" }
     }.onFailure { logger.e(it) { "Failed to fetch archived cards for board $boardId" } }
 

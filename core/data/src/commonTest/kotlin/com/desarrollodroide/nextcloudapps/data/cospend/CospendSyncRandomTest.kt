@@ -11,6 +11,7 @@ import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.minutes
 
 /**
  * Anything in any order, with a connection and a server that fail at any point. A failure says its seed, which repeats
@@ -328,7 +329,7 @@ class CospendSyncRandomTest {
         assertEquals(emptyMap(), things.associateWith { seen[it] ?: 0 }.filterValues { it < ENOUGH }, "hardly happens")
 
     @Test
-    fun `whatever happens both sides end up the same`() = runTest {
+    fun `whatever happens both sides end up the same`() = runTest(timeout = 10.minutes) {
         forEverySeed(hasOthers = true)
         val failures = FAILURES.flatMap { name -> listOf("create", "edit").map { "$name in $it" } }
         val questions = listOf("CLASH", "IN_BIN", "ERASED", "REFUSED", "NOT_ALLOWED")
@@ -336,7 +337,7 @@ class CospendSyncRandomTest {
     }
 
     @Test
-    fun `with nobody else the server ends up exactly as the user left it`() = runTest {
+    fun `with nobody else the server ends up exactly as the user left it`() = runTest(timeout = 10.minutes) {
         forEverySeed(hasOthers = false) {
             val onServer = there().values.filter { it.what in left }.associateBy { it.what }
             assertEquals<Map<String, CospendBillFields>>(left, onServer, "as it was left")

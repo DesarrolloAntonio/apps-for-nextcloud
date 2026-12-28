@@ -1,6 +1,7 @@
 package com.desarrollodroide.nextcloudapps.data.repository.bookmarks
 
 import com.desarrollodroide.nextcloudapps.data.database.entities.BookmarkEntity
+import com.desarrollodroide.nextcloudapps.data.sync.SignOutGuard
 import com.desarrollodroide.nextcloudapps.domain.repository.bookmarks.BookmarksRepository
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.bookmarks.UpdateBookmarkRequest
@@ -39,7 +40,8 @@ class BookmarksRepositoryImplTest {
             bookmarkFolderDao = FakeBookmarkFolderDao(),
             // Stateful tag DAO: getTags() returns the reconciled Room view, so it must persist.
             bookmarkTagDao = FakeBookmarkTagDao(),
-            settings = MapSettings()
+            settings = MapSettings(),
+            signOutGuard = SignOutGuard()
         )
     }
 
