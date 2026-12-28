@@ -280,7 +280,7 @@ class BoardOfflineE2ETest : BaseE2ETest() {
             val archivedSection = findScrolling(By.textContains("Archived")) ?: return false
             archivedSection.click()
             // The list may be still moving after a scroll, and then the tap falls beside the section.
-            if (device.wait(Until.hasObject(By.desc("Collapse")), 3_000) == true) return true
+            if (waitUntilShown(By.desc("Collapse"), 3_000)) return true
         }
         return false
     }

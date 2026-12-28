@@ -521,7 +521,7 @@ abstract class BaseE2ETest {
     }
 
     protected fun findBoardScrolling(boardName: String, maxScrolls: Int = 12): UiObject2? {
-        device.wait(Until.hasObject(By.textContains(boardName)), 3_000)
+        waitUntilShown(By.textContains(boardName), 3_000)
         // A row under the top bar cannot be tapped: it does not count as found. Nor does one that the list has drawn
         // again since it was found: measuring it throws.
         device.findObjects(By.textContains(boardName)).firstOrNull {
@@ -545,7 +545,7 @@ abstract class BaseE2ETest {
         selector: androidx.test.uiautomator.BySelector,
         maxScrolls: Int = 12
     ): UiObject2? {
-        device.wait(Until.findObject(selector), 3_000)?.let { return clearOfGestureBar(it, selector) }
+        findOnScreen(selector, 3_000)?.let { return clearOfGestureBar(it, selector) }
         val scrollable = device.findObject(By.scrollable(true))
         repeat(maxScrolls) {
             if (scrollable == null) {
@@ -557,7 +557,7 @@ abstract class BaseE2ETest {
                 scrollable.scroll(Direction.DOWN, 0.8f)
             }
             // It waits a little: right after a scroll the accessibility tree is still the previous one.
-            device.wait(Until.findObject(selector), 700)?.let { return clearOfGestureBar(it, selector) }
+            findOnScreen(selector, 700)?.let { return clearOfGestureBar(it, selector) }
         }
         return null
     }
@@ -567,7 +567,7 @@ abstract class BaseE2ETest {
         if (found.visibleCenter.y < device.displayHeight * 0.95) return found
         device.findObject(By.scrollable(true))?.scroll(Direction.DOWN, 0.2f)
         waitFor(500)
-        return device.wait(Until.findObject(selector), 2_000) ?: found
+        return findOnScreen(selector, 2_000) ?: found
     }
 
     /**
@@ -601,6 +601,17 @@ abstract class BaseE2ETest {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             InstrumentationRegistry.getInstrumentation().uiAutomation.clearCache()
         }
+    }
+
+    /** Like `device.wait(Until.findObject(what), timeout)`, but it looks at the screen each time and not at the copy. */
+    private fun findOnScreen(what: BySelector, timeout: Long): UiObject2? {
+        val limit = System.currentTimeMillis() + timeout
+        do {
+            readTheScreenAgain()
+            device.findObject(what)?.let { return it }
+            Thread.sleep(200)
+        } while (System.currentTimeMillis() < limit)
+        return null
     }
 
     /** Like `device.wait(Until.hasObject(what), timeout)`, but it looks at the screen each time and not at the copy. */
