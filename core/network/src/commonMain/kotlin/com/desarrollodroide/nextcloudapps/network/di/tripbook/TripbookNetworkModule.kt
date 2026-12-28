@@ -1,7 +1,9 @@
 package com.desarrollodroide.nextcloudapps.network.di.tripbook
 
-import com.desarrollodroide.nextcloudapps.network.dav.createDavClient
+import co.touchlab.kermit.Logger
 import com.desarrollodroide.nextcloudapps.network.api.tripbook.TripbookApi
+import com.desarrollodroide.nextcloudapps.network.dav.DavRequests
+import com.desarrollodroide.nextcloudapps.network.di.nextcloud.DAV_CLIENT
 import com.desarrollodroide.nextcloudapps.network.di.nextcloud.NEXTCLOUD_CLIENT
 import com.desarrollodroide.nextcloudapps.network.ktor.NextcloudNetworkSession
 import com.desarrollodroide.nextcloudapps.network.api.tripbook.TripbookOnlineApi
@@ -23,7 +25,11 @@ val tripbookNetworkModule = module {
         val networkSession = get<NextcloudNetworkSession>()
         KtorTripbookOnlineApi(
             httpClient = get(named(NEXTCLOUD_CLIENT)),
-            dav = createDavClient(get(named(NEXTCLOUD_CLIENT)), networkSession),
+            dav = DavRequests(
+                httpClient = get(named(DAV_CLIENT)),
+                sessionProvider = { networkSession.requireSession() },
+                logger = Logger.withTag("TripbookDav")
+            ),
             sessionProvider = { networkSession.requireSession() }
         )
     }

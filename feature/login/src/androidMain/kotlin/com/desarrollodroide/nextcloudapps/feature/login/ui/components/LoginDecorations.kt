@@ -147,7 +147,7 @@ internal fun LogoSection() {
         )
 
         Text(
-            text = stringResource(R.string.login_deck_bookmarks_news_notes),
+            text = stringResource(R.string.login_app_names),
             fontSize = 14.sp,
             color = Color.White.copy(alpha = 0.8f)
         )

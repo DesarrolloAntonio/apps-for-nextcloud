@@ -65,6 +65,7 @@
     <string name="common_share">Share</string>
     <string name="common_sort">Sort</string>
     <string name="common_sync_pending_changes">Sync pending changes</string>
+    <string name="common_tasks">Tasks</string>
     <string name="common_tags">Tags</string>
     <string name="common_text_to_add">Text to add</string>
     <string name="common_today">Today</string>

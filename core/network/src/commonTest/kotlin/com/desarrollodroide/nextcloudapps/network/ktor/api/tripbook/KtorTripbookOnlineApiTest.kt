@@ -1,12 +1,13 @@
 package com.desarrollodroide.nextcloudapps.network.ktor.api.tripbook
 
-import com.desarrollodroide.nextcloudapps.network.dav.KtorDavClient
+import co.touchlab.kermit.Logger
 import com.desarrollodroide.nextcloudapps.model.SessionInfo
 import com.desarrollodroide.nextcloudapps.model.tripbook.AutofillStatus
 import com.desarrollodroide.nextcloudapps.model.tripbook.PhotoAlbum
 import com.desarrollodroide.nextcloudapps.model.tripbook.PhotoFolder
 import com.desarrollodroide.nextcloudapps.model.tripbook.TripShare
 import com.desarrollodroide.nextcloudapps.network.api.tripbook.PhotoImportRequest
+import com.desarrollodroide.nextcloudapps.network.dav.DavRequests
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -33,11 +34,11 @@ class KtorTripbookOnlineApiTest {
             }
         }
         val client = HttpClient(engine) { install(HttpTimeout) }
-        return KtorTripbookOnlineApi(client, KtorDavClient(client)) { session }
+        return KtorTripbookOnlineApi(client, DavRequests(client, { session }, Logger)) { session }
     }
 
     /** They sign in with their e-mail, which is not what their folders are named with. */
-    private val session = SessionInfo("https://cloud.example.com", "ana@example.com", "password", "Basic abc")
+    private var session = SessionInfo("https://cloud.example.com", "ana@example.com", "password", "Basic abc")
 
     private fun ocs(data: String) = """{"ocs":{"meta":{"status":"ok"},"data":$data}}"""
     private suspend fun sent() = requests.single().body.toByteArray().decodeToString()
@@ -69,6 +70,20 @@ class KtorTripbookOnlineApiTest {
 </D:multistatus>"""
         ).folders("Photos")
         assertEquals(listOf(PhotoFolder(42, "2026", "Photos/2026")), folders)
+    }
+
+    @Test
+    fun `a server in a folder is asked in that folder`() = runTest {
+        session = session.copy(baseUrl = "https://example.com/nc")
+        val folders = api(
+            """<d:multistatus xmlns:d="DAV:" xmlns:oc="http://owncloud.org/ns">
+<d:response><d:href>/nc/remote.php/dav/files/ana/</d:href><d:propstat><d:prop><oc:fileid>1</oc:fileid><d:resourcetype><d:collection/></d:resourcetype></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>
+<d:response><d:href>/nc/remote.php/dav/files/ana/Photos/</d:href><d:propstat><d:prop><oc:fileid>42</oc:fileid><d:resourcetype><d:collection/></d:resourcetype></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>
+</d:multistatus>"""
+        ).folders("")
+
+        assertEquals("https://example.com/nc/remote.php/dav/files/ana/", requests.single().url.toString())
+        assertEquals(listOf(PhotoFolder(42, "Photos", "Photos")), folders)
     }
 
     @Test

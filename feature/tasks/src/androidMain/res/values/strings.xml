@@ -1,0 +1,164 @@
+<resources>
+    <string name="tasks_next_7_days">Next 7 days</string>
+    <string name="tasks_important">Important</string>
+    <string name="tasks_all_tasks">All tasks</string>
+    <string name="tasks_completed">Completed</string>
+    <string name="tasks_lists">Lists</string>
+    <string name="tasks_your_lists">Your lists</string>
+    <string name="tasks_shared_with_you">Shared with you</string>
+    <string name="tasks_new_list">New list</string>
+    <string name="tasks_list_name">Name</string>
+    <!-- Who shares a list that cannot be changed: "Marta · read only" -->
+    <string name="tasks_owner_read_only">%1$s · read only</string>
+    <!-- The name of the list a new user gets -->
+    <string name="tasks_first_list_name">Tasks</string>
+    <string name="tasks_creating_first_list">Creating your first list…</string>
+    <string name="tasks_no_lists">You have no lists yet</string>
+    <string name="tasks_no_lists_why">Your tasks live in lists on your Nextcloud, and the first one could not be created now.</string>
+    <string name="tasks_read_only_list">%1$s shares this list with you to read. You can\'t change its tasks.</string>
+    <string name="tasks_search_hint">Search tasks…</string>
+    <string name="tasks_nothing_found">No task has that</string>
+    <string name="tasks_nothing_today">Nothing for today</string>
+    <string name="tasks_nothing_this_week">Nothing for the next 7 days</string>
+    <string name="tasks_nothing_important">Nothing important</string>
+    <string name="tasks_nothing_completed">Nothing completed yet</string>
+    <string name="tasks_nothing_here">No tasks here</string>
+    <string name="tasks_overdue">Overdue</string>
+    <string name="tasks_tomorrow">Tomorrow</string>
+    <string name="tasks_yesterday">Yesterday</string>
+    <string name="tasks_done_today">Done today</string>
+    <plurals name="tasks_open_count">
+        <item quantity="one">%d open</item>
+        <item quantity="other">%d open</item>
+    </plurals>
+    <plurals name="tasks_count">
+        <item quantity="one">%d task</item>
+        <item quantity="other">%d tasks</item>
+    </plurals>
+    <!-- "1 of 3" subtasks done -->
+    <string name="tasks_done_of">%1$d of %2$d</string>
+    <string name="tasks_show_subtasks">Show the subtasks of %1$s</string>
+    <string name="tasks_hide_subtasks">Hide the subtasks of %1$s</string>
+    <string name="tasks_state_done">Done</string>
+    <string name="tasks_state_not_done">Not done</string>
+    <string name="tasks_untitled">Untitled</string>
+    <string name="tasks_sort_smart">Smart</string>
+    <string name="tasks_sort_due">Due date</string>
+    <string name="tasks_sort_priority">Priority</string>
+    <string name="tasks_sort_title">Name</string>
+    <string name="tasks_due">Due</string>
+    <string name="tasks_start">Start</string>
+    <string name="tasks_done_on">Done</string>
+    <string name="tasks_priority">Priority</string>
+    <string name="tasks_priority_high">High</string>
+    <string name="tasks_priority_medium">Medium</string>
+    <string name="tasks_priority_low">Low</string>
+    <string name="tasks_progress">Progress</string>
+    <string name="tasks_percent">%1$d %%</string>
+    <string name="tasks_repeats">Repeats</string>
+    <plurals name="tasks_every_days">
+        <item quantity="one">Every day</item>
+        <item quantity="other">Every %d days</item>
+    </plurals>
+    <plurals name="tasks_every_weeks">
+        <item quantity="one">Every week</item>
+        <item quantity="other">Every %d weeks</item>
+    </plurals>
+    <plurals name="tasks_every_months">
+        <item quantity="one">Every month</item>
+        <item quantity="other">Every %d months</item>
+    </plurals>
+    <plurals name="tasks_every_years">
+        <item quantity="one">Every year</item>
+        <item quantity="other">Every %d years</item>
+    </plurals>
+    <string name="tasks_repeats_other">It repeats</string>
+    <string name="tasks_reminder">Reminder</string>
+    <string name="tasks_reminder_on_time">On time</string>
+    <plurals name="tasks_minutes_before">
+        <item quantity="one">%d minute before</item>
+        <item quantity="other">%d minutes before</item>
+    </plurals>
+    <plurals name="tasks_hours_before">
+        <item quantity="one">%d hour before</item>
+        <item quantity="other">%d hours before</item>
+    </plurals>
+    <plurals name="tasks_days_before">
+        <item quantity="one">%d day before</item>
+        <item quantity="other">%d days before</item>
+    </plurals>
+    <plurals name="tasks_minutes_after">
+        <item quantity="one">%d minute after</item>
+        <item quantity="other">%d minutes after</item>
+    </plurals>
+    <string name="tasks_location">Location</string>
+    <string name="tasks_link">Link</string>
+    <string name="tasks_subtasks">Subtasks</string>
+    <string name="tasks_inside">Part of %1$s</string>
+    <string name="tasks_select_a_task">Select a task</string>
+    <string name="tasks_select_a_task_why">Choose a task from the list to see it here</string>
+    <string name="tasks_color_orange">Orange</string>
+    <string name="tasks_color_blue">Blue</string>
+    <string name="tasks_color_green">Green</string>
+    <string name="tasks_color_gold">Gold</string>
+    <string name="tasks_color_pink">Pink</string>
+    <string name="tasks_color_teal">Teal</string>
+    <string name="tasks_undo">Undo</string>
+    <string name="tasks_new_task">New task</string>
+    <string name="tasks_new_task_inside">New task inside \"%1$s\"</string>
+    <string name="tasks_new_task_hint">What is there to do?</string>
+    <string name="tasks_tags_hint">Write # to add a tag</string>
+    <string name="tasks_more_details">More details</string>
+    <string name="tasks_due_date">Due date</string>
+    <string name="tasks_start_date">Start date</string>
+    <string name="tasks_no_date">No date</string>
+    <string name="tasks_next_week">Next week</string>
+    <string name="tasks_pick_a_date">Pick a date</string>
+    <string name="tasks_dates">Dates</string>
+    <string name="tasks_none">None</string>
+    <string name="tasks_all_day">All day</string>
+    <string name="tasks_time">Time</string>
+    <string name="tasks_remove_date">Remove date</string>
+    <string name="tasks_choose_list">List: %1$s</string>
+    <string name="tasks_choose_date">Date: %1$s</string>
+    <string name="tasks_choose_priority">Priority: %1$s</string>
+    <string name="tasks_mark_as_done">Mark as done</string>
+    <string name="tasks_mark_as_not_done">Mark as not done</string>
+    <string name="tasks_done_checkbox">Done: %1$s</string>
+    <string name="tasks_not_uploaded">Not uploaded yet</string>
+    <string name="tasks_needs_you">Needs you</string>
+    <string name="tasks_set_in_another_app">%1$s · set in another app</string>
+    <string name="tasks_title_hint">Name of the task</string>
+    <string name="tasks_notes_hint">Write something…</string>
+    <string name="tasks_notes_finish">Finish writing</string>
+    <string name="tasks_new_tag">New tag</string>
+    <string name="tasks_remove_tag">Remove the tag %1$s</string>
+    <string name="tasks_move_to_list">Move to another list</string>
+    <string name="tasks_save_in_list">Save in another list</string>
+    <string name="tasks_problems_why">They could not be left on the server without asking you.</string>
+    <string name="tasks_problem_notes">The notes changed here and on the server</string>
+    <string name="tasks_problem_title">The title changed here and on the server</string>
+    <string name="tasks_problem_both">The title and the notes changed here and on the server</string>
+    <string name="tasks_problem_deleted">This task was deleted on another device</string>
+    <string name="tasks_problem_deleted_why">What you had written in it is still on this one.</string>
+    <string name="tasks_problem_list_gone">Its list is not on the server any more</string>
+    <string name="tasks_problem_not_allowed">You can\'t write in \"%1$s\"</string>
+    <string name="tasks_problem_not_allowed_here">You can\'t write in its list</string>
+    <string name="tasks_problem_refused">The server does not take it as it is</string>
+    <string name="tasks_this_device">This device</string>
+    <string name="tasks_server">Server</string>
+    <string name="tasks_nothing_written">Empty</string>
+    <string name="tasks_keep_both">Keep both</string>
+    <string name="tasks_keep_mine">Mine</string>
+    <string name="tasks_keep_servers">Server\'s</string>
+    <string name="tasks_create_again">Create it again</string>
+    <string name="tasks_discard">Discard</string>
+    <plurals name="tasks_need_you">
+        <item quantity="one">%d task needs you</item>
+        <item quantity="other">%d tasks need you</item>
+    </plurals>
+    <string name="tasks_read_only_own">This list can only be read.</string>
+    <string name="tasks_private_task">This task is private, and only %1$s can change it.</string>
+    <!-- After doing a task that repeats: "Done. Next one: Thu, Jan 21" -->
+    <string name="tasks_done_next">Done. Next one: %1$s</string>
+</resources>

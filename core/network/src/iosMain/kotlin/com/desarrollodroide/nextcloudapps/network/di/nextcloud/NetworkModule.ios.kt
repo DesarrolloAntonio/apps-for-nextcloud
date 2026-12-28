@@ -1,6 +1,7 @@
 package com.desarrollodroide.nextcloudapps.network.di.nextcloud
 
 import io.ktor.client.HttpClient
+import io.ktor.client.engine.HttpClientEngineFactory
 import io.ktor.client.engine.darwin.Darwin
 import io.ktor.client.engine.darwin.KtorNSURLSessionDelegate
 import kotlinx.serialization.json.Json
@@ -71,3 +72,8 @@ actual fun createPlatformHttpClient(json: Json): HttpClient {
         configureCommonPlugins(json)
     }
 }
+
+/** Darwin sends any method: the usual client is enough. */
+actual fun createDavHttpClient(json: Json): HttpClient = createPlatformHttpClient(json)
+
+internal actual val defaultHttpEngine: HttpClientEngineFactory<*> = Darwin

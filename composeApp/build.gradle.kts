@@ -49,6 +49,7 @@ kotlin {
             export(projects.feature.bookmarks)
             export(projects.feature.notes)
             export(projects.feature.tripbook)
+            export(projects.feature.tasks)
             export(projects.feature.login)
         }
     }
@@ -93,6 +94,7 @@ kotlin {
             api(projects.feature.news)
             api(projects.feature.notes)
             api(projects.feature.tripbook)
+            api(projects.feature.tasks)
 
             // Core modules (api for iOS export)
             api(projects.core.model)

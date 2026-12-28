@@ -14,9 +14,9 @@ import com.desarrollodroide.nextcloudapps.model.tripbook.PlaceAutofill
 import com.desarrollodroide.nextcloudapps.model.tripbook.TripShare
 import com.desarrollodroide.nextcloudapps.network.api.tripbook.PhotoImportRequest
 import com.desarrollodroide.nextcloudapps.network.api.tripbook.TripbookOnlineApi
-import com.desarrollodroide.nextcloudapps.network.dav.DavClient
 import com.desarrollodroide.nextcloudapps.network.dav.DavEntry
-import com.desarrollodroide.nextcloudapps.network.dav.parseDavListing
+import com.desarrollodroide.nextcloudapps.network.dav.DavRequests
+import com.desarrollodroide.nextcloudapps.network.dav.toListing
 import com.desarrollodroide.nextcloudapps.network.ktor.NextcloudRequests
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.timeout
@@ -36,7 +36,7 @@ import kotlinx.serialization.json.jsonPrimitive
 
 internal class KtorTripbookOnlineApi(
     httpClient: HttpClient,
-    private val dav: DavClient,
+    private val dav: DavRequests,
     private val sessionProvider: () -> SessionInfo,
 ) : TripbookOnlineApi {
 
@@ -156,17 +156,24 @@ internal class KtorTripbookOnlineApi(
 
     /** What is inside a folder of the user, without the folder itself. [root] is `files` or `photos`. */
     private suspend fun list(root: String, path: String, properties: String): List<DavEntry> {
-        val session = sessionProvider()
-        val folder = listOf(root, userId(session)) + path.split('/').filter { it.isNotEmpty() }
-        val url = "/remote.php/dav/" + folder.joinToString("/") { it.encodeURLPathPart() }
-        val text = dav.propfind("${session.baseUrl}$url/", session.authHeader, "$PROPFIND_START$properties$PROPFIND_END")
+        val folder = listOf(root, userId(sessionProvider())) + path.split('/').filter { it.isNotEmpty() }
+        val url = "${dav.root}/remote.php/dav/" + folder.joinToString("/") { it.encodeURLPathPart() } + "/"
+        val body = "$PROPFIND_START$properties$PROPFIND_END"
+        val answer = dav.ask("read a folder", "PROPFIND", url, body, depth = "1") {
+            // A folder with thousands of photos takes the server a while.
+            timeout {
+                requestTimeoutMillis = LISTING_TIMEOUT_MS
+                socketTimeoutMillis = LISTING_TIMEOUT_MS
+            }
+        }
         val own = "/dav/" + folder.joinToString("/")
-        return parseDavListing(text).filterNot { it.path.endsWith(own) }
+        return answer.toListing().filterNot { it.path.endsWith(own) }
     }
 
     private companion object {
         const val TIMEOUT_MS = 120_000L
-        const val PROPFIND_START = """<?xml version="1.0"?><d:propfind xmlns:d="DAV:" xmlns:oc="http://owncloud.org/ns" """ +
+        const val LISTING_TIMEOUT_MS = 60_000L
+        const val PROPFIND_START = """<d:propfind xmlns:d="DAV:" xmlns:oc="http://owncloud.org/ns" """ +
             """xmlns:nc="http://nextcloud.org/ns"><d:prop>"""
         const val PROPFIND_END = "</d:prop></d:propfind>"
     }

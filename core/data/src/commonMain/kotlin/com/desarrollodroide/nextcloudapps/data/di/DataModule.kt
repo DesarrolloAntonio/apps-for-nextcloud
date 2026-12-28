@@ -18,6 +18,13 @@ import com.desarrollodroide.nextcloudapps.data.database.di.bookmarksDatabaseModu
 import com.desarrollodroide.nextcloudapps.data.database.di.deckDatabaseModule
 import com.desarrollodroide.nextcloudapps.data.database.di.newsDatabaseModule
 import com.desarrollodroide.nextcloudapps.data.database.di.notesDatabaseModule
+import com.desarrollodroide.nextcloudapps.data.database.di.tasksDatabaseModule
+import com.desarrollodroide.nextcloudapps.data.repository.tasks.TasksRepositoryImpl
+import com.desarrollodroide.nextcloudapps.data.sync.SignOutGuard
+import com.desarrollodroide.nextcloudapps.data.sync.TasksSyncManager
+import com.desarrollodroide.nextcloudapps.domain.repository.tasks.TasksRepository
+import com.desarrollodroide.nextcloudapps.domain.sync.TasksSyncManagerContract
+import com.desarrollodroide.nextcloudapps.network.di.tasks.tasksNetworkModule
 import com.desarrollodroide.nextcloudapps.domain.repository.nextcloud.AuthRepository
 import com.desarrollodroide.nextcloudapps.data.repository.nextcloud.AuthRepositoryImpl
 import com.desarrollodroide.nextcloudapps.domain.repository.deck.DeckPreferencesRepository
@@ -64,6 +71,7 @@ import com.desarrollodroide.nextcloudapps.network.di.nextcloud.networkModule
 import com.russhwolf.settings.Settings
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
+import org.koin.core.qualifier.named
 import org.koin.dsl.module
 
 val dataModule = module {
@@ -75,11 +83,13 @@ val dataModule = module {
         newsNetworkModule,
         notesNetworkModule,
         tripbookNetworkModule,
+        tasksNetworkModule,
         deckDatabaseModule,
         newsDatabaseModule,
         bookmarksDatabaseModule,
         notesDatabaseModule,
-        tripbookDatabaseModule
+        tripbookDatabaseModule,
+        tasksDatabaseModule
     )
 
     single<Settings> {
@@ -178,6 +188,16 @@ val dataModule = module {
         )
     }
 
+    single(named("tasks")) { SignOutGuard() }
+
+    single<TasksRepository> {
+        TasksRepositoryImpl(
+            tasksApi = get(),
+            tasksDao = get(),
+            signOutGuard = get(named("tasks"))
+        )
+    }
+
     single<UserRepository> {
         UserRepositoryImpl(
             userApi = get()
@@ -216,6 +236,14 @@ val dataModule = module {
         NotesSyncManager(
             notesApi = get(),
             noteDao = get()
+        )
+    }
+
+    single<TasksSyncManagerContract> {
+        TasksSyncManager(
+            tasksApi = get(),
+            tasksDao = get(),
+            signOutGuard = get(named("tasks"))
         )
     }
 

@@ -5,8 +5,8 @@
   <img src="art/banner.webp" alt="Apps for Nextcloud on a tablet, a foldable, an Android phone and an iPhone">
 </picture>
 
-One app for four Nextcloud apps: **Deck**, **Notes**, **Bookmarks** and **News**. It talks to your
-own Nextcloud server, works offline and syncs when the connection comes back.
+One app for five things of your Nextcloud: **Deck**, **Notes**, **Tasks**, **Bookmarks** and **News**. It talks
+to your own server, works offline and syncs when the connection comes back.
 
 [Get it on Google Play](https://play.google.com/store/apps/details?id=com.desarrollodroide.nextcloudapps)
 · F-Droid and IzzyOnDroid: on the way
@@ -39,7 +39,10 @@ own Nextcloud server, works offline and syncs when the connection comes back.
   </tr>
 </table>
 
-You can create and edit cards, notes and bookmarks without a connection; the changes upload when the
+**Tasks.** Your task lists and the shared ones, with subtasks, dates, priority, tags and the tasks that repeat. The
+server needs no app for it: they are the same as in Nextcloud Tasks, Tasks.org or Thunderbird.
+
+You can create and edit cards, notes, tasks and bookmarks without a connection; the changes upload when the
 network is back. Each module works on its own, so you only need the server apps you actually use.
 
 ### Tablets and foldables

@@ -296,6 +296,25 @@
     <string name="message_feed_not_renamed">Failed to rename feed</string>
     <string name="message_feed_not_moved">Failed to move feed</string>
 
+    <!-- Tasks -->
+    <string name="message_showing_saved_tasks">Couldn\'t sync — showing saved tasks</string>
+    <string name="message_tasks_not_loaded">Failed to load tasks</string>
+    <string name="message_task_list_not_created">Failed to create the list</string>
+    <string name="message_task_list_name_empty">The list needs a name</string>
+    <string name="message_task_title_empty">Write what there is to do</string>
+    <string name="message_task_read_only">This list can only be read</string>
+    <string name="message_task_not_on_device">This task is not here any more</string>
+    <string name="message_task_repeats">How this task repeats is not supported here. Mark it as done on the web</string>
+    <string name="message_task_repeat_needs_date">A task that repeats needs a date</string>
+    <string name="message_task_private_not_moved">A private task can\'t go into or out of a shared list</string>
+    <string name="message_task_delete_refused">The server did not let \"%1$s\" be deleted</string>
+    <string name="message_task_changed_not_deleted">\"%1$s\" changed on the server, so it was not deleted</string>
+    <string name="message_task_not_changed">The task could not be changed</string>
+    <string name="message_task_done">Done</string>
+    <string name="message_task_opened_again">Not done any more</string>
+    <string name="message_task_deleted">Task deleted</string>
+    <string name="message_task_already_deleted">It was too late to undo it: the task is already deleted</string>
+
     <!-- Notes -->
     <string name="message_showing_saved_notes">Couldn\'t sync — showing saved notes</string>
     <string name="message_notes_not_loaded">Failed to load notes</string>

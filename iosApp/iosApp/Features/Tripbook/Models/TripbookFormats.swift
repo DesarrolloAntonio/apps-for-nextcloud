@@ -160,7 +160,3 @@ extension TripItem {
         return parts.joined(separator: " · ")
     }
 }
-
-extension String {
-    var isBlank: Bool { trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
-}

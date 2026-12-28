@@ -6,7 +6,7 @@
     <string name="login_back_to_login">Back to login</string>
     <string name="login_connecting_to_server">Connecting to server...</string>
     <string name="login_nextcloud">Nextcloud</string>
-    <string name="login_deck_bookmarks_news_notes">Deck · Bookmarks · News · Notes</string>
+    <string name="login_app_names">Deck · Bookmarks · News · Notes · Tasks</string>
     <string name="login_connect_to_server">Connect to Server</string>
     <string name="login_enter_your_nextcloud_server_address">Enter your Nextcloud server address</string>
     <string name="login_e_g_cloud_yourdomain_com">e.g. cloud.yourdomain.com</string>

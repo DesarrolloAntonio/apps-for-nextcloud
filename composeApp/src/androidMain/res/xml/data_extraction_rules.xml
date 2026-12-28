@@ -3,7 +3,7 @@
     `allowBackup="false"` only stops the copy to the cloud.
 
     Since Android 12 (API 31), transfer between phones goes through its own channel
-    (`device-transfer`) and THIS file controls it. Without it, when switching phones the four Room
+    (`device-transfer`) and THIS file controls it. Without it, when switching phones the Room
     databases (bookmarks, notes, articles and cards, with their content) and the preferences were
     copied whole, including the encrypted store, whose key lives in the OLD phone's Keystore and
     therefore does not travel: the destination ends up with unreadable data and a broken session.

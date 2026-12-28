@@ -28,6 +28,7 @@ import coil3.request.CachePolicy
 import coil3.request.crossfade
 import com.desarrollodroide.nextcloudapps.ui.R
 import io.ktor.client.HttpClient
+import io.ktor.client.engine.android.Android
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.cookies.HttpCookies
 import io.ktor.client.plugins.defaultRequest
@@ -79,7 +80,8 @@ fun AuthenticatedAsyncImage(
     // Reuse one loader per token across all attachment images.
     val imageLoader = remember(authToken) {
         sharedImageLoaders.getOrPut(authToken) {
-            val httpClient = HttpClient {
+            // It has to be named: there is another engine in the app, for WebDAV, and it could take that one.
+            val httpClient = HttpClient(Android) {
                 defaultRequest {
                     header("Authorization", authToken)
                     header("OCS-APIRequest", "true")

@@ -24,6 +24,7 @@ enum class ExpressiveAccent {
     Sky,
     Lilac,
     Rose,
+    Teal,
 }
 
 /** Container / content pair of an accent family. */
@@ -51,6 +52,7 @@ fun ExpressiveAccent.colors(): AccentColors {
         ExpressiveAccent.Sky -> Color(0xFFCFE4F7) to Color(0xFF2C4A63)
         ExpressiveAccent.Lilac -> Color(0xFFE8DCF8) to Color(0xFF453763)
         ExpressiveAccent.Rose -> Color(0xFFFBD8E4) to Color(0xFF6B3550)
+        ExpressiveAccent.Teal -> Color(0xFFBFE9E4) to Color(0xFF1D4E4A)
     }
     return if (dark) {
         AccentColors(container = light.second, onContainer = light.first)

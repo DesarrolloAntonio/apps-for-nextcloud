@@ -1,8 +1,10 @@
 package com.desarrollodroide.nextcloudapps.data.sync
 
+import com.desarrollodroide.nextcloudapps.data.database.converters.TaskSyncStatus
 import com.desarrollodroide.nextcloudapps.data.database.entities.BookmarkTagEntity
 import com.desarrollodroide.nextcloudapps.data.database.entities.NoteEntity
 import com.desarrollodroide.nextcloudapps.data.database.entities.PendingCloneOpEntity
+import com.desarrollodroide.nextcloudapps.data.database.entities.TaskEntity
 import com.desarrollodroide.nextcloudapps.data.database.entities.TripbookDownloadEntity
 import com.desarrollodroide.nextcloudapps.data.database.entities.TripbookOfflinePhotoEntity
 import com.desarrollodroide.nextcloudapps.data.database.entities.TripbookPhotoUploadEntity
@@ -21,6 +23,7 @@ import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.PollResponse
 import com.desarrollodroide.nextcloudapps.model.notes.NoteDraft
 import com.desarrollodroide.nextcloudapps.model.notes.NotesSyncStatus
+import com.desarrollodroide.nextcloudapps.model.tasks.NewTask
 import com.desarrollodroide.nextcloudapps.model.tripbook.PlaceDraft
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -62,11 +65,15 @@ class EveryModuleTest {
 
         tripbookServer.add(TripbookType.PLACE, uuidV7(), "name" to JsonPrimitive("Hallstatt"))
         tripbookQueue.sync(ana).getOrThrow()
+
+        tasksServer.addList("home")
+        tasksServer.put("home", "Clean")
+        tasksQueue.sync(ana).getOrThrow()
     }
 
     /**
-     * One change in each module, two in Bookmarks, a place without a name, which the server will not take, and a note that
-     * waits for the user to choose a version.
+     * One change in each module, two in Bookmarks, a place without a name, which the server will not take, and a note and a
+     * task that wait for the user to choose a version.
      */
     private suspend fun changeOffline() = with(modules) {
         deckServer.before = { throw RuntimeException("offline") }
@@ -86,6 +93,14 @@ class EveryModuleTest {
                 syncStatus = NotesSyncStatus.CONFLICT
             )
         )
+        val list = tasksDao.lists.value.single().id
+        tasks.addTask(ana, NewTask(list, "Water the plants")).getOrThrow()
+        tasksDao.insertTask(
+            TaskEntity(
+                accountId = "ana@https://c", listId = list, path = null, title = "Paint",
+                syncStatus = TaskSyncStatus.CONFLICT
+            )
+        )
 
         deckServer.before = {}
         newsServer.before = {}
@@ -98,15 +113,19 @@ class EveryModuleTest {
     @Test
     fun `each module counts what is waiting in it`() = runTest {
         download()
-        assertEquals(mapOf("bookmarks" to 0, "deck" to 0, "news" to 0, "notes" to 0, "tripbook" to 0), waiting())
+        assertEquals(
+            mapOf("bookmarks" to 0, "deck" to 0, "news" to 0, "notes" to 0, "tasks" to 0, "tripbook" to 0), waiting()
+        )
 
         changeOffline()
 
-        assertEquals(mapOf("bookmarks" to 2, "deck" to 1, "news" to 1, "notes" to 1, "tripbook" to 2), waiting())
+        assertEquals(
+            mapOf("bookmarks" to 2, "deck" to 1, "news" to 1, "notes" to 1, "tasks" to 1, "tripbook" to 2), waiting()
+        )
         val pending = modules.koin.get<ObservePendingOfflineChangesUseCase>()
-        assertEquals(7, pending(ana).first())
-        assertEquals(6, pending(ana, includeReading = false).first(), "reading does not start an upload")
-        assertEquals(8, pending.onlyHere(ana).first(), "the note with two versions would be lost too")
+        assertEquals(8, pending(ana).first())
+        assertEquals(7, pending(ana, includeReading = false).first(), "reading does not start an upload")
+        assertEquals(10, pending.onlyHere(ana).first(), "the note and the task with two versions would be lost too")
     }
 
     @Test
@@ -123,8 +142,9 @@ class EveryModuleTest {
         assertTrue(modules.newsServer.articles.values.none { it.unread })
         assertEquals(listOf("Example"), modules.bookmarksServer.marks.values.map { it.title })
         assertTrue(modules.tripbookServer.rows.values.any { it.fields.string("name") == "Bled" })
+        assertTrue(modules.tasksServer.files("home").values.any { "SUMMARY:Water the plants" in it })
         val onlyHere = modules.koin.get<ObservePendingOfflineChangesUseCase>().onlyHere(ana).first()
-        assertEquals(2, onlyHere, "the note with two versions and the place without a name")
+        assertEquals(3, onlyHere, "the note and the task with two versions and the place without a name")
     }
 
     /** How many rows are in each table, and how many things are known about the server. */
@@ -138,6 +158,8 @@ class EveryModuleTest {
             "news folders" to newsRoom.folders.value.size, "feeds" to newsRoom.feeds.value.size,
             "articles" to newsRoom.items.value.size, "whether News is whole" to if (newsMemory.hasAllArticles) 1 else 0,
             "notes" to noteDao.stored.size,
+            "tasks" to tasksDao.tasks.value.size, "task lists" to tasksDao.lists.value.size,
+            "task accounts" to tasksDao.accounts.size,
             "places" to tripbookStore.data.value.rows.size, "place changes" to tripbookStore.data.value.entries.size,
             "Tripbook cursor" to listOfNotNull(tripbookStore.data.value.state).size,
             "photo uploads" to tripbookDao.uploads.value.size, "routes" to tripbookDao.routes.value.size,

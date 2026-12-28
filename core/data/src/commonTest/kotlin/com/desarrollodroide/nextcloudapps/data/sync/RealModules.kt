@@ -18,6 +18,9 @@ import com.desarrollodroide.nextcloudapps.data.repository.news.NewsRepositoryImp
 import com.desarrollodroide.nextcloudapps.data.repository.nextcloud.AuthRepositoryImpl
 import com.desarrollodroide.nextcloudapps.data.repository.notes.FakeNoteDao
 import com.desarrollodroide.nextcloudapps.data.repository.notes.NotesRepositoryImpl
+import com.desarrollodroide.nextcloudapps.data.repository.tasks.FakeTasksDao
+import com.desarrollodroide.nextcloudapps.data.repository.tasks.FakeTasksServer
+import com.desarrollodroide.nextcloudapps.data.repository.tasks.TasksRepositoryImpl
 import com.desarrollodroide.nextcloudapps.data.tripbook.FakeTripbookDao
 import com.desarrollodroide.nextcloudapps.data.tripbook.FakeTripbookServer
 import com.desarrollodroide.nextcloudapps.data.tripbook.FakeTripbookStore
@@ -32,11 +35,13 @@ import com.desarrollodroide.nextcloudapps.domain.repository.deck.stack.StackRepo
 import com.desarrollodroide.nextcloudapps.domain.repository.news.NewsRepository
 import com.desarrollodroide.nextcloudapps.domain.repository.nextcloud.AuthRepository
 import com.desarrollodroide.nextcloudapps.domain.repository.notes.NotesRepository
+import com.desarrollodroide.nextcloudapps.domain.repository.tasks.TasksRepository
 import com.desarrollodroide.nextcloudapps.domain.repository.tripbook.TripbookRepository
 import com.desarrollodroide.nextcloudapps.domain.sync.BookmarksSyncManagerContract
 import com.desarrollodroide.nextcloudapps.domain.sync.NewsSyncManagerContract
 import com.desarrollodroide.nextcloudapps.domain.sync.NotesSyncManagerContract
 import com.desarrollodroide.nextcloudapps.domain.sync.SyncManager
+import com.desarrollodroide.nextcloudapps.domain.sync.TasksSyncManagerContract
 import com.desarrollodroide.nextcloudapps.domain.sync.TripbookSyncManagerContract
 import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.PlatformAccountData
 import com.desarrollodroide.nextcloudapps.network.ktor.NextcloudNetworkSession
@@ -86,6 +91,12 @@ internal class RealModules {
         PlacePhotoUploader(tripbookServer, tripbookStore, tripbookDao, tripbookFiles)
     )
 
+    val tasksServer = FakeTasksServer()
+    val tasksDao = FakeTasksDao()
+    private val tasksGuard = SignOutGuard()
+    val tasks = TasksRepositoryImpl(tasksServer, tasksDao, tasksGuard)
+    val tasksQueue = TasksSyncManager(tasksServer, tasksDao, tasksGuard)
+
     val accounts =
         AuthRepositoryImpl(NobodyAsks, SettingsInMemory(), NextcloudNetworkSession(), Dispatchers.Unconfined)
 
@@ -111,6 +122,8 @@ internal class RealModules {
                 }
                 single<TripbookRepository> { tripbook }
                 single<TripbookSyncManagerContract> { tripbookQueue }
+                single<TasksRepository> { tasks }
+                single<TasksSyncManagerContract> { tasksQueue }
             }
         )
     }.koin

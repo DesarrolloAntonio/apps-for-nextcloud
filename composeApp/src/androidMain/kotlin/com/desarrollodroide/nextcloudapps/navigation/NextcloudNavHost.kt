@@ -46,6 +46,9 @@ import com.desarrollodroide.nextcloudapps.feature.notes.navigation.notesNavGraph
 import com.desarrollodroide.nextcloudapps.feature.tripbook.navigation.TripbookNavigator
 import com.desarrollodroide.nextcloudapps.feature.tripbook.navigation.TripbookRoutes
 import com.desarrollodroide.nextcloudapps.feature.tripbook.navigation.tripbookNavGraph
+import com.desarrollodroide.nextcloudapps.feature.tasks.navigation.TasksNavigator
+import com.desarrollodroide.nextcloudapps.feature.tasks.navigation.TasksRoutes
+import com.desarrollodroide.nextcloudapps.feature.tasks.navigation.tasksNavGraph
 import com.desarrollodroide.nextcloudapps.feature.settings.navigation.SettingsNavigator
 import com.desarrollodroide.nextcloudapps.feature.settings.navigation.SettingsRoutes
 import com.desarrollodroide.nextcloudapps.feature.settings.navigation.settingsNavGraph
@@ -126,6 +129,10 @@ fun NextcloudNavHost(
             navController.navigateOnce(TripbookRoutes.GRAPH)
         }
 
+        override fun goToTasks() {
+            navController.navigateOnce(TasksRoutes.GRAPH)
+        }
+
         override fun goToSettings() {
             navController.navigateOnce(SettingsRoutes.SCREEN)
         }
@@ -195,6 +202,12 @@ fun NextcloudNavHost(
         override fun graphEntry() = navController.getBackStackEntry(TripbookRoutes.GRAPH)
     }
 
+    val tasksNavigator = object : TasksNavigator {
+        override fun navigateUp() {
+            navController.popOnce()
+        }
+    }
+
     NavHost(
         modifier = modifier,
         navController = navController,
@@ -230,6 +243,10 @@ fun NextcloudNavHost(
 
         tripbookNavGraph(
             navigator = tripbookNavigator
+        )
+
+        tasksNavGraph(
+            navigator = tasksNavigator
         )
     }
 

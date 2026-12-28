@@ -14,6 +14,7 @@ kotlin {
             implementation(libs.androidx.lifecycle.runtimeCompose)
             implementation(libs.coil.compose)
             implementation(libs.coil.network.ktor)
+            implementation(libs.ktor.client.android)
             implementation(libs.multiplatform.markdown.renderer.m3)
             // ShortcutManagerCompat: the Direct Share shortcuts of the share sheets.
             implementation(libs.androidx.core.ktx)

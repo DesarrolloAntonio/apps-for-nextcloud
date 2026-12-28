@@ -18,8 +18,7 @@ struct HomeView: View {
 
     private static let minTileWidth: CGFloat = 160
 
-    /// The five apps and the gap for the ones to come: six, which fill every row in two, three or six columns. Two on an
-    /// iPhone.
+    /// The apps and the gap for the ones to come, in two, three or six columns. Two on an iPhone.
     private var tiles: some View {
         ViewThatFits(in: .horizontal) {
             grid(columns: 6)
@@ -215,6 +214,8 @@ struct HomeView: View {
             NotesRootView(onDismiss: onDismiss)
         case .tripbook:
             TripbookRootView(layout: layout, onDismiss: onDismiss)
+        case .tasks:
+            TasksRootView(onDismiss: onDismiss)
         }
     }
 }

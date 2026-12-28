@@ -1,6 +1,9 @@
 package com.desarrollodroide.nextcloudapps.network.di.nextcloud
 
 import io.ktor.client.HttpClient
+import io.ktor.client.engine.HttpClientEngineFactory
+import io.ktor.client.engine.android.Android
+import io.ktor.client.engine.okhttp.OkHttp
 import kotlinx.serialization.json.Json
 
 /**
@@ -14,7 +17,14 @@ import kotlinx.serialization.json.Json
  * Android/iOS behavior identical.
  */
 actual fun createPlatformHttpClient(json: Json): HttpClient {
-    return HttpClient {
+    return HttpClient(defaultHttpEngine) {
         configureCommonPlugins(json)
     }
 }
+
+actual fun createDavHttpClient(json: Json): HttpClient =
+    HttpClient(OkHttp) {
+        configureCommonPlugins(json)
+    }
+
+internal actual val defaultHttpEngine: HttpClientEngineFactory<*> = Android

@@ -492,6 +492,7 @@ extension NextcloudApp {
         case .news:      return MistAppPalette(from: "FF8C78", to: "D6412A", glyph: "B43723")
         case .notes:     return MistAppPalette(from: "FFC24B", to: "D98A00", glyph: "B67400")
         case .tripbook:  return MistAppPalette(from: "4CCBA6", to: "0E8F72", glyph: "0A6650")
+        case .tasks:     return MistAppPalette(from: "4FC3D9", to: "0B7A8F", glyph: "096678")
         }
     }
 }

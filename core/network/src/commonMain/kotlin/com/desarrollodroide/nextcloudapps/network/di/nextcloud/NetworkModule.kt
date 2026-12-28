@@ -10,6 +10,7 @@ import com.desarrollodroide.nextcloudapps.network.ktor.closesSessionIfUnauthoriz
 import io.ktor.http.HttpMethod
 import io.ktor.client.HttpClient
 import io.ktor.client.HttpClientConfig
+import io.ktor.client.engine.HttpClientEngineFactory
 import io.ktor.client.plugins.HttpRequestRetry
 import io.ktor.client.plugins.HttpSend
 import io.ktor.client.plugins.plugin
@@ -29,6 +30,9 @@ import org.koin.dsl.module
 import co.touchlab.kermit.Logger as KermitLogger
 
 const val NEXTCLOUD_CLIENT = "NextcloudClient"
+
+/** See [createDavHttpClient]. */
+const val DAV_CLIENT = "DavClient"
 
 /**
  * Timeouts tuned for a self-hosted Nextcloud server. Tight enough to surface
@@ -82,7 +86,9 @@ fun HttpClientConfig<*>.configureCommonPlugins(json: Json) {
         // (c) Unless it asks for more than a moment. A server that is being updated asks for two minutes, and with
         // three retries whoever is saving something would wait for six. It is left for the queue.
         val idempotentMethods: Set<HttpMethod> = setOf(
-            HttpMethod.Get, HttpMethod.Head, HttpMethod.Options, HttpMethod.Put, HttpMethod.Delete
+            HttpMethod.Get, HttpMethod.Head, HttpMethod.Options, HttpMethod.Put, HttpMethod.Delete,
+            // The reads of WebDAV and CalDAV.
+            HttpMethod("PROPFIND"), HttpMethod("REPORT")
         )
         retryIf(maxRetries = MAX_RETRIES) { request, response ->
             if (request.method !in idempotentMethods) return@retryIf false
@@ -144,6 +150,18 @@ fun HttpClientConfig<*>.configureCommonPlugins(json: Json) {
 expect fun createPlatformHttpClient(json: Json): HttpClient
 
 /**
+ * The client for WebDAV and CalDAV, whose methods (`PROPFIND`, `REPORT`, `MOVE`…) the usual Android engine
+ * cannot send: `HttpURLConnection` only knows the ones of plain HTTP.
+ */
+expect fun createDavHttpClient(json: Json): HttpClient
+
+/**
+ * The engine of every client that is not for DAV. It has to be named: with two engines in the app,
+ * `HttpClient()` takes whichever is found first.
+ */
+internal expect val defaultHttpEngine: HttpClientEngineFactory<*>
+
+/**
  * Reports every 401 to [session], except the ones that are not about it (see `unauthorizedMeansNotAllowed`). It sits in
  * `HttpSend` to see **every real send** with its headers, whichever API made it; the session decides whether the 401
  * was its own.
@@ -177,6 +195,23 @@ fun HttpClient.failWithoutTheApp(): HttpClient = apply {
     }
 }
 
+/**
+ * The same with WebDAV and CalDAV, which are of the server itself. When it does not have a task or a list it says so in
+ * XML. A 404 in anything else is of somebody in between, as a proxy whose server is off, and says nothing about them.
+ */
+fun HttpClient.failWithoutDav(): HttpClient = apply {
+    plugin(HttpSend).intercept { request ->
+        val call = execute(request)
+        val response = call.response
+        val type = response.contentType()
+        val isDav = type?.match(ContentType.Application.Xml) == true || type?.match(ContentType.Text.Xml) == true
+        if (response.status == HttpStatusCode.NotFound && !isDav) {
+            throw HttpException(HttpStatusCode.ServiceUnavailable.value, "Failed to find WebDAV: ${response.status}")
+        }
+        call
+    }
+}
+
 val networkModule = module {
     single {
         Json {
@@ -192,9 +227,13 @@ val networkModule = module {
     single(named(NEXTCLOUD_CLIENT)) {
         createPlatformHttpClient(get()).reportRejectedSessionTo(get()).failWithoutTheApp()
     }
+
+    single(named(DAV_CLIENT)) {
+        createDavHttpClient(get()).reportRejectedSessionTo(get()).failWithoutDav()
+    }
     
     single {
-        HttpClient()
+        HttpClient(defaultHttpEngine)
     }
     
     single {

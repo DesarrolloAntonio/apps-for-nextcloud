@@ -67,6 +67,14 @@ class CancelledRequestTest {
         assertNothingIsTold({ isAsked }) { modules.bookmarks.getBookmarks(account) }
     }
 
+    @Test
+    fun `the tasks`() = runTest {
+        var isAsked = false
+        modules.tasksServer.before = { isAsked = true; awaitCancellation() }
+
+        assertNothingIsTold({ isAsked }) { modules.tasksQueue.sync(account) }
+    }
+
     /** [ask] is cancelled when [isAsked], and nobody hears of it again. */
     private suspend fun TestScope.assertNothingIsTold(isAsked: () -> Boolean, ask: suspend CoroutineScope.() -> Any?) {
         var told: Any? = null

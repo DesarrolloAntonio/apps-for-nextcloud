@@ -128,8 +128,7 @@ enum OfflineSimulation {
         "/ocs/v2.php/cloud/user",           // User info check
         "/ocs/v1.php/cloud/capabilities",   // Server capabilities
         "/status.php",                       // Server status
-        "/index.php/login",                  // Login flow
-        "/remote.php/dav"                    // WebDAV (for session validation)
+        "/index.php/login"                   // Login flow
     ]
 
     /// Check if a URL should be allowed through even in offline mode.

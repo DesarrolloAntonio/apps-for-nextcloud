@@ -8,6 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Tasks: the task lists of your Nextcloud, your own and the ones shared with you. What is for today and
+  for the next days, subtasks, notes, dates, priority, tags and search. Everything can be changed without a
+  connection, and when the same thing was changed elsewhere it asks. Tasks that repeat go on to their next date. The
+  server needs no app for it, and what other apps wrote in a task is kept.
 - The code is open source under the GNU GPL v3.
 - An `fdroid` build variant with no proprietary dependencies, for F-Droid and IzzyOnDroid. The
   `play` variant keeps the Google Play in-app review prompt.

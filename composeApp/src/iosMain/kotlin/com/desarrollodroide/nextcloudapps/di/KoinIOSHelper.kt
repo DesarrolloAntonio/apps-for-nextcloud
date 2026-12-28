@@ -47,6 +47,8 @@ import com.desarrollodroide.nextcloudapps.feature.news.ui.models.isSyncFailure
 import com.desarrollodroide.nextcloudapps.model.news.NewsFeed
 import com.desarrollodroide.nextcloudapps.model.news.NewsFolder
 import com.desarrollodroide.nextcloudapps.model.news.NewsItem
+import com.desarrollodroide.nextcloudapps.feature.tasks.ui.models.TasksUiState
+import com.desarrollodroide.nextcloudapps.feature.tasks.viewmodel.TasksViewModel
 import com.desarrollodroide.nextcloudapps.feature.login.ui.models.LoginFormState
 import com.desarrollodroide.nextcloudapps.feature.login.ui.models.LoginUiState
 import com.desarrollodroide.nextcloudapps.feature.login.ui.models.ManualLoginState
@@ -113,6 +115,7 @@ class KoinIOSHelper : KoinComponent {
     private var placeFormViewModelRef: PlaceFormViewModel? = null
     private var tripImportViewModelRef: TripImportViewModel? = null
     private var tripShareViewModelRef: TripShareViewModel? = null
+    private var tasksViewModelRef: TasksViewModel? = null
 
     private val upcomingCardsViewModel: UpcomingCardsViewModel
         get() = upcomingCardsViewModelRef ?: get<UpcomingCardsViewModel>().also { upcomingCardsViewModelRef = it }
@@ -128,6 +131,8 @@ class KoinIOSHelper : KoinComponent {
         get() = tripImportViewModelRef ?: get<TripImportViewModel>().also { tripImportViewModelRef = it }
     private val tripShareViewModel: TripShareViewModel
         get() = tripShareViewModelRef ?: get<TripShareViewModel>().also { tripShareViewModelRef = it }
+    private val tasksViewModel: TasksViewModel
+        get() = tasksViewModelRef ?: get<TasksViewModel>().also { tasksViewModelRef = it }
 
     /**
      * Releases the ViewModels that do not follow the session, so the next one creates them from scratch.
@@ -136,13 +141,13 @@ class KoinIOSHelper : KoinComponent {
      * would leave it half done.
      *
      * Their work is cancelled too. Nobody calls `ViewModel.clear()` here, and what they observe never ends: without
-     * this, each change of account would leave three more watching the database until the app is closed. Not at once,
+     * this, each change of account would leave as many more watching the database until the app is closed. Not at once,
      * so that they finish saving what was being written.
      */
     fun resetFeatureViewModels() {
         val old = listOfNotNull(
             upcomingCardsViewModelRef, bookmarksViewModelRef, notesViewModelRef, tripbookViewModelRef,
-            placeFormViewModelRef, tripImportViewModelRef, tripShareViewModelRef
+            placeFormViewModelRef, tripImportViewModelRef, tripShareViewModelRef, tasksViewModelRef
         )
         MainScope().launch {
             delay(30.seconds)
@@ -155,6 +160,7 @@ class KoinIOSHelper : KoinComponent {
         placeFormViewModelRef = null
         tripImportViewModelRef = null
         tripShareViewModelRef = null
+        tasksViewModelRef = null
     }
 
     // MARK: - ViewModels (return cached instances)
@@ -182,6 +188,8 @@ class KoinIOSHelper : KoinComponent {
     fun getTripImportViewModel(): TripImportViewModel = tripImportViewModel
 
     fun getTripShareViewModel(): TripShareViewModel = tripShareViewModel
+
+    fun getTasksViewModel(): TasksViewModel = tasksViewModel
 
     // MARK: - Rejected session
 
@@ -433,6 +441,13 @@ class KoinIOSHelper : KoinComponent {
     /** The places whose name, address or notes have [query], by their name. */
     fun placesMatching(places: List<PlaceItem>, query: String): List<PlaceItem> =
         places.matching(PlaceFilter(query = query, sort = PlaceSort.NAME))
+
+    // MARK: - Tasks Flow Wrappers
+
+    /** Get a wrapper for observing TasksViewModel's UI state. */
+    fun observeTasksUiState(): FlowWrapper<TasksUiState> {
+        return getTasksViewModel().uiState.asWrapper()
+    }
 
     // MARK: - News Actions (wrapper methods for sealed class actions)
 
