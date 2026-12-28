@@ -275,10 +275,14 @@ class BoardOfflineE2ETest : BaseE2ETest() {
     private fun expandArchivedSection(): Boolean {
         // The *Archived* section sits at the END of the board list and the test account accumulates quite a few
         // boards. `findScrolling` scrolls until it finds the section or the list runs out.
-        val archivedSection = findScrolling(By.textContains("Archived")) ?: return false
-        archivedSection.click()
-        waitFor(1500)
-        return true
+        repeat(3) {
+            if (device.hasObject(By.desc("Collapse"))) return true
+            val archivedSection = findScrolling(By.textContains("Archived")) ?: return false
+            archivedSection.click()
+            // The list may be still moving after a scroll, and then the tap falls beside the section.
+            if (device.wait(Until.hasObject(By.desc("Collapse")), 3_000) == true) return true
+        }
+        return false
     }
 
     /**
