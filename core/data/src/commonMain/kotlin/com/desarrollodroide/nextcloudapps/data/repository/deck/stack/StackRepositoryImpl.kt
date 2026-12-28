@@ -105,9 +105,10 @@ class StackRepositoryImpl(
             onSuccess = { stacks ->
                 // The LISTS arrive with the board list (`details=true`), without cards, so having lists in Room
                 // does not mean that the board has been downloaded. The cache is only valid if it has been, or
-                // if it already has cards; otherwise its lists would look empty.
+                // if it already has cards; otherwise its lists would look empty. And a board that has been
+                // downloaded can have no lists: that is not something missing.
                 val wasDownloaded = settings.hasKey(downloadedKey(boardId)) || hasLocalCards(boardId)
-                if (stacks.isNotEmpty() && wasDownloaded) Result.success(stacks)
+                if (wasDownloaded) Result.success(stacks)
                 else Result.failure(NotPossibleException(UiMessage.BOARD_NOT_DOWNLOADED))
             },
             onFailure = { Result.failure(failure) }

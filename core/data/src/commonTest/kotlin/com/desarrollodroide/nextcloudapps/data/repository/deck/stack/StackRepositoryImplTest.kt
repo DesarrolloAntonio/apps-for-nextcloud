@@ -104,6 +104,19 @@ class StackRepositoryImplTest {
     }
 
     @Test
+    fun `offline a board downloaded without lists opens empty`() = runTest {
+        // It has been opened with network and it has no lists: that is what there is, not something missing.
+        db.store.boards[1] = deckBoard(1)
+        api.getStacksResult = StacksResponse(stacks = emptyList(), etag = null)
+        repository.getStacks(stackTestAccount, boardId = 1).getOrThrow()
+        api.getStacksError = RuntimeException("Unable to resolve host")
+
+        val result = repository.getStacks(stackTestAccount, boardId = 1)
+
+        assertEquals(emptyList(), result.getOrThrow())
+    }
+
+    @Test
     fun `what is uploaded while the board downloads is not deleted`() = runTest {
         // The answer was prepared before the upload, so neither the new list nor the new card is in it.
         db.store.boards[1] = deckBoard(1)
