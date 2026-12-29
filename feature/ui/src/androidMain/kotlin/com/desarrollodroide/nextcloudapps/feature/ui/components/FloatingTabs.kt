@@ -1,8 +1,6 @@
 package com.desarrollodroide.nextcloudapps.feature.ui.components
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.expandHorizontally
-import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.padding
@@ -18,9 +16,12 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -28,6 +29,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import kotlin.math.roundToInt
 
 /** A tab without its label, with the air around its icon. */
 private val TAB_WIDTH = 56.dp
@@ -113,20 +115,36 @@ private fun FloatingTabButton(tab: FloatingTab, labelRoom: Dp) {
         Icon(imageVector = tab.icon, contentDescription = tab.label)
         val room = labelRoom - ButtonDefaults.IconSpacing
         val style = styleToFit(tab.label, room)
-        AnimatedVisibility(
-            visible = tab.selected && style != null,
-            enter = expandHorizontally(animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec()),
-            exit = shrinkHorizontally(animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec())
-        ) {
+        val shown by animateFloatAsState(
+            targetValue = if (tab.selected && style != null) 1f else 0f,
+            animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec()
+        )
+        if (shown > 0f) {
             Text(
                 text = tab.label,
                 style = style ?: LocalTextStyle.current,
-                modifier = Modifier.padding(start = ButtonDefaults.IconSpacing).widthIn(max = room),
+                modifier = Modifier
+                    .clipToBounds()
+                    .widthShown { shown }
+                    .padding(start = ButtonDefaults.IconSpacing)
+                    .widthIn(max = room),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
         }
     }
+}
+
+/**
+ * Takes only [fraction] of its width, from the end. Not an `AnimatedVisibility`: the toolbar asks for the width its
+ * content wants to have, and that one answers with all of it since the first moment. While a label gave way to another
+ * the bar had room for both, it was wider than the screen, and it jumped back at the end.
+ */
+private fun Modifier.widthShown(fraction: () -> Float) = layout { measurable, constraints ->
+    val placeable = measurable.measure(constraints)
+    // The spring goes a little too far before it stops.
+    val width = (placeable.width * fraction().coerceIn(0f, 1f)).roundToInt()
+    layout(width, placeable.height) { placeable.place(width - placeable.width, 0) }
 }
 
 /**
