@@ -1362,7 +1362,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bajar"
+            "value" : "Mover hacia abajo"
           }
         }
       }
@@ -1382,7 +1382,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Subir"
+            "value" : "Mover hacia arriba"
           }
         }
       }

@@ -111,9 +111,9 @@
     <string name="tripbook_map">Mapa</string>
     <string name="tripbook_metres">%1$d m</string>
     <string name="tripbook_minutes">%1$d min</string>
-    <string name="tripbook_move_down">Bajar</string>
+    <string name="tripbook_move_down">Mover hacia abajo</string>
     <string name="tripbook_move_to_another_stop">Mover a otra parada</string>
-    <string name="tripbook_move_up">Subir</string>
+    <string name="tripbook_move_up">Mover hacia arriba</string>
     <string name="tripbook_my_home">Mi casa</string>
     <string name="tripbook_name">Nombre</string>
     <string name="tripbook_name_and_dates">Nombre y fechas</string>
