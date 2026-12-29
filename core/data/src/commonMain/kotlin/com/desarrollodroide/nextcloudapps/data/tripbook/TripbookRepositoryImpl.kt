@@ -33,6 +33,7 @@ import com.desarrollodroide.nextcloudapps.model.tripbook.TripDraft
 import com.desarrollodroide.nextcloudapps.model.tripbook.TripPhoto
 import com.desarrollodroide.nextcloudapps.model.tripbook.TripRoute
 import com.desarrollodroide.nextcloudapps.model.tripbook.TripbookSettings
+import com.desarrollodroide.nextcloudapps.model.tripbook.coverPlace
 import com.desarrollodroide.nextcloudapps.model.tripbook.foldForSearch
 import com.desarrollodroide.nextcloudapps.network.api.tripbook.TripbookApi
 import kotlinx.coroutines.Dispatchers
@@ -86,19 +87,23 @@ internal class TripbookRepositoryImpl(
             val byPlace = inCollections.groupBy({ it.placeId }, { it.collectionId })
             val byCollection = inCollections.groupBy { it.collectionId }
             val own = categories.associateBy { it.id }
+            val items = all.map { place ->
+                PlaceItem(
+                    place = place,
+                    travel = travel[place.id],
+                    photos = photos[place.id].orEmpty().sortedWith(PHOTO_ORDER),
+                    collectionIds = byPlace[place.id].orEmpty().distinct(),
+                    category = own[place.category]?.let { CategoryLook(null, it) }
+                        ?: CategoryLook(BuiltInCategory.of(place.category) ?: BuiltInCategory.GENERAL, null)
+                )
+            }
+            val itemOf = items.associateBy { it.id }
             PlaceLibrary(
-                places = all.map { place ->
-                    PlaceItem(
-                        place = place,
-                        travel = travel[place.id],
-                        photos = photos[place.id].orEmpty().sortedWith(PHOTO_ORDER),
-                        collectionIds = byPlace[place.id].orEmpty().distinct(),
-                        category = own[place.category]?.let { CategoryLook(null, it) }
-                            ?: CategoryLook(BuiltInCategory.of(place.category) ?: BuiltInCategory.GENERAL, null)
-                    )
+                places = items,
+                collections = collections.sortedBy { it.name.foldForSearch() }.map { collection ->
+                    val inside = byCollection[collection.id].orEmpty().map { it.placeId }.distinct().mapNotNull(itemOf::get)
+                    CollectionItem(collection, inside.size, inside.coverPlace())
                 },
-                collections = collections.sortedBy { it.name.foldForSearch() }
-                    .map { CollectionItem(it, byCollection[it.id].orEmpty().distinctBy { m -> m.placeId }.size) },
                 categories = categories.sortedBy { it.name.lowercase() },
                 settings = config,
                 isLoaded = all.isNotEmpty() || (state?.lastSyncAt ?: 0) > 0

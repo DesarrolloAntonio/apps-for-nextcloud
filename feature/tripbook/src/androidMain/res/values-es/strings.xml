@@ -11,6 +11,7 @@
     <string name="tripbook_any_time">Cualquier tiempo</string>
     <string name="tripbook_app_too_old">Actualiza la app</string>
     <string name="tripbook_app_too_old_text">Tu servidor tiene un Tripbook más nuevo de lo que entiende esta versión de la app.</string>
+    <string name="tripbook_ascending">Ascendente</string>
     <string name="tripbook_attention_deleted">Se borró en otro dispositivo mientras lo cambiabas aquí.</string>
     <string name="tripbook_attention_refused">El servidor no ha aceptado este cambio.</string>
     <string name="tripbook_attention_stuck">El servidor ha fallado varias veces con este cambio.</string>
@@ -60,6 +61,7 @@
     <string name="tripbook_delete_trip">Borrar viaje</string>
     <string name="tripbook_delete_trip_text">El viaje, sus paradas y sus notas se borrarán también de tu Nextcloud. Las fotos se quedan en tus archivos.</string>
     <string name="tripbook_deleted_while_writing">Se ha borrado en otro dispositivo. Copia lo que quieras conservar.</string>
+    <string name="tripbook_descending">Descendente</string>
     <string name="tripbook_download">Guardar en este dispositivo</string>
     <string name="tripbook_download_incomplete">Sin descargar del todo</string>
     <string name="tripbook_downloading">Descargando… %1$d %%</string>
@@ -176,6 +178,8 @@
     <string name="tripbook_search_trips">Buscar viajes</string>
     <string name="tripbook_search_your_address">Busca tu dirección</string>
     <string name="tripbook_see_all_tags">Ver todas (%1$d)</string>
+    <string name="tripbook_see_as_grid">Ver con fotos</string>
+    <string name="tripbook_see_as_list">Ver en lista</string>
     <string name="tripbook_see_in_app_store">Ver Tripbook en la tienda de apps</string>
     <string name="tripbook_see_on_map">Ver en el mapa</string>
     <string name="tripbook_server_too_old">Actualiza Tripbook en tu servidor</string>

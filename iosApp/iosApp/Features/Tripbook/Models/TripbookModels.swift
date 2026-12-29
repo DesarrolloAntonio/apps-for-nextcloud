@@ -59,8 +59,7 @@ extension PlaceFilter {
         collectionId: String?? = nil,
         tags: Set<String>? = nil,
         minRating: Int?? = nil,
-        maxDriveMinutes: Int?? = nil,
-        sort: PlaceSort? = nil
+        maxDriveMinutes: Int?? = nil
     ) -> PlaceFilter {
         PlaceFilter(
             query: query,
@@ -70,7 +69,8 @@ extension PlaceFilter {
             tags: tags ?? self.tags,
             minRating: minRating.map { $0.map { KotlinInt(int: Int32($0)) } } ?? self.minRating,
             maxDriveMinutes: maxDriveMinutes.map { $0.map { KotlinInt(int: Int32($0)) } } ?? self.maxDriveMinutes,
-            sort: sort ?? self.sort
+            sort: sort,
+            isAscending: isAscending
         )
     }
 }

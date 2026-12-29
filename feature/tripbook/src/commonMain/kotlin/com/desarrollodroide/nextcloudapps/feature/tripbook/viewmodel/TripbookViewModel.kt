@@ -9,6 +9,7 @@ import com.desarrollodroide.nextcloudapps.domain.usecase.tripbook.ManagePlacesUs
 import com.desarrollodroide.nextcloudapps.domain.usecase.tripbook.ManageTripsUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.tripbook.SyncTripbookUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.tripbook.TripbookOnlineUseCase
+import com.desarrollodroide.nextcloudapps.domain.usecase.tripbook.TripbookPreferencesUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.tripbook.matching
 import com.desarrollodroide.nextcloudapps.domain.usecase.tripbook.nextAdventures
 import com.desarrollodroide.nextcloudapps.domain.usecase.tripbook.toItem
@@ -26,6 +27,7 @@ import com.desarrollodroide.nextcloudapps.model.tripbook.PhotoSuggestion
 import com.desarrollodroide.nextcloudapps.model.tripbook.PlaceCategory
 import com.desarrollodroide.nextcloudapps.model.tripbook.PlaceCollection
 import com.desarrollodroide.nextcloudapps.model.tripbook.PlaceFilter
+import com.desarrollodroide.nextcloudapps.model.tripbook.PlaceSort
 import com.desarrollodroide.nextcloudapps.model.tripbook.PlaceStatus
 import com.desarrollodroide.nextcloudapps.model.tripbook.StopDraft
 import com.desarrollodroide.nextcloudapps.model.tripbook.TripDraft
@@ -61,12 +63,15 @@ class TripbookViewModel(
     private val downloads: DownloadTripsUseCase,
     private val sessionUseCase: SessionUseCase,
     private val notices: TripbookNotices,
+    private val preferences: TripbookPreferencesUseCase,
     private val clock: TimeSource = TimeSource.Monotonic,
 ) : ViewModel() {
 
     private val logger = Logger.withTag("TripbookViewModel")
 
-    private val _uiState = MutableStateFlow(TripbookUiState())
+    private val _uiState = MutableStateFlow(
+        TripbookUiState(filter = preferences.startingFilter(), areCollectionsInGrid = preferences.areCollectionsInGrid)
+    )
     val uiState: StateFlow<TripbookUiState> = _uiState.asStateFlow()
 
     private var currentAccount: NextcloudAccount? = null
@@ -232,9 +237,24 @@ class TripbookViewModel(
     fun setCollection(collectionId: String?) =
         setFilter(_uiState.value.filter.copy(collectionId = collectionId, status = null, query = ""))
 
+    /** Each order starts the way it is usually wanted, whatever way the one before was. */
+    fun setSort(sort: PlaceSort) = setOrder(sort, sort.startsAscending)
+
+    fun setAscending(isAscending: Boolean) = setOrder(_uiState.value.filter.sort, isAscending)
+
+    private fun setOrder(sort: PlaceSort, isAscending: Boolean) {
+        preferences.saveOrder(sort, isAscending)
+        setFilter(_uiState.value.filter.copy(sort = sort, isAscending = isAscending))
+    }
+
+    fun setCollectionsInGrid(inGrid: Boolean) {
+        preferences.areCollectionsInGrid = inGrid
+        _uiState.update { it.copy(areCollectionsInGrid = inGrid) }
+    }
+
     /** Everything again, in the same order. A collection that is open is where the user is, and not a filter. */
     fun clearFilter() =
-        setFilter(_uiState.value.filter.let { PlaceFilter(sort = it.sort, collectionId = it.collectionId) })
+        setFilter(_uiState.value.filter.let { PlaceFilter(sort = it.sort, isAscending = it.isAscending, collectionId = it.collectionId) })
 
     fun setVisited(placeId: String, visited: Boolean) = change {
         managePlaces.setStatus(it, placeId, if (visited) PlaceStatus.VISITED else PlaceStatus.PLANNED)

@@ -11,12 +11,14 @@ import com.desarrollodroide.nextcloudapps.data.tripbook.RoomTripbookStore
 import com.desarrollodroide.nextcloudapps.data.tripbook.TripDownloadsRepositoryImpl
 import com.desarrollodroide.nextcloudapps.data.tripbook.TripbookFiles
 import com.desarrollodroide.nextcloudapps.data.tripbook.TripbookOnlineRepositoryImpl
+import com.desarrollodroide.nextcloudapps.data.tripbook.TripbookPreferencesRepositoryImpl
 import com.desarrollodroide.nextcloudapps.data.tripbook.TripbookRepositoryImpl
 import com.desarrollodroide.nextcloudapps.data.tripbook.TripbookStore
 import com.desarrollodroide.nextcloudapps.data.tripbook.TripbookSyncManager
 import com.desarrollodroide.nextcloudapps.domain.repository.cospend.CospendRepository
 import com.desarrollodroide.nextcloudapps.domain.repository.tripbook.TripDownloadsRepository
 import com.desarrollodroide.nextcloudapps.domain.repository.tripbook.TripbookOnlineRepository
+import com.desarrollodroide.nextcloudapps.domain.repository.tripbook.TripbookPreferencesRepository
 import com.desarrollodroide.nextcloudapps.domain.repository.tripbook.TripbookRepository
 import com.desarrollodroide.nextcloudapps.domain.sync.CospendSyncManagerContract
 import com.desarrollodroide.nextcloudapps.domain.sync.TripbookSyncManagerContract
@@ -295,6 +297,8 @@ val dataModule = module {
     single { PlacePhotoUploader(api = get(), store = get(), dao = get(), files = get()) }
 
     single<TripbookOnlineRepository> { TripbookOnlineRepositoryImpl(api = get(), sync = get(), store = get()) }
+
+    single<TripbookPreferencesRepository> { TripbookPreferencesRepositoryImpl(settings = get()) }
 
     single<TripDownloadsRepository> {
         TripDownloadsRepositoryImpl(api = get(), trips = get(), dao = get(), files = get(), maps = getOrNull())

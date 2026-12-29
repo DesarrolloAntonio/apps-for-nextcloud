@@ -102,6 +102,38 @@ class TripbookPlacesE2ETest : TripbookE2EBase() {
     }
 
     @Test
+    fun theOrderIsTurnedRoundAndTheCollectionsAreSeenWithPhotosTheNextTimeToo() {
+        val lakes = TripbookFixture.createCollection("QA_Lakes")
+        val first = TripbookFixture.createPlace(PlaceDraft(name = "QA_A", collectionIds = listOf(lakes)))
+        val last = TripbookFixture.createPlace(PlaceDraft(name = "QA_Z"))
+        TripbookFixture.addPhoto(first, 0, "")
+        fun isBefore(id: String, other: String): Boolean {
+            val (one, two) = listOf(id, other).map { find("tb_place_$it").visibleBounds }
+            return one.top < two.top || one.top == two.top && one.left < two.left
+        }
+        openTripbook()
+        find("tb_sort").click()
+        find("tb_sort_name").click()
+        waitFor("by name") { isBefore(first, last) }
+        find("tb_sort").click()
+        find("tb_sort_descending").click()
+        waitFor("the other way round") { isBefore(last, first) }
+        find("tb_tab_collections").click()
+        val row = find("tb_collection_$lakes").visibleBounds.width()
+        find("tb_collections_view").click()
+        waitFor("a card is not as wide as the screen") { find("tb_collection_$lakes").visibleBounds.width() < row * 2 / 3 }
+        openTripbook()
+        waitFor("the order is still that one") { isBefore(last, first) }
+        find("tb_tab_collections").click()
+        assertTrue(find("tb_collection_$lakes").visibleBounds.width() < row * 2 / 3)
+        // As it was, for the other tests.
+        find("tb_collections_view").click()
+        find("tb_tab_places").click()
+        find("tb_sort").click()
+        find("tb_sort_drive_time").click()
+    }
+
+    @Test
     fun theCoverOfTheNextAdventuresOpensItsPlaceAndTheListIsLeftAsItWas() {
         TripbookFixture.createPlace(PlaceDraft(name = "QA_Visited", status = PlaceStatus.VISITED))
         repeat(2) { TripbookFixture.addPhoto(TripbookFixture.createPlace(PlaceDraft(name = "QA_Next $it")), 0, "") }

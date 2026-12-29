@@ -150,6 +150,7 @@ struct TripbookSplitView: View {
         .navigationTitle("All collections")
         .navigationBarTitleDisplayMode(.inline)
         .searchable(text: $collectionQuery, prompt: "Search collections")
+        .toolbar { ToolbarItem(placement: .primaryAction) { CollectionsViewButton(model: model) } }
     }
 
     // MARK: - Trips

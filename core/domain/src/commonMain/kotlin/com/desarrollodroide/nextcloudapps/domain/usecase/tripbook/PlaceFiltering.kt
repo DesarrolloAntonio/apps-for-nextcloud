@@ -20,19 +20,23 @@ fun List<PlaceItem>.matching(filter: PlaceFilter): List<PlaceItem> {
             (filter.maxDriveMinutes?.let { max -> item.driveSeconds()?.let { it <= max * SECONDS } ?: false } ?: true) &&
             (query.isEmpty() || listOfNotNull(place.name, place.locationText, place.description)
                 .any { query in it.foldForSearch() })
-    }.sortedWith(comparator(filter.sort))
+    }.sortedWith(comparator(filter))
 }
 
 private fun PlaceItem.driveSeconds(): Int? = travel?.takeIf { it.isKnown }?.durationS
 
 /** What has no value goes last, whatever the order, and the name decides the ties. */
-private fun comparator(sort: PlaceSort): Comparator<PlaceItem> {
+private fun comparator(filter: PlaceFilter): Comparator<PlaceItem> {
     val byName = compareBy<PlaceItem> { it.place.name.foldForSearch() }.thenBy { it.id }
-    return when (sort) {
-        PlaceSort.NAME -> byName
-        PlaceSort.UPDATED -> compareByDescending<PlaceItem> { it.place.updatedAt }.then(byName)
-        PlaceSort.RATING -> compareByDescending<PlaceItem> { it.place.rating ?: 0 }.then(byName)
-        PlaceSort.DRIVE_TIME -> compareBy<PlaceItem> { it.driveSeconds() ?: Int.MAX_VALUE }.then(byName)
+    fun <T : Comparable<T>> by(value: (PlaceItem) -> T?): Comparator<PlaceItem> {
+        val order: Comparator<T> = if (filter.isAscending) naturalOrder() else reverseOrder()
+        return compareBy<PlaceItem, T?>(nullsLast(order), value).then(byName)
+    }
+    return when (filter.sort) {
+        PlaceSort.NAME -> by { it.place.name.foldForSearch() }
+        PlaceSort.UPDATED -> by { place -> place.place.updatedAt.takeIf { it.isNotEmpty() } }
+        PlaceSort.RATING -> by { it.place.rating }
+        PlaceSort.DRIVE_TIME -> by { it.driveSeconds() }
     }
 }
 

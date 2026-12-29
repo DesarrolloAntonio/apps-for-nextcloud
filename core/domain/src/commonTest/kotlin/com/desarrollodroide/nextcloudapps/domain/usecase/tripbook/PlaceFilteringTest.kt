@@ -54,6 +54,25 @@ class PlaceFilteringTest {
     }
 
     @Test
+    fun `the other way round what has no value still goes last`() {
+        val places = listOf(
+            item("None"), item("Near", minutes = 10, rating = 3), item("Far", minutes = 90, rating = 5), item("Mid", minutes = 40)
+        )
+        fun names(sort: PlaceSort, isAscending: Boolean) = places.names(PlaceFilter(sort = sort, isAscending = isAscending))
+        assertEquals(listOf("Far", "Mid", "Near", "None"), names(PlaceSort.DRIVE_TIME, isAscending = false))
+        assertEquals(listOf("Near", "Far", "Mid", "None"), names(PlaceSort.RATING, isAscending = true))
+        assertEquals(listOf("None", "Near", "Mid", "Far"), names(PlaceSort.NAME, isAscending = false))
+    }
+
+    @Test
+    fun `each order starts the way it is usually wanted`() {
+        assertEquals(
+            mapOf(PlaceSort.NAME to true, PlaceSort.UPDATED to false, PlaceSort.RATING to false, PlaceSort.DRIVE_TIME to true),
+            PlaceSort.entries.associateWith { PlaceFilter(sort = it).isAscending }
+        )
+    }
+
+    @Test
     fun `a tag finds the places that have it written in another way`() {
         val places = listOf(
             item("A", tags = listOf("Pueblo bonito")), item("B", tags = listOf("pueblo-bonito")), item("C", tags = listOf("pueblo"))

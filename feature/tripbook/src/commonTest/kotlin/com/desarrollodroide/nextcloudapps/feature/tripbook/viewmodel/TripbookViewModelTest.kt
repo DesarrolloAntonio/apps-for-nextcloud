@@ -6,6 +6,7 @@ import com.desarrollodroide.nextcloudapps.domain.usecase.tripbook.ManageTripsUse
 import com.desarrollodroide.nextcloudapps.domain.usecase.tripbook.DownloadTripsUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.tripbook.SyncTripbookUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.tripbook.TripbookOnlineUseCase
+import com.desarrollodroide.nextcloudapps.domain.usecase.tripbook.TripbookPreferencesUseCase
 import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.models.PickedImage
 import com.desarrollodroide.nextcloudapps.model.HttpException
 import com.desarrollodroide.nextcloudapps.model.text.UiMessage
@@ -24,6 +25,7 @@ import com.desarrollodroide.nextcloudapps.model.tripbook.PlaceDraft
 import com.desarrollodroide.nextcloudapps.model.tripbook.PlaceItem
 import com.desarrollodroide.nextcloudapps.model.tripbook.PlaceLibrary
 import com.desarrollodroide.nextcloudapps.model.tripbook.PlacePhoto
+import com.desarrollodroide.nextcloudapps.model.tripbook.PlaceSort
 import com.desarrollodroide.nextcloudapps.model.tripbook.PlaceStatus
 import com.desarrollodroide.nextcloudapps.model.tripbook.Stop
 import com.desarrollodroide.nextcloudapps.model.tripbook.Trip
@@ -63,6 +65,7 @@ class TripbookViewModelTest {
     private val online = FakeTripbookOnline()
     private val downloads = FakeTripDownloads()
     private val notices = TripbookNotices()
+    private val preferences = FakeTripbookPreferences()
     private val clock = TestTimeSource()
     private val session = SessionUseCase(auth, emptyList(), clearWebViewCookies = {})
 
@@ -74,7 +77,7 @@ class TripbookViewModelTest {
 
     private fun viewModel() = TripbookViewModel(
         ManagePlacesUseCase(repository), ManageTripsUseCase(repository), SyncTripbookUseCase(sync),
-        TripbookOnlineUseCase(online), DownloadTripsUseCase(downloads), session, notices, clock
+        TripbookOnlineUseCase(online), DownloadTripsUseCase(downloads), session, notices, TripbookPreferencesUseCase(preferences), clock
     )
 
     private fun form() = PlaceFormViewModel(ManagePlacesUseCase(repository), TripbookOnlineUseCase(online), session)
@@ -201,6 +204,38 @@ class TripbookViewModelTest {
         repository.library.value = library(*(places + place("new").withPhoto()).toTypedArray())
         viewModel.setQuery("new")
         assertEquals(shown, viewModel.uiState.value.nextAdventures.map { it.id })
+    }
+
+    // ==================== Order and views ====================
+
+    @Test
+    fun `the order is turned round and is still there the next time`() = runTest(dispatcher) {
+        repository.library.value = library(place("A", rating = 1), place("B", rating = 5))
+        viewModel().run {
+            setSort(PlaceSort.RATING)
+            assertEquals(listOf("B", "A"), uiState.value.places.map { it.id })
+            setAscending(true)
+            assertEquals(listOf("A", "B"), uiState.value.places.map { it.id })
+            clearFilter()
+            assertEquals(listOf("A", "B"), uiState.value.places.map { it.id })
+        }
+        assertEquals(listOf("A", "B"), viewModel().uiState.value.places.map { it.id })
+    }
+
+    @Test
+    fun `another order starts the way it is usually wanted`() = runTest(dispatcher) {
+        val viewModel = viewModel()
+        viewModel.setAscending(false)
+        viewModel.setSort(PlaceSort.NAME)
+        assertTrue(viewModel.uiState.value.filter.isAscending)
+        viewModel.setSort(PlaceSort.UPDATED)
+        assertFalse(viewModel.uiState.value.filter.isAscending)
+    }
+
+    @Test
+    fun `the collections are seen the way they were left`() = runTest(dispatcher) {
+        viewModel().setCollectionsInGrid(true)
+        assertTrue(viewModel().uiState.value.areCollectionsInGrid)
     }
 
     // ==================== Filters ====================

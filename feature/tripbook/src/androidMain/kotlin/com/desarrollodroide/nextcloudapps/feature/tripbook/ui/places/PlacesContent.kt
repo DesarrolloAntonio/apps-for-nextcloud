@@ -54,6 +54,7 @@ import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.common.PreviewData
 import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.common.placeCountText
 import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.models.TripbookUiState
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenu
+import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenuDivider
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenuSelectableItem
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppPaneBar
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppSearchField
@@ -69,6 +70,7 @@ import com.desarrollodroide.nextcloudapps.feature.ui.text.asString
 import com.desarrollodroide.nextcloudapps.feature.ui.theme.AppTheme
 import com.desarrollodroide.nextcloudapps.feature.ui.theme.ThemePreviews
 import com.desarrollodroide.nextcloudapps.model.tripbook.PlaceCollection
+import com.desarrollodroide.nextcloudapps.model.tripbook.PlaceFilter
 import com.desarrollodroide.nextcloudapps.model.tripbook.PlaceSort
 import com.desarrollodroide.nextcloudapps.model.tripbook.PlaceStatus
 import com.desarrollodroide.nextcloudapps.tripbook.R
@@ -81,6 +83,7 @@ data class PlacesActions(
     val onQueryChange: (String) -> Unit,
     val onStatusChange: (PlaceStatus?) -> Unit,
     val onSortChange: (PlaceSort) -> Unit,
+    val onAscendingChange: (Boolean) -> Unit,
     val onFiltersClick: () -> Unit,
     val onSettingsClick: () -> Unit,
     val onClearFilter: () -> Unit,
@@ -129,7 +132,7 @@ fun PlacesContent(
                             count = filter.hiddenCount,
                             modifier = Modifier.testTag("tb_filters")
                         )
-                        SortButton(filter.sort, actions.onSortChange)
+                        SortButton(filter, actions)
                         if (collection != null) {
                             CollectionMenu(
                                 onSeeOnMap = actions.onSeeOnMap,
@@ -280,7 +283,7 @@ fun PendingButton(state: TripbookUiState, onClick: () -> Unit) {
 }
 
 @Composable
-private fun SortButton(sort: PlaceSort, onSortChange: (PlaceSort) -> Unit) {
+private fun SortButton(filter: PlaceFilter, actions: PlacesActions) {
     var isOpen by remember { mutableStateOf(false) }
     Box {
         TopBarButton(
@@ -293,12 +296,24 @@ private fun SortButton(sort: PlaceSort, onSortChange: (PlaceSort) -> Unit) {
             PlaceSort.entries.forEach { option ->
                 AppDropdownMenuSelectableItem(
                     text = stringResource(option.label),
-                    selected = option == sort,
+                    selected = option == filter.sort,
                     onClick = {
                         isOpen = false
-                        onSortChange(option)
+                        actions.onSortChange(option)
                     },
                     modifier = Modifier.testTag("tb_sort_${option.name.lowercase()}")
+                )
+            }
+            AppDropdownMenuDivider()
+            listOf(true, false).forEach { isAscending ->
+                AppDropdownMenuSelectableItem(
+                    text = stringResource(if (isAscending) R.string.tripbook_ascending else R.string.tripbook_descending),
+                    selected = isAscending == filter.isAscending,
+                    onClick = {
+                        isOpen = false
+                        actions.onAscendingChange(isAscending)
+                    },
+                    modifier = Modifier.testTag(if (isAscending) "tb_sort_ascending" else "tb_sort_descending")
                 )
             }
         }
@@ -368,7 +383,7 @@ fun AppChip(
 
 private val previewActions = PlacesActions(
     onPlaceClick = {}, onNewPlace = {}, onQueryChange = {}, onStatusChange = {}, onSeeOnMap = {},
-    onSortChange = {}, onFiltersClick = {}, onSettingsClick = {}, onClearFilter = {}, onRefresh = {},
+    onSortChange = {}, onAscendingChange = {}, onFiltersClick = {}, onSettingsClick = {}, onClearFilter = {}, onRefresh = {},
     onAttentionClick = {},
     onEditCollection = {}, onDeleteCollection = {}
 )

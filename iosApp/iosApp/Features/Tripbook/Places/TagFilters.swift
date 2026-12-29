@@ -38,9 +38,11 @@ struct TagFilters: View {
                     .accessibilityIdentifier("tb_all_tags")
             }
         }
-        .sheet(isPresented: $isPickerOpen, onDismiss: { first = chosen }) {
+        .sheet(isPresented: $isPickerOpen) {
             TagPicker(tags: tags, chosen: chosen) { onChange(chosen.toggling($0)) }
         }
+        // Not in `onDismiss`, which still has the ones there were when the sheet was opened.
+        .onChange(of: isPickerOpen) { _, isOpen in if !isOpen { first = chosen } }
     }
 }
 

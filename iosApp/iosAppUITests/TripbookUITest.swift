@@ -204,6 +204,11 @@ final class TripbookUITest: BaseUITest {
         find("tb_tab_collections").tap()
         find("tb_collection_\(other)", timeout: serverTimeout)
         keep(app.screenshot(), as: "collections")
+        find("tb_collections_view").tap()
+        find("tb_collection_\(other)")
+        Thread.sleep(forTimeInterval: 2)
+        keep(app.screenshot(), as: "collections_grid")
+        find("tb_collections_view").tap()
         let search = app.searchFields.firstMatch
         if !search.exists { app.swipeDown() }
         search.tap()
@@ -392,7 +397,12 @@ final class TripbookUITest: BaseUITest {
         app.searchFields.firstMatch.tap()
         app.typeText("RARE-23")
         find("tb_tag_iosqarare23").tap()
-        app.navigationBars["Tags"].buttons.firstMatch.tap()
+        // The first one closes the search, and the second one the sheet.
+        for _ in 0..<2 {
+            app.navigationBars.element(boundBy: app.navigationBars.count - 1).buttons.firstMatch.tap()
+            Thread.sleep(forTimeInterval: 1)
+        }
+        keep(app.screenshot(), as: "tags_chosen")
         // Chosen, so it is at hand now.
         find("tb_filter_tag_iosqarare23").tap()
         find("tb_show_places").tap()
@@ -767,7 +777,7 @@ private struct TripbookServer {
 
     func clean() throws {
         var mutations: [[String: Any]] = []
-        for type in ["trip", "place"] {
+        for type in ["trip", "place", "collection"] {
             for row in try rows("\(type)s") where (row["name"] as? String)?.hasPrefix(Self.prefix) == true {
                 mutations.append([
                     "mutationId": mutations.count + 1, "type": type, "id": row["id"] ?? "", "op": "delete",

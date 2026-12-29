@@ -567,6 +567,16 @@
         }
       }
     },
+    "Ascending" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ascendente"
+          }
+        }
+      }
+    },
     "Ask your administrator to install Tripbook from the Nextcloud app store. It needs Nextcloud 35." : {
       "localizations" : {
         "es" : {
@@ -913,6 +923,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "¿Borrar «%@»?"
+          }
+        }
+      }
+    },
+    "Descending" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Descendente"
           }
         }
       }
@@ -1617,6 +1637,16 @@
         }
       }
     },
+    "Order" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Orden"
+          }
+        }
+      }
+    },
     "photo" : {
       "localizations" : {
         "es" : {
@@ -1877,12 +1907,32 @@
         }
       }
     },
+    "See as a list" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ver en lista"
+          }
+        }
+      }
+    },
     "See Tripbook in the app store" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ver Tripbook en la tienda de apps"
+          }
+        }
+      }
+    },
+    "See with photos" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ver con fotos"
           }
         }
       }

@@ -7,6 +7,7 @@ import com.desarrollodroide.nextcloudapps.domain.usecase.tripbook.ManagePlacesUs
 import com.desarrollodroide.nextcloudapps.domain.usecase.tripbook.ManageTripsUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.tripbook.SyncTripbookUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.tripbook.TripbookOnlineUseCase
+import com.desarrollodroide.nextcloudapps.domain.usecase.tripbook.TripbookPreferencesUseCase
 import org.koin.core.qualifier.named
 import org.koin.dsl.module
 
@@ -17,5 +18,6 @@ val tripbookDomainModule = module {
     factory { ManageTripsUseCase(get()) }
     factory { SyncTripbookUseCase(get()) }
     factory { TripbookOnlineUseCase(get()) }
+    factory { TripbookPreferencesUseCase(get()) }
     factory { DownloadTripsUseCase(get()) }
 }

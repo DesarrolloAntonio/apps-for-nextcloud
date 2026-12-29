@@ -21,7 +21,8 @@ val tripbookFeatureModule = module {
             online = get(),
             downloads = get(),
             sessionUseCase = get(),
-            notices = get()
+            notices = get(),
+            preferences = get()
         )
     }
 

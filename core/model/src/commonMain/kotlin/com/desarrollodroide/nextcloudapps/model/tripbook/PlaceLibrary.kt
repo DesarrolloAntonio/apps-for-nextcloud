@@ -23,7 +23,12 @@ data class CategoryLook(val builtIn: BuiltInCategory?, val custom: PlaceCategory
     val key: String get() = custom?.id ?: (builtIn ?: BuiltInCategory.GENERAL).key
 }
 
-data class CollectionItem(val collection: PlaceCollection, val placeCount: Int) {
+data class CollectionItem(
+    val collection: PlaceCollection,
+    val placeCount: Int,
+    /** The one whose photo stands for the collection. Null if none of its places has one. */
+    val coverPlace: PlaceItem? = null,
+) {
     val id: String get() = collection.id
 }
 
@@ -43,7 +48,8 @@ data class PlaceLibrary(
     val tags: List<PlaceTag> get() = places.tagsByUse()
 }
 
-enum class PlaceSort { NAME, UPDATED, RATING, DRIVE_TIME }
+/** Each one starts in the order it is usually wanted in: the nearest, the best and the latest first. */
+enum class PlaceSort(val startsAscending: Boolean) { NAME(true), UPDATED(false), RATING(false), DRIVE_TIME(true) }
 
 data class PlaceFilter(
     val query: String = "",
@@ -56,6 +62,7 @@ data class PlaceFilter(
     val minRating: Int? = null,
     val maxDriveMinutes: Int? = null,
     val sort: PlaceSort = PlaceSort.DRIVE_TIME,
+    val isAscending: Boolean = sort.startsAscending,
 ) {
     /** The ones of the filter sheet, which are not in view. */
     val hiddenCount: Int
@@ -63,6 +70,10 @@ data class PlaceFilter(
 
     val isActive: Boolean get() = query.isNotBlank() || status != null || collectionId != null || hiddenCount > 0
 }
+
+/** The one that says most of these places: the best rated of the ones with a photo, and between equals the first by name. */
+fun List<PlaceItem>.coverPlace(): PlaceItem? =
+    filter { it.cover != null }.minWithOrNull(compareBy({ -(it.place.rating ?: 0) }, { it.place.name.foldForSearch() }, { it.id }))
 
 /** What the form of a place edits. */
 @Serializable

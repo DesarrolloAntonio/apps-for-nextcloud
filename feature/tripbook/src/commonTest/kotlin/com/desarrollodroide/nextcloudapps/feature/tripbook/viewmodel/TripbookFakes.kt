@@ -1,5 +1,6 @@
 package com.desarrollodroide.nextcloudapps.feature.tripbook.viewmodel
 
+import com.desarrollodroide.nextcloudapps.domain.repository.tripbook.TripbookPreferencesRepository
 import com.desarrollodroide.nextcloudapps.domain.repository.tripbook.TripbookRepository
 import com.desarrollodroide.nextcloudapps.domain.sync.TripbookSyncManagerContract
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
@@ -8,6 +9,7 @@ import com.desarrollodroide.nextcloudapps.model.tripbook.PlaceCategory
 import com.desarrollodroide.nextcloudapps.model.tripbook.PlaceCollection
 import com.desarrollodroide.nextcloudapps.model.tripbook.PlaceDraft
 import com.desarrollodroide.nextcloudapps.model.tripbook.PlaceLibrary
+import com.desarrollodroide.nextcloudapps.model.tripbook.PlaceSort
 import com.desarrollodroide.nextcloudapps.model.tripbook.PlaceStatus
 import com.desarrollodroide.nextcloudapps.model.tripbook.StopDraft
 import com.desarrollodroide.nextcloudapps.model.tripbook.TripDetails
@@ -92,4 +94,10 @@ class FakeTripbookSyncManager : TripbookSyncManagerContract {
         answers += answer
         return null
     }
+}
+
+class FakeTripbookPreferences : TripbookPreferencesRepository {
+    override var sort = PlaceSort.DRIVE_TIME
+    override var isAscending = true
+    override var areCollectionsInGrid = false
 }

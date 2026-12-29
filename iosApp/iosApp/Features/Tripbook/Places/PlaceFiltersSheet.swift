@@ -17,17 +17,34 @@ struct PlaceFiltersSheet: View {
                 VStack(spacing: 22) {
                     MistGroup {
                         MistRow(
-                            title: String(localized: "Sort by"), systemImage: "arrow.up.arrow.down", accent: .lilac,
-                            isLast: true
+                            title: String(localized: "Sort by"), systemImage: "arrow.up.arrow.down", accent: .lilac
                         ) {
                             Picker(
-                                "Sort by", selection: Binding(get: { filter.sort }, set: { set(filter.with(sort: $0)) })
+                                "Sort by",
+                                selection: Binding(get: { filter.sort }, set: { model.viewModel.setSort(sort: $0) })
                             ) {
                                 ForEach(PlaceSort.entries, id: \.self) { Text($0.label).tag($0) }
                             }
                             .labelsHidden()
                             .fixedSize()
                             .accessibilityIdentifier("tb_sort")
+                        }
+                        MistRow(
+                            title: String(localized: "Order"),
+                            systemImage: filter.isAscending ? "arrow.up" : "arrow.down", accent: .lilac, isLast: true
+                        ) {
+                            Picker(
+                                "Order",
+                                selection: Binding(
+                                    get: { filter.isAscending }, set: { model.viewModel.setAscending(isAscending: $0) }
+                                )
+                            ) {
+                                Text("Ascending").tag(true)
+                                Text("Descending").tag(false)
+                            }
+                            .labelsHidden()
+                            .fixedSize()
+                            .accessibilityIdentifier("tb_sort_order")
                         }
                     }
                     // There are no drive times without a home. One that is still set has to be in view to take it away.

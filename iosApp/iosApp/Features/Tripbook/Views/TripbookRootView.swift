@@ -159,6 +159,7 @@ struct TripbookPhoneView: View {
                 SettingsButton(sheet: $sheet)
                 FiltersButton(model: model, sheet: $sheet)
             }
+            if section == .collections { CollectionsViewButton(model: model) }
             switch section {
             case .places: add("New place", "tb_new_place", .placeForm(nil))
             case .collections: add("New collection", "tb_new_collection", .collection(CollectionSheet.new))
