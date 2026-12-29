@@ -51,7 +51,10 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -60,7 +63,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.common.TripPhotoImage
@@ -74,7 +76,9 @@ import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.models.ImageAccess
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenu
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenuItem
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppMenuAccent
+import com.desarrollodroide.nextcloudapps.feature.ui.components.ExpressiveShape
 import com.desarrollodroide.nextcloudapps.feature.ui.components.TaskListMarkdown
+import com.desarrollodroide.nextcloudapps.feature.ui.components.asShape
 import com.desarrollodroide.nextcloudapps.feature.ui.components.colors
 import com.desarrollodroide.nextcloudapps.model.tripbook.Place
 import com.desarrollodroide.nextcloudapps.model.tripbook.TripDay
@@ -188,8 +192,10 @@ fun DayHeader(day: TripDay, onAddStop: () -> Unit, onEditNote: (() -> Unit)?, mo
 fun StopItem(
     stop: TripStop,
     dayNumber: Int,
-    /** The way to the next stop, and the day of that one, whose colour it takes. */
-    leg: Pair<TripLeg, Int>?,
+    /** The way to the next stop, that may be of the next day. */
+    leg: TripLeg?,
+    isFirstOfDay: Boolean,
+    isLastOfDay: Boolean,
     images: ImageAccess?,
     onPhotoClick: (TripPhoto) -> Unit,
     onOpenPlace: (String) -> Unit,
@@ -197,26 +203,21 @@ fun StopItem(
     menu: @Composable () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val colors = dayAccent(dayNumber).colors()
+    // Two stops in the same place: there is no way to speak of.
+    val way = leg?.takeIf { it.distanceM >= MIN_WAY_M }
     Column(modifier.fillMaxWidth()) {
         Row(
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            modifier = Modifier.timeline(colors.onContainer, from = 20.dp)
+            horizontalArrangement = Arrangement.spacedBy(MARK_GAP),
+            modifier = Modifier.dayLine(
+                MaterialTheme.colorScheme.outlineVariant,
+                isAbove = !isFirstOfDay,
+                isBelow = !isLastOfDay || way != null
+            )
         ) {
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier.size(40.dp).background(colors.onContainer, DAY_SHAPE)
-            ) {
-                Text(
-                    "${stop.number}",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = colors.container
-                )
-            }
+            StopMark(stop.number, dayNumber)
             Column(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
-                modifier = Modifier.weight(1f).padding(bottom = 16.dp)
+                modifier = Modifier.weight(1f).padding(bottom = 12.dp)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.heightIn(min = 40.dp)) {
                     Column(Modifier.weight(1f)) {
@@ -230,8 +231,29 @@ fun StopItem(
                 stop.stop.note?.takeIf { it.isNotBlank() }?.let { TaskListMarkdown(it, Modifier.fillMaxWidth()) }
             }
         }
-        // Two stops in the same place: there is no way to speak of.
-        leg?.takeIf { (way, _) -> way.distanceM >= MIN_WAY_M }?.let { (way, day) -> LegRow(way, day) }
+        way?.let { LegRow(it, isToNextDay = isLastOfDay) }
+    }
+}
+
+/** The number of the stop, with the colour of its day: the same as its pin on the map. */
+@Composable
+private fun StopMark(number: Int, day: Int) {
+    val colors = dayAccent(day).colors()
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .padding(top = MARK_TOP)
+            .size(MARK_SLOT)
+            .padding(MARK_MARGIN)
+            .background(colors.onContainer, ExpressiveShape.Cookie.asShape())
+    ) {
+        Text(
+            "$number",
+            // As large as the mark allows, which does not grow with the text of the device.
+            fontSize = with(LocalDensity.current) { 14.dp.toSp() },
+            fontWeight = FontWeight.Bold,
+            color = colors.container
+        )
     }
 }
 
@@ -345,33 +367,52 @@ fun PhotoRow(
 }
 
 @Composable
-private fun LegRow(leg: TripLeg, day: Int) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+private fun LegRow(leg: TripLeg, isToNextDay: Boolean) {
+    val scheme = MaterialTheme.colorScheme
+    Box(
+        contentAlignment = Alignment.CenterStart,
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 40.dp)
-            .timeline(dayAccent(day).colors().onContainer)
-            .padding(start = 52.dp)
+            .heightIn(min = 44.dp)
+            .legLine(scheme.outlineVariant, fades = isToNextDay)
+            .padding(start = MARK_SLOT + MARK_GAP, bottom = 12.dp)
     ) {
-        Icon(
-            if (leg.onFoot) Icons.AutoMirrored.Filled.DirectionsWalk else Icons.Filled.DirectionsCar,
-            contentDescription = stringResource(if (leg.onFoot) R.string.tripbook_on_foot else R.string.tripbook_by_car),
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(18.dp)
-        )
-        Text(leg.text(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier
+                .background(scheme.surfaceContainerHigh, RoundedCornerShape(10.dp))
+                .padding(horizontal = 10.dp, vertical = 6.dp)
+        ) {
+            Icon(
+                if (leg.onFoot) Icons.AutoMirrored.Filled.DirectionsWalk else Icons.Filled.DirectionsCar,
+                contentDescription = stringResource(if (leg.onFoot) R.string.tripbook_on_foot else R.string.tripbook_by_car),
+                tint = scheme.onSurfaceVariant,
+                modifier = Modifier.size(16.dp)
+            )
+            Text(leg.text(), style = MaterialTheme.typography.labelLarge, color = scheme.onSurfaceVariant)
+        }
     }
 }
 
 /**
- * The line of the day, under the number. It is drawn and not laid out: to be as tall as the photos it would have to ask
- * them how tall they will be, which they cannot say.
+ * The line of the day beside a stop, that leaves some room around its number. It is drawn and not laid out: to be as tall
+ * as the photos it would have to ask them how tall they will be, which they cannot say.
  */
-private fun Modifier.timeline(color: Color, from: Dp = 0.dp): Modifier = drawBehind {
-    val x = 20.dp.toPx().let { if (layoutDirection == LayoutDirection.Ltr) it else size.width - it }
-    drawLine(color, Offset(x, from.toPx()), Offset(x, size.height), strokeWidth = 4.dp.toPx())
+private fun Modifier.dayLine(color: Color, isAbove: Boolean, isBelow: Boolean): Modifier = drawBehind {
+    val top = MARK_TOP.toPx()
+    if (isAbove) line(SolidColor(color), 0f, top)
+    if (isBelow) line(SolidColor(color), top + MARK_SLOT.toPx(), size.height)
+}
+
+/** It goes on beside the way to the next stop. If that one is of the next day it fades out, because the line ends here. */
+private fun Modifier.legLine(color: Color, fades: Boolean): Modifier = drawBehind {
+    line(if (fades) Brush.verticalGradient(listOf(color, Color.Transparent)) else SolidColor(color), 0f, size.height)
+}
+
+private fun DrawScope.line(brush: Brush, from: Float, to: Float) {
+    val x = (MARK_SLOT / 2).toPx().let { if (layoutDirection == LayoutDirection.Ltr) it else size.width - it }
+    drawLine(brush, Offset(x, from), Offset(x, to), strokeWidth = 3.dp.toPx())
 }
 
 /** [onMoveUp] and [onMoveDown] are null where there is nowhere to go inside the day. */
@@ -441,6 +482,12 @@ private fun Modifier.fadingAtTheSides(): Modifier = graphicsLayer { compositingS
     }
 
 private val DAY_SHAPE = RoundedCornerShape(14.dp)
+
+/** The mark of a stop is in the middle of the row of its name. */
+private val MARK_TOP = 2.dp
+private val MARK_SLOT = 36.dp
+private val MARK_MARGIN = 3.dp
+private val MARK_GAP = 12.dp
 private val GAP = 8.dp
 private val MIN_PHOTO = 84.dp
 private const val MAX_IN_ROW = 6

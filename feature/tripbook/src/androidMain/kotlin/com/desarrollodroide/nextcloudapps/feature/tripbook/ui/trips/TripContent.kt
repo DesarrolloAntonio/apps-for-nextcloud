@@ -294,7 +294,6 @@ private fun LazyListScope.day(
     overlays: TripOverlays,
 ) {
     val key = day.date ?: "undated"
-    val dayOf = { stopId: String -> trip.days.first { d -> d.stops.any { it.id == stopId } }.number }
     item(key = "day-$key", contentType = "day") {
         DayHeader(
             day = day,
@@ -314,7 +313,9 @@ private fun LazyListScope.day(
         StopItem(
             stop = stop,
             dayNumber = day.number,
-            leg = leg?.let { it to dayOf(it.toStopId) },
+            leg = leg,
+            isFirstOfDay = index == 0,
+            isLastOfDay = index == day.stops.lastIndex,
             images = images,
             onPhotoClick = { overlays.photoId = it.id },
             onOpenPlace = actions.onOpenPlace,

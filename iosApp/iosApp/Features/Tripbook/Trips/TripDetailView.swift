@@ -250,7 +250,7 @@ struct TripDetailView: View {
                     entries: { entries(for: stop, at: index, in: day) }
                 )
                 if let leg = trip.legs.first(where: { $0.fromStopId == stop.id }), LegRow.isShown(leg) {
-                    LegRow(leg: leg, fromDay: number, toDay: trip.dayOfStop[leg.toStopId] ?? number)
+                    LegRow(leg: leg, isToNextDay: index == day.stops.count - 1)
                 }
             }
         }

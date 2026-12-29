@@ -301,32 +301,43 @@ struct PhotoRow: View {
     }
 }
 
-/// The way to the next stop. The line goes from the colour of one day to the one of the other.
+/// The way to the next stop: a line from one card to the other, and what it takes.
 struct LegRow: View {
     @Environment(\.colorScheme) private var colorScheme
     let leg: TripLeg
-    let fromDay: Int
-    let toDay: Int
+    /// The line fades out, because the next day begins with its own.
+    let isToNextDay: Bool
 
     /// Two stops in the same place: there is no way to speak of.
     static func isShown(_ leg: TripLeg) -> Bool { leg.distanceM >= 50 }
 
     var body: some View {
         let s = MistScheme.current(colorScheme)
-        HStack(spacing: 12) {
-            LinearGradient(
-                colors: [s.accent(.ofDay(fromDay)).fg, s.accent(.ofDay(toDay)).fg], startPoint: .top, endPoint: .bottom
-            )
-            .frame(width: 4)
-            Image(systemName: leg.onFoot ? "figure.walk" : "car.fill")
-                .accessibilityLabel(leg.onFoot ? "On foot" : "By car")
-            Text(leg.text)
+        let ink = s.secondary.opacity(0.35)
+        HStack(spacing: 16) {
+            Capsule()
+                .fill(LinearGradient(colors: [ink, isToNextDay ? .clear : ink], startPoint: .top, endPoint: .bottom))
+                .frame(width: 3)
+                .frame(maxHeight: .infinity)
+                .padding(.top, 4)
+                // The next card is after the space of the list, and the line goes on to it.
+                .padding(.bottom, isToNextDay ? 0 : -8)
+            HStack(spacing: 6) {
+                Image(systemName: leg.onFoot ? "figure.walk" : "car.fill")
+                    .accessibilityLabel(leg.onFoot ? "On foot" : "By car")
+                Text(leg.text)
+            }
+            .font(.footnote.weight(.medium))
+            .foregroundStyle(s.secondary)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 5)
+            .background { Capsule().fill(s.separator) }
+            .padding(.vertical, 10)
             Spacer(minLength: 0)
         }
-        .font(.footnote)
-        .foregroundStyle(s.secondary)
-        .padding(.leading, 30)
-        .frame(minHeight: 42)
+        // The line is as tall as what is beside it, and under the middle of the number of the stop.
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(.leading, 30.5)
         .accessibilityElement(children: .combine)
     }
 }
