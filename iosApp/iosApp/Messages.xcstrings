@@ -5570,6 +5570,47 @@
         }
       }
     },
+    "TASKS_DELETED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$lld task deleted"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$lld tasks deleted"
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$lld tarea borrada"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$lld tareas borradas"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "TASKS_NOT_LOADED" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5583,6 +5624,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No se han podido cargar las tareas"
+          }
+        }
+      }
+    },
+    "TASKS_TRASH_NOT_CHANGED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The trash bin could not be changed"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido cambiar la papelera"
+          }
+        }
+      }
+    },
+    "TASKS_TRASH_NOT_LOADED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The trash bin could not be loaded"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido cargar la papelera"
           }
         }
       }
@@ -5672,6 +5747,57 @@
         }
       }
     },
+    "TASK_DUPLICATED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Task duplicated"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tarea duplicada"
+          }
+        }
+      }
+    },
+    "TASK_INSIDE_ITSELF" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A task cannot go inside itself or one of its subtasks"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una tarea no puede ir dentro de sí misma ni de una de sus subtareas"
+          }
+        }
+      }
+    },
+    "TASK_LISTS_NOT_ORDERED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The order of the lists could not be saved"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido guardar el orden de las listas"
+          }
+        }
+      }
+    },
     "TASK_LIST_GONE" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5706,6 +5832,40 @@
         }
       }
     },
+    "TASK_LIST_NAME_TAKEN" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "There is already a list with that name"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ya hay una lista con ese nombre"
+          }
+        }
+      }
+    },
+    "TASK_LIST_NOT_CHANGED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The list could not be changed"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido cambiar la lista"
+          }
+        }
+      }
+    },
     "TASK_LIST_NOT_CREATED" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5719,6 +5879,57 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No se ha podido crear la lista"
+          }
+        }
+      }
+    },
+    "TASK_LIST_NOT_DELETED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The list could not be deleted"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido borrar la lista"
+          }
+        }
+      }
+    },
+    "TASK_LIST_NOT_SHARED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Who sees the list could not be changed"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido cambiar con quién se comparte la lista"
+          }
+        }
+      }
+    },
+    "TASK_LIST_SHAREES_NOT_LOADED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Who the list is shared with could not be loaded"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido cargar con quién se comparte la lista"
           }
         }
       }
@@ -5740,6 +5951,23 @@
         }
       }
     },
+    "TASK_NOT_EXPORTED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The file could not be made"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido crear el archivo"
+          }
+        }
+      }
+    },
     "TASK_NOT_ON_DEVICE" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5753,6 +5981,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Esta tarea ya no está"
+          }
+        }
+      }
+    },
+    "TASK_NO_CALENDAR" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your server does not have the Calendar app"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu servidor no tiene la app Calendario"
           }
         }
       }
@@ -5814,13 +6059,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "How this task repeats is not supported here. Mark it as done on the web"
+            "value" : "How this task repeats is not supported here. Change it on the web"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Esta app no entiende cómo se repite esta tarea. Márcala como hecha en la web"
+            "value" : "Esta app no entiende cómo se repite esta tarea. Cámbiala en la web"
           }
         }
       }
@@ -5838,6 +6083,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Una tarea que se repite necesita una fecha"
+          }
+        }
+      }
+    },
+    "TASK_RESTORED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restored"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recuperado"
+          }
+        }
+      }
+    },
+    "TASK_STATUS_CHANGED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Status changed"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estado cambiado"
           }
         }
       }

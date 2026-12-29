@@ -14,6 +14,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.outlined.FilterAlt
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -37,7 +38,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.desarrollodroide.nextcloudapps.feature.tasks.ui.models.TasksSortBy
+import com.desarrollodroide.nextcloudapps.feature.tasks.ui.models.TasksUiState
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenu
+import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenuDivider
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenuSelectableItem
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppPane
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppPaneBar
@@ -103,13 +106,14 @@ private fun PaneTitle(title: String, subtitle: String?) = Column {
     }
 }
 
-/** The search and the order of a screen with tasks. The search only takes room while it is being used. */
+/** How the tasks of a screen are looked for and put in order. The search only takes room while it is being used. */
 @Composable
 internal fun SearchAndSort(
     isSearching: Boolean,
     onSearchClick: () -> Unit,
-    sortBy: TasksSortBy,
-    onSortBy: (TasksSortBy) -> Unit
+    state: TasksUiState,
+    onSortBy: (TasksSortBy) -> Unit,
+    onFilterClick: () -> Unit
 ) {
     if (!isSearching) {
         TopBarButton(
@@ -117,27 +121,60 @@ internal fun SearchAndSort(
             Modifier.testTag("tasks_search")
         )
     }
+    if (state.tags.isNotEmpty()) {
+        val isActive = state.tagFilter.isNotEmpty()
+        TopBarButton(
+            Icons.Outlined.FilterAlt, stringResource(R.string.tasks_filter_by_tags), onFilterClick,
+            Modifier.testTag("tasks_filter"),
+            count = state.tagFilter.size,
+            contentColor = MaterialTheme.colorScheme.run { if (isActive) primary else onSurfaceVariant }
+        )
+    }
     Box {
         var isOpen by remember { mutableStateOf(false) }
-        TopBarButton(Icons.AutoMirrored.Filled.Sort, stringResource(UiR.string.common_sort), { isOpen = true })
+        TopBarButton(
+            Icons.AutoMirrored.Filled.Sort, stringResource(UiR.string.common_sort), { isOpen = true },
+            Modifier.testTag("tasks_sort")
+        )
         AppDropdownMenu(expanded = isOpen, onDismissRequest = { isOpen = false }) {
             TasksSortBy.entries.forEach { option ->
+                val isChosen = option == state.sortBy
+                val name = sortName(option)
+                val reversed = stringResource(R.string.tasks_sort_reversed)
                 AppDropdownMenuSelectableItem(
-                    text = stringResource(
-                        when (option) {
-                            TasksSortBy.SMART -> R.string.tasks_sort_smart
-                            TasksSortBy.DUE -> R.string.tasks_sort_due
-                            TasksSortBy.PRIORITY -> R.string.tasks_sort_priority
-                            TasksSortBy.TITLE -> R.string.tasks_sort_title
-                        }
-                    ),
-                    selected = option == sortBy,
-                    onClick = { onSortBy(option); isOpen = false }
+                    text = if (isChosen && state.isSortReversed) "$name · $reversed" else name,
+                    selected = isChosen,
+                    // The chosen one turns around, and stays open to see it.
+                    onClick = { onSortBy(option); if (!isChosen) isOpen = false },
+                    modifier = Modifier.testTag("tasks_sort_${option.name.lowercase()}")
                 )
             }
+            AppDropdownMenuDivider()
+            Text(
+                text = stringResource(R.string.tasks_sort_again),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)
+            )
         }
     }
 }
+
+@Composable
+private fun sortName(sortBy: TasksSortBy): String = stringResource(
+    when (sortBy) {
+        TasksSortBy.SMART -> R.string.tasks_sort_smart
+        TasksSortBy.DUE -> R.string.tasks_sort_due
+        TasksSortBy.START -> R.string.tasks_sort_start
+        TasksSortBy.PRIORITY -> R.string.tasks_sort_priority
+        TasksSortBy.CREATED -> R.string.tasks_sort_created
+        TasksSortBy.MODIFIED -> R.string.tasks_sort_modified
+        TasksSortBy.COMPLETED -> R.string.tasks_sort_completed
+        TasksSortBy.TAGS -> R.string.tasks_sort_tags
+        TasksSortBy.TITLE -> R.string.tasks_sort_title
+        TasksSortBy.MANUAL -> R.string.tasks_sort_manual
+    }
+)
 
 @Composable
 internal fun SearchField(query: String, onQueryChange: (String) -> Unit, onClose: () -> Unit) {

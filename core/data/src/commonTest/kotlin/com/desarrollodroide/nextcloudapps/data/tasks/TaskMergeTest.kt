@@ -120,4 +120,74 @@ class TaskMergeTest {
 
         assertEquals("FREQ=MONTHLY" to "2027-01-11", merged.edits.let { it.repeat to it.dates.due?.toStored() })
     }
+
+    private fun TaskMerge.course() = edits.let { Triple(it.dates.due?.toStored(), it.repeat, it.progress.status) }
+
+    @Test
+    fun `how it repeats when it is chosen here stays whatever is done there`() {
+        val base = "RRULE:FREQ=WEEKLY\nDUE;VALUE=DATE:20270104"
+
+        val done = merge(base, base.replace("WEEKLY", "MONTHLY"), base.replace("20270104", "20270111"))
+        assertEquals(Triple("2027-01-11", "FREQ=MONTHLY", TaskStatus.NEEDS_ACTION), done.course())
+
+        fun course(day: String, left: Int) = "RRULE:FREQ=WEEKLY;COUNT=$left\nDUE;VALUE=DATE:$day"
+        val longer = merge(course("20270104", 3), mine = course("20270104", 9), server = course("20270111", 2))
+        assertEquals(Triple("2027-01-11", "FREQ=WEEKLY;COUNT=9", TaskStatus.NEEDS_ACTION), longer.course())
+
+        val ended = merge(base, mine = course("20270104", 2), server = base.replace("20270104", "20270111"))
+        assertEquals("FREQ=WEEKLY;COUNT=2", ended.edits.repeat)
+    }
+
+    @Test
+    fun `one that is told not to repeat any more does not`() {
+        val merged = merge(
+            base = "RRULE:FREQ=WEEKLY\nDUE;VALUE=DATE:20270104",
+            mine = "DUE;VALUE=DATE:20270104",
+            server = "RRULE:FREQ=WEEKLY\nDUE;VALUE=DATE:20270111"
+        )
+
+        assertEquals(Triple("2027-01-11", null, TaskStatus.NEEDS_ACTION), merged.course())
+    }
+
+    @Test
+    fun `one that was done there and is told to repeat here goes on to the next time`() {
+        val merged = merge(
+            base = "DUE;VALUE=DATE:20270104",
+            mine = "RRULE:FREQ=WEEKLY\nDUE;VALUE=DATE:20270104",
+            server = "DUE;VALUE=DATE:20270104\nSTATUS:COMPLETED\nCOMPLETED:20270104T100000Z"
+        )
+
+        assertEquals(Triple("2027-01-11", "FREQ=WEEKLY", TaskStatus.NEEDS_ACTION), merged.course())
+    }
+
+    @Test
+    fun `how far it has got here is not for the next time`() {
+        val base = "RRULE:FREQ=WEEKLY\nDUE;VALUE=DATE:20270104"
+        val next = base.replace("20270104", "20270111")
+        val half = "$base\nSTATUS:IN-PROCESS\nPERCENT-COMPLETE:50"
+
+        assertEquals(0, merge(base, half, next).edits.progress.percent)
+        assertEquals(50, merge(base, half, base.replace("20270104", "20270106")).edits.progress.percent)
+        val cancelled = merge(base, "$base\nSTATUS:CANCELLED", next)
+        assertEquals(Triple("2027-01-11", "FREQ=WEEKLY", TaskStatus.CANCELLED), cancelled.course())
+    }
+
+    @Test
+    fun `one cancelled there while another day was chosen here is still cancelled`() {
+        val base = "RRULE:FREQ=WEEKLY\nDUE;VALUE=DATE:20270104"
+
+        val merged = merge(base, base.replace("20270104", "20270106"), "$base\nSTATUS:CANCELLED")
+
+        assertEquals(Triple("2027-01-06", "FREQ=WEEKLY", TaskStatus.CANCELLED), merged.course())
+    }
+
+    @Test
+    fun `reminders put and removed on each side add up`() {
+        fun alarms(vararg minutes: Int) =
+            minutes.joinToString("\n") { "BEGIN:VALARM\nACTION:DISPLAY\nTRIGGER:-PT${it}M\nEND:VALARM" }
+
+        val merged = merge(alarms(1, 2, 3), alarms(2, 3, 40), alarms(1, 2, 50))
+
+        assertEquals(listOf(2, 50, 40).map { "TRIGGER:-PT${it}M" }, merged.edits.reminders)
+    }
 }

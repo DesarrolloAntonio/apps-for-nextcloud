@@ -1,7 +1,5 @@
 package com.desarrollodroide.nextcloudapps.network.api.tasks
 
-import com.desarrollodroide.nextcloudapps.model.tasks.NewTaskList
-
 /**
  * The tasks of Nextcloud. They have no API of their own: each one is a text file of a calendar, and this is CalDAV, so
  * the server needs no app for it.
@@ -45,14 +43,6 @@ interface TasksApi {
 
     /** It does not work if there is something at [to]. */
     suspend fun moveTask(path: String, to: String)
-
-    /**
-     * Creates [list] in [home]. Asking for the same one again does not create another: it is left with the name and the
-     * color of the last time.
-     *
-     * @return the path of the new list.
-     */
-    suspend fun createList(home: String, list: NewTaskList): String
 }
 
 /**

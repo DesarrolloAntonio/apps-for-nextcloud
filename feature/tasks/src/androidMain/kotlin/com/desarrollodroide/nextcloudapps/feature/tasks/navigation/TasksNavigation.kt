@@ -4,6 +4,7 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.navigation
 import com.desarrollodroide.nextcloudapps.feature.tasks.ui.adaptive.TasksAdaptiveScreen
+import com.desarrollodroide.nextcloudapps.feature.tasks.viewmodel.TaskListsViewModel
 import com.desarrollodroide.nextcloudapps.feature.tasks.viewmodel.TasksViewModel
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -21,6 +22,7 @@ fun NavGraphBuilder.tasksNavGraph(
         composable(route = TasksRoutes.HOME) {
             TasksAdaptiveScreen(
                 viewModel = koinViewModel<TasksViewModel>(),
+                listsViewModel = koinViewModel<TaskListsViewModel>(),
                 onBackClick = navigator::navigateUp
             )
         }

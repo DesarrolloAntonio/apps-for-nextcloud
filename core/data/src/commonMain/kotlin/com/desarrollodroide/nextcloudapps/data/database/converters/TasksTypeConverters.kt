@@ -1,6 +1,7 @@
 package com.desarrollodroide.nextcloudapps.data.database.converters
 
 import androidx.room.TypeConverter
+import com.desarrollodroide.nextcloudapps.model.tasks.TaskAccess
 import com.desarrollodroide.nextcloudapps.model.tasks.TaskStatus
 import kotlinx.serialization.json.Json
 
@@ -31,6 +32,12 @@ class TasksTypeConverters {
 
     @TypeConverter
     fun toTaskStatus(value: String): TaskStatus = TaskStatus.valueOf(value)
+
+    @TypeConverter
+    fun fromTaskAccess(value: TaskAccess): String = value.name
+
+    @TypeConverter
+    fun toTaskAccess(value: String): TaskAccess = TaskAccess.valueOf(value)
 
     @TypeConverter
     fun fromSyncStatus(value: TaskSyncStatus): String = value.name

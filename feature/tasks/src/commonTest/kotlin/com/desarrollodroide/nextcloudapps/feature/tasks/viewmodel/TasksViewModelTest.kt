@@ -1,29 +1,37 @@
 package com.desarrollodroide.nextcloudapps.feature.tasks.viewmodel
 
 import androidx.lifecycle.viewModelScope
+import com.desarrollodroide.nextcloudapps.domain.repository.tasks.TaskListsRepository
 import com.desarrollodroide.nextcloudapps.domain.repository.tasks.TasksRepository
 import com.desarrollodroide.nextcloudapps.domain.sync.TasksSyncManagerContract
 import com.desarrollodroide.nextcloudapps.domain.usecase.tasks.GetTasksUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.tasks.ManageTaskListsUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.tasks.ManageTasksUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.tasks.SyncTasksUseCase
+import com.desarrollodroide.nextcloudapps.domain.usecase.tasks.TasksPreferencesUseCase
 import com.desarrollodroide.nextcloudapps.feature.tasks.ui.models.TaskDraft
+import com.desarrollodroide.nextcloudapps.feature.tasks.ui.models.TasksFile
+import com.desarrollodroide.nextcloudapps.feature.tasks.ui.models.TasksSortBy
 import com.desarrollodroide.nextcloudapps.feature.tasks.ui.models.TasksView
+import com.desarrollodroide.nextcloudapps.feature.tasks.ui.models.ViewVisibility
 import com.desarrollodroide.nextcloudapps.model.HttpException
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.tasks.NewTask
 import com.desarrollodroide.nextcloudapps.model.tasks.NewTaskList
 import com.desarrollodroide.nextcloudapps.model.tasks.Task
+import com.desarrollodroide.nextcloudapps.model.tasks.TaskAccess
 import com.desarrollodroide.nextcloudapps.model.tasks.TaskAnswer
 import com.desarrollodroide.nextcloudapps.model.tasks.TaskChange
 import com.desarrollodroide.nextcloudapps.model.tasks.TaskDate
 import com.desarrollodroide.nextcloudapps.model.tasks.TaskDates
 import com.desarrollodroide.nextcloudapps.model.tasks.TaskList
 import com.desarrollodroide.nextcloudapps.model.tasks.TaskProblem
+import com.desarrollodroide.nextcloudapps.model.tasks.TaskStatus
 import com.desarrollodroide.nextcloudapps.model.tasks.TaskUndo
 import com.desarrollodroide.nextcloudapps.model.text.NotPossibleException
 import com.desarrollodroide.nextcloudapps.model.text.UiMessage
 import com.desarrollodroide.nextcloudapps.model.text.UiText
+import com.desarrollodroide.nextcloudapps.model.text.count
 import com.desarrollodroide.nextcloudapps.model.text.text
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -55,7 +63,7 @@ class TasksViewModelTest {
         NextcloudAccount(id = "1", serverUrl = "https://c", username = "ana", appPassword = "p")
     private var today = 100L
 
-    private class FakeRepository : TasksRepository {
+    private class FakeRepository : TasksRepository, TaskListsRepository by NoLists {
         val lists = MutableStateFlow<List<TaskList>>(emptyList())
         val tasks = MutableStateFlow<List<Task>>(emptyList())
         val created = mutableListOf<String>()
@@ -85,10 +93,21 @@ class TasksViewModelTest {
             return Result.success(result)
         }
 
-        override suspend fun addTask(account: NextcloudAccount, task: NewTask) = did(task, 77L)
+        private var lastId = 76L
+        override suspend fun addTask(account: NextcloudAccount, task: NewTask) = did(task, ++lastId)
         override suspend fun changeTask(taskId: Long, change: TaskChange) = did(taskId to change, Unit)
         override suspend fun setDone(taskId: Long, isDone: Boolean) =
             did("done $taskId $isDone", TaskUndo.Progress(emptyList(), next))
+        override suspend fun setStatus(taskId: Long, status: TaskStatus) =
+            did("status $taskId $status", TaskUndo.Progress(emptyList()))
+        override suspend fun setPercent(taskId: Long, percent: Int) =
+            did("percent $taskId $percent", TaskUndo.Progress(emptyList()))
+        override suspend fun duplicateTask(taskId: Long) = did("duplicate $taskId", 78L)
+        override suspend fun nestTask(taskId: Long, parentId: Long?) = did("nest $taskId $parentId", Unit)
+        override suspend fun arrangeTasks(taskId: Long, taskIds: List<Long>) = did("place $taskId $taskIds", Unit)
+        override suspend fun deleteClosed(listId: Long) =
+            did("delete closed $listId", TaskUndo.Deletion(listOf(1, 2)))
+        override suspend fun exportTask(taskId: Long) = did("export $taskId", "BEGIN:VCALENDAR")
         override suspend fun moveTask(taskId: Long, listId: Long) = did("move $taskId $listId", Unit)
         override suspend fun deleteTask(taskId: Long) = did("delete $taskId", TaskUndo.Deletion(listOf(taskId)))
         override suspend fun undo(undo: TaskUndo) = did(undo, Unit)
@@ -96,6 +115,7 @@ class TasksViewModelTest {
     }
 
     private val repository = FakeRepository()
+    private val preferences = FakePreferences()
     private var syncs = 0
     private var onSync: suspend () -> Result<Unit> = { Result.success(Unit) }
     private var uploads = 0
@@ -115,6 +135,7 @@ class TasksViewModelTest {
         manageTaskListsUseCase = ManageTaskListsUseCase(repository),
         manageTasksUseCase = ManageTasksUseCase(repository),
         getAccount = { account },
+        preferences = TasksPreferencesUseCase(preferences),
         now = { TaskDate(today, 0) }
     )
 
@@ -166,11 +187,11 @@ class TasksViewModelTest {
 
         viewModel.show(TasksView.LIST, listId = 2)
 
-        assertEquals(listOf("in the lab"), viewModel.titles())
+        assertEquals(listOf("in the lab", "inside"), viewModel.titles())
         assertEquals("Lab", viewModel.uiState.value.list?.name)
 
-        viewModel.setExpanded(3, true)
-        assertEquals(listOf("in the lab", "inside"), viewModel.titles())
+        viewModel.setExpanded(3, false)
+        assertEquals(listOf("in the lab"), viewModel.titles())
     }
 
     @Test
@@ -180,7 +201,7 @@ class TasksViewModelTest {
         advanceUntilIdle()
 
         viewModel.search("LAB")
-        assertEquals(listOf("in the lab"), viewModel.titles())
+        assertEquals(listOf("in the lab", "inside"), viewModel.titles())
 
         viewModel.search("  ")
         assertEquals(listOf("for today"), viewModel.titles())
@@ -188,7 +209,7 @@ class TasksViewModelTest {
         viewModel.search("lab")
         viewModel.show(TasksView.ALL)
         assertEquals("", viewModel.uiState.value.searchQuery)
-        assertEquals(3, viewModel.titles().size)
+        assertEquals(4, viewModel.titles().size)
     }
 
     @Test
@@ -614,7 +635,146 @@ class TasksViewModelTest {
         val viewModel = viewModel()
         advanceUntilIdle()
 
-        assertEquals(listOf("often", "rare"), viewModel.knownTags())
+        assertEquals(listOf("often", "rare"), viewModel.uiState.value.tags)
+    }
+
+    @Test
+    fun `the tasks are filtered by tags until there are none of them`() = test {
+        repository.lists.value = listOf(TaskList(1, "Home"))
+        repository.tasks.value = listOf(Task(1, 1, "a", "a", tags = listOf("x")), Task(2, 1, "b", "b"))
+        val viewModel = viewModel()
+        viewModel.show(TasksView.ALL)
+        advanceUntilIdle()
+
+        viewModel.filterBy(setOf("x"))
+        assertEquals(listOf("a"), viewModel.titles())
+
+        repository.tasks.value = listOf(Task(2, 1, "b", "b"))
+        advanceUntilIdle()
+        assertEquals(emptySet(), viewModel.uiState.value.tagFilter)
+        assertEquals(listOf("b"), viewModel.titles())
+    }
+
+    @Test
+    fun `how the tasks are seen is there the next time`() = test {
+        fill()
+        val viewModel = viewModel()
+        advanceUntilIdle()
+
+        viewModel.sortBy(TasksSortBy.TITLE)
+        assertFalse(viewModel.uiState.value.isSortReversed)
+        viewModel.sortBy(TasksSortBy.TITLE)
+        viewModel.setDefaultList(2)
+        viewModel.setViewVisibility(TasksView.WEEK, ViewVisibility.NEVER)
+        viewModel.setViewVisibility(TasksView.COMPLETED, ViewVisibility.WITH_TASKS)
+
+        val next = viewModel()
+        advanceUntilIdle()
+        val state = next.uiState.value
+        assertEquals(TasksSortBy.TITLE to true, state.sortBy to state.isSortReversed)
+        assertEquals(2, next.newDraft().listId)
+        assertEquals(listOf(TasksView.TODAY, TasksView.IMPORTANT, TasksView.ALL, TasksView.CURRENT), state.views)
+    }
+
+    @Test
+    fun `a preference of another version does not count`() = test {
+        preferences.sortBy = "MOOD"
+        preferences.views = mapOf("SOMEDAY" to "NEVER", "WEEK" to "SOMETIMES")
+
+        val state = viewModel().uiState.value
+
+        assertEquals(TasksSortBy.SMART, state.sortBy)
+        assertEquals(TasksView.gathering, state.views)
+    }
+
+    @Test
+    fun `folding a task is of the task unless it cannot be changed`() = test {
+        repository.lists.value = listOf(TaskList(1, "Home"), TaskList(2, "Locked", canWrite = false))
+        repository.tasks.value = listOf(
+            Task(1, 1, "a", "a"), Task(2, 1, "b", "b", parentUid = "a"), Task(3, 2, "c", "c"),
+            Task(4, 2, "d", "d", parentUid = "c")
+        )
+        val viewModel = viewModel()
+        viewModel.show(TasksView.ALL)
+        advanceUntilIdle()
+
+        viewModel.setExpanded(1, false)
+        viewModel.setExpanded(3, false)
+        advanceUntilIdle()
+
+        assertEquals(listOf("a", "c"), viewModel.titles())
+        assertEquals(listOf<Any>(1L to TaskChange.SubtasksHidden(true)), repository.changes)
+    }
+
+    @Test
+    fun `each line that is pasted is a task inside of the one it goes under`() = test {
+        fill()
+        val viewModel = viewModel()
+        advanceUntilIdle()
+        val text = "- Trip #summer\n    * [ ] Tickets\n\n\t\t- [x] Seats\n    Hotel\nGarden"
+
+        val draft = TaskDraft(text, listId = 1, priority = 1)
+        assertEquals(listOf(null, 0, 1, 0, null), draft.lines.map { it.parent })
+        viewModel.addEach(draft)
+        advanceUntilIdle()
+
+        assertEquals(
+            listOf<Any>(
+                NewTask(1, "Trip", priority = 1, tags = listOf("summer")),
+                NewTask(1, "Tickets", priority = 1, parentId = 77),
+                NewTask(1, "Seats", priority = 1, parentId = 78), NewTask(1, "Hotel", priority = 1, parentId = 77),
+                NewTask(1, "Garden", priority = 1)
+            ),
+            repository.changes
+        )
+    }
+
+    @Test
+    fun `the closed ones of a list are deleted and can be taken back`() = test {
+        fill()
+        val viewModel = viewModel()
+        advanceUntilIdle()
+
+        viewModel.deleteClosed(1)
+        runCurrent()
+
+        assertEquals(UiMessage.TASKS_DELETED.count(2), viewModel.uiState.value.undoOffer?.message)
+    }
+
+    @Test
+    fun `the order by hand is told as it is kept`() = test {
+        fill()
+        val viewModel = viewModel()
+        advanceUntilIdle()
+
+        viewModel.sortBy(TasksSortBy.MANUAL)
+        viewModel.putInPlace(3, listOf(1, 3, 2))
+        viewModel.sortBy(TasksSortBy.MANUAL)
+        viewModel.putInPlace(3, listOf(1, 3, 2))
+        advanceUntilIdle()
+
+        assertEquals(listOf<Any>("place 3 [1, 3, 2]", "place 3 [2, 3, 1]"), repository.changes)
+        viewModel.show(TasksView.ALL)
+        assertTrue(viewModel.uiState.value.canArrange)
+        viewModel.search("x")
+        assertFalse(viewModel.uiState.value.canArrange)
+    }
+
+    @Test
+    fun `the file of a task has a name that can be written`() = test {
+        repository.lists.value = listOf(TaskList(1, "Home"))
+        repository.tasks.value = listOf(Task(1, 1, "a", "Pan/leche: ¿hoy?"), Task(2, 1, "b", "???"))
+        val viewModel = viewModel()
+        advanceUntilIdle()
+
+        viewModel.export(1)
+        advanceUntilIdle()
+        assertEquals(TasksFile("Panleche hoy.ics", "BEGIN:VCALENDAR"), viewModel.uiState.value.file)
+        viewModel.fileKept()
+        assertNull(viewModel.uiState.value.file)
+        viewModel.export(2)
+        advanceUntilIdle()
+        assertEquals("tasks.ics", viewModel.uiState.value.file?.name)
     }
 
     @Test
@@ -623,7 +783,8 @@ class TasksViewModelTest {
             TaskList(1, "Home"), TaskList(2, "Locked", canWrite = false), TaskList(3, "S", ownerName = "L")
         )
         repository.tasks.value = listOf(
-            Task(1, 1, "a", "a", isPublic = false), Task(2, 2, "b", "b"), Task(3, 3, "c", "c", isPublic = false),
+            Task(1, 1, "a", "a", access = TaskAccess.PRIVATE), Task(2, 2, "b", "b"),
+            Task(3, 3, "c", "c", access = TaskAccess.PRIVATE),
             Task(4, 3, "d", "d")
         )
         val viewModel = viewModel()

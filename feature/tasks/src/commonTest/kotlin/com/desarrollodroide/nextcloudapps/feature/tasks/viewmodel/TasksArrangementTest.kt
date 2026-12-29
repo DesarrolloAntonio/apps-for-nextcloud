@@ -27,21 +27,28 @@ class TasksArrangementTest {
     private fun add(
         title: String, due: TaskDate? = null, start: TaskDate? = null, inside: String? = null, list: TaskList = home,
         done: TaskDate? = null, priority: Int = 0, pinned: Boolean = false, tags: List<String> = emptyList(),
-        notes: String = "",
+        notes: String = "", folded: Boolean = false, hidesDone: Boolean = false, created: TaskDate? = null,
+        order: Long = 0,
         status: TaskStatus = if (done == null) TaskStatus.NEEDS_ACTION else TaskStatus.COMPLETED
     ) {
         tasks += Task(
             id = tasks.size + 1L, listId = list.id, uid = title, title = title, due = due, start = start,
             parentUid = inside,
-            completedAt = done, status = status, priority = priority, pinned = pinned, tags = tags, notes = notes
+            completedAt = done, status = status, priority = priority, pinned = pinned, tags = tags, notes = notes,
+            hidesSubtasks = folded, hidesClosedSubtasks = hidesDone, createdAt = created, order = order
         )
     }
 
-    private fun arrangement(sortBy: TasksSortBy = TasksSortBy.SMART, expanded: Map<String, Boolean> = emptyMap()) =
-        TasksArrangement(
-            lists = listOf(home, lab), tasks = tasks, now = TaskDate(TODAY, NOON), sortBy = sortBy,
-            expanded = expanded.mapKeys { (title, _) -> tasks.first { it.title == title }.id }
-        )
+    private fun arrangement(
+        sortBy: TasksSortBy = TasksSortBy.SMART,
+        expanded: Map<String, Boolean> = emptyMap(),
+        isReversed: Boolean = false,
+        tags: Set<String> = emptySet()
+    ) = TasksArrangement(
+        lists = listOf(home, lab), tasks = tasks, now = TaskDate(TODAY, NOON), sortBy = sortBy,
+        expanded = expanded.mapKeys { (title, _) -> tasks.first { it.title == title }.id },
+        isReversed = isReversed, tags = tags
+    )
 
     /** `OVERDUE: a, b` with what is inside of others between dashes. */
     private fun List<TasksSection>.told() = map { section ->
@@ -139,12 +146,106 @@ class TasksArrangementTest {
     }
 
     @Test
-    fun `a task that is there by itself comes closed`() {
-        add("parent", due = day(0))
-        add("child", inside = "parent", due = day(0))
+    fun `a task comes open unless it says that it is folded`() {
+        add("open", due = day(0))
+        add("child", inside = "open")
+        add("parent", due = day(0), folded = true)
+        add("other child", inside = "parent", due = day(0))
 
-        assertEquals(listOf("TODAY: parent"), told(TasksView.TODAY))
-        assertEquals(listOf("TODAY: parent, -child"), told(TasksView.TODAY, expanded = mapOf("parent" to true)))
+        assertEquals(listOf("TODAY: open, -child, parent"), told(TasksView.TODAY))
+        assertEquals(
+            listOf("TODAY: open, parent, -other child"),
+            told(TasksView.TODAY, expanded = mapOf("parent" to true, "open" to false))
+        )
+    }
+
+    @Test
+    fun `the closed ones inside are not seen if it says so`() {
+        add("parent", hidesDone = true)
+        add("done", inside = "parent", done = day(0))
+        add("left", inside = "parent")
+        add("all done", hidesDone = true)
+        add("one", inside = "all done", done = day(0))
+
+        val rows = arrangement().sections(TasksView.ALL).single().rows
+        assertEquals(listOf("all done", "parent", "left"), rows.map { it.task.title })
+        assertEquals(listOf(false, true), rows.take(2).map { it.isExpanded })
+        assertEquals(listOf(1, 1, 0), rows.map { it.hiddenDone })
+        assertEquals(listOf("left"), arrangement().detail(1)?.subtasks?.map { it.task.title })
+    }
+
+    @Test
+    fun `what can be done already is what has begun or does not say when`() {
+        add("no dates")
+        add("due later", due = day(5))
+        add("began at nine", start = day(0, 9 * 60))
+        add("begins today", start = day(0))
+        add("begins at one", start = day(0, 13 * 60))
+        add("begins tomorrow", start = day(1), due = day(2))
+        add("done", done = day(0))
+
+        assertEquals(
+            listOf("no dates", "due later", "began at nine", "begins today").sorted(),
+            arrangement().sections(TasksView.CURRENT).single().rows.map { it.task.title }.sorted()
+        )
+        assertEquals(4, arrangement().counts()[TasksView.CURRENT])
+    }
+
+    @Test
+    fun `only the ones with every tag are seen and where they are`() {
+        add("both", tags = listOf("a", "b"))
+        add("one", tags = listOf("a"))
+        add("parent")
+        add("child", inside = "parent", tags = listOf("b", "a"))
+        add("sibling", inside = "parent")
+
+        val filtered = arrangement(tags = setOf("a", "b"))
+
+        assertEquals(listOf("TASKS: both, parent, -child"), filtered.sections(TasksView.ALL).told())
+        // How many there are does not depend on what is being looked at.
+        assertEquals(3, filtered.counts()[TasksView.ALL])
+    }
+
+    @Test
+    fun `each order and its reverse`() {
+        add("b", start = day(3), created = day(-3), order = 1, tags = listOf("z"))
+        add("c", start = day(1), created = day(-1), order = 3)
+        add("a", created = day(-2), order = 2, tags = listOf("x", "y"))
+        fun order(by: TasksSortBy, isReversed: Boolean = false) = arrangement(by, isReversed = isReversed)
+            .sections(TasksView.ALL).single().rows.joinToString("") { it.task.title }
+
+        assertEquals("cba", order(TasksSortBy.START))
+        assertEquals("bac", order(TasksSortBy.CREATED))
+        assertEquals("abc", order(TasksSortBy.TAGS))
+        assertEquals("bac", order(TasksSortBy.MANUAL))
+        assertEquals("cab", order(TasksSortBy.MANUAL, isReversed = true))
+        assertEquals("abc", order(TasksSortBy.TITLE))
+    }
+
+    @Test
+    fun `the closed ones go in the order that is asked for`() {
+        add("a", done = day(-3))
+        add("c", done = day(-1))
+        add("b", done = day(-2))
+        fun order(by: TasksSortBy) =
+            arrangement(by).sections(TasksView.COMPLETED).single().rows.joinToString("") { it.task.title }
+
+        assertEquals("cba", order(TasksSortBy.SMART))
+        assertEquals("abc", order(TasksSortBy.TITLE))
+        assertEquals("abc", order(TasksSortBy.COMPLETED))
+    }
+
+    @Test
+    fun `a task may go inside any other that is open and is not inside it`() {
+        add("a")
+        add("b", inside = "a")
+        add("c", inside = "b")
+        add("d", inside = "a")
+        add("over", done = day(0))
+        add("elsewhere", list = lab)
+
+        assertEquals(listOf("a", "d", "elsewhere"), arrangement().parentsFor(2).map { it.task.title })
+        assertEquals(listOf(0, 1, 0), arrangement().parentsFor(2).map { it.depth })
     }
 
     @Test
@@ -235,7 +336,7 @@ class TasksArrangementTest {
         assertEquals(
             mapOf(
                 TasksView.TODAY to 2, TasksView.WEEK to 3, TasksView.IMPORTANT to 1, TasksView.ALL to 3,
-                TasksView.COMPLETED to 1
+                TasksView.CURRENT to 3, TasksView.COMPLETED to 1
             ),
             arrangement().counts()
         )

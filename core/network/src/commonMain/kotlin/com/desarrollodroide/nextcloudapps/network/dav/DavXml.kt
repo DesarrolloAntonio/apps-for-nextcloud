@@ -29,7 +29,15 @@ internal object DavNames {
     val COLOR = DavName(APPLE, "calendar-color")
     val ORDER = DavName(APPLE, "calendar-order")
     val OWNER_NAME = DavName(NEXTCLOUD, "owner-displayname")
+    val DELETED_CALENDAR = DavName(NEXTCLOUD, "deleted-calendar")
+
+    /** What goes in the first element of a request to use these prefixes: `d`, `c`, `a`, `o` and `nc`. */
+    const val DECLARED =
+        "xmlns:d=\"$DAV\" xmlns:c=\"$CALDAV\" xmlns:a=\"$APPLE\" xmlns:o=\"$OWNCLOUD\" xmlns:nc=\"$NEXTCLOUD\""
 }
+
+internal fun String.escapedForXml(): String =
+    replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;")
 
 /** An element with what is inside. [text] is its own, without the one of its children. */
 internal data class DavElement(

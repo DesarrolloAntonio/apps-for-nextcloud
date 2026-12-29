@@ -19,7 +19,11 @@ import com.desarrollodroide.nextcloudapps.model.tasks.TaskProblem
 import com.desarrollodroide.nextcloudapps.model.tasks.TaskSync
 import com.desarrollodroide.nextcloudapps.network.api.tasks.RemoteTask
 import com.desarrollodroide.nextcloudapps.network.api.tasks.RemoteTaskList
+import kotlinx.datetime.LocalTime
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.atTime
+import kotlinx.datetime.toInstant
+import kotlin.time.ExperimentalTime
 
 internal fun RemoteTaskList.toEntity(accountId: String) = TaskListEntity(
     accountId = accountId,
@@ -58,11 +62,6 @@ internal fun TaskEntity.withFile(ics: String): TaskEntity {
     val fields = fieldsOf(ics) ?: return copy(readable = false)
     return with(fields.edits).copy(
         readable = true,
-        pinned = fields.pinned,
-        reminders = fields.reminders,
-        location = fields.location,
-        url = fields.url,
-        isPublic = fields.isPublic,
         createdAt = fields.createdAt?.toStored(),
         modifiedAt = fields.modifiedAt?.toStored()
     )
@@ -80,7 +79,15 @@ internal val TaskEntity.edits: TaskEdits
         progress = TaskEdits.Progress(status, percent, completedAt.toIcsDate()),
         tags = tags,
         parentUid = parentUid,
-        repeat = repeat
+        repeat = repeat,
+        reminders = reminders,
+        location = location,
+        url = url,
+        access = access,
+        pinned = pinned,
+        hidesSubtasks = hidesSubtasks,
+        hidesClosedSubtasks = hidesClosedSubtasks,
+        order = sortOrder
     )
 
 internal fun TaskEntity.with(edits: TaskEdits): TaskEntity = copy(
@@ -95,7 +102,15 @@ internal fun TaskEntity.with(edits: TaskEdits): TaskEntity = copy(
     completedAt = edits.progress.completedAt?.toStored(),
     tags = edits.tags,
     parentUid = edits.parentUid,
-    repeat = edits.repeat
+    repeat = edits.repeat,
+    reminders = edits.reminders,
+    location = edits.location,
+    url = edits.url,
+    access = edits.access,
+    pinned = edits.pinned,
+    hidesSubtasks = edits.hidesSubtasks,
+    hidesClosedSubtasks = edits.hidesClosedSubtasks,
+    sortOrder = edits.order
 )
 
 internal fun TaskEntity.toDomain(device: TimeZone) = Task(
@@ -113,11 +128,16 @@ internal fun TaskEntity.toDomain(device: TimeZone) = Task(
     tags = tags,
     parentUid = parentUid,
     pinned = pinned,
-    repeat = repeat?.let(::readRepeat),
+    repeat = repeat?.let { readRepeat(it, device) },
     reminders = reminders.mapNotNull { readReminder(it, device) },
     location = location,
     url = url,
-    isPublic = isPublic,
+    access = access,
+    createdAt = createdAt.inZone(device),
+    modifiedAt = modifiedAt.inZone(device),
+    hidesSubtasks = hidesSubtasks,
+    hidesClosedSubtasks = hidesClosedSubtasks,
+    order = sortOrder ?: orderOf(createdAt),
     sync = when {
         syncStatus == TaskSyncStatus.SYNCED -> TaskSync.SAVED
         syncStatus.problem != null -> TaskSync.NEEDS_YOU
@@ -152,6 +172,17 @@ private val TaskSyncStatus.problem: TaskProblem.Kind?
         TaskSyncStatus.REFUSED -> TaskProblem.Kind.REFUSED
         TaskSyncStatus.SYNCED, TaskSyncStatus.PENDING, TaskSyncStatus.PENDING_DELETE, TaskSyncStatus.MISSING -> null
     }
+
+/** Until somebody puts it in a place, a task goes in the order it was created: in seconds since 2001, as on the web. */
+@OptIn(ExperimentalTime::class)
+internal fun orderOf(createdAt: String?): Long {
+    val created = createdAt.toIcsDate() ?: return 0
+    val time = created.time ?: LocalTime(0, 0)
+    return created.day.atTime(time).toInstant(TimeZone.UTC).epochSeconds - ORDER_BEGINS
+}
+
+/** The first of January of 2001. */
+private const val ORDER_BEGINS = 978_307_200L
 
 private fun String?.toIcsDate() = this?.let(IcsDate::stored)
 

@@ -251,6 +251,17 @@ private fun UiMessage.resource(): Int = when (this) {
     UiMessage.TASKS_NOT_LOADED -> R.string.message_tasks_not_loaded
     UiMessage.TASK_LIST_NOT_CREATED -> R.string.message_task_list_not_created
     UiMessage.TASK_LIST_NAME_EMPTY -> R.string.message_task_list_name_empty
+    UiMessage.TASK_LIST_NAME_TAKEN -> R.string.message_task_list_name_taken
+    UiMessage.TASK_LIST_NOT_CHANGED -> R.string.message_task_list_not_changed
+    UiMessage.TASK_LIST_NOT_DELETED -> R.string.message_task_list_not_deleted
+    UiMessage.TASK_LIST_NOT_SHARED -> R.string.message_task_list_not_shared
+    UiMessage.TASK_LIST_SHAREES_NOT_LOADED -> R.string.message_task_list_sharees_not_loaded
+    UiMessage.TASK_LISTS_NOT_ORDERED -> R.string.message_task_lists_not_ordered
+    UiMessage.TASKS_TRASH_NOT_LOADED -> R.string.message_tasks_trash_not_loaded
+    UiMessage.TASKS_TRASH_NOT_CHANGED -> R.string.message_tasks_trash_not_changed
+    UiMessage.TASK_RESTORED -> R.string.message_task_restored
+    UiMessage.TASK_NOT_EXPORTED -> R.string.message_task_not_exported
+    UiMessage.TASK_NO_CALENDAR -> R.string.message_task_no_calendar
     UiMessage.TASK_LIST_GONE -> R.string.message_task_list_gone
     UiMessage.TASK_TITLE_EMPTY -> R.string.message_task_title_empty
     UiMessage.TASK_READ_ONLY -> R.string.message_task_read_only
@@ -258,12 +269,16 @@ private fun UiMessage.resource(): Int = when (this) {
     UiMessage.TASK_REPEATS -> R.string.message_task_repeats
     UiMessage.TASK_REPEAT_NEEDS_DATE -> R.string.message_task_repeat_needs_date
     UiMessage.TASK_PRIVATE_NOT_MOVED -> R.string.message_task_private_not_moved
+    UiMessage.TASK_INSIDE_ITSELF -> R.string.message_task_inside_itself
     UiMessage.TASK_DELETE_REFUSED -> R.string.message_task_delete_refused
     UiMessage.TASK_CHANGED_NOT_DELETED -> R.string.message_task_changed_not_deleted
     UiMessage.TASK_NOT_CHANGED -> R.string.message_task_not_changed
     UiMessage.TASK_DONE -> R.string.message_task_done
     UiMessage.TASK_OPENED_AGAIN -> R.string.message_task_opened_again
+    UiMessage.TASK_DUPLICATED -> R.string.message_task_duplicated
+    UiMessage.TASK_STATUS_CHANGED -> R.string.message_task_status_changed
     UiMessage.TASK_DELETED -> R.string.message_task_deleted
+    UiMessage.TASKS_DELETED -> R.plurals.message_tasks_deleted
     UiMessage.TASK_ALREADY_DELETED -> R.string.message_task_already_deleted
     UiMessage.SHOWING_SAVED_NOTES -> R.string.message_showing_saved_notes
     UiMessage.NOTES_NOT_LOADED -> R.string.message_notes_not_loaded

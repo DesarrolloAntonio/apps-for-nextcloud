@@ -35,7 +35,7 @@ internal fun TaskEdits.done(ics: String?, moment: Moment): TaskEdits? {
     val device = moment.device
     val closed = copy(progress = TaskEdits.Progress(TaskStatus.COMPLETED, 100, moment.at))
     if (repeat == null) return closed
-    val rule = if (repetitionOf(ics)?.isPlain == true) RepeatRule.parse(repeat) else null
+    val rule = if (isPlain(ics)) RepeatRule.parse(repeat) else null
     rule ?: return null
     // Without a date there is nothing to count from.
     val date = dates.due ?: dates.start ?: return closed
@@ -74,10 +74,18 @@ internal fun mergeCourse(
     moment: Moment
 ): Course {
     if (mine.course == before.course) return theirs.course
+    if (before.isRepeatChosenIn(mine)) return courseChosen(before, mine, theirs, moment)
+    val progress = if (mine.progress == before.progress) theirs.progress else mine.progress
+    if (mine.dates == before.dates && mine.repeat == before.repeat && mine.progress.status != TaskStatus.COMPLETED) {
+        // Here it was only said how far it has got, and that is of no use for the next time. Cancelled, it is for all.
+        val isOver = mine.progress.status != TaskStatus.CANCELLED && before.repeat != null &&
+            before.daysDone(theirs, baseIcs, moment, mindsCount = false).orEmpty().isNotEmpty()
+        return if (isOver) theirs.course else theirs.course.copy(progress = progress)
+    }
     if (before.repeat == null && theirs.repeat == null) {
         return Course(
             dates = if (mine.dates == before.dates) theirs.dates else mine.dates,
-            progress = if (mine.progress == before.progress) theirs.progress else mine.progress,
+            progress = progress,
             repeat = null
         )
     }
@@ -96,7 +104,33 @@ internal fun mergeCourse(
     }
     if (!isTheSameSeries || mine.isBefore(theirs, moment.device)) return theirs.course
     // Another day was chosen here. The times that were done there meanwhile are not left any more.
-    return mine.course.copy(repeat = mergeCount(before.repeat, mine.repeat, theirs.repeat))
+    return Course(mine.dates, progress, mergeCount(before.repeat, mine.repeat, theirs.repeat))
+}
+
+/** Whether how it repeats was chosen in [later], and it is not only that it was done some times, or that taken back. */
+internal fun TaskEdits.isRepeatChosenIn(later: TaskEdits): Boolean {
+    if (repeat == later.repeat) return false
+    if (!repeatsTheSame(repeat, later.repeat)) return true
+    val left = repeat?.let(RepeatRule::parse)?.count
+    val leftLater = later.repeat?.let(RepeatRule::parse)?.count
+    if (left == null || leftLater == null) return left != leftLater
+    // Being done takes some off, and taking that back puts them again: but then the day is another one too.
+    return dates == later.dates && progress == later.progress
+}
+
+/** With how it repeats as it was chosen here, and as far as it has got on the side that got further. */
+private fun courseChosen(before: TaskEdits, mine: TaskEdits, theirs: TaskEdits, moment: Moment): Course {
+    val isDoneThere = before.repeat == null && theirs.isClosed && !before.isClosed && !mine.isClosed
+    // It was for once when it was done there, and that was the first time.
+    if (isDoneThere && mine.repeat != null) return (mine.done(null, moment) ?: mine).course
+    val isBehind = theirs.dates != before.dates && mine.isBefore(theirs, moment.device)
+    val dates = if (mine.dates == before.dates || isBehind) theirs.dates else mine.dates
+    val hasDay = dates.start != null || dates.due != null
+    return Course(
+        dates = if (mine.repeat != null && !hasDay) mine.dates else dates,
+        progress = if (mine.progress == before.progress) theirs.progress else mine.progress,
+        repeat = mine.repeat
+    )
 }
 
 /** The days it was done for from here to [later]. Null if that is not all that happened to it. */
@@ -155,13 +189,11 @@ internal fun TaskEdits.isOnlyDoneIn(later: TaskEdits, ics: String?): Boolean {
 
 // ==================== How it repeats ====================
 
-/**
- * @property rules how many there are, and [others] what else tells on which days it is.
- */
-private class Repetition(val rules: Int, val others: List<String>) {
-    /** Only a rule. The rest is not understood here. */
-    val isPlain: Boolean get() = rules == 1 && others.isEmpty()
-}
+/** @property others what tells on which days it is, besides its rule. */
+private class Repetition(val others: List<String>)
+
+/** Whether its rule is all there is to how it repeats, or there is none yet. The rest is not understood here. */
+internal fun isPlain(ics: String?): Boolean = ics == null || repetitionOf(ics)?.others?.isEmpty() == true
 
 private fun repetitionOf(ics: String?): Repetition? {
     val document = try {
@@ -172,7 +204,7 @@ private fun repetitionOf(ics: String?): Repetition? {
     val todo = document?.todo ?: return null
     val rules = todo.linesNamed("RRULE")
     val others = rules.drop(1) + listOf("RDATE", "EXDATE", "EXRULE").flatMap(todo::linesNamed)
-    return Repetition(rules.size, others.map { it.whole } + listOf("Changed apart").filter { document.hasExceptions })
+    return Repetition(others.map { it.whole } + listOf("Changed apart").filter { document.hasExceptions })
 }
 
 /** Whether both repeat in the same way, however they are written and however many times are left. */

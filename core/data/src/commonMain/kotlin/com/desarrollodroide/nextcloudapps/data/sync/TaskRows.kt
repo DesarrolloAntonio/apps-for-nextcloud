@@ -13,6 +13,7 @@ import com.desarrollodroide.nextcloudapps.data.tasks.Moment
 import com.desarrollodroide.nextcloudapps.data.tasks.TaskEdits
 import com.desarrollodroide.nextcloudapps.data.tasks.edits
 import com.desarrollodroide.nextcloudapps.data.tasks.isOnlyDoneIn
+import com.desarrollodroide.nextcloudapps.data.tasks.isRepeatChosenIn
 import com.desarrollodroide.nextcloudapps.data.tasks.joinNotes
 import com.desarrollodroide.nextcloudapps.data.tasks.mergeCourse
 import com.desarrollodroide.nextcloudapps.data.tasks.mergeTask
@@ -95,9 +96,7 @@ private fun hasWhatWasSent(before: String?, sent: String?, there: String): Boole
     val old = before?.let(::fieldsOf)?.edits ?: return false
     val new = sent?.let(::fieldsOf)?.edits ?: return false
     val now = fieldsOf(there)?.edits ?: return false
-    fun <T> arrived(value: (TaskEdits) -> T) = value(new) == value(old) || value(now) == value(new)
-    return arrived { it.title } && arrived { it.notes } && arrived { it.dates } && arrived { it.priority } &&
-        arrived { it.progress } && arrived { it.tags.toSet() } && arrived { it.parentUid } && arrived { it.repeat }
+    return TaskEdits.PARTS.all { it(new) == it(old) || it(now) == it(new) }
 }
 
 /** One that was going to be deleted, and is not: the server has it as [task]. */
@@ -217,7 +216,9 @@ internal val TaskEntity.hasWriting: Boolean
         val base = baseIcs?.let(::fieldsOf)?.edits ?: return true
         val mine = edits
         return mine.title != base.title || mine.notes != base.notes || mine.tags.toSet() != base.tags.toSet() ||
-            mine.dates != base.dates && !base.isOnlyDoneIn(mine, baseIcs) || mine.priority != base.priority
+            mine.dates != base.dates && !base.isOnlyDoneIn(mine, baseIcs) || mine.priority != base.priority ||
+            mine.location != base.location || mine.url != base.url || mine.access != base.access ||
+            mine.reminders.toSet() != base.reminders.toSet() || base.isRepeatChosenIn(mine)
     }
 
 internal fun saysTheSame(ics: String?, other: String?): Boolean {

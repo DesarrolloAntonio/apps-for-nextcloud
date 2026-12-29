@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -18,12 +19,12 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -32,11 +33,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -53,10 +55,9 @@ import com.desarrollodroide.nextcloudapps.feature.ui.components.colors
 import com.desarrollodroide.nextcloudapps.model.tasks.TaskDate
 import com.desarrollodroide.nextcloudapps.model.tasks.TaskList
 import com.desarrollodroide.nextcloudapps.tasks.R
-import kotlinx.coroutines.delay
+import com.desarrollodroide.nextcloudapps.ui.R as UiR
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.firstOrNull
-import com.desarrollodroide.nextcloudapps.ui.R as UiR
 
 internal val TaskDraftSaver = listSaver<TaskDraft, Any?>(
     save = { listOf(it.text, it.listId, it.priority, it.parentId) + it.dates.toSaved() },
@@ -68,6 +69,7 @@ internal val TaskDraftSaver = listSaver<TaskDraft, Any?>(
  *
  * @param parentTitle the task it goes inside of, whose list is the only one it can be in.
  * @param onAdd with `opens`, to go on with what is not here.
+ * @param onAddEach one for each line, when several are pasted.
  */
 @Composable
 internal fun AddTaskSheet(
@@ -76,10 +78,19 @@ internal fun AddTaskSheet(
     parentTitle: String?,
     now: TaskDate,
     onAdd: (draft: TaskDraft, opens: Boolean) -> Unit,
+    onAddEach: (draft: TaskDraft) -> Unit,
     onDismiss: () -> Unit
 ) {
     var draft by rememberSaveable(stateSaver = TaskDraftSaver) { mutableStateOf(initial) }
-    fun add(opens: Boolean) { if (draft.isReady) onAdd(draft, opens) }
+    var isEach by rememberSaveable { mutableStateOf(true) }
+    val lines = draft.lines
+    val isSeveral = lines.size > 1
+    fun add(opens: Boolean) {
+        when {
+            isSeveral && isEach -> onAddEach(draft)
+            draft.isReady -> onAdd(draft.copy(text = draft.text.replace('\n', ' ')), opens)
+        }
+    }
     TasksSheet(onDismiss) {
         TitleField(
             label = parentTitle?.let { stringResource(R.string.tasks_new_task_inside, it) }
@@ -111,37 +122,51 @@ internal fun AddTaskSheet(
             if (parentTitle == null) ListChip(draft, lists) { draft = it }
             PriorityChip(draft) { draft = it }
         }
+        if (isSeveral) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth()
+                    .toggleable(value = isEach, role = Role.Switch, onValueChange = { isEach = it })
+                    .testTag("tasks_each_line")
+            ) {
+                Text(
+                    stringResource(R.string.tasks_one_for_each_line), Modifier.weight(1f),
+                    fontWeight = FontWeight.SemiBold
+                )
+                Switch(checked = isEach, onCheckedChange = null)
+            }
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End), modifier = Modifier.fillMaxWidth()) {
-            TextButton(onClick = { add(opens = true) }, enabled = draft.isReady) {
-                Text(stringResource(R.string.tasks_more_details))
+            if (!isSeveral || !isEach) {
+                TextButton(onClick = { add(opens = true) }, enabled = draft.isReady) {
+                    Text(stringResource(R.string.tasks_more_details))
+                }
             }
             Button(
                 onClick = { add(opens = false) },
                 enabled = draft.isReady,
                 modifier = Modifier.testTag("tasks_add")
-            ) { Text(stringResource(UiR.string.common_add)) }
+            ) {
+                Text(
+                    if (isSeveral && isEach) pluralStringResource(R.plurals.tasks_add_several, lines.size, lines.size)
+                    else stringResource(UiR.string.common_add)
+                )
+            }
         }
     }
 }
 
 @Composable
 private fun TitleField(label: String, text: String, onTextChange: (String) -> Unit, onDone: () -> Unit) {
-    val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) {
-        // While the sheet comes in, the field may not be there yet.
-        var isFocused = false
-        repeat(20) {
-            if (!isFocused) isFocused = focus.requestFocus()
-            if (!isFocused) delay(25)
-        }
-    }
+    val focus = rememberFirstFocus()
     TextField(
         value = text,
-        onValueChange = { onTextChange(it.replace('\n', ' ')) },
+        // A line of its own only comes with what is pasted: the key for it is the one to finish.
+        onValueChange = { new -> if (new == "$text\n") onDone() else onTextChange(new) },
         label = { Text(label) },
         placeholder = { Text(stringResource(R.string.tasks_new_task_hint)) },
         textStyle = MaterialTheme.typography.titleLarge,
-        maxLines = 4,
+        maxLines = 8,
         keyboardOptions = KeyboardOptions(
             capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done
         ),

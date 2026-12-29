@@ -25,10 +25,13 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.desarrollodroide.nextcloudapps.feature.tasks.ui.components.SearchAndSort
 import com.desarrollodroide.nextcloudapps.feature.tasks.ui.components.SearchField
+import com.desarrollodroide.nextcloudapps.feature.tasks.ui.components.TaskActions
 import com.desarrollodroide.nextcloudapps.feature.tasks.ui.components.TasksPane
 import com.desarrollodroide.nextcloudapps.feature.tasks.ui.components.dayWith
+import com.desarrollodroide.nextcloudapps.feature.tasks.ui.dialogs.TagFilterSheet
 import com.desarrollodroide.nextcloudapps.feature.tasks.ui.models.TasksUiState
 import com.desarrollodroide.nextcloudapps.feature.tasks.ui.models.TasksView
+import com.desarrollodroide.nextcloudapps.feature.tasks.viewmodel.TaskListsViewModel
 import com.desarrollodroide.nextcloudapps.feature.tasks.viewmodel.TasksViewModel
 import com.desarrollodroide.nextcloudapps.feature.ui.components.FloatingTab
 import com.desarrollodroide.nextcloudapps.feature.ui.components.FloatingTabs
@@ -42,6 +45,9 @@ internal enum class Tab(val view: TasksView?) { TODAY(TasksView.TODAY), WEEK(Tas
 internal fun PhoneHome(
     state: TasksUiState,
     viewModel: TasksViewModel,
+    actions: TaskActions,
+    doing: ListsDoing,
+    listsViewModel: TaskListsViewModel,
     tab: Tab,
     onTabClick: (Tab) -> Unit,
     onBackClick: () -> Unit,
@@ -54,6 +60,7 @@ internal fun PhoneHome(
     // From another tab, back goes to the first one, as in any app with a bar at the bottom.
     if (tab != Tab.TODAY) BackHandler { onTabClick(Tab.TODAY) }
     var isSearching by rememberSaveable { mutableStateOf(false) }
+    var isFiltering by rememberSaveable { mutableStateOf(false) }
     val closeSearch = { isSearching = false; viewModel.search("") }
     TasksPane(
         title = when (tab) {
@@ -68,7 +75,10 @@ internal fun PhoneHome(
         },
         onBackClick = onBackClick,
         actions = {
-            SearchAndSort(isSearching, onSearchClick = { isSearching = true }, state.sortBy, viewModel::sortBy)
+            SearchAndSort(
+                isSearching, onSearchClick = { isSearching = true }, state, viewModel::sortBy,
+                onFilterClick = { isFiltering = true }
+            )
         },
         belowTitle = { if (isSearching) SearchField(state.searchQuery, viewModel::search, closeSearch) },
         isRefreshing = state.isRefreshing,
@@ -85,20 +95,26 @@ internal fun PhoneHome(
         if (tab == Tab.LISTS && state.searchQuery.isBlank()) {
             TaskListsContent(
                 state = state,
-                views = listOf(TasksView.IMPORTANT, TasksView.ALL, TasksView.COMPLETED),
+                // The ones of the bar at the bottom are always there.
+                views = state.views - Tab.entries.mapNotNull { it.view }.toSet(),
                 showsSelected = false,
                 contentPadding = padding,
                 onViewClick = { onPlaceClick(it.asPlace()) },
                 onListClick = { onPlaceClick(it.id) },
-                onNewListClick = onNewListClick
+                onNewListClick = onNewListClick,
+                doing = doing,
+                listsViewModel = listsViewModel
             )
         } else {
             Tasks(
-                state, viewModel, padding, onTaskClick,
+                state, viewModel, actions, padding, onTaskClick,
                 onTodayClick = { onTabClick(Tab.TODAY) },
                 onProblemsClick = onProblemsClick
             )
         }
+    }
+    if (isFiltering) {
+        TagFilterSheet(state.tags, state.tagFilter, viewModel::filterBy, onDismiss = { isFiltering = false })
     }
 }
 

@@ -2,7 +2,6 @@ package com.desarrollodroide.nextcloudapps.network.ktor.api.tasks
 
 import com.desarrollodroide.nextcloudapps.model.HttpException
 import com.desarrollodroide.nextcloudapps.model.SessionInfo
-import com.desarrollodroide.nextcloudapps.model.tasks.NewTaskList
 import com.desarrollodroide.nextcloudapps.network.api.tasks.RemoteTaskList
 import com.desarrollodroide.nextcloudapps.network.api.tasks.TaskListTokenRefusedException
 import com.desarrollodroide.nextcloudapps.network.dav.DavSamples
@@ -223,42 +222,6 @@ class KtorTasksApiTest {
     fun `asking for no tasks asks for nothing`() = runTest {
         assertEquals(emptyList(), api().getTasks(list, emptyList()))
         assertEquals(0, sent.size)
-    }
-
-    @Test
-    fun `a new list only holds tasks and its name may have anything`() = runTest {
-        val path = api("", status = HttpStatusCode.Created)
-            .createList("/dav/calendars/ana/", NewTaskList("0f1e-2d3c", "Bread & <butter>", "#1D4E4A"))
-
-        assertEquals("MKCOL", sent.single().method.value)
-        assertEquals("/dav/calendars/ana/0f1e-2d3c/", sent.single().url.encodedPath)
-        assertEquals(path, sent.single().url.encodedPath)
-        assertContains(sent.single().text(), "<d:displayname>Bread &amp; &lt;butter&gt;</d:displayname>")
-        assertContains(sent.single().text(), "<c:comp name=\"VTODO\"/>")
-        assertFalse("VEVENT" in sent.single().text())
-    }
-
-    /** The first answer was lost, and by now the user has thought of a better name. */
-    @Test
-    fun `a list that is there already is left as it is asked for now`() = runTest {
-        var change = HttpStatusCode.MultiStatus
-        val client = HttpClient(MockEngine { request ->
-            sent += request
-            respond("", if (request.method.value == "MKCOL") HttpStatusCode.MethodNotAllowed else change)
-        })
-        val api = KtorTasksApi(client) { SessionInfo("https://example.com", "ana", "pw", "Basic x") }
-        val list = NewTaskList("1", "Bread & butter", "#1D4E4A")
-
-        assertEquals("/dav/calendars/ana/1/", api.createList("/dav/calendars/ana/", list))
-
-        assertEquals(listOf("MKCOL", "PROPPATCH"), sent.map { it.method.value })
-        assertEquals(1, sent.map { it.url.encodedPath }.toSet().size)
-        assertContains(sent.last().text(), "<d:displayname>Bread &amp; butter</d:displayname>")
-        assertContains(sent.last().text(), "#1D4E4A")
-
-        // Somebody in between that does not know either of them.
-        change = HttpStatusCode.MethodNotAllowed
-        assertEquals(405, assertFailsWith<HttpException> { api.createList("/dav/calendars/ana/", list) }.statusCode)
     }
 
     private fun answering(status: HttpStatusCode, vararg headers: Pair<String, String>): KtorTasksApi {

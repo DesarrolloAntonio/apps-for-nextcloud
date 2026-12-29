@@ -5,9 +5,12 @@ import com.desarrollodroide.nextcloudapps.data.sync.TasksSyncManager
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.tasks.NewTask
 import com.desarrollodroide.nextcloudapps.model.tasks.Task
+import com.desarrollodroide.nextcloudapps.model.tasks.TaskAccess
 import com.desarrollodroide.nextcloudapps.model.tasks.TaskChange
 import com.desarrollodroide.nextcloudapps.model.tasks.TaskDate
 import com.desarrollodroide.nextcloudapps.model.tasks.TaskDates
+import com.desarrollodroide.nextcloudapps.model.tasks.TaskReminder
+import com.desarrollodroide.nextcloudapps.model.tasks.TaskRepeat
 import com.desarrollodroide.nextcloudapps.model.tasks.TaskStatus
 import com.desarrollodroide.nextcloudapps.model.tasks.TaskSync
 import com.desarrollodroide.nextcloudapps.model.tasks.TaskUndo
@@ -33,7 +36,7 @@ class TasksRepositoryTest {
     private val now = 1_800_000_000_000L
     private val guard = SignOutGuard()
     private val sync = TasksSyncManager(server, dao, guard) { now }
-    private val repository = TasksRepositoryImpl(server, dao, guard, { zone }) { now }
+    private val repository = TasksRepositoryImpl(dao, { zone }) { now }
 
     private suspend fun tasks(): List<Task> = repository.observeTasks(account).first()
     private suspend fun task(uid: String) = tasks().single { it.uid == uid }
@@ -193,8 +196,8 @@ class TasksRepositoryTest {
     }
 
     @Test
-    fun `one that repeats keeps a date`() = runTest {
-        start("a" to "RRULE:FREQ=DAILY\nDUE;VALUE=DATE:20270115")
+    fun `one that repeats in a way that is not understood keeps a date`() = runTest {
+        start("a" to "RRULE:FREQ=DAILY\nEXDATE;VALUE=DATE:20270116\nDUE;VALUE=DATE:20270115")
 
         assertEquals(UiMessage.TASK_REPEAT_NEEDS_DATE, change("a", TaskChange.Dates(TaskDates())).message())
         assertEquals(TaskSync.SAVED, task("a").sync)
@@ -321,5 +324,254 @@ class TasksRepositoryTest {
         repository.undo(repository.deleteTask(task("a").id).getOrThrow())
 
         assertEquals(listOf("a", "c"), tasks().map { it.uid }.sorted())
+    }
+
+    private fun day(day: Int, minute: Int? = null) = TaskDate(LocalDate(2027, 1, day).toEpochDays(), minute)
+
+    @Test
+    fun `without a date it does not repeat any more and its reminders stay when they were`() = runTest {
+        start(
+            "a" to "DUE:20270115T080000Z\nRRULE:FREQ=DAILY\n" +
+                "BEGIN:VALARM\nACTION:DISPLAY\nTRIGGER;RELATED=END:-PT30M\nEND:VALARM\n" +
+                "BEGIN:VALARM\nACTION:DISPLAY\nTRIGGER:-PT5M\nEND:VALARM"
+        )
+
+        change("a", TaskChange.Dates(TaskDates())).getOrThrow()
+
+        assertNull(task("a").repeat)
+        // Nine in Berlin, half an hour before. The other one is from a start that it never had.
+        assertEquals(
+            listOf(TaskReminder(at = day(15, 8 * 60 + 30)), TaskReminder(minutesBefore = 5)), task("a").reminders
+        )
+        assertNull(lineOf("a", "RRULE"))
+        assertEquals("TRIGGER;VALUE=DATE-TIME:20270115T073000Z", lineOf("a", "TRIGGER;VALUE"))
+    }
+
+    @Test
+    fun `how it repeats is chosen and taken away`() = runTest {
+        start("a" to "DUE:20270115T080000Z", "none" to "", "odd" to "DUE:20270115T080000Z\nRDATE:20270116T080000Z")
+        val weekly = TaskRepeat(TaskRepeat.Frequency.WEEK, 2, weekDays = listOf(1, 5), until = day(31).epochDay)
+
+        change("a", TaskChange.Repeat(weekly)).getOrThrow()
+        assertEquals(weekly, task("a").repeat)
+        assertEquals("RRULE:FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,FR;UNTIL=20270131T225900Z", lineOf("a", "RRULE"))
+        assertEquals(UiMessage.TASK_REPEAT_NEEDS_DATE, change("none", TaskChange.Repeat(weekly)).message())
+        assertEquals(UiMessage.TASK_REPEATS, change("odd", TaskChange.Repeat(weekly)).message())
+
+        change("a", TaskChange.Repeat(null)).getOrThrow()
+        assertNull(lineOf("a", "RRULE"))
+    }
+
+    @Test
+    fun `one told to repeat here goes on to its next date before it has gone up`() = runTest {
+        start("a" to "DUE;VALUE=DATE:20270115")
+        change("a", TaskChange.Repeat(TaskRepeat(TaskRepeat.Frequency.DAY))).getOrThrow()
+
+        val undo = repository.setDone(task("a").id, true).getOrThrow() as TaskUndo.Progress
+
+        assertEquals(day(16), undo.next)
+        assertEquals("DUE;VALUE=DATE:20270116", lineOf("a", "DUE"))
+    }
+
+    @Test
+    fun `only the reminders that were put and removed change`() = runTest {
+        start("a" to "DUE:20270115T080000Z\nBEGIN:VALARM\nACTION:DISPLAY\nTRIGGER:-PT5M\nEND:VALARM")
+        val seen = task("a").reminders
+        val late = "BEGIN:VALARM\r\nACTION:EMAIL\r\nTRIGGER:-PT1H\r\nEND:VALARM\r\nEND:VTODO"
+        server.put("home", "a", server.files("home").getValue("a").replace("END:VTODO", late))
+        sync.sync(account)
+
+        val tenBefore = TaskReminder(minutesBefore = 10, isFromStart = false)
+        change("a", TaskChange.Reminders(listOf(tenBefore), from = seen)).getOrThrow()
+
+        assertEquals(listOf(TaskReminder(minutesBefore = 60), tenBefore), task("a").reminders)
+        assertEquals("ACTION:EMAIL", lineOf("a", "ACTION"))
+    }
+
+    @Test
+    fun `where its address and who sees it`() = runTest {
+        start("a" to "")
+
+        change("a", TaskChange.Location(" Calle Mayor, 1\n")).getOrThrow()
+        change("a", TaskChange.Url("https://example.com/a,b\n")).getOrThrow()
+        change("a", TaskChange.Access(TaskAccess.CONFIDENTIAL)).getOrThrow()
+        change("a", TaskChange.Pinned(true)).getOrThrow()
+        change("a", TaskChange.SubtasksHidden(true)).getOrThrow()
+        change("a", TaskChange.ClosedSubtasksHidden(true)).getOrThrow()
+
+        assertEquals("LOCATION:Calle Mayor\\, 1", lineOf("a", "LOCATION"))
+        assertEquals("URL:https://example.com/a,b", lineOf("a", "URL"))
+        assertEquals("CLASS:CONFIDENTIAL", lineOf("a", "CLASS"))
+        assertEquals("X-PINNED:true", lineOf("a", "X-PINNED"))
+        assertEquals("X-OC-HIDESUBTASKS:1", lineOf("a", "X-OC-HIDES"))
+        assertEquals("X-OC-HIDECOMPLETEDSUBTASKS:1", lineOf("a", "X-OC-HIDEC"))
+        assertTrue(task("a").let { it.pinned && it.hidesSubtasks && it.hidesClosedSubtasks })
+    }
+
+    @Test
+    fun `when it was done can be put right`() = runTest {
+        start("a" to "STATUS:COMPLETED\nCOMPLETED:20270110T100000Z", "open" to "")
+
+        change("a", TaskChange.CompletedAt(day(9, 9 * 60))).getOrThrow()
+        change("open", TaskChange.CompletedAt(day(9, 9 * 60))).getOrThrow()
+
+        assertEquals("COMPLETED:20270109T080000Z", lineOf("a", "COMPLETED"))
+        assertEquals(TaskSync.SAVED, task("open").sync)
+    }
+
+    @Test
+    fun `the state goes with how much is done`() = runTest {
+        start("a" to "", "b" to "RELATED-TO:a\nPERCENT-COMPLETE:40\nSTATUS:IN-PROCESS")
+        suspend fun state(uid: String) = task(uid).let { it.status to it.percent }
+
+        repository.setStatus(task("a").id, TaskStatus.IN_PROCESS).getOrThrow()
+        assertEquals(TaskStatus.IN_PROCESS to 1, state("a"))
+
+        val undo = repository.setStatus(task("a").id, TaskStatus.CANCELLED).getOrThrow()
+        assertEquals(TaskStatus.CANCELLED to 1, state("a"))
+        assertEquals(TaskStatus.CANCELLED to 40, state("b"))
+        repository.undo(undo).getOrThrow()
+        assertEquals(TaskStatus.IN_PROCESS to 40, state("b"))
+
+        repository.setStatus(task("a").id, TaskStatus.COMPLETED).getOrThrow()
+        assertEquals(listOf("a", "b"), closed())
+
+        // Going on with one inside opens the one it is in.
+        repository.setPercent(task("b").id, 70).getOrThrow()
+        assertEquals(TaskStatus.IN_PROCESS to 70, state("b"))
+        assertEquals(TaskStatus.NEEDS_ACTION to 0, state("a"))
+        assertNull(lineOf("b", "COMPLETED"))
+
+        repository.setPercent(task("b").id, 100).getOrThrow()
+        assertEquals(TaskStatus.COMPLETED to 100, state("b"))
+        repository.setStatus(task("b").id, TaskStatus.NEEDS_ACTION).getOrThrow()
+        assertEquals(TaskStatus.NEEDS_ACTION to 0, state("b"))
+    }
+
+    @Test
+    fun `one that was cancelled can be done`() = runTest {
+        start("a" to "STATUS:CANCELLED")
+
+        repository.setDone(task("a").id, true).getOrThrow()
+
+        assertEquals("STATUS:COMPLETED", lineOf("a", "STATUS"))
+    }
+
+    @Test
+    fun `another one the same has everything and is another`() = runTest {
+        start(
+            "a" to "CREATED:20200101T000000Z\nX-OTHER:1\nLOCATION:here\n" +
+                "BEGIN:VALARM\nACTION:EMAIL\nTRIGGER:-PT5M\nEND:VALARM",
+            "b" to "RELATED-TO:a", "c" to "RELATED-TO:b", "p" to ""
+        )
+
+        val id = repository.duplicateTask(task("a").id).getOrThrow()
+        assertTrue(sync.pushPending(account).isSuccess)
+
+        val copy = tasks().single { it.id == id }
+        val inside = tasks().single { it.parentUid == copy.uid }
+        assertEquals("a" to "b", copy.title to inside.title)
+        assertEquals("c", tasks().single { it.parentUid == inside.uid }.title)
+        val ics = server.files("home").values.single { "UID:${copy.uid}\r\n" in it }
+        for (line in listOf("X-OTHER:1", "ACTION:EMAIL", "LOCATION:here", "CREATED:20270115T080000Z")) {
+            assertContains(ics, line)
+        }
+        assertEquals(7, server.files("home").size)
+        assertEquals(TaskSync.SAVED, task("a").sync)
+    }
+
+    @Test
+    fun `one inside is duplicated beside it`() = runTest {
+        family()
+
+        val id = repository.duplicateTask(task("b").id).getOrThrow()
+
+        assertEquals("a", tasks().single { it.id == id }.parentUid)
+    }
+
+    @Test
+    fun `a task goes inside another one with the ones it has and comes out`() = runTest {
+        family()
+        server.addList("lab")
+        server.put("lab", "x", taskFile("x", "x", "STATUS:COMPLETED\r\n"))
+        sync.sync(account)
+
+        assertEquals(
+            UiMessage.TASK_INSIDE_ITSELF, repository.nestTask(task("a").id, task("c").id).message()
+        )
+        repository.nestTask(task("b").id, task("x").id).getOrThrow()
+
+        assertEquals("x", task("b").parentUid)
+        assertEquals("b", task("c").parentUid)
+        assertEquals(setOf(listId("lab")), setOf(task("b").listId, task("c").listId))
+        // One that is done has nothing left inside.
+        assertEquals(emptyList(), closed())
+        assertTrue(sync.pushPending(account).isSuccess)
+        assertEquals(listOf("b", "c", "x"), server.uids("lab"))
+
+        repository.nestTask(task("b").id, null).getOrThrow()
+        assertNull(task("b").parentUid)
+        assertEquals("b", task("c").parentUid)
+    }
+
+    @Test
+    fun `putting one in its place moves as few as possible`() = runTest {
+        start(*(1..4).map { "t$it" to "X-APPLE-SORT-ORDER:${it * 10}" }.toTypedArray())
+        suspend fun order() = tasks().sortedBy { it.order }.map { it.uid }
+        suspend fun move(uid: String, to: Int) {
+            val left = tasks().sortedBy { it.order }.map { it.id } - task(uid).id
+            repository.arrangeTasks(task(uid).id, left.take(to) + task(uid).id + left.drop(to)).getOrThrow()
+        }
+
+        move("t4", 1)
+        assertEquals(listOf("t1", "t4", "t2", "t3"), order())
+        assertEquals(listOf("t4"), tasks().filter { it.sync != TaskSync.SAVED }.map { it.uid })
+        move("t1", 3)
+        assertEquals(listOf("t4", "t2", "t3", "t1"), order())
+        move("t1", 0)
+        assertEquals(listOf("t1", "t4", "t2", "t3"), order())
+    }
+
+    @Test
+    fun `without a place they go as they were created`() = runTest {
+        start("late" to "CREATED:20270102T000000Z", "soon" to "CREATED:20270101T000000Z", "first" to "")
+
+        assertEquals(listOf("first", "soon", "late"), tasks().sortedBy { it.order }.map { it.uid })
+
+        val ids = listOf("late", "first", "soon").map { task(it).id }
+        repository.arrangeTasks(ids[0], ids).getOrThrow()
+        assertEquals(listOf("late", "first", "soon"), tasks().sortedBy { it.order }.map { it.uid })
+    }
+
+    @Test
+    fun `the closed ones of a list are deleted at once and come back`() = runTest {
+        start("a" to "STATUS:COMPLETED", "b" to "RELATED-TO:a", "c" to "", "d" to "STATUS:CANCELLED")
+
+        val undo = repository.deleteClosed(listId("home")).getOrThrow()
+        assertEquals(listOf("c"), tasks().map { it.uid })
+
+        repository.undo(undo).getOrThrow()
+        assertEquals(4, tasks().size)
+    }
+
+    @Test
+    fun `the file of a task says what is on the screen`() = runTest {
+        start("a" to "X-OTHER:1")
+        assertEquals(server.files("home").getValue("a"), repository.exportTask(task("a").id).getOrThrow())
+
+        change("a", TaskChange.Title("other")).getOrThrow()
+
+        val ics = repository.exportTask(task("a").id).getOrThrow()
+        assertContains(ics, "SUMMARY:other")
+        assertContains(ics, "X-OTHER:1")
+    }
+
+    @Test
+    fun `in the list of somebody else only the owner says who sees a task`() = runTest {
+        server.addList("home", ownerName = "luis")
+        server.put("home", "a")
+        sync.sync(account)
+
+        assertEquals(UiMessage.TASK_READ_ONLY, change("a", TaskChange.Access(TaskAccess.PRIVATE)).message())
     }
 }

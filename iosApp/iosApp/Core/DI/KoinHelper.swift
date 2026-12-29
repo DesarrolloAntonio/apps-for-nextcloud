@@ -48,4 +48,8 @@ final class KoinHelper {
     func getTasksViewModel() -> TasksViewModel {
         helper.getTasksViewModel()
     }
+
+    func getTaskListsViewModel() -> TaskListsViewModel {
+        helper.getTaskListsViewModel()
+    }
 }

@@ -1,5 +1,6 @@
 package com.desarrollodroide.nextcloudapps.data.tasks
 
+import com.desarrollodroide.nextcloudapps.model.tasks.TaskAccess
 import com.desarrollodroide.nextcloudapps.model.tasks.TaskDate
 import com.desarrollodroide.nextcloudapps.model.tasks.TaskStatus
 import kotlinx.datetime.LocalDate
@@ -235,10 +236,7 @@ class TaskWriterTest {
 
     @Test
     fun `a new task`() {
-        val edits = TaskEdits(
-            uid = "abc", title = "Milk", notes = "", dates = TaskEdits.Dates(null, null), priority = 0,
-            progress = TaskEdits.Progress(TaskStatus.NEEDS_ACTION, 0, null), tags = listOf("home"), parentUid = "p"
-        )
+        val edits = TaskEdits.new(uid = "abc", title = "Milk").copy(tags = listOf("home"), parentUid = "p")
 
         val task = read(writeTaskFile(null, edits, now))
 
@@ -254,5 +252,83 @@ class TaskWriterTest {
 
         assertTrue(one.saysTheSameAs(other))
         assertTrue(!one.saysTheSameAs(IcsDocument.parse(file("SUMMARY:Milk and  bread"))))
+    }
+
+    /** Each part on its own: what is forgotten in one of the places it goes through is lost without a word. */
+    private val changes: Map<String, (TaskEdits) -> TaskEdits> = mapOf(
+        "title" to { it.copy(title = "other") },
+        "notes" to { it.copy(notes = "other") },
+        "due" to { it.copy(dates = it.dates.copy(due = IcsDate(LocalDate(2027, 2, 1)))) },
+        "priority" to { it.copy(priority = 3) },
+        "status" to { it.copy(progress = TaskEdits.Progress(TaskStatus.CANCELLED, 40, null)) },
+        "tags" to { it.copy(tags = it.tags + "new") },
+        "parent" to { it.copy(parentUid = "other") },
+        "repeat" to { it.copy(repeat = "FREQ=MONTHLY") },
+        "reminders" to { it.copy(reminders = it.reminders + "TRIGGER;RELATED=END:-PT10M") },
+        "location" to { it.copy(location = "Calle Mayor, 1; bajo") },
+        "url" to { it.copy(url = "https://example.com/a?b=1,2;c") },
+        "access" to { it.copy(access = TaskAccess.CONFIDENTIAL) },
+        "pinned" to { it.copy(pinned = true) },
+        "subtasks" to { it.copy(hidesSubtasks = true) },
+        "closed subtasks" to { it.copy(hidesClosedSubtasks = true) },
+        "order" to { it.copy(order = 12) }
+    )
+
+    private val whole = file(
+        "SUMMARY:a\nDUE;VALUE=DATE:20270101\nRRULE:FREQ=WEEKLY\nCATEGORIES:one\n" +
+            "BEGIN:VALARM\nACTION:EMAIL\nTRIGGER:-PT5M\nX-MINE:1\nEND:VALARM"
+    )
+
+    @Test
+    fun `each thing goes to the file and back alone`() {
+        for ((name, change) in changes) {
+            val edits = change(read(whole).edits)
+            val written = read(writeTaskFile(whole, edits, now)).edits
+
+            assertTrue(edits.saysTheSameAs(written), name)
+            assertTrue(!edits.saysTheSameAs(read(whole).edits), "$name is not told apart")
+        }
+    }
+
+    @Test
+    fun `each thing changed here stays when the server changes any other`() {
+        for ((name, change) in changes) for ((other, theirs) in changes) {
+            // A day chosen here is of no use when it repeats in another way there.
+            if (name == other || name == "due" && other == "repeat") continue
+            val before = read(whole).edits
+            val (mine, there) = change(before) to theirs(before)
+            val moment = Moment(now, TimeZone.UTC)
+            val ics = writeTaskFile(whole, there, now)
+            val merged = mergeTask(before, mine, there, mergeCourse(before, mine, there, whole, ics, moment)).edits
+
+            assertTrue(merged.saysTheSameAs(theirs(mine)), "$name here and $other there")
+        }
+    }
+
+    @Test
+    fun `what is taken away leaves no line behind`() {
+        val lines = "LOCATION:x\nURL:y\nCLASS:PRIVATE\nX-PINNED:true\nX-OC-HIDESUBTASKS:1\n" +
+            "X-OC-HIDECOMPLETEDSUBTASKS:1\nX-APPLE-SORT-ORDER:4"
+        val ics = file("SUMMARY:a\n$lines\nRRULE:FREQ=DAILY\nEXDATE:20270101\nDUE;VALUE=DATE:20270101")
+        val none = TaskEdits.new(uid = read(ics).uid, title = "a").copy(dates = read(ics).edits.dates)
+
+        val written = writeTaskFile(ics, none, now)
+
+        for (line in lines.split('\n') + "RRULE" + "EXDATE") assertTrue(line.substringBefore(':') !in written, line)
+        assertTrue(none.saysTheSameAs(read(written).edits))
+    }
+
+    @Test
+    fun `the reminders that stay keep what else they say`() {
+        val edits = read(whole).edits
+
+        val more = writeTaskFile(whole, edits.copy(reminders = edits.reminders + "TRIGGER:-PT1H"), now)
+        assertTrue("ACTION:EMAIL\r\nTRIGGER:-PT5M\r\nX-MINE:1" in more, more)
+        assertEquals(2, more.split("BEGIN:VALARM").size - 1)
+
+        val less = writeTaskFile(more, read(more).edits.copy(reminders = listOf("TRIGGER:-PT1H")), now)
+        assertTrue("X-MINE" !in less)
+        assertEquals(listOf("TRIGGER:-PT1H"), read(less).reminders)
+        assertEquals("a", read(less).title)
     }
 }

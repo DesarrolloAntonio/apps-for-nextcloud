@@ -8,6 +8,7 @@ import com.desarrollodroide.nextcloudapps.e2e.deck.E2ETestConfig
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.tasks.Task
 import com.desarrollodroide.nextcloudapps.model.tasks.TaskList
+import com.desarrollodroide.nextcloudapps.network.api.tasks.TaskListsApi
 import com.desarrollodroide.nextcloudapps.network.api.tasks.TasksApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -32,6 +33,7 @@ object TasksFixture {
     private val repository: TasksRepository get() = koin.get()
     private val sync: TasksSyncManagerContract get() = koin.get()
     val api: TasksApi get() = koin.get()
+    val listsApi: TaskListsApi get() = koin.get()
 
     // ==================== What the app has ====================
 
@@ -138,6 +140,9 @@ object TasksFixture {
         must("PUT", "$list$uid.ics", lines.joinToString("\r\n"), "If-None-Match" to "*")
     }
 
+    /** The file the server has of the task. Null if it does not have it. */
+    fun fileOf(list: String, title: String): String? = files(list).values.singleOrNull { it.title == title }
+
     fun renameElsewhere(list: String, title: String, newTitle: String) {
         val (path, ics) = files(list).entries.single { it.value.title == title }
         must("PUT", path, ics.replace("SUMMARY:$title", "SUMMARY:$newTitle"))
@@ -186,8 +191,10 @@ object TasksFixture {
 
     /** The names of the lists of the tests that there are. */
     fun lists(): Map<String, String> {
-        val body = """<d:propfind xmlns:d="DAV:"><d:prop><d:displayname/></d:prop></d:propfind>"""
-        return responses(must("PROPFIND", home, body, "Depth" to "1")).associate { response ->
+        val body = """<d:propfind xmlns:d="DAV:"><d:prop><d:displayname/><d:resourcetype/></d:prop></d:propfind>"""
+        // The deleted ones are still told, with another type.
+        val there = responses(must("PROPFIND", home, body, "Depth" to "1")).filter { "deleted-calendar" !in it }
+        return there.associate { response ->
             val name = Regex("<d:displayname>([^<]*)</d:displayname>").find(response)?.groupValues?.get(1)
             path(response) to name.orEmpty()
         }.filterKeys { it.trimEnd('/').substringAfterLast('/').startsWith(PREFIX) }

@@ -2,7 +2,7 @@ package com.desarrollodroide.nextcloudapps.feature.tasks.ui.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,14 +17,22 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Label
 import androidx.compose.material.icons.automirrored.outlined.Notes
+import androidx.compose.material.icons.automirrored.outlined.TrendingUp
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.CalendarToday
 import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.material.icons.outlined.EventAvailable
+import androidx.compose.material.icons.outlined.Flag
+import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Repeat
+import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material.icons.outlined.SubdirectoryArrowRight
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
@@ -33,6 +41,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -56,23 +68,32 @@ import com.desarrollodroide.nextcloudapps.feature.ui.components.asShape
 import com.desarrollodroide.nextcloudapps.model.tasks.Task
 import com.desarrollodroide.nextcloudapps.model.tasks.TaskDate
 import com.desarrollodroide.nextcloudapps.model.tasks.TaskList
+import com.desarrollodroide.nextcloudapps.model.tasks.TaskStatus
 import com.desarrollodroide.nextcloudapps.model.tasks.TaskSync
 import com.desarrollodroide.nextcloudapps.tasks.R
 
-/** A task of a list. */
+/**
+ * A task of a list. Holding it opens its menu.
+ *
+ * @param handle to drag it by, where the tasks are put in order by hand.
+ * @param onStep as in [TaskMenu].
+ */
 @Composable
 internal fun TaskItem(
     row: TaskRow,
     now: TaskDate,
     shape: Shape,
     onClick: () -> Unit,
-    onSetDone: (Boolean) -> Unit,
-    onToggleSubtasks: () -> Unit,
+    actions: TaskActions,
     modifier: Modifier = Modifier,
-    isSelected: Boolean = false
+    isSelected: Boolean = false,
+    handle: (@Composable () -> Unit)? = null,
+    onStep: ((step: Int) -> Unit)? = null
 ) {
     val task = row.task
     val colors = MaterialTheme.colorScheme
+    var isMenuOpen by remember { mutableStateOf(false) }
+    val menuName = stringResource(R.string.tasks_task_options, task.shownTitle())
     Surface(
         shape = shape,
         color = if (isSelected) colors.primaryContainer else colors.surfaceContainerLow,
@@ -82,25 +103,32 @@ internal fun TaskItem(
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
-                .clickable(onClick = onClick)
+                .combinedClickable(
+                    onClick = onClick, onLongClick = { isMenuOpen = true }, onLongClickLabel = menuName
+                )
                 .heightIn(min = 52.dp)
-                .padding(start = (4 + 28 * row.depth).dp, end = 16.dp)
+                .padding(start = (4 + 28 * row.depth).dp, end = 4.dp)
         ) {
-            TaskMark(task, onSetDone.takeIf { row.canChange })
+            TaskMark(task, { isDone: Boolean -> actions.onSetDone(task.id, isDone) }.takeIf { row.canChange })
             Column(modifier = Modifier.weight(1f).padding(vertical = 10.dp)) {
                 TaskTitle(task)
                 TaskFacts(row, now)
+                Box {
+                    TaskMenu(
+                        isOpen = isMenuOpen,
+                        task = task,
+                        subtasksDone = row.subtasksDone,
+                        isInside = task.parentUid != null,
+                        canChange = row.canChange,
+                        actions = actions,
+                        onDismiss = { isMenuOpen = false },
+                        onStep = onStep
+                    )
+                }
             }
-            if (task.isImportant && !task.isClosed) {
-                Icon(
-                    imageVector = Icons.Filled.Star,
-                    contentDescription = stringResource(R.string.tasks_important),
-                    tint = importantColor(),
-                    modifier = Modifier.padding(start = 8.dp).size(20.dp)
-                )
-            }
-            if (row.subtasks > 0) {
-                IconButton(onClick = onToggleSubtasks, modifier = Modifier.padding(start = 4.dp)) {
+            if (!task.isClosed) ImportantStar(task, row.canChange) { actions.onSetImportant(task.id, it) }
+            if (row.subtasks > row.hiddenDone) {
+                IconButton(onClick = { actions.onSetExpanded(task.id, !row.isExpanded) }) {
                     Icon(
                         imageVector = if (row.isExpanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
                         contentDescription = stringResource(
@@ -111,7 +139,35 @@ internal fun TaskItem(
                     )
                 }
             }
+            handle?.invoke()
         }
+    }
+}
+
+/** One touch makes the task important, or not important any more. */
+@Composable
+private fun ImportantStar(task: Task, canChange: Boolean, onSetImportant: (Boolean) -> Unit) {
+    val isImportant = task.isImportant
+    if (!canChange && !isImportant) return
+    val name = stringResource(
+        when {
+            !canChange -> R.string.tasks_important
+            isImportant -> R.string.tasks_star_remove
+            else -> R.string.tasks_star_add
+        },
+        task.shownTitle()
+    )
+    IconButton(
+        onClick = { onSetImportant(!isImportant) },
+        enabled = canChange,
+        modifier = Modifier.semantics { contentDescription = name }.testTag("task_star_${task.id}")
+    ) {
+        Icon(
+            imageVector = if (isImportant) Icons.Filled.Star else Icons.Outlined.StarBorder,
+            contentDescription = null,
+            tint = if (isImportant) importantColor() else MaterialTheme.colorScheme.outline,
+            modifier = Modifier.size(22.dp)
+        )
     }
 }
 
@@ -138,11 +194,12 @@ private fun TaskTitle(task: Task) {
  */
 @Composable
 private fun TaskMark(task: Task, onSetDone: ((Boolean) -> Unit)?) {
-    val isDone = task.isClosed
-    val name = if (onSetDone != null) {
-        stringResource(R.string.tasks_done_checkbox, task.shownTitle())
-    } else {
-        stringResource(if (isDone) R.string.tasks_state_done else R.string.tasks_state_not_done)
+    val isDone = task.status == TaskStatus.COMPLETED
+    val isCancelled = task.status == TaskStatus.CANCELLED
+    val name = when {
+        isCancelled -> stringResource(R.string.tasks_mark_cancelled, task.shownTitle())
+        onSetDone != null -> stringResource(R.string.tasks_done_checkbox, task.shownTitle())
+        else -> stringResource(if (isDone) R.string.tasks_state_done else R.string.tasks_state_not_done)
     }
     Box(
         contentAlignment = Alignment.Center,
@@ -171,7 +228,20 @@ private fun TaskMark(task: Task, onSetDone: ((Boolean) -> Unit)?) {
                 )
             }
         } else {
-            Box(Modifier.size(26.dp).border(2.dp, MaterialTheme.colorScheme.outline, CircleShape))
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier.size(26.dp).border(2.dp, MaterialTheme.colorScheme.outline, CircleShape)
+            ) {
+                // It is over, but nobody did it.
+                if (isCancelled) {
+                    Icon(
+                        imageVector = Icons.Filled.Close,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.outline,
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
+            }
         }
     }
 }
@@ -182,17 +252,28 @@ private fun TaskFacts(row: TaskRow, now: TaskDate) {
     val date = if (task.isClosed) null else task.due ?: task.start
     val isLate = !task.isClosed && task.due?.isBefore(now) == true
     val dateText = date?.let { if (row.showsDay) it.fullText(now) else it.timeText() }
-    if (row.list == null && dateText == null && row.subtasks == 0 && task.repeat == null && task.tags.isEmpty() &&
-        task.notes.isBlank() && task.sync == TaskSync.SAVED
-    ) return
+    // It cannot be begun yet, and when it is due does not tell that.
+    val start = task.start?.takeIf { !task.isClosed && it.epochDay > now.epochDay }
+    val doneAt = task.completedAt?.takeIf { task.status == TaskStatus.COMPLETED }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+        if (task.pinned) SmallIcon(Icons.Filled.PushPin, stringResource(R.string.tasks_pinned))
         row.list?.let { ListName(it) }
-        dateText?.let {
+        if (start != null) {
+            Fact(stringResource(R.string.tasks_starts_on, start.fullText(now)), Icons.Outlined.PlayArrow)
+        }
+        dateText?.takeIf { start == null || task.due != null }?.let {
             Fact(
                 text = it,
                 icon = Icons.Outlined.CalendarToday.takeIf { row.showsDay || isLate },
                 color = if (isLate) MaterialTheme.colorScheme.error else null
             )
+        }
+        doneAt?.let { Fact(it.fullText(now), Icons.Outlined.EventAvailable) }
+        if (task.priority >= FIRST_NOT_IMPORTANT && !task.isClosed) {
+            Fact(priorityText(task.priority), Icons.Outlined.Flag)
+        }
+        if (task.percent in 1..99 && !task.isClosed) {
+            Fact(stringResource(R.string.tasks_percent, task.percent), Icons.AutoMirrored.Outlined.TrendingUp)
         }
         if (row.subtasks > 0) {
             Fact(
@@ -200,15 +281,13 @@ private fun TaskFacts(row: TaskRow, now: TaskDate) {
                 icon = Icons.Outlined.SubdirectoryArrowRight
             )
         }
-        task.repeat?.takeIf { !task.isClosed }?.let { Fact(it.text(), Icons.Outlined.Repeat) }
-        task.tags.take(MAX_TAGS).forEach { Fact(it, Icons.AutoMirrored.Outlined.Label) }
+        task.repeat?.takeIf { !task.isClosed }?.let { Fact(it.shortText(), Icons.Outlined.Repeat) }
+        if (task.reminders.isNotEmpty() && !task.isClosed) {
+            SmallIcon(Icons.Outlined.Notifications, stringResource(R.string.tasks_reminders))
+        }
+        task.tags.forEach { Fact(it, Icons.AutoMirrored.Outlined.Label) }
         if (task.notes.isNotBlank()) {
-            Icon(
-                imageVector = Icons.AutoMirrored.Outlined.Notes,
-                contentDescription = stringResource(R.string.tasks_notes),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(16.dp)
-            )
+            SmallIcon(Icons.AutoMirrored.Outlined.Notes, stringResource(R.string.tasks_notes))
         }
         when (task.sync) {
             TaskSync.SAVED -> Unit
@@ -219,6 +298,14 @@ private fun TaskFacts(row: TaskRow, now: TaskDate) {
         }
     }
 }
+
+@Composable
+private fun SmallIcon(icon: ImageVector, name: String) = Icon(
+    imageVector = icon,
+    contentDescription = name,
+    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+    modifier = Modifier.size(16.dp)
+)
 
 @Composable
 private fun Fact(text: String, icon: ImageVector?, color: Color? = null) {
@@ -268,4 +355,5 @@ internal fun colorOf(hex: String): Color? =
 internal fun importantColor(): Color =
     if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) Color(0xFFE9C46A) else Color(0xFF8A5A00)
 
-private const val MAX_TAGS = 3
+/** The ones before it have a star. */
+private const val FIRST_NOT_IMPORTANT = 5

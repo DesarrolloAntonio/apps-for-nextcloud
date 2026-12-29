@@ -7,12 +7,17 @@ import com.desarrollodroide.nextcloudapps.data.database.entities.TaskEntity
 import com.desarrollodroide.nextcloudapps.data.database.entities.TaskListEntity
 import com.desarrollodroide.nextcloudapps.data.database.entities.TasksAccountEntity
 import com.desarrollodroide.nextcloudapps.model.HttpException
+import com.desarrollodroide.nextcloudapps.model.tasks.ListSharee
 import com.desarrollodroide.nextcloudapps.model.tasks.NewTaskList
 import com.desarrollodroide.nextcloudapps.network.api.tasks.RemoteTask
 import com.desarrollodroide.nextcloudapps.network.api.tasks.RemoteTaskChanges
 import com.desarrollodroide.nextcloudapps.network.api.tasks.RemoteTaskList
 import com.desarrollodroide.nextcloudapps.network.api.tasks.RemoteTaskRef
+import com.desarrollodroide.nextcloudapps.network.api.tasks.RemoteTrash
+import com.desarrollodroide.nextcloudapps.network.api.tasks.RemoteTrashedList
+import com.desarrollodroide.nextcloudapps.network.api.tasks.RemoteTrashedTask
 import com.desarrollodroide.nextcloudapps.network.api.tasks.TaskListTokenRefusedException
+import com.desarrollodroide.nextcloudapps.network.api.tasks.TaskListsApi
 import com.desarrollodroide.nextcloudapps.network.api.tasks.TasksApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -26,7 +31,7 @@ internal fun taskFile(uid: String, title: String, extra: String = "") =
  * A server that keeps the rules of the real one: the token of a list is the number of its last change, and of what
  * happened to a path since a token it only tells the worst.
  */
-internal class FakeTasksServer : TasksApi {
+internal class FakeTasksServer : TasksApi, TaskListsApi {
     private enum class Change { ADDED, MODIFIED, DELETED }
     private class Entry(val path: String, val change: Change, val number: Int)
     private class Calendar(var info: RemoteTaskList) {
@@ -192,6 +197,9 @@ internal class FakeTasksServer : TasksApi {
     fun files(list: String): Map<String, String> = calendars.getValue(path(list)).files
         .map { (path, file) -> nameOf(path).substringAfter('/').removeSuffix(".ics") to file.second }.toMap()
 
+    /** Of the tasks of the list. The name of a file that comes from this device is another one. */
+    fun uids(list: String): List<String> = files(list).values.map(::uidOf).sorted()
+
     fun setCanWrite(list: String, canWrite: Boolean) {
         calendars.getValue(path(list)).let { it.info = it.info.copy(canWrite = canWrite) }
     }
@@ -206,6 +214,89 @@ internal class FakeTasksServer : TasksApi {
         afterwards("create")
         return path
     }
+
+    private val deletedLists = linkedMapOf<String, Calendar>()
+    /** The path each one has in the bin, with the one it had and its file. */
+    val deletedTasks = linkedMapOf<String, Pair<String, String>>()
+    val sharees = mutableMapOf<String, List<ListSharee>>()
+    val people = mutableListOf<ListSharee>()
+    var hasTrash = true
+    var hasCalendar = true
+
+    fun infoOf(list: String) = calendars.getValue(path(list)).info
+
+    override suspend fun editList(path: String, name: String, color: String) {
+        ask("edit ${nameOf(path)}")
+        calendar(path).let { it.info = it.info.copy(name = name, color = color) }
+    }
+
+    override suspend fun orderList(path: String, order: Int) {
+        ask("order ${nameOf(path)} $order")
+        calendar(path).let { it.info = it.info.copy(order = order) }
+    }
+
+    override suspend fun deleteList(path: String) {
+        ask("delete list ${nameOf(path)}")
+        deletedLists[path] = calendar(path)
+        calendars.remove(path)
+    }
+
+    override suspend fun getSharees(path: String): List<ListSharee> {
+        ask("sharees ${nameOf(path)}")
+        return sharees[path].orEmpty()
+    }
+
+    override suspend fun findPeople(home: String, query: String): List<ListSharee> {
+        ask("people $query")
+        return people.filter { it.name.contains(query, ignoreCase = true) }
+    }
+
+    override suspend fun share(path: String, sharee: ListSharee) {
+        ask("share ${nameOf(path)} ${sharee.id}")
+        sharees[path] = sharees[path].orEmpty().filter { it.id != sharee.id } + sharee
+    }
+
+    override suspend fun stopSharing(path: String, shareeId: String) {
+        ask("stop sharing ${nameOf(path)} $shareeId")
+        sharees[path] = sharees[path].orEmpty().filter { it.id != shareeId }
+    }
+
+    /** Puts a file in the bin, as when it is deleted from [list]. */
+    fun trash(list: String, file: String) {
+        deletedTasks["${home}trashbin/objects/$file.ics"] = path(list, file) to files(list).getValue(file)
+        delete(list, file)
+    }
+
+    override suspend fun getTrash(home: String): RemoteTrash {
+        ask("trash")
+        return RemoteTrash(
+            lists = deletedLists.values.map { RemoteTrashedList(it.info.path, it.info.name, it.info.color, null) },
+            tasks = deletedTasks.map { (path, was) ->
+                RemoteTrashedTask(path, was.second, nameOf(was.first).substringBefore('/'), "2026-12-28T12:26:29+00:00")
+            },
+            keptSeconds = 2_592_000,
+            isThere = hasTrash
+        )
+    }
+
+    override suspend fun restore(home: String, path: String) {
+        ask("restore ${nameOf(path)}")
+        deletedLists.remove(path)?.let { calendars[path] = it }
+        deletedTasks.remove(path)?.let { (was, ics) ->
+            put(nameOf(was.listPath()), nameOf(was).substringAfter('/').removeSuffix(".ics"), ics)
+        }
+    }
+
+    override suspend fun deleteForGood(path: String) {
+        ask("delete for good ${nameOf(path)}")
+        if (deletedLists.remove(path) == null && deletedTasks.remove(path) == null) throw HttpException(404, "No such")
+    }
+
+    override suspend fun export(path: String): String = calendar(path).files.values.joinToString("") { it.second }
+
+    override fun addressOf(path: String): String = "https://c$path"
+
+    override suspend fun getCalendarAddress(day: String): String? = "https://c/calendar/$day".takeIf { hasCalendar }
 }
 
 internal class FakeTasksDao : TasksDao {
@@ -231,8 +322,14 @@ internal class FakeTasksDao : TasksDao {
 
     override suspend fun change(id: Long, change: (TaskEntity) -> TaskEntity?) = atOnce { super.change(id, change) }
 
-    override suspend fun changeSeveral(listId: Long, change: (List<TaskEntity>) -> List<TaskEntity>) =
-        atOnce { super.changeSeveral(listId, change) }
+    override suspend fun changeSeveralIn(
+        listIds: Set<Long>, change: (List<TaskEntity>) -> List<TaskEntity>
+    ) = atOnce { super.changeSeveralIn(listIds, change) }
+
+    override suspend fun insertFrom(listId: Long, copies: (List<TaskEntity>) -> List<TaskEntity>) =
+        atOnce { super.insertFrom(listId, copies) }
+
+    override suspend fun forgetList(listId: Long) = atOnce { super.forgetList(listId) }
 
     override suspend fun insertAndChange(task: TaskEntity, change: (List<TaskEntity>) -> List<TaskEntity>) =
         atOnce { super.insertAndChange(task, change) }

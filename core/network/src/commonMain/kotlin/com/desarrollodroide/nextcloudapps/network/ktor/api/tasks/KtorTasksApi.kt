@@ -1,9 +1,7 @@
 package com.desarrollodroide.nextcloudapps.network.ktor.api.tasks
 
 import co.touchlab.kermit.Logger
-import com.desarrollodroide.nextcloudapps.model.HttpException
 import com.desarrollodroide.nextcloudapps.model.SessionInfo
-import com.desarrollodroide.nextcloudapps.model.tasks.NewTaskList
 import com.desarrollodroide.nextcloudapps.network.api.tasks.RemoteTask
 import com.desarrollodroide.nextcloudapps.network.api.tasks.RemoteTaskChanges
 import com.desarrollodroide.nextcloudapps.network.api.tasks.RemoteTaskList
@@ -16,17 +14,17 @@ import com.desarrollodroide.nextcloudapps.network.dav.DavName
 import com.desarrollodroide.nextcloudapps.network.dav.DavNames
 import com.desarrollodroide.nextcloudapps.network.dav.DavRequests
 import com.desarrollodroide.nextcloudapps.network.dav.DavResponse
+import com.desarrollodroide.nextcloudapps.network.dav.escapedForXml
 import com.desarrollodroide.nextcloudapps.network.dav.parseMultistatus
 import com.desarrollodroide.nextcloudapps.network.dav.refused
+import com.desarrollodroide.nextcloudapps.network.dav.throwUnlessDone
 import com.desarrollodroide.nextcloudapps.network.dav.withoutHost
 import io.ktor.client.HttpClient
 import io.ktor.client.request.header
 import io.ktor.client.request.setBody
-import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
-import io.ktor.http.HttpStatusCode
 import io.ktor.http.content.TextContent
 import io.ktor.http.decodeURLPart
 import io.ktor.http.isSuccess
@@ -51,7 +49,7 @@ internal class KtorTasksApi(
     }
 
     override suspend fun getChanges(listPath: String, token: String): RemoteTaskChanges {
-        val body = "<d:sync-collection $NAMESPACES><d:sync-token>${token.escaped()}</d:sync-token>" +
+        val body = "<d:sync-collection ${DavNames.DECLARED}><d:sync-token>${token.escapedForXml()}</d:sync-token>" +
             "<d:sync-level>1</d:sync-level><d:prop><d:getetag/><d:getcontenttype/></d:prop></d:sync-collection>"
         val response = dav.sendXml("REPORT", listPath, body)
         val text = response.bodyAsText()
@@ -71,7 +69,7 @@ internal class KtorTasksApi(
     }
 
     override suspend fun getAllRefs(listPath: String): List<RemoteTaskRef> {
-        val body = "<c:calendar-query $NAMESPACES><d:prop><d:getetag/></d:prop><c:filter>" +
+        val body = "<c:calendar-query ${DavNames.DECLARED}><d:prop><d:getetag/></d:prop><c:filter>" +
             "<c:comp-filter name=\"VCALENDAR\"><c:comp-filter name=\"VTODO\"/></c:comp-filter>" +
             "</c:filter></c:calendar-query>"
         return dav.ask(READ, "REPORT", listPath, body, depth = "1").responses.mapNotNull { it.toRef() }
@@ -79,8 +77,8 @@ internal class KtorTasksApi(
 
     override suspend fun getTasks(listPath: String, paths: List<String>): List<RemoteTask> {
         if (paths.isEmpty()) return emptyList()
-        val body = "<c:calendar-multiget $NAMESPACES><d:prop><d:getetag/><c:calendar-data/></d:prop>" +
-            paths.joinToString("") { "<d:href>${it.escaped()}</d:href>" } + "</c:calendar-multiget>"
+        val body = "<c:calendar-multiget ${DavNames.DECLARED}><d:prop><d:getetag/><c:calendar-data/></d:prop>" +
+            paths.joinToString("") { "<d:href>${it.escapedForXml()}</d:href>" } + "</c:calendar-multiget>"
         return dav.ask(READ, "REPORT", listPath, body, depth = "1").responses.mapNotNull { response ->
             val etag = response.text(DavNames.ETAG) ?: return@mapNotNull null
             val ics = response.text(DavNames.CALENDAR_DATA) ?: return@mapNotNull null
@@ -108,42 +106,13 @@ internal class KtorTasksApi(
         }.throwUnlessDone("move the task")
     }
 
-    override suspend fun createList(home: String, list: NewTaskList): String {
-        val path = "${home.trimEnd('/')}/${list.id}/"
-        val look = "<d:displayname>${list.name.escaped()}</d:displayname>" +
-            "<a:calendar-color>${list.color.escaped()}</a:calendar-color>"
-        val body = "<d:mkcol $NAMESPACES><d:set><d:prop><d:resourcetype><d:collection/><c:calendar/></d:resourcetype>" +
-            look + "<c:supported-calendar-component-set><c:comp name=\"VTODO\"/></c:supported-calendar-component-set>" +
-            "</d:prop></d:set></d:mkcol>"
-        val response = dav.sendXml("MKCOL", path, body)
-        if (response.status == HttpStatusCode.MethodNotAllowed) {
-            // It is there already, from a request whose answer was lost. It may have been called something else then.
-            val change = "<d:propertyupdate $NAMESPACES><d:set><d:prop>$look</d:prop></d:set></d:propertyupdate>"
-            val changed = dav.sendXml("PROPPATCH", path, change)
-            if (!changed.status.isSuccess()) throw changed.refused("create the list")
-        } else {
-            response.throwUnlessDone("create the list")
-        }
-        return path
-    }
-
-    /**
-     * What is changed is answered with a 201 or a 204. Any other good answer is of somebody in between, as the page of
-     * a public wifi, and nothing has got to the server. As a 503 it waits.
-     */
-    private fun HttpResponse.throwUnlessDone(what: String) {
-        if (status == HttpStatusCode.Created || status == HttpStatusCode.NoContent) return
-        if (!status.isSuccess()) throw refused(what)
-        throw HttpException(HttpStatusCode.ServiceUnavailable.value, "Failed to $what: $status")
-    }
-
     // ==================== Reading the answers ====================
 
     private fun DavResponse.isTaskList(): Boolean {
         val type = property(DavNames.RESOURCE_TYPE)?.children.orEmpty()
         val holds = property(DavNames.COMPONENTS)?.children.orEmpty().mapNotNull { it.attribute("name") }
         return type.any { it.matches(CALENDAR) } &&
-            type.none { it.matches(SUBSCRIBED) || it.matches(DELETED) } &&
+            type.none { it.matches(SUBSCRIBED) || it.matches(DavNames.DELETED_CALENDAR) } &&
             "VTODO" in holds &&
             !path.trimEnd('/').substringAfterLast('/').startsWith(DECK_PREFIX)
     }
@@ -180,15 +149,14 @@ internal class KtorTasksApi(
         responses.firstNotNullOfOrNull { it.property(property)?.child(DavNames.HREF)?.text }?.withoutHost()
             ?: throw DavFormatException("The server does not say its ${property.local}")
 
-    private suspend fun askFor(path: String, properties: String, depth: String = "0"): DavMultistatus =
-        dav.ask(READ, "PROPFIND", path, "<d:propfind $NAMESPACES><d:prop>$properties</d:prop></d:propfind>", depth)
+    private suspend fun askFor(path: String, properties: String, depth: String = "0"): DavMultistatus {
+        val body = "<d:propfind ${DavNames.DECLARED}><d:prop>$properties</d:prop></d:propfind>"
+        return dav.ask(READ, "PROPFIND", path, body, depth)
+    }
 
     /** Apache marks the ones of what it compresses, and the server does not know them with the mark. */
     private fun String.asStored(): String? =
         removePrefix("W/").replace("-gzip\"", "\"").takeIf { it.length > 2 && it.startsWith('"') }
-
-    private fun String.escaped(): String =
-        replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;")
 
     private companion object {
         const val READ = "read the tasks"
@@ -199,8 +167,6 @@ internal class KtorTasksApi(
         /** The lists that stand for the boards of Deck: read only, and Deck is already one of the apps. */
         const val DECK_PREFIX = "app-generated--deck--"
 
-        const val NAMESPACES = "xmlns:d=\"${DavNames.DAV}\" xmlns:c=\"${DavNames.CALDAV}\" " +
-            "xmlns:a=\"${DavNames.APPLE}\" xmlns:nc=\"${DavNames.NEXTCLOUD}\""
         const val LIST_PROPERTIES = "<d:resourcetype/><d:displayname/><d:owner/><d:sync-token/>" +
             "<d:current-user-privilege-set/><c:supported-calendar-component-set/><a:calendar-color/>" +
             "<a:calendar-order/><nc:owner-displayname/>"
@@ -208,6 +174,5 @@ internal class KtorTasksApi(
         val COLOR = Regex("#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?")
         val CALENDAR = DavName(DavNames.CALDAV, "calendar")
         val SUBSCRIBED = DavName("http://calendarserver.org/ns/", "subscribed")
-        val DELETED = DavName(DavNames.NEXTCLOUD, "deleted-calendar")
     }
 }

@@ -54,6 +54,32 @@ internal class IcsEditor(lines: List<IcsLine>, private val endOfLine: String) {
         all.add(at, line(head, value))
     }
 
+    /** Removes the blocks of [name] whose lines, without its `BEGIN` and `END`, are such. */
+    fun removeBlocks(name: String, matches: (List<IcsLine>) -> Boolean) {
+        var from = 0
+        while (from < all.size) {
+            val end = if (all[from].name == "BEGIN") endOf(from) else from
+            val isIt = end > from && all[from].value.trim().uppercase() == name && matches(all.subList(from + 1, end))
+            if (isIt) all.subList(from, end + 1).clear() else from = end + 1
+        }
+    }
+
+    private fun endOf(begin: Int): Int {
+        var depth = 0
+        for (index in begin..all.lastIndex) {
+            if (all[index].name == "BEGIN") depth++
+            if (all[index].name == "END" && --depth == 0) return index
+        }
+        return all.lastIndex
+    }
+
+    /** @param inside each line, as its head and its value. */
+    fun addBlock(name: String, inside: List<Pair<String, String>>) {
+        all += line("BEGIN", name)
+        inside.forEach { (head, value) -> all += line(head, value) }
+        all += line("END", name)
+    }
+
     private fun put(name: String, head: String, value: String) {
         val old = linesNamed(name).firstOrNull() ?: return add(head, value)
         all[all.indexOf(old)] = line(head, value)

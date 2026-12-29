@@ -27,11 +27,32 @@ data class TaskDraft(
 
     val isReady: Boolean get() = listId != null && title.isNotBlank()
 
+    /**
+     * One for each line that is written, as when a list is pasted. The ones further in go inside the one before. What
+     * they have in front, as a dash or a box, is not of the task.
+     */
+    val lines: List<Line>
+        get() {
+            val above = mutableListOf<Pair<Int, Int>>()
+            return text.lines().filter { it.isNotBlank() }.mapIndexed { index, line ->
+                val indent = line.takeWhile { it.isWhitespace() }.sumOf { if (it == '\t') TAB else 1 }
+                while (above.isNotEmpty() && above.last().first >= indent) above.removeAt(above.lastIndex)
+                val parent = above.lastOrNull()?.second
+                above += indent to index
+                Line(copy(text = line.replace(BULLET, "").trim()), parent)
+            }.let { all -> if (all.any { !it.draft.isReady }) emptyList() else all }
+        }
+
+    /** @property parent which of the lines it goes inside of. */
+    data class Line(val draft: TaskDraft, val parent: Int?)
+
     internal fun toNewTask(): NewTask? = listId?.let {
         NewTask(listId = it, title = title, dates = dates, priority = priority, tags = tags, parentId = parentId)
     }
 
     private companion object {
         val TAG = Regex("(?:^|\\s)+#([^\\s#]+)")
+        val BULLET = Regex("^\\s*(?:[-+*•]\\s+)?(?:\\[[ xX]?]\\s*)?")
+        const val TAB = 4
     }
 }

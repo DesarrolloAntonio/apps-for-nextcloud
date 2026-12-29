@@ -22,8 +22,12 @@ internal fun mergeTask(before: TaskEdits, mine: TaskEdits, theirs: TaskEdits, co
     /** The one of this device, unless it did not change here. */
     fun <T> pick(value: (TaskEdits) -> T): T = if (value(mine) == value(before)) value(theirs) else value(mine)
 
-    val removedTags = before.tags - mine.tags.toSet()
-    val addedTags = mine.tags - before.tags.toSet()
+    /** What was put and removed here, over what there is on the server. */
+    fun both(values: (TaskEdits) -> List<String>): List<String> {
+        val removed = values(before) - values(mine).toSet()
+        val added = values(mine) - values(before).toSet()
+        return (values(theirs) - removed.toSet() + added).distinct()
+    }
 
     return TaskMerge(
         edits = TaskEdits(
@@ -33,9 +37,17 @@ internal fun mergeTask(before: TaskEdits, mine: TaskEdits, theirs: TaskEdits, co
             dates = course.dates,
             priority = pick { it.priority },
             progress = course.progress,
-            tags = (theirs.tags - removedTags.toSet() + addedTags).distinct(),
+            tags = both { it.tags },
             parentUid = pick { it.parentUid },
-            repeat = course.repeat
+            repeat = course.repeat,
+            reminders = both { it.reminders },
+            location = pick { it.location },
+            url = pick { it.url },
+            access = pick { it.access },
+            pinned = pick { it.pinned },
+            hidesSubtasks = pick { it.hidesSubtasks },
+            hidesClosedSubtasks = pick { it.hidesClosedSubtasks },
+            order = pick { it.order }
         ),
         asksTitle = isDisputed { it.title },
         asksNotes = isDisputed { it.notes }

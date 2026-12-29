@@ -50,19 +50,18 @@ struct TasksPhoneView: View {
             if showsPlaces {
                 ScrollView {
                     TaskPlacesView(
-                        model: model, places: [.important, .all, .completed],
+                        // The ones that are under the title are always there.
+                        model: model, places: model.places.filter { $0 != .today && $0 != .week }, sheet: $sheet,
                         onOpen: { chosen in
                             model.show(chosen)
                             place = chosen
-                        },
-                        onNewList: { sheet = .newList }
+                        }
                     )
                 }
                 .refreshable { await model.refresh() }
             } else {
                 TaskSectionsView(
-                    model: model, onOpenTask: { openTaskId = $0 }, onOpenProblems: { sheet = .problems },
-                    onOpenToday: { tab = .today }
+                    model: model, sheet: $sheet, onOpenTask: { openTaskId = $0 }, onOpenToday: { tab = .today }
                 )
             }
         }
@@ -75,7 +74,7 @@ struct TasksPhoneView: View {
                 TasksTitle(title: String(localized: "Tasks"), detail: tab == .lists ? nil : model.placeDetail)
             }
             ToolbarItemGroup(placement: .primaryAction) {
-                TasksSortMenu(model: model)
+                TasksSortMenu(model: model, sheet: $sheet)
                 NewTaskButton(model: model, sheet: $sheet)
             }
         }
@@ -112,7 +111,7 @@ private struct TasksPlaceScreen: View {
 
     var body: some View {
         TaskSectionsView(
-            model: model, onOpenTask: { openTaskId = $0 }, onOpenProblems: { sheet = .problems }, onOpenToday: {}
+            model: model, sheet: $sheet, onOpenTask: { openTaskId = $0 }, onOpenToday: {}
         )
         .background { MistBackground() }
         .navigationTitle(model.placeName)
@@ -121,7 +120,8 @@ private struct TasksPlaceScreen: View {
         .toolbar {
             ToolbarItem(placement: .principal) { TasksTitle(title: model.placeName, detail: model.placeDetail) }
             ToolbarItemGroup(placement: .primaryAction) {
-                TasksSortMenu(model: model)
+                TasksSortMenu(model: model, sheet: $sheet)
+                TaskListMenu(model: model, sheet: $sheet)
                 NewTaskButton(model: model, sheet: $sheet)
             }
         }
@@ -165,9 +165,9 @@ struct TaskScreen: View {
         .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            if let detail, detail.canChange {
+            if let detail {
                 ToolbarItem(placement: .primaryAction) {
-                    TaskMoreMenu(task: detail.task, model: model, sheet: $sheet)
+                    TaskMoreMenu(detail: detail, model: model, sheet: $sheet)
                 }
             }
         }

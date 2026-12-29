@@ -301,19 +301,37 @@
     <string name="message_tasks_not_loaded">No se han podido cargar las tareas</string>
     <string name="message_task_list_not_created">No se ha podido crear la lista</string>
     <string name="message_task_list_name_empty">La lista necesita un nombre</string>
+    <string name="message_task_list_name_taken">Ya hay una lista con ese nombre</string>
+    <string name="message_task_list_not_changed">No se ha podido cambiar la lista</string>
+    <string name="message_task_list_not_deleted">No se ha podido borrar la lista</string>
+    <string name="message_task_list_not_shared">No se ha podido cambiar con quién se comparte la lista</string>
+    <string name="message_task_list_sharees_not_loaded">No se ha podido cargar con quién se comparte la lista</string>
+    <string name="message_task_lists_not_ordered">No se ha podido guardar el orden de las listas</string>
+    <string name="message_tasks_trash_not_loaded">No se ha podido cargar la papelera</string>
+    <string name="message_tasks_trash_not_changed">No se ha podido cambiar la papelera</string>
+    <string name="message_task_restored">Recuperado</string>
+    <string name="message_task_not_exported">No se ha podido crear el archivo</string>
+    <string name="message_task_no_calendar">Tu servidor no tiene la app Calendario</string>
     <string name="message_task_list_gone">«%1$s» ya no está en el servidor o han dejado de compartirla contigo</string>
     <string name="message_task_title_empty">Escribe qué hay que hacer</string>
     <string name="message_task_read_only">Esta lista es sólo de lectura</string>
     <string name="message_task_not_on_device">Esta tarea ya no está</string>
-    <string name="message_task_repeats">Esta app no entiende cómo se repite esta tarea. Márcala como hecha en la web</string>
+    <string name="message_task_repeats">Esta app no entiende cómo se repite esta tarea. Cámbiala en la web</string>
     <string name="message_task_repeat_needs_date">Una tarea que se repite necesita una fecha</string>
     <string name="message_task_private_not_moved">Una tarea privada no puede entrar ni salir de una lista compartida</string>
+    <string name="message_task_inside_itself">Una tarea no puede ir dentro de sí misma ni de una de sus subtareas</string>
     <string name="message_task_delete_refused">El servidor no ha dejado borrar «%1$s»</string>
     <string name="message_task_changed_not_deleted">«%1$s» había cambiado en el servidor, así que no se ha borrado</string>
     <string name="message_task_not_changed">No se ha podido cambiar la tarea</string>
     <string name="message_task_done">Hecha</string>
     <string name="message_task_opened_again">Ya no está hecha</string>
+    <string name="message_task_duplicated">Tarea duplicada</string>
+    <string name="message_task_status_changed">Estado cambiado</string>
     <string name="message_task_deleted">Tarea borrada</string>
+    <plurals name="message_tasks_deleted">
+        <item quantity="one">%1$d tarea borrada</item>
+        <item quantity="other">%1$d tareas borradas</item>
+    </plurals>
     <string name="message_task_already_deleted">Ya era tarde para deshacerlo: la tarea ya está borrada</string>
 
     <!-- Notes -->

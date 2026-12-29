@@ -1,5 +1,6 @@
 package com.desarrollodroide.nextcloudapps.feature.tasks.ui.adaptive
 
+import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -22,16 +23,16 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.outlined.DriveFileMove
 import androidx.compose.material.icons.automirrored.outlined.TrendingUp
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Adjust
 import androidx.compose.material.icons.outlined.CalendarToday
-import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.EventAvailable
 import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.Link
+import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material.icons.outlined.PlayArrow
@@ -56,32 +57,44 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
 import com.desarrollodroide.nextcloudapps.feature.tasks.ui.components.ListName
 import com.desarrollodroide.nextcloudapps.feature.tasks.ui.components.SectionHeader
+import com.desarrollodroide.nextcloudapps.feature.tasks.ui.components.TaskActions
 import com.desarrollodroide.nextcloudapps.feature.tasks.ui.components.TaskAttribute
 import com.desarrollodroide.nextcloudapps.feature.tasks.ui.components.TaskAttributes
 import com.desarrollodroide.nextcloudapps.feature.tasks.ui.components.TaskItem
+import com.desarrollodroide.nextcloudapps.feature.tasks.ui.components.TaskMenu
 import com.desarrollodroide.nextcloudapps.feature.tasks.ui.components.TaskNotes
 import com.desarrollodroide.nextcloudapps.feature.tasks.ui.components.TaskTitleField
+import com.desarrollodroide.nextcloudapps.feature.tasks.ui.components.accessText
 import com.desarrollodroide.nextcloudapps.feature.tasks.ui.components.fullText
 import com.desarrollodroide.nextcloudapps.feature.tasks.ui.components.groupShape
+import com.desarrollodroide.nextcloudapps.feature.tasks.ui.components.linksIn
 import com.desarrollodroide.nextcloudapps.feature.tasks.ui.components.priorityText
 import com.desarrollodroide.nextcloudapps.feature.tasks.ui.components.shownTitle
+import com.desarrollodroide.nextcloudapps.feature.tasks.ui.components.statusText
 import com.desarrollodroide.nextcloudapps.feature.tasks.ui.components.text
 import com.desarrollodroide.nextcloudapps.feature.tasks.ui.dialogs.PriorityOptions
 import com.desarrollodroide.nextcloudapps.feature.tasks.ui.models.TaskDetail
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenu
-import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenuItem
+import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenuSelectableItem
 import com.desarrollodroide.nextcloudapps.feature.ui.components.FocusSink
+import com.desarrollodroide.nextcloudapps.feature.ui.components.openOutside
 import com.desarrollodroide.nextcloudapps.model.tasks.Task
+import com.desarrollodroide.nextcloudapps.model.tasks.TaskAccess
 import com.desarrollodroide.nextcloudapps.model.tasks.TaskDate
+import com.desarrollodroide.nextcloudapps.model.tasks.TaskDates
+import com.desarrollodroide.nextcloudapps.model.tasks.TaskStatus
 import com.desarrollodroide.nextcloudapps.tasks.R
 import com.desarrollodroide.nextcloudapps.ui.R as UiR
 
@@ -89,16 +102,21 @@ import com.desarrollodroide.nextcloudapps.ui.R as UiR
 @Immutable
 internal class TaskDetailActions(
     val onOpen: (taskId: Long) -> Unit,
-    val onToggleSubtasks: (taskId: Long, isExpanded: Boolean) -> Unit,
-    val onSetDone: (taskId: Long, isDone: Boolean) -> Unit,
+    /** What can be done with any task: with this one, and with the ones inside. */
+    val ofTasks: TaskActions,
     val onRename: (taskId: Long, title: String, from: String) -> Unit,
     val onNotes: (taskId: Long, notes: String, from: String) -> Unit,
     val onPriority: (taskId: Long, priority: Int) -> Unit,
     val onEditDates: (startsWithStart: Boolean) -> Unit,
     val onEditTags: () -> Unit,
-    val onMove: () -> Unit,
-    val onDelete: () -> Unit,
-    val onAddSubtask: () -> Unit
+    val onEditRepeat: () -> Unit,
+    val onEditReminders: () -> Unit,
+    val onEditProgress: () -> Unit,
+    val onEditCompletedAt: () -> Unit,
+    val onEditLocation: () -> Unit,
+    val onEditUrl: () -> Unit,
+    val onStatus: (TaskStatus) -> Unit,
+    val onAccess: (TaskAccess) -> Unit
 )
 
 /**
@@ -127,12 +145,14 @@ internal fun TaskDetailPaneContent(
                 Header(detail, isAlone = onBackClick != null, actions)
                 Column(modifier = Modifier.padding(horizontal = 16.dp).padding(bottom = 32.dp)) {
                     if (canChange) {
-                        DoneButton(task.isClosed) { actions.onSetDone(task.id, !task.isClosed) }
+                        // One that was cancelled can still be done.
+                        val isDone = task.status == TaskStatus.COMPLETED
+                        DoneButton(isDone) { actions.ofTasks.onSetDone(task.id, !isDone) }
                     } else {
                         Box(Modifier.padding(top = 12.dp)) { ReadOnlyNotice(detail.list) }
                     }
-                    val attributes = attributesOf(task, now, actions.takeIf { canChange })
-                    val missing = if (canChange) missingOf(task, actions) else emptyList()
+                    val attributes = attributesOf(detail, now, actions.takeIf { canChange })
+                    val missing = if (canChange) missingOf(detail, actions) else emptyList()
                     if (attributes.isNotEmpty() || missing.isNotEmpty()) {
                         TaskAttributes(
                             attributes = attributes,
@@ -142,9 +162,24 @@ internal fun TaskDetailPaneContent(
                     }
                     Subtasks(detail, now, actions)
                     TaskNotes(task.notes, canChange) { notes, from -> actions.onNotes(task.id, notes, from) }
+                    Since(task, now)
                 }
             }
         }
+    }
+}
+
+/** When it was created and changed for the last time. */
+@Composable
+private fun Since(task: Task, now: TaskDate) = Column(Modifier.padding(top = 18.dp, start = 4.dp)) {
+    val created = task.createdAt?.let { stringResource(R.string.tasks_created_on, it.fullText(now)) }
+    val modified = task.modifiedAt?.let { stringResource(R.string.tasks_modified_on, it.fullText(now)) }
+    for (text in listOfNotNull(created, modified)) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
     }
 }
 
@@ -169,15 +204,17 @@ private fun DoneButton(isDone: Boolean, onClick: () -> Unit) {
 @Composable
 private fun Subtasks(detail: TaskDetail, now: TaskDate, actions: TaskDetailActions) {
     if (detail.subtasks.isEmpty() && !detail.canChange) return
-    val own = detail.subtasks.filter { it.depth == 0 }
     SectionHeader(
         text = stringResource(R.string.tasks_subtasks),
-        aside = if (own.isEmpty()) null else {
-            stringResource(R.string.tasks_done_of, own.count { it.task.isClosed }, own.size)
+        aside = if (detail.subtasksCount == 0) null else {
+            stringResource(R.string.tasks_done_of, detail.subtasksDone, detail.subtasksCount)
         },
         isFirst = false,
         action = if (!detail.canChange) null else ({
-            AddButton(stringResource(UiR.string.common_add), actions.onAddSubtask, "task_add_subtask")
+            AddButton(
+                stringResource(UiR.string.common_add), { actions.ofTasks.onAddSubtask(detail.task.id) },
+                "task_add_subtask"
+            )
         })
     )
     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -187,8 +224,7 @@ private fun Subtasks(detail: TaskDetail, now: TaskDate, actions: TaskDetailActio
                 now = now,
                 shape = groupShape(index, detail.subtasks.size),
                 onClick = { actions.onOpen(row.task.id) },
-                onSetDone = { actions.onSetDone(row.task.id, it) },
-                onToggleSubtasks = { actions.onToggleSubtasks(row.task.id, !row.isExpanded) }
+                actions = actions.ofTasks
             )
         }
     }
@@ -203,7 +239,7 @@ private fun TopBar(detail: TaskDetail, onBackClick: () -> Unit, actions: TaskDet
             .statusBarsPadding().padding(horizontal = 20.dp).padding(top = 8.dp).heightIn(min = 48.dp)
     ) {
         HeaderButton(Icons.AutoMirrored.Filled.ArrowBack, UiR.string.common_back, onBackClick)
-        if (detail.canChange) MoreMenu(actions)
+        MoreMenu(detail, actions)
     }
 }
 
@@ -231,7 +267,7 @@ private fun Header(detail: TaskDetail, isAlone: Boolean, actions: TaskDetailActi
                     modifier = Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(min = 48.dp)
                 ) {
                     Box(Modifier.weight(1f)) { detail.list?.let { ListName(it) } }
-                    if (detail.canChange) MoreMenu(actions)
+                    MoreMenu(detail, actions)
                 }
             }
             if (detail.canChange) {
@@ -249,6 +285,7 @@ private fun Header(detail: TaskDetail, isAlone: Boolean, actions: TaskDetailActi
                     Text(stringResource(R.string.tasks_inside, parent.shownTitle()))
                 }
             }
+            for (link in linksIn(detail.task.title)) OpenLink(link)
             if (detail.task.tags.isNotEmpty()) {
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -273,26 +310,39 @@ private fun HeaderButton(icon: ImageVector, label: Int, onClick: () -> Unit) {
 }
 
 @Composable
-private fun MoreMenu(actions: TaskDetailActions) {
+private fun MoreMenu(detail: TaskDetail, actions: TaskDetailActions) {
     var isOpen by remember { mutableStateOf(false) }
     Box(Modifier.testTag("task_more")) {
         HeaderButton(Icons.Filled.MoreVert, UiR.string.common_more_options) { isOpen = true }
-        AppDropdownMenu(expanded = isOpen, onDismissRequest = { isOpen = false }) {
-            AppDropdownMenuItem(
-                text = stringResource(R.string.tasks_move_to_list),
-                icon = Icons.AutoMirrored.Outlined.DriveFileMove,
-                onClick = { isOpen = false; actions.onMove() },
-                modifier = Modifier.testTag("task_move")
-            )
-            AppDropdownMenuItem(
-                text = stringResource(UiR.string.common_delete),
-                icon = Icons.Outlined.Delete,
-                isDestructive = true,
-                onClick = { isOpen = false; actions.onDelete() },
-                modifier = Modifier.testTag("task_delete")
-            )
-        }
+        TaskMenu(
+            isOpen = isOpen,
+            task = detail.task,
+            // Hidden, they are not among the rest.
+            subtasksDone = detail.subtasksDone,
+            isInside = detail.parent != null,
+            canChange = detail.canChange,
+            actions = actions.ofTasks,
+            onDismiss = { isOpen = false }
+        )
     }
+}
+
+/** A page that is named in the title, where it cannot be touched because it is written there. */
+@Composable
+private fun OpenLink(link: String) {
+    val uriHandler = LocalUriHandler.current
+    AssistChip(
+        onClick = { runCatching { uriHandler.openUri(link) } },
+        label = {
+            Text(
+                text = stringResource(R.string.tasks_open_link, link.substringAfter("://").removeSuffix("/")),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        },
+        leadingIcon = { Icon(Icons.Outlined.Link, contentDescription = null, modifier = Modifier.size(18.dp)) },
+        modifier = Modifier.testTag("task_title_link")
+    )
 }
 
 @Composable
@@ -307,28 +357,64 @@ private fun Tag(name: String) {
     }
 }
 
-/** The only links that are opened. */
+/** Null if it is not a page. Many are written without how they begin. */
+private fun pageOf(url: String): String? = when {
+    PAGE.containsMatchIn(url) -> url
+    ADDRESS.matches(url) -> "https://$url"
+    else -> null
+}
+
 private val PAGE = Regex("^https?://", RegexOption.IGNORE_CASE)
+private val ADDRESS = Regex("[\\w-]+(\\.[\\w-]+)+(/\\S*)?")
 
 /** What the task does not have, as buttons to put it. */
 @Composable
-private fun missingOf(task: Task, actions: TaskDetailActions): List<@Composable () -> Unit> = buildList {
-    if (task.due == null) add { Missing(R.string.tasks_due_date) { actions.onEditDates(false) } }
-    if (task.start == null) add { Missing(R.string.tasks_start_date) { actions.onEditDates(true) } }
+private fun missingOf(detail: TaskDetail, actions: TaskDetailActions): List<@Composable () -> Unit> = buildList {
+    val task = detail.task
+    if (task.due == null) add { Missing(R.string.tasks_due_date, "task_add_due") { actions.onEditDates(false) } }
+    if (task.start == null) add { Missing(R.string.tasks_start_date, "task_add_start") { actions.onEditDates(true) } }
     if (task.priority == 0) add {
-        var isOpen by remember { mutableStateOf(false) }
-        Box {
-            Missing(R.string.tasks_priority) { isOpen = true }
-            PriorityMenu(isOpen, task, actions) { isOpen = false }
+        MissingWithMenu(R.string.tasks_priority, "task_add_priority") { isOpen, close ->
+            PriorityMenu(isOpen, task, actions, close)
         }
     }
-    if (task.tags.isEmpty()) add { Missing(UiR.string.common_tags, actions.onEditTags) }
+    if (task.tags.isEmpty()) add { Missing(UiR.string.common_tags, "task_add_tags", actions.onEditTags) }
+    if (task.status == TaskStatus.NEEDS_ACTION) add {
+        MissingWithMenu(R.string.tasks_status, "task_add_status") { isOpen, close ->
+            StatusMenu(isOpen, task, actions, close)
+        }
+    }
+    if (task.percent == 0 && !task.isClosed) {
+        add { Missing(R.string.tasks_progress, "task_add_progress", actions.onEditProgress) }
+    }
+    // It is counted from one of its dates.
+    if (task.repeat == null && (task.due ?: task.start) != null) {
+        add { Missing(R.string.tasks_repeat, "task_add_repeat", actions.onEditRepeat) }
+    }
+    if (task.reminders.isEmpty()) add { Missing(R.string.tasks_reminder, "task_add_reminder", actions.onEditReminders) }
+    if (task.location.isBlank()) add { Missing(R.string.tasks_location, "task_add_location", actions.onEditLocation) }
+    if (task.url.isBlank()) add { Missing(R.string.tasks_link, "task_add_url", actions.onEditUrl) }
+    if (task.access == TaskAccess.PUBLIC && detail.list?.isShared == false) add {
+        MissingWithMenu(R.string.tasks_access, "task_add_access") { isOpen, close ->
+            AccessMenu(isOpen, task, actions, close)
+        }
+    }
 }
 
 @Composable
-private fun Missing(name: Int, onClick: () -> Unit) {
+private fun MissingWithMenu(name: Int, tag: String, menu: @Composable (isOpen: Boolean, close: () -> Unit) -> Unit) {
+    var isOpen by remember { mutableStateOf(false) }
+    Box {
+        Missing(name, tag) { isOpen = true }
+        menu(isOpen) { isOpen = false }
+    }
+}
+
+@Composable
+private fun Missing(name: Int, tag: String, onClick: () -> Unit) {
     AssistChip(
         onClick = onClick,
+        modifier = Modifier.testTag(tag),
         label = { Text(stringResource(name)) },
         leadingIcon = { Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(18.dp)) }
     )
@@ -341,20 +427,57 @@ private fun PriorityMenu(isOpen: Boolean, task: Task, actions: TaskDetailActions
     }
 }
 
-/**
- * What this app does not let change is told too: other apps set it, and it counts.
- *
- * @param actions null if nothing can be changed.
- */
 @Composable
-private fun attributesOf(task: Task, now: TaskDate, actions: TaskDetailActions?): List<TaskAttribute> {
-    val uriHandler = LocalUriHandler.current
+private fun StatusMenu(isOpen: Boolean, task: Task, actions: TaskDetailActions, onDismiss: () -> Unit) {
+    AppDropdownMenu(expanded = isOpen, onDismissRequest = onDismiss) {
+        for (status in TaskStatus.entries) {
+            AppDropdownMenuSelectableItem(
+                text = statusText(status),
+                selected = status == task.status,
+                onClick = { onDismiss(); if (status != task.status) actions.onStatus(status) },
+                modifier = Modifier.testTag("task_status_${status.name.lowercase()}")
+            )
+        }
+    }
+}
+
+@Composable
+private fun AccessMenu(isOpen: Boolean, task: Task, actions: TaskDetailActions, onDismiss: () -> Unit) {
+    AppDropdownMenu(expanded = isOpen, onDismissRequest = onDismiss) {
+        for (access in TaskAccess.entries) {
+            AppDropdownMenuSelectableItem(
+                text = accessText(access),
+                selected = access == task.access,
+                onClick = { onDismiss(); if (access != task.access) actions.onAccess(access) },
+                modifier = Modifier.testTag("task_access_${access.name.lowercase()}")
+            )
+        }
+    }
+}
+
+/** @param actions null if nothing can be changed. */
+@Composable
+private fun attributesOf(detail: TaskDetail, now: TaskDate, actions: TaskDetailActions?): List<TaskAttribute> {
+    val task = detail.task
+    val context = LocalContext.current
     var isPriorityOpen by remember { mutableStateOf(false) }
+    var isStatusOpen by remember { mutableStateOf(false) }
+    var isAccessOpen by remember { mutableStateOf(false) }
     return buildList {
-        if (task.isClosed) {
+        if (task.status != TaskStatus.NEEDS_ACTION) {
+            add(
+                TaskAttribute(
+                    Icons.Outlined.Adjust, stringResource(R.string.tasks_status), statusText(task.status),
+                    onEdit = actions?.let { { isStatusOpen = true } },
+                    menu = actions?.let { { StatusMenu(isStatusOpen, task, it) { isStatusOpen = false } } }
+                )
+            )
+        }
+        if (task.status == TaskStatus.COMPLETED) {
             task.completedAt?.let {
                 val label = stringResource(R.string.tasks_done_on)
-                add(TaskAttribute(Icons.Outlined.EventAvailable, label, it.fullText(now)))
+                val date = it.fullText(now)
+                add(TaskAttribute(Icons.Outlined.EventAvailable, label, date, onEdit = actions?.onEditCompletedAt))
             }
         }
         task.due?.let {
@@ -387,27 +510,52 @@ private fun attributesOf(task: Task, now: TaskDate, actions: TaskDetailActions?)
             add(
                 TaskAttribute(
                     Icons.AutoMirrored.Outlined.TrendingUp, stringResource(R.string.tasks_progress),
-                    stringResource(R.string.tasks_percent, task.percent)
+                    stringResource(R.string.tasks_percent, task.percent), onEdit = actions?.onEditProgress
                 )
             )
         }
         task.repeat?.let {
-            add(TaskAttribute(Icons.Outlined.Repeat, stringResource(R.string.tasks_repeats), it.text()))
+            val label = stringResource(R.string.tasks_repeats)
+            add(TaskAttribute(Icons.Outlined.Repeat, label, it.text(), onEdit = actions?.onEditRepeat))
         }
         if (task.reminders.isNotEmpty()) {
-            val label = stringResource(R.string.tasks_set_in_another_app, stringResource(R.string.tasks_reminder))
-            val reminders = task.reminders.map { it.text(now) }
-            add(TaskAttribute(Icons.Outlined.Notifications, label, reminders.joinToString("\n")))
+            val dates = TaskDates(task.start, task.due)
+            val reminders = task.reminders.map { it.text(now, dates) }
+            add(
+                TaskAttribute(
+                    Icons.Outlined.Notifications, stringResource(R.string.tasks_reminders), reminders.joinToString("\n"),
+                    onEdit = actions?.onEditReminders
+                )
+            )
         }
         if (task.location.isNotBlank()) {
-            add(TaskAttribute(Icons.Outlined.Place, stringResource(R.string.tasks_location), task.location))
+            // A page, or something to look for in a map.
+            val link = linksIn(task.location).firstOrNull()?.toUri() ?: "geo:0,0?q=${Uri.encode(task.location)}".toUri()
+            add(
+                TaskAttribute(
+                    Icons.Outlined.Place, stringResource(R.string.tasks_location), task.location,
+                    onClick = { context.openOutside(link) }, onEdit = actions?.onEditLocation
+                )
+            )
         }
         if (task.url.isNotBlank()) {
             add(
                 TaskAttribute(
                     Icons.Outlined.Link, stringResource(R.string.tasks_link), task.url,
                     // Only a page: another app may have written any other thing there.
-                    onClick = { uriHandler.openUri(task.url) }.takeIf { PAGE.containsMatchIn(task.url) }
+                    onClick = pageOf(task.url)?.let { page -> { context.openOutside(page.toUri()) } },
+                    onEdit = actions?.onEditUrl
+                )
+            )
+        }
+        if (task.access != TaskAccess.PUBLIC) {
+            // Who sees it is for the owner of the list to say.
+            val own = actions?.takeIf { detail.list?.isShared == false }
+            add(
+                TaskAttribute(
+                    Icons.Outlined.Lock, stringResource(R.string.tasks_access), accessText(task.access),
+                    onEdit = own?.let { { isAccessOpen = true } },
+                    menu = own?.let { { AccessMenu(isAccessOpen, task, it) { isAccessOpen = false } } }
                 )
             )
         }

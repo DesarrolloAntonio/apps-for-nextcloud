@@ -24,6 +24,7 @@ import com.desarrollodroide.nextcloudapps.data.repository.notes.FakeNoteDao
 import com.desarrollodroide.nextcloudapps.data.repository.notes.NotesRepositoryImpl
 import com.desarrollodroide.nextcloudapps.data.repository.tasks.FakeTasksDao
 import com.desarrollodroide.nextcloudapps.data.repository.tasks.FakeTasksServer
+import com.desarrollodroide.nextcloudapps.data.repository.tasks.TaskListsRepositoryImpl
 import com.desarrollodroide.nextcloudapps.data.repository.tasks.TasksRepositoryImpl
 import com.desarrollodroide.nextcloudapps.data.tripbook.FakeTripbookDao
 import com.desarrollodroide.nextcloudapps.data.tripbook.FakeTripbookServer
@@ -40,6 +41,7 @@ import com.desarrollodroide.nextcloudapps.domain.repository.deck.stack.StackRepo
 import com.desarrollodroide.nextcloudapps.domain.repository.news.NewsRepository
 import com.desarrollodroide.nextcloudapps.domain.repository.nextcloud.AuthRepository
 import com.desarrollodroide.nextcloudapps.domain.repository.notes.NotesRepository
+import com.desarrollodroide.nextcloudapps.domain.repository.tasks.TaskListsRepository
 import com.desarrollodroide.nextcloudapps.domain.repository.tasks.TasksRepository
 import com.desarrollodroide.nextcloudapps.domain.repository.tripbook.TripbookRepository
 import com.desarrollodroide.nextcloudapps.domain.sync.BookmarksSyncManagerContract
@@ -103,7 +105,7 @@ internal class RealModules {
     val tasksServer = FakeTasksServer()
     val tasksDao = FakeTasksDao()
     private val tasksGuard = SignOutGuard()
-    val tasks = TasksRepositoryImpl(tasksServer, tasksDao, tasksGuard)
+    val tasks = TasksRepositoryImpl(tasksDao)
     val tasksQueue = TasksSyncManager(tasksServer, tasksDao, tasksGuard)
 
     val cospendServer = FakeCospendServer()
@@ -139,6 +141,9 @@ internal class RealModules {
                 single<TripbookRepository> { tripbook }
                 single<TripbookSyncManagerContract> { tripbookQueue }
                 single<TasksRepository> { tasks }
+                single<TaskListsRepository> {
+                    TaskListsRepositoryImpl(tasksServer, tasksServer, tasksDao, tasksGuard)
+                }
                 single<TasksSyncManagerContract> { tasksQueue }
                 single<CospendRepository> { cospend }
                 single<CospendSyncManagerContract> { cospendQueue }

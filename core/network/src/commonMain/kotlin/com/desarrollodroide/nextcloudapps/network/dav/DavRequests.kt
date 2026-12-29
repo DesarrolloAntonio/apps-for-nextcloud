@@ -13,6 +13,7 @@ import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
+import io.ktor.http.HttpStatusCode
 import io.ktor.http.content.TextContent
 import io.ktor.http.isSuccess
 import io.ktor.http.withCharset
@@ -85,6 +86,18 @@ internal class DavRequests(
     private companion object {
         const val XML_START = "<?xml version=\"1.0\" encoding=\"utf-8\"?>"
     }
+}
+
+/**
+ * What is changed is answered with a 201 or a 204. Any other good answer is of somebody in between, as the page of a
+ * public wifi, and nothing has got to the server. As a 503 it waits.
+ *
+ * @param what as in [DavRequests.ask].
+ */
+internal fun HttpResponse.throwUnlessDone(what: String) {
+    if (status == HttpStatusCode.Created || status == HttpStatusCode.NoContent) return
+    if (!status.isSuccess()) throw refused(what)
+    throw HttpException(HttpStatusCode.ServiceUnavailable.value, "Failed to $what: $status")
 }
 
 /** @param what as in [DavRequests.ask]. */

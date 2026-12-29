@@ -11,8 +11,11 @@ struct AddTaskSheet: View {
     let now: TaskDate
     /// With `opens`, to go on with what is not here.
     let onAdd: (_ draft: TaskDraft, _ opens: Bool) -> Void
+    /// One for each line, when several are pasted.
+    let onAddEach: (_ draft: TaskDraft) -> Void
 
     @State private var draft: TaskDraft
+    @State private var isEach = true
     @State private var isPickingDay = false
     /// While the sheet goes, its buttons still take a second touch.
     @State private var isAdded = false
@@ -20,13 +23,15 @@ struct AddTaskSheet: View {
 
     init(
         draft: TaskDraft, parentTitle: String?, lists: [TaskList], now: TaskDate,
-        onAdd: @escaping (_ draft: TaskDraft, _ opens: Bool) -> Void
+        onAdd: @escaping (_ draft: TaskDraft, _ opens: Bool) -> Void,
+        onAddEach: @escaping (_ draft: TaskDraft) -> Void
     ) {
         _draft = State(initialValue: draft)
         self.parentTitle = parentTitle
         self.lists = lists
         self.now = now
         self.onAdd = onAdd
+        self.onAddEach = onAddEach
     }
 
     var body: some View {
@@ -36,7 +41,7 @@ struct AddTaskSheet: View {
                 VStack(alignment: .leading, spacing: 16) {
                     TextField("What is there to do?", text: text, axis: .vertical)
                         .font(.system(size: 22, weight: .semibold))
-                        .lineLimit(1...4)
+                        .lineLimit(1...8)
                         .focused($isFocused)
                         .submitLabel(.done)
                         .accessibilityIdentifier("tasks_new_task_title")
@@ -53,10 +58,16 @@ struct AddTaskSheet: View {
                         if parentTitle == nil { listMenu }
                         priorityMenu
                     }
-                    Button("More details") { add(opens: true) }
-                        .font(.system(size: 15, weight: .medium))
-                        .disabled(!draft.isReady)
-                        .accessibilityIdentifier("tasks_more_details")
+                    if isSeveral {
+                        Toggle("One task for each line", isOn: $isEach)
+                            .accessibilityIdentifier("tasks_each_line")
+                    }
+                    if !isSeveral || !isEach {
+                        Button("More details") { add(opens: true) }
+                            .font(.system(size: 15, weight: .medium))
+                            .disabled(!draft.isReady)
+                            .accessibilityIdentifier("tasks_more_details")
+                    }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(20)
@@ -69,7 +80,7 @@ struct AddTaskSheet: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Add") { add(opens: false) }
+                    Button(isSeveral && isEach ? "Add \(draft.lines.count) tasks" : "Add") { add(opens: false) }
                         .disabled(!draft.isReady)
                         .accessibilityIdentifier("tasks_add")
                 }
@@ -101,7 +112,7 @@ struct AddTaskSheet: View {
                     set(text: draft.text)
                     add(opens: false)
                 } else {
-                    set(text: new.inOneLine)
+                    set(text: new)
                 }
             }
         )
@@ -111,8 +122,15 @@ struct AddTaskSheet: View {
         guard draft.isReady, !isAdded else { return }
         isAdded = true
         dismiss()
-        onAdd(draft, opens)
+        if isSeveral && isEach {
+            onAddEach(draft)
+        } else {
+            set(text: draft.text.inOneLine)
+            onAdd(draft, opens)
+        }
     }
+
+    private var isSeveral: Bool { draft.lines.count > 1 }
 
     // MARK: - What it has already
 

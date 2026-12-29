@@ -39,7 +39,9 @@ import com.desarrollodroide.nextcloudapps.feature.notes.ui.models.NotesUiState
 import com.desarrollodroide.nextcloudapps.feature.notes.viewmodel.NotesViewModel
 import com.desarrollodroide.nextcloudapps.feature.settings.ui.models.SettingsState
 import com.desarrollodroide.nextcloudapps.feature.settings.viewmodel.SettingsViewModel
+import com.desarrollodroide.nextcloudapps.feature.tasks.ui.models.TaskListsUiState
 import com.desarrollodroide.nextcloudapps.feature.tasks.ui.models.TasksUiState
+import com.desarrollodroide.nextcloudapps.feature.tasks.viewmodel.TaskListsViewModel
 import com.desarrollodroide.nextcloudapps.feature.tasks.viewmodel.TasksViewModel
 import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.models.AddressSearchUiState
 import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.models.PickedImage
@@ -125,8 +127,29 @@ class KoinIOSHelper : KoinComponent {
     private var tripImportViewModelRef: TripImportViewModel? = null
     private var tripShareViewModelRef: TripShareViewModel? = null
     private var tasksViewModelRef: TasksViewModel? = null
+    private var taskListsViewModelRef: TaskListsViewModel? = null
+
+    private val upcomingCardsViewModel: UpcomingCardsViewModel
+        get() = upcomingCardsViewModelRef ?: get<UpcomingCardsViewModel>().also { upcomingCardsViewModelRef = it }
+    private val bookmarksViewModel: BookmarksViewModel
+        get() = bookmarksViewModelRef ?: get<BookmarksViewModel>().also { bookmarksViewModelRef = it }
+    private val notesViewModel: NotesViewModel
+        get() = notesViewModelRef ?: get<NotesViewModel>().also { notesViewModelRef = it }
+    private val tripbookViewModel: TripbookViewModel
+        get() = tripbookViewModelRef ?: get<TripbookViewModel>().also { tripbookViewModelRef = it }
+    private val placeFormViewModel: PlaceFormViewModel
+        get() = placeFormViewModelRef ?: get<PlaceFormViewModel>().also { placeFormViewModelRef = it }
+    private val addressSearchViewModel: AddressSearchViewModel
+        get() = addressSearchViewModelRef ?: get<AddressSearchViewModel>().also { addressSearchViewModelRef = it }
+    private val tripImportViewModel: TripImportViewModel
+        get() = tripImportViewModelRef ?: get<TripImportViewModel>().also { tripImportViewModelRef = it }
+    private val tripShareViewModel: TripShareViewModel
+        get() = tripShareViewModelRef ?: get<TripShareViewModel>().also { tripShareViewModelRef = it }
     private val tasksViewModel: TasksViewModel
         get() = tasksViewModelRef ?: get<TasksViewModel>().also { tasksViewModelRef = it }
+    private val taskListsViewModel: TaskListsViewModel
+        get() = taskListsViewModelRef ?: get<TaskListsViewModel>().also { taskListsViewModelRef = it }
+
     /**
      * Releases the ViewModels that do not follow the session, so the next one creates them from scratch.
      *
@@ -141,7 +164,7 @@ class KoinIOSHelper : KoinComponent {
         val old = listOfNotNull(
             upcomingCardsViewModelRef, bookmarksViewModelRef, notesViewModelRef, tripbookViewModelRef,
             placeFormViewModelRef, addressSearchViewModelRef, tripImportViewModelRef, tripShareViewModelRef,
-            tasksViewModelRef
+            tasksViewModelRef, taskListsViewModelRef
         )
         MainScope().launch {
             delay(30.seconds)
@@ -156,6 +179,7 @@ class KoinIOSHelper : KoinComponent {
         tripImportViewModelRef = null
         tripShareViewModelRef = null
         tasksViewModelRef = null
+        taskListsViewModelRef = null
     }
 
     // MARK: - ViewModels (return cached instances)
@@ -187,6 +211,8 @@ class KoinIOSHelper : KoinComponent {
     fun getTripShareViewModel(): TripShareViewModel = tripShareViewModel
 
     fun getTasksViewModel(): TasksViewModel = tasksViewModel
+
+    fun getTaskListsViewModel(): TaskListsViewModel = taskListsViewModel
 
     // MARK: - Rejected session
 
@@ -464,6 +490,8 @@ class KoinIOSHelper : KoinComponent {
     fun observeTasksUiState(): FlowWrapper<TasksUiState> {
         return getTasksViewModel().uiState.asWrapper()
     }
+
+    fun observeTaskListsUiState(): FlowWrapper<TaskListsUiState> = getTaskListsViewModel().uiState.asWrapper()
 
     // MARK: - News Actions (wrapper methods for sealed class actions)
 

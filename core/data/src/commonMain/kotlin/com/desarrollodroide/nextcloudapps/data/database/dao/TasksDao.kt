@@ -87,7 +87,29 @@ interface TasksDao {
     /** The same with several of a list at once. [change] gives back only the ones that change. */
     @Transaction
     suspend fun changeSeveral(listId: Long, change: (List<TaskEntity>) -> List<TaskEntity>): List<TaskEntity> =
-        change(getTasksOfList(listId)).onEach { updateTask(it) }
+        changeSeveralIn(setOf(listId), change)
+
+    @Transaction
+    suspend fun changeSeveralIn(
+        listIds: Set<Long>,
+        change: (List<TaskEntity>) -> List<TaskEntity>
+    ): List<TaskEntity> = change(listIds.flatMap { getTasksOfList(it) }).onEach { updateTask(it) }
+
+    /** Adds what [copies] makes out of the tasks of a list, all at once. @return their ids, in the same order. */
+    @Transaction
+    suspend fun insertFrom(listId: Long, copies: (List<TaskEntity>) -> List<TaskEntity>): List<Long> =
+        copies(getTasksOfList(listId)).map { insertTask(it) }
+
+    /**
+     * The user has deleted the list, and what was in it. The tasks that had been taken out of it, and the server did not
+     * know yet, go on where they are.
+     */
+    @Transaction
+    suspend fun forgetList(listId: Long) {
+        deleteTasks(getTasksOfList(listId).map { it.id })
+        for (task in getTasksTouching(listId)) change(task.id) { it.withoutList(listId) }
+        deleteList(listId)
+    }
 
     /**
      * Adds [task] and changes others of its list because of it, all at once. [change] is as in [changeSeveral], and it

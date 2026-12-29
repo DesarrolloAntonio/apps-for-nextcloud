@@ -79,15 +79,29 @@ private struct WithoutListsView: View {
 /// How the tasks are ordered.
 struct TasksSortMenu: View {
     @ObservedObject var model: TasksModel
+    @Binding var sheet: TasksSheet?
 
     var body: some View {
+        let state = model.state
+        if !state.tags.isEmpty {
+            Button { sheet = .filter } label: {
+                Image(systemName: "line.3.horizontal.decrease" + (state.tagFilter.isEmpty ? "" : ".circle.fill"))
+            }
+            .accessibilityLabel("Filter by tags")
+            .accessibilityIdentifier("tasks_filter")
+        }
         Menu {
             Picker("Sort by", selection: Binding(
-                get: { model.state.sortBy },
+                get: { state.sortBy },
                 set: { sortBy in withAnimation { model.perform { $0.sortBy(sortBy: sortBy) } } }
             )) {
                 ForEach(ComposeApp.TasksSortBy.entries, id: \.self) { Text($0.shownName).tag($0) }
             }
+            // Asking for the order there is already turns it around.
+            Toggle("Reversed", isOn: Binding(
+                get: { state.isSortReversed },
+                set: { _ in withAnimation { model.perform { $0.sortBy(sortBy: state.sortBy) } } }
+            ))
         } label: {
             Image(systemName: "arrow.up.arrow.down")
         }
@@ -119,20 +133,16 @@ struct NewTaskButton: View {
 
 /// What can be done with an open task that is not seen in it.
 struct TaskMoreMenu: View {
-    let task: NextcloudTask
-    @ObservedObject var model: TasksModel
+    let detail: TaskDetail
+    let model: TasksModel
     @Binding var sheet: TasksSheet?
 
     var body: some View {
         Menu {
-            Button { sheet = .move(task) } label: { SwiftUI.Label("Move to another list", systemImage: "folder") }
-                .accessibilityIdentifier("task_move")
-            Button(role: .destructive) {
-                model.perform { $0.delete(taskId: task.id) }
-            } label: {
-                SwiftUI.Label("Delete", systemImage: "trash")
-            }
-            .accessibilityIdentifier("task_delete")
+            TaskMenuItems(
+                task: detail.task, subtasksDone: Int(detail.subtasksDone), isInside: detail.parent != nil,
+                canChange: detail.canChange, model: model, sheet: $sheet
+            )
         } label: {
             Image(systemName: "ellipsis")
         }
@@ -148,11 +158,15 @@ extension TasksModel {
         case .week: return .week
         case .important: return .important
         case .all: return .all
+        case .current: return .current
         case .completed: return .completed
         case .list: return state.listId.map { .list($0.int64Value) } ?? .all
         default: return .today
         }
     }
+
+    /// The views to go to, in their order.
+    var places: [TasksPlace] { state.views.map(TasksPlace.init) }
 
     /// Of the place that is being looked at.
     var placeName: String { place.name ?? state.list?.name ?? String(localized: "Tasks") }

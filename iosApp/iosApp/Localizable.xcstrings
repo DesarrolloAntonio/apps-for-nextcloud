@@ -507,6 +507,186 @@
         }
       }
     },
+    "%@ · due" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · vencimiento"
+          }
+        }
+      }
+    },
+    "%@ · start" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · inicio"
+          }
+        }
+      }
+    },
+    "%lld days after" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld day after"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld days after"
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld día después"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld días después"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld hours after" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld hour after"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld hours after"
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld hora después"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld horas después"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld weeks after" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld week after"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld weeks after"
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld semana después"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld semanas después"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld weeks before" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld week before"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld weeks before"
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld semana antes"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld semanas antes"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld times" : {
       "localizations" : {
         "en" : {
@@ -547,6 +727,16 @@
         }
       }
     },
+    "“%@” can't be recovered afterwards." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Después no se podrá recuperar «%@»."
+          }
+        }
+      }
+    },
     "A stop asks whether it is one of your places when the place is this near, or nearer." : {
       "localizations" : {
         "es" : {
@@ -563,6 +753,66 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "unos %@"
+          }
+        }
+      }
+    },
+    "Add %lld tasks" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Add %lld task"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Add %lld tasks"
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Añadir %lld tarea"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Añadir %lld tareas"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Add a reminder" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añadir un recordatorio"
+          }
+        }
+      }
+    },
+    "Add a subtask" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añadir una subtarea"
           }
         }
       }
@@ -607,12 +857,32 @@
         }
       }
     },
+    "Address or place" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dirección o lugar"
+          }
+        }
+      }
+    },
     "After" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Después"
+          }
+        }
+      }
+    },
+    "After some times" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tras unas veces"
           }
         }
       }
@@ -697,6 +967,16 @@
         }
       }
     },
+    "Another color" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otro color"
+          }
+        }
+      }
+    },
     "Any time" : {
       "localizations" : {
         "es" : {
@@ -773,6 +1053,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Portada automática"
+          }
+        }
+      }
+    },
+    "Before" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Antes"
+          }
+        }
+      }
+    },
+    "Before or after" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Antes o después"
           }
         }
       }
@@ -947,6 +1247,26 @@
         }
       }
     },
+    "Copy private link" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copiar enlace privado"
+          }
+        }
+      }
+    },
+    "Counted from" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se cuenta desde"
+          }
+        }
+      }
+    },
     "Create a link" : {
       "localizations" : {
         "es" : {
@@ -967,12 +1287,32 @@
         }
       }
     },
+    "Created: %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Creada: %@"
+          }
+        }
+      }
+    },
     "Date" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Fecha"
+          }
+        }
+      }
+    },
+    "Date and time" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fecha y hora"
           }
         }
       }
@@ -1057,12 +1397,52 @@
         }
       }
     },
+    "Delete %@ for good" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Borrar %@ para siempre"
+          }
+        }
+      }
+    },
     "Delete category" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Borrar categoría"
+          }
+        }
+      }
+    },
+    "Delete completed tasks" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Borrar las tareas hechas"
+          }
+        }
+      }
+    },
+    "Delete completed tasks?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Borrar las tareas hechas?"
+          }
+        }
+      }
+    },
+    "Delete it for good?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Borrar para siempre?"
           }
         }
       }
@@ -1197,6 +1577,16 @@
         }
       }
     },
+    "Don't repeat" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No repetir"
+          }
+        }
+      }
+    },
     "Downloading… %lld%%" : {
       "localizations" : {
         "es" : {
@@ -1237,6 +1627,16 @@
         }
       }
     },
+    "Duplicate" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Duplicar"
+          }
+        }
+      }
+    },
     "Edit %@" : {
       "localizations" : {
         "es" : {
@@ -1263,6 +1663,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Editar categoría"
+          }
+        }
+      }
+    },
+    "Edit list" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Editar la lista"
           }
         }
       }
@@ -1307,6 +1717,16 @@
         }
       }
     },
+    "Empty the trash?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Vaciar la papelera?"
+          }
+        }
+      }
+    },
     "Ends" : {
       "localizations" : {
         "es" : {
@@ -1323,6 +1743,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cada"
+          }
+        }
+      }
+    },
+    "Everything is seen" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se ve entera"
           }
         }
       }
@@ -1347,12 +1777,32 @@
         }
       }
     },
+    "fifth %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "quinto %@"
+          }
+        }
+      }
+    },
     "Figures" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cifras"
+          }
+        }
+      }
+    },
+    "File saved" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Archivo guardado"
           }
         }
       }
@@ -1367,12 +1817,32 @@
         }
       }
     },
+    "Filter by tags" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Filtrar por etiquetas"
+          }
+        }
+      }
+    },
     "first %@" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "primer %@"
+          }
+        }
+      }
+    },
+    "fourth %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "cuarto %@"
           }
         }
       }
@@ -1467,6 +1937,16 @@
         }
       }
     },
+    "Hide completed subtasks" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ocultar las subtareas hechas"
+          }
+        }
+      }
+    },
     "Hide from the trip" : {
       "localizations" : {
         "es" : {
@@ -1493,6 +1973,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Hotel"
+          }
+        }
+      }
+    },
+    "Hours" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Horas"
           }
         }
       }
@@ -1597,6 +2087,26 @@
         }
       }
     },
+    "It goes with all its tasks. It can be recovered from the trash of your Nextcloud." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se va con todas sus tareas. Se puede recuperar en la papelera de tu Nextcloud."
+          }
+        }
+      }
+    },
+    "It is not seen" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ve"
+          }
+        }
+      }
+    },
     "It is removed from the web too, and there are no drive times until you set it again." : {
       "localizations" : {
         "es" : {
@@ -1627,6 +2137,16 @@
         }
       }
     },
+    "It repeats in a way that this app only shows in part. Saving here replaces it." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se repite de una forma que esta app sólo enseña en parte. Si guardas aquí, la sustituyes."
+          }
+        }
+      }
+    },
     "It was deleted on another device while you were changing it here." : {
       "localizations" : {
         "es" : {
@@ -1643,6 +2163,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Se borrará también de tu Nextcloud. No se puede deshacer."
+          }
+        }
+      }
+    },
+    "Its owner keeps it, and would have to share it with you again." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quien te la comparte la conserva, y tendría que volver a compartirla contigo."
           }
         }
       }
@@ -1697,6 +2227,26 @@
         }
       }
     },
+    "Link copied" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enlace copiado"
+          }
+        }
+      }
+    },
+    "List for new tasks" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lista para las tareas nuevas"
+          }
+        }
+      }
+    },
     "Location" : {
       "localizations" : {
         "es" : {
@@ -1737,6 +2287,16 @@
         }
       }
     },
+    "Mark as important: %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Marcar como importante: %@"
+          }
+        }
+      }
+    },
     "Mark as planned" : {
       "localizations" : {
         "es" : {
@@ -1763,6 +2323,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Minutos"
+          }
+        }
+      }
+    },
+    "Modified: %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modificada: %@"
           }
         }
       }
@@ -1823,6 +2393,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nombre y fechas"
+          }
+        }
+      }
+    },
+    "Name of a person, group or team" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nombre de una persona, grupo o equipo"
+          }
+        }
+      }
+    },
+    "Never" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nunca"
           }
         }
       }
@@ -1937,6 +2527,16 @@
         }
       }
     },
+    "No reminders" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin recordatorios"
+          }
+        }
+      }
+    },
     "No stop" : {
       "localizations" : {
         "es" : {
@@ -1953,6 +2553,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Aún no hay etiquetas"
+          }
+        }
+      }
+    },
+    "No task here has those tags" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ninguna tarea de aquí tiene esas etiquetas"
           }
         }
       }
@@ -1977,12 +2587,52 @@
         }
       }
     },
+    "Nobody with that name" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nadie con ese nombre"
+          }
+        }
+      }
+    },
     "Not downloaded whole" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sin descargar del todo"
+          }
+        }
+      }
+    },
+    "Not important: %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quitar de importantes: %@"
+          }
+        }
+      }
+    },
+    "Nothing deleted" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No hay nada borrado"
+          }
+        }
+      }
+    },
+    "Nothing in it can be recovered afterwards." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Después no se podrá recuperar nada de lo que hay."
           }
         }
       }
@@ -2007,6 +2657,26 @@
         }
       }
     },
+    "Nothing to do right now" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nada que hacer ahora mismo"
+          }
+        }
+      }
+    },
+    "On a date" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En una fecha"
+          }
+        }
+      }
+    },
     "On foot" : {
       "localizations" : {
         "es" : {
@@ -2017,12 +2687,62 @@
         }
       }
     },
+    "On these days" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estos días"
+          }
+        }
+      }
+    },
+    "On the…" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El…"
+          }
+        }
+      }
+    },
     "On this device · %@" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "En este dispositivo · %@"
+          }
+        }
+      }
+    },
+    "One task for each line" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una tarea por línea"
+          }
+        }
+      }
+    },
+    "Only that there is a task" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sólo se ve que hay una tarea"
+          }
+        }
+      }
+    },
+    "Only you see it" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sólo la ves tú"
           }
         }
       }
@@ -2107,6 +2827,16 @@
         }
       }
     },
+    "Options of the list %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opciones de la lista %@"
+          }
+        }
+      }
+    },
     "Or start from your photos" : {
       "localizations" : {
         "es" : {
@@ -2123,6 +2853,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Orden"
+          }
+        }
+      }
+    },
+    "Order of the lists" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Orden de las listas"
           }
         }
       }
@@ -2207,6 +2947,16 @@
         }
       }
     },
+    "Pinned" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fijada"
+          }
+        }
+      }
+    },
     "Place" : {
       "localizations" : {
         "es" : {
@@ -2267,6 +3017,16 @@
         }
       }
     },
+    "Put inside another task" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meter dentro de otra tarea"
+          }
+        }
+      }
+    },
     "Rating" : {
       "localizations" : {
         "es" : {
@@ -2283,6 +3043,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Volver a leer las fotos"
+          }
+        }
+      }
+    },
+    "Reminder" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recordatorio"
+          }
+        }
+      }
+    },
+    "Reminders" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recordatorios"
           }
         }
       }
@@ -2397,12 +3177,181 @@
         }
       }
     },
+    "Repeat" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Repetir"
+          }
+        }
+      }
+    },
+    "repeat.day" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "day"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "día"
+          }
+        }
+      }
+    },
+    "repeat.unit.day" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Day"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Día"
+          }
+        }
+      }
+    },
+    "repeat.unit.month" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Month"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mes"
+          }
+        }
+      }
+    },
+    "repeat.unit.week" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Week"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Semana"
+          }
+        }
+      }
+    },
+    "repeat.unit.year" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Year"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Año"
+          }
+        }
+      }
+    },
+    "repeat.weekday" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "weekday"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "día laborable"
+          }
+        }
+      }
+    },
+    "repeat.weekend_day" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "weekend day"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "día de fin de semana"
+          }
+        }
+      }
+    },
+    "Restore %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recuperar %@"
+          }
+        }
+      }
+    },
+    "Reversed" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Al revés"
+          }
+        }
+      }
+    },
     "Route" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ruta"
+          }
+        }
+      }
+    },
+    "Same day" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mismo día"
+          }
+        }
+      }
+    },
+    "Same day, %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El mismo día, %@"
           }
         }
       }
@@ -2457,6 +3406,26 @@
         }
       }
     },
+    "second %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "segundo %@"
+          }
+        }
+      }
+    },
+    "second to last %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "penúltimo %@"
+          }
+        }
+      }
+    },
     "See all (%lld)" : {
       "localizations" : {
         "es" : {
@@ -2473,6 +3442,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ver en lista"
+          }
+        }
+      }
+    },
+    "See the day in Calendar" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ver el día en Calendario"
           }
         }
       }
@@ -2587,12 +3566,90 @@
         }
       }
     },
+    "Show completed subtasks" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar las subtareas hechas"
+          }
+        }
+      }
+    },
     "Show on the map" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ver en el mapa"
+          }
+        }
+      }
+    },
+    "sort.completed" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Completed"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fecha en que se hizo"
+          }
+        }
+      }
+    },
+    "sort.created" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Created"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Creación"
+          }
+        }
+      }
+    },
+    "sort.manual" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Manual"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Manual"
+          }
+        }
+      }
+    },
+    "sort.modified" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Last modified"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Última modificación"
           }
         }
       }
@@ -2613,6 +3670,84 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Empieza"
+          }
+        }
+      }
+    },
+    "Starts: %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Empieza: %@"
+          }
+        }
+      }
+    },
+    "status.cancelled" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancelled"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancelada"
+          }
+        }
+      }
+    },
+    "status.completed" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Completed"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hecha"
+          }
+        }
+      }
+    },
+    "status.in_process" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In progress"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En curso"
+          }
+        }
+      }
+    },
+    "status.needs_action" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "To do"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Por hacer"
           }
         }
       }
@@ -2657,12 +3792,42 @@
         }
       }
     },
+    "Stop seeing it" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dejar de verla"
+          }
+        }
+      }
+    },
+    "Stop seeing “%@”?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Dejar de ver «%@»?"
+          }
+        }
+      }
+    },
     "Stop sharing" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dejar de compartir"
+          }
+        }
+      }
+    },
+    "Stop sharing with %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dejar de compartir con %@"
           }
         }
       }
@@ -2727,6 +3892,16 @@
         }
       }
     },
+    "Take out of the other task" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sacar de la otra tarea"
+          }
+        }
+      }
+    },
     "Tap the pencil to write something about this place." : {
       "localizations" : {
         "es" : {
@@ -2747,12 +3922,86 @@
         }
       }
     },
+    "tasks.current" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Current"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actuales"
+          }
+        }
+      }
+    },
+    "tasks.options" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Options"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opciones"
+          }
+        }
+      }
+    },
+    "Team" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Equipo"
+          }
+        }
+      }
+    },
+    "The completed tasks of “%@” go to the trash of your Nextcloud." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las tareas hechas de «%@» van a la papelera de tu Nextcloud."
+          }
+        }
+      }
+    },
+    "The file could not be saved" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido guardar el archivo"
+          }
+        }
+      }
+    },
     "The folder in your Files where the new photos of the places are kept. The ones there are stay where they are." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "La carpeta de tus Archivos donde se guardan las fotos nuevas de los lugares. Las que ya hay se quedan donde están."
+          }
+        }
+      }
+    },
+    "The last one used" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La última usada"
           }
         }
       }
@@ -2867,6 +4116,36 @@
         }
       }
     },
+    "There is no other task to put it in" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No hay otra tarea donde meterla"
+          }
+        }
+      }
+    },
+    "They go with the task, for the calendar apps that give notice of them. Nextcloud does not." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Van con la tarea, para las apps de calendario que avisan. Nextcloud no avisa."
+          }
+        }
+      }
+    },
+    "third %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "tercer %@"
+          }
+        }
+      }
+    },
     "This has been deleted on another device. Copy what you want to keep." : {
       "localizations" : {
         "es" : {
@@ -2933,6 +4212,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Visita"
+          }
+        }
+      }
+    },
+    "trash.list" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "List"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lista"
           }
         }
       }
@@ -3061,6 +4357,16 @@
         }
       }
     },
+    "Unpin" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No fijar"
+          }
+        }
+      }
+    },
     "until %@" : {
       "localizations" : {
         "es" : {
@@ -3171,6 +4477,66 @@
         }
       }
     },
+    "Web address" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dirección web"
+          }
+        }
+      }
+    },
+    "Weeks" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Semanas"
+          }
+        }
+      }
+    },
+    "What is here is deleted for good after %lld days" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "What is here is deleted for good after %lld day"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "What is here is deleted for good after %lld days"
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Lo que hay aquí se borra para siempre después de %lld día"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Lo que hay aquí se borra para siempre después de %lld días"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "What is less than 1 km from your home is not seen." : {
       "localizations" : {
         "es" : {
@@ -3187,6 +4553,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Qué se ve"
+          }
+        }
+      }
+    },
+    "What is shown above the lists" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Qué se ve encima de las listas"
           }
         }
       }
@@ -3221,12 +4597,42 @@
         }
       }
     },
+    "When the list is shared" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Al compartir la lista"
+          }
+        }
+      }
+    },
     "When you travelled" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cuándo has viajado"
+          }
+        }
+      }
+    },
+    "Which day" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Qué día"
+          }
+        }
+      }
+    },
+    "Which one" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cuál"
           }
         }
       }
@@ -3257,6 +4663,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Con fotos %lld"
+          }
+        }
+      }
+    },
+    "With tasks" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Con tareas"
           }
         }
       }
@@ -3357,6 +4773,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tu valoración"
+          }
+        }
+      }
+    },
+    "Your server does not keep what is deleted" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu servidor no guarda lo que se borra"
           }
         }
       }

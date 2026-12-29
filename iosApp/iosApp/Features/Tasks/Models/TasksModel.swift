@@ -33,6 +33,8 @@ final class TasksModel: ObservableObject {
     @Published private(set) var openTaskId: Int64?
 
     let viewModel: TasksViewModel
+    /// What is done with the lists themselves.
+    let lists = TaskListsModel()
     private let wrapper: FlowWrapper<TasksUiState>
     private var watching: ComposeApp.Cancellable?
     private var comingBack: AnyCancellable?
@@ -63,6 +65,7 @@ final class TasksModel: ObservableObject {
             // Kotlin watches on the main thread.
             MainActor.assumeIsolated { self?.take(state) }
         }
+        lists.onNotice = { [weak self] in self?.tell($0) }
         viewModel.onScreenOpened()
         // What was for tomorrow may be for today now, and there may be news on the server. From here and not with the
         // `scenePhase` of a view: the ones that are under another are not told until they are seen again.
@@ -138,6 +141,9 @@ final class TasksModel: ObservableObject {
 
     // MARK: - Notices
 
+    /// Something that does not come from the state.
+    func tell(_ message: String) { show(.message(message)) }
+
     private func updateNotice() {
         let next: Notice? = if let offer = state.undoOffer {
             .undo(offer)
@@ -145,6 +151,15 @@ final class TasksModel: ObservableObject {
             state.snackbarMessage.map { .message($0.localized) }
         }
         guard next != notice else { return }
+        // What was told from here has its own time.
+        if next == nil, isToldFromHere { return }
+        show(next, isFromHere: false)
+    }
+
+    private var isToldFromHere = false
+
+    private func show(_ next: Notice?, isFromHere: Bool = true) {
+        isToldFromHere = isFromHere && next != nil
         notice = next
         noticeTimer?.cancel()
         guard let next else { return }
@@ -162,6 +177,7 @@ final class TasksModel: ObservableObject {
     func noticeOver() {
         switch notice {
         case .undo(let offer): perform { $0.undoOver(offer: offer) }
+        case .message where isToldFromHere: show(nil)
         case .message: perform { $0.clearSnackbar() }
         case nil: break
         }
@@ -200,8 +216,19 @@ extension TasksModel {
 
 /// One of the views that gather tasks of every list, or a list.
 enum TasksPlace: Hashable {
-    case today, week, important, all, completed
+    case today, week, important, all, current, completed
     case list(Int64)
+
+    init(_ view: ComposeApp.TasksView) {
+        switch view {
+        case .week: self = .week
+        case .important: self = .important
+        case .all: self = .all
+        case .current: self = .current
+        case .completed: self = .completed
+        default: self = .today
+        }
+    }
 
     var view: ComposeApp.TasksView {
         switch self {
@@ -209,6 +236,7 @@ enum TasksPlace: Hashable {
         case .week: return .week
         case .important: return .important
         case .all: return .all
+        case .current: return .current
         case .completed: return .completed
         case .list: return .list
         }
@@ -226,6 +254,7 @@ enum TasksPlace: Hashable {
         case .week: return String(localized: "Next 7 days")
         case .important: return String(localized: "Important")
         case .all: return String(localized: "All tasks")
+        case .current: return String(localized: "tasks.current", defaultValue: "Current")
         case .completed: return String(localized: "tasks.completed", defaultValue: "Completed")
         case .list: return nil
         }
@@ -237,6 +266,7 @@ enum TasksPlace: Hashable {
         case .week: return "calendar"
         case .important: return "star.fill"
         case .all: return "tray.full"
+        case .current: return "chart.line.uptrend.xyaxis"
         case .completed: return "checkmark.circle.fill"
         case .list: return "checklist"
         }

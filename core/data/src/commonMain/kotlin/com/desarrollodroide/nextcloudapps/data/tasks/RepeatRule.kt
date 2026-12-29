@@ -1,8 +1,13 @@
 package com.desarrollodroide.nextcloudapps.data.tasks
 
+import com.desarrollodroide.nextcloudapps.model.tasks.TaskDate
+import com.desarrollodroide.nextcloudapps.model.tasks.TaskRepeat
+import com.desarrollodroide.nextcloudapps.model.tasks.TaskRepeat.Frequency
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalTime
+import kotlinx.datetime.TimeZone
 import kotlinx.datetime.isoDayNumber
 import kotlinx.datetime.number
 import kotlinx.datetime.plus
@@ -36,6 +41,41 @@ internal class RepeatRule private constructor(
     fun isLike(other: RepeatRule): Boolean = every == other.every && interval == other.interval &&
         (weekStart == other.weekStart || !mindsWeekStart) && months == other.months && monthDays == other.monthDays &&
         weekDays == other.weekDays && positions == other.positions && until == other.until
+
+    /** As it is shown and chosen. */
+    fun told(device: TimeZone): TaskRepeat {
+        val nths = weekDays.mapNotNull { it.nth }
+        val position = when {
+            nths.isEmpty() -> positions.singleOrNull()
+            weekDays.size == 1 && positions.isEmpty() -> nths.single()
+            else -> null
+        }
+        val hasPosition = positions.isNotEmpty() || nths.isNotEmpty()
+        val isInMonths = weekDays.isNotEmpty() == hasPosition && (!hasPosition || position in TOLD_POSITIONS) &&
+            monthDays.all { it > 0 } && (weekDays.isEmpty() || monthDays.isEmpty())
+        return TaskRepeat(
+            every = when (every) {
+                Every.DAY -> Frequency.DAY
+                Every.WEEK -> Frequency.WEEK
+                Every.MONTH -> Frequency.MONTH
+                Every.YEAR -> Frequency.YEAR
+            },
+            interval = interval,
+            weekDays = weekDays.map { it.day.isoDayNumber }.distinct().sorted(),
+            monthDays = monthDays.filter { it > 0 }.sorted(),
+            months = months.sorted(),
+            position = position,
+            count = count,
+            until = until?.let { if (it.time == LocalTime(0, 0)) it.day else it.dayIn(device) }?.toEpochDays(),
+            isWhole = when (every) {
+                Every.DAY -> weekDays.isEmpty() && monthDays.isEmpty() && months.isEmpty() && positions.isEmpty()
+                Every.WEEK -> months.isEmpty() && positions.isEmpty()
+                Every.MONTH -> months.isEmpty() && isInMonths
+                // Without its months, the days are counted in the whole year.
+                Every.YEAR -> isInMonths && (months.isNotEmpty() || weekDays.isEmpty() && monthDays.isEmpty())
+            }
+        )
+    }
 
     /** The day the week starts only matters when some weeks are skipped, or the days are counted in each one. */
     private val mindsWeekStart: Boolean get() = every == Every.WEEK && (interval > 1 || positions.isNotEmpty())
@@ -113,6 +153,42 @@ internal class RepeatRule private constructor(
 
         private val WEEK_DAY = Regex("""([+-]?\d{1,2})?(MO|TU|WE|TH|FR|SA|SU)""")
         private val DAYS = listOf("MO", "TU", "WE", "TH", "FR", "SA", "SU").zip(DayOfWeek.entries).toMap()
+
+        private val TOLD_POSITIONS = setOf(-2, -1, 1, 2, 3, 4, 5)
+
+        /**
+         * The rule for the file of what the user has chosen, which has to have a [TaskRepeat.every].
+         *
+         * @param hasTime whether the task has one: the end is told in the same way as its dates.
+         */
+        fun textOf(repeat: TaskRepeat, hasTime: Boolean, device: TimeZone): String {
+            val every = when (repeat.every) {
+                Frequency.DAY -> "DAILY"
+                Frequency.WEEK -> "WEEKLY"
+                Frequency.MONTH -> "MONTHLY"
+                Frequency.YEAR -> "YEARLY"
+                Frequency.OTHER -> throw IllegalArgumentException("It has to repeat in some way")
+            }
+            val names = repeat.weekDays.map { DAYS.keys.elementAt(it - 1) }
+            // The first Monday of each of its months. With the position apart, it would be the first one of the year.
+            val isNth = repeat.position != null && names.size == 1
+            return listOfNotNull(
+                "FREQ=$every",
+                "INTERVAL=${repeat.interval}".takeIf { repeat.interval > 1 },
+                "BYMONTH=${repeat.months.joinToString(",")}".takeIf { repeat.months.isNotEmpty() },
+                "BYMONTHDAY=${repeat.monthDays.joinToString(",")}".takeIf { repeat.monthDays.isNotEmpty() },
+                "BYDAY=${names.joinToString(",") { if (isNth) "${repeat.position}$it" else it }}"
+                    .takeIf { names.isNotEmpty() },
+                "BYSETPOS=${repeat.position}".takeIf { repeat.position != null && !isNth },
+                repeat.until?.let { "UNTIL=${endOf(LocalDate.fromEpochDays(it), hasTime, device).toIcs()}" }
+                    ?: repeat.count?.let { "COUNT=$it" }
+            ).joinToString(";")
+        }
+
+        private fun endOf(day: LocalDate, hasTime: Boolean, device: TimeZone): IcsDate = if (!hasTime) IcsDate(day) else
+            IcsDate.chosen(TaskDate(day.toEpochDays(), LAST_MINUTE), device, like = null)
+
+        private const val LAST_MINUTE = 24 * 60 - 1
 
         /** @return null if there is something in it that is not understood. */
         fun parse(text: String): RepeatRule? {

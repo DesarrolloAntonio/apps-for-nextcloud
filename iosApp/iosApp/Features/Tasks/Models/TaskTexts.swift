@@ -81,7 +81,16 @@ extension NextcloudTask {
 }
 
 extension TaskRepeat {
-    var text: String {
+    /// "Every 2 weeks · Mon, Fri · until Jan 31, 2027"
+    var text: String { [shortText, endText].compactMap { $0 }.joined(separator: " · ") }
+
+    /// Without its end.
+    var shortText: String {
+        let months = months.isEmpty ? nil : months.map { Self.monthName($0.intValue) }.joined(separator: ", ")
+        return [oftenText, months, daysText].compactMap { $0 }.joined(separator: " · ")
+    }
+
+    private var oftenText: String {
         let interval = Int(interval)
         let isEach = interval == 1
         switch every {
@@ -92,18 +101,128 @@ extension TaskRepeat {
         default: return String(localized: "It repeats")
         }
     }
+
+    /// `nil` when it is the day of the task, which is not told, and when it would only be a part.
+    private var daysText: String? {
+        guard isWhole else { return nil }
+        if !monthDays.isEmpty {
+            let days = monthDays.map { "\($0.intValue)" }.joined(separator: ", ")
+            return monthDays.count == 1 ? String(localized: "day \(days)") : String(localized: "days \(days)")
+        }
+        let days = weekDays.map(\.intValue)
+        if days.isEmpty { return nil }
+        if let position { return Self.positionText(position.intValue, Self.daysName(days)) }
+        return days.map { Self.weekDayName($0) }.joined(separator: ", ")
+    }
+
+    private var endText: String? {
+        if let until { return String(localized: "until \(Self.dayText(until.int64Value))") }
+        return count.map { String(localized: "\($0.intValue) times") }
+    }
+
+    static func dayText(_ epochDay: Int64) -> String {
+        TaskDate(epochDay: epochDay, minuteOfDay: nil).text(.dateTime.year().month(.abbreviated).day())
+    }
+
+    /// From 1, Monday. The ones of the system begin on Sunday.
+    static func weekDayName(_ day: Int, isWhole: Bool = false) -> String {
+        let symbols = isWhole ? Calendar.current.standaloneWeekdaySymbols : Calendar.current.shortStandaloneWeekdaySymbols
+        return symbols[day % 7]
+    }
+
+    static func monthName(_ month: Int) -> String { Calendar.current.shortStandaloneMonthSymbols[month - 1] }
+
+    static let everyDay = Array(1...7)
+    static let workdays = Array(1...5)
+    static let weekend = [6, 7]
+
+    static func daysName(_ days: [Int]) -> String {
+        switch days {
+        case everyDay: return String(localized: "repeat.day", defaultValue: "day")
+        case workdays: return String(localized: "repeat.weekday", defaultValue: "weekday")
+        case weekend: return String(localized: "repeat.weekend_day", defaultValue: "weekend day")
+        default: return days.map { weekDayName($0, isWhole: true) }.joined(separator: ", ")
+        }
+    }
+
+    static let positions = [1, 2, 3, 4, 5, -2, -1]
+
+    /// "first Monday", "last weekday"
+    static func positionText(_ position: Int, _ days: String) -> String {
+        switch position {
+        case 1: return String(localized: "first \(days)")
+        case 2: return String(localized: "second \(days)")
+        case 3: return String(localized: "third \(days)")
+        case 4: return String(localized: "fourth \(days)")
+        case 5: return String(localized: "fifth \(days)")
+        case -2: return String(localized: "second to last \(days)")
+        default: return String(localized: "last \(days)")
+        }
+    }
 }
 
 extension TaskReminder {
-    func text(now: TaskDate) -> String {
+    /// With the dates of the task: for a whole day the time is told and, with both, from which of them it is counted.
+    func text(now: TaskDate, dates: TaskDates) -> String {
         if let at { return at.fullText(now: now) }
         let minutes = minutesBefore?.intValue ?? 0
-        let day = 24 * 60
+        let date = isFromStart ? dates.start : dates.due
+        let text = date != nil && date?.minuteOfDay == nil ? Self.wholeDayText(minutes) : Self.timeText(minutes)
+        if date != nil && (dates.start == nil || dates.due == nil) { return text }
+        return isFromStart ? String(localized: "\(text) · start") : String(localized: "\(text) · due")
+    }
+
+    /// "1 day before, 9:00"
+    private static func wholeDayText(_ minutesBefore: Int) -> String {
+        let moment = TaskDate(epochDay: 0, minuteOfDay: nil).plusMinutes(minutes: Int32(-minutesBefore))
+        let time = moment.timeText ?? ""
+        let days = Int(moment.epochDay)
+        if days == 0 { return String(localized: "Same day, \(time)") }
+        return "\(timeText(-days * day)), \(time)"
+    }
+
+    static let hour = 60
+    static let day = 24 * hour
+    static let week = 7 * day
+
+    private static func timeText(_ minutesBefore: Int) -> String {
+        let isAfter = minutesBefore < 0
+        let minutes = abs(minutesBefore)
         if minutes == 0 { return String(localized: "On time") }
-        if minutes < 0 { return String(localized: "\(-minutes) minutes after") }
-        if minutes % day == 0 { return String(localized: "\(minutes / day) days before") }
-        if minutes % 60 == 0 { return String(localized: "\(minutes / 60) hours before") }
-        return String(localized: "\(minutes) minutes before")
+        if minutes % week == 0 {
+            let weeks = minutes / week
+            return isAfter ? String(localized: "\(weeks) weeks after") : String(localized: "\(weeks) weeks before")
+        }
+        if minutes % day == 0 {
+            let days = minutes / day
+            return isAfter ? String(localized: "\(days) days after") : String(localized: "\(days) days before")
+        }
+        if minutes % hour == 0 {
+            let hours = minutes / hour
+            return isAfter ? String(localized: "\(hours) hours after") : String(localized: "\(hours) hours before")
+        }
+        return isAfter ? String(localized: "\(minutes) minutes after") : String(localized: "\(minutes) minutes before")
+    }
+}
+
+extension TaskStatus {
+    var shownName: String {
+        switch self {
+        case .inProcess: return String(localized: "status.in_process", defaultValue: "In progress")
+        case .completed: return String(localized: "status.completed", defaultValue: "Completed")
+        case .cancelled: return String(localized: "status.cancelled", defaultValue: "Cancelled")
+        default: return String(localized: "status.needs_action", defaultValue: "To do")
+        }
+    }
+}
+
+extension TaskAccess {
+    var shownName: String {
+        switch self {
+        case .confidential: return String(localized: "Only that there is a task")
+        case .private_: return String(localized: "It is not seen")
+        default: return String(localized: "Everything is seen")
+        }
     }
 }
 
@@ -149,8 +268,14 @@ extension ComposeApp.TasksSortBy {
     var shownName: String {
         switch self {
         case .due: return String(localized: "Due date")
+        case .start: return String(localized: "Start date")
         case .priority: return String(localized: "Priority")
+        case .created: return String(localized: "sort.created", defaultValue: "Created")
+        case .modified: return String(localized: "sort.modified", defaultValue: "Last modified")
+        case .completed: return String(localized: "sort.completed", defaultValue: "Completed")
+        case .tags: return String(localized: "Tags")
         case .title: return String(localized: "Name")
+        case .manual: return String(localized: "sort.manual", defaultValue: "Manual")
         default: return String(localized: "sort.smart", defaultValue: "Smart")
         }
     }
@@ -160,6 +285,13 @@ extension String {
     /// Whether this is what is left of `old` by the key for a new line, which in a text without lines is the one to
     /// finish. It goes where the cursor is, or in the place of what was selected.
     func isFinished(from old: String) -> Bool { count(where: \.isNewline) == 1 && count <= old.count + 1 }
+
+    /// The pages named in it.
+    var links: [URL] {
+        let detector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue)
+        let found = detector?.matches(in: self, range: NSRange(startIndex..., in: self)) ?? []
+        return found.compactMap(\.url).filter { ["http", "https"].contains($0.scheme?.lowercased()) }
+    }
 
     /// Several lines that are pasted, as one.
     var inOneLine: String { String(map { $0.isNewline ? " " : $0 }) }

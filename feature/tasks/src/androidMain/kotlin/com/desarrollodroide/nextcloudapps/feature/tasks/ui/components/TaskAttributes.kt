@@ -9,11 +9,13 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.FlowRowScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -34,7 +36,8 @@ import com.desarrollodroide.nextcloudapps.ui.R as UiR
 /**
  * Something a task has: only what has a value gets a line.
  *
- * @property onEdit null for what this app only shows.
+ * @property onClick opens it somewhere else, as a page.
+ * @property onEdit null if it cannot be changed.
  * @property menu what opens on it when it is edited.
  */
 internal class TaskAttribute(
@@ -80,7 +83,7 @@ private fun AttributeRow(attribute: TaskAttribute, shape: Shape) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp),
             modifier = Modifier
-                .then((attribute.onEdit ?: attribute.onClick)?.let { Modifier.clickable(onClick = it) } ?: Modifier)
+                .then((attribute.onClick ?: attribute.onEdit)?.let { Modifier.clickable(onClick = it) } ?: Modifier)
                 .padding(horizontal = 14.dp, vertical = 11.dp)
         ) {
             Box(
@@ -113,7 +116,21 @@ private fun AttributeRow(attribute: TaskAttribute, shape: Shape) {
                 )
                 attribute.menu?.invoke()
             }
-            if (attribute.onEdit != null) {
+            if (attribute.onEdit != null && attribute.onClick != null) {
+                // The row opens it, so changing it needs a place of its own.
+                IconButton(
+                    onClick = attribute.onEdit,
+                    // In line with the pencils that are only a drawing.
+                    modifier = Modifier.offset(x = 10.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Edit,
+                        contentDescription = stringResource(UiR.string.common_edit_item, attribute.label),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+            } else if (attribute.onEdit != null) {
                 Icon(
                     imageVector = Icons.Outlined.Edit,
                     contentDescription = stringResource(UiR.string.common_edit),

@@ -214,6 +214,109 @@ final class TasksUITest: BaseUITest {
         XCTAssert(app.buttons["tasks_new_task"].exists, "Nothing new can be written from the lists")
     }
 
+    /// One by one, and each one is looked for in the file of the task.
+    func testDetail_everythingItCanHave_isChangedFromIt() throws {
+        try server.put("qa-whole", "qa whole", lines: ["DUE;VALUE=DATE:20270104", "X-OTHER-APP:keep me"])
+        launchAppAuthenticated()
+        openList()
+        openTask("qa whole")
+
+        add("repeat")
+        app.segmentedControls.buttons["Month"].tap()
+        tap("tasks_repeat_save")
+        try server.waitForTask(with: "UID:qa-whole", "RRULE:FREQ=MONTHLY")
+
+        add("reminder")
+        tap("tasks_reminder_\(24 * 60 - 9 * 60)")
+        tap("tasks_reminders_save")
+        try server.waitForTask(with: "UID:qa-whole", "TRIGGER;RELATED=END:-PT15H", "ACTION:DISPLAY")
+
+        add("location")
+        write("Calle Mayor 1", in: "tasks_line")
+        tap("tasks_line_save")
+        add("url")
+        write("example.com", in: "tasks_line")
+        tap("tasks_line_save")
+        try server.waitForTask(with: "UID:qa-whole", "LOCATION:Calle Mayor 1", "URL:example.com")
+
+        add("status")
+        app.buttons["In progress"].firstMatch.tap()
+        add("access")
+        app.buttons["It is not seen"].firstMatch.tap()
+        try server.waitForTask(with: "UID:qa-whole", "STATUS:IN-PROCESS", "CLASS:PRIVATE", "X-OTHER-APP:keep me")
+    }
+
+    func testMenuOfARow_pinsPutsInsideAndDuplicates() throws {
+        try server.put("qa-inner", "qa inner")
+        try server.put("qa-outer", "qa outer")
+        launchAppAuthenticated()
+        openList()
+
+        choose("task_pin", for: "qa inner")
+        try server.waitForTask(with: "UID:qa-inner", "X-PINNED:true")
+        app.buttons["Mark as important: qa inner"].firstMatch.tap()
+        try server.waitForTask(with: "UID:qa-inner", "PRIORITY:1")
+
+        choose("task_put_inside", for: "qa inner")
+        let parent = app.buttons.matching(
+            NSPredicate(format: "identifier BEGINSWITH 'tasks_parent_' AND label BEGINSWITH 'qa outer'")
+        ).firstMatch
+        XCTAssert(parent.waitForExistence(timeout: timeout), "It cannot go inside the other one")
+        parent.tap()
+        try server.waitForTask(with: "UID:qa-inner", "RELATED-TO:qa-outer")
+
+        choose("task_duplicate", for: "qa outer")
+        // With what it has inside.
+        for _ in 0..<30 where try server.tasks().filter({ $0.contains("SUMMARY:qa inner") }).count < 2 { waitFor(1) }
+        XCTAssertEqual(try server.tasks().filter { $0.contains("SUMMARY:qa inner") }.count, 2)
+        XCTAssertEqual(try server.tasks().filter { $0.contains("SUMMARY:qa outer") }.count, 2)
+    }
+
+    func testLinesPasted_areATaskEach() throws {
+        launchAppAuthenticated()
+        openList()
+        app.buttons["tasks_new_task"].tap()
+        let title = app.descendants(matching: .any)["tasks_new_task_title"].firstMatch
+        XCTAssert(title.waitForExistence(timeout: timeout))
+        UIPasteboard.general.string = "- qa trip\n    - qa tickets\n- qa garden"
+        title.press(forDuration: 1.2)
+        let paste = app.menuItems["Paste"].firstMatch
+        XCTAssert(paste.waitForExistence(timeout: timeout), "It cannot be pasted")
+        paste.tap()
+        let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow Paste"]
+        if allow.waitForExistence(timeout: 3) { allow.tap() }
+        XCTAssert(app.buttons["tasks_add"].label.contains("3"), "It does not say that there are three")
+        app.buttons["tasks_add"].tap()
+
+        try server.waitForTask(with: "SUMMARY:qa tickets", "RELATED-TO:")
+        try server.waitForTask(with: "SUMMARY:qa garden")
+    }
+
+    func testOptions_trashAndSharing_open() throws {
+        try server.put("qa-bin", "qa bin")
+        launchAppAuthenticated()
+        openList()
+        openTask("qa bin")
+        app.buttons["task_more"].tap()
+        app.buttons["task_delete"].tap()
+        // It does not go until it cannot be taken back.
+        for _ in 0..<40 where try server.tasks().contains(where: { $0.contains("UID:qa-bin") }) { waitFor(1) }
+
+        app.buttons["tasks_list_menu"].firstMatch.tap()
+        tap("tasks_share_list")
+        XCTAssert(waitForText("Only you see it"), "It does not say who sees the list")
+        tap("tasks_close")
+
+        if app.navigationBars.buttons["BackButton"].exists { goBack() }
+        let trash = app.buttons["tasks_trash"]
+        for _ in 0..<6 where !isOnScreen(trash) { app.swipeUp() }
+        trash.tap()
+        let restore = app.buttons["Restore qa bin"].firstMatch
+        XCTAssert(restore.waitForExistence(timeout: longTimeout), "What was deleted is not in the bin")
+        restore.tap()
+        try server.waitForTask(with: "UID:qa-bin")
+    }
+
     // MARK: - Steps
 
     private func openList() {
@@ -240,6 +343,37 @@ final class TasksUITest: BaseUITest {
         for _ in 0..<6 where !isOnScreen(row) { app.swipeUp() }
         row.tap()
         XCTAssert(app.descendants(matching: .any)["task_title"].waitForExistence(timeout: timeout), "It did not open")
+    }
+
+    /// Touches the button that puts something the open task does not have.
+    private func add(_ what: String) {
+        let button = app.buttons["task_add_\(what)"].firstMatch
+        XCTAssert(button.waitForExistence(timeout: timeout), "There is no way to add \(what)")
+        for _ in 0..<4 where !isOnScreen(button) { app.swipeUp() }
+        button.tap()
+        waitFor(shortWait)
+    }
+
+    private func tap(_ identifier: String) {
+        let button = app.descendants(matching: .any)[identifier].firstMatch
+        XCTAssert(button.waitForExistence(timeout: timeout), "There is no \(identifier)")
+        for _ in 0..<4 where !isOnScreen(button) { app.swipeUp() }
+        button.tap()
+        waitFor(shortWait)
+    }
+
+    private func write(_ text: String, in identifier: String) {
+        let field = app.descendants(matching: .any)[identifier].firstMatch
+        XCTAssert(field.waitForExistence(timeout: timeout), "There is no \(identifier)")
+        field.tap()
+        field.typeText(text)
+    }
+
+    private func choose(_ action: String, for title: String) {
+        let row = row(title)
+        XCTAssert(row.waitForExistence(timeout: longTimeout), "'\(title)' is not there")
+        row.press(forDuration: 1.2)
+        tap(action)
     }
 
     private func goBack() {

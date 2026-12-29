@@ -7,8 +7,8 @@ struct TaskSectionsView: View {
     @ObservedObject var model: TasksModel
     /// The one that is open beside the list, on an iPad.
     var selectedTaskId: Int64?
+    @Binding var sheet: TasksSheet?
     let onOpenTask: (Int64) -> Void
-    let onOpenProblems: () -> Void
     /// Where the week goes for the tasks of today, which it only counts.
     let onOpenToday: () -> Void
 
@@ -25,7 +25,7 @@ struct TaskSectionsView: View {
     var body: some View {
         ScrollViewReader { scroll in
             List {
-                if !state.problems.isEmpty || lockedList != nil {
+                if !state.problems.isEmpty || lockedList != nil || !state.tagFilter.isEmpty {
                     SwiftUI.Section { notices }
                 }
                 ForEach(model.sections) { section in
@@ -60,29 +60,19 @@ struct TaskSectionsView: View {
 
     private func rows(_ section: TasksModel.Section) -> some View {
         ForEach(section.rows) { item in
-            let task = item.row.task
+            let isDone = item.row.task.status == .completed
             TaskRowView(
-                row: item.row,
-                now: state.now,
-                isSelected: item.id == selectedTaskId,
-                onOpen: { onOpenTask(item.id) },
-                onSetDone: { isDone in
-                    withAnimation { model.perform { $0.setDone(taskId: item.id, isDone: isDone) } }
-                },
-                onToggleSubtasks: {
-                    withAnimation(.snappy) {
-                        model.perform { $0.setExpanded(taskId: item.id, isExpanded: !item.row.isExpanded) }
-                    }
-                }
+                row: item.row, now: state.now, isSelected: item.id == selectedTaskId, model: model, sheet: $sheet,
+                onOpen: { onOpenTask(item.id) }
             )
             .swipeActions(edge: .leading, allowsFullSwipe: true) {
                 if item.row.canChange {
                     Button {
-                        model.perform { $0.setDone(taskId: item.id, isDone: !task.isClosed) }
+                        model.perform { $0.setDone(taskId: item.id, isDone: !isDone) }
                     } label: {
                         SwiftUI.Label(
-                            task.isClosed ? "Mark as not done" : "Mark as done",
-                            systemImage: task.isClosed ? "arrow.uturn.backward" : "checkmark"
+                            isDone ? "Mark as not done" : "Mark as done",
+                            systemImage: isDone ? "arrow.uturn.backward" : "checkmark"
                         )
                     }
                     .tint(MistScheme.current(colorScheme).ok)
@@ -98,7 +88,29 @@ struct TaskSectionsView: View {
                 }
             }
             .taskListRow(isSelected: item.id == selectedTaskId)
+            .moveDisabled(!state.canArrange || section.kind == .done || !item.row.canChange)
         }
+        .onMove { from, to in move(section, from: from, to: to) }
+    }
+
+    /// A task stays among the ones it goes with: inside the same one.
+    private func move(_ section: TasksModel.Section, from: IndexSet, to: Int) {
+        guard let at = from.first else { return }
+        let rows = section.rows.map(\.row)
+        let depth = rows[at].depth
+        let start = (rows[..<at].lastIndex { $0.depth < depth } ?? -1) + 1
+        let end = rows[at...].firstIndex { $0.depth < depth } ?? rows.count
+        var siblings: [Int64] = []
+        var place = 0
+        for index in start..<end where rows[index].depth == depth {
+            if index == at { continue }
+            // Left in the middle of what another one has inside, it goes after that one.
+            if index < to { place = siblings.count + 1 }
+            siblings.append(rows[index].task.id)
+        }
+        let id = rows[at].task.id
+        siblings.insert(id, at: place)
+        model.perform { $0.putInPlace(taskId: id, taskIds: siblings.map(KotlinLong.init(value:))) }
     }
 
     @ViewBuilder
@@ -182,8 +194,30 @@ struct TaskSectionsView: View {
 
     @ViewBuilder
     private var notices: some View {
+        if !state.tagFilter.isEmpty {
+            FlowLayout {
+                ForEach(state.tagFilter.sorted(), id: \.self) { tag in
+                    Button {
+                        withAnimation(.snappy) { model.perform { $0.filterBy(tags: state.tagFilter.subtracting([tag])) } }
+                    } label: {
+                        HStack(spacing: 7) {
+                            Text(tag).lineLimit(1)
+                            Image(systemName: "xmark").font(.system(size: 11, weight: .bold))
+                        }
+                        .font(.system(size: 15, weight: .medium))
+                        .fingerSized()
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(String(localized: "Remove the tag \(tag)"))
+                }
+            }
+            .padding(.horizontal, 18)
+            .padding(.vertical, 14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .taskListRow()
+        }
         if !state.problems.isEmpty {
-            Button(action: onOpenProblems) {
+            Button { sheet = .problems } label: {
                 NoticeRow(
                     text: String(localized: "\(state.problems.count) tasks need you"), icon: "icloud.slash",
                     accent: .rose
@@ -217,10 +251,12 @@ struct TaskSectionsView: View {
 
     private var nothingText: String {
         if isSearch { return String(localized: "No task has that") }
+        if !state.tagFilter.isEmpty { return String(localized: "No task here has those tags") }
         switch state.view {
         case .today: return String(localized: "Nothing for today")
         case .week: return String(localized: "Nothing for the next 7 days")
         case .important: return String(localized: "Nothing important")
+        case .current: return String(localized: "Nothing to do right now")
         case .completed: return String(localized: "Nothing completed yet")
         default: return String(localized: "No tasks here")
         }

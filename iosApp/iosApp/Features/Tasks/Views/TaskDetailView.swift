@@ -27,6 +27,7 @@ struct TaskDetailView: View {
                 TaskNotes(task: task, canChange: canChange) { notes, from in
                     model.perform { [id = task.id] in $0.setNotes(taskId: id, notes: notes, from: from) }
                 }
+                since
             }
             .padding(.top, 4)
             .padding(.bottom, 40)
@@ -35,6 +36,18 @@ struct TaskDetailView: View {
         // What is being written in one task must not end up in the next one that is opened.
         .id(task.id)
         .accessibilityIdentifier("task_detail")
+    }
+
+    /// When it was created and changed for the last time.
+    private var since: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            if let created = task.createdAt { Text("Created: \(created.fullText(now: now))") }
+            if let modified = task.modifiedAt { Text("Modified: \(modified.fullText(now: now))") }
+        }
+        .font(.system(size: 13))
+        .foregroundStyle(MistScheme.current(colorScheme).secondary)
+        .padding(.horizontal, MistScheme.pad + 6)
+        .padding(.top, 20)
     }
 
     // MARK: - Header
@@ -60,6 +73,15 @@ struct TaskDetailView: View {
                         .multilineTextAlignment(.leading)
                 }
             }
+            // Where it is written, they cannot be touched.
+            ForEach(task.title.links, id: \.self) { link in
+                Link(destination: link) {
+                    SwiftUI.Label((link.host() ?? "") + link.path(), systemImage: "link")
+                        .font(.system(size: 15, weight: .medium))
+                        .lineLimit(1)
+                }
+                .accessibilityIdentifier("task_title_link")
+            }
             if !task.tags.isEmpty {
                 let tags = FlowLayout(spacing: 7) { ForEach(task.tags, id: \.self) { MistChip($0) } }
                 if canChange {
@@ -76,18 +98,20 @@ struct TaskDetailView: View {
     }
 
     private var doneButton: some View {
-        let ink = task.isClosed ? accent.mistInk(dark: colorScheme == .dark) : accent.mistOnColor
+        // One that was cancelled can still be done.
+        let isDone = task.status == .completed
+        let ink = isDone ? accent.mistInk(dark: colorScheme == .dark) : accent.mistOnColor
         return Button {
-            withAnimation { model.perform { $0.setDone(taskId: task.id, isDone: !task.isClosed) } }
+            withAnimation { model.perform { $0.setDone(taskId: task.id, isDone: !isDone) } }
         } label: {
             SwiftUI.Label(
-                task.isClosed ? "Mark as not done" : "Mark as done",
-                systemImage: task.isClosed ? "arrow.uturn.backward" : "checkmark"
+                isDone ? "Mark as not done" : "Mark as done",
+                systemImage: isDone ? "arrow.uturn.backward" : "checkmark"
             )
             .font(.system(size: 17, weight: .semibold))
             .foregroundStyle(ink)
             .frame(maxWidth: .infinity, minHeight: 50)
-            .background(Capsule().fill(task.isClosed ? accent.opacity(0.16) : accent))
+            .background(Capsule().fill(isDone ? accent.opacity(0.16) : accent))
             .contentShape(Capsule())
         }
         .buttonStyle(ScaleButtonStyle())
@@ -104,19 +128,30 @@ struct TaskDetailView: View {
 
     // MARK: - What it has
 
-    /// Only what has a value gets a line. What this app does not let change is told too: other apps set it, and it
-    /// counts.
+    /// Only what has a value gets a line.
     @ViewBuilder
     private var attributes: some View {
         if canChange || hasAttributes {
             MistGroup(radius: MistScheme.smallRadius) {
                 SeparatedRows {
-                    if task.isClosed, let completedAt = task.completedAt {
-                        TaskAttribute(
-                            icon: "calendar.badge.checkmark",
-                            label: String(localized: "task.done", defaultValue: "Done"),
-                            value: completedAt.fullText(now: now)
-                        )
+                    if task.status != .needsAction {
+                        statusMenu {
+                            TaskAttribute(
+                                icon: "circle.dotted.circle", label: String(localized: "Status"), value: task.status.shownName,
+                                isEditable: canChange
+                            )
+                        }
+                        .accessibilityIdentifier("task_status")
+                    }
+                    if task.status == .completed, let completedAt = task.completedAt {
+                        editable {
+                            TaskAttribute(
+                                icon: "calendar.badge.checkmark",
+                                label: String(localized: "task.done", defaultValue: "Done"),
+                                value: completedAt.fullText(now: now), isEditable: canChange
+                            )
+                        } action: { sheet = .completedAt(task) }
+                            .accessibilityIdentifier("task_completed_at")
                     }
                     dates
                     if task.priority > 0 {
@@ -136,7 +171,7 @@ struct TaskDetailView: View {
     }
 
     private var hasAttributes: Bool {
-        task.isClosed && task.completedAt != nil || task.due != nil || task.start != nil || task.priority > 0
+        task.status != .needsAction || task.access != .public_ || task.due != nil || task.start != nil || task.priority > 0
             || hasProgress || task.repeat != nil || !task.reminders.isEmpty
             || !task.location.isBlank || !task.url.isBlank
     }
@@ -178,74 +213,173 @@ struct TaskDetailView: View {
     @ViewBuilder
     private var others: some View {
         if hasProgress {
-            TaskAttribute(
-                icon: "chart.line.uptrend.xyaxis", label: String(localized: "Progress"),
-                value: (Double(task.percent) / 100).formatted(.percent)
-            )
+            editable {
+                TaskAttribute(
+                    icon: "chart.line.uptrend.xyaxis", label: String(localized: "Progress"),
+                    value: (Double(task.percent) / 100).formatted(.percent), isEditable: canChange
+                )
+            } action: { sheet = .progress(task) }
+                .accessibilityIdentifier("task_progress")
         }
         if let repeats = task.repeat {
-            TaskAttribute(icon: "repeat", label: String(localized: "Repeats"), value: repeats.text)
+            editable {
+                TaskAttribute(
+                    icon: "repeat", label: String(localized: "Repeats"), value: repeats.text, isEditable: canChange
+                )
+            } action: { sheet = .repetition(task) }
+                .accessibilityIdentifier("task_repeat")
         }
         if !task.reminders.isEmpty {
-            TaskAttribute(
-                icon: "bell", label: String(localized: "Reminder · set in another app"),
-                value: task.reminders.map { $0.text(now: now) }.joined(separator: "\n")
-            )
+            let dates = TaskDates(start: task.start, due: task.due)
+            editable {
+                TaskAttribute(
+                    icon: "bell", label: String(localized: "Reminders"),
+                    value: task.reminders.map { $0.text(now: now, dates: dates) }.joined(separator: "\n"),
+                    isEditable: canChange
+                )
+            } action: { sheet = .reminders(task) }
+                .accessibilityIdentifier("task_reminders")
         }
         if !task.location.isBlank {
-            TaskAttribute(
-                icon: "mappin.and.ellipse", label: String(localized: "task.location", defaultValue: "Location"),
-                value: task.location
-            )
+            opened(
+                "mappin.and.ellipse", String(localized: "task.location", defaultValue: "Location"), task.location,
+                // A page, or something to look for in a map.
+                to: task.location.links.first ?? Self.map(of: task.location)
+            ) { sheet = .location(task) }
+                .accessibilityIdentifier("task_location")
         }
         if !task.url.isBlank {
-            let row = TaskAttribute(
-                icon: "link", label: String(localized: "Link"), value: task.url, isLink: page != nil
-            )
-            if let page {
-                Link(destination: page) { row }.buttonStyle(.plain)
-            } else {
-                row
+            opened("link", String(localized: "Link"), task.url, to: page) { sheet = .url(task) }
+                .accessibilityIdentifier("task_url")
+        }
+        if task.access != .public_ {
+            accessMenu {
+                TaskAttribute(
+                    icon: "lock", label: String(localized: "When the list is shared"), value: task.access.shownName,
+                    isEditable: isOwn
+                )
             }
+            .accessibilityIdentifier("task_access")
         }
     }
 
-    /// Only a page is opened: another app may have written any other thing there.
-    private var page: URL? {
-        guard let url = URL(string: task.url), ["http", "https"].contains(url.scheme?.lowercased()) else { return nil }
-        return url
+    /// The row opens what it says somewhere else, so changing it has its own button.
+    private func opened(
+        _ icon: String, _ label: String, _ value: String, to url: URL?, onEdit: @escaping () -> Void
+    ) -> some View {
+        HStack(spacing: 0) {
+            let row = TaskAttribute(icon: icon, label: label, value: value, isLink: url != nil)
+            if let url { Link(destination: url) { row }.buttonStyle(.plain) } else { row }
+            if canChange {
+                Button(action: onEdit) {
+                    Image(systemName: "pencil")
+                        .font(.system(size: 16, weight: .medium))
+                        .foregroundStyle(MistScheme.current(colorScheme).secondary)
+                        .frame(width: 48, height: 48)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(String(localized: "Edit \(label)"))
+            }
+        }
+        .accessibilityElement(children: .contain)
     }
+
+    private static func map(of place: String) -> URL? {
+        var components = URLComponents(string: "https://maps.apple.com/")
+        components?.queryItems = [URLQueryItem(name: "q", value: place)]
+        return components?.url
+    }
+
+    /// Only a page is opened: another app may have written any other thing there. Many are written without how they
+    /// begin.
+    private var page: URL? {
+        let found = task.url.links.first
+        return found?.absoluteString.contains(task.url) == true ? found : nil
+    }
+
+    /// Who sees it is for the owner of the list to say.
+    private var isOwn: Bool { canChange && detail.list?.isShared == false }
 
     /// What the task does not have, as buttons to put it.
     @ViewBuilder
     private var missing: some View {
-        if canChange && (task.due == nil || task.start == nil || task.priority == 0 || task.tags.isEmpty) {
+        if canChange {
             FlowLayout {
-                if task.due == nil {
-                    Button { sheet = .dates(task, startsWithStart: false) } label: {
-                        MistAddPill(String(localized: "Due date"))
-                    }
-                    .accessibilityIdentifier("task_add_due")
-                }
-                if task.start == nil {
-                    Button { sheet = .dates(task, startsWithStart: true) } label: {
-                        MistAddPill(String(localized: "Start date"))
-                    }
-                    .accessibilityIdentifier("task_add_start")
-                }
+                if task.due == nil { add("Due date", "task_add_due") { sheet = .dates(task, startsWithStart: false) } }
+                if task.start == nil { add("Start date", "task_add_start") { sheet = .dates(task, startsWithStart: true) } }
                 if task.priority == 0 {
                     priorityMenu { MistAddPill(String(localized: "Priority")) }
                         .accessibilityIdentifier("task_add_priority")
                 }
-                if task.tags.isEmpty {
-                    Button { sheet = .tags(task) } label: { MistAddPill(String(localized: "Tags")) }
-                        .accessibilityIdentifier("task_add_tags")
+                if task.tags.isEmpty { add("Tags", "task_add_tags") { sheet = .tags(task) } }
+                if task.status == .needsAction {
+                    statusMenu { MistAddPill(String(localized: "Status")) }.accessibilityIdentifier("task_add_status")
+                }
+                if task.percent == 0 && !task.isClosed { add("Progress", "task_add_progress") { sheet = .progress(task) } }
+                // It is counted from one of its dates.
+                if task.repeat == nil && (task.due ?? task.start) != nil {
+                    add("Repeat", "task_add_repeat") { sheet = .repetition(task) }
+                }
+                if task.reminders.isEmpty { add("Reminder", "task_add_reminder") { sheet = .reminders(task) } }
+                if task.location.isBlank {
+                    Button { sheet = .location(task) } label: {
+                        MistAddPill(String(localized: "task.location", defaultValue: "Location"))
+                    }
+                    .accessibilityIdentifier("task_add_location")
+                }
+                if task.url.isBlank { add("Link", "task_add_url") { sheet = .url(task) } }
+                if task.access == .public_ && isOwn {
+                    accessMenu { MistAddPill(String(localized: "When the list is shared")) }
+                        .accessibilityIdentifier("task_add_access")
                 }
             }
             .buttonStyle(.plain)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 14)
             .padding(.vertical, 13)
+        }
+    }
+
+    private func add(
+        _ name: String.LocalizationValue, _ identifier: String, action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) { MistAddPill(String(localized: name)) }.accessibilityIdentifier(identifier)
+    }
+
+    @ViewBuilder
+    private func statusMenu(@ViewBuilder label: () -> some View) -> some View {
+        choice(
+            "Status", canChange, TaskStatus.entries, \.shownName, chosen: task.status,
+            choose: { status in withAnimation { model.perform { $0.setStatus(taskId: task.id, status: status) } } },
+            label: label
+        )
+    }
+
+    @ViewBuilder
+    private func accessMenu(@ViewBuilder label: () -> some View) -> some View {
+        choice(
+            "When the list is shared", isOwn, TaskAccess.entries, \.shownName, chosen: task.access,
+            choose: { access in model.perform { $0.setAccess(taskId: task.id, access: access) } }, label: label
+        )
+    }
+
+    @ViewBuilder
+    private func choice<Option: Hashable>(
+        _ title: LocalizedStringKey, _ isOn: Bool, _ options: [Option], _ name: KeyPath<Option, String>, chosen: Option,
+        choose: @escaping (Option) -> Void, @ViewBuilder label: () -> some View
+    ) -> some View {
+        if isOn {
+            Menu {
+                Picker(title, selection: Binding(get: { chosen }, set: { if $0 != chosen { choose($0) } })) {
+                    ForEach(options, id: \.self) { Text($0[keyPath: name]).tag($0) }
+                }
+            } label: {
+                label()
+            }
+            .buttonStyle(.plain)
+        } else {
+            label()
         }
     }
 
@@ -273,10 +407,10 @@ struct TaskDetailView: View {
     @ViewBuilder
     private var subtasks: some View {
         if !detail.subtasks.isEmpty || canChange {
-            let own = detail.subtasks.filter { $0.depth == 0 }
             TaskDetailHeader(
                 String(localized: "Subtasks"),
-                aside: own.isEmpty ? nil : String(localized: "\(own.count { $0.task.isClosed }) of \(own.count)")
+                aside: detail.subtasksCount == 0
+                    ? nil : String(localized: "\(Int(detail.subtasksDone)) of \(Int(detail.subtasksCount))")
             ) {
                 if canChange {
                     Button {
@@ -301,18 +435,7 @@ struct TaskDetailView: View {
                                     .padding(.leading, 52)
                             }
                             TaskRowView(
-                                row: item.row, now: now,
-                                onOpen: { onOpenTask(item.id) },
-                                onSetDone: { isDone in
-                                    withAnimation { model.perform { $0.setDone(taskId: item.id, isDone: isDone) } }
-                                },
-                                onToggleSubtasks: {
-                                    withAnimation(.snappy) {
-                                        model.perform {
-                                            $0.setExpanded(taskId: item.id, isExpanded: !item.row.isExpanded)
-                                        }
-                                    }
-                                }
+                                row: item.row, now: now, model: model, sheet: $sheet, onOpen: { onOpenTask(item.id) }
                             )
                         }
                     }

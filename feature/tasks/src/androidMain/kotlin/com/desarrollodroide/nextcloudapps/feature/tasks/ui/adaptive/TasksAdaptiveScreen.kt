@@ -47,7 +47,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.window.core.layout.WindowSizeClass
 import com.desarrollodroide.nextcloudapps.feature.tasks.ui.components.TasksPane
 import com.desarrollodroide.nextcloudapps.feature.tasks.ui.components.fullText
-import com.desarrollodroide.nextcloudapps.feature.tasks.ui.components.shownTitle
 import com.desarrollodroide.nextcloudapps.feature.tasks.ui.components.text
 import com.desarrollodroide.nextcloudapps.feature.tasks.ui.dialogs.AddTaskSheet
 import com.desarrollodroide.nextcloudapps.feature.tasks.ui.dialogs.FIRST_LIST_COLOR
@@ -59,14 +58,15 @@ import com.desarrollodroide.nextcloudapps.feature.tasks.ui.dialogs.newListId
 import com.desarrollodroide.nextcloudapps.feature.tasks.ui.models.TaskDraft
 import com.desarrollodroide.nextcloudapps.feature.tasks.ui.models.TasksUiState
 import com.desarrollodroide.nextcloudapps.feature.tasks.ui.models.TasksView
+import com.desarrollodroide.nextcloudapps.feature.tasks.viewmodel.TaskListsViewModel
 import com.desarrollodroide.nextcloudapps.feature.tasks.viewmodel.TasksViewModel
 import com.desarrollodroide.nextcloudapps.feature.ui.components.EmptyDetailPane
 import com.desarrollodroide.nextcloudapps.feature.ui.text.asString
 import com.desarrollodroide.nextcloudapps.model.tasks.NewTaskList
 import com.desarrollodroide.nextcloudapps.model.tasks.TaskAnswer
 import com.desarrollodroide.nextcloudapps.tasks.R
-import kotlinx.coroutines.launch
 import com.desarrollodroide.nextcloudapps.ui.R as UiR
+import kotlinx.coroutines.launch
 
 /**
  * Where one is, as the scaffold keeps it: a task, or what is shown in its list. It is a number because it has to
@@ -83,6 +83,7 @@ private fun Long.asView(): TasksView = if (this > 0) TasksView.LIST else TasksVi
 @Composable
 fun TasksAdaptiveScreen(
     viewModel: TasksViewModel,
+    listsViewModel: TaskListsViewModel,
     onBackClick: () -> Unit
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -100,6 +101,8 @@ fun TasksAdaptiveScreen(
     var isNewListOpen by rememberSaveable { mutableStateOf(false) }
     var draft by rememberSaveable(stateSaver = OptionalDraftSaver) { mutableStateOf<TaskDraft?>(null) }
     var isProblemsOpen by rememberSaveable { mutableStateOf(false) }
+    val doing = rememberListsDoing()
+    val actions = rememberTaskActions(viewModel, listsViewModel) { draft = viewModel.newDraft(parentId = it) }
 
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.onScreenOpened() }
 
@@ -203,18 +206,23 @@ fun TasksAdaptiveScreen(
                         ) { padding ->
                             TaskListsContent(
                                 state = state,
-                                views = TasksView.entries - TasksView.LIST,
+                                views = state.views,
                                 showsSelected = true,
                                 contentPadding = padding,
                                 onViewClick = { openPlace(it.asPlace()) },
                                 onListClick = { openPlace(it.id) },
-                                onNewListClick = { isNewListOpen = true }
+                                onNewListClick = { isNewListOpen = true },
+                                doing = doing,
+                                listsViewModel = listsViewModel
                             )
                         }
                     } else {
                         PhoneHome(
                             state = state,
                             viewModel = viewModel,
+                            actions = actions,
+                            doing = doing,
+                            listsViewModel = listsViewModel,
                             tab = tab,
                             onTabClick = { tab = it },
                             onBackClick = onBackClick,
@@ -232,6 +240,9 @@ fun TasksAdaptiveScreen(
                     TasksOfPlace(
                         state = state,
                         viewModel = viewModel,
+                        actions = actions,
+                        doing = doing,
+                        listsViewModel = listsViewModel,
                         onBackClick = if (isExpanded) null else ::goBack,
                         onTaskClick = ::openTask,
                         onTodayClick = { openPlace(TasksView.TODAY.asPlace()) },
@@ -247,9 +258,9 @@ fun TasksAdaptiveScreen(
                             detail = detail,
                             state = state,
                             viewModel = viewModel,
+                            actions = actions,
                             onBackClick = if (isExpanded) null else ::goBack,
-                            onTaskClick = ::openTask,
-                            onAddSubtask = { draft = viewModel.newDraft(parentId = detail.task.id) }
+                            onTaskClick = ::openTask
                         )
                     } ?: EmptyDetailPane(
                         icon = Icons.Filled.Checklist,
@@ -274,12 +285,16 @@ fun TasksAdaptiveScreen(
         AddTaskSheet(
             initial = initial,
             lists = state.writableLists,
-            parentTitle = state.openTask?.task?.takeIf { it.id == initial.parentId }?.shownTitle(),
+            parentTitle = initial.parentId?.let { viewModel.titleOf(it) }
+                ?.ifBlank { stringResource(R.string.tasks_untitled) },
             now = state.now,
             onAdd = { task, opens -> draft = null; viewModel.add(task, opens) },
+            onAddEach = { draft = null; viewModel.addEach(it) },
             onDismiss = { draft = null }
         )
     }
+    val views = if (isExpanded) TasksView.gathering else TasksView.gathering - Tab.entries.mapNotNull { it.view }.toSet()
+    ListsDoingHost(doing, views, state, viewModel, listsViewModel, snackbar)
     if (isProblemsOpen) Problems(state, viewModel, onDismiss = { isProblemsOpen = false })
 }
 

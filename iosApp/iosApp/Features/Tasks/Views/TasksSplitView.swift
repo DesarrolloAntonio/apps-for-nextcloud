@@ -66,8 +66,7 @@ struct TasksSplitView: View {
     private var sidebar: some View {
         ScrollView {
             TaskPlacesView(
-                model: model, places: [.today, .week, .important, .all, .completed], selected: model.place,
-                onOpen: show, onNewList: { sheet = .newList }
+                model: model, places: model.places, selected: model.place, sheet: $sheet, onOpen: show
             )
         }
         .scrollIndicators(.hidden)
@@ -89,8 +88,8 @@ struct TasksSplitView: View {
     private var tasks: some View {
         HStack(spacing: 0) {
             TaskSectionsView(
-                model: model, selectedTaskId: taskInPane, onOpenTask: { path = [$0] },
-                onOpenProblems: { sheet = .problems }, onOpenToday: { show(.today) }
+                model: model, selectedTaskId: taskInPane, sheet: $sheet, onOpenTask: { path = [$0] },
+                onOpenToday: { show(.today) }
             )
             if let taskInPane {
                 pane(taskInPane)
@@ -107,7 +106,8 @@ struct TasksSplitView: View {
         .toolbar {
             ToolbarItem(placement: .principal) { TasksTitle(title: model.placeName, detail: model.placeDetail) }
             ToolbarItemGroup(placement: .primaryAction) {
-                TasksSortMenu(model: model)
+                TasksSortMenu(model: model, sheet: $sheet)
+                TaskListMenu(model: model, sheet: $sheet)
                 NewTaskButton(model: model, sheet: $sheet)
             }
         }
@@ -118,9 +118,7 @@ struct TasksSplitView: View {
             if let detail = model.state.openTask, detail.task.id == taskId {
                 HStack(spacing: 4) {
                     Spacer()
-                    if detail.canChange {
-                        TaskMoreMenu(task: detail.task, model: model, sheet: $sheet).paneButton()
-                    }
+                    TaskMoreMenu(detail: detail, model: model, sheet: $sheet).paneButton()
                     Button { path = [] } label: { Image(systemName: "xmark") }
                         .accessibilityLabel("Close")
                         .paneButton()
@@ -157,9 +155,9 @@ private struct TaskScreenInStack: View {
         .background { MistBackground(spansSplitView: true) }
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            if let detail, detail.canChange {
+            if let detail {
                 ToolbarItem(placement: .primaryAction) {
-                    TaskMoreMenu(task: detail.task, model: model, sheet: $sheet)
+                    TaskMoreMenu(detail: detail, model: model, sheet: $sheet)
                 }
             }
         }

@@ -7,21 +7,30 @@ import com.desarrollodroide.nextcloudapps.domain.usecase.tasks.GetTasksUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.tasks.ManageTaskListsUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.tasks.ManageTasksUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.tasks.SyncTasksUseCase
+import com.desarrollodroide.nextcloudapps.domain.usecase.tasks.TasksPreferencesUseCase
 import com.desarrollodroide.nextcloudapps.feature.tasks.ui.models.TaskDraft
+import com.desarrollodroide.nextcloudapps.feature.tasks.ui.models.TaskRow
+import com.desarrollodroide.nextcloudapps.feature.tasks.ui.models.TasksFile
 import com.desarrollodroide.nextcloudapps.feature.tasks.ui.models.TasksSortBy
 import com.desarrollodroide.nextcloudapps.feature.tasks.ui.models.TasksUiState
 import com.desarrollodroide.nextcloudapps.feature.tasks.ui.models.TasksView
 import com.desarrollodroide.nextcloudapps.feature.tasks.ui.models.UndoOffer
+import com.desarrollodroide.nextcloudapps.feature.tasks.ui.models.ViewVisibility
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.tasks.NewTaskList
 import com.desarrollodroide.nextcloudapps.model.tasks.Task
+import com.desarrollodroide.nextcloudapps.model.tasks.TaskAccess
 import com.desarrollodroide.nextcloudapps.model.tasks.TaskAnswer
 import com.desarrollodroide.nextcloudapps.model.tasks.TaskChange
 import com.desarrollodroide.nextcloudapps.model.tasks.TaskDate
 import com.desarrollodroide.nextcloudapps.model.tasks.TaskDates
+import com.desarrollodroide.nextcloudapps.model.tasks.TaskReminder
+import com.desarrollodroide.nextcloudapps.model.tasks.TaskRepeat
+import com.desarrollodroide.nextcloudapps.model.tasks.TaskStatus
 import com.desarrollodroide.nextcloudapps.model.tasks.TaskUndo
 import com.desarrollodroide.nextcloudapps.model.text.UiMessage
 import com.desarrollodroide.nextcloudapps.model.text.UiText
+import com.desarrollodroide.nextcloudapps.model.text.count
 import com.desarrollodroide.nextcloudapps.model.text.text
 import com.desarrollodroide.nextcloudapps.model.text.uiText
 import kotlinx.coroutines.CompletableDeferred
@@ -50,12 +59,26 @@ class TasksViewModel(
     private val manageTaskListsUseCase: ManageTaskListsUseCase,
     private val manageTasksUseCase: ManageTasksUseCase,
     private val getAccount: suspend () -> NextcloudAccount?,
+    private val preferences: TasksPreferencesUseCase,
     private val now: () -> TaskDate = ::deviceNow
 ) : ViewModel() {
 
     private val logger = Logger.withTag("TasksViewModel")
 
-    private val _uiState = MutableStateFlow(TasksUiState(isLoading = true, now = now()))
+    private val _uiState = MutableStateFlow(
+        TasksUiState(
+            isLoading = true,
+            now = now(),
+            // One that was saved by a later version is not known here.
+            sortBy = TasksSortBy.entries.firstOrNull { it.name == preferences.sortBy } ?: TasksSortBy.SMART,
+            isSortReversed = preferences.isSortReversed,
+            defaultListId = preferences.defaultListId,
+            viewVisibility = preferences.views.mapNotNull { (name, visibility) ->
+                val view = TasksView.entries.firstOrNull { it.name == name } ?: return@mapNotNull null
+                ViewVisibility.entries.firstOrNull { it.name == visibility }?.let { view to it }
+            }.toMap()
+        )
+    )
     val uiState: StateFlow<TasksUiState> = _uiState.asStateFlow()
 
     private var tasks: List<Task> = emptyList()
@@ -99,7 +122,16 @@ class TasksViewModel(
                     .collect { (lists, all) ->
                         tasks = all
                         val open = _uiState.value.list.takeIf { _uiState.value.view == TasksView.LIST }
-                        arrange { it.copy(lists = lists, needsFirstList = it.needsFirstList && lists.isEmpty()) }
+                        val tags = knownTags()
+                        arrange {
+                            it.copy(
+                                lists = lists,
+                                needsFirstList = it.needsFirstList && lists.isEmpty(),
+                                tags = tags,
+                                // With the last task of a tag, the way to stop filtering by it would go too.
+                                tagFilter = it.tagFilter.intersect(tags.toSet())
+                            )
+                        }
                         if (open != null && lists.none { it.id == open.id }) {
                             _uiState.update { it.copy(snackbarMessage = UiMessage.TASK_LIST_GONE.text(open.name)) }
                         }
@@ -122,7 +154,7 @@ class TasksViewModel(
     private fun arrange(change: (TasksUiState) -> TasksUiState = { it }) {
         _uiState.update { before ->
             val state = change(before).copy(now = now())
-            val arrangement = TasksArrangement(state.lists, tasks, state.now, state.sortBy, expanded)
+            val arrangement = arrangementOf(state)
             state.copy(
                 sections = if (state.searchQuery.isBlank()) {
                     arrangement.sections(state.view, state.listId)
@@ -136,18 +168,50 @@ class TasksViewModel(
         }
     }
 
+    private fun arrangementOf(state: TasksUiState) = TasksArrangement(
+        state.lists, tasks, state.now, state.sortBy, expanded, state.isSortReversed, state.tagFilter
+    )
+
     /** @param listId for [TasksView.LIST]. */
     fun show(view: TasksView, listId: Long? = null) =
         arrange { it.copy(view = view, listId = listId, searchQuery = "") }
 
     fun search(query: String) = arrange { it.copy(searchQuery = query) }
 
-    fun sortBy(sortBy: TasksSortBy) = arrange { it.copy(sortBy = sortBy) }
+    /** Asking for the order there is already turns it around, as on the web. */
+    fun sortBy(sortBy: TasksSortBy) = arrange {
+        val isReversed = it.sortBy == sortBy && !it.isSortReversed
+        preferences.saveOrder(sortBy.name, isReversed)
+        it.copy(sortBy = sortBy, isSortReversed = isReversed)
+    }
 
+    /** @param tags none for not filtering. */
+    fun filterBy(tags: Set<String>) = arrange { it.copy(tagFilter = tags) }
+
+    fun setViewVisibility(view: TasksView, visibility: ViewVisibility) = arrange { state ->
+        val views = state.viewVisibility + (view to visibility)
+        preferences.views = views.entries.associate { it.key.name to it.value.name }
+        state.copy(viewVisibility = views)
+    }
+
+    /** @param listId null for the last one that was written in. */
+    fun setDefaultList(listId: Long?) {
+        preferences.defaultListId = listId
+        _uiState.update { it.copy(defaultListId = listId) }
+    }
+
+    /** It is of the task, so it is so wherever it is seen, unless it is of somebody who does not let it be changed. */
     fun setExpanded(taskId: Long, isExpanded: Boolean) {
         expanded = expanded + (taskId to isExpanded)
         arrange()
+        val task = tasks.firstOrNull { it.id == taskId } ?: return
+        if (task.hidesSubtasks == isExpanded && canChange(task)) {
+            change { manageTasksUseCase.change(taskId, TaskChange.SubtasksHidden(!isExpanded)) }
+        }
     }
+
+    private fun canChange(task: Task) =
+        _uiState.value.lists.firstOrNull { it.id == task.listId }?.allowsChanging(task) == true
 
     fun openTask(taskId: Long) {
         openTaskId = taskId
@@ -168,6 +232,7 @@ class TasksViewModel(
         val lists = state.writableLists
         val list = lists.firstOrNull { it.id == parent?.listId }
             ?: lists.firstOrNull { state.view == TasksView.LIST && it.id == state.listId }
+            ?: lists.firstOrNull { it.id == state.defaultListId }
             ?: lists.firstOrNull { it.id == chosenListId }
             // One of somebody else is never taken for granted.
             ?: lists.firstOrNull { !it.isShared }
@@ -187,14 +252,35 @@ class TasksViewModel(
         if (draft.parentId == null) chosenListId = draft.listId
         change { account ->
             manageTasksUseCase.add(account, task).onSuccess { id ->
-                // Inside one that is closed it would not be seen.
-                draft.parentId?.let { expanded = expanded + (it to true) }
+                draft.parentId?.let { unfold(it) }
                 if (opens) {
                     addedTaskId = id
                     openAdded()
                 }
             }
         }
+    }
+
+    /** One for each line of [draft], each inside of the one it goes under. */
+    fun addEach(draft: TaskDraft) {
+        val lines = draft.lines
+        if (draft.parentId == null) chosenListId = draft.listId
+        change { account ->
+            val ids = mutableListOf<Long>()
+            for (line in lines) {
+                val parentId = line.parent?.let(ids::get) ?: draft.parentId
+                val task = line.draft.copy(parentId = parentId).toNewTask() ?: continue
+                ids += manageTasksUseCase.add(account, task).getOrElse { return@change Result.failure<Unit>(it) }
+            }
+            draft.parentId?.let { unfold(it) }
+            Result.success(Unit)
+        }
+    }
+
+    /** Inside one that is folded, what is new would not be seen. */
+    private fun unfold(taskId: Long) {
+        if (tasks.firstOrNull { it.id == taskId }?.hidesSubtasks == true) setExpanded(taskId, true)
+        else expanded = expanded + (taskId to true)
     }
 
     /** Not before it is among the rest: until then there is nothing to show of it. */
@@ -225,21 +311,111 @@ class TasksViewModel(
     fun setTags(taskId: Long, tags: List<String>, from: List<String>) =
         change { manageTasksUseCase.change(taskId, TaskChange.Tags(tags, from)) }
 
+    /** With a star it is as important as it can be, and without it, not at all. */
+    fun setImportant(taskId: Long, isImportant: Boolean) = setPriority(taskId, if (isImportant) HIGHEST_PRIORITY else 0)
+
+    fun setLocation(taskId: Long, location: String) =
+        change { manageTasksUseCase.change(taskId, TaskChange.Location(location)) }
+
+    fun setUrl(taskId: Long, url: String) = change { manageTasksUseCase.change(taskId, TaskChange.Url(url)) }
+
+    fun setPinned(taskId: Long, isPinned: Boolean) =
+        change { manageTasksUseCase.change(taskId, TaskChange.Pinned(isPinned)) }
+
+    fun setAccess(taskId: Long, access: TaskAccess) =
+        change { manageTasksUseCase.change(taskId, TaskChange.Access(access)) }
+
+    fun setCompletedAt(taskId: Long, date: TaskDate) =
+        change { manageTasksUseCase.change(taskId, TaskChange.CompletedAt(date)) }
+
+    /** @param repeat null for it not to repeat any more. */
+    fun setRepeat(taskId: Long, repeat: TaskRepeat?) =
+        change { manageTasksUseCase.change(taskId, TaskChange.Repeat(repeat)) }
+
+    /** @param from as in [rename]. */
+    fun setReminders(taskId: Long, reminders: List<TaskReminder>, from: List<TaskReminder>) =
+        change { manageTasksUseCase.change(taskId, TaskChange.Reminders(reminders, from)) }
+
+    fun setClosedSubtasksHidden(taskId: Long, isHidden: Boolean) =
+        change { manageTasksUseCase.change(taskId, TaskChange.ClosedSubtasksHidden(isHidden)) }
+
     fun moveTo(taskId: Long, listId: Long) = change { manageTasksUseCase.move(taskId, listId) }
+
+    /** @param parentId null to take it out of the one it is in. */
+    fun nest(taskId: Long, parentId: Long?) = change {
+        manageTasksUseCase.nest(taskId, parentId).onSuccess { parentId?.let(::unfold) }
+    }
+
+    fun titleOf(taskId: Long): String? = tasks.firstOrNull { it.id == taskId }?.title
+
+    fun listOf(taskId: Long): Long? = tasks.firstOrNull { it.id == taskId }?.listId
+
+    /** The tasks that [taskId] may go inside of, each one with how far in it is. */
+    fun parentsFor(taskId: Long): List<TaskRow> = arrangementOf(_uiState.value).parentsFor(taskId)
+
+    /** @param taskIds the ones that are together in the list, as they are seen after moving [taskId] among them. */
+    fun putInPlace(taskId: Long, taskIds: List<Long>) {
+        val ascending = if (_uiState.value.isSortReversed) taskIds.asReversed() else taskIds
+        change { manageTasksUseCase.arrange(taskId, ascending) }
+    }
+
+    fun duplicate(taskId: Long) = change {
+        manageTasksUseCase.duplicate(taskId).onSuccess {
+            _uiState.update { it.copy(snackbarMessage = UiMessage.TASK_DUPLICATED.text()) }
+        }
+    }
+
+    fun setStatus(taskId: Long, status: TaskStatus) = change {
+        manageTasksUseCase.setStatus(taskId, status).onSuccess {
+            val what = if (status == TaskStatus.COMPLETED) UiMessage.TASK_DONE else UiMessage.TASK_STATUS_CHANGED
+            offerUndo(what.text(), it)
+        }
+    }
+
+    fun setPercent(taskId: Long, percent: Int) = change {
+        manageTasksUseCase.setPercent(taskId, percent).onSuccess {
+            if (percent >= WHOLE) offerUndo(UiMessage.TASK_DONE.text(), it)
+        }
+    }
 
     fun setDone(taskId: Long, isDone: Boolean) = change {
         manageTasksUseCase.setDone(taskId, isDone).onSuccess {
-            offerUndo(if (isDone) UiMessage.TASK_DONE else UiMessage.TASK_OPENED_AGAIN, it)
+            offerUndo((if (isDone) UiMessage.TASK_DONE else UiMessage.TASK_OPENED_AGAIN).text(), it)
         }
     }
 
     fun delete(taskId: Long) = change {
-        manageTasksUseCase.delete(taskId).onSuccess { offerUndo(UiMessage.TASK_DELETED, it) }
+        manageTasksUseCase.delete(taskId).onSuccess { offerUndo(UiMessage.TASK_DELETED.text(), it) }
     }
 
+    /** Every closed task of the list. */
+    fun deleteClosed(listId: Long) = change {
+        manageTasksUseCase.deleteClosed(listId).onSuccess { undo ->
+            val count = (undo as? TaskUndo.Deletion)?.taskIds.orEmpty().size
+            if (count > 0) offerUndo(UiMessage.TASKS_DELETED.count(count), undo)
+        }
+    }
+
+    /** Makes a file with the task: see [TasksUiState.file]. */
+    fun export(taskId: Long) {
+        viewModelScope.launch {
+            val title = tasks.firstOrNull { it.id == taskId }?.title.orEmpty()
+            val result = manageTasksUseCase.export(taskId)
+            result.exceptionOrNull()?.let { logger.e(it) { "Could not make the file of the task" } }
+            _uiState.update {
+                it.copy(
+                    file = result.getOrNull()?.let { text -> TasksFile.of(title, text) },
+                    snackbarMessage = result.exceptionOrNull()?.uiText(UiMessage.TASK_NOT_EXPORTED) ?: it.snackbarMessage
+                )
+            }
+        }
+    }
+
+    fun fileKept() = _uiState.update { it.copy(file = null) }
+
     /** The time is counted here: a screen that is made again, as when it is turned, would start to count again. */
-    private fun offerUndo(message: UiMessage, undo: TaskUndo) {
-        val offer = UndoOffer(message.text(), undo, next = (undo as? TaskUndo.Progress)?.next)
+    private fun offerUndo(message: UiText, undo: TaskUndo) {
+        val offer = UndoOffer(message, undo, next = (undo as? TaskUndo.Progress)?.next)
         _uiState.update { it.copy(undoOffer = offer) }
         undoJob?.cancel()
         undoJob = viewModelScope.launch {
@@ -258,8 +434,7 @@ class TasksViewModel(
 
     fun answer(taskId: Long, answer: TaskAnswer) = change { manageTasksUseCase.answer(taskId, answer) }
 
-    /** Every tag there is, the most used first, to choose from. */
-    fun knownTags(): List<String> =
+    private fun knownTags(): List<String> =
         tasks.flatMap { it.tags }.groupingBy { it }.eachCount().entries.sortedByDescending { it.value }.map { it.key }
 
     /** Makes a change on this device, which goes up a moment later: there may be another one right after. */
@@ -367,6 +542,7 @@ class TasksViewModel(
         /** The same as on the web. */
         val UNDO_TIME = 7.seconds
         const val HIGHEST_PRIORITY = 1
+        const val WHOLE = 100
     }
 }
 

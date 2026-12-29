@@ -9,9 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - Tasks: the task lists of your Nextcloud, your own and the ones shared with you. What is for today and
-  for the next days, subtasks, notes, dates, priority, tags and search. Everything can be changed without a
-  connection, and when the same thing was changed elsewhere it asks. Tasks that repeat go on to their next date. The
-  server needs no app for it, and what other apps wrote in a task is kept.
+  for the next days, and what can be done already. Subtasks, notes, dates, how it repeats, reminders, priority, status,
+  progress, location, link, tags and who sees it, with search, filters by tags and ten orders, one of them by hand.
+  Tasks can be pinned, duplicated and put inside others, and several lines that are pasted are a task each. Everything
+  can be changed without a connection, and when the same thing was changed elsewhere it asks. The server needs no app
+  for it, and what other apps wrote in a task is kept.
+- Tasks: the lists are created, edited, put in order, shared, exported and deleted, and what is deleted can be recovered
+  from the trash bin.
 - Tripbook: your places with their photos, notes and collections, and your trips day by day with their map. They can be
   written without a connection, and a trip can be kept on the device to use it without one. The map comes from
   OpenFreeMap.

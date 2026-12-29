@@ -301,19 +301,37 @@
     <string name="message_tasks_not_loaded">Failed to load tasks</string>
     <string name="message_task_list_not_created">Failed to create the list</string>
     <string name="message_task_list_name_empty">The list needs a name</string>
+    <string name="message_task_list_name_taken">There is already a list with that name</string>
+    <string name="message_task_list_not_changed">The list could not be changed</string>
+    <string name="message_task_list_not_deleted">The list could not be deleted</string>
+    <string name="message_task_list_not_shared">Who sees the list could not be changed</string>
+    <string name="message_task_list_sharees_not_loaded">Who the list is shared with could not be loaded</string>
+    <string name="message_task_lists_not_ordered">The order of the lists could not be saved</string>
+    <string name="message_tasks_trash_not_loaded">The trash bin could not be loaded</string>
+    <string name="message_tasks_trash_not_changed">The trash bin could not be changed</string>
+    <string name="message_task_restored">Restored</string>
+    <string name="message_task_not_exported">The file could not be made</string>
+    <string name="message_task_no_calendar">Your server does not have the Calendar app</string>
     <string name="message_task_list_gone">\"%1$s\" is not on the server any more, or it is not shared with you</string>
     <string name="message_task_title_empty">Write what there is to do</string>
     <string name="message_task_read_only">This list can only be read</string>
     <string name="message_task_not_on_device">This task is not here any more</string>
-    <string name="message_task_repeats">How this task repeats is not supported here. Mark it as done on the web</string>
+    <string name="message_task_repeats">How this task repeats is not supported here. Change it on the web</string>
     <string name="message_task_repeat_needs_date">A task that repeats needs a date</string>
     <string name="message_task_private_not_moved">A private task can\'t go into or out of a shared list</string>
+    <string name="message_task_inside_itself">A task cannot go inside itself or one of its subtasks</string>
     <string name="message_task_delete_refused">The server did not let \"%1$s\" be deleted</string>
     <string name="message_task_changed_not_deleted">\"%1$s\" changed on the server, so it was not deleted</string>
     <string name="message_task_not_changed">The task could not be changed</string>
     <string name="message_task_done">Done</string>
     <string name="message_task_opened_again">Not done any more</string>
+    <string name="message_task_duplicated">Task duplicated</string>
+    <string name="message_task_status_changed">Status changed</string>
     <string name="message_task_deleted">Task deleted</string>
+    <plurals name="message_tasks_deleted">
+        <item quantity="one">%1$d task deleted</item>
+        <item quantity="other">%1$d tasks deleted</item>
+    </plurals>
     <string name="message_task_already_deleted">It was too late to undo it: the task is already deleted</string>
 
     <!-- Notes -->

@@ -2,6 +2,7 @@ package com.desarrollodroide.nextcloudapps.data.sync
 
 import com.desarrollodroide.nextcloudapps.data.repository.tasks.FakeTasksDao
 import com.desarrollodroide.nextcloudapps.data.repository.tasks.FakeTasksServer
+import com.desarrollodroide.nextcloudapps.data.repository.tasks.TaskListsRepositoryImpl
 import com.desarrollodroide.nextcloudapps.data.repository.tasks.TasksRepositoryImpl
 import com.desarrollodroide.nextcloudapps.data.repository.tasks.taskFile
 import com.desarrollodroide.nextcloudapps.model.HttpException
@@ -26,7 +27,8 @@ class TasksSyncManagerTest {
     private var now = 1_000L * DAY
     private val guard = SignOutGuard()
     private val sync = TasksSyncManager(server, dao, guard) { now }
-    private val repository = TasksRepositoryImpl(server, dao, guard)
+    private val repository = TasksRepositoryImpl(dao)
+    private val lists = TaskListsRepositoryImpl(server, server, dao, guard)
 
     private suspend fun titles() = repository.observeTasks(account).first().map { it.title }.sorted()
 
@@ -336,7 +338,7 @@ class TasksSyncManagerTest {
 
         for (request in listOf("home", "create Garden")) {
             signOutDuring(request) {
-                repository.createList(account, NewTaskList("1", "Garden", "#1D4E4A"))
+                lists.createList(account, NewTaskList("1", "Garden", "#1D4E4A"))
                 hasGoneOn = true
             }
 
@@ -348,7 +350,7 @@ class TasksSyncManagerTest {
 
     @Test
     fun `a new list is created where the calendars are`() = runTest {
-        assertTrue(repository.createList(account, NewTaskList("1", "Garden", "#1D4E4A")).isSuccess)
+        assertTrue(lists.createList(account, NewTaskList("1", "Garden", "#1D4E4A")).isSuccess)
         assertEquals(listOf("home", "create Garden"), server.requests)
 
         requestsOf()
@@ -360,9 +362,9 @@ class TasksSyncManagerTest {
     fun `a new list whose answer is lost is not created twice`() = runTest {
         server.afterwards = { server.afterwards = {}; throw RuntimeException("offline") }
         val list = NewTaskList("1", "Garden", "#1D4E4A")
-        assertTrue(repository.createList(account, list).isFailure)
+        assertTrue(lists.createList(account, list).isFailure)
 
-        assertTrue(repository.createList(account, list.copy(name = "Orchard")).isSuccess)
+        assertTrue(lists.createList(account, list.copy(name = "Orchard")).isSuccess)
 
         requestsOf()
         assertEquals(listOf("Orchard"), repository.observeLists(account).first().map { it.name })
@@ -371,8 +373,8 @@ class TasksSyncManagerTest {
     @Test
     fun `another list is another one`() = runTest {
         server.addList("x")
-        repository.createList(account, NewTaskList("1", "Garden", "#1D4E4A")).getOrThrow()
-        repository.createList(account, NewTaskList("2", "Orchard", "#1D4E4A")).getOrThrow()
+        lists.createList(account, NewTaskList("1", "Garden", "#1D4E4A")).getOrThrow()
+        lists.createList(account, NewTaskList("2", "Orchard", "#1D4E4A")).getOrThrow()
 
         requestsOf()
 

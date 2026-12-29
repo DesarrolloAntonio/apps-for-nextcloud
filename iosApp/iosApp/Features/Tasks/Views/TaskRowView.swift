@@ -8,16 +8,16 @@ struct TaskRowView: View {
     let row: TaskRow
     let now: TaskDate
     var isSelected = false
+    let model: TasksModel
+    @Binding var sheet: TasksSheet?
     let onOpen: () -> Void
-    let onSetDone: (Bool) -> Void
-    let onToggleSubtasks: () -> Void
 
     private var task: NextcloudTask { row.task }
 
     var body: some View {
         let s = MistScheme.current(colorScheme)
         HStack(spacing: 0) {
-            TaskMark(task: task, onSetDone: row.canChange ? onSetDone : nil)
+            TaskMark(task: task, onSetDone: row.canChange ? setDone : nil)
             Button(action: onOpen) {
                 HStack(spacing: 8) {
                     VStack(alignment: .leading, spacing: 4) {
@@ -30,12 +30,6 @@ struct TaskRowView: View {
                     }
                     .multilineTextAlignment(.leading)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    if task.isImportant && !task.isClosed {
-                        Image(systemName: "star.fill")
-                            .font(.system(size: 15))
-                            .foregroundStyle(s.accent(.gold).fg)
-                            .accessibilityLabel("Important")
-                    }
                 }
                 .padding(.vertical, 11)
                 .contentShape(Rectangle())
@@ -43,8 +37,9 @@ struct TaskRowView: View {
             .buttonStyle(.plain)
             .accessibilityAddTraits(isSelected ? .isSelected : [])
             .accessibilityIdentifier("task_\(task.id)")
-            if row.subtasks > 0 {
-                Button(action: onToggleSubtasks) {
+            if !task.isClosed { star }
+            if row.subtasks > row.hiddenDone {
+                Button(action: toggleSubtasks) {
                     Image(systemName: "chevron.down")
                         .font(.system(size: 14, weight: .semibold))
                         .foregroundStyle(s.secondary)
@@ -60,8 +55,46 @@ struct TaskRowView: View {
             }
         }
         .padding(.leading, 6 + 28 * CGFloat(row.depth))
-        .padding(.trailing, row.subtasks > 0 ? 4 : 16)
+        .padding(.trailing, 4)
         .frame(minHeight: 54)
+        .contentShape(.contextMenuPreview, Rectangle())
+        .contextMenu {
+            TaskMenuItems(
+                task: task, subtasksDone: Int(row.subtasksDone), isInside: task.parentUid != nil,
+                canChange: row.canChange, model: model, sheet: $sheet
+            )
+        }
+    }
+
+    /// One touch makes it important, or not important any more.
+    @ViewBuilder
+    private var star: some View {
+        let isImportant = task.isImportant
+        if row.canChange || isImportant {
+            let s = MistScheme.current(colorScheme)
+            Button { model.perform { $0.setImportant(taskId: task.id, isImportant: !isImportant) } } label: {
+                Image(systemName: isImportant ? "star.fill" : "star")
+                    .font(.system(size: 16))
+                    .foregroundStyle(isImportant ? s.accent(.gold).fg : s.secondary.opacity(0.7))
+                    .frame(width: 40, height: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .disabled(!row.canChange)
+            .accessibilityLabel(
+                isImportant ? String(localized: "Not important: \(task.shownTitle)")
+                            : String(localized: "Mark as important: \(task.shownTitle)")
+            )
+            .accessibilityIdentifier("task_star_\(task.id)")
+        }
+    }
+
+    private func setDone(_ isDone: Bool) {
+        withAnimation { model.perform { $0.setDone(taskId: task.id, isDone: isDone) } }
+    }
+
+    private func toggleSubtasks() {
+        withAnimation(.snappy) { model.perform { $0.setExpanded(taskId: task.id, isExpanded: !row.isExpanded) } }
     }
 }
 
@@ -74,13 +107,13 @@ private struct TaskMark: View {
     let onSetDone: ((Bool) -> Void)?
 
     var body: some View {
-        let isDone = task.isClosed
+        let isDone = task.status == .completed
         if let onSetDone {
             Button { onSetDone(!isDone) } label: { mark(isDone) }
                 .buttonStyle(.plain)
                 .sensoryFeedback(.success, trigger: isDone) { _, isDone in isDone }
                 .accessibilityLabel(String(localized: "Done: \(task.shownTitle)"))
-                .accessibilityValue(Self.name(isDone))
+                .accessibilityValue(task.status == .cancelled ? task.status.shownName : Self.name(isDone))
                 .accessibilityAddTraits(.isToggle)
                 .accessibilityIdentifier("task_mark_\(task.id)")
         } else {
@@ -99,7 +132,12 @@ private struct TaskMark: View {
                     .font(.system(size: 13, weight: .bold))
                     .foregroundStyle(accent.mistOnColor)
             } else {
-                Circle().strokeBorder(MistScheme.current(colorScheme).secondary, lineWidth: 1.6)
+                let ink = MistScheme.current(colorScheme).secondary
+                Circle().strokeBorder(ink, lineWidth: 1.6)
+                // It is over, but nobody did it.
+                if task.status == .cancelled {
+                    Image(systemName: "xmark").font(.system(size: 11, weight: .bold)).foregroundStyle(ink)
+                }
             }
         }
         .frame(width: 25, height: 25)
@@ -118,20 +156,32 @@ private struct TaskFacts: View {
     let row: TaskRow
     let now: TaskDate
 
-    private static let maxTags = 3
-
     var body: some View {
         let s = MistScheme.current(colorScheme)
         let task = row.task
         let isLate = !task.isClosed && task.due?.isBefore(now: now) == true
         let date = dateText
-        let tags = Array(task.tags.prefix(Self.maxTags))
-        if row.list != nil || date != nil || row.subtasks > 0 || task.repeat != nil || !tags.isEmpty
-            || !task.notes.isBlank || task.sync != .saved {
+        // It cannot be begun yet, and when it is due does not tell that.
+        let start = task.isClosed ? nil : task.start.flatMap { $0.epochDay > now.epochDay ? $0 : nil }
+        if row.list != nil || date != nil || row.subtasks > 0 || task.repeat != nil || !task.tags.isEmpty
+            || !task.notes.isBlank || task.sync != .saved || task.pinned || !task.reminders.isEmpty
+            || task.percent > 0 || task.priority > 0 || task.completedAt != nil {
             FlowLayout(spacing: 11, lineSpacing: 3) {
+                if task.pinned { small("pin.fill", String(localized: "Pinned")) }
                 if let list = row.list { TaskListName(list: list) }
-                if let date {
+                if let start { TaskFact(String(localized: "Starts: \(start.fullText(now: now))"), icon: "play") }
+                if let date, start == nil || task.due != nil {
                     TaskFact(date, icon: row.showsDay || isLate ? "calendar" : nil, color: isLate ? s.error : nil)
+                }
+                if task.status == .completed, let doneAt = task.completedAt {
+                    TaskFact(doneAt.fullText(now: now), icon: "calendar.badge.checkmark")
+                }
+                // The ones before it have a star.
+                if task.priority >= 5, !task.isClosed {
+                    TaskFact(TaskPriority(of: task.priority).name, icon: "flag")
+                }
+                if task.percent > 0, task.percent < 100, !task.isClosed {
+                    TaskFact((Double(task.percent) / 100).formatted(.percent), icon: "chart.line.uptrend.xyaxis")
                 }
                 if row.subtasks > 0 {
                     TaskFact(
@@ -139,13 +189,11 @@ private struct TaskFacts: View {
                         icon: "arrow.turn.down.right"
                     )
                 }
-                if let repeats = task.repeat, !task.isClosed { TaskFact(repeats.text, icon: "repeat") }
-                ForEach(tags, id: \.self) { TaskFact($0, icon: "tag") }
+                if let repeats = task.repeat, !task.isClosed { TaskFact(repeats.shortText, icon: "repeat") }
+                if !task.reminders.isEmpty, !task.isClosed { small("bell", String(localized: "Reminders")) }
+                ForEach(task.tags, id: \.self) { TaskFact($0, icon: "tag") }
                 if !task.notes.isBlank {
-                    Image(systemName: "text.alignleft")
-                        .font(.system(size: 11))
-                        .foregroundStyle(s.secondary)
-                        .accessibilityLabel(String(localized: "task.notes", defaultValue: "Notes"))
+                    small("text.alignleft", String(localized: "task.notes", defaultValue: "Notes"))
                 }
                 switch task.sync {
                 case .waiting: TaskFact(String(localized: "Not uploaded yet"), icon: "icloud.slash")
@@ -155,6 +203,13 @@ private struct TaskFacts: View {
                 }
             }
         }
+    }
+
+    private func small(_ icon: String, _ name: String) -> some View {
+        Image(systemName: icon)
+            .font(.system(size: 11))
+            .foregroundStyle(MistScheme.current(colorScheme).secondary)
+            .accessibilityLabel(name)
     }
 
     private var dateText: String? {

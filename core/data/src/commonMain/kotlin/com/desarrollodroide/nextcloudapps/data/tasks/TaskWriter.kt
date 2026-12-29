@@ -1,8 +1,17 @@
 package com.desarrollodroide.nextcloudapps.data.tasks
 
+import com.desarrollodroide.nextcloudapps.model.tasks.TaskAccess
 import com.desarrollodroide.nextcloudapps.model.tasks.TaskStatus
 
-/** What this app changes of a task. The rest of the file goes back as it came. */
+/**
+ * What this app changes of a task. The rest of the file goes back as it came.
+ *
+ * Whatever is new here goes in [PARTS] too, and in what is merged: see [mergeTask].
+ *
+ * @property repeat as the file has it: `FREQ=WEEKLY`.
+ * @property reminders the line that says when each one is, as the file has it.
+ * @property order null if nobody has put it in any place.
+ */
 internal data class TaskEdits(
     val uid: String,
     val title: String,
@@ -12,15 +21,37 @@ internal data class TaskEdits(
     val progress: Progress,
     val tags: List<String>,
     val parentUid: String?,
-    /** As the file has it. It only changes in how many times are left. */
-    val repeat: String? = null
+    val repeat: String?,
+    val reminders: List<String>,
+    val location: String,
+    val url: String,
+    val access: TaskAccess,
+    val pinned: Boolean,
+    val hidesSubtasks: Boolean,
+    val hidesClosedSubtasks: Boolean,
+    val order: Long?
 ) {
-    /** The order of the tags means nothing, and the file does not keep it. */
-    fun saysTheSameAs(other: TaskEdits): Boolean =
-        copy(tags = emptyList()) == other.copy(tags = emptyList()) && tags.toSet() == other.tags.toSet()
+    fun saysTheSameAs(other: TaskEdits): Boolean = PARTS.all { it(this) == it(other) }
 
     data class Dates(val start: IcsDate?, val due: IcsDate?)
     data class Progress(val status: TaskStatus, val percent: Int, val completedAt: IcsDate?)
+
+    companion object {
+        /** What changes each on its own. The order of the tags means nothing, nor the one of the reminders. */
+        val PARTS: List<(TaskEdits) -> Any?> = listOf(
+            { it.uid }, { it.title }, { it.notes }, { it.dates }, { it.priority }, { it.progress }, { it.tags.toSet() },
+            { it.parentUid }, { it.repeat }, { it.reminders.toSet() }, { it.location }, { it.url }, { it.access },
+            { it.pinned }, { it.hidesSubtasks }, { it.hidesClosedSubtasks }, { it.order }
+        )
+
+        /** One with nothing but its title. */
+        fun new(uid: String, title: String) = TaskEdits(
+            uid = uid, title = title, notes = "", dates = Dates(null, null), priority = 0,
+            progress = Progress(TaskStatus.NEEDS_ACTION, 0, null), tags = emptyList(), parentUid = null, repeat = null,
+            reminders = emptyList(), location = "", url = "", access = TaskAccess.PUBLIC, pinned = false,
+            hidesSubtasks = false, hidesClosedSubtasks = false, order = null
+        )
+    }
 }
 
 internal val TaskFields.edits: TaskEdits
@@ -33,7 +64,15 @@ internal val TaskFields.edits: TaskEdits
         progress = TaskEdits.Progress(status, percent, completedAt),
         tags = tags,
         parentUid = parentUid,
-        repeat = repeat
+        repeat = repeat,
+        reminders = reminders,
+        location = location,
+        url = url,
+        access = access,
+        pinned = pinned,
+        hidesSubtasks = hidesSubtasks,
+        hidesClosedSubtasks = hidesClosedSubtasks,
+        order = order
     )
 
 /**
@@ -59,9 +98,25 @@ internal fun writeTaskFile(base: String?, edits: TaskEdits, now: IcsDate): Strin
             if (edits.priority == 0) remove("PRIORITY") else set("PRIORITY", edits.priority.toString())
         }
         if (edits.progress != before.progress) writeProgress(edits.progress)
-        if (edits.repeat != null && edits.repeat != before.repeat) set("RRULE", edits.repeat)
+        if (edits.repeat != before.repeat) writeRepeat(edits.repeat)
         if (edits.tags.toSet() != before.tags.toSet()) writeTags(before.tags, edits.tags)
         if (edits.parentUid != before.parentUid) writeParent(edits.parentUid)
+        if (edits.location != before.location) {
+            if (edits.location.isEmpty()) remove("LOCATION") else setText("LOCATION", edits.location)
+        }
+        if (edits.url != before.url) setOrRemove("URL", edits.url.takeIf { it.isNotEmpty() })
+        if (edits.access != before.access) setOrRemove("CLASS", edits.access.takeIf { it != TaskAccess.PUBLIC }?.name)
+        if (edits.pinned != before.pinned) setOrRemove("X-PINNED", "true".takeIf { edits.pinned })
+        if (edits.hidesSubtasks != before.hidesSubtasks) {
+            setOrRemove(HIDES_SUBTASKS, "1".takeIf { edits.hidesSubtasks })
+        }
+        if (edits.hidesClosedSubtasks != before.hidesClosedSubtasks) {
+            setOrRemove(HIDES_CLOSED_SUBTASKS, "1".takeIf { edits.hidesClosedSubtasks })
+        }
+        if (edits.order != before.order) setOrRemove(ORDER, edits.order?.toString())
+        if (edits.reminders.toSet() != before.reminders.toSet()) {
+            writeReminders(before.reminders, edits.reminders, edits.title)
+        }
         setDate("LAST-MODIFIED", now)
         setDate("DTSTAMP", now)
     }.toString()
@@ -77,6 +132,26 @@ private fun newFile(uid: String, now: IcsDate) = listOf(
     "END:VTODO",
     "END:VCALENDAR"
 ).joinToString("") { it + "\r\n" }
+
+private fun IcsEditor.setOrRemove(name: String, value: String?) {
+    if (value == null) remove(name) else set(name, value)
+}
+
+/** Without a rule, neither the days that were put or taken from it mean anything. */
+private fun IcsEditor.writeRepeat(rule: String?) {
+    if (rule != null) set("RRULE", rule) else listOf("RRULE", "RDATE", "EXRULE", "EXDATE").forEach { remove(it) }
+}
+
+/** The ones that stay are left alone, with whatever else they say. */
+private fun IcsEditor.writeReminders(before: List<String>, reminders: List<String>, title: String) {
+    val gone = before - reminders.toSet()
+    removeBlocks("VALARM") { lines -> lines.firstOrNull { it.name == "TRIGGER" }?.trigger in gone }
+    for (trigger in reminders.distinct() - before.toSet()) {
+        val line = IcsLine(trigger)
+        val text = title.ifEmpty { "-" }.escapedForIcs()
+        addBlock("VALARM", listOf("ACTION" to "DISPLAY", "DESCRIPTION" to text, line.head to line.value))
+    }
+}
 
 private fun IcsEditor.writeDates(before: TaskEdits.Dates, dates: TaskEdits.Dates) {
     if (dates.start != before.start) dates.start?.let { setDate("DTSTART", it) } ?: remove("DTSTART")
@@ -121,3 +196,8 @@ private fun IcsEditor.writeParent(uid: String?) {
 
 internal val IcsLine.isParent: Boolean
     get() = parameter("RELTYPE").let { it == null || it.uppercase() == "PARENT" }
+
+/** The names other apps, the one of the web among them, keep these under. */
+internal const val HIDES_SUBTASKS = "X-OC-HIDESUBTASKS"
+internal const val HIDES_CLOSED_SUBTASKS = "X-OC-HIDECOMPLETEDSUBTASKS"
+internal const val ORDER = "X-APPLE-SORT-ORDER"

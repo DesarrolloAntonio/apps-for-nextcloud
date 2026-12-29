@@ -1,6 +1,10 @@
 package com.desarrollodroide.nextcloudapps.feature.tasks.ui.components
 
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -17,6 +21,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.DragHandle
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.outlined.EventAvailable
@@ -25,22 +30,31 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
+import com.desarrollodroide.nextcloudapps.feature.tasks.ui.models.TaskRow
 import com.desarrollodroide.nextcloudapps.feature.tasks.ui.models.TasksSection
 import com.desarrollodroide.nextcloudapps.feature.tasks.ui.models.TasksSection.Kind
 import com.desarrollodroide.nextcloudapps.feature.tasks.ui.models.TasksView
@@ -49,12 +63,14 @@ import com.desarrollodroide.nextcloudapps.feature.ui.components.connectedListIte
 import com.desarrollodroide.nextcloudapps.feature.ui.components.positionOf
 import com.desarrollodroide.nextcloudapps.model.tasks.TaskDate
 import com.desarrollodroide.nextcloudapps.tasks.R
-import kotlinx.coroutines.flow.firstOrNull
 import com.desarrollodroide.nextcloudapps.ui.R as UiR
+import kotlinx.coroutines.flow.firstOrNull
 
 /**
  * The tasks of a view, section by section.
  *
+ * @param onPutInPlace leaves a task somewhere else among the ones it goes with. Null where they are not in the order
+ * they are put in by hand.
  * @param onTodayClick where the week goes for the ones of today, which it only counts. Null shows them as the rest.
  */
 @Composable
@@ -64,18 +80,25 @@ internal fun TasksSections(
     now: TaskDate,
     contentPadding: PaddingValues,
     onTaskClick: (Long) -> Unit,
-    onSetDone: (taskId: Long, isDone: Boolean) -> Unit,
-    onToggleSubtasks: (taskId: Long, isExpanded: Boolean) -> Unit,
+    actions: TaskActions,
     modifier: Modifier = Modifier,
     state: LazyListState = rememberLazyListState(),
     selectedTaskId: Long? = null,
     onTodayClick: (() -> Unit)? = null,
-    header: (@Composable () -> Unit)? = null
+    header: (@Composable () -> Unit)? = null,
+    onPutInPlace: ((taskId: Long, siblings: List<Long>) -> Unit)? = null
 ) {
     var showsDone by rememberSaveable(view) { mutableStateOf(false) }
     // The first section, or its first task: with the tasks still coming, "Overdue" may be put above "Today".
     val first = sections.firstOrNull()
     StayAtTop(state, listOf(header != null, first?.kind, first?.day, first?.rows?.firstOrNull()?.task?.id))
+    val drag = if (onPutInPlace == null) null else {
+        val drop by rememberUpdatedState(onPutInPlace)
+        // Only where there is no order by hand there are several sections with open tasks.
+        val prefix = sections.firstOrNull { it.kind == Kind.TASKS }?.let { "${it.kind}-${it.day?.epochDay}" }
+        remember(state, prefix) { RowDrag(state, { "$prefix-$it" }, { id, siblings -> drop(id, siblings) }) }
+    }
+    LaunchedEffect(sections) { drag?.forget() }
     LazyColumn(state = state, contentPadding = contentPadding, modifier = modifier.fillMaxSize()) {
         header?.let { item(key = "header") { it() } }
         sections.forEachIndexed { index, section ->
@@ -94,12 +117,7 @@ internal fun TasksSections(
                             modifier = Modifier.padding(top = if (isFirst) 4.dp else 16.dp, bottom = 3.dp).animateItem()
                         )
                     }
-                    if (showsDone) {
-                        rows(
-                            section, key, now,
-                            selectedTaskId, onTaskClick, onSetDone, onToggleSubtasks
-                        )
-                    }
+                    if (showsDone) rows(section, key, now, selectedTaskId, onTaskClick, actions)
                 }
                 section.kind == Kind.TODAY && view == TasksView.WEEK && onTodayClick != null -> {
                     item(key = key) {
@@ -113,10 +131,7 @@ internal fun TasksSections(
                 }
                 else -> {
                     if (section.kind != Kind.TASKS) item(key = key) { NamedHeader(section, now, isFirst) }
-                    rows(
-                        section, key, now,
-                        selectedTaskId, onTaskClick, onSetDone, onToggleSubtasks
-                    )
+                    rows(section, key, now, selectedTaskId, onTaskClick, actions, drag, onPutInPlace)
                 }
             }
         }
@@ -129,19 +144,65 @@ private fun LazyListScope.rows(
     now: TaskDate,
     selectedTaskId: Long?,
     onTaskClick: (Long) -> Unit,
-    onSetDone: (Long, Boolean) -> Unit,
-    onToggleSubtasks: (Long, Boolean) -> Unit
+    actions: TaskActions,
+    drag: RowDrag? = null,
+    onPutInPlace: ((taskId: Long, siblings: List<Long>) -> Unit)? = null
 ) {
-    itemsIndexed(section.rows, key = { _, row -> "$key-${row.task.id}" }) { index, row ->
+    val rows = drag?.siblings?.ifEmpty { null }?.let(section.rows::arranged) ?: section.rows
+    itemsIndexed(rows, key = { _, row -> "$key-${row.task.id}" }) { index, row ->
+        val id = row.task.id
+        val isDragged = drag != null && drag.taskId == id
+        val canArrange = drag != null && onPutInPlace != null && row.canChange
         TaskItem(
             row = row,
             now = now,
-            shape = groupShape(index, section.rows.size),
-            isSelected = row.task.id == selectedTaskId,
-            onClick = { onTaskClick(row.task.id) },
-            onSetDone = { onSetDone(row.task.id, it) },
-            onToggleSubtasks = { onToggleSubtasks(row.task.id, !row.isExpanded) },
-            modifier = Modifier.padding(bottom = 3.dp).animateItem()
+            shape = groupShape(index, rows.size),
+            isSelected = id == selectedTaskId,
+            onClick = { onTaskClick(id) },
+            actions = actions,
+            modifier = Modifier.padding(bottom = 3.dp).then(
+                // It goes under the finger, and over the rest.
+                if (isDragged) Modifier.zIndex(1f).graphicsLayer { translationY = drag.offsetOf(id) }
+                else Modifier.animateItem()
+            ),
+            handle = if (canArrange) ({ DragHandle(row, drag, section.rows) }) else null,
+            onStep = if (canArrange) { step ->
+                val siblings = section.rows.siblingsOf(id)
+                val to = siblings.indexOf(id) + step
+                if (to in siblings.indices) {
+                    onPutInPlace(id, (siblings - id).let { it.take(to) + id + it.drop(to) })
+                }
+            } else null
+        )
+    }
+}
+
+@Composable
+private fun DragHandle(row: TaskRow, dragged: RowDrag, rows: List<TaskRow>) {
+    val name = stringResource(R.string.tasks_drag, row.task.shownTitle())
+    val latest by rememberUpdatedState(rows)
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier.size(40.dp, 48.dp).semantics { contentDescription = name }
+            .testTag("task_drag_${row.task.id}")
+            .pointerInput(row.task.id) {
+                awaitEachGesture {
+                    val down = awaitFirstDown()
+                    // Or the row would take it for being held, and open its menu.
+                    down.consume()
+                    dragged.start(row.task.id, latest.siblingsOf(row.task.id))
+                    drag(down.id) { change ->
+                        dragged.drag(change.positionChange().y)
+                        change.consume()
+                    }
+                    dragged.drop()
+                }
+            }
+    ) {
+        Icon(
+            imageVector = Icons.Filled.DragHandle,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
 }

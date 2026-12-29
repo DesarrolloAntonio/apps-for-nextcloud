@@ -8,6 +8,7 @@ import com.desarrollodroide.nextcloudapps.e2e.deck.BaseE2ETest
 import com.desarrollodroide.nextcloudapps.e2e.deck.NetworkHelper
 import com.desarrollodroide.nextcloudapps.e2e.tasks.TasksFixture.addElsewhere
 import com.desarrollodroide.nextcloudapps.e2e.tasks.TasksFixture.createList
+import com.desarrollodroide.nextcloudapps.e2e.tasks.TasksFixture.fileOf
 import com.desarrollodroide.nextcloudapps.e2e.tasks.TasksFixture.onServer
 import com.desarrollodroide.nextcloudapps.model.HttpException
 import com.desarrollodroide.nextcloudapps.model.tasks.NewTaskList
@@ -188,14 +189,196 @@ class TasksE2ETest : BaseE2ETest() {
     fun askingForTheSameListTwiceMakesOne() = runBlocking {
         val home = TasksFixture.api.findHome()
         val list = NewTaskList("${TasksFixture.PREFIX}twice", "QA once", "#3366CC")
-        TasksFixture.api.createList(home, list)
-        TasksFixture.api.createList(home, list.copy(name = "QA twice"))
+        TasksFixture.listsApi.createList(home, list)
+        TasksFixture.listsApi.createList(home, list.copy(name = "QA twice"))
         assertEquals(listOf("QA twice"), TasksFixture.lists().filterKeys { "${list.id}/" in it }.values.toList())
+    }
+
+    /** Holds the row of a task and touches one of the things of its menu. */
+    private fun chooseFor(title: String, action: String) {
+        waitFor("$title is on the device") { TasksFixture.task(title) != null }
+        find("task_${TasksFixture.task(title)!!.id}").longClick()
+        find(action).click()
+        waitFor(600)
+    }
+
+    private fun scrollTo(tag: String): UiObject2 =
+        findScrolling(By.res(tag)) ?: throw AssertionError("There is no $tag on screen")
+
+    private fun lineOnServer(list: String, title: String, line: String) =
+        waitFor("the server has $line") { fileOf(list, title)!!.lines().any { it.startsWith(line) } }
+
+    /** One by one, as somebody who has just found them would do, and each one is looked for in the file of the task. */
+    @Test
+    fun everythingATaskHasIsChangedFromItsScreen() {
+        val list = createList("QA whole")
+        addElsewhere(list, "Paint")
+        openList("QA whole")
+        openTask("Paint")
+
+        scrollTo("task_add_due").click()
+        findText("Tomorrow").click()
+        find("tasks_save_dates").click()
+        lineOnServer(list, "Paint", "DUE")
+
+        scrollTo("task_add_repeat").click()
+        find("tasks_repeat_month").click()
+        find("tasks_repeat_on_the").click()
+        find("tasks_repeat_save").click()
+        lineOnServer(list, "Paint", "RRULE:FREQ=MONTHLY;BYDAY=")
+
+        scrollTo("task_add_reminder").click()
+        find("tasks_reminder_${24 * 60 - 9 * 60}").click()
+        find("tasks_reminders_save").click()
+        lineOnServer(list, "Paint", "TRIGGER;RELATED=END:-PT15H")
+
+        scrollTo("task_add_location").click()
+        find("tasks_line").text = "Calle Mayor 1"
+        find("tasks_line_save").click()
+        lineOnServer(list, "Paint", "LOCATION:Calle Mayor 1")
+
+        scrollTo("task_add_url").click()
+        find("tasks_line").text = "example.com/paint"
+        find("tasks_line_save").click()
+        lineOnServer(list, "Paint", "URL:example.com/paint")
+
+        scrollTo("task_add_status").click()
+        find("task_status_in_process").click()
+        lineOnServer(list, "Paint", "STATUS:IN-PROCESS")
+
+        scrollTo("task_add_access").click()
+        find("task_access_confidential").click()
+        lineOnServer(list, "Paint", "CLASS:CONFIDENTIAL")
+        assertNothingWaits()
+    }
+
+    @Test
+    fun aTaskIsPinnedStarredAndDuplicatedFromTheList() {
+        val list = createList("QA menu")
+        addElsewhere(list, "Paint")
+        openList("QA menu")
+
+        waitFor("it is on the device") { TasksFixture.task("Paint") != null }
+        find("task_star_${TasksFixture.task("Paint")!!.id}").click()
+        lineOnServer(list, "Paint", "PRIORITY:1")
+        chooseFor("Paint", "task_pin")
+        lineOnServer(list, "Paint", "X-PINNED:true")
+        chooseFor("Paint", "task_duplicate")
+
+        // Told apart by its number, because they are called the same.
+        waitFor("there are two") { onServer(list).keys == setOf("Paint", "Paint (2)") }
+        assertNothingWaits()
+    }
+
+    @Test
+    fun aTaskGoesInsideAnotherOneAndComesOut() {
+        val list = createList("QA inside")
+        addElsewhere(list, "Move house")
+        addElsewhere(list, "Find boxes")
+        openList("QA inside")
+
+        chooseFor("Find boxes", "task_put_inside")
+        find("tasks_parent_${TasksFixture.task("Move house")!!.id}").click()
+        lineOnServer(list, "Find boxes", "RELATED-TO:")
+
+        chooseFor("Find boxes", "task_take_out")
+        waitFor("it is out") { "RELATED-TO" !in fileOf(list, "Find boxes")!! }
+    }
+
+    @Test
+    fun severalLinesAreSeveralTasks() {
+        val list = createList("QA lines")
+        openList("QA lines")
+
+        find("tasks_new_task").click()
+        find("tasks_new_task_title").text = "- Trip\n    - Tickets\n- Garden"
+        find("tasks_add").click()
+
+        waitFor("the three go up") { onServer(list).keys == setOf("Trip", "Tickets", "Garden") }
+        lineOnServer(list, "Tickets", "RELATED-TO:")
+    }
+
+    @Test
+    fun aListIsEditedAndDeletedAndComesBack() {
+        val list = createList("QA edit")
+        addElsewhere(list, "Paint")
+        openList("QA edit")
+
+        find("tasks_list_menu").click()
+        find("tasks_edit_list").click()
+        find("tasks_list_name").text = "QA edited"
+        find("tasks_create_list").click()
+        waitFor("the server has the new name") { TasksFixture.lists()[list] == "QA edited" }
+
+        find("tasks_list_menu").click()
+        find("tasks_delete_list").click()
+        find("tasks_confirm").click()
+        waitFor("it goes") { list !in TasksFixture.lists() && TasksFixture.list("QA edited") == null }
+
+        find("tasks_tab_lists").click()
+        scrollTo("tasks_trash").click()
+        val restore = waitFresh(By.descStartsWith("Restore QA edited"), TIMEOUT)
+        (restore ?: throw AssertionError("It is not in the bin")).click()
+        waitFor("it comes back with its task") {
+            TasksFixture.lists()[list] == "QA edited" && TasksFixture.task("Paint") != null
+        }
+    }
+
+    @Test
+    fun theCompletedOnesOfAListGoAtOnce() {
+        val list = createList("QA closed")
+        listOf("Paint", "Sand", "Clean").forEach { addElsewhere(list, it) }
+        openList("QA closed")
+        findText("Paint")
+        for (title in listOf("Paint", "Sand")) find("task_mark_${TasksFixture.task(title)!!.id}").click()
+        waitFor("they are done") { onServer(list).values.count { it } == 2 }
+
+        find("tasks_list_menu").click()
+        find("tasks_delete_closed").click()
+        find("tasks_confirm").click()
+
+        waitFor("only one is left") { onServer(list).keys == setOf("Clean") }
+    }
+
+    /** The order by hand is kept in the tasks, so any other device sees it too. */
+    @Test
+    fun theOrderByHandGoesUp() {
+        val list = createList("QA order")
+        listOf("One", "Two", "Three").forEach { addElsewhere(list, it) }
+        openList("QA order")
+        findText("Three")
+        sortBy("due")
+        sortBy("manual")
+        fun shown() = listOf("One", "Two", "Three").sortedBy { title -> findText(title).visibleBounds.top }
+        val before = shown()
+
+        chooseFor(before.first(), "task_down")
+
+        val after = listOf(before[1], before[0], before[2])
+        waitFor("it goes below the next one") { shown() == after }
+        waitFor("the server has their places") {
+            val places = after.map { title ->
+                fileOf(list, title)!!.lines().firstOrNull { it.startsWith("X-APPLE-SORT-ORDER:") }?.substringAfter(':')
+            }
+            // The one that nobody has touched goes by when it was created.
+            places[1] != null && places[1]!!.toLong() > (places[0]?.toLong() ?: CREATED)
+        }
+        sortBy("smart")
+    }
+
+    /** From another one: the one there is already would only be turned around. */
+    private fun sortBy(order: String) {
+        find("tasks_sort").click()
+        find("tasks_sort_$order").click()
+        waitFor(600)
     }
 
     companion object {
         /** Only a test that fails waits for all of it, and a busy computer makes the emulator very slow. */
         private const val TIMEOUT = 60_000L
+
+        /** When the fixture says that its tasks were created, as their place: in seconds since 2001. */
+        private const val CREATED = 788_947_200L
 
         @AfterClass
         @JvmStatic

@@ -4,6 +4,7 @@ import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
 import com.desarrollodroide.nextcloudapps.data.database.converters.TaskSyncStatus
+import com.desarrollodroide.nextcloudapps.model.tasks.TaskAccess
 import com.desarrollodroide.nextcloudapps.model.tasks.TaskStatus
 
 /** @property home where the calendars of the account are, which has to be asked to the server. */
@@ -47,6 +48,8 @@ data class TaskListEntity(
  * changes, and it is not shown.
  * @property start as [due], in the format of `IcsDate.toStored`.
  * @property repeat as the file has it: `FREQ=WEEKLY`.
+ * @property reminders the line of the file that says when each one is: `TRIGGER;RELATED=END:-PT15M`.
+ * @property sortOrder the place the user gave it among the others, if any did.
  * @property heldUntil a deletion does not go out before, in milliseconds: there is still time to take it back.
  * @property sentIcs what was being sent, and [sentPath] where to, written before each request: if the answer is lost,
  * it is how a change of this device is told from somebody else's.
@@ -86,7 +89,10 @@ data class TaskEntity(
     val reminders: List<String> = emptyList(),
     val location: String = "",
     val url: String = "",
-    val isPublic: Boolean = true,
+    val access: TaskAccess = TaskAccess.PUBLIC,
+    val hidesSubtasks: Boolean = false,
+    val hidesClosedSubtasks: Boolean = false,
+    val sortOrder: Long? = null,
     val createdAt: String? = null,
     val modifiedAt: String? = null,
     val syncStatus: TaskSyncStatus = TaskSyncStatus.SYNCED,

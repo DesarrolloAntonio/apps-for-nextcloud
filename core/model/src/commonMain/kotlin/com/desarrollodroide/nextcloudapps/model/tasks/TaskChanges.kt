@@ -34,6 +34,19 @@ sealed interface TaskChange {
     /** @property priority from 1 to 9, or 0 for none. */
     data class Priority(val priority: Int) : TaskChange
     data class Tags(val tags: List<String>, val from: List<String>? = null) : TaskChange
+    data class Location(val location: String) : TaskChange
+    data class Url(val url: String) : TaskChange
+    data class Pinned(val isPinned: Boolean) : TaskChange
+    data class Access(val access: TaskAccess) : TaskChange
+
+    /** When it was done, for one that is. */
+    data class CompletedAt(val date: TaskDate) : TaskChange
+
+    /** @property repeat null for it not to repeat any more. Without a date there is nothing to count from. */
+    data class Repeat(val repeat: TaskRepeat?) : TaskChange
+    data class Reminders(val reminders: List<TaskReminder>, val from: List<TaskReminder>) : TaskChange
+    data class SubtasksHidden(val isHidden: Boolean) : TaskChange
+    data class ClosedSubtasksHidden(val isHidden: Boolean) : TaskChange
 }
 
 /** What it takes to take back what was done to some tasks. */

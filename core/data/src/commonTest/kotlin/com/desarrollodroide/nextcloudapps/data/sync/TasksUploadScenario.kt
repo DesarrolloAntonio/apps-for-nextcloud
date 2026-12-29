@@ -22,7 +22,7 @@ abstract class TasksUploadScenario {
     protected var now = 1_800_000_000_000L
     private val guard = SignOutGuard()
     protected val sync = TasksSyncManager(server, dao, guard) { now }
-    protected val repository = TasksRepositoryImpl(server, dao, guard, { TimeZone.UTC }) { now }
+    protected val repository = TasksRepositoryImpl(dao, { TimeZone.UTC }) { now }
 
     protected suspend fun tasks(): List<Task> = repository.observeTasks(account).first()
     protected suspend fun titles() = tasks().map { it.title }.sorted()

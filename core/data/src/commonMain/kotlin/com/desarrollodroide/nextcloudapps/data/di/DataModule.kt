@@ -29,9 +29,13 @@ import com.desarrollodroide.nextcloudapps.data.database.di.deckDatabaseModule
 import com.desarrollodroide.nextcloudapps.data.database.di.newsDatabaseModule
 import com.desarrollodroide.nextcloudapps.data.database.di.notesDatabaseModule
 import com.desarrollodroide.nextcloudapps.data.database.di.tasksDatabaseModule
+import com.desarrollodroide.nextcloudapps.data.repository.tasks.TaskListsRepositoryImpl
+import com.desarrollodroide.nextcloudapps.data.repository.tasks.TasksPreferencesRepositoryImpl
 import com.desarrollodroide.nextcloudapps.data.repository.tasks.TasksRepositoryImpl
 import com.desarrollodroide.nextcloudapps.data.sync.SignOutGuard
 import com.desarrollodroide.nextcloudapps.data.sync.TasksSyncManager
+import com.desarrollodroide.nextcloudapps.domain.repository.tasks.TaskListsRepository
+import com.desarrollodroide.nextcloudapps.domain.repository.tasks.TasksPreferencesRepository
 import com.desarrollodroide.nextcloudapps.domain.repository.tasks.TasksRepository
 import com.desarrollodroide.nextcloudapps.domain.sync.TasksSyncManagerContract
 import com.desarrollodroide.nextcloudapps.network.di.tasks.tasksNetworkModule
@@ -212,8 +216,13 @@ val dataModule = module {
     }
 
     single<TasksRepository> {
-        TasksRepositoryImpl(
+        TasksRepositoryImpl(tasksDao = get())
+    }
+
+    single<TaskListsRepository> {
+        TaskListsRepositoryImpl(
             tasksApi = get(),
+            listsApi = get(),
             tasksDao = get(),
             signOutGuard = get(named("tasks"))
         )
@@ -297,6 +306,8 @@ val dataModule = module {
     single { PlacePhotoUploader(api = get(), store = get(), dao = get(), files = get()) }
 
     single<TripbookOnlineRepository> { TripbookOnlineRepositoryImpl(api = get(), sync = get(), store = get()) }
+
+    single<TasksPreferencesRepository> { TasksPreferencesRepositoryImpl(settings = get()) }
 
     single<TripbookPreferencesRepository> { TripbookPreferencesRepositoryImpl(settings = get()) }
 

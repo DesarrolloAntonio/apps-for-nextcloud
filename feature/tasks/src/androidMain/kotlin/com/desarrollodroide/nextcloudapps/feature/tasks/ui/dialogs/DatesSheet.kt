@@ -241,7 +241,7 @@ internal fun DayDialog(initial: TaskDate, onPick: (TaskDate) -> Unit, onDismiss:
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun TimeDialog(initial: Int, onPick: (Int) -> Unit, onDismiss: () -> Unit) {
+internal fun TimeDialog(initial: Int, onPick: (Int) -> Unit, onDismiss: () -> Unit) {
     val clock = rememberTimePickerState(
         initialHour = initial / 60,
         initialMinute = initial % 60,

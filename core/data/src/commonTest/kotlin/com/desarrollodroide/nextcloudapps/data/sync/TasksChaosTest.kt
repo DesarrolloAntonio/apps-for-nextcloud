@@ -9,9 +9,15 @@ import com.desarrollodroide.nextcloudapps.model.HttpException
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.tasks.NewTask
 import com.desarrollodroide.nextcloudapps.model.tasks.Task
+import com.desarrollodroide.nextcloudapps.model.tasks.TaskAccess
 import com.desarrollodroide.nextcloudapps.model.tasks.TaskAnswer
 import com.desarrollodroide.nextcloudapps.model.tasks.TaskChange
+import com.desarrollodroide.nextcloudapps.model.tasks.TaskDate
+import com.desarrollodroide.nextcloudapps.model.tasks.TaskDates
 import com.desarrollodroide.nextcloudapps.model.tasks.TaskProblem
+import com.desarrollodroide.nextcloudapps.model.tasks.TaskReminder
+import com.desarrollodroide.nextcloudapps.model.tasks.TaskRepeat
+import com.desarrollodroide.nextcloudapps.model.tasks.TaskStatus
 import com.desarrollodroide.nextcloudapps.model.tasks.TaskUndo
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -37,7 +43,7 @@ class TasksChaosTest {
         var now = 1_800_000_000_000L
         val guard = SignOutGuard()
         val sync = TasksSyncManager(server, dao, guard) { now }
-        val repository = TasksRepositoryImpl(server, dao, guard, { TimeZone.UTC }) { now }
+        val repository = TasksRepositoryImpl(dao, { TimeZone.UTC }) { now }
         val log = mutableListOf<String>()
 
         /** The last notes written here of each task, while nobody else has had to do with them. */
@@ -65,7 +71,7 @@ class TasksChaosTest {
             now += 20_000
             val task = tasks().randomOrNull(random)
             val file = files().randomOrNull(random)
-            when (val dice = random.nextInt(100)) {
+            when (val dice = random.nextInt(125)) {
                 in 0..17 -> if (task != null) {
                     val notes = "note${++words}"
                     log += "here: ${task.uid} notes $notes"
@@ -176,11 +182,48 @@ class TasksChaosTest {
                     }
                 }
                 in 75..79 -> answerOne()
+                in 100..124 -> if (task != null) changeAnything(task)
                 else -> {
                     log += if (dice % 2 == 0) "push" else "sync"
                     if (dice % 2 == 0) sync.pushPending(account) else sync.sync(account)
                 }
             }
+        }
+
+        /** What is of the task and not of what is written in it. How `r` repeats is counted at the end. */
+        private suspend fun changeAnything(task: Task) {
+            val other = tasks().random(random)
+            val change = when (val which = random.nextInt(13)) {
+                0 -> TaskChange.Pinned(!task.pinned)
+                1 -> TaskChange.Location("place${++words}")
+                2 -> TaskChange.Url("https://c/${++words}")
+                3 -> TaskChange.Access(TaskAccess.entries.random(random))
+                4 -> TaskChange.SubtasksHidden(!task.hidesSubtasks)
+                5 -> TaskChange.ClosedSubtasksHidden(!task.hidesClosedSubtasks)
+                6 -> TaskChange.Reminders(
+                    task.reminders.drop(random.nextInt(2)) + TaskReminder(random.nextInt(4) * 10), task.reminders
+                )
+                7 -> TaskChange.Repeat(
+                    TaskRepeat(TaskRepeat.Frequency.entries[random.nextInt(4)]).takeIf { random.nextInt(3) > 0 }
+                )
+                else -> {
+                    log += "here: ${task.uid} other thing $which with ${other.uid}"
+                    when (which) {
+                        8 -> repository.setStatus(task.id, TaskStatus.entries.random(random))
+                        9 -> repository.setPercent(task.id, random.nextInt(11) * 10)
+                        10 -> repository.nestTask(task.id, other.id.takeIf { random.nextBoolean() })
+                        11 -> if (tasks().size < 12) repository.duplicateTask(task.id)
+                        else -> repository.arrangeTasks(task.id, tasks().map { it.id }.shuffled(random))
+                    }
+                    return
+                }
+            }
+            if (task.uid == "r" && change is TaskChange.Repeat) return
+            log += "here: ${task.uid} $change"
+            if (change is TaskChange.Repeat && task.due == null) {
+                repository.changeTask(task.id, TaskChange.Dates(TaskDates(due = TaskDate(20_818))))
+            }
+            repository.changeTask(task.id, change).getOrThrow()
         }
 
         /** With the answer that loses nothing. */
