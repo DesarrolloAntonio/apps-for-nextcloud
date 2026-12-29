@@ -63,6 +63,10 @@ class FakeTripbookRepository : TripbookRepository {
     override suspend fun deleteTrip(account: NextcloudAccount, tripId: String) = call("deleteTrip $tripId")
     override suspend fun saveStop(account: NextcloudAccount, draft: StopDraft, before: StopDraft?): String = "s".also { call("stop ${draft.name}") }
     override suspend fun answerSuggestion(account: NextcloudAccount, stopId: String, placeId: String, wasThere: Boolean) = call("suggestion $stopId $placeId $wasThere")
+    override suspend fun changeTag(account: NextcloudAccount, key: String, to: String?) = call("tag $key $to")
+    override suspend fun orderPlacePhotos(account: NextcloudAccount, photoIds: List<String>) = call("photos $photoIds")
+    override suspend fun setInCollection(account: NextcloudAccount, placeId: String, collectionId: String, isIn: Boolean) = call("collection $placeId $collectionId $isIn")
+    override suspend fun forgetStopPlace(account: NextcloudAccount, stopId: String) = call("forgetPlace $stopId")
     override suspend fun orderStops(account: NextcloudAccount, stopIds: List<String>) = call("order $stopIds")
     override suspend fun deleteStop(account: NextcloudAccount, stopId: String) = call("deleteStop $stopId")
     override suspend fun setPhotoHidden(account: NextcloudAccount, photoId: String, hidden: Boolean) = call("hidden $photoId $hidden")

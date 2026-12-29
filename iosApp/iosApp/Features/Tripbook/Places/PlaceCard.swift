@@ -8,6 +8,7 @@ struct PlaceCard: View {
     let images: ImageAccess?
     /// The one that is open beside the list, on an iPad.
     var isSelected = false
+    var menu: PlaceMenuActions?
     let onTap: () -> Void
 
     var body: some View {
@@ -18,7 +19,7 @@ struct PlaceCard: View {
                 PlaceImage(photo: item.cover, images: images, style: item.category.style)
                     .frame(height: 108)
                     .clipShape(RoundedRectangle(cornerRadius: MistScheme.photoRadius, style: .continuous))
-                    .overlay(alignment: .topTrailing) {
+                    .overlay(alignment: .topLeading) {
                         if place.isVisited {
                             MistPhotoBadge(
                                 text: String(localized: "Visited"), systemImage: "checkmark.circle.fill", accent: .sage
@@ -54,6 +55,15 @@ struct PlaceCard: View {
                 .frame(minHeight: 18)
                 .padding(.horizontal, 8)
                 .padding(.top, 8)
+
+                // Also without any, so that the cards of a row are the same height.
+                Text(place.tags.isEmpty ? " " : place.tags.joined(separator: " · "))
+                    .font(.caption)
+                    .foregroundStyle(s.secondary)
+                    .lineLimit(1)
+                    .padding(.horizontal, 8)
+                    .padding(.top, 4)
+                    .accessibilityHidden(place.tags.isEmpty)
             }
             .padding(6)
             .padding(.bottom, 6)
@@ -70,6 +80,59 @@ struct PlaceCard: View {
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
         .accessibilityIdentifier("tb_place_\(item.id)")
+        .overlay(alignment: .topTrailing) {
+            // Over the button and not in it: what is touched there does not open the place.
+            if let menu { PlaceCardMenu(item: item, actions: menu) }
+        }
+    }
+}
+
+/// What can be done with a place without opening it.
+struct PlaceMenuActions {
+    let onVisited: (PlaceItem) -> Void
+    let onEdit: (PlaceItem) -> Void
+    let onCollections: (PlaceItem) -> Void
+    let onMap: (PlaceItem) -> Void
+    let onDelete: (PlaceItem) -> Void
+}
+
+private struct PlaceCardMenu: View {
+    @Environment(\.colorScheme) private var colorScheme
+    let item: PlaceItem
+    let actions: PlaceMenuActions
+
+    var body: some View {
+        let s = MistScheme.current(colorScheme)
+        let isVisited = item.place.isVisited
+        Menu {
+            Button { actions.onVisited(item) } label: {
+                SwiftUI.Label(
+                    isVisited ? "Mark as planned" : "Mark as visited", systemImage: isVisited ? "bookmark" : "checkmark.circle"
+                )
+            }
+            .accessibilityIdentifier("tb_card_visited")
+            Button { actions.onEdit(item) } label: { SwiftUI.Label("Edit", systemImage: "pencil") }
+            Button { actions.onCollections(item) } label: { SwiftUI.Label("Collections", systemImage: "folder") }
+                .accessibilityIdentifier("tb_card_collections")
+            if item.place.hasPosition {
+                Button { actions.onMap(item) } label: { SwiftUI.Label("Show on the map", systemImage: "map") }
+                    .accessibilityIdentifier("tb_card_map")
+            }
+            Button(role: .destructive) { actions.onDelete(item) } label: {
+                SwiftUI.Label("Delete place", systemImage: "trash")
+            }
+            .accessibilityIdentifier("tb_card_delete")
+        } label: {
+            Image(systemName: "ellipsis")
+                .font(.footnote.weight(.bold))
+                .foregroundStyle(s.label)
+                .frame(width: 30, height: 30)
+                .background { Circle().fill(s.solidSurface) }
+                .padding(12)
+                .contentShape(Rectangle())
+        }
+        .accessibilityLabel(String(localized: "Options for \(item.place.name)"))
+        .accessibilityIdentifier("tb_place_menu_\(item.id)")
     }
 }
 
@@ -79,10 +142,11 @@ struct DriveTime: View {
     let item: PlaceItem
 
     var body: some View {
-        if let text = item.travel?.durationText {
+        if let text = item.travel?.text {
             HStack(spacing: 5) {
                 Image(systemName: "car.fill").imageScale(.small)
-                Text(text).lineLimit(1)
+                // Smaller before being cut: in a narrow card the kilometres would not fit.
+                Text(text).lineLimit(1).minimumScaleFactor(0.75)
             }
             .font(.footnote)
             .foregroundStyle(MistScheme.current(colorScheme).secondary)

@@ -76,6 +76,9 @@ class ManageTripsUseCase(private val repository: TripbookRepository) {
         wasThere: Boolean
     ): Result<Unit> = suspendRunCatching { repository.answerSuggestion(account, stopId, placeId, wasThere) }
 
+    suspend fun forgetStopPlace(account: NextcloudAccount, stopId: String): Result<Unit> =
+        suspendRunCatching { repository.forgetStopPlace(account, stopId) }
+
     suspend fun orderStops(account: NextcloudAccount, stopIds: List<String>): Result<Unit> =
         suspendRunCatching { repository.orderStops(account, stopIds) }
 

@@ -10,6 +10,7 @@ import com.desarrollodroide.nextcloudapps.domain.usecase.tripbook.TripbookPrefer
 import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.models.PickedImage
 import com.desarrollodroide.nextcloudapps.model.HttpException
 import com.desarrollodroide.nextcloudapps.model.text.UiMessage
+import com.desarrollodroide.nextcloudapps.model.text.count
 import com.desarrollodroide.nextcloudapps.model.text.text
 import com.desarrollodroide.nextcloudapps.model.tripbook.AttentionAnswer
 import com.desarrollodroide.nextcloudapps.model.tripbook.AttentionKind
@@ -17,6 +18,7 @@ import com.desarrollodroide.nextcloudapps.model.tripbook.AutofillDraft
 import com.desarrollodroide.nextcloudapps.model.tripbook.AutofillStatus
 import com.desarrollodroide.nextcloudapps.model.tripbook.CollectionItem
 import com.desarrollodroide.nextcloudapps.model.tripbook.GeoPoint
+import com.desarrollodroide.nextcloudapps.model.tripbook.ImmichStatus
 import com.desarrollodroide.nextcloudapps.model.tripbook.Place
 import com.desarrollodroide.nextcloudapps.model.tripbook.PhotoSuggestion
 import com.desarrollodroide.nextcloudapps.model.tripbook.PlaceAutofill
@@ -28,12 +30,15 @@ import com.desarrollodroide.nextcloudapps.model.tripbook.PlaceLibrary
 import com.desarrollodroide.nextcloudapps.model.tripbook.PlacePhoto
 import com.desarrollodroide.nextcloudapps.model.tripbook.PlaceSort
 import com.desarrollodroide.nextcloudapps.model.tripbook.PlaceStatus
+import com.desarrollodroide.nextcloudapps.model.tripbook.PlaceTag
 import com.desarrollodroide.nextcloudapps.model.tripbook.Stop
 import com.desarrollodroide.nextcloudapps.model.tripbook.Trip
 import com.desarrollodroide.nextcloudapps.model.tripbook.TripDetails
 import com.desarrollodroide.nextcloudapps.model.tripbook.TripDraft
 import com.desarrollodroide.nextcloudapps.model.tripbook.TripFigures
 import com.desarrollodroide.nextcloudapps.model.tripbook.TripFilter
+import com.desarrollodroide.nextcloudapps.model.tripbook.TripPhoto
+import com.desarrollodroide.nextcloudapps.model.tripbook.TripSource
 import com.desarrollodroide.nextcloudapps.model.tripbook.TripStop
 import com.desarrollodroide.nextcloudapps.model.tripbook.TripbookAttention
 import com.desarrollodroide.nextcloudapps.model.tripbook.TripbookAvailability
@@ -615,6 +620,134 @@ class TripbookViewModelTest {
         viewModel.addPhotos("A", listOf({ PickedImage(ByteArray(3), "image/jpeg") }, { null }, { PickedImage(ByteArray(5), "image/png") }))
         assertEquals(listOf("photo A 3 image/jpeg", "photo A 5 image/png"), repository.calls)
         assertEquals(UiMessage.PHOTO_NOT_ADDED.text(), viewModel.uiState.value.snackbarMessage)
+    }
+
+    @Test
+    fun `a trip goes to a file and comes from another`() = runTest(dispatcher) {
+        repository.trips.value = listOf(TripDetails(Trip("t", "Alps: 2026/27")))
+        val viewModel = viewModel()
+        viewModel.exportGpx("t")
+        assertEquals("Alps 2026 27.gpx" to "<gpx/>", viewModel.uiState.value.gpx?.let { it.name to it.text })
+        viewModel.gpxKept(null)
+        assertNull(viewModel.uiState.value.gpx)
+        assertNull(viewModel.uiState.value.snackbarMessage, "they have changed their mind")
+
+        viewModel.importGpx("t", "<gpx><wpt/></gpx>")
+        assertEquals(UiMessage.GPX_STOPS_ADDED.count(2), viewModel.uiState.value.snackbarMessage)
+        online.calls.clear()
+        viewModel.importGpx("t", "a photo")
+        viewModel.importGpx("t", null)
+        assertEquals(emptyList(), online.calls, "the server is not asked for what is not GPX")
+        assertEquals(UiMessage.GPX_NOT_READ.text(), viewModel.uiState.value.snackbarMessage)
+    }
+
+    @Test
+    fun `the settings that the server keeps`() = runTest(dispatcher) {
+        val viewModel = viewModel()
+        viewModel.setPhotoFolder(" /Photos/Trips/ ")
+        viewModel.setMatchRadius(10)
+        viewModel.setMatchRadius(450)
+        assertEquals(listOf("folder Photos/Trips", "radius 50", "radius 450"), online.calls)
+        viewModel.setPhotoFolder(" / ")
+        assertEquals(UiMessage.FOLDER_REQUIRED.text(), viewModel.uiState.value.snackbarMessage)
+    }
+
+    @Test
+    fun `immich is connected and disconnected from the settings`() = runTest(dispatcher) {
+        online.immich = ImmichStatus(configured = true)
+        val viewModel = viewModel()
+        assertNull(viewModel.uiState.value.immich)
+        viewModel.loadImmich()
+        assertEquals(false, viewModel.uiState.value.immich?.connected)
+        viewModel.connectImmich(" key ")
+        assertEquals(true, viewModel.uiState.value.immich?.connected)
+        assertTrue("connect key" in online.calls)
+        viewModel.disconnectImmich()
+        assertEquals(false, viewModel.uiState.value.immich?.connected)
+    }
+
+    @Test
+    fun `a tag is not left without a name`() = runTest(dispatcher) {
+        val viewModel = viewModel()
+        viewModel.renameTag(PlaceTag("lago", "lago", 2), "  ")
+        assertEquals(emptyList(), repository.calls)
+        assertNotNull(viewModel.uiState.value.snackbarMessage)
+        viewModel.renameTag(PlaceTag("lago", "lago", 2), " Lake ")
+        viewModel.removeTag(PlaceTag("mar", "mar", 1))
+        assertEquals(listOf("tag lago Lake", "tag mar null"), repository.calls)
+    }
+
+    @Test
+    fun `a photo of a place moves one step and not out of the row`() = runTest(dispatcher) {
+        val photos = listOf("a", "b", "c").map { PlacePhoto(it) }
+        repository.library.value = PlaceLibrary(places = listOf(place("A").copy(photos = photos)))
+        val viewModel = viewModel()
+        viewModel.movePlacePhoto("A", "a", -1)
+        viewModel.movePlacePhoto("A", "c", 1)
+        viewModel.movePlacePhoto("A", "gone", 1)
+        assertEquals(emptyList(), repository.calls)
+        viewModel.movePlacePhoto("A", "a", 1)
+        assertEquals(listOf("photos [b, a, c]"), repository.calls)
+    }
+
+    @Test
+    fun `the map goes to a place that the filter leaves out`() = runTest(dispatcher) {
+        repository.library.value = library(place("A"), place("B"))
+        val viewModel = viewModel()
+        viewModel.setQuery("B")
+        viewModel.showOnMap("B")
+        assertEquals("B", viewModel.uiState.value.filter.query, "it is among the ones in view")
+        viewModel.showOnMap("A")
+        assertEquals("" to "A", viewModel.uiState.value.let { it.filter.query to it.placeOnMap })
+        viewModel.placeOnMapShown()
+        assertNull(viewModel.uiState.value.placeOnMap)
+    }
+
+    @Test
+    fun `the new photos are looked for where the others came from`() = runTest(dispatcher) {
+        repository.trips.value = listOf(
+            TripDetails(Trip("t", "Alps", source = TripSource("folder", "12"))), TripDetails(Trip("bare", "Without photos"))
+        )
+        val viewModel = viewModel()
+        viewModel.addNewPhotos("bare")
+        assertEquals(emptyList(), online.calls)
+        viewModel.addNewPhotos("t")
+        assertEquals(listOf("new t folder 12"), online.calls)
+        assertEquals(UiMessage.NO_NEW_TRIP_PHOTOS.text(), viewModel.uiState.value.snackbarMessage)
+        online.newPhotos = 3
+        viewModel.addNewPhotos("t")
+        assertEquals(UiMessage.TRIP_PHOTOS_ADDED.count(3), viewModel.uiState.value.snackbarMessage)
+        viewModel.rereadPhotos("t")
+        assertEquals(UiMessage.TRIP_PHOTOS_UPDATED.count(3), viewModel.uiState.value.snackbarMessage)
+    }
+
+    @Test
+    fun `a place made from a stop gets its first photo`() = runTest(dispatcher) {
+        val stop = TripStop(Stop("s"), 1, photos = listOf(TripPhoto("first"), TripPhoto("second")))
+        repository.trips.value = listOf(TripDetails(Trip("t", "Alps"), stops = listOf(stop, TripStop(Stop("bare"), 2))))
+        val viewModel = viewModel()
+        viewModel.placeSaved("p", fromStopId = "s")
+        viewModel.placeSaved("q", fromStopId = "bare")
+        assertEquals(listOf("tripPhoto p first"), online.calls)
+
+        online.failure = IllegalStateException("Unable to resolve host")
+        viewModel.placeSaved("p", fromStopId = "s")
+        assertNotNull(viewModel.uiState.value.snackbarMessage, "the place is there and its photo is not")
+    }
+
+    @Test
+    fun `a new place says which ones it may already be`() = runTest(dispatcher) {
+        repository.library.value = library(place("Lago de Bled"), place("Hallstatt"))
+        val form = form()
+        form.open(null)
+        form.edit { it.copy(name = "bled") }
+        assertEquals(listOf("Lago de Bled"), form.uiState.value.duplicates.map { it.id })
+        form.edit { it.copy(name = "Oporto") }
+        assertEquals(emptyList(), form.uiState.value.duplicates)
+        val edited = form()
+        edited.open("Hallstatt")
+        edited.edit { it.copy(name = "Lago de Bled") }
+        assertEquals(emptyList(), edited.uiState.value.duplicates, "it is not a new one")
     }
 
     @Test

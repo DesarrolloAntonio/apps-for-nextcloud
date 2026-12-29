@@ -22,12 +22,15 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.DirectionsWalk
 import androidx.compose.material.icons.automirrored.filled.MergeType
+import androidx.compose.material.icons.automirrored.filled.NotListedLocation
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.AddLocationAlt
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.LocationOff
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material3.FilledTonalButton
@@ -422,8 +425,13 @@ fun StopMenu(
     onEdit: () -> Unit,
     onMoveUp: (() -> Unit)?,
     onMoveDown: (() -> Unit)?,
-    /** Its photos go to the one before. Null in the first one, or without photos to move. */
-    onMerge: (() -> Unit)?,
+    onSaveAsPlace: () -> Unit,
+    /** Takes back what was said of its place: that it was there, or that it was not. */
+    onForgetPlace: () -> Unit,
+    /** The stop goes into the one before. Null in the first one of the trip. */
+    onMergeWithPrevious: (() -> Unit)?,
+    /** The next one comes into this one. Null in the last one. */
+    onMergeWithNext: (() -> Unit)?,
     onDelete: () -> Unit,
 ) {
     var isOpen by remember { mutableStateOf(false) }
@@ -450,9 +458,30 @@ fun StopMenu(
             onMoveDown?.let {
                 AppDropdownMenuItem(stringResource(R.string.tripbook_move_down), Icons.Filled.ArrowDownward, choose(it))
             }
-            onMerge?.let {
+            if (!stop.stop.isConfirmed) {
+                AppDropdownMenuItem(
+                    stringResource(R.string.tripbook_save_as_place), Icons.Filled.AddLocationAlt, choose(onSaveAsPlace),
+                    accent = AppMenuAccent.Green, modifier = Modifier.testTag("tb_stop_save_as_place")
+                )
+            }
+            if (stop.stop.match != null) {
+                val isLinked = stop.stop.isConfirmed
+                AppDropdownMenuItem(
+                    stringResource(if (isLinked) R.string.tripbook_unlink_place else R.string.tripbook_suggest_again),
+                    if (isLinked) Icons.Filled.LocationOff else Icons.AutoMirrored.Filled.NotListedLocation,
+                    choose(onForgetPlace), accent = AppMenuAccent.Orange,
+                    modifier = Modifier.testTag("tb_stop_forget_place")
+                )
+            }
+            onMergeWithPrevious?.let {
                 AppDropdownMenuItem(
                     stringResource(R.string.tripbook_join_with_previous), Icons.AutoMirrored.Filled.MergeType, choose(it),
+                    accent = AppMenuAccent.Purple
+                )
+            }
+            onMergeWithNext?.let {
+                AppDropdownMenuItem(
+                    stringResource(R.string.tripbook_join_with_next), Icons.AutoMirrored.Filled.MergeType, choose(it),
                     accent = AppMenuAccent.Purple
                 )
             }

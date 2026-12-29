@@ -122,7 +122,7 @@ private fun numbersText(numbers: List<Int>): String {
 
 /** The dark one of the pair in both themes: over a map a light pin is lost. */
 @Composable
-private fun ExpressiveAccent.pinColors(): AccentColors {
+internal fun ExpressiveAccent.pinColors(): AccentColors {
     val pair = colors()
     val isDarkInk = pair.onContainer.luminance() < pair.container.luminance()
     val isDarkTheme = MaterialTheme.colorScheme.surface.luminance() < 0.5f

@@ -42,6 +42,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.common.CategoryStyle
+import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.common.PreviewData
 import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.map.LocationPicker
 import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.map.PlaceMiniMap
 import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.models.AddressSearchUiState
@@ -56,6 +57,9 @@ import com.desarrollodroide.nextcloudapps.feature.ui.theme.AppTheme
 import com.desarrollodroide.nextcloudapps.feature.ui.theme.ThemePreviews
 import com.desarrollodroide.nextcloudapps.model.tripbook.GeoPoint
 import com.desarrollodroide.nextcloudapps.model.tripbook.HomePoint
+import com.desarrollodroide.nextcloudapps.model.tripbook.ImmichStatus
+import com.desarrollodroide.nextcloudapps.model.tripbook.PlaceTag
+import com.desarrollodroide.nextcloudapps.model.tripbook.TripbookSettings
 import com.desarrollodroide.nextcloudapps.tripbook.R
 
 data class TripbookSettingsActions(
@@ -65,13 +69,22 @@ data class TripbookSettingsActions(
     val onCloseFound: () -> Unit,
     /** Null takes it away. */
     val onHomeChange: (HomePoint?) -> Unit,
+    val onPhotoFolderChange: (String) -> Unit,
+    val onMatchRadiusChange: (Int) -> Unit,
+    val onRenameTag: (PlaceTag, String) -> Unit,
+    val onRemoveTag: (PlaceTag) -> Unit,
+    val onConnectImmich: (String) -> Unit,
+    val onDisconnectImmich: () -> Unit,
     val onBackClick: () -> Unit,
 )
 
 /** What is set once for all of Tripbook. It is kept on the server, so it is the same on the web. */
 @Composable
 fun TripbookSettingsContent(
-    home: HomePoint?,
+    settings: TripbookSettings,
+    tags: List<PlaceTag>,
+    /** Null while it is not known. */
+    immich: ImmichStatus?,
     /** The server is taking what was changed. */
     isSaving: Boolean,
     search: AddressSearchUiState,
@@ -79,6 +92,7 @@ fun TripbookSettingsContent(
     nearby: List<GeoPoint>,
     actions: TripbookSettingsActions,
 ) {
+    val home = settings.home
     var isChoosingPoint by rememberSaveable { mutableStateOf(false) }
     var isAskingToRemove by rememberSaveable { mutableStateOf(false) }
     val focus = LocalFocusManager.current
@@ -131,6 +145,17 @@ fun TripbookSettingsContent(
                         enabled = !isSaving,
                         modifier = Modifier.testTag("tb_remove_home")
                     ) { Text(stringResource(R.string.tripbook_remove_home), color = MaterialTheme.colorScheme.error) }
+                }
+            }
+            Column(
+                verticalArrangement = Arrangement.spacedBy(32.dp),
+                modifier = Modifier.widthIn(max = 640.dp).padding(top = 32.dp)
+            ) {
+                PhotoFolderSection(settings.photoFolder, isSaving, actions.onPhotoFolderChange)
+                MatchRadiusSection(settings.matchRadiusM, isSaving, actions.onMatchRadiusChange)
+                TagsSection(tags, actions.onRenameTag, actions.onRemoveTag)
+                if (immich?.configured == true) {
+                    ImmichSection(immich, isSaving, actions.onConnectImmich, actions.onDisconnectImmich)
                 }
             }
         }
@@ -218,10 +243,13 @@ private fun AddressField(search: AddressSearchUiState, onQueryChange: (String) -
 
 private val HOME_STYLE = CategoryStyle(Icons.Filled.Home, null, ExpressiveAccent.Gold, ExpressiveShape.Squircle)
 
-private val previewActions = TripbookSettingsActions({}, {}, {}, {}, {})
+private val previewActions = TripbookSettingsActions({}, {}, {}, {}, {}, {}, { _, _ -> }, {}, {}, {}, {})
 
 @ThemePreviews
 @Composable
 private fun NoHomePreview() = AppTheme {
-    TripbookSettingsContent(null, isSaving = false, AddressSearchUiState(query = "Main street"), emptyList(), previewActions)
+    TripbookSettingsContent(
+        TripbookSettings(), PreviewData.state.library.tags, ImmichStatus(configured = true), isSaving = false,
+        AddressSearchUiState(query = "Main street"), emptyList(), previewActions
+    )
 }

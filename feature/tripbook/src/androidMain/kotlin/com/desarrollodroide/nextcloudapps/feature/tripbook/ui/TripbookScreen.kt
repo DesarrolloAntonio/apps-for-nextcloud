@@ -47,17 +47,21 @@ import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.models.ImportStep
 import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.places.CollectionDialog
 import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.places.CollectionsContent
 import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.places.DeleteCollectionDialog
+import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.places.DeletePlaceDialog
 import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.places.PlaceActions
+import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.places.PlaceCollectionsSheet
 import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.places.PlaceDetailContent
 import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.places.PlaceFiltersSheet
 import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.places.PlacePhotoActions
 import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.places.PlacesActions
 import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.places.PlacesContent
+import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.trips.GpxSaver
 import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.trips.TripActions
 import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.trips.TripContent
 import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.trips.TripFormSheet
 import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.trips.TripImportSheet
 import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.trips.TripsContent
+import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.trips.rememberGpxPicker
 import com.desarrollodroide.nextcloudapps.feature.tripbook.viewmodel.TripbookViewModel
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppCreateFab
 import com.desarrollodroide.nextcloudapps.feature.ui.components.FloatingTab
@@ -84,6 +88,8 @@ fun TripbookScreen(
     onOpenPlace: (String) -> Unit,
     /** Null for a new one. */
     onOpenPlaceForm: (String?) -> Unit,
+    /** The form of a new place that starts with what there is of the stop. */
+    onSaveStopAsPlace: (stopId: String) -> Unit,
     onOpenTrip: (String) -> Unit,
     onOpenSettings: () -> Unit,
 ) {
@@ -104,6 +110,10 @@ fun TripbookScreen(
     // The collection that is open in its dialog, by its id; an empty one is a new one.
     var editedCollectionId by rememberSaveable { mutableStateOf<String?>(null) }
     var deletedCollectionId by rememberSaveable { mutableStateOf<String?>(null) }
+    var collectionsOfId by rememberSaveable { mutableStateOf<String?>(null) }
+    var deletedPlaceId by rememberSaveable { mutableStateOf<String?>(null) }
+    // Asked for from here or from the screen of the place, which is on top of this one.
+    LaunchedEffect(state.placeOnMap) { if (state.placeOnMap != null) section = TripbookSection.MAP }
 
     val availability = state.availability
     if (availability != null && availability != TripbookAvailability.AVAILABLE) {
@@ -136,6 +146,11 @@ fun TripbookScreen(
         onRefresh = viewModel::refresh,
         onAttentionClick = { isAttentionOpen = true },
         onSeeOnMap = { section = TripbookSection.MAP },
+        onEditPlace = { onOpenPlaceForm(it) },
+        onVisitedChange = viewModel::setVisited,
+        onChooseCollections = { collectionsOfId = it },
+        onShowOnMap = viewModel::showOnMap,
+        onDeletePlace = { deletedPlaceId = it },
         onEditCollection = { editedCollectionId = it.id },
         onDeleteCollection = { deletedCollectionId = it.id }
     )
@@ -174,7 +189,7 @@ fun TripbookScreen(
                 if (trip != null) {
                     panes.SaveableStateProvider(trip.trip.id) {
                         TripPane(
-                            trip, viewModel, onOpenPlace, { selectedTripId = null }, hasDetailPane, modifier,
+                            trip, viewModel, onOpenPlace, onSaveStopAsPlace, { selectedTripId = null }, hasDetailPane, modifier,
                             onBackClick = { selectedTripId = null }.takeIf { !hasSidebar },
                             isGone = state.trip(trip.trip.id) == null, onWritingChange = { isWritingInTrip = it }
                         )
@@ -202,6 +217,7 @@ fun TripbookScreen(
                 onFiltersClick = { areFiltersOpen = true },
                 onCloseCollection = closeCollection,
                 onBackClick = arrow,
+                onPlaceShown = viewModel::placeOnMapShown,
                 bottomPadding = if (hasSidebar) FAB_HEIGHT else covered,
                 modifier = modifier
             )
@@ -249,7 +265,9 @@ fun TripbookScreen(
                 visits = state.visitsTo(item.id),
                 collections = state.library.collections,
                 images = state.images,
-                actions = placeActions(viewModel, item.id, onOpenPlaceForm) { selectedPlaceId = null },
+                actions = placeActions(
+                    viewModel, item.id, onOpenPlaceForm, onShowOnMap = { if (!hasDetailPane) selectedPlaceId = null }
+                ) { selectedPlaceId = null },
                 onBackClick = { selectedPlaceId = null },
                 modifier = modifier,
                 isGone = state.place(item.id) == null,
@@ -379,6 +397,20 @@ fun TripbookScreen(
             viewModel.saveCollection(collection, before.takeIf { it.id.isNotEmpty() })
         }
     }
+    collectionsOfId?.let(state::place)?.let { item ->
+        PlaceCollectionsSheet(
+            item, state.library.collections,
+            onChange = { collection, isIn -> viewModel.setInCollection(item.id, collection, isIn) },
+            onNewCollection = { viewModel.saveCollectionWith(item.id, it) },
+            onDismiss = { collectionsOfId = null }
+        )
+    }
+    deletedPlaceId?.let(state::place)?.let { item ->
+        DeletePlaceDialog(item.place.name, onDismiss = { deletedPlaceId = null }) {
+            deletedPlaceId = null
+            viewModel.deletePlace(item.id)
+        }
+    }
     deletedCollectionId?.let { id -> collections.firstOrNull { it.id == id } }?.let { collection ->
         DeleteCollectionDialog(collection, onDismiss = { deletedCollectionId = null }) {
             deletedCollectionId = null
@@ -398,6 +430,7 @@ internal fun placeActions(
     viewModel: TripbookViewModel,
     placeId: String,
     onOpenPlaceForm: (String?) -> Unit,
+    onShowOnMap: () -> Unit,
     onDeleted: () -> Unit,
 ) = PlaceActions(
     onEdit = { onOpenPlaceForm(placeId) },
@@ -408,9 +441,16 @@ internal fun placeActions(
         viewModel.deletePlace(placeId)
         onDeleted()
     },
+    onCollectionChange = { collection, isIn -> viewModel.setInCollection(placeId, collection, isIn) },
+    onNewCollection = { viewModel.saveCollectionWith(placeId, it) },
+    onShowOnMap = {
+        viewModel.showOnMap(placeId)
+        onShowOnMap()
+    },
     photos = PlacePhotoActions(
         onAdd = { viewModel.addPhotos(placeId, it) },
         onSetCover = { viewModel.setCover(placeId, it) },
+        onMove = { photo, by -> viewModel.movePlacePhoto(placeId, photo, by) },
         onSetCaption = viewModel::setCaption,
         onDelete = viewModel::deletePhoto
     )
@@ -422,6 +462,7 @@ internal fun TripPane(
     trip: TripDetails,
     viewModel: TripbookViewModel,
     onOpenPlace: (String) -> Unit,
+    onSaveStopAsPlace: (stopId: String) -> Unit,
     onClose: () -> Unit,
     isWide: Boolean,
     modifier: Modifier = Modifier,
@@ -431,6 +472,8 @@ internal fun TripPane(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val id = trip.trip.id
+    val pickGpx = rememberGpxPicker { viewModel.importGpx(id, it) }
+    GpxSaver(state.gpx, viewModel::gpxKept)
     LifecycleStartEffect(id) {
         viewModel.tripOpened(id)
         onStopOrDispose { viewModel.tripClosed(id) }
@@ -458,10 +501,16 @@ internal fun TripPane(
             onDeleteStop = viewModel::deleteStop,
             onOrderStops = viewModel::orderStops,
             onAnswerSuggestion = viewModel::answerSuggestion,
+            onSaveAsPlace = onSaveStopAsPlace,
+            onForgetPlace = viewModel::forgetStopPlace,
             onOpenPlace = onOpenPlace,
             onHidePhoto = viewModel::setPhotoHidden,
             onMovePhoto = viewModel::movePhoto,
             onSetCover = { viewModel.setTripCover(id, it) },
+            onAddNewPhotos = { viewModel.addNewPhotos(id) },
+            onRereadPhotos = { viewModel.rereadPhotos(id) },
+            onExportGpx = { viewModel.exportGpx(id) },
+            onImportGpx = pickGpx,
             onMergeStops = viewModel::mergeStops,
             onSplitStop = viewModel::splitStop,
             onDownload = { viewModel.downloadTrip(id) },

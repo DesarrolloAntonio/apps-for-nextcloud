@@ -10,13 +10,28 @@ struct PlacesContent: View {
     var showsChips = true
     /// The one that is open beside the list, on an iPad.
     var selectedPlaceId: String?
-    /// Of the collection that is open.
-    var onSeeOnMap: () -> Void = {}
+    /// The map, with the collection that is open or with a place.
+    let onSeeOnMap: () -> Void
     let onOpen: (String) -> Void
     /// Grows with the text: with very large text there is one place in each row.
     @ScaledMetric(relativeTo: .subheadline) private var cardWidth: CGFloat = 156
 
+    @State private var deleted: PlaceItem?
+
     private var state: TripbookUiState { model.state }
+
+    private var menu: PlaceMenuActions {
+        PlaceMenuActions(
+            onVisited: { model.viewModel.setVisited(placeId: $0.id, visited: !$0.place.isVisited) },
+            onEdit: { sheet = .placeForm($0.id) },
+            onCollections: { sheet = .placeCollections($0.id) },
+            onMap: {
+                model.viewModel.showOnMap(placeId: $0.id)
+                onSeeOnMap()
+            },
+            onDelete: { deleted = $0 }
+        )
+    }
 
     var body: some View {
         VStack(spacing: 12) {
@@ -32,6 +47,12 @@ struct PlacesContent: View {
                 loaded
             }
         }
+        .deleteConfirmation(
+            deleted.map { String(localized: "Delete “\($0.place.name)”?") } ?? "", item: $deleted,
+            identifier: "tb_place_delete_confirm"
+        ) { _ in
+            String(localized: "The place and its photos will be deleted from your Nextcloud too. This can't be undone.")
+        } onDelete: { model.viewModel.deletePlace(placeId: $0.id) }
     }
 
     @ViewBuilder
@@ -57,7 +78,7 @@ struct PlacesContent: View {
                 spacing: MistScheme.tileGap
             ) {
                 ForEach(state.places) { item in
-                    PlaceCard(item: item, images: state.images, isSelected: item.id == selectedPlaceId) {
+                    PlaceCard(item: item, images: state.images, isSelected: item.id == selectedPlaceId, menu: menu) {
                         onOpen(item.id)
                     }
                 }

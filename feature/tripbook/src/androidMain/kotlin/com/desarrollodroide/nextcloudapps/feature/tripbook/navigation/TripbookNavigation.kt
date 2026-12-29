@@ -42,6 +42,7 @@ import com.desarrollodroide.nextcloudapps.feature.tripbook.viewmodel.PlaceFormVi
 import com.desarrollodroide.nextcloudapps.feature.tripbook.viewmodel.TripbookViewModel
 import com.desarrollodroide.nextcloudapps.feature.ui.components.GoneContent
 import com.desarrollodroide.nextcloudapps.model.tripbook.PlaceDraft
+import com.desarrollodroide.nextcloudapps.model.tripbook.toPlaceDraft
 import com.desarrollodroide.nextcloudapps.tripbook.R
 import kotlinx.serialization.json.Json
 import org.koin.compose.viewmodel.koinViewModel
@@ -50,8 +51,11 @@ interface TripbookNavigator {
     fun navigateUp()
     fun openPlace(placeId: String)
 
-    /** Null for a new one. */
-    fun openPlaceForm(placeId: String?)
+    /** The first screen, without the ones on top of it. */
+    fun backToMain()
+
+    /** Null for a new one, that can start with what there is of a stop of a trip. */
+    fun openPlaceForm(placeId: String?, fromStopId: String? = null)
     fun openTrip(tripId: String)
     fun openSettings()
 
@@ -66,7 +70,8 @@ fun NavGraphBuilder.tripbookNavGraph(navigator: TripbookNavigator) {
                 viewModel = sharedViewModel(navigator, entry),
                 onBackClick = navigator::navigateUp,
                 onOpenPlace = navigator::openPlace,
-                onOpenPlaceForm = navigator::openPlaceForm,
+                onOpenPlaceForm = { navigator.openPlaceForm(it) },
+                onSaveStopAsPlace = { navigator.openPlaceForm(null, fromStopId = it) },
                 onOpenTrip = navigator::openTrip,
                 onOpenSettings = navigator::openSettings
             )
@@ -94,11 +99,16 @@ fun NavGraphBuilder.tripbookNavGraph(navigator: TripbookNavigator) {
                 navArgument(TripbookRoutes.PLACE_ID) {
                     type = NavType.StringType
                     nullable = true
+                },
+                navArgument(TripbookRoutes.STOP_ID) {
+                    type = NavType.StringType
+                    nullable = true
                 }
             )
         ) { entry ->
             val placeId = entry.savedStateHandle.get<String>(TripbookRoutes.PLACE_ID)
-            PlaceFormRoute(placeId, sharedViewModel(navigator, entry), navigator)
+            val stopId = entry.savedStateHandle.get<String>(TripbookRoutes.STOP_ID)
+            PlaceFormRoute(placeId, stopId, sharedViewModel(navigator, entry), navigator)
         }
 
         composable(TripbookRoutes.SETTINGS) { entry -> SettingsRoute(sharedViewModel(navigator, entry), navigator) }
@@ -125,7 +135,7 @@ private fun PlaceRoute(placeId: String, viewModel: TripbookViewModel, navigator:
                 visits = state.visitsTo(placeId),
                 collections = state.library.collections,
                 images = state.images,
-                actions = placeActions(viewModel, placeId, navigator::openPlaceForm, onDeleted = navigator::navigateUp),
+                actions = placeActions(viewModel, placeId, { navigator.openPlaceForm(it) }, navigator::backToMain, navigator::navigateUp),
                 onBackClick = navigator::navigateUp,
                 isGone = state.place(placeId) == null,
                 onWritingChange = { isWriting = it }
@@ -151,6 +161,7 @@ private fun TripRoute(tripId: String, viewModel: TripbookViewModel, navigator: T
                 trip = trip,
                 viewModel = viewModel,
                 onOpenPlace = navigator::openPlace,
+                onSaveStopAsPlace = { navigator.openPlaceForm(null, fromStopId = it) },
                 onClose = navigator::navigateUp,
                 isWide = false,
                 onBackClick = navigator::navigateUp,
@@ -168,7 +179,12 @@ private fun TripRoute(tripId: String, viewModel: TripbookViewModel, navigator: T
 }
 
 @Composable
-private fun PlaceFormRoute(placeId: String?, viewModel: TripbookViewModel, navigator: TripbookNavigator) {
+private fun PlaceFormRoute(
+    placeId: String?,
+    fromStopId: String?,
+    viewModel: TripbookViewModel,
+    navigator: TripbookNavigator
+) {
     val formViewModel = koinViewModel<PlaceFormViewModel>()
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val form by formViewModel.uiState.collectAsStateWithLifecycle()
@@ -176,7 +192,8 @@ private fun PlaceFormRoute(placeId: String?, viewModel: TripbookViewModel, navig
     var writing by rememberSaveable(stateSaver = writingSaver) { mutableStateOf(null) }
     LaunchedEffect(placeId) {
         writing?.let { (draft, original) -> formViewModel.restore(draft, original) }
-        formViewModel.open(placeId)
+        val fromStop = fromStopId?.let { viewModel.uiState.value.stop(it) }
+        formViewModel.open(placeId, fromStop?.toPlaceDraft() ?: PlaceDraft())
     }
     LaunchedEffect(form.draft, form.original, form.isReady) {
         if (form.isReady) writing = form.draft to form.original
@@ -184,7 +201,7 @@ private fun PlaceFormRoute(placeId: String?, viewModel: TripbookViewModel, navig
     LaunchedEffect(form.savedId) {
         form.savedId?.let { id ->
             navigator.navigateUp()
-            viewModel.placeSaved(id, form.photosToImport)
+            viewModel.placeSaved(id, form.photosToImport, form.original.fromStopId)
         }
     }
     PlaceFormScreen(
@@ -216,9 +233,12 @@ private fun SettingsRoute(viewModel: TripbookViewModel, navigator: TripbookNavig
     val searchViewModel = koinViewModel<AddressSearchViewModel>()
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val search by searchViewModel.uiState.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) { viewModel.loadImmich() }
     Box(Modifier.fillMaxSize()) {
         TripbookSettingsContent(
-            home = state.library.settings.home,
+            settings = state.library.settings,
+            tags = remember(state.library) { state.library.tags },
+            immich = state.immich,
             isSaving = state.isWorking,
             search = search,
             nearby = remember(state.library) { state.library.places.mapNotNull { it.place.point } },
@@ -230,6 +250,12 @@ private fun SettingsRoute(viewModel: TripbookViewModel, navigator: TripbookNavig
                     searchViewModel.clear()
                     viewModel.setHome(it)
                 },
+                onPhotoFolderChange = viewModel::setPhotoFolder,
+                onMatchRadiusChange = viewModel::setMatchRadius,
+                onRenameTag = viewModel::renameTag,
+                onRemoveTag = viewModel::removeTag,
+                onConnectImmich = viewModel::connectImmich,
+                onDisconnectImmich = viewModel::disconnectImmich,
                 onBackClick = navigator::navigateUp
             )
         )

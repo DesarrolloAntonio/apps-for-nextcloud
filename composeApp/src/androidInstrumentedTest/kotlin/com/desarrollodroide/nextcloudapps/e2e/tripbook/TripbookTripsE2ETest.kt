@@ -50,6 +50,26 @@ class TripbookTripsE2ETest : TripbookE2EBase() {
     }
 
     @Test
+    fun theTripsAreSeenOnAMapAndAddedUp() {
+        val trip = TripbookFixture.createTrip("QA_Sum", "2026-07-10", "2026-07-12")
+        for ((day, latitude) in listOf("2026-07-10" to 46.36, "2026-07-12" to 46.24)) {
+            TripbookFixture.createStop(
+                StopDraft(tripId = trip, date = day, name = "Stop", latitude = latitude, longitude = 14.09)
+            )
+        }
+        openTripbook()
+        find("tb_tab_trips").click()
+        find("tb_trips_view_map").click()
+        checkNotNull(waitFresh(By.descContains("QA_Sum"), TIMEOUT)) { "The trip is not on the map" }.click()
+        find("tb_trips_map_card")
+        find("tb_trips_view_summary").click()
+        find("tb_summary_totals")
+        findText("days of travel")
+        find("tb_ranked_$trip").click()
+        find("tb_trip")
+    }
+
+    @Test
     fun aFingerAtTheEdgeOfTheButtonsDoesNotOpenTheMapBehind() {
         openTrip(TripbookFixture.createTrip("QA_Edge", "2026-07-10", "2026-07-10"))
         val menu = find("tb_trip_menu").visibleBounds
@@ -85,7 +105,7 @@ class TripbookTripsE2ETest : TripbookE2EBase() {
         TripbookFixture.createStop(StopDraft(tripId = trip, date = "2026-07-10", name = "Second"))
         openTrip(trip)
         find("tb_stop_menu_2").click()
-        findText("Move up").click()
+        findText("Move earlier").click()
         waitFor("the second is the first one") {
             TripbookFixture.trip(trip).stops.map { it.stop.name } == listOf("Second", "First")
         }

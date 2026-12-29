@@ -324,6 +324,8 @@ private fun UiMessage.resource(): Int = when (this) {
     UiMessage.LOGIN_CODE_NOT_REDEEMED_BECAUSE -> R.string.message_login_code_not_redeemed_because
     UiMessage.TEXT_TOO_LONG -> R.string.message_text_too_long
     UiMessage.PLACE_NAME_REQUIRED -> R.string.message_place_name_required
+    UiMessage.FOLDER_REQUIRED -> R.string.message_folder_required
+    UiMessage.TAG_NAME_REQUIRED -> R.string.message_tag_name_required
     UiMessage.PLACE_LINK_NOT_VALID -> R.string.message_place_link_not_valid
     UiMessage.PLACE_NOT_SAVED -> R.string.message_place_not_saved
     UiMessage.PLACE_NOT_DELETED -> R.string.message_place_not_deleted
@@ -338,6 +340,15 @@ private fun UiMessage.resource(): Int = when (this) {
     UiMessage.PHOTO_TOO_LARGE -> R.string.message_photo_too_large
     UiMessage.PHOTO_NOT_ADDED -> R.string.message_photo_not_added
     UiMessage.TRIP_PHOTOS_NOT_ADDED -> R.string.message_trip_photos_not_added
+    UiMessage.GPX_NOT_READ -> R.string.message_gpx_not_read
+    UiMessage.GPX_TOO_LARGE -> R.string.message_gpx_too_large
+    UiMessage.GPX_STOPS_ADDED -> R.plurals.message_gpx_stops_added
+    UiMessage.GPX_SAVED -> R.string.message_gpx_saved
+    UiMessage.GPX_NOT_SAVED -> R.string.message_gpx_not_saved
+    UiMessage.NO_NEW_TRIP_PHOTOS -> R.string.message_no_new_trip_photos
+    UiMessage.TRIP_PHOTOS_ADDED -> R.plurals.message_trip_photos_added
+    UiMessage.TRIP_PHOTOS_UPDATED -> R.plurals.message_trip_photos_updated
+    UiMessage.TRIP_PHOTOS_UP_TO_DATE -> R.string.message_trip_photos_up_to_date
     UiMessage.PLACE_NOT_FOUND_ON_THE_WEB -> R.string.message_place_not_found_on_the_web
     UiMessage.TRIPBOOK_ONLINE_FAILED -> R.string.message_tripbook_online_failed
     UiMessage.TRIP_NOT_DOWNLOADED -> R.string.message_trip_not_downloaded

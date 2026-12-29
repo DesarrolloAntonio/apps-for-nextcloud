@@ -56,6 +56,7 @@ import com.desarrollodroide.nextcloudapps.feature.ui.components.colors
 import com.desarrollodroide.nextcloudapps.feature.ui.theme.AppTheme
 import com.desarrollodroide.nextcloudapps.feature.ui.theme.ThemePreviews
 import com.desarrollodroide.nextcloudapps.model.tripbook.GeoPoint
+import com.desarrollodroide.nextcloudapps.model.tripbook.TripFigures
 import com.desarrollodroide.nextcloudapps.model.tripbook.TripItem
 import com.desarrollodroide.nextcloudapps.tripbook.R
 
@@ -104,7 +105,13 @@ fun TripCard(item: TripItem, images: ImageAccess?, onClick: () -> Unit, modifier
 
 /** `4 days · 3 stops · 24 photos`, without what is not there. */
 @Composable
-private fun TripItem.summary(): String = buildList {
+private fun TripItem.summary(): String = countsText(dayCount, stopCount, photoCount)
+
+@Composable
+fun tripFiguresText(figures: TripFigures): String = countsText(figures.days, figures.stops, figures.photos)
+
+@Composable
+private fun countsText(dayCount: Int, stopCount: Int, photoCount: Int): String = buildList {
     if (dayCount > 0) add(pluralStringResource(R.plurals.tripbook_days_count, dayCount, dayCount))
     if (stopCount > 0) add(pluralStringResource(R.plurals.tripbook_stops_count, stopCount, stopCount))
     if (photoCount > 0) add(pluralStringResource(R.plurals.tripbook_photos_count, photoCount, photoCount))

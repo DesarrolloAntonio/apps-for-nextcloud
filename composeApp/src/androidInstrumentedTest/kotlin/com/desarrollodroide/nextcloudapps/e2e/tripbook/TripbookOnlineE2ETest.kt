@@ -3,6 +3,7 @@ package com.desarrollodroide.nextcloudapps.e2e.tripbook
 import androidx.test.uiautomator.By
 import com.desarrollodroide.nextcloudapps.e2e.deck.NetworkHelper
 import com.desarrollodroide.nextcloudapps.model.tripbook.PlaceDraft
+import com.desarrollodroide.nextcloudapps.model.tripbook.StopDraft
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
@@ -86,6 +87,113 @@ class TripbookOnlineE2ETest : TripbookE2EBase() {
     }
 
     @Test
+    fun theDistanceAndTheTagsAreChangedInTheSettings() {
+        val before = TripbookFixture.library().settings.matchRadiusM
+        val place = TripbookFixture.createPlace(PlaceDraft(name = "QA_Tagged", tags = listOf("qa-old", "qa-gone")))
+        try {
+            openTripbook()
+            find("tb_settings").click()
+            scrollTo("tb_match_radius_save")
+            find("tb_match_radius").text = "450"
+            find("tb_match_radius_save").click()
+            waitFor("the server has the distance", SERVER_TIMEOUT) { TripbookFixture.library().settings.matchRadiusM == 450 }
+
+            scrollTo("tb_manage_tags")
+            find("tb_manage_tags").click()
+            find("tb_edit_tag_qaold").click()
+            find("tb_tag_name").text = "qa-new"
+            find("tb_tag_save").click()
+            find("tb_edit_tag_qagone").click()
+            find("tb_tag_remove").click()
+            find("tb_tag_remove_confirm").click()
+            waitFor("the server has the tags", SERVER_TIMEOUT) {
+                TripbookFixture.onServer(place)?.get("tags").toString() == """["qa-new"]"""
+            }
+        } finally {
+            TripbookFixture.online { setMatchRadius(it, before) }
+        }
+    }
+
+    private fun scrollTo(tag: String) {
+        repeat(6) {
+            if (device.findObject(By.res(tag)) != null) return
+            device.swipe(device.displayWidth / 2, device.displayHeight * 3 / 4, device.displayWidth / 2, device.displayHeight / 3, 20)
+            device.waitForIdle()
+        }
+    }
+
+    @Test
+    fun aStopIsSavedAsAPlaceWithItsPhotoAndUnlinked() {
+        TripbookFixture.putPhotos(TripbookFixture.SHOTS.take(2))
+        val trip = TripbookFixture.createTrip("QA_Save")
+        TripbookFixture.sync()
+        TripbookFixture.importPhotos(trip)
+        val stop = TripbookFixture.trip(trip).stops.single().id
+        openTrip(trip)
+        find("tb_stop_menu_1").click()
+        find("tb_stop_save_as_place").click()
+        find("tb_place_name").text = "QA_FromStop"
+        find("tb_place_save").click()
+        waitFor("the stop is at the new place", SERVER_TIMEOUT) {
+            stopField(stop, "match") == "confirmed" && stopField(stop, "placeId") == TripbookFixture.placeId("QA_FromStop")
+        }
+        val place = TripbookFixture.placeId("QA_FromStop")
+        assertEquals("visited", TripbookFixture.onServer(place)?.get("status")?.jsonPrimitive?.contentOrNull)
+        waitFor("it has the photo of the stop", SERVER_TIMEOUT) { TripbookFixture.place(place).photos.size == 1 }
+
+        findText("In your places")
+        find("tb_stop_menu_1").click()
+        findText("Unlink from the place").click()
+        waitFor("the server has forgotten it") { stopField(stop, "match") == null }
+        assertNotNull("the place stays", TripbookFixture.onServer(place))
+    }
+
+    private fun stopField(stop: String, field: String) =
+        TripbookFixture.onServer(stop, "stops")?.get(field)?.jsonPrimitive?.contentOrNull
+
+    @Test
+    fun theNextStopComesIntoThisOne() {
+        val trip = TripbookFixture.createTrip("QA_Next", "2026-07-10", "2026-07-10")
+        val stops = listOf("First", "Second").map {
+            TripbookFixture.createStop(StopDraft(tripId = trip, date = "2026-07-10", name = it))
+        }
+        openTrip(trip)
+        find("tb_stop_menu_1").click()
+        findText("Join with the next stop").click()
+        waitFor("there is one left", SERVER_TIMEOUT) { TripbookFixture.trip(trip).stops.size == 1 }
+        val left = TripbookFixture.trip(trip).stops.single().id
+        assertNotNull(TripbookFixture.onServer(left, "stops"))
+        assertNull(TripbookFixture.onServer((stops - left).single(), "stops"))
+    }
+
+    @Test
+    fun newPhotosOfTheSameFolderAreBroughtAndTheCoverGoesBackToTheAutomaticOne() {
+        TripbookFixture.putPhotos(TripbookFixture.SHOTS.take(2))
+        val trip = TripbookFixture.createTrip("QA_New")
+        TripbookFixture.sync()
+        TripbookFixture.importPhotos(trip)
+        openTrip(trip)
+        find("tb_trip_menu").click()
+        find("tb_trip_new_photos").click()
+        findText("There are no new photos")
+
+        TripbookFixture.putPhoto(2, TripbookFixture.SHOTS[2])
+        find("tb_trip_menu").click()
+        find("tb_trip_new_photos").click()
+        waitFor("the new one is here", SERVER_TIMEOUT) { TripbookFixture.trip(trip).figures.photos == 3 }
+
+        find("tb_trip_menu").click()
+        find("tb_trip_reread_photos").click()
+        findText("The dates and places of the photos are up to date")
+
+        val last = TripbookFixture.trip(trip).stops.flatMap { it.photos }.last().id
+        TripbookFixture.edit { setTripCover(it, trip, last) }
+        find("tb_trip_menu").click()
+        find("tb_trip_automatic_cover").click()
+        waitFor("it is chosen on its own again") { TripbookFixture.trip(trip).trip.coverPhotoId == null }
+    }
+
+    @Test
     fun aPhotoIsHiddenOnTheServerToo() {
         TripbookFixture.putPhotos(TripbookFixture.SHOTS.take(2))
         val trip = TripbookFixture.createTrip("QA_Hidden")
@@ -138,7 +246,13 @@ class TripbookOnlineE2ETest : TripbookE2EBase() {
         find("tb_share_create").click()
         val url = find("tb_share_url").text
         assertEquals(200, statusOf(url))
+        find("tb_share_renew").click()
+        find("tb_share_confirm").click()
+        waitFor("there is another address", SERVER_TIMEOUT) { find("tb_share_url").text != url }
+        assertEquals("the one before works no more", 404, statusOf(url))
+        assertEquals(200, statusOf(find("tb_share_url").text))
         find("tb_share_stop").click()
+        find("tb_share_confirm").click()
         find("tb_share_create")
         assertEquals(404, statusOf(url))
     }

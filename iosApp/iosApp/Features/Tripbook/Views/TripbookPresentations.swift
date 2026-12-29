@@ -7,7 +7,10 @@ import ComposeApp
 enum TripbookSheet: Identifiable {
     /// `nil` for a new one.
     case placeForm(String?)
+    /// A new place that starts with what there is of the stop.
+    case placeFromStop(String)
     case placeNotes(String)
+    case placeCollections(String)
     case placePhotos(placeId: String, photoId: String)
     case newTrip
     case importTrip(TripDraft, ImportStep)
@@ -28,7 +31,9 @@ enum TripbookSheet: Identifiable {
     var id: String {
         switch self {
         case .placeForm(let id): return "place-\(id ?? "")"
+        case .placeFromStop(let id): return "place-from-\(id)"
         case .placeNotes(let id): return "place-notes-\(id)"
+        case .placeCollections(let id): return "place-collections-\(id)"
         case .placePhotos(let id, _): return "place-photos-\(id)"
         case .newTrip: return "trip"
         case .importTrip: return "import"
@@ -106,6 +111,8 @@ private struct TripbookSheets: ViewModifier {
         switch sheet {
         case .placeForm(let id):
             PlaceFormSheet(placeId: id, model: model)
+        case .placeFromStop(let id):
+            PlaceFormSheet(placeId: nil, initial: model.state.stop(id: id)?.toPlaceDraft(), model: model)
         case .placeNotes(let id):
             MarkdownEditSheet(
                 title: TripbookText.notes,
@@ -116,6 +123,14 @@ private struct TripbookSheets: ViewModifier {
                 limit: TripbookLimits.shared.TEXT,
                 isGone: model.isPlaceGone(id)
             ) { viewModel.setDescription(placeId: id, description: $0, before: $1) }
+        case .placeCollections(let id):
+            let chosen = model.place(id)?.collectionIds ?? []
+            // Each one is saved as it is touched.
+            CollectionPicker(
+                collections: model.state.library.collections, chosen: chosen,
+                onToggle: { viewModel.setInCollection(placeId: id, collectionId: $0, isIn: !chosen.contains($0)) },
+                onNew: { viewModel.saveCollectionWith(placeId: id, collection: $0) }
+            )
         case .placePhotos(let id, let photoId):
             if let item = model.place(id) { PlacePhotoViewer(item: item, initialId: photoId, model: model) }
         case .collection(let collection):

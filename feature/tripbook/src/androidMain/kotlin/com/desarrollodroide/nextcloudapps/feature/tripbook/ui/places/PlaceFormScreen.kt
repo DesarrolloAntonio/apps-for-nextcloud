@@ -214,6 +214,8 @@ private val PlaceDraft.point: GeoPoint?
         return GeoPoint(lat, lon)
     }
 
+private const val SHOWN_DUPLICATES = 3
+
 /** The category that is chosen, or the general one if it has been deleted since. */
 private val PlaceFormUiState.look: CategoryLook
     get() = looks.firstOrNull { it.key == draft.category } ?: CategoryLook(BuiltInCategory.GENERAL, null)
@@ -225,6 +227,14 @@ private val PlaceFormUiState.looks: List<CategoryLook>
 private fun FormFields(form: PlaceFormUiState, actions: PlaceFormActions, onChoosePoint: () -> Unit) {
     val draft = form.draft
     if (form.isNew) FillInCard(form, actions)
+    if (form.duplicates.isNotEmpty()) {
+        Text(
+            stringResource(R.string.tripbook_may_have_it, form.duplicates.take(SHOWN_DUPLICATES).joinToString { it.place.name }),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.tertiary,
+            modifier = Modifier.testTag("tb_place_duplicates")
+        )
+    }
     if (form.suggestions.isNotEmpty()) Suggestions(form, actions.onToggleSuggestion)
     if (!form.isNew) FormField(
         value = draft.name,

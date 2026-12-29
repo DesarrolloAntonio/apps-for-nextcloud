@@ -178,15 +178,18 @@ struct CollectionScreen: View {
 /// The collections a place is in, to be ticked.
 struct CollectionPicker: View {
     @Environment(\.dismiss) private var dismiss
-    @ObservedObject var form: PlaceFormModel
+    let collections: [CollectionItem]
+    let chosen: [String]
+    let onToggle: (String) -> Void
+    let onNew: (PlaceCollection) -> Void
     @State private var query = ""
     @State private var isMakingCollection = false
 
     var body: some View {
         NavigationStack {
-            List(SearchTextKt.named(form.state.collections, query: query)) { item in
-                let isOn = form.draft.collectionIds.contains(item.id)
-                Button { form.viewModel.toggleCollection(collectionId: item.id) } label: {
+            List(SearchTextKt.named(collections, query: query)) { item in
+                let isOn = chosen.contains(item.id)
+                Button { onToggle(item.id) } label: {
                     HStack {
                         Text(item.collection.name)
                         Spacer(minLength: 8)
@@ -211,9 +214,7 @@ struct CollectionPicker: View {
             }
         }
         .sheet(isPresented: $isMakingCollection) {
-            CollectionSheet(collection: CollectionSheet.new) { collection, _ in
-                form.viewModel.createCollection(collection: collection)
-            }
+            CollectionSheet(collection: CollectionSheet.new) { collection, _ in onNew(collection) }
         }
     }
 }

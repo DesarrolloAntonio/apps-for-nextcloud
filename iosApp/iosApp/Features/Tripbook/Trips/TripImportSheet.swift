@@ -158,7 +158,7 @@ struct TripImportSheet: View {
                     }
                 }
             } else {
-                Text("Immich isn't connected. You can connect it in the settings of Tripbook, in the web.")
+                Text("Immich isn't connected. You can connect it in the settings of Tripbook.")
                     .foregroundStyle(MistScheme.current(colorScheme).label)
                     .padding(.horizontal, MistScheme.pad + 8)
             }

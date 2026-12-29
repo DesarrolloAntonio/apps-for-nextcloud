@@ -4,6 +4,7 @@ import com.desarrollodroide.nextcloudapps.domain.usecase.tripbook.toItem
 import com.desarrollodroide.nextcloudapps.domain.usecase.tripbook.visitsTo
 import com.desarrollodroide.nextcloudapps.model.text.UiText
 import com.desarrollodroide.nextcloudapps.model.tripbook.CollectionItem
+import com.desarrollodroide.nextcloudapps.model.tripbook.ImmichStatus
 import com.desarrollodroide.nextcloudapps.model.tripbook.PlaceFilter
 import com.desarrollodroide.nextcloudapps.model.tripbook.PlaceItem
 import com.desarrollodroide.nextcloudapps.model.tripbook.PlaceLibrary
@@ -14,6 +15,7 @@ import com.desarrollodroide.nextcloudapps.model.tripbook.TripFilter
 import com.desarrollodroide.nextcloudapps.model.tripbook.TripItem
 import com.desarrollodroide.nextcloudapps.model.tripbook.TripbookAttention
 import com.desarrollodroide.nextcloudapps.model.tripbook.TripbookAvailability
+import com.desarrollodroide.nextcloudapps.model.tripbook.TripStop
 
 data class TripbookUiState(
     /** Null until the server says, or for as long as it does not answer. */
@@ -38,6 +40,12 @@ data class TripbookUiState(
     val areCollectionsInGrid: Boolean = false,
     val allTrips: List<TripDetails> = emptyList(),
     /** The ones that pass [tripFilter] and [tripQuery]. */
+    /** A file of a trip that is ready for the user to say where it goes. */
+    val gpx: GpxFile? = null,
+    /** Null until the settings ask for it. */
+    val immich: ImmichStatus? = null,
+    /** The one the map has to go to, until it does. */
+    val placeOnMap: String? = null,
     val trips: List<TripItem> = emptyList(),
     val tripFilter: TripFilter = TripFilter.ALL,
     val tripQuery: String = "",
@@ -62,6 +70,8 @@ data class TripbookUiState(
 
     fun trip(id: String): TripDetails? = allTrips.firstOrNull { it.trip.id == id }
 
+    fun stop(id: String): TripStop? = allTrips.firstNotNullOfOrNull { trip -> trip.stops.firstOrNull { it.id == id } }
+
     fun visitsTo(placeId: String): List<PlaceVisit> = allTrips.visitsTo(placeId)
 
     fun tripCount(filter: TripFilter): Int = allTrips.count { it.toItem().passes(filter) }
@@ -77,6 +87,8 @@ class PickedImage(val bytes: ByteArray, val mime: String)
 data class ImageAccess(val baseUrl: String, val authHeader: String) {
     fun url(path: String): String = baseUrl + path
 }
+
+data class GpxFile(val name: String, val text: String)
 
 internal fun TripItem.passes(filter: TripFilter): Boolean = when (filter) {
     TripFilter.ALL -> true

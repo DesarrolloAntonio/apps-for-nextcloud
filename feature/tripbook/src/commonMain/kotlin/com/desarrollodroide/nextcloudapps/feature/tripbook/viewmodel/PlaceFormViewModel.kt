@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.SessionUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.tripbook.ManagePlacesUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.tripbook.TripbookOnlineUseCase
+import com.desarrollodroide.nextcloudapps.domain.usecase.tripbook.possibleDuplicatesOf
 import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.models.PlaceFormUiState
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.text.UiMessage
@@ -16,6 +17,7 @@ import com.desarrollodroide.nextcloudapps.model.tripbook.PhotoSuggestion
 import com.desarrollodroide.nextcloudapps.model.tripbook.PlaceCategory
 import com.desarrollodroide.nextcloudapps.model.tripbook.PlaceCollection
 import com.desarrollodroide.nextcloudapps.model.tripbook.PlaceDraft
+import com.desarrollodroide.nextcloudapps.model.tripbook.PlaceItem
 import com.desarrollodroide.nextcloudapps.model.tripbook.toDraft
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
@@ -36,6 +38,8 @@ class PlaceFormViewModel(
     private val _uiState = MutableStateFlow(PlaceFormUiState())
     val uiState: StateFlow<PlaceFormUiState> = _uiState.asStateFlow()
 
+    /** All of the user's, to know whether the new one is there already. */
+    private var places: List<PlaceItem> = emptyList()
     private var loadJob: Job? = null
     private var fillJob: Job? = null
     private var restored: Pair<PlaceDraft, PlaceDraft>? = null
@@ -55,6 +59,7 @@ class PlaceFormViewModel(
         loadJob = viewModelScope.launch {
             val account = sessionUseCase.getCurrentSession() ?: return@launch
             managePlaces.observeLibrary(account).collect { library ->
+                places = library.places
                 _uiState.update { form ->
                     // Only once: what arrives later from the server does not touch what is being written.
                     val opened = if (form.isReady) null else library.places.firstOrNull { it.id == placeId }?.toDraft()
@@ -65,7 +70,7 @@ class PlaceFormViewModel(
                         categories = library.categories,
                         collections = library.collections,
                         knownTags = library.tags.map { it.name }
-                    )
+                    ).withDuplicates()
                 }
             }
         }
@@ -76,7 +81,12 @@ class PlaceFormViewModel(
         if (loadJob == null) restored = draft to original
     }
 
-    fun edit(change: (PlaceDraft) -> PlaceDraft) = _uiState.update { it.copy(draft = change(it.draft), error = null) }
+    fun edit(change: (PlaceDraft) -> PlaceDraft) =
+        _uiState.update { it.copy(draft = change(it.draft), error = null).withDuplicates() }
+
+    private fun PlaceFormUiState.withDuplicates(): PlaceFormUiState =
+        // The one that has just been saved is there too, and it is not another.
+        if (isNew && savedId == null && !isSaving) copy(duplicates = places.possibleDuplicatesOf(draft)) else this
 
     /** For Swift, where the draft is edited whole. */
     fun setDraft(draft: PlaceDraft) = edit { draft }
@@ -122,7 +132,7 @@ class PlaceFormViewModel(
                     draft = if (found == null) state.draft else state.draft.filledWith(found, query),
                     suggestions = found?.photoSuggestions ?: state.suggestions,
                     error = result.exceptionOrNull()?.failureText(UiMessage.TRIPBOOK_ONLINE_FAILED)
-                )
+                ).withDuplicates()
             }
         }
     }

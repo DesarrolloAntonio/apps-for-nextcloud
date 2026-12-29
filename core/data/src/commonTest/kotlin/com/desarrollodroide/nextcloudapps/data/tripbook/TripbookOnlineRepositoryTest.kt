@@ -6,6 +6,8 @@ import com.desarrollodroide.nextcloudapps.model.tripbook.PlaceDraft
 import com.desarrollodroide.nextcloudapps.model.tripbook.StopDraft
 import com.desarrollodroide.nextcloudapps.model.tripbook.TripDraft
 import com.desarrollodroide.nextcloudapps.model.tripbook.TripShare
+import com.desarrollodroide.nextcloudapps.model.tripbook.TripSource
+import com.desarrollodroide.nextcloudapps.network.api.tripbook.PhotoImportRequest
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -124,6 +126,22 @@ class TripbookOnlineRepositoryTest {
 
         dao.uploads.first { it.isEmpty() }
         assertEquals(1, server.images.size)
+    }
+
+    @Test
+    fun `new photos come from where the others did and leave the hidden ones hidden`() = runTest(timeout = 20.seconds) {
+        val trip = syncedTrip()
+        online().addNewPhotos(account, trip, TripSource("folder", "12"))
+        online().addNewPhotos(account, trip, TripSource("immich", "abc"))
+        online().addNewPhotos(account, trip, TripSource("album", "Summer"))
+        assertEquals(
+            listOf(
+                PhotoImportRequest(folderId = 12, onlyNew = true),
+                PhotoImportRequest(immichAlbumId = "abc", onlyNew = true),
+                PhotoImportRequest(fileIds = listOf(1, 2, 3), album = "Summer", onlyNew = true)
+            ),
+            api.imports
+        )
     }
 
     @Test

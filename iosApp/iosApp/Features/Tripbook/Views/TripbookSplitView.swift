@@ -41,7 +41,7 @@ struct TripbookSplitView: View {
                 detail
                     .background { MistBackground(spansSplitView: true) }
                     .navigationDestination(item: pushedPlaceId) {
-                        PushedPlace(placeId: $0, model: model, sheet: $sheet)
+                        PushedPlace(placeId: $0, model: model, sheet: $sheet, onShowOnMap: seeOnMap)
                     }
             }
         }
@@ -97,7 +97,7 @@ struct TripbookSplitView: View {
             .refreshable { await model.refresh() }
             if let item = placeInPane {
                 PlaceDetailView(item: item, model: model, sheet: $sheet, isPane: true)
-                    .placeToolbar(item: item, model: model, sheet: $sheet) { openPlaceId = nil }
+                    .placeToolbar(item: item, model: model, sheet: $sheet, onShowOnMap: seeOnMap) { openPlaceId = nil }
                     .id(item.id)
                     .frame(width: Self.paneWidth)
                     .clipShape(RoundedRectangle(cornerRadius: MistScheme.cardRadius, style: .continuous))

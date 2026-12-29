@@ -273,18 +273,21 @@ object TripbookFixture {
     /** Photos with the date and the place where they were taken, in [FOLDER], and nothing else in it. */
     fun putPhotos(photos: List<Shot>) {
         deleteFolder()
-        photos.forEachIndexed { index, shot ->
-            val file = File.createTempFile("qa-photo", ".jpg")
-            file.writeBytes(pushedImage(shot.image) ?: drawnImage(index))
-            ExifInterface(file).run {
-                setAttribute(ExifInterface.TAG_DATETIME_ORIGINAL, shot.takenAt)
-                setAttribute(ExifInterface.TAG_DATETIME, shot.takenAt)
-                setGps(shot.latitude, shot.longitude)
-                saveAttributes()
-            }
-            dav("PUT", "$FOLDER/QA_${"%02d".format(index)}.jpg", file.readBytes())
-            file.delete()
+        photos.forEachIndexed(::putPhoto)
+    }
+
+    /** One more in [FOLDER], which stays the same one. */
+    fun putPhoto(index: Int, shot: Shot) {
+        val file = File.createTempFile("qa-photo", ".jpg")
+        file.writeBytes(pushedImage(shot.image) ?: drawnImage(index))
+        ExifInterface(file).run {
+            setAttribute(ExifInterface.TAG_DATETIME_ORIGINAL, shot.takenAt)
+            setAttribute(ExifInterface.TAG_DATETIME, shot.takenAt)
+            setGps(shot.latitude, shot.longitude)
+            saveAttributes()
         }
+        dav("PUT", "$FOLDER/QA_${"%02d".format(index)}.jpg", file.readBytes())
+        file.delete()
     }
 
     fun deleteFolder() = dav("DELETE", FOLDER)

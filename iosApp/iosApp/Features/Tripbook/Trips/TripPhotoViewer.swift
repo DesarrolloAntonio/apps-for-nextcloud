@@ -3,6 +3,7 @@ import ComposeApp
 
 /// The photos of a stop, or the loose ones of a day, on the whole screen.
 struct TripPhotoViewer: View {
+    @Environment(\.openURL) private var openURL
     let tripId: String
     let initialId: String
     /// The ones it was among when it was opened, in the order they had: moving one to another stop does not change it.
@@ -50,6 +51,14 @@ struct TripPhotoViewer: View {
         if let stop = trip?.stops.first(where: { $0.id == photo.stopId }), stop.photos.first?.id != photo.id {
             Button { model.viewModel.splitStop(stopId: stop.id, fromPhotoId: photo.id) } label: {
                 SwiftUI.Label("Start a new stop here", systemImage: "arrow.triangle.branch")
+            }
+        }
+        if let file = photo.fileId, let images = model.state.images, let url = URL(string: images.url(path: "/index.php/f/\(file)")) {
+            Button { openURL(url) } label: { SwiftUI.Label("Open in Files", systemImage: "arrow.up.forward.square") }
+        }
+        if let point = GeoPoint.of(photo.latitude, photo.longitude) {
+            Button { openURL(MapsApp.url(point, name: trip?.trip.name ?? "")) } label: {
+                SwiftUI.Label("Open in maps", systemImage: "map")
             }
         }
         Button { model.viewModel.setPhotoHidden(photoId: photo.id, hidden: true) } label: {

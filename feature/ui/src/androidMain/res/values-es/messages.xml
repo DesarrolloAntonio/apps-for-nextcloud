@@ -381,6 +381,8 @@
     <string name="message_login_code_not_redeemed_because">No se ha podido canjear el código (%1$s).</string>
     <string name="message_text_too_long">Es demasiado largo: %1$s caracteres como máximo.</string>
     <string name="message_place_name_required">Ponle un nombre al lugar</string>
+    <string name="message_folder_required">Escribe el nombre de la carpeta</string>
+    <string name="message_tag_name_required">Ponle un nombre a la etiqueta</string>
     <string name="message_place_link_not_valid">Esa dirección web no es válida</string>
     <string name="message_place_not_saved">No se ha podido guardar el lugar</string>
     <string name="message_place_not_deleted">No se ha podido eliminar el lugar</string>
@@ -395,6 +397,24 @@
     <string name="message_photo_too_large">La foto ocupa más de 25 MB</string>
     <string name="message_photo_not_added">No se pudo añadir la foto</string>
     <string name="message_trip_photos_not_added">No se pudieron añadir las fotos al viaje</string>
+    <string name="message_gpx_not_read">Este archivo no se puede leer como GPX</string>
+    <string name="message_gpx_too_large">El archivo GPX es demasiado grande: 2 MB como mucho</string>
+    <plurals name="message_gpx_stops_added">
+        <item quantity="one">%1$d parada añadida del archivo GPX</item>
+        <item quantity="other">%1$d paradas añadidas del archivo GPX</item>
+    </plurals>
+    <string name="message_gpx_saved">Archivo GPX guardado</string>
+    <string name="message_gpx_not_saved">No se pudo guardar el archivo GPX</string>
+    <string name="message_no_new_trip_photos">No hay fotos nuevas</string>
+    <plurals name="message_trip_photos_added">
+        <item quantity="one">%1$d foto añadida</item>
+        <item quantity="other">%1$d fotos añadidas</item>
+    </plurals>
+    <plurals name="message_trip_photos_updated">
+        <item quantity="one">Fecha y lugar actualizados en %1$d foto</item>
+        <item quantity="other">Fecha y lugar actualizados en %1$d fotos</item>
+    </plurals>
+    <string name="message_trip_photos_up_to_date">Las fechas y los lugares de las fotos están al día</string>
     <string name="message_place_not_found_on_the_web">No se ha encontrado nada con ese nombre</string>
     <string name="message_tripbook_online_failed">No se pudo hacer en el servidor</string>
     <string name="message_trip_not_downloaded">No se pudo descargar el viaje entero</string>

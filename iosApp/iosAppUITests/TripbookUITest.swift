@@ -301,6 +301,116 @@ final class TripbookUITest: BaseUITest {
         XCTAssertEqual(try server.row("places", named: name("Bled"))?["status"] as? String, "visited")
     }
 
+    func testTheDistanceAndTheTagsAreChangedInTheSettings() throws {
+        let before = try server.settings()["matchRadiusM"] as? Int ?? 300
+        defer { try? server.setSettings(["matchRadiusM": before]) }
+        let place = try server.add("place", ["name": name("Tagged"), "tags": ["ios-old"]])
+        launchAppAuthenticated()
+        openTripbook()
+        find("tb_settings").tap()
+        let field = find("tb_match_radius")
+        app.swipeUp()
+        field.tap()
+        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 5) + "450")
+        find("tb_match_radius_save").tap()
+        waitForServer("the server has the distance") { try self.server.settings()["matchRadiusM"] as? Int == 450 }
+
+        app.swipeUp()
+        find("tb_manage_tags").tap()
+        find("tb_edit_tag_iosold").tap()
+        let tag = app.alerts.textFields.firstMatch
+        XCTAssert(tag.waitForExistence(timeout: longTimeout))
+        tag.tap()
+        tag.typeText("er")
+        app.alerts.buttons["Save"].firstMatch.tap()
+        waitForServer("the place has the new name") {
+            try self.server.row("places", id: place)?["tags"] as? [String] == ["ios-older"]
+        }
+    }
+
+    func testTheTripsAreSeenOnAMapAndAddedUp() throws {
+        let trip = try server.add("trip", ["name": name("Sum"), "startDate": "2026-07-10", "endDate": "2026-07-12"])
+        for (day, latitude) in [("2026-07-10", 46.36), ("2026-07-12", 46.24)] {
+            try server.add("stop", ["tripId": trip, "date": day, "name": "Stop", "latitude": latitude, "longitude": 14.09])
+        }
+        launchAppAuthenticated()
+        openTripbook()
+        openTrips()
+        find("tb_trip_\(trip)", timeout: serverTimeout)
+        find("tb_trips_view_map").tap()
+        // Another trip may start near it: then the two are in the same pin.
+        let pin = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", name("Sum"))).firstMatch
+        XCTAssert(pin.waitForExistence(timeout: longTimeout), "The trip is not on the map")
+        pin.tap()
+        find("tb_trips_map_card_\(trip)")
+        keep(app.screenshot(), as: "trips_map")
+        app.navigationBars.buttons.firstMatch.tap()
+        find("tb_trips_view_summary").tap()
+        find("tb_summary_totals")
+        keep(app.screenshot(), as: "trips_summary")
+        find("tb_ranked_\(trip)").tap()
+        find("tb_trip")
+    }
+
+    func testWhatIsInTheMenuOfACardReachesTheServerWithoutOpeningThePlace() throws {
+        let lakes = try server.add("collection", ["name": name("Lakes")])
+        let place = try server.add("place", ["name": name("Bled"), "latitude": 46.3636, "longitude": 14.0938])
+        launchAppAuthenticated()
+        openTripbook()
+        find("tb_place_menu_\(place)", timeout: serverTimeout).tap()
+        find("tb_card_visited").tap()
+        waitForServer("the server has it as visited") {
+            try self.server.row("places", id: place)?["status"] as? String == "visited"
+        }
+
+        find("tb_place_menu_\(place)").tap()
+        find("tb_card_collections").tap()
+        find("tb_pick_\(lakes)").tap()
+        waitForServer("it is in the collection") {
+            try self.server.rows("memberships").contains {
+                $0["placeId"] as? String == place && $0["collectionId"] as? String == lakes
+            }
+        }
+        app.buttons["Close"].firstMatch.tap()
+
+        find("tb_place_menu_\(place)").tap()
+        find("tb_card_map").tap()
+        find("tb_map_all")
+        XCTAssert(isShown(name("Bled")))
+    }
+
+    func testAStopIsSavedAsAPlaceUnlinkedAndJoinedWithTheNextOne() throws {
+        let trip = try server.add("trip", ["name": name("Stops"), "startDate": "2026-07-10", "endDate": "2026-07-10"])
+        // The place gets the name of its stop, and only what has the name of the tests is deleted after them.
+        let ids = try [name("First"), name("Second")].enumerated().map { index, stop in
+            try server.add("stop", [
+                "tripId": trip, "date": "2026-07-10", "name": stop, "position": index,
+                "latitude": 47.5 + Double(index), "longitude": 13.6
+            ])
+        }
+        launchAppAuthenticated()
+        openTripbook()
+        openTrips()
+        find("tb_trip_\(trip)", timeout: serverTimeout).tap()
+        find("tb_stop_menu_1").tap()
+        find("tb_stop_save_as_place").tap()
+        find("tb_place_save").tap()
+        waitForServer("the stop is at the new place") {
+            let stop = try self.server.row("stops", id: ids[0])
+            guard stop?["match"] as? String == "confirmed", let place = stop?["placeId"] as? String else { return false }
+            return try self.server.row("places", id: place)?["status"] as? String == "visited"
+        }
+
+        find("tb_stop_menu_1").tap()
+        find("tb_stop_forget_place").tap()
+        waitForServer("the server has forgotten it") { try self.server.row("stops", id: ids[0])?["match"] as? String == nil }
+
+        find("tb_stop_menu_1").tap()
+        app.buttons["Join with the next stop"].firstMatch.tap()
+        waitForServer("the second one has come into it") { try self.server.row("stops", id: ids[1]) == nil }
+        XCTAssertNotNil(try server.row("stops", id: ids[0]))
+    }
+
     func testALinkOpensTheTripUntilItIsTakenAway() throws {
         let trip = try server.add("trip", ["name": name("Shared"), "startDate": "2026-07-10", "endDate": "2026-07-11"])
         launchAppAuthenticated()
@@ -313,9 +423,7 @@ final class TripbookUITest: BaseUITest {
         let url = try XCTUnwrap(URL(string: (link.value as? String).flatMap { $0.isEmpty ? nil : $0 } ?? link.label))
         XCTAssertEqual(server.status(of: url), 200)
         find("tb_share_stop").tap()
-        // It may ask first.
-        let confirm = app.buttons["Stop sharing"].firstMatch
-        if !element("tb_share_create").waitForExistence(timeout: 5), confirm.exists { confirm.tap() }
+        app.alerts.buttons["Stop sharing"].firstMatch.tap()
         find("tb_share_create", timeout: serverTimeout)
         XCTAssertEqual(server.status(of: url), 404)
     }
@@ -815,6 +923,10 @@ private struct TripbookServer {
     func home() throws -> [String: Any]? {
         try call("GET", "/settings")["home"] as? [String: Any]
     }
+
+    func settings() throws -> [String: Any] { try call("GET", "/settings") }
+
+    func setSettings(_ settings: [String: Any]) throws { _ = try call("PUT", "/settings", body: settings) }
 
     func setHome(_ home: [String: Any]?) throws {
         _ = try call("PUT", "/settings", body: ["home": home ?? NSNull()])

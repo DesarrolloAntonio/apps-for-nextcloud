@@ -6,6 +6,7 @@ import com.desarrollodroide.nextcloudapps.model.tripbook.FoundLocation
 import com.desarrollodroide.nextcloudapps.model.tripbook.PhotoSuggestion
 import com.desarrollodroide.nextcloudapps.model.tripbook.PlaceCategory
 import com.desarrollodroide.nextcloudapps.model.tripbook.PlaceDraft
+import com.desarrollodroide.nextcloudapps.model.tripbook.PlaceItem
 
 data class PlaceFormUiState(
     /** False until the place that is edited arrives from the database. */
@@ -19,6 +20,8 @@ data class PlaceFormUiState(
     val tagText: String = "",
     /** The ones of the other places, to choose from. */
     val knownTags: List<String> = emptyList(),
+    /** The places that may already be this one. Only of a new one, and only a warning. */
+    val duplicates: List<PlaceItem> = emptyList(),
     /** Looking on the web for what there is of the place. */
     val isFillingIn: Boolean = false,
     /** Free photos of the place, which the server can bring. */

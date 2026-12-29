@@ -6,6 +6,8 @@ import androidx.activity.result.contract.ActivityResultContracts.PickMultipleVis
 import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.MoreVert
@@ -44,6 +46,8 @@ data class PlacePhotoActions(
     /** They are read later, one by one: several whole photos at the same time are a lot of memory. */
     val onAdd: (List<suspend () -> PickedImage?>) -> Unit,
     val onSetCover: (photoId: String) -> Unit,
+    /** Among the photos of the place: -1 is one before, and 1 one after. */
+    val onMove: (photoId: String, by: Int) -> Unit,
     /** The text and the one it started from. */
     val onSetCaption: (photoId: String, caption: String, before: String) -> Unit,
     val onDelete: (photoId: String) -> Unit,
@@ -85,8 +89,11 @@ fun PlacePhotoViewer(
         },
         actions = { page ->
             shown.getOrNull(page)?.let { photo ->
+                val index = item.photos.indexOfFirst { it.id == photo.id }
                 PhotoMenu(
                     onSetCover = { actions.onSetCover(photo.id) },
+                    onMoveEarlier = if (index > 0) ({ actions.onMove(photo.id, -1) }) else null,
+                    onMoveLater = if (index in 0..<item.photos.lastIndex) ({ actions.onMove(photo.id, 1) }) else null,
                     onCaption = { captionedId = photo.id },
                     onDelete = { deletedId = photo.id }
                 )
@@ -126,7 +133,13 @@ fun PlacePhotoViewer(
 }
 
 @Composable
-private fun PhotoMenu(onSetCover: () -> Unit, onCaption: () -> Unit, onDelete: () -> Unit) {
+private fun PhotoMenu(
+    onSetCover: () -> Unit,
+    onMoveEarlier: (() -> Unit)?,
+    onMoveLater: (() -> Unit)?,
+    onCaption: () -> Unit,
+    onDelete: () -> Unit,
+) {
     var isOpen by remember { mutableStateOf(false) }
     fun choose(action: () -> Unit): () -> Unit = {
         isOpen = false
@@ -139,6 +152,16 @@ private fun PhotoMenu(onSetCover: () -> Unit, onCaption: () -> Unit, onDelete: (
                 stringResource(R.string.tripbook_use_as_cover), Icons.Filled.Wallpaper, choose(onSetCover),
                 accent = AppMenuAccent.Purple
             )
+            onMoveEarlier?.let {
+                AppDropdownMenuItem(
+                    stringResource(R.string.tripbook_move_photo_earlier), Icons.AutoMirrored.Filled.ArrowBack, choose(it)
+                )
+            }
+            onMoveLater?.let {
+                AppDropdownMenuItem(
+                    stringResource(R.string.tripbook_move_photo_later), Icons.AutoMirrored.Filled.ArrowForward, choose(it)
+                )
+            }
             AppDropdownMenuItem(
                 stringResource(R.string.tripbook_edit_caption), Icons.Filled.Edit, choose(onCaption),
                 accent = AppMenuAccent.Blue

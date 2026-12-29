@@ -1,11 +1,48 @@
 package com.desarrollodroide.nextcloudapps.di
 
+import androidx.lifecycle.viewModelScope
+import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.PendingSyncOutcome
+import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.SessionUseCase
+import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.SyncAllPendingChangesUseCase
+import com.desarrollodroide.nextcloudapps.domain.usecase.share.ExportShareDestinationsUseCase
+import com.desarrollodroide.nextcloudapps.domain.usecase.share.ImportSharedItemsUseCase
+import com.desarrollodroide.nextcloudapps.domain.usecase.share.toJson
+import com.desarrollodroide.nextcloudapps.domain.usecase.tripbook.TravelSummary
+import com.desarrollodroide.nextcloudapps.domain.usecase.tripbook.TravelYear
 import com.desarrollodroide.nextcloudapps.domain.usecase.tripbook.TripLine
+import com.desarrollodroide.nextcloudapps.domain.usecase.tripbook.TripRanking
 import com.desarrollodroide.nextcloudapps.domain.usecase.tripbook.cluster
 import com.desarrollodroide.nextcloudapps.domain.usecase.tripbook.lines
 import com.desarrollodroide.nextcloudapps.domain.usecase.tripbook.matching
-import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.models.PickedImage
+import com.desarrollodroide.nextcloudapps.domain.usecase.tripbook.rankedBy
+import com.desarrollodroide.nextcloudapps.domain.usecase.tripbook.travelCalendar
+import com.desarrollodroide.nextcloudapps.domain.usecase.tripbook.travelSummary
+import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.models.BookmarksUiState
+import com.desarrollodroide.nextcloudapps.feature.bookmarks.viewmodel.BookmarksViewModel
+import com.desarrollodroide.nextcloudapps.feature.deck.ui.models.BoardUiState
+import com.desarrollodroide.nextcloudapps.feature.deck.ui.models.DeckUiState
+import com.desarrollodroide.nextcloudapps.feature.deck.ui.models.UpcomingCardsUiState
+import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.BoardContentViewModel
+import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.BoardsListViewModel
+import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.UpcomingCardsViewModel
+import com.desarrollodroide.nextcloudapps.feature.login.ui.models.LoginFormState
+import com.desarrollodroide.nextcloudapps.feature.login.ui.models.LoginUiState
+import com.desarrollodroide.nextcloudapps.feature.login.ui.models.ManualLoginState
+import com.desarrollodroide.nextcloudapps.feature.login.viewmodel.LoginViewModel
+import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsFilter
+import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsSettings
+import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsUiAction
+import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsUiState
+import com.desarrollodroide.nextcloudapps.feature.news.ui.models.isSyncFailure
+import com.desarrollodroide.nextcloudapps.feature.news.viewmodel.NewsViewModel
+import com.desarrollodroide.nextcloudapps.feature.notes.ui.models.NotesUiState
+import com.desarrollodroide.nextcloudapps.feature.notes.viewmodel.NotesViewModel
+import com.desarrollodroide.nextcloudapps.feature.settings.ui.models.SettingsState
+import com.desarrollodroide.nextcloudapps.feature.settings.viewmodel.SettingsViewModel
+import com.desarrollodroide.nextcloudapps.feature.tasks.ui.models.TasksUiState
+import com.desarrollodroide.nextcloudapps.feature.tasks.viewmodel.TasksViewModel
 import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.models.AddressSearchUiState
+import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.models.PickedImage
 import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.models.PlaceFormUiState
 import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.models.TripImportUiState
 import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.models.TripShareUiState
@@ -15,58 +52,25 @@ import com.desarrollodroide.nextcloudapps.feature.tripbook.viewmodel.PlaceFormVi
 import com.desarrollodroide.nextcloudapps.feature.tripbook.viewmodel.TripImportViewModel
 import com.desarrollodroide.nextcloudapps.feature.tripbook.viewmodel.TripShareViewModel
 import com.desarrollodroide.nextcloudapps.feature.tripbook.viewmodel.TripbookViewModel
+import com.desarrollodroide.nextcloudapps.model.SessionInfo
+import com.desarrollodroide.nextcloudapps.model.deck.Activity
+import com.desarrollodroide.nextcloudapps.model.deck.Attachment
+import com.desarrollodroide.nextcloudapps.model.deck.Comment
+import com.desarrollodroide.nextcloudapps.model.deck.PendingSyncOperation
+import com.desarrollodroide.nextcloudapps.model.news.NewsFeed
+import com.desarrollodroide.nextcloudapps.model.news.NewsFolder
+import com.desarrollodroide.nextcloudapps.model.news.NewsItem
+import com.desarrollodroide.nextcloudapps.model.text.UiText
 import com.desarrollodroide.nextcloudapps.model.tripbook.GeoPoint
 import com.desarrollodroide.nextcloudapps.model.tripbook.PlaceFilter
 import com.desarrollodroide.nextcloudapps.model.tripbook.PlaceItem
 import com.desarrollodroide.nextcloudapps.model.tripbook.PlaceSort
 import com.desarrollodroide.nextcloudapps.model.tripbook.TripDetails
 import com.desarrollodroide.nextcloudapps.model.tripbook.TripStop
-import com.desarrollodroide.nextcloudapps.util.toByteArray
-import platform.Foundation.NSData
-import androidx.lifecycle.viewModelScope
-import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.PendingSyncOutcome
-import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.SessionUseCase
-import com.desarrollodroide.nextcloudapps.domain.usecase.nextcloud.SyncAllPendingChangesUseCase
-import com.desarrollodroide.nextcloudapps.domain.usecase.share.ExportShareDestinationsUseCase
-import com.desarrollodroide.nextcloudapps.domain.usecase.share.ImportSharedItemsUseCase
-import com.desarrollodroide.nextcloudapps.domain.usecase.share.toJson
-import com.desarrollodroide.nextcloudapps.model.text.UiText
 import com.desarrollodroide.nextcloudapps.network.ktor.NextcloudNetworkSession
-import com.desarrollodroide.nextcloudapps.model.SessionInfo
-import com.desarrollodroide.nextcloudapps.feature.bookmarks.viewmodel.BookmarksViewModel
-import com.desarrollodroide.nextcloudapps.feature.notes.viewmodel.NotesViewModel
-import com.desarrollodroide.nextcloudapps.feature.notes.ui.models.NotesUiState
-import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.BoardContentViewModel
-import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.BoardsListViewModel
-import com.desarrollodroide.nextcloudapps.feature.deck.ui.models.DeckUiState
-import com.desarrollodroide.nextcloudapps.feature.deck.viewmodel.UpcomingCardsViewModel
-import com.desarrollodroide.nextcloudapps.feature.news.viewmodel.NewsViewModel
-import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsUiState
-import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsUiAction
-import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsFilter
-import com.desarrollodroide.nextcloudapps.feature.news.ui.models.NewsSettings
-import com.desarrollodroide.nextcloudapps.feature.news.ui.models.isSyncFailure
-import com.desarrollodroide.nextcloudapps.model.news.NewsFeed
-import com.desarrollodroide.nextcloudapps.model.news.NewsFolder
-import com.desarrollodroide.nextcloudapps.model.news.NewsItem
-import com.desarrollodroide.nextcloudapps.feature.tasks.ui.models.TasksUiState
-import com.desarrollodroide.nextcloudapps.feature.tasks.viewmodel.TasksViewModel
-import com.desarrollodroide.nextcloudapps.feature.login.ui.models.LoginFormState
-import com.desarrollodroide.nextcloudapps.feature.login.ui.models.LoginUiState
-import com.desarrollodroide.nextcloudapps.feature.login.ui.models.ManualLoginState
-import com.desarrollodroide.nextcloudapps.feature.login.viewmodel.LoginViewModel
-import com.desarrollodroide.nextcloudapps.feature.settings.ui.models.SettingsState
-import com.desarrollodroide.nextcloudapps.feature.settings.viewmodel.SettingsViewModel
-import com.desarrollodroide.nextcloudapps.feature.deck.ui.models.BoardUiState
-import com.desarrollodroide.nextcloudapps.feature.deck.ui.models.UpcomingCardsUiState
-import com.desarrollodroide.nextcloudapps.feature.bookmarks.ui.models.BookmarksUiState
-import com.desarrollodroide.nextcloudapps.model.deck.Activity
-import com.desarrollodroide.nextcloudapps.model.deck.Attachment
-import com.desarrollodroide.nextcloudapps.model.deck.Comment
-import com.desarrollodroide.nextcloudapps.model.deck.PendingSyncOperation
 import com.desarrollodroide.nextcloudapps.util.FlowWrapper
 import com.desarrollodroide.nextcloudapps.util.asWrapper
-import kotlin.coroutines.resume
+import com.desarrollodroide.nextcloudapps.util.toByteArray
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
@@ -75,6 +79,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.get
+import platform.Foundation.NSData
+import kotlin.coroutines.resume
 import kotlin.time.Duration.Companion.seconds
 
 /**
@@ -119,26 +125,8 @@ class KoinIOSHelper : KoinComponent {
     private var tripImportViewModelRef: TripImportViewModel? = null
     private var tripShareViewModelRef: TripShareViewModel? = null
     private var tasksViewModelRef: TasksViewModel? = null
-
-    private val upcomingCardsViewModel: UpcomingCardsViewModel
-        get() = upcomingCardsViewModelRef ?: get<UpcomingCardsViewModel>().also { upcomingCardsViewModelRef = it }
-    private val bookmarksViewModel: BookmarksViewModel
-        get() = bookmarksViewModelRef ?: get<BookmarksViewModel>().also { bookmarksViewModelRef = it }
-    private val notesViewModel: NotesViewModel
-        get() = notesViewModelRef ?: get<NotesViewModel>().also { notesViewModelRef = it }
-    private val tripbookViewModel: TripbookViewModel
-        get() = tripbookViewModelRef ?: get<TripbookViewModel>().also { tripbookViewModelRef = it }
-    private val placeFormViewModel: PlaceFormViewModel
-        get() = placeFormViewModelRef ?: get<PlaceFormViewModel>().also { placeFormViewModelRef = it }
-    private val addressSearchViewModel: AddressSearchViewModel
-        get() = addressSearchViewModelRef ?: get<AddressSearchViewModel>().also { addressSearchViewModelRef = it }
-    private val tripImportViewModel: TripImportViewModel
-        get() = tripImportViewModelRef ?: get<TripImportViewModel>().also { tripImportViewModelRef = it }
-    private val tripShareViewModel: TripShareViewModel
-        get() = tripShareViewModelRef ?: get<TripShareViewModel>().also { tripShareViewModelRef = it }
     private val tasksViewModel: TasksViewModel
         get() = tasksViewModelRef ?: get<TasksViewModel>().also { tasksViewModelRef = it }
-
     /**
      * Releases the ViewModels that do not follow the session, so the next one creates them from scratch.
      *
@@ -443,8 +431,18 @@ class KoinIOSHelper : KoinComponent {
         getTripbookViewModel().addPhotos(placeId, images)
     }
 
+    /** What the trips add up to: in all, or in a [year]. */
+    fun travelSummary(trips: List<TripDetails>, year: Int?): TravelSummary = trips.travelSummary(year)
+
+    fun travelCalendar(trips: List<TripDetails>): List<TravelYear> = trips.travelCalendar()
+    fun rankedTrips(trips: List<TripDetails>, ranking: TripRanking): List<TripDetails> = trips.rankedBy(ranking)
+
     /** The parts of the way of a trip, each with the number of its day. */
     fun tripLines(trip: TripDetails, day: Int?): List<TripLine> = trip.lines(day)
+
+    /** The trips whose starts would be one on top of another at [zoom], in groups. All of them have one. */
+    fun tripGroups(trips: List<TripDetails>, zoom: Double, radius: Double): List<List<TripDetails>> =
+        cluster(trips, zoom, radius) { trip -> trip.stops.firstNotNullOf { it.position } }.map { it.items }
 
     /** The stops that would be one on top of another at [zoom], in groups. */
     fun stopGroups(stops: List<TripStop>, zoom: Double, radius: Double): List<List<TripStop>> =

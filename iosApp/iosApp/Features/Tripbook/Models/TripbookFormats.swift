@@ -78,11 +78,6 @@ extension PlaceTravel {
         return TripbookFormat.duration(seconds: durationS.intValue) + " · "
             + TripbookFormat.distance(metres: distanceM.intValue)
     }
-
-    var durationText: String? {
-        guard isKnown, let durationS else { return nil }
-        return TripbookFormat.duration(seconds: durationS.intValue)
-    }
 }
 
 extension TripDay {

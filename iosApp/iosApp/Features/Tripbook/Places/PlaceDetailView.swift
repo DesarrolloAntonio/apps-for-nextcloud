@@ -316,6 +316,18 @@ struct PlacePhotoViewer: View {
                 Button { model.viewModel.setCover(placeId: item.id, photoId: photo.id) } label: {
                     SwiftUI.Label("Use as cover", systemImage: "photo")
                 }
+                if let index = item.photos.firstIndex(where: { $0.id == photo.id }) {
+                    if index > 0 {
+                        Button { model.viewModel.movePlacePhoto(placeId: item.id, photoId: photo.id, by: -1) } label: {
+                            SwiftUI.Label("Move earlier", systemImage: "arrow.left")
+                        }
+                    }
+                    if index < item.photos.count - 1 {
+                        Button { model.viewModel.movePlacePhoto(placeId: item.id, photoId: photo.id, by: 1) } label: {
+                            SwiftUI.Label("Move later", systemImage: "arrow.right")
+                        }
+                    }
+                }
                 Button { captioned = photo } label: { SwiftUI.Label("Edit caption", systemImage: "pencil") }
                 Button(role: .destructive) { deleted = photo } label: {
                     SwiftUI.Label("Delete photo", systemImage: "trash")

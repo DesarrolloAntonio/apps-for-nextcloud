@@ -84,7 +84,8 @@ struct TripbookPhoneView: View {
                 )
                 .padding(.horizontal, MistScheme.pad)
                 switch section {
-                case .places: PlacesContent(model: model, sheet: $sheet) { openPlaceId = $0 }
+                case .places:
+                    PlacesContent(model: model, sheet: $sheet, onSeeOnMap: { isMapOpen = true }) { openPlaceId = $0 }
                 case .collections:
                     CollectionsContent(model: model, query: collectionQuery, sheet: $sheet) {
                         model.viewModel.setCollection(collectionId: $0)

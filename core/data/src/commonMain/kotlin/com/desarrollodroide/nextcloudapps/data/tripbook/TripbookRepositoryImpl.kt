@@ -35,6 +35,7 @@ import com.desarrollodroide.nextcloudapps.model.tripbook.TripRoute
 import com.desarrollodroide.nextcloudapps.model.tripbook.TripbookSettings
 import com.desarrollodroide.nextcloudapps.model.tripbook.coverPlace
 import com.desarrollodroide.nextcloudapps.model.tripbook.foldForSearch
+import com.desarrollodroide.nextcloudapps.model.tripbook.tagKey
 import com.desarrollodroide.nextcloudapps.network.api.tripbook.TripbookApi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
@@ -52,6 +53,7 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.decodeFromJsonElement
 import kotlin.time.Clock
 import kotlin.time.ExperimentalTime
@@ -179,6 +181,11 @@ internal class TripbookRepositoryImpl(
             val known = draft.id?.takeIf { update(TripbookType.PLACE, it, draft.fields(), before?.fields()) }
             // One that has been deleted elsewhere meanwhile is made again: what is in the form is all there is of it.
             val id = known ?: create(TripbookType.PLACE, draft.fields())
+            // With the place or not at all: without it, the user would be asked whether the stop was there.
+            if (known == null) draft.fromStopId?.let { stopId ->
+                update(TripbookType.STOP, stopId, matchOf(id, true))
+                visited(id)
+            }
             val wanted = draft.collectionIds.toSet()
             val current = rows(TripbookType.MEMBERSHIP).filter { it.parentId == id }
             val present = current.mapNotNull { it.fields.string("collectionId") }.toSet()
@@ -253,6 +260,42 @@ internal class TripbookRepositoryImpl(
 
     override suspend fun setPhotoCaption(account: NextcloudAccount, photoId: String, caption: String, before: String) =
         write(account, TripbookType.PHOTO, photoId, "caption", caption, before)
+
+    override suspend fun changeTag(account: NextcloudAccount, key: String, to: String?) = edits.change(account.key) {
+        rows(TripbookType.PLACE).forEach { place ->
+            val tags = (place.fields[TAGS] as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }.orEmpty()
+            if (tags.none { it.tagKey() == key }) return@forEach
+            // In its place among the others, and once: the place may already have the other one.
+            val changed = tags.mapNotNull { if (it.tagKey() == key) to else it }.distinctBy { it.lowercase() }
+            if (changed != tags) {
+                update(TripbookType.PLACE, place.id, mapOf(TAGS to JsonArray(changed.map { JsonPrimitive(it) })))
+            }
+        }
+    }
+
+    override suspend fun orderPlacePhotos(account: NextcloudAccount, photoIds: List<String>) =
+        edits.change(account.key) {
+            photoIds.forEachIndexed { index, id ->
+                val isThere = row(TripbookType.PHOTO, id)?.fields?.string("position")?.toIntOrNull() == index
+                if (!isThere) update(TripbookType.PHOTO, id, mapOf("position" to JsonPrimitive(index)))
+            }
+        }
+
+    override suspend fun setInCollection(
+        account: NextcloudAccount,
+        placeId: String,
+        collectionId: String,
+        isIn: Boolean
+    ) = edits.change(account.key) {
+        val current = rows(TripbookType.MEMBERSHIP)
+            .filter { it.parentId == placeId && it.fields.string("collectionId") == collectionId }
+        if (!isIn) {
+            current.forEach { delete(TripbookType.MEMBERSHIP, it.id) }
+        } else if (current.isEmpty() && row(TripbookType.PLACE, placeId) != null) {
+            val fields = mapOf("placeId" to JsonPrimitive(placeId), "collectionId" to JsonPrimitive(collectionId))
+            create(TripbookType.MEMBERSHIP, fields)
+        }
+    }
 
     override suspend fun deletePlacePhoto(account: NextcloudAccount, photoId: String) {
         delete(account, TripbookType.PHOTO, photoId)
@@ -379,6 +422,11 @@ internal class TripbookRepositoryImpl(
     ) = edits.change(account.key) {
         update(TripbookType.STOP, stopId, matchOf(placeId, wasThere))
         if (wasThere) visited(placeId)
+    }
+
+    override suspend fun forgetStopPlace(account: NextcloudAccount, stopId: String) = edits.change(account.key) {
+        update(TripbookType.STOP, stopId, matchOf(null, false))
+        Unit
     }
 
     private fun matchOf(placeId: String?, wasThere: Boolean): Map<String, JsonElement> = mapOf(

@@ -20,10 +20,10 @@ final class PlaceFormModel: ObservableObject {
     private var cancellable: Cancellable?
 
     /// - Parameter placeId: `nil` for a new one.
-    init(placeId: String?) {
+    init(placeId: String?, initial: PlaceDraft) {
         KoinIOSHelperKt.koinHelper.startPlaceForm()
         viewModel = KoinIOSHelperKt.koinHelper.getPlaceFormViewModel()
-        viewModel.open(placeId: placeId, initial: .empty())
+        viewModel.open(placeId: placeId, initial: initial)
         let wrapper = KoinIOSHelperKt.koinHelper.observePlaceFormUiState()
         let current = wrapper.currentValue()!
         state = current

@@ -47,8 +47,15 @@ internal class FakeTripbookOnlineApi(private val server: FakeTripbookServer) : T
 
     override suspend fun albumFileIds(album: String): List<Long> = List(albumSize) { it + 1L }
 
+    val imports = mutableListOf<PhotoImportRequest>()
+
+    override suspend fun gpx(tripId: String) = "<gpx/>"
+    override suspend fun importGpx(tripId: String, xml: String): Int = 0
+    override suspend fun refreshPhotos(tripId: String): Int = answer(TripbookType.TRIP, tripId) { 1 }
+
     override suspend fun importPhotos(tripId: String, request: PhotoImportRequest): PhotoImport =
         answer(TripbookType.TRIP, tripId) {
+            imports += request
             // One is enough to see that they have arrived.
             server.add(TripbookType.TRIP_PHOTO, uuidV7(), "tripId" to JsonPrimitive(tripId))
             PhotoImport(added = request.fileIds.orEmpty().size)
@@ -60,6 +67,7 @@ internal class FakeTripbookOnlineApi(private val server: FakeTripbookServer) : T
         share.copy(url = "https://cloud.test.com/s/$tripId").also { links[tripId] = it }
     }
 
+    override suspend fun renewShare(tripId: String): TripShare = links.getValue(tripId)
     override suspend fun deleteShare(tripId: String) = answer(TripbookType.TRIP, tripId) {
         links -= tripId
     }
@@ -68,9 +76,17 @@ internal class FakeTripbookOnlineApi(private val server: FakeTripbookServer) : T
     override suspend fun startAutofill(query: String) = "draft"
     override suspend fun autofill(id: String) = PlaceAutofill()
     override suspend fun importSuggestion(placeId: String, photo: PhotoSuggestion) = Unit
+
+    override suspend fun addTripPhoto(placeId: String, tripPhotoId: String) = answer(TripbookType.PLACE, placeId) {
+        server.add(TripbookType.PHOTO, uuidV7(), "placeId" to JsonPrimitive(placeId))
+    }
     override suspend fun albums(): List<PhotoAlbum> = emptyList()
     override suspend fun folders(path: String): List<PhotoFolder> = emptyList()
     override suspend fun immichStatus() = ImmichStatus()
     override suspend fun immichAlbums(): List<ImmichAlbum> = emptyList()
     override suspend fun setHome(home: HomePoint?) = Unit
+    override suspend fun setPhotoFolder(folder: String) = Unit
+    override suspend fun setMatchRadius(metres: Int) = Unit
+    override suspend fun setImmichKey(apiKey: String) = Unit
+    override suspend fun deleteImmichKey() = Unit
 }

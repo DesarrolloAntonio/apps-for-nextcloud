@@ -45,9 +45,11 @@ struct PlaceScreen: View {
     let placeId: String
     @ObservedObject var model: TripbookViewModelWrapper
     @State private var sheet: TripbookSheet?
+    @State private var isMapOpen = false
 
     var body: some View {
-        PushedPlace(placeId: placeId, model: model, sheet: $sheet)
+        PushedPlace(placeId: placeId, model: model, sheet: $sheet) { isMapOpen = true }
+            .navigationDestination(isPresented: $isMapOpen) { PlacesMapScreen(model: model) }
             .tripbookSheets($sheet, model: model)
             .tripbookMessages(model)
     }
@@ -59,12 +61,14 @@ struct PushedPlace: View {
     let placeId: String
     @ObservedObject var model: TripbookViewModelWrapper
     @Binding var sheet: TripbookSheet?
+    /// The map, which goes to the place.
+    let onShowOnMap: () -> Void
 
     var body: some View {
         Group {
             if let item = model.place(placeId) {
                 PlaceDetailView(item: item, model: model, sheet: $sheet)
-                    .placeToolbar(item: item, model: model, sheet: $sheet) { dismiss() }
+                    .placeToolbar(item: item, model: model, sheet: $sheet, onShowOnMap: onShowOnMap) { dismiss() }
             } else {
                 GoneView(title: String(localized: "This place is no longer here"), isRead: model.state.isRead)
             }
@@ -106,9 +110,9 @@ extension View {
     /// The pencil and the menu of a place, wherever it is open.
     func placeToolbar(
         item: PlaceItem, model: TripbookViewModelWrapper, sheet: Binding<TripbookSheet?>,
-        onDeleted: @escaping () -> Void
+        onShowOnMap: @escaping () -> Void, onDeleted: @escaping () -> Void
     ) -> some View {
-        modifier(PlaceToolbar(item: item, model: model, sheet: sheet, onDeleted: onDeleted))
+        modifier(PlaceToolbar(item: item, model: model, sheet: sheet, onShowOnMap: onShowOnMap, onDeleted: onDeleted))
     }
 }
 
@@ -117,6 +121,7 @@ private struct PlaceToolbar: ViewModifier {
     let item: PlaceItem
     @ObservedObject var model: TripbookViewModelWrapper
     @Binding var sheet: TripbookSheet?
+    let onShowOnMap: () -> Void
     let onDeleted: () -> Void
     @State private var isPicking = false
     @State private var chosen: [PhotosPickerItem] = []
@@ -157,13 +162,25 @@ private struct PlaceToolbar: ViewModifier {
         Button { isPicking = true } label: {
             SwiftUI.Label("Add photos", systemImage: "photo.badge.plus")
         }
+        Button { sheet = .placeCollections(item.id) } label: { SwiftUI.Label("Collections", systemImage: "folder") }
+            .accessibilityIdentifier("tb_place_collections")
         if let point = item.place.point {
+            Button {
+                model.viewModel.showOnMap(placeId: item.id)
+                onShowOnMap()
+            } label: {
+                SwiftUI.Label("Show on the map", systemImage: "mappin.and.ellipse")
+            }
+            .accessibilityIdentifier("tb_place_show_on_map")
             Button { openURL(MapsApp.url(point, name: item.place.name)) } label: {
                 SwiftUI.Label("Open in maps", systemImage: "map")
             }
         }
         if let link = item.place.link, !link.isBlank {
             Button { URLUtils.open(link) } label: { SwiftUI.Label("Open link", systemImage: "link") }
+        }
+        if let source = item.place.sourceUrl, !source.isBlank, source != item.place.link {
+            Button { URLUtils.open(source) } label: { SwiftUI.Label("Open the source", systemImage: "link") }
         }
         Button(role: .destructive) { isDeleting = true } label: {
             SwiftUI.Label("Delete place", systemImage: "trash")

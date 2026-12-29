@@ -198,8 +198,12 @@ fun NextcloudNavHost(
             navController.navigateOnce(TripbookRoutes.place(placeId))
         }
 
-        override fun openPlaceForm(placeId: String?) {
-            navController.navigateOnce(TripbookRoutes.placeForm(placeId))
+        override fun backToMain() {
+            navController.popBackStack(TripbookRoutes.MAIN, inclusive = false)
+        }
+
+        override fun openPlaceForm(placeId: String?, fromStopId: String?) {
+            navController.navigateOnce(TripbookRoutes.placeForm(placeId, fromStopId))
         }
 
         override fun openTrip(tripId: String) {

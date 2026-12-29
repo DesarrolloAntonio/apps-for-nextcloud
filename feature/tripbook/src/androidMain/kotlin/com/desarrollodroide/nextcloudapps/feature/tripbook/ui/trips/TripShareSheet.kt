@@ -16,7 +16,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -32,7 +34,10 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ClipEntry
@@ -43,9 +48,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.desarrollodroide.nextcloudapps.feature.tripbook.viewmodel.TripShareViewModel
+import com.desarrollodroide.nextcloudapps.feature.ui.components.ConfirmDeleteDialog
 import com.desarrollodroide.nextcloudapps.feature.ui.components.exposeTestTags
+import com.desarrollodroide.nextcloudapps.feature.ui.components.openOutside
 import com.desarrollodroide.nextcloudapps.feature.ui.text.asString
 import com.desarrollodroide.nextcloudapps.model.tripbook.TripShare
 import com.desarrollodroide.nextcloudapps.tripbook.R
@@ -60,6 +68,23 @@ fun TripShareSheet(tripId: String, tripName: String, isHomeSet: Boolean, onDismi
     val viewModel = koinViewModel<TripShareViewModel>()
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     LaunchedEffect(tripId) { viewModel.open(tripId) }
+    // Both leave without the trip whoever has the link of now.
+    var asked by rememberSaveable { mutableStateOf<ShareChange?>(null) }
+    asked?.let { change ->
+        val isStop = change == ShareChange.STOP
+        ConfirmDeleteDialog(
+            title = stringResource(if (isStop) R.string.tripbook_stop_sharing_title else R.string.tripbook_new_link_title),
+            text = stringResource(if (isStop) R.string.tripbook_stop_sharing_text else R.string.tripbook_new_link_text),
+            confirmText = stringResource(if (isStop) R.string.tripbook_stop_sharing else R.string.tripbook_new_link),
+            icon = Icons.Filled.Link,
+            confirmTestTag = "tb_share_confirm",
+            onDismiss = { asked = null },
+            onConfirm = {
+                asked = null
+                if (isStop) viewModel.stopSharing() else viewModel.renewLink()
+            }
+        )
+    }
     ModalBottomSheet(
         onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ) {
@@ -104,16 +129,25 @@ fun TripShareSheet(tripId: String, tripName: String, isHomeSet: Boolean, onDismi
                 else -> {
                     LinkRow(share.url, tripName)
                     Options(share, enabled = !state.isSaving, onChange = viewModel::setOptions)
-                    TextButton(
-                        onClick = viewModel::stopSharing,
-                        enabled = !state.isSaving,
-                        modifier = Modifier.testTag("tb_share_stop")
-                    ) { Text(stringResource(R.string.tripbook_stop_sharing), color = MaterialTheme.colorScheme.error) }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TextButton(
+                            onClick = { asked = ShareChange.RENEW },
+                            enabled = !state.isSaving,
+                            modifier = Modifier.testTag("tb_share_renew")
+                        ) { Text(stringResource(R.string.tripbook_new_link)) }
+                        TextButton(
+                            onClick = { asked = ShareChange.STOP },
+                            enabled = !state.isSaving,
+                            modifier = Modifier.testTag("tb_share_stop")
+                        ) { Text(stringResource(R.string.tripbook_stop_sharing), color = MaterialTheme.colorScheme.error) }
+                    }
                 }
             }
         }
     }
 }
+
+private enum class ShareChange { RENEW, STOP }
 
 @Composable
 private fun LinkRow(url: String, tripName: String) {
@@ -133,6 +167,10 @@ private fun LinkRow(url: String, tripName: String) {
             Icon(Icons.Filled.ContentCopy, contentDescription = null, modifier = Modifier.size(18.dp))
             Text(stringResource(R.string.tripbook_copy_link), Modifier.padding(start = 8.dp))
         }
+    }
+    TextButton(onClick = { context.openOutside(url.toUri()) }, modifier = Modifier.testTag("tb_share_open")) {
+        Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null, modifier = Modifier.size(18.dp))
+        Text(stringResource(R.string.tripbook_open_public_link), Modifier.padding(start = 8.dp))
     }
 }
 

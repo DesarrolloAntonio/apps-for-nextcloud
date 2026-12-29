@@ -74,6 +74,7 @@ import com.desarrollodroide.nextcloudapps.feature.ui.theme.ThemePreviews
 import com.desarrollodroide.nextcloudapps.model.tripbook.CollectionItem
 import com.desarrollodroide.nextcloudapps.model.tripbook.PlaceCategory
 import com.desarrollodroide.nextcloudapps.model.tripbook.PlaceCollection
+import com.desarrollodroide.nextcloudapps.model.tripbook.PlaceItem
 import com.desarrollodroide.nextcloudapps.model.tripbook.TripbookLimits
 import com.desarrollodroide.nextcloudapps.model.tripbook.named
 import com.desarrollodroide.nextcloudapps.tripbook.R
@@ -341,4 +342,29 @@ private fun CollectionDescriptionPreview() = AppTheme {
             "that need a booking some months before.",
         Modifier.padding(16.dp)
     )
+}
+
+/** The collections a place is in. Each one is saved as it is touched. */
+@Composable
+fun PlaceCollectionsSheet(
+    item: PlaceItem,
+    collections: List<CollectionItem>,
+    onChange: (collectionId: String, isIn: Boolean) -> Unit,
+    onNewCollection: (PlaceCollection) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var isCreating by rememberSaveable { mutableStateOf(false) }
+    CollectionPickerSheet(
+        collections = collections,
+        chosen = item.collectionIds,
+        onToggle = { onChange(it, it !in item.collectionIds) },
+        onNewCollection = { isCreating = true },
+        onDismiss = onDismiss
+    )
+    if (isCreating) {
+        CollectionDialog(PlaceCollection(), onDismiss = { isCreating = false }) { collection, _ ->
+            isCreating = false
+            onNewCollection(collection)
+        }
+    }
 }

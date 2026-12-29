@@ -14,10 +14,11 @@ struct PlaceFormSheet: View {
     @State private var editedCategory: PlaceCategory?
     @FocusState private var isWritingLocation: Bool
 
-    init(placeId: String?, model: TripbookViewModelWrapper) {
+    /// - Parameter initial: what a new one starts with.
+    init(placeId: String?, initial: PlaceDraft? = nil, model: TripbookViewModelWrapper) {
         self.model = model
         self.placeId = placeId
-        _form = StateObject(wrappedValue: PlaceFormModel(placeId: placeId))
+        _form = StateObject(wrappedValue: PlaceFormModel(placeId: placeId, initial: initial ?? .empty()))
     }
 
     private var state: PlaceFormUiState { form.state }
@@ -68,7 +69,7 @@ struct PlaceFormSheet: View {
         .discardConfirmation(isPresented: $isAskingToDiscard) { dismiss() }
         .onChange(of: state.savedId) { _, id in
             guard let id else { return }
-            model.viewModel.placeSaved(placeId: id, photos: state.photosToImport)
+            model.viewModel.placeSaved(placeId: id, photos: state.photosToImport, fromStopId: state.original.fromStopId)
             dismiss()
         }
         .sheet(isPresented: $isChoosingPoint) {
@@ -83,7 +84,13 @@ struct PlaceFormSheet: View {
         )) {
             LocationsSheet(locations: state.locations ?? []) { form.viewModel.chooseLocation(location: $0) }
         }
-        .sheet(isPresented: $isChoosingCollections) { CollectionPicker(form: form) }
+        .sheet(isPresented: $isChoosingCollections) {
+            CollectionPicker(
+                collections: state.collections, chosen: form.draft.collectionIds,
+                onToggle: { form.viewModel.toggleCollection(collectionId: $0) },
+                onNew: { form.viewModel.createCollection(collection: $0) }
+            )
+        }
         .sheet(isPresented: $isMakingCollection) {
             CollectionSheet(collection: CollectionSheet.new) { collection, _ in
                 form.viewModel.createCollection(collection: collection)
@@ -108,6 +115,14 @@ struct PlaceFormSheet: View {
     @ViewBuilder
     private var fields: some View {
         if state.isNew { FillInCard(form: form, name: name) }
+        if !state.duplicates.isEmpty {
+            Text("You may already have it: \(state.duplicates.prefix(3).map(\.place.name).joined(separator: ", "))")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, MistScheme.pad + 4)
+                .accessibilityIdentifier("tb_place_duplicates")
+        }
         MistGroup(radius: MistScheme.photoCardRadius) {
             if !state.isNew {
                 FormRow("Name", tooLong: tooLongName) {

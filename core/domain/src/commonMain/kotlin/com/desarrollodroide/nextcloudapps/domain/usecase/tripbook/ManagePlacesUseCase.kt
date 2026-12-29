@@ -12,6 +12,7 @@ import com.desarrollodroide.nextcloudapps.model.tripbook.PlaceCollection
 import com.desarrollodroide.nextcloudapps.model.tripbook.PlaceDraft
 import com.desarrollodroide.nextcloudapps.model.tripbook.PlaceLibrary
 import com.desarrollodroide.nextcloudapps.model.tripbook.PlaceStatus
+import com.desarrollodroide.nextcloudapps.model.tripbook.PlaceTag
 import com.desarrollodroide.nextcloudapps.model.tripbook.TripbookLimits
 import kotlinx.coroutines.flow.Flow
 
@@ -78,6 +79,25 @@ class ManagePlacesUseCase(private val repository: TripbookRepository) {
             val text = caption.trim().also { limit(it, TripbookLimits.CAPTION) }
             repository.setPhotoCaption(account, photoId, text, before.trim())
         }
+
+    /** With the name of another tag, the two are one from then on. */
+    suspend fun renameTag(account: NextcloudAccount, tag: PlaceTag, name: String): Result<Unit> = suspendRunCatching {
+        val written = tagsOf(listOf(name)).singleOrNull() ?: throw InvalidInputException(UiMessage.TAG_NAME_REQUIRED)
+        repository.changeTag(account, tag.key, written)
+    }
+
+    suspend fun removeTag(account: NextcloudAccount, tag: PlaceTag): Result<Unit> =
+        suspendRunCatching { repository.changeTag(account, tag.key, null) }
+
+    suspend fun orderPhotos(account: NextcloudAccount, photoIds: List<String>): Result<Unit> =
+        suspendRunCatching { repository.orderPlacePhotos(account, photoIds) }
+
+    suspend fun setInCollection(
+        account: NextcloudAccount,
+        placeId: String,
+        collectionId: String,
+        isIn: Boolean
+    ): Result<Unit> = suspendRunCatching { repository.setInCollection(account, placeId, collectionId, isIn) }
 
     suspend fun deletePhoto(account: NextcloudAccount, photoId: String): Result<Unit> =
         suspendRunCatching { repository.deletePlacePhoto(account, photoId) }

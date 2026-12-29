@@ -381,6 +381,8 @@
     <string name="message_login_code_not_redeemed_because">Couldn\'t redeem the code (%1$s).</string>
     <string name="message_text_too_long">That\'s too long: %1$s characters at most.</string>
     <string name="message_place_name_required">Give the place a name</string>
+    <string name="message_folder_required">Write the name of the folder</string>
+    <string name="message_tag_name_required">Give the tag a name</string>
     <string name="message_place_link_not_valid">That web address isn\'t valid</string>
     <string name="message_place_not_saved">Couldn\'t save the place</string>
     <string name="message_place_not_deleted">Couldn\'t delete the place</string>
@@ -395,6 +397,24 @@
     <string name="message_photo_too_large">The photo is larger than 25 MB</string>
     <string name="message_photo_not_added">Couldn\'t add the photo</string>
     <string name="message_trip_photos_not_added">Couldn\'t add the photos to the trip</string>
+    <string name="message_gpx_not_read">This file can\'t be read as GPX</string>
+    <string name="message_gpx_too_large">The GPX file is too large: 2 MB at most</string>
+    <plurals name="message_gpx_stops_added">
+        <item quantity="one">%1$d stop added from the GPX file</item>
+        <item quantity="other">%1$d stops added from the GPX file</item>
+    </plurals>
+    <string name="message_gpx_saved">GPX file saved</string>
+    <string name="message_gpx_not_saved">Couldn\'t save the GPX file</string>
+    <string name="message_no_new_trip_photos">There are no new photos</string>
+    <plurals name="message_trip_photos_added">
+        <item quantity="one">%1$d photo added</item>
+        <item quantity="other">%1$d photos added</item>
+    </plurals>
+    <plurals name="message_trip_photos_updated">
+        <item quantity="one">Date and place updated in %1$d photo</item>
+        <item quantity="other">Date and place updated in %1$d photos</item>
+    </plurals>
+    <string name="message_trip_photos_up_to_date">The dates and places of the photos are up to date</string>
     <string name="message_place_not_found_on_the_web">Nothing was found with that name</string>
     <string name="message_tripbook_online_failed">Couldn\'t do it on the server</string>
     <string name="message_trip_not_downloaded">Couldn\'t download the whole trip</string>

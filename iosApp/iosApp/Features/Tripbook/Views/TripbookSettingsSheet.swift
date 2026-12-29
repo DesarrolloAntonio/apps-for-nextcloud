@@ -35,6 +35,10 @@ struct TripbookSettingsSheet: View {
                         .padding(18)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
+                    PhotoFolderGroup(model: model)
+                    MatchRadiusGroup(model: model)
+                    TagsGroup(model: model)
+                    if let immich = model.state.immich, immich.configured { ImmichGroup(status: immich, model: model) }
                 }
                 .padding(.vertical, 16)
             }
@@ -66,6 +70,7 @@ struct TripbookSettingsSheet: View {
             Text("It is removed from the web too, and there are no drive times until you set it again.")
         }
         .tripbookMessages(model)
+        .task { model.viewModel.loadImmich() }
     }
 
     private var text: some View {

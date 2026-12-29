@@ -82,7 +82,7 @@ extension PlaceDraft {
         PlaceDraft(
             id: nil, name: "", description: "", latitude: nil, longitude: nil, locationText: "",
             category: BuiltInCategory.general.key, status: .planned, rating: nil, link: "", sourceUrl: nil, tags: [],
-            collectionIds: []
+            collectionIds: [], fromStopId: nil
         )
     }
 
@@ -112,7 +112,8 @@ extension PlaceDraft {
             link: link ?? self.link,
             sourceUrl: sourceUrl,
             tags: tags,
-            collectionIds: collectionIds
+            collectionIds: collectionIds,
+            fromStopId: fromStopId
         )
     }
 }

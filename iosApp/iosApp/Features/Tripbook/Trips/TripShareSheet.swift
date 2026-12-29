@@ -10,6 +10,8 @@ struct TripShareSheet: View {
     /// The server knows where the user lives, and leaves it out of what is shared.
     let isHomeSet: Bool
     @StateObject private var model: TripShareModel
+    @State private var isAskingToRenew = false
+    @State private var isAskingToStop = false
 
     init(tripId: String, tripName: String, isHomeSet: Bool) {
         self.tripId = tripId
@@ -49,7 +51,11 @@ struct TripShareSheet: View {
                     } else if let share = state.share {
                         link(share.url)
                         options(share)
-                        Button(role: .destructive) { model.viewModel.stopSharing() } label: {
+                        Button { isAskingToRenew = true } label: {
+                            Text("New link").frame(minHeight: 44).padding(.horizontal, 16).contentShape(Rectangle())
+                        }
+                        .accessibilityIdentifier("tb_share_renew")
+                        Button(role: .destructive) { isAskingToStop = true } label: {
                             Text("Stop sharing").frame(minHeight: 44).padding(.horizontal, 16).contentShape(Rectangle())
                         }
                         .accessibilityIdentifier("tb_share_stop")
@@ -78,6 +84,19 @@ struct TripShareSheet: View {
             .toolbar { SheetCloseItem { dismiss() } }
         }
         .presentationDetents([.medium, .large])
+        // Both leave without the trip whoever has the link of now.
+        .alert("Make another link?", isPresented: $isAskingToRenew) {
+            Button("Cancel", role: .cancel) { }
+            Button("New link", role: .destructive) { model.viewModel.renewLink() }
+        } message: {
+            Text("The one there is now will stop working for whoever has it.")
+        }
+        .alert("Stop sharing?", isPresented: $isAskingToStop) {
+            Button("Cancel", role: .cancel) { }
+            Button("Stop sharing", role: .destructive) { model.viewModel.stopSharing() }
+        } message: {
+            Text("Whoever has the link will no longer see the trip.")
+        }
     }
 
     private func link(_ url: String) -> some View {
@@ -107,6 +126,11 @@ struct TripShareSheet: View {
                 .buttonBorderShape(.capsule)
                 .controlSize(.large)
                 .font(.subheadline.weight(.semibold))
+                Button { URLUtils.open(url) } label: {
+                    SwiftUI.Label("Open the link", systemImage: "arrow.up.forward.square")
+                }
+                .font(.subheadline.weight(.semibold))
+                .accessibilityIdentifier("tb_share_open")
             }
             .padding(16)
         }

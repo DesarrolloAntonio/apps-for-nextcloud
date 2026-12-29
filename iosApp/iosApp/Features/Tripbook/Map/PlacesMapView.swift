@@ -67,8 +67,21 @@ struct PlacesMapView: View {
         }
         // The first time there is something to show, and each time the filter leaves other places.
         .onChange(of: Set(places.map(\.id)), initial: true) {
-            if map.camera == nil || model.state.filter.isActive { showAll(isAnimated: map.camera != nil) }
+            if model.state.placeOnMap != nil {
+                goToPlace()
+            } else if map.camera == nil || model.state.filter.isActive {
+                showAll(isAnimated: map.camera != nil)
+            }
         }
+        .onChange(of: model.state.placeOnMap) { goToPlace() }
+    }
+
+    /// The one that was asked for from its card or from its screen.
+    private func goToPlace() {
+        guard let item = places.first(where: { $0.id == model.state.placeOnMap }), let point = item.place.point else { return }
+        selectedId = item.id
+        map.fit([point], padding: padding, isAnimated: map.camera != nil)
+        model.viewModel.placeOnMapShown()
     }
 
     private func showAll(isAnimated: Bool) {

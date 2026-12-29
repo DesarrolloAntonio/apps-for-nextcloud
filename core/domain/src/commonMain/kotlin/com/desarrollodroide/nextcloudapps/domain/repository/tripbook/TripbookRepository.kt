@@ -41,6 +41,14 @@ interface TripbookRepository {
     /** Null for the first photo to be the cover again. */
     suspend fun setPlaceCover(account: NextcloudAccount, placeId: String, photoId: String?)
     suspend fun setPhotoCaption(account: NextcloudAccount, photoId: String, caption: String, before: String)
+    /** Gives the photos of a place this order. */
+    suspend fun orderPlacePhotos(account: NextcloudAccount, photoIds: List<String>)
+
+    suspend fun setInCollection(account: NextcloudAccount, placeId: String, collectionId: String, isIn: Boolean)
+
+    /** Gives the tag of this [key] the name [to] in all its places, however it is written there. Null takes it away. */
+    suspend fun changeTag(account: NextcloudAccount, key: String, to: String?)
+
     suspend fun deletePlacePhoto(account: NextcloudAccount, photoId: String)
 
     /** Creates it if [collection] has no id. Returns its id. */
@@ -66,6 +74,9 @@ interface TripbookRepository {
 
     /** Whether the stop was at the place that is suggested. */
     suspend fun answerSuggestion(account: NextcloudAccount, stopId: String, placeId: String, wasThere: Boolean)
+
+    /** Takes back what was said of the place of the stop. One that is near may be suggested again. */
+    suspend fun forgetStopPlace(account: NextcloudAccount, stopId: String)
 
     /** Gives the stops of a day this order. */
     suspend fun orderStops(account: NextcloudAccount, stopIds: List<String>)

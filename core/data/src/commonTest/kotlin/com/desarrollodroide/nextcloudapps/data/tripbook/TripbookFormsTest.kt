@@ -11,6 +11,7 @@ import com.desarrollodroide.nextcloudapps.model.tripbook.PlaceStatus
 import com.desarrollodroide.nextcloudapps.model.tripbook.StopDraft
 import com.desarrollodroide.nextcloudapps.model.tripbook.TripDraft
 import com.desarrollodroide.nextcloudapps.model.tripbook.toDraft
+import com.desarrollodroide.nextcloudapps.model.tripbook.toPlaceDraft
 import com.desarrollodroide.nextcloudapps.network.api.tripbook.TripbookApi
 import com.desarrollodroide.nextcloudapps.network.api.tripbook.TripbookMutation
 import com.desarrollodroide.nextcloudapps.network.api.tripbook.TripbookPushResponse
@@ -163,6 +164,84 @@ class TripbookFormsTest {
         repository.saveStop(account, before.copy(id = stop, note = "rain"), before.copy(id = stop))
         assertEquals(PlaceStatus.PLANNED, place().place.status)
         assertEquals("rain" to place, trip().stops.single().stop.let { it.note to it.placeId })
+    }
+
+    @Test
+    fun `a tag changes its name in every place however it is written there`() = runTest {
+        suspend fun tags() = repository.observeLibrary(account).first().places.sortedBy { it.place.name }.map { it.place.tags }
+        repository.savePlace(account, PlaceDraft(name = "A", tags = listOf("pueblo-bonito", "lago")))
+        repository.savePlace(account, PlaceDraft(name = "B", tags = listOf("mar", "Pueblo bonito", "villa")))
+        repository.savePlace(account, PlaceDraft(name = "C", tags = listOf("mar")))
+        syncNow()
+        repository.changeTag(account, "pueblobonito", "villa")
+        assertEquals(1, pending() - 1, "the one without the tag is not touched")
+        assertEquals(listOf(listOf("villa", "lago"), listOf("mar", "villa"), listOf("mar")), tags())
+        syncNow()
+        repository.changeTag(account, "mar", null)
+        syncNow()
+        assertEquals(listOf(listOf("villa", "lago"), listOf("villa"), emptyList()), tags())
+    }
+
+    @Test
+    fun `a place goes in and out of a collection without its form`() = runTest {
+        val lakes = repository.saveCollection(account, PlaceCollection(name = "Lakes"))
+        val id = repository.savePlace(account, PlaceDraft(name = "Bled"))
+        repeat(2) { repository.setInCollection(account, id, lakes, isIn = true) }
+        assertEquals(listOf(lakes), place().collectionIds, "twice is not two rows")
+        syncNow()
+        assertEquals(1, server.rows.values.count { it.type == TripbookType.MEMBERSHIP && !it.deleted })
+        repository.setInCollection(account, id, lakes, isIn = false)
+        syncNow()
+        assertEquals(emptyList(), place().collectionIds)
+        assertEquals(0, server.rows.values.count { it.type == TripbookType.MEMBERSHIP && !it.deleted })
+    }
+
+    // ==================== A stop and its place ====================
+
+    private suspend fun stopInATrip(): String {
+        val trip = repository.saveTrip(account, TripDraft(name = "Alps", startDate = "2026-07-10", endDate = "2026-07-10"))
+        return repository.saveStop(account, StopDraft(tripId = trip, name = "By the lake", date = "2026-07-10"))
+    }
+
+    @Test
+    fun `a place made from a stop is the place of the stop`() = runTest {
+        val stop = stopInATrip()
+        syncNow()
+        // Whatever the form says, the stop was there.
+        val draft = trip().stops.single().toPlaceDraft().copy(name = "Bled", status = PlaceStatus.PLANNED)
+        val place = repository.savePlace(account, draft)
+        assertEquals(place, trip().stops.single().place?.id)
+        assertEquals(PlaceStatus.VISITED, place().place.status)
+
+        syncNow()
+        val row = server.row(TripbookType.STOP, stop)
+        assertEquals(place to "confirmed", row?.string("placeId") to row?.string("match"))
+        assertEquals("visited", server.row(TripbookType.PLACE, place)?.string("status"))
+    }
+
+    @Test
+    fun `a place made from a stop that is gone is saved all the same`() = runTest {
+        val stop = stopInATrip()
+        val draft = trip().stops.single().toPlaceDraft()
+        repository.deleteStop(account, stop)
+        repository.savePlace(account, draft)
+        assertEquals("By the lake", place().place.name)
+        syncNow()
+        assertEquals(0, pending())
+    }
+
+    @Test
+    fun `what was said of the place of a stop can be taken back`() = runTest {
+        val stop = stopInATrip()
+        val place = repository.savePlace(account, trip().stops.single().toPlaceDraft())
+        repository.forgetStopPlace(account, stop)
+        assertEquals(null to null, trip().stops.single().stop.let { it.placeId to it.match })
+        repository.answerSuggestion(account, stop, place, wasThere = false)
+        syncNow()
+        repository.forgetStopPlace(account, stop)
+        syncNow()
+        assertEquals(null, server.row(TripbookType.STOP, stop)?.string("match"))
+        assertEquals("visited", server.row(TripbookType.PLACE, place)?.string("status"), "the place is not touched")
     }
 
     // ==================== The notes of the days ====================

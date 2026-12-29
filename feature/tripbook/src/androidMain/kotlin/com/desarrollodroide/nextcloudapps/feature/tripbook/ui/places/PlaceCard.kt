@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -15,6 +14,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.DirectionsCar
@@ -37,12 +38,14 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.common.CategoryMarkOver
 import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.common.PlaceImage
 import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.common.PreviewData
 import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.common.durationText
 import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.common.name
 import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.common.style
+import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.common.travelText
 import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.models.ImageAccess
 import com.desarrollodroide.nextcloudapps.feature.ui.components.ExpressiveAccent
 import com.desarrollodroide.nextcloudapps.feature.ui.components.colors
@@ -58,6 +61,7 @@ fun PlaceCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     isSelected: Boolean = false,
+    menu: @Composable () -> Unit = {},
 ) {
     val place = item.place
     val style = item.category.style
@@ -72,8 +76,9 @@ fun PlaceCard(
             Box {
                 PlaceImage(item.cover, images, style, Modifier.fillMaxWidth().height(116.dp))
                 if (place.isVisited) {
-                    VisitedBadge(Modifier.align(Alignment.TopEnd).padding(10.dp))
+                    VisitedBadge(Modifier.align(Alignment.TopStart).padding(10.dp))
                 }
+                Box(Modifier.align(Alignment.TopEnd)) { menu() }
                 CategoryMarkOver(
                     style, item.cover != null, 42.dp, Modifier.align(Alignment.BottomStart).offset(x = 12.dp, y = 18.dp)
                 )
@@ -84,10 +89,18 @@ fun PlaceCard(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.padding(top = 6.dp).heightIn(min = 18.dp)
                 ) {
-                    DriveTime(item)
-                    Spacer(Modifier.weight(1f))
-                    place.rating?.let { RatingLabel(it) }
+                    Box(Modifier.weight(1f)) { DriveTime(item) }
+                    place.rating?.let { RatingLabel(it, Modifier.padding(start = 6.dp)) }
                 }
+                // Also without any, so that the cards of a row are the same height.
+                Text(
+                    place.tags.joinToString(" · "),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = 4.dp)
+                )
             }
         }
     }
@@ -119,8 +132,7 @@ private fun NameAndPlace(name: String, where: String) {
 /** Nothing when the server has not worked it out. */
 @Composable
 fun DriveTime(item: PlaceItem, modifier: Modifier = Modifier) {
-    val seconds = item.travel?.takeIf { it.isKnown }?.durationS ?: return
-    val text = durationText(seconds)
+    val text = item.travel?.let { travelText(it) } ?: return
     val spoken = stringResource(R.string.tripbook_drive_from_home, text)
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -133,7 +145,15 @@ fun DriveTime(item: PlaceItem, modifier: Modifier = Modifier) {
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.size(16.dp)
         )
-        Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        // Smaller before being cut: in a narrow card the kilometres would not fit.
+        BasicText(
+            text,
+            style = MaterialTheme.typography.bodySmall.copy(color = MaterialTheme.colorScheme.onSurfaceVariant),
+            maxLines = 1,
+            autoSize = TextAutoSize.StepBased(
+                minFontSize = 9.sp, maxFontSize = MaterialTheme.typography.bodySmall.fontSize, stepSize = 0.5.sp
+            )
+        )
     }
 }
 

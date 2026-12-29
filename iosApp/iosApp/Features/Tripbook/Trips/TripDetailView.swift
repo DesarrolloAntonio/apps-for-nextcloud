@@ -16,6 +16,7 @@ struct TripDetailView: View {
     @State private var deletedStop: TripStop?
     @State private var isDeleting = false
     @State private var isMapOpen = false
+    @State private var isImportingGpx = false
     @State private var isMapGone = false
     @State private var areChipsGone = false
     /// What the bar covers of the list, which goes under it. Nothing with the map beside: there it starts below.
@@ -36,6 +37,7 @@ struct TripDetailView: View {
             .navigationTitle(isMapGone && !isWide ? trip.trip.name : "")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { toolbar }
+            .gpxFiles(isImporting: $isImportingGpx, tripId: id, model: model)
             .onAppear { model.viewModel.tripOpened(tripId: id) }
             .onDisappear { model.viewModel.tripClosed(tripId: id) }
             .fullScreenCover(isPresented: $isMapOpen) { FullTripMap(trip: trip, images: images, day: day) }
@@ -276,15 +278,38 @@ struct TripDetailView: View {
         Button { sheet = .stop(StopDraft(stop)) } label: { SwiftUI.Label("Edit", systemImage: "pencil") }
             .accessibilityIdentifier("tb_stop_edit")
         if index > 0 {
-            Button { move(index, by: -1, in: day) } label: { SwiftUI.Label("Move up", systemImage: "arrow.up") }
+            Button { move(index, by: -1, in: day) } label: { SwiftUI.Label("Move earlier", systemImage: "arrow.up") }
         }
         if index < day.stops.count - 1 {
-            Button { move(index, by: 1, in: day) } label: { SwiftUI.Label("Move down", systemImage: "arrow.down") }
+            Button { move(index, by: 1, in: day) } label: { SwiftUI.Label("Move later", systemImage: "arrow.down") }
         }
-        // Its photos go to the one before: in the first one, or without photos, there is nothing to join.
-        if !stop.photos.isEmpty, let position = trip.stops.firstIndex(where: { $0.id == stop.id }), position > 0 {
-            Button { model.viewModel.mergeStops(stopId: stop.id, intoId: trip.stops[position - 1].id) } label: {
-                SwiftUI.Label("Join with the previous stop", systemImage: "arrow.triangle.merge")
+        if !stop.stop.isConfirmed {
+            Button { sheet = .placeFromStop(stop.id) } label: {
+                SwiftUI.Label("Save as place", systemImage: "mappin.and.ellipse")
+            }
+            .accessibilityIdentifier("tb_stop_save_as_place")
+        }
+        // What was said of its place is taken back: that it was there, or that it was not.
+        if stop.stop.match != nil {
+            Button { model.viewModel.forgetStopPlace(stopId: stop.id) } label: {
+                if stop.stop.isConfirmed {
+                    SwiftUI.Label("Unlink from the place", systemImage: "mappin.slash")
+                } else {
+                    SwiftUI.Label("Suggest a place again", systemImage: "questionmark.circle")
+                }
+            }
+            .accessibilityIdentifier("tb_stop_forget_place")
+        }
+        if let position = trip.stops.firstIndex(where: { $0.id == stop.id }) {
+            if position > 0 {
+                Button { model.viewModel.mergeStops(stopId: stop.id, intoId: trip.stops[position - 1].id) } label: {
+                    SwiftUI.Label("Join with the previous stop", systemImage: "arrow.triangle.merge")
+                }
+            }
+            if position < trip.stops.count - 1 {
+                Button { model.viewModel.mergeStops(stopId: trip.stops[position + 1].id, intoId: stop.id) } label: {
+                    SwiftUI.Label("Join with the next stop", systemImage: "arrow.triangle.merge")
+                }
             }
         }
         Button(role: .destructive) { deletedStop = stop } label: { SwiftUI.Label("Delete stop", systemImage: "trash") }
@@ -318,6 +343,32 @@ struct TripDetailView: View {
             .accessibilityIdentifier("tb_trip_edit")
         Button { sheet = .importPhotos(id) } label: { SwiftUI.Label("Add photos", systemImage: "photo.badge.plus") }
             .accessibilityIdentifier("tb_trip_import")
+        if trip.trip.source != nil {
+            Button { model.viewModel.addNewPhotos(tripId: id) } label: {
+                SwiftUI.Label("Add new photos", systemImage: "photo.stack")
+            }
+            .accessibilityIdentifier("tb_trip_new_photos")
+        }
+        if trip.figures.photos > 0 || !trip.hiddenPhotos.isEmpty {
+            Button { model.viewModel.rereadPhotos(tripId: id) } label: {
+                SwiftUI.Label("Read the photos again", systemImage: "arrow.clockwise")
+            }
+            .accessibilityIdentifier("tb_trip_reread_photos")
+        }
+        Button { isImportingGpx = true } label: { SwiftUI.Label("Import GPX", systemImage: "square.and.arrow.down") }
+            .accessibilityIdentifier("tb_trip_import_gpx")
+        if trip.stops.contains(where: { $0.position != nil }) {
+            Button { model.viewModel.exportGpx(tripId: id) } label: {
+                SwiftUI.Label("Export GPX", systemImage: "square.and.arrow.up.on.square")
+            }
+            .accessibilityIdentifier("tb_trip_export_gpx")
+        }
+        if trip.trip.coverPhotoId != nil {
+            Button { model.viewModel.setTripCover(tripId: id, photoId: nil) } label: {
+                SwiftUI.Label("Automatic cover", systemImage: "wand.and.stars")
+            }
+            .accessibilityIdentifier("tb_trip_automatic_cover")
+        }
         if download == nil || download?.status == .incomplete {
             Button { model.viewModel.downloadTrip(tripId: id) } label: {
                 SwiftUI.Label("Keep on this device", systemImage: "arrow.down.circle")

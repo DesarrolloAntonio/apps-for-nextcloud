@@ -22,8 +22,10 @@ import com.desarrollodroide.nextcloudapps.network.ktor.OCS_BASE
 import com.desarrollodroide.nextcloudapps.network.ktor.ocsData
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.timeout
+import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.parameter
 import io.ktor.client.request.setBody
+import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpMethod
 import io.ktor.http.encodeURLPathPart
 import kotlinx.serialization.json.Json
@@ -33,6 +35,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.encodeToJsonElement
+import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
@@ -71,6 +74,11 @@ internal class KtorTripbookOnlineApi(
         ocs("bring a suggested photo", HttpMethod.Post, "/places/$placeId/photos/import", sent)
     }
 
+    override suspend fun addTripPhoto(placeId: String, tripPhotoId: String) {
+        val sent = JsonObject(mapOf("tripPhotoId" to JsonPrimitive(tripPhotoId)))
+        ocs("copy a photo of a trip", HttpMethod.Post, "/places/$placeId/photos/from-trip", sent)
+    }
+
     // Photos has no other API for its albums: they are folders of WebDAV.
     override suspend fun albums(): List<PhotoAlbum> = list("photos", "albums", "<nc:nbItems/>")
         .map { PhotoAlbum(it.name, it.properties["nbItems"]?.toIntOrNull() ?: 0) }.sortedBy { it.name.lowercase() }
@@ -95,6 +103,18 @@ internal class KtorTripbookOnlineApi(
             ocs("import photos", HttpMethod.Post, "/trips/$tripId/photos", json.encodeToJsonElement(request))
         )
 
+    override suspend fun refreshPhotos(tripId: String): Int =
+        ocs("read the photos again", HttpMethod.Post, "/trips/$tripId/photos/refresh")
+            .jsonObject["updated"]?.jsonPrimitive?.intOrNull ?: 0
+
+    // The file as it is, and not inside an answer of the API.
+    override suspend fun gpx(tripId: String): String =
+        requests.send("export the trip", HttpMethod.Get, "$TRIPBOOK/trips/$tripId/gpx") { longTimeout() }.bodyAsText()
+
+    override suspend fun importGpx(tripId: String, xml: String): Int =
+        ocs("import the file", HttpMethod.Post, "/trips/$tripId/gpx", JsonObject(mapOf("xml" to JsonPrimitive(xml))))
+            .jsonObject["added"]?.jsonPrimitive?.intOrNull ?: 0
+
     override suspend fun mergeStop(stopId: String, intoId: String) {
         val sent = JsonObject(mapOf("intoId" to JsonPrimitive(intoId)))
         ocs("join two stops", HttpMethod.Post, "/stops/$stopId/merge", sent)
@@ -118,6 +138,11 @@ internal class KtorTripbookOnlineApi(
         return json.decodeFromJsonElement(ocs("share a trip", HttpMethod.Post, "/trips/$tripId/share", body))
     }
 
+    override suspend fun renewShare(tripId: String): TripShare {
+        val body = JsonObject(mapOf("regenerate" to JsonPrimitive(true)))
+        return json.decodeFromJsonElement(ocs("make another link", HttpMethod.Put, "/trips/$tripId/share", body))
+    }
+
     override suspend fun deleteShare(tripId: String) {
         ocs("stop sharing a trip", HttpMethod.Delete, "/trips/$tripId/share")
     }
@@ -125,6 +150,24 @@ internal class KtorTripbookOnlineApi(
     override suspend fun setHome(home: HomePoint?) {
         val sent = JsonObject(mapOf("home" to (home?.let { json.encodeToJsonElement(it) } ?: JsonNull)))
         ocs("save the home", HttpMethod.Put, "/settings", sent)
+    }
+
+    override suspend fun setPhotoFolder(folder: String) {
+        val sent = JsonObject(mapOf("photoFolder" to JsonPrimitive(folder)))
+        ocs("save the folder of the photos", HttpMethod.Put, "/settings", sent)
+    }
+
+    override suspend fun setMatchRadius(metres: Int) {
+        val sent = JsonObject(mapOf("matchRadiusM" to JsonPrimitive(metres)))
+        ocs("save the distance", HttpMethod.Put, "/settings", sent)
+    }
+
+    override suspend fun setImmichKey(apiKey: String) {
+        ocs("connect Immich", HttpMethod.Put, "/immich/credentials", JsonObject(mapOf("apiKey" to JsonPrimitive(apiKey))))
+    }
+
+    override suspend fun deleteImmichKey() {
+        ocs("disconnect Immich", HttpMethod.Delete, "/immich/credentials")
     }
 
     private suspend fun ocs(
@@ -136,11 +179,13 @@ internal class KtorTripbookOnlineApi(
     ): JsonElement = requests.ocsData(what, method, "$TRIPBOOK$path") {
         query.forEach { (key, value) -> parameter(key, value) }
         body?.let { setBody(it.toString()) }
-        // Importing a folder or an album reads every photo.
-        timeout {
-            requestTimeoutMillis = TIMEOUT_MS
-            socketTimeoutMillis = TIMEOUT_MS
-        }
+        longTimeout()
+    }
+
+    /** Importing a folder or an album reads every photo, and a trip can wait for its way by road. */
+    private fun HttpRequestBuilder.longTimeout() = timeout {
+        requestTimeoutMillis = TIMEOUT_MS
+        socketTimeoutMillis = TIMEOUT_MS
     }
 
     /**

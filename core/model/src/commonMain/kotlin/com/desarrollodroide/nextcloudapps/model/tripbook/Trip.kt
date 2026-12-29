@@ -14,9 +14,15 @@ data class Trip(
     val notes: String? = null,
     val dayNotes: Map<String, String>? = null,
     val coverPhotoId: String? = null,
+    /** Where its photos came from, to bring the ones that have been added there since. */
+    val source: TripSource? = null,
     val createdAt: String = "",
     val updatedAt: String = "",
 )
+
+/** [kind] is `album`, `folder` or `immich`, and [ref] its name or its id there. */
+@Serializable
+data class TripSource(val kind: String = "", val ref: String = "")
 
 @Serializable
 data class Stop(

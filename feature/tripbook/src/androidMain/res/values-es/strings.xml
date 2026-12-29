@@ -1,12 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="tripbook_about">≈ %1$s</string>
+    <string name="tripbook_about">unos %1$s</string>
+    <string name="tripbook_add_new_photos">Añadir fotos nuevas</string>
     <string name="tripbook_add_photos">Añadir fotos</string>
     <string name="tripbook_add_stop">Añadir parada</string>
     <string name="tripbook_all_collections">Todas las colecciones</string>
     <string name="tripbook_all_count">Todos %1$d</string>
     <string name="tripbook_all_days">Todos los días</string>
     <string name="tripbook_all_places">Todos los lugares</string>
+    <string name="tripbook_all_time">Todo</string>
     <string name="tripbook_all_trips">Todos los viajes</string>
     <string name="tripbook_any_time">Cualquier tiempo</string>
     <string name="tripbook_app_too_old">Actualiza la app</string>
@@ -15,8 +17,12 @@
     <string name="tripbook_attention_deleted">Se borró en otro dispositivo mientras lo cambiabas aquí.</string>
     <string name="tripbook_attention_refused">El servidor no ha aceptado este cambio.</string>
     <string name="tripbook_attention_stuck">El servidor ha fallado varias veces con este cambio.</string>
+    <string name="tripbook_automatic_cover">Portada automática</string>
     <string name="tripbook_by_car">En coche</string>
     <string name="tripbook_by_dates">Elegir por fechas</string>
+    <string name="tripbook_by_days">Días</string>
+    <string name="tripbook_by_distance">Distancia</string>
+    <string name="tripbook_by_photos">Fotos</string>
     <string name="tripbook_by_road">por carretera</string>
     <string name="tripbook_caption">Pie de foto</string>
     <string name="tripbook_category">Categoría</string>
@@ -38,6 +44,7 @@
     <string name="tripbook_collection_empty_hint">Abre o crea un lugar y, al editarlo, elige esta colección.</string>
     <string name="tripbook_collections">Colecciones</string>
     <string name="tripbook_color">Color</string>
+    <string name="tripbook_connect">Conectar</string>
     <string name="tripbook_copy_link">Copiar enlace</string>
     <string name="tripbook_create_again">Crearlo de nuevo</string>
     <string name="tripbook_create_link">Crear un enlace</string>
@@ -62,6 +69,9 @@
     <string name="tripbook_delete_trip_text">El viaje, sus paradas y sus notas se borrarán también de tu Nextcloud. Las fotos se quedan en tus archivos.</string>
     <string name="tripbook_deleted_while_writing">Se ha borrado en otro dispositivo. Copia lo que quieras conservar.</string>
     <string name="tripbook_descending">Descendente</string>
+    <string name="tripbook_disconnect">Desconectar</string>
+    <string name="tripbook_distance_in_metres">Distancia en metros</string>
+    <string name="tripbook_distance_limits">De 50 a 5000 metros</string>
     <string name="tripbook_download">Guardar en este dispositivo</string>
     <string name="tripbook_download_incomplete">Sin descargar del todo</string>
     <string name="tripbook_downloading">Descargando… %1$d %%</string>
@@ -76,12 +86,14 @@
     <string name="tripbook_empty_trip">Un viaje vacío</string>
     <string name="tripbook_empty_trip_hint">Ponle fechas o añade la primera parada.</string>
     <string name="tripbook_ends">Termina</string>
+    <string name="tripbook_export_gpx">Exportar GPX</string>
     <string name="tripbook_figures">Cifras</string>
     <string name="tripbook_fill_in">Rellenar</string>
     <string name="tripbook_fill_in_hint">Escribe el nombre y tu servidor busca el resto en la web.</string>
     <string name="tripbook_filling_in">Tu servidor está buscando en la web. Puede tardar hasta 5 minutos, y puedes seguir escribiendo.</string>
     <string name="tripbook_filters">Filtros</string>
     <string name="tripbook_find_address">Buscar la dirección</string>
+    <string name="tripbook_folder">Carpeta</string>
     <string name="tripbook_from_a_folder">De una carpeta de Archivos</string>
     <string name="tripbook_from_a_folder_hint">Las fotos se quedan donde están</string>
     <string name="tripbook_from_an_album">De un álbum de Fotos</string>
@@ -98,27 +110,43 @@
     <string name="tripbook_hours">%1$d h</string>
     <string name="tripbook_hours_and_minutes">%1$d h %2$d min</string>
     <string name="tripbook_icon">Icono</string>
-    <string name="tripbook_immich_not_connected">Immich no está conectado. Puedes conectarlo en los ajustes de Tripbook, en la web.</string>
+    <string name="tripbook_immich_connected">Tu cuenta de Immich está conectada.</string>
+    <string name="tripbook_immich_hint">Con tu clave de API de Immich puedes hacer viajes con sus álbumes, sin copiar las fotos a tus Archivos. Sólo necesita permisos de lectura: album.read, asset.read y asset.view.</string>
+    <string name="tripbook_immich_key">Clave de API de Immich</string>
+    <string name="tripbook_immich_not_connected">Immich no está conectado. Puedes conectarlo en los ajustes de Tripbook.</string>
+    <string name="tripbook_import_gpx">Importar GPX</string>
     <string name="tripbook_importing">Añadiendo las fotos. Si son muchas puede tardar.</string>
     <string name="tripbook_in_a_line">en línea recta</string>
     <string name="tripbook_in_your_places">En tus lugares</string>
     <string name="tripbook_is_gone_hint">Puede que se haya borrado en otro dispositivo.</string>
     <string name="tripbook_is_this_place">¿Esta parada es tu lugar «%1$s»?</string>
+    <string name="tripbook_join_with_next">Unir con la parada siguiente</string>
     <string name="tripbook_join_with_previous">Unir con la parada anterior</string>
     <string name="tripbook_kilometres">%1$s km</string>
     <string name="tripbook_link">Enlace</string>
     <string name="tripbook_location">Ubicación</string>
+    <string name="tripbook_manage_tags">Cambiar etiquetas (%1$d)</string>
     <string name="tripbook_map">Mapa</string>
+    <string name="tripbook_mark_as_planned">Marcar como planificado</string>
+    <string name="tripbook_mark_as_visited">Marcar como visitado</string>
+    <string name="tripbook_match_radius">Paradas y lugares</string>
+    <string name="tripbook_match_radius_hint">Una parada te pregunta si es uno de tus lugares cuando lo tienes a esta distancia o menos.</string>
+    <string name="tripbook_may_have_it">Puede que ya lo tengas: %1$s</string>
     <string name="tripbook_metres">%1$d m</string>
     <string name="tripbook_minutes">%1$d min</string>
-    <string name="tripbook_move_down">Mover hacia abajo</string>
+    <string name="tripbook_move_down">Mover después</string>
+    <string name="tripbook_move_photo_earlier">Mover antes</string>
+    <string name="tripbook_move_photo_later">Mover después</string>
     <string name="tripbook_move_to_another_stop">Mover a otra parada</string>
-    <string name="tripbook_move_up">Mover hacia arriba</string>
+    <string name="tripbook_move_up">Mover antes</string>
     <string name="tripbook_my_home">Mi casa</string>
     <string name="tripbook_name">Nombre</string>
     <string name="tripbook_name_and_dates">Nombre y fechas</string>
     <string name="tripbook_new_category">Nueva categoría</string>
     <string name="tripbook_new_collection">Nueva colección</string>
+    <string name="tripbook_new_link">Nuevo enlace</string>
+    <string name="tripbook_new_link_text">El que hay ahora dejará de funcionar para quien lo tenga.</string>
+    <string name="tripbook_new_link_title">¿Crear otro enlace?</string>
     <string name="tripbook_new_place">Nuevo lugar</string>
     <string name="tripbook_new_stop">Nueva parada</string>
     <string name="tripbook_new_stop_from_here">Empezar aquí otra parada</string>
@@ -136,6 +164,7 @@
     <string name="tripbook_no_places">Aún no hay lugares</string>
     <string name="tripbook_no_places_hint">Guarda los sitios a los que quieres ir y márcalos cuando hayas estado.</string>
     <string name="tripbook_no_stop">Sin parada</string>
+    <string name="tripbook_no_tags">Aún no hay etiquetas</string>
     <string name="tripbook_no_trip_matches">Ningún viaje cumple la búsqueda y el filtro que has puesto.</string>
     <string name="tripbook_no_trip_notes">Toca el lápiz para escribir lo que quieras recordar de este viaje.</string>
     <string name="tripbook_no_trips">Aún no hay viajes</string>
@@ -148,12 +177,17 @@
     <string name="tripbook_nothing_matches_hint">Ningún lugar cumple la búsqueda y los filtros que has puesto.</string>
     <string name="tripbook_on_foot">A pie</string>
     <string name="tripbook_on_this_device">En este dispositivo · %1$s</string>
+    <string name="tripbook_open_in_files">Abrir en Archivos</string>
     <string name="tripbook_open_in_maps">Abrir en mapas</string>
     <string name="tripbook_open_link">Abrir enlace</string>
     <string name="tripbook_open_map">Abrir el mapa</string>
+    <string name="tripbook_open_public_link">Abrir el enlace</string>
+    <string name="tripbook_open_source">Abrir la fuente</string>
     <string name="tripbook_options_for">Opciones de %1$s</string>
     <string name="tripbook_or_from_photos">O empieza por tus fotos</string>
     <string name="tripbook_photo_by">Foto de %1$s</string>
+    <string name="tripbook_photo_folder">Carpeta de fotos</string>
+    <string name="tripbook_photo_folder_hint">La carpeta de tus Archivos donde se guardan las fotos nuevas de los lugares. Las que ya hay se quedan donde están.</string>
     <string name="tripbook_photo_missing">Esta foto no se puede cargar ahora.</string>
     <string name="tripbook_photo_of">Foto de %1$s</string>
     <string name="tripbook_photo_position">%1$d de %2$d</string>
@@ -171,7 +205,13 @@
     <string name="tripbook_remove_home_question">¿Quitar tu casa?</string>
     <string name="tripbook_remove_home_text">También se quita en la web, y no habrá tiempos en coche hasta que la vuelvas a poner.</string>
     <string name="tripbook_remove_place">Quitar el lugar</string>
+    <string name="tripbook_remove_tag">Quitar de todos los lugares</string>
+    <string name="tripbook_remove_tag_text">Se quita de todos los lugares que la tienen. Los lugares se quedan.</string>
+    <string name="tripbook_remove_tag_title">¿Quitar «%1$s»?</string>
     <string name="tripbook_rename_collection">Renombrar colección</string>
+    <string name="tripbook_rename_tag">Cambiar el nombre de la etiqueta</string>
+    <string name="tripbook_reread_photos">Volver a leer las fotos</string>
+    <string name="tripbook_save_as_place">Guardar como lugar</string>
     <string name="tripbook_search_collections">Buscar colecciones</string>
     <string name="tripbook_search_places">Buscar lugares</string>
     <string name="tripbook_search_tags">Buscar etiquetas</string>
@@ -194,6 +234,7 @@
     <string name="tripbook_show_all_places">Ver todos los lugares</string>
     <string name="tripbook_show_less">Ver menos</string>
     <string name="tripbook_show_more">Ver más</string>
+    <string name="tripbook_show_on_map">Ver en el mapa</string>
     <string name="tripbook_sort_drive_time">Tiempo en coche</string>
     <string name="tripbook_sort_name">Nombre</string>
     <string name="tripbook_starts">Empieza</string>
@@ -203,14 +244,20 @@
     <string name="tripbook_stop_named">Parada %1$s, %2$s</string>
     <string name="tripbook_stop_number">Parada %1$d</string>
     <string name="tripbook_stop_sharing">Dejar de compartir</string>
+    <string name="tripbook_stop_sharing_text">Quien tenga el enlace dejará de ver el viaje.</string>
+    <string name="tripbook_stop_sharing_title">¿Dejar de compartir?</string>
+    <string name="tripbook_suggest_again">Volver a sugerir un lugar</string>
     <string name="tripbook_suggested_photos">Fotos sugeridas</string>
     <string name="tripbook_suggested_photos_hint">De Wikimedia Commons; se guardan con el nombre de su autor.</string>
+    <string name="tripbook_tag_joins">Se une con «%1$s»</string>
+    <string name="tripbook_tags_hint">Lo que cambies aquí cambia en todos los lugares que tienen la etiqueta.</string>
     <string name="tripbook_too_long">Demasiado largo: %1$d de %2$d</string>
     <string name="tripbook_trip_is_gone">Este viaje ya no está</string>
     <string name="tripbook_trip_notes_hint">Qué llevar, reservas, ideas…</string>
     <string name="tripbook_trip_planned">Planificado</string>
     <string name="tripbook_trip_shared">Compartido</string>
     <string name="tripbook_trips">Viajes</string>
+    <string name="tripbook_unlink_place">Desvincular del lugar</string>
     <string name="tripbook_up_to">Hasta %1$s</string>
     <string name="tripbook_use_as_cover">Usar como portada</string>
     <string name="tripbook_use_as_trip_cover">Usar como portada del viaje</string>
@@ -218,9 +265,13 @@
     <string name="tripbook_use_this_folder">Usar esta carpeta</string>
     <string name="tripbook_use_this_folder_hint">Con las fotos de las carpetas que hay dentro.</string>
     <string name="tripbook_use_this_point">Usar este punto</string>
+    <string name="tripbook_view_list">Lista</string>
+    <string name="tripbook_view_map">Mapa</string>
+    <string name="tripbook_view_summary">Resumen</string>
     <string name="tripbook_visited">Visitado</string>
     <string name="tripbook_visited_count">Visitados %1$d</string>
     <string name="tripbook_what_is_seen">Qué se ve</string>
+    <string name="tripbook_when_you_travelled">Cuándo has viajado</string>
     <string name="tripbook_will_be_visited">Si lo es, quedará marcado como visitado.</string>
     <string name="tripbook_with_photos_count">Con fotos %1$d</string>
     <string name="tripbook_working">En ello…</string>
@@ -228,10 +279,15 @@
     <string name="tripbook_yes_it_is">Sí, lo es</string>
     <string name="tripbook_your_next_adventures">Tus próximas aventuras</string>
     <string name="tripbook_your_rating">Tu valoración</string>
+    <string name="tripbook_your_trips">Tus viajes</string>
     <plurals name="tripbook_at_least_stars">
         <item quantity="one">%1$d estrella o más</item>
         <item quantity="many">%1$d estrellas o más</item>
         <item quantity="other">%1$d estrellas o más</item>
+    </plurals>
+    <plurals name="tripbook_busiest_month">
+        <item quantity="one">Cuando más: %1$s (%2$d día)</item>
+        <item quantity="other">Cuando más: %1$s (%2$d días)</item>
     </plurals>
     <plurals name="tripbook_changes_need_you">
         <item quantity="one">%1$d cambio te necesita</item>
@@ -247,6 +303,10 @@
         <item quantity="one">%1$d día</item>
         <item quantity="many">%1$d días</item>
         <item quantity="other">%1$d días</item>
+    </plurals>
+    <plurals name="tripbook_days_travelled">
+        <item quantity="one">día de viaje</item>
+        <item quantity="other">días de viaje</item>
     </plurals>
     <plurals name="tripbook_more_photos">
         <item quantity="one">%1$d foto más</item>
@@ -297,5 +357,9 @@
         <item quantity="one">%1$d parada</item>
         <item quantity="many">%1$d paradas</item>
         <item quantity="other">%1$d paradas</item>
+    </plurals>
+    <plurals name="tripbook_trips_count">
+        <item quantity="one">%1$d viaje</item>
+        <item quantity="other">%1$d viajes</item>
     </plurals>
 </resources>

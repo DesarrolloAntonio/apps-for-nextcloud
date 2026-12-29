@@ -89,6 +89,8 @@ fun PlacesMapContent(
     /** The map can be of one collection: then it goes back to all the places. */
     onCloseCollection: () -> Unit,
     onBackClick: (() -> Unit)?,
+    /** The place that was asked for is in view. */
+    onPlaceShown: () -> Unit,
     modifier: Modifier = Modifier,
     /** What the bar at the bottom covers. */
     bottomPadding: Dp = 0.dp,
@@ -110,7 +112,14 @@ fun PlacesMapContent(
 
     // The first time there is something to show, and each time the filter leaves other places.
     LaunchedEffect(places.map { it.id }.toSet()) {
+        if (state.placeOnMap != null) return@LaunchedEffect
         if (mapState.camera == null || state.filter.isActive) showAll(animate = mapState.camera != null)
+    }
+    LaunchedEffect(state.placeOnMap, places) {
+        val item = places.firstOrNull { it.id == state.placeOnMap } ?: return@LaunchedEffect
+        selectedId = item.id
+        mapState.fit(listOfNotNull(item.place.point), around, animate = mapState.camera != null)
+        onPlaceShown()
     }
 
     Box(modifier.fillMaxSize()) {

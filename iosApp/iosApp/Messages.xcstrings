@@ -2703,6 +2703,23 @@
         }
       }
     },
+    "FOLDER_REQUIRED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Write the name of the folder"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escribe el nombre de la carpeta"
+          }
+        }
+      }
+    },
     "FOLDER_RESTORED" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2852,6 +2869,115 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "El título de la carpeta no puede tener más de %1$@ caracteres"
+          }
+        }
+      }
+    },
+    "GPX_NOT_READ" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This file can't be read as GPX"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este archivo no se puede leer como GPX"
+          }
+        }
+      }
+    },
+    "GPX_NOT_SAVED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't save the GPX file"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo guardar el archivo GPX"
+          }
+        }
+      }
+    },
+    "GPX_SAVED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GPX file saved"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Archivo GPX guardado"
+          }
+        }
+      }
+    },
+    "GPX_STOPS_ADDED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$lld stop added from the GPX file"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$lld stops added from the GPX file"
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$lld parada añadida del archivo GPX"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$lld paradas añadidas del archivo GPX"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "GPX_TOO_LARGE" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The GPX file is too large: 2 MB at most"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El archivo GPX es demasiado grande: 2 MB como mucho"
           }
         }
       }
@@ -3828,6 +3954,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sin carpeta"
+          }
+        }
+      }
+    },
+    "NO_NEW_TRIP_PHOTOS" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "There are no new photos"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No hay fotos nuevas"
           }
         }
       }
@@ -5308,6 +5451,23 @@
         }
       }
     },
+    "TAG_NAME_REQUIRED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Give the tag a name"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ponle un nombre a la etiqueta"
+          }
+        }
+      }
+    },
     "TAG_NOT_DELETED" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5910,6 +6070,47 @@
         }
       }
     },
+    "TRIP_PHOTOS_ADDED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$lld photo added"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$lld photos added"
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$lld foto añadida"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$lld fotos añadidas"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "TRIP_PHOTOS_NOT_ADDED" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5923,6 +6124,64 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No se pudieron añadir las fotos al viaje"
+          }
+        }
+      }
+    },
+    "TRIP_PHOTOS_UPDATED" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Date and place updated in %1$lld photo"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Date and place updated in %1$lld photos"
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Fecha y lugar actualizados en %1$lld foto"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Fecha y lugar actualizados en %1$lld fotos"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "TRIP_PHOTOS_UP_TO_DATE" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The dates and places of the photos are up to date"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las fechas y los lugares de las fotos están al día"
           }
         }
       }

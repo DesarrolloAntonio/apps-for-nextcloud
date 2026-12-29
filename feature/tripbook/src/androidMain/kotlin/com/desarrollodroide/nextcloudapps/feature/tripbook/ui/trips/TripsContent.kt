@@ -23,12 +23,17 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -74,6 +79,7 @@ fun TripsContent(
     val blur = rememberBackdropBlurState()
     val gridState = rememberLazyGridState()
     var isSearching by rememberSaveable { mutableStateOf(false) }
+    var view by rememberSaveable { mutableStateOf(TripsView.LIST) }
     val stopSearching = {
         isSearching = false
         onQueryChange("")
@@ -98,6 +104,7 @@ fun TripsContent(
                         )
                     }
                 ) {
+                    if (state.allTrips.isNotEmpty()) TripsViews(view) { view = it }
                     if (isSearching) {
                         AppSearchField(
                             value = state.tripQuery,
@@ -106,7 +113,8 @@ fun TripsContent(
                             modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
                         )
                     }
-                    TripChips(state, onFilterChange)
+                    // The summary is of all of them, and has its own years.
+                    if (view != TripsView.SUMMARY) TripChips(state, onFilterChange)
                 }
             }
         }
@@ -131,6 +139,13 @@ fun TripsContent(
                     CircularProgressIndicator(Modifier.align(Alignment.Center))
                 state.allTrips.isEmpty() && error != null ->
                     ErrorContent(error.asString(), onRefresh, Modifier.padding(padding))
+                view == TripsView.SUMMARY && state.allTrips.isNotEmpty() ->
+                    TripsSummaryContent(state.allTrips, onTripClick, padding.under(bottomPadding))
+                view == TripsView.MAP && state.allTrips.isNotEmpty() -> {
+                    val ids = state.trips.map { it.id }.toSet()
+                    val shown = remember(state.allTrips, ids) { state.allTrips.filter { it.trip.id in ids } }
+                    TripsMapContent(shown, onTripClick, padding.under(bottomPadding))
+                }
                 else -> {
                     StayAtTop(gridState, state.trips.firstOrNull()?.id)
                     LazyVerticalGrid(
@@ -168,6 +183,34 @@ fun TripsContent(
         }
     }
 }
+
+/** The three ways of seeing the trips, as in the web. */
+enum class TripsView { LIST, MAP, SUMMARY }
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun TripsViews(selected: TripsView, onSelect: (TripsView) -> Unit) {
+    val views = TripsView.entries
+    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
+        views.forEachIndexed { index, view ->
+            val label = when (view) {
+                TripsView.LIST -> R.string.tripbook_view_list
+                TripsView.MAP -> R.string.tripbook_view_map
+                TripsView.SUMMARY -> R.string.tripbook_view_summary
+            }
+            SegmentedButton(
+                selected = view == selected,
+                onClick = { onSelect(view) },
+                shape = SegmentedButtonDefaults.itemShape(index, views.size),
+                modifier = Modifier.testTag("tb_trips_view_${view.name.lowercase()}")
+            ) { Text(stringResource(label)) }
+        }
+    }
+}
+
+/** What the bars cover, with the one at the bottom of the module too. */
+private fun PaddingValues.under(bar: Dp) =
+    PaddingValues(top = calculateTopPadding(), bottom = calculateBottomPadding() + bar)
 
 @Composable
 private fun NoTrips(isFiltered: Boolean, onNewTrip: () -> Unit) {

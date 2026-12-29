@@ -64,6 +64,26 @@ class KtorTripbookOnlineApiTest {
     }
 
     @Test
+    fun `another link is asked for without touching what is seen`() = runTest {
+        val share = api(ocs("""{"url":"https://cloud.example.com/s/new","showNotes":true}""")).renewShare("t")
+        assertEquals("https://cloud.example.com/s/new" to true, share.url to share.showNotes)
+        assertEquals("PUT" to """{"regenerate":true}""", requests.single().method.value to sent())
+    }
+
+    @Test
+    fun `the file of a trip is taken as it comes`() = runTest {
+        assertEquals("<gpx/>", api("<gpx/>").gpx("t"))
+        assertEquals("/ocs/v2.php/apps/tripbook/api/v1/trips/t/gpx", requests.single().url.encodedPath)
+    }
+
+    @Test
+    fun `a photo of a trip is asked for by its id`() = runTest {
+        api(ocs("{}")).addTripPhoto("p", "photo")
+        assertEquals("/ocs/v2.php/apps/tripbook/api/v1/places/p/photos/from-trip", requests.single().url.encodedPath)
+        assertEquals("""{"tripPhotoId":"photo"}""", sent())
+    }
+
+    @Test
     fun `the server is only asked who the user is if the session does not know`() = runTest {
         val nothing = """<d:multistatus xmlns:d="DAV:"></d:multistatus>"""
 

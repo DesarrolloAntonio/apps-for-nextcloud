@@ -35,10 +35,12 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PhotoLibrary
+import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.StarOutline
@@ -100,6 +102,7 @@ import com.desarrollodroide.nextcloudapps.feature.ui.components.openOutside
 import com.desarrollodroide.nextcloudapps.feature.ui.theme.AppTheme
 import com.desarrollodroide.nextcloudapps.feature.ui.theme.ThemePreviews
 import com.desarrollodroide.nextcloudapps.model.tripbook.CollectionItem
+import com.desarrollodroide.nextcloudapps.model.tripbook.PlaceCollection
 import com.desarrollodroide.nextcloudapps.model.tripbook.PlaceItem
 import com.desarrollodroide.nextcloudapps.model.tripbook.PlacePhoto
 import com.desarrollodroide.nextcloudapps.model.tripbook.PlaceVisit
@@ -114,6 +117,9 @@ data class PlaceActions(
     /** The text and the one it started from. */
     val onDescriptionChange: (text: String, before: String) -> Unit,
     val onDelete: () -> Unit,
+    val onCollectionChange: (collectionId: String, isIn: Boolean) -> Unit,
+    val onNewCollection: (PlaceCollection) -> Unit,
+    val onShowOnMap: () -> Unit,
     val photos: PlacePhotoActions,
 )
 
@@ -134,6 +140,7 @@ fun PlaceDetailContent(
     val place = item.place
     val context = LocalContext.current
     var isDeleting by rememberSaveable(place.id) { mutableStateOf(false) }
+    var isChoosingCollections by rememberSaveable(place.id) { mutableStateOf(false) }
     val notes = rememberNotesEditor(place.id)
     val isWriting = notes.draft != null
     LaunchedEffect(isWriting) { onWritingChange(isWriting) }
@@ -212,10 +219,12 @@ fun PlaceDetailContent(
         }
         PlaceBar(
             item,
+            actions,
             scroll,
             onEdit = { notes.leave(actions.onEdit) },
             onBackClick = { notes.leave(onBackClick) },
             onAddPhotos = pickPhotos,
+            onChooseCollections = { isChoosingCollections = true },
             onDelete = { isDeleting = true }
         )
     }
@@ -224,19 +233,27 @@ fun PlaceDetailContent(
     openPhotoId?.let { id ->
         PlacePhotoViewer(item, photos, id, images, actions.photos, onDismiss = { openPhotoId = null })
     }
+    if (isChoosingCollections) {
+        PlaceCollectionsSheet(item, collections, actions.onCollectionChange, actions.onNewCollection) {
+            isChoosingCollections = false
+        }
+    }
     if (isDeleting) {
-        ConfirmDeleteDialog(
-            title = stringResource(R.string.tripbook_delete_place_title, place.name),
-            text = stringResource(R.string.tripbook_delete_place_text),
-            onDismiss = { isDeleting = false },
-            onConfirm = {
-                isDeleting = false
-                actions.onDelete()
-            },
-            confirmTestTag = "tb_place_delete_confirm"
-        )
+        DeletePlaceDialog(place.name, onDismiss = { isDeleting = false }) {
+            isDeleting = false
+            actions.onDelete()
+        }
     }
 }
+
+@Composable
+fun DeletePlaceDialog(name: String, onDismiss: () -> Unit, onConfirm: () -> Unit) = ConfirmDeleteDialog(
+    title = stringResource(R.string.tripbook_delete_place_title, name),
+    text = stringResource(R.string.tripbook_delete_place_text),
+    onDismiss = onDismiss,
+    onConfirm = onConfirm,
+    confirmTestTag = "tb_place_delete_confirm"
+)
 
 /**
  * It does not scroll: the way back is always there. Once the photo is gone it has a background, so that what is written
@@ -245,10 +262,12 @@ fun PlaceDetailContent(
 @Composable
 private fun PlaceBar(
     item: PlaceItem,
+    actions: PlaceActions,
     scroll: ScrollState,
     onEdit: () -> Unit,
     onBackClick: () -> Unit,
     onAddPhotos: () -> Unit,
+    onChooseCollections: () -> Unit,
     onDelete: () -> Unit,
 ) {
     val photoHeight = with(LocalDensity.current) { (PHOTO_HEIGHT - BAR_HEIGHT).toPx() }
@@ -268,7 +287,7 @@ private fun PlaceBar(
         TopBarButton(
             Icons.Filled.Edit, stringResource(UiR.string.common_edit), onEdit, Modifier.testTag("tb_place_edit")
         )
-        PlaceMenu(item, onAddPhotos, onDelete)
+        PlaceMenu(item, actions, onAddPhotos, onChooseCollections, onDelete)
     }
 }
 
@@ -335,7 +354,13 @@ private fun Hero(
 }
 
 @Composable
-private fun PlaceMenu(item: PlaceItem, onAddPhotos: () -> Unit, onDelete: () -> Unit) {
+private fun PlaceMenu(
+    item: PlaceItem,
+    actions: PlaceActions,
+    onAddPhotos: () -> Unit,
+    onChooseCollections: () -> Unit,
+    onDelete: () -> Unit,
+) {
     val context = LocalContext.current
     val place = item.place
     var isOpen by remember { mutableStateOf(false) }
@@ -357,6 +382,22 @@ private fun PlaceMenu(item: PlaceItem, onAddPhotos: () -> Unit, onDelete: () -> 
                 accent = AppMenuAccent.Purple,
                 onClick = { choose(onAddPhotos) }
             )
+            AppDropdownMenuItem(
+                text = stringResource(R.string.tripbook_collections),
+                icon = Icons.Filled.Folder,
+                accent = AppMenuAccent.Purple,
+                onClick = { choose(onChooseCollections) },
+                modifier = Modifier.testTag("tb_place_collections")
+            )
+            if (place.hasPosition) {
+                AppDropdownMenuItem(
+                    text = stringResource(R.string.tripbook_show_on_map),
+                    icon = Icons.Filled.Place,
+                    accent = AppMenuAccent.Green,
+                    onClick = { choose(actions.onShowOnMap) },
+                    modifier = Modifier.testTag("tb_place_show_on_map")
+                )
+            }
             place.point?.let { point ->
                 AppDropdownMenuItem(
                     text = stringResource(R.string.tripbook_open_in_maps),
@@ -371,6 +412,14 @@ private fun PlaceMenu(item: PlaceItem, onAddPhotos: () -> Unit, onDelete: () -> 
                     icon = Icons.Filled.Link,
                     accent = AppMenuAccent.Blue,
                     onClick = { choose { context.openOutside(link.toUri()) } }
+                )
+            }
+            place.sourceUrl?.takeIf { it.isNotBlank() && it != place.link }?.let { source ->
+                AppDropdownMenuItem(
+                    text = stringResource(R.string.tripbook_open_source),
+                    icon = Icons.Filled.Link,
+                    accent = AppMenuAccent.Blue,
+                    onClick = { choose { context.openOutside(source.toUri()) } }
                 )
             }
             AppDropdownMenuItem(
@@ -514,7 +563,10 @@ private fun PlaceDetailContentPreview() = AppTheme {
         images = null,
         actions = PlaceActions(
             onEdit = {}, onVisitedChange = {}, onRate = {}, onDescriptionChange = { _, _ -> }, onDelete = {},
-            photos = PlacePhotoActions(onAdd = {}, onSetCover = {}, onSetCaption = { _, _, _ -> }, onDelete = {})
+            onCollectionChange = { _, _ -> }, onNewCollection = {}, onShowOnMap = {},
+            photos = PlacePhotoActions(
+                onAdd = {}, onSetCover = {}, onMove = { _, _ -> }, onSetCaption = { _, _, _ -> }, onDelete = {}
+            )
         ),
         onBackClick = {}
     )

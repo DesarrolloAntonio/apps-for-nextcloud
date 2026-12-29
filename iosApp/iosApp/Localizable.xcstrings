@@ -67,6 +67,46 @@
         }
       }
     },
+    "%lld days of travel" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld day of travel"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld days of travel"
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld día de viaje"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld días de viaje"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld days" : {
       "localizations" : {
         "en" : {
@@ -467,6 +507,76 @@
         }
       }
     },
+    "%lld times" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld time"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld times"
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld vez"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld veces"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "A stop asks whether it is one of your places when the place is this near, or nearer." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una parada te pregunta si es uno de tus lugares cuando lo tienes a esta distancia o menos."
+          }
+        }
+      }
+    },
+    "about %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "unos %@"
+          }
+        }
+      }
+    },
+    "Add new photos" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añadir fotos nuevas"
+          }
+        }
+      }
+    },
     "Add photos" : {
       "localizations" : {
         "es" : {
@@ -493,6 +603,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Añadiendo las fotos. Si son muchas puede tardar."
+          }
+        }
+      }
+    },
+    "After" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Después"
           }
         }
       }
@@ -527,12 +647,32 @@
         }
       }
     },
+    "All time" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todo"
+          }
+        }
+      }
+    },
     "All trips" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Todos los viajes"
+          }
+        }
+      }
+    },
+    "Always" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Siempre"
           }
         }
       }
@@ -627,6 +767,16 @@
         }
       }
     },
+    "Automatic cover" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Portada automática"
+          }
+        }
+      }
+    },
     "By car" : {
       "localizations" : {
         "es" : {
@@ -653,6 +803,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Pie de foto"
+          }
+        }
+      }
+    },
+    "Change tags (%lld)" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cambiar etiquetas (%lld)"
           }
         }
       }
@@ -737,6 +897,16 @@
         }
       }
     },
+    "Clear filter" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quitar el filtro"
+          }
+        }
+      }
+    },
     "Clear filters" : {
       "localizations" : {
         "es" : {
@@ -817,6 +987,16 @@
         }
       }
     },
+    "day %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "día %@"
+          }
+        }
+      }
+    },
     "Day %lld" : {
       "localizations" : {
         "es" : {
@@ -853,6 +1033,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "días"
+          }
+        }
+      }
+    },
+    "Days" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Días"
+          }
+        }
+      }
+    },
+    "days %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "días %@"
           }
         }
       }
@@ -927,6 +1127,16 @@
         }
       }
     },
+    "Deleted: %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Borrada: %@"
+          }
+        }
+      }
+    },
     "Descending" : {
       "localizations" : {
         "es" : {
@@ -953,6 +1163,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "¿Descartar los cambios?"
+          }
+        }
+      }
+    },
+    "Disconnect" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desconectar"
+          }
+        }
+      }
+    },
+    "Distance" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Distancia"
+          }
+        }
+      }
+    },
+    "Distance in metres" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Distancia en metros"
           }
         }
       }
@@ -993,6 +1233,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Los tiempos en coche se cuentan desde aquí. Se guarda en tu servidor, así que es la misma en la web."
+          }
+        }
+      }
+    },
+    "Edit %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Editar %@"
           }
         }
       }
@@ -1067,6 +1317,36 @@
         }
       }
     },
+    "Every" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cada"
+          }
+        }
+      }
+    },
+    "Export" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exportar"
+          }
+        }
+      }
+    },
+    "Export GPX" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exportar GPX"
+          }
+        }
+      }
+    },
     "Figures" : {
       "localizations" : {
         "es" : {
@@ -1083,6 +1363,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Rellenar"
+          }
+        }
+      }
+    },
+    "first %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "primer %@"
+          }
+        }
+      }
+    },
+    "From 50 to 5000 metres" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De 50 a 5000 metros"
           }
         }
       }
@@ -1197,6 +1497,16 @@
         }
       }
     },
+    "How long" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cuánto"
+          }
+        }
+      }
+    },
     "Icon %lld" : {
       "localizations" : {
         "es" : {
@@ -1217,12 +1527,32 @@
         }
       }
     },
-    "Immich isn't connected. You can connect it in the settings of Tripbook, in the web." : {
+    "Immich API key" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Immich no está conectado. Puedes conectarlo en los ajustes de Tripbook, en la web."
+            "value" : "Clave de API de Immich"
+          }
+        }
+      }
+    },
+    "Immich isn't connected. You can connect it in the settings of Tripbook." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Immich no está conectado. Puedes conectarlo en los ajustes de Tripbook."
+          }
+        }
+      }
+    },
+    "Import GPX" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importar GPX"
           }
         }
       }
@@ -1257,12 +1587,32 @@
         }
       }
     },
+    "It becomes one with “%@”" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se une con «%@»"
+          }
+        }
+      }
+    },
     "It is removed from the web too, and there are no drive times until you set it again." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "También se quita en la web, y no habrá tiempos en coche hasta que la vuelvas a poner."
+          }
+        }
+      }
+    },
+    "It is taken away from all the places that have it. The places stay." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se quita de todos los lugares que la tienen. Los lugares se quedan."
           }
         }
       }
@@ -1307,6 +1657,16 @@
         }
       }
     },
+    "Join with the next stop" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unir con la parada siguiente"
+          }
+        }
+      }
+    },
     "Join with the previous stop" : {
       "localizations" : {
         "es" : {
@@ -1323,6 +1683,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Guardar en este dispositivo"
+          }
+        }
+      }
+    },
+    "last %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "último %@"
           }
         }
       }
@@ -1347,6 +1717,16 @@
         }
       }
     },
+    "Make another link?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Crear otro enlace?"
+          }
+        }
+      }
+    },
     "Map" : {
       "localizations" : {
         "es" : {
@@ -1357,12 +1737,62 @@
         }
       }
     },
-    "Move down" : {
+    "Mark as planned" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mover hacia abajo"
+            "value" : "Marcar como planificado"
+          }
+        }
+      }
+    },
+    "Mark as visited" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Marcar como visitado"
+          }
+        }
+      }
+    },
+    "Minutes" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Minutos"
+          }
+        }
+      }
+    },
+    "Most travelled: %@ (%@)" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cuando más: %1$@ (%2$@)"
+          }
+        }
+      }
+    },
+    "Move earlier" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mover antes"
+          }
+        }
+      }
+    },
+    "Move later" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mover después"
           }
         }
       }
@@ -1373,16 +1803,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mover a otra parada"
-          }
-        }
-      }
-    },
-    "Move up" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mover hacia arriba"
           }
         }
       }
@@ -1413,6 +1833,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nueva colección"
+          }
+        }
+      }
+    },
+    "New link" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nuevo enlace"
           }
         }
       }
@@ -1517,6 +1947,16 @@
         }
       }
     },
+    "No tags yet" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aún no hay etiquetas"
+          }
+        }
+      }
+    },
     "No trip passes the search and the filter you have set." : {
       "localizations" : {
         "es" : {
@@ -1587,6 +2027,16 @@
         }
       }
     },
+    "Open in Files" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir en Archivos"
+          }
+        }
+      }
+    },
     "Open in maps" : {
       "localizations" : {
         "es" : {
@@ -1607,12 +2057,32 @@
         }
       }
     },
+    "Open the link" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir el enlace"
+          }
+        }
+      }
+    },
     "Open the map" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Abrir el mapa"
+          }
+        }
+      }
+    },
+    "Open the source" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir la fuente"
           }
         }
       }
@@ -1677,6 +2147,16 @@
         }
       }
     },
+    "Photo folder" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carpeta de fotos"
+          }
+        }
+      }
+    },
     "Photo of %@" : {
       "localizations" : {
         "es" : {
@@ -1713,6 +2193,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Fotos sin parada"
+          }
+        }
+      }
+    },
+    "Pin" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fijar"
           }
         }
       }
@@ -1787,6 +2277,36 @@
         }
       }
     },
+    "Read the photos again" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Volver a leer las fotos"
+          }
+        }
+      }
+    },
+    "Remove %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quitar %@"
+          }
+        }
+      }
+    },
+    "Remove from all places" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quitar de todos los lugares"
+          }
+        }
+      }
+    },
     "Remove from the map" : {
       "localizations" : {
         "es" : {
@@ -1847,6 +2367,16 @@
         }
       }
     },
+    "Remove “%@”?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Quitar «%@»?"
+          }
+        }
+      }
+    },
     "Rename collection" : {
       "localizations" : {
         "es" : {
@@ -1857,12 +2387,32 @@
         }
       }
     },
+    "Rename the tag" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cambiar el nombre de la etiqueta"
+          }
+        }
+      }
+    },
     "Route" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ruta"
+          }
+        }
+      }
+    },
+    "Save as place" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guardar como lugar"
           }
         }
       }
@@ -2037,6 +2587,16 @@
         }
       }
     },
+    "Show on the map" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ver en el mapa"
+          }
+        }
+      }
+    },
     "Start a new stop here" : {
       "localizations" : {
         "es" : {
@@ -2107,6 +2667,16 @@
         }
       }
     },
+    "Stop sharing?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Dejar de compartir?"
+          }
+        }
+      }
+    },
     "stops" : {
       "localizations" : {
         "es" : {
@@ -2117,12 +2687,42 @@
         }
       }
     },
+    "Stops and places" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paradas y lugares"
+          }
+        }
+      }
+    },
+    "Suggest a place again" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Volver a sugerir un lugar"
+          }
+        }
+      }
+    },
     "Suggested photos" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Fotos sugeridas"
+          }
+        }
+      }
+    },
+    "Summary" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Resumen"
           }
         }
       }
@@ -2143,6 +2743,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Toca el lápiz para escribir lo que quieras recordar de este viaje."
+          }
+        }
+      }
+    },
+    "The folder in your Files where the new photos of the places are kept. The ones there are stay where they are." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La carpeta de tus Archivos donde se guardan las fotos nuevas de los lugares. Las que ya hay se quedan donde están."
+          }
+        }
+      }
+    },
+    "The one there is now will stop working for whoever has it." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El que hay ahora dejará de funcionar para quien lo tenga."
           }
         }
       }
@@ -2421,6 +3041,36 @@
         }
       }
     },
+    "Unit" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unidad"
+          }
+        }
+      }
+    },
+    "Unlink from the place" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desvincular del lugar"
+          }
+        }
+      }
+    },
+    "until %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "hasta el %@"
+          }
+        }
+      }
+    },
     "Up to %@" : {
       "localizations" : {
         "es" : {
@@ -2551,6 +3201,16 @@
         }
       }
     },
+    "What you change here changes in every place that has the tag." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lo que cambies aquí cambia en todos los lugares que tienen la etiqueta."
+          }
+        }
+      }
+    },
     "What you have written will be lost." : {
       "localizations" : {
         "es" : {
@@ -2561,12 +3221,32 @@
         }
       }
     },
+    "When you travelled" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cuándo has viajado"
+          }
+        }
+      }
+    },
     "Whoever has the link can see the trip, without an account." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Quien tenga el enlace puede ver el viaje, sin necesidad de cuenta."
+          }
+        }
+      }
+    },
+    "Whoever has the link will no longer see the trip." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quien tenga el enlace dejará de ver el viaje."
           }
         }
       }
@@ -2587,6 +3267,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Con las fotos de las carpetas que hay dentro."
+          }
+        }
+      }
+    },
+    "With your Immich API key you can make trips with its albums, without copying the photos to your Files. It only needs to read: album.read, asset.read and asset.view." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Con tu clave de API de Immich puedes hacer viajes con sus álbumes, sin copiar las fotos a tus Archivos. Sólo necesita permisos de lectura: album.read, asset.read y asset.view."
           }
         }
       }
@@ -2627,6 +3317,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No has dicho dónde está tu casa, así que lo que esté cerca también se verá."
+          }
+        }
+      }
+    },
+    "You may already have it: %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Puede que ya lo tengas: %@"
+          }
+        }
+      }
+    },
+    "Your Immich account is connected." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu cuenta de Immich está conectada."
           }
         }
       }
@@ -8869,6 +9579,26 @@
         }
       }
     },
+    "Your trips" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tus viajes"
+          }
+        }
+      }
+    },
+    "Your trips on the map" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tus viajes en el mapa"
+          }
+        }
+      }
+    },
     "Yours" : {
       "localizations" : {
         "es" : {
@@ -9369,16 +10099,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Progreso"
-          }
-        }
-      }
-    },
-    "Reminder · set in another app" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Recordatorio · puesto en otra app"
           }
         }
       }

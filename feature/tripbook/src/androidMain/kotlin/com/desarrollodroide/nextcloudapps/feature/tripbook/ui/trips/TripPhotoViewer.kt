@@ -14,6 +14,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.CallSplit
 import androidx.compose.material.icons.automirrored.filled.DriveFileMove
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
+import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.filled.Wallpaper
@@ -35,13 +37,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
 import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.common.LARGE_PX
 import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.common.TripPhotoImage
 import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.common.dateText
+import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.common.openInMaps
 import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.common.title
 import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.models.ImageAccess
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenu
@@ -49,6 +54,7 @@ import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenuI
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppMenuAccent
 import com.desarrollodroide.nextcloudapps.feature.ui.components.PhotoViewer
 import com.desarrollodroide.nextcloudapps.feature.ui.components.TopBarButton
+import com.desarrollodroide.nextcloudapps.feature.ui.components.openOutside
 import com.desarrollodroide.nextcloudapps.model.tripbook.TripDetails
 import com.desarrollodroide.nextcloudapps.model.tripbook.TripPhoto
 import com.desarrollodroide.nextcloudapps.tripbook.R
@@ -65,6 +71,7 @@ fun TripPhotoViewer(
     onDismiss: () -> Unit,
 ) {
     var moved by remember { mutableStateOf<TripPhoto?>(null) }
+    val context = LocalContext.current
     PhotoViewer(
         count = photos.size,
         initialPage = photos.indexOfFirst { it.id == initialId }.coerceAtLeast(0),
@@ -84,6 +91,12 @@ fun TripPhotoViewer(
                     // From its first photo on it would be the same stop.
                     onSplit = trip.stops.firstOrNull { it.id == photo.stopId }?.takeIf { it.photos.first().id != photo.id }
                         ?.let { stop -> { actions.onSplitStop(stop.id, photo.id) } },
+                    onOpenInFiles = photo.fileId?.let { file ->
+                        images?.let { { context.openOutside(it.url("/index.php/f/$file").toUri()) } }
+                    },
+                    onOpenInMaps = photo.takeIf { it.hasPosition }?.let {
+                        { context.openInMaps(it.latitude!!, it.longitude!!, trip.trip.name) }
+                    },
                     onHide = { actions.onHidePhoto(photo.id, true) }
                 )
             }
@@ -103,7 +116,14 @@ fun TripPhotoViewer(
 }
 
 @Composable
-private fun PhotoMenu(onSetCover: () -> Unit, onMove: () -> Unit, onSplit: (() -> Unit)?, onHide: () -> Unit) {
+private fun PhotoMenu(
+    onSetCover: () -> Unit,
+    onMove: () -> Unit,
+    onSplit: (() -> Unit)?,
+    onOpenInFiles: (() -> Unit)?,
+    onOpenInMaps: (() -> Unit)?,
+    onHide: () -> Unit,
+) {
     var isOpen by remember { mutableStateOf(false) }
     fun choose(action: () -> Unit): () -> Unit = {
         isOpen = false
@@ -127,6 +147,17 @@ private fun PhotoMenu(onSetCover: () -> Unit, onMove: () -> Unit, onSplit: (() -
                 AppDropdownMenuItem(
                     stringResource(R.string.tripbook_new_stop_from_here), Icons.AutoMirrored.Filled.CallSplit, choose(it),
                     accent = AppMenuAccent.Green
+                )
+            }
+            onOpenInFiles?.let {
+                AppDropdownMenuItem(
+                    stringResource(R.string.tripbook_open_in_files), Icons.AutoMirrored.Filled.OpenInNew, choose(it),
+                    accent = AppMenuAccent.Blue
+                )
+            }
+            onOpenInMaps?.let {
+                AppDropdownMenuItem(
+                    stringResource(R.string.tripbook_open_in_maps), Icons.Filled.Map, choose(it), accent = AppMenuAccent.Green
                 )
             }
             AppDropdownMenuItem(

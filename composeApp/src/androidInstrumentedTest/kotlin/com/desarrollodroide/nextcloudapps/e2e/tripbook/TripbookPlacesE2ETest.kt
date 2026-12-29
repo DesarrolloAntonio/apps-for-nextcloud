@@ -22,6 +22,36 @@ class TripbookPlacesE2ETest : TripbookE2EBase() {
 
     /** Not a test: leaves the library of the screenshots in the account, when it is asked for. */
     @Test
+    fun whatIsInTheMenuOfACardReachesTheServerWithoutOpeningThePlace() {
+        val lakes = TripbookFixture.createCollection("QA_Lakes")
+        val place = TripbookFixture.createPlace(PlaceDraft(name = "QA_Bled", latitude = 46.3636, longitude = 14.0938))
+        openTripbook()
+        find("tb_place_menu_$place").click()
+        find("tb_card_visited").click()
+        waitFor("the server has it as visited") {
+            TripbookFixture.onServer(place)?.get("status")?.jsonPrimitive?.contentOrNull == "visited"
+        }
+
+        find("tb_place_menu_$place").click()
+        find("tb_card_collections").click()
+        findText("QA_Lakes").click()
+        waitFor("it is in the collection") { TripbookFixture.place(place).collectionIds == listOf(lakes) }
+        findText("QA_Lakes").click()
+        waitFor("and out of it") { TripbookFixture.place(place).collectionIds.isEmpty() }
+        device.pressBack()
+
+        find("tb_place_menu_$place").click()
+        find("tb_card_map").click()
+        find("tb_map_all")
+        findText("QA_Bled").click()
+        // And from the place that was opened there.
+        find("tb_place_menu").click()
+        find("tb_place_show_on_map").click()
+        find("tb_map_all")
+        findText("QA_Bled")
+    }
+
+    @Test
     fun seedTheDemoLibrary() {
         assumeTrue(argument("tripbook_seed") != null)
         TripbookFixture.createLibrary()

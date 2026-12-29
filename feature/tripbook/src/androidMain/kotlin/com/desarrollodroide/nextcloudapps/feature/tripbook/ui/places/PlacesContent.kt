@@ -90,6 +90,11 @@ data class PlacesActions(
     val onRefresh: () -> Unit,
     val onAttentionClick: () -> Unit,
     val onSeeOnMap: () -> Unit,
+    val onEditPlace: (String) -> Unit,
+    val onVisitedChange: (placeId: String, isVisited: Boolean) -> Unit,
+    val onChooseCollections: (String) -> Unit,
+    val onShowOnMap: (String) -> Unit,
+    val onDeletePlace: (String) -> Unit,
     val onEditCollection: (PlaceCollection) -> Unit,
     val onDeleteCollection: (PlaceCollection) -> Unit,
 )
@@ -202,6 +207,7 @@ fun PlacesContent(
                                 images = state.images,
                                 onClick = { actions.onPlaceClick(item.id) },
                                 isSelected = item.id == selectedPlaceId,
+                                menu = { PlaceCardMenu(item, actions) },
                                 modifier = Modifier.testTag("tb_place_${item.id}").animateItem()
                             )
                         }
@@ -385,6 +391,7 @@ private val previewActions = PlacesActions(
     onPlaceClick = {}, onNewPlace = {}, onQueryChange = {}, onStatusChange = {}, onSeeOnMap = {},
     onSortChange = {}, onAscendingChange = {}, onFiltersClick = {}, onSettingsClick = {}, onClearFilter = {}, onRefresh = {},
     onAttentionClick = {},
+    onEditPlace = {}, onVisitedChange = { _, _ -> }, onChooseCollections = {}, onShowOnMap = {}, onDeletePlace = {},
     onEditCollection = {}, onDeleteCollection = {}
 )
 

@@ -13,6 +13,7 @@ import com.desarrollodroide.nextcloudapps.domain.usecase.tripbook.TripbookPrefer
 import com.desarrollodroide.nextcloudapps.domain.usecase.tripbook.matching
 import com.desarrollodroide.nextcloudapps.domain.usecase.tripbook.nextAdventures
 import com.desarrollodroide.nextcloudapps.domain.usecase.tripbook.toItem
+import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.models.GpxFile
 import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.models.ImageAccess
 import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.models.PickedImage
 import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.models.TripbookUiState
@@ -20,15 +21,19 @@ import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.models.passes
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.text.InvalidInputException
 import com.desarrollodroide.nextcloudapps.model.text.UiMessage
+import com.desarrollodroide.nextcloudapps.model.text.UiText
+import com.desarrollodroide.nextcloudapps.model.text.count
 import com.desarrollodroide.nextcloudapps.model.text.text
 import com.desarrollodroide.nextcloudapps.model.tripbook.AttentionAnswer
 import com.desarrollodroide.nextcloudapps.model.tripbook.HomePoint
+import com.desarrollodroide.nextcloudapps.model.tripbook.ImmichStatus
 import com.desarrollodroide.nextcloudapps.model.tripbook.PhotoSuggestion
 import com.desarrollodroide.nextcloudapps.model.tripbook.PlaceCategory
 import com.desarrollodroide.nextcloudapps.model.tripbook.PlaceCollection
 import com.desarrollodroide.nextcloudapps.model.tripbook.PlaceFilter
 import com.desarrollodroide.nextcloudapps.model.tripbook.PlaceSort
 import com.desarrollodroide.nextcloudapps.model.tripbook.PlaceStatus
+import com.desarrollodroide.nextcloudapps.model.tripbook.PlaceTag
 import com.desarrollodroide.nextcloudapps.model.tripbook.StopDraft
 import com.desarrollodroide.nextcloudapps.model.tripbook.TripDraft
 import com.desarrollodroide.nextcloudapps.model.tripbook.TripFilter
@@ -282,12 +287,23 @@ class TripbookViewModel(
     fun setDescription(placeId: String, description: String, before: String) =
         change { managePlaces.setDescription(it, placeId, description, before) }
 
-    /** The form saves on its own: this takes what it saved up to the server, and brings the [photos] that were chosen. */
-    fun placeSaved(placeId: String, photos: List<PhotoSuggestion> = emptyList()) {
+    /**
+     * The form saves on its own: this takes what it saved up to the server, and brings its photos. They are the first one
+     * of the stop it was made from, if it was, and the [photos] that were chosen.
+     */
+    fun placeSaved(placeId: String, photos: List<PhotoSuggestion> = emptyList(), fromStopId: String? = null) {
         val account = currentAccount ?: return
-        if (photos.isEmpty()) return uploadSoon(account)
+        val ofStop = fromStopId?.let { _uiState.value.stop(it) }?.photos?.firstOrNull()
+        if (photos.isEmpty() && ofStop == null) return uploadSoon(account)
         viewModelScope.launch {
-            withContext(NonCancellable) { online.importSuggestions(account, placeId, photos) }.onFailure { error ->
+            val results = withContext(NonCancellable) {
+                // The first one that arrives is the cover.
+                listOfNotNull(
+                    ofStop?.let { online.addTripPhoto(account, placeId, it.id) },
+                    photos.ifEmpty { null }?.let { online.importSuggestions(account, placeId, it) }
+                )
+            }
+            results.firstNotNullOfOrNull { it.exceptionOrNull() }?.let { error ->
                 _uiState.update { it.copy(snackbarMessage = error.failureText(UiMessage.PHOTO_NOT_ADDED)) }
             }
         }
@@ -315,6 +331,27 @@ class TripbookViewModel(
     /** From here the drive times are worked out. Null takes it away. */
     fun setHome(home: HomePoint?) = onServer { online.setHome(it, home) }
 
+    fun setPhotoFolder(folder: String) = onServer { online.setPhotoFolder(it, folder) }
+
+    fun setMatchRadius(metres: Int) = onServer { online.setMatchRadius(it, metres) }
+
+    /** With the name of another one, the two are one from then on. */
+    fun renameTag(tag: PlaceTag, name: String) = change { managePlaces.renameTag(it, tag, name) }
+
+    fun removeTag(tag: PlaceTag) = change { managePlaces.removeTag(it, tag) }
+
+    /** Whether there is an Immich to take photos from, for the settings. */
+    fun loadImmich() {
+        viewModelScope.launch { online.immichStatus().onSuccess(::showImmich) }
+    }
+
+    /** The server tries the key with Immich before keeping it. */
+    fun connectImmich(apiKey: String) = onServer { online.connectImmich(apiKey).onSuccess(::showImmich) }
+
+    fun disconnectImmich() = onServer { online.disconnectImmich().onSuccess(::showImmich) }
+
+    private fun showImmich(status: ImmichStatus) = _uiState.update { it.copy(immich = status) }
+
     fun deletePlace(placeId: String) {
         val name = _uiState.value.place(placeId)?.place?.name.orEmpty()
         change(UiMessage.PLACE_NOT_DELETED) { account ->
@@ -328,6 +365,36 @@ class TripbookViewModel(
 
     fun setCaption(photoId: String, caption: String, before: String) =
         change { managePlaces.setCaption(it, photoId, caption, before) }
+
+    /** One place before or after among the photos of the place. */
+    fun movePlacePhoto(placeId: String, photoId: String, by: Int) {
+        val order = _uiState.value.place(placeId)?.photos?.map { it.id }.orEmpty().toMutableList()
+        val from = order.indexOf(photoId)
+        if (from < 0 || from + by !in order.indices) return
+        order.add(from + by, order.removeAt(from))
+        change { managePlaces.orderPhotos(it, order) }
+    }
+
+    fun setInCollection(placeId: String, collectionId: String, isIn: Boolean) =
+        change { managePlaces.setInCollection(it, placeId, collectionId, isIn) }
+
+    /** A new collection, with the place already in it. */
+    fun saveCollectionWith(placeId: String, collection: PlaceCollection) = change { account ->
+        managePlaces.saveCollection(account, collection)
+            .fold({ managePlaces.setInCollection(account, placeId, it, true) }, { Result.failure(it) })
+    }
+
+    /** Takes the map to the place. If a filter leaves it out, the filter goes. */
+    fun showOnMap(placeId: String) {
+        if (_uiState.value.places.none { it.id == placeId }) {
+            clearFilter()
+            setCollection(null)
+        }
+        _uiState.update { it.copy(placeOnMap = placeId) }
+    }
+
+    /** The map is there: from now on it moves on its own. */
+    fun placeOnMapShown() = _uiState.update { it.copy(placeOnMap = null) }
 
     fun deletePhoto(photoId: String) = change { managePlaces.deletePhoto(it, photoId) }
 
@@ -392,9 +459,56 @@ class TripbookViewModel(
     fun answerSuggestion(stopId: String, placeId: String, wasThere: Boolean) =
         change { manageTrips.answerSuggestion(it, stopId, placeId, wasThere) }
 
+    /** A place that is near may be suggested again. */
+    fun forgetStopPlace(stopId: String) = change { manageTrips.forgetStopPlace(it, stopId) }
+
     fun orderStops(stopIds: List<String>) = change { manageTrips.orderStops(it, stopIds) }
 
     fun deleteStop(stopId: String) = change { manageTrips.deleteStop(it, stopId) }
+
+    /** The ones that have been added since to where the photos of the trip came from. */
+    fun addNewPhotos(tripId: String) {
+        val source = _uiState.value.trip(tripId)?.trip?.source ?: return
+        onServer { account ->
+            online.addNewPhotos(account, tripId, source).onSuccess { added ->
+                tell(if (added == 0) UiMessage.NO_NEW_TRIP_PHOTOS.text() else UiMessage.TRIP_PHOTOS_ADDED.count(added))
+            }
+        }
+    }
+
+    /** When and where they were taken, which may have been corrected in the files. */
+    fun rereadPhotos(tripId: String) = onServer { account ->
+        online.rereadPhotos(account, tripId).onSuccess { changed ->
+            tell(if (changed == 0) UiMessage.TRIP_PHOTOS_UP_TO_DATE.text() else UiMessage.TRIP_PHOTOS_UPDATED.count(changed))
+        }
+    }
+
+    /** What there is of the trip in a file, for other apps of maps. Where it is kept is asked once it is here. */
+    fun exportGpx(tripId: String) = onServer { account ->
+        online.exportGpx(account, tripId).onSuccess { text ->
+            // Without what a file cannot have in its name.
+            val name = _uiState.value.trip(tripId)?.trip?.name.orEmpty().replace(NOT_IN_A_FILE_NAME, " ").trim()
+            _uiState.update { it.copy(gpx = GpxFile("${name.ifEmpty { "trip" }}.gpx", text)) }
+        }
+    }
+
+    /** Null when the user has not wanted to keep it after all. */
+    fun gpxKept(isSaved: Boolean?) {
+        val message = when (isSaved) {
+            true -> UiMessage.GPX_SAVED.text()
+            false -> UiMessage.GPX_NOT_SAVED.text()
+            null -> _uiState.value.snackbarMessage
+        }
+        _uiState.update { it.copy(gpx = null, snackbarMessage = message) }
+    }
+
+    /** The points of the file become stops. [xml] is null if the file could not be read. */
+    fun importGpx(tripId: String, xml: String?) = onServer { account ->
+        online.importGpx(account, tripId, xml.orEmpty())
+            .onSuccess { added -> tell(UiMessage.GPX_STOPS_ADDED.count(added)) }
+    }
+
+    private fun tell(message: UiText) = _uiState.update { it.copy(snackbarMessage = message) }
 
     /** Its photos go to the other one. */
     fun mergeStops(stopId: String, intoId: String) = onServer { online.mergeStops(it, stopId, intoId) }
@@ -457,5 +571,6 @@ class TripbookViewModel(
         const val UPLOAD_DELAY_MS = 2_000L
         val STALE_AFTER = 10.seconds
         const val ROUTE_DELAY_MS = 500L
+        val NOT_IN_A_FILE_NAME = Regex("""[\s\\/:*?"<>|]+""")
     }
 }

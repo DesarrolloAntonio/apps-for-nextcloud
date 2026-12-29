@@ -6,11 +6,21 @@ struct TripsContent: View {
     @ObservedObject var model: TripbookViewModelWrapper
     @Binding var sheet: TripbookSheet?
     let onOpen: (String) -> Void
+    @State private var isMapOpen = false
+    @State private var isSummaryOpen = false
 
     private var state: TripbookUiState { model.state }
 
     var body: some View {
         VStack(spacing: 12) {
+            if !state.allTrips.isEmpty {
+                HStack(spacing: 10) {
+                    view("Map", systemImage: "map", identifier: "tb_trips_view_map") { isMapOpen = true }
+                    view("Summary", systemImage: "chart.bar", identifier: "tb_trips_view_summary") { isSummaryOpen = true }
+                    Spacer(minLength: 0)
+                }
+                .padding(.horizontal, MistScheme.pad)
+            }
             FilterChipRow {
                 chip(.all, String(localized: "All \(count(.all))"))
                 chip(.planned, String(localized: "Planned \(count(.planned))"))
@@ -27,6 +37,18 @@ struct TripsContent: View {
                 loaded
             }
         }
+        .navigationDestination(isPresented: $isMapOpen) { TripsMapScreen(model: model) }
+        .navigationDestination(isPresented: $isSummaryOpen) { TripsSummaryScreen(model: model) }
+    }
+
+    private func view(
+        _ label: LocalizedStringKey, systemImage: String, identifier: String, action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) { SwiftUI.Label(label, systemImage: systemImage) }
+            .font(.subheadline.weight(.semibold))
+            .buttonStyle(.bordered)
+            .buttonBorderShape(.capsule)
+            .accessibilityIdentifier(identifier)
     }
 
     private func count(_ filter: TripFilter) -> Int { Int(state.tripCount(filter: filter)) }

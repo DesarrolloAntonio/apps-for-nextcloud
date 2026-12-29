@@ -51,6 +51,12 @@ class TripShareViewModel(
     /** What the link shows. It is seen changed at once, and as it was if the server does not take it. */
     fun setOptions(share: TripShare) = change(share) { account, trip -> online.saveShare(account, trip, share) }
 
+    /** Another address: whoever has the one of now can no longer see the trip. */
+    fun renewLink() {
+        val now = _uiState.value.share ?: return
+        change(now) { account, trip -> online.renewShare(account, trip) }
+    }
+
     fun stopSharing() = change(null) { account, trip -> online.stopSharing(account, trip).map { null } }
 
     private fun change(shown: TripShare?, block: suspend (NextcloudAccount, tripId: String) -> Result<TripShare?>) {

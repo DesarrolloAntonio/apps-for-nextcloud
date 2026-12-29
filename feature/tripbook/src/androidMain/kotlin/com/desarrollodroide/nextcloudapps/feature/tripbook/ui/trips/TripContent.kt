@@ -30,16 +30,21 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AddPhotoAlternate
+import androidx.compose.material.icons.filled.Autorenew
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DownloadForOffline
 import androidx.compose.material.icons.filled.Downloading
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.FileDownloadOff
+import androidx.compose.material.icons.filled.FileUpload
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.OfflinePin
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Route
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.Wallpaper
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -309,6 +314,7 @@ private fun LazyListScope.day(
         val leg = trip.legs.firstOrNull { it.fromStopId == stop.id }
         val order = day.stops.map { it.id }
         val previous = trip.stops.getOrNull(trip.stops.indexOf(stop) - 1)
+        val next = trip.stops.getOrNull(trip.stops.indexOf(stop) + 1)
         fun move(by: Int): (() -> Unit)? = if (index + by !in order.indices) null else {
             { actions.onOrderStops(order.toMutableList().apply { add(index + by, removeAt(index)) }) }
         }
@@ -328,7 +334,10 @@ private fun LazyListScope.day(
                     onEdit = { overlays.stopForm = stop.toDraft() },
                     onMoveUp = move(-1),
                     onMoveDown = move(1),
-                    onMerge = previous?.takeIf { stop.photos.isNotEmpty() }?.let { { actions.onMergeStops(stop.id, it.id) } },
+                    onSaveAsPlace = { actions.onSaveAsPlace(stop.id) },
+                    onForgetPlace = { actions.onForgetPlace(stop.id) },
+                    onMergeWithPrevious = previous?.let { { actions.onMergeStops(stop.id, it.id) } },
+                    onMergeWithNext = next?.let { { actions.onMergeStops(it.id, stop.id) } },
                     onDelete = { overlays.deletedStopId = stop.id }
                 )
             },
@@ -524,6 +533,37 @@ private fun TripMenu(trip: TripDetails, download: TripDownload?, actions: TripAc
                 choose { overlays.sheet = TripSheet.IMPORT }, accent = AppMenuAccent.Purple,
                 modifier = Modifier.testTag("tb_trip_import")
             )
+            if (trip.trip.source != null) {
+                AppDropdownMenuItem(
+                    stringResource(R.string.tripbook_add_new_photos), Icons.Filled.Autorenew,
+                    choose(actions.onAddNewPhotos), accent = AppMenuAccent.Purple,
+                    modifier = Modifier.testTag("tb_trip_new_photos")
+                )
+            }
+            if (trip.figures.photos + trip.hiddenPhotos.size > 0) {
+                AppDropdownMenuItem(
+                    stringResource(R.string.tripbook_reread_photos), Icons.Filled.Refresh,
+                    choose(actions.onRereadPhotos), accent = AppMenuAccent.Purple,
+                    modifier = Modifier.testTag("tb_trip_reread_photos")
+                )
+            }
+            AppDropdownMenuItem(
+                stringResource(R.string.tripbook_import_gpx), Icons.Filled.FileDownload, choose(actions.onImportGpx),
+                accent = AppMenuAccent.Blue, modifier = Modifier.testTag("tb_trip_import_gpx")
+            )
+            if (trip.stops.any { it.position != null }) {
+                AppDropdownMenuItem(
+                    stringResource(R.string.tripbook_export_gpx), Icons.Filled.FileUpload, choose(actions.onExportGpx),
+                    accent = AppMenuAccent.Blue, modifier = Modifier.testTag("tb_trip_export_gpx")
+                )
+            }
+            if (trip.trip.coverPhotoId != null) {
+                AppDropdownMenuItem(
+                    stringResource(R.string.tripbook_automatic_cover), Icons.Filled.Wallpaper,
+                    choose { actions.onSetCover(null) }, accent = AppMenuAccent.Purple,
+                    modifier = Modifier.testTag("tb_trip_automatic_cover")
+                )
+            }
             if (download == null || download.status == DownloadStatus.INCOMPLETE) {
                 AppDropdownMenuItem(
                     stringResource(R.string.tripbook_download), Icons.Filled.DownloadForOffline,
@@ -681,7 +721,9 @@ private fun TripContentPreview() = AppTheme {
         actions = TripActions(
             onSaveTrip = { _, _ -> }, onNotesChange = { _, _ -> }, onDayNoteChange = { _, _, _ -> }, onDelete = {},
             onSaveStop = { _, _ -> }, onDeleteStop = {}, onOrderStops = {}, onAnswerSuggestion = { _, _, _ -> },
+            onSaveAsPlace = {}, onForgetPlace = {},
             onOpenPlace = {}, onHidePhoto = { _, _ -> }, onMovePhoto = { _, _ -> }, onSetCover = {},
+            onAddNewPhotos = {}, onRereadPhotos = {}, onExportGpx = {}, onImportGpx = {},
             onMergeStops = { _, _ -> }, onSplitStop = { _, _ -> }, onDownload = {}, onRemoveDownload = {}
         ),
         onBackClick = {}

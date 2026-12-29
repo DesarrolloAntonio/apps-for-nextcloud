@@ -1,6 +1,7 @@
 package com.desarrollodroide.nextcloudapps.model.tripbook
 
 import kotlinx.serialization.Serializable
+import kotlin.math.round
 
 /** A place with everything the list shows of it. */
 data class PlaceItem(
@@ -91,7 +92,21 @@ data class PlaceDraft(
     val sourceUrl: String? = null,
     val tags: List<String> = emptyList(),
     val collectionIds: List<String> = emptyList(),
+    /** The stop of a trip that a new place is made from. Saving it says that the stop was there. */
+    val fromStopId: String? = null,
 )
+
+/** A new place where the stop was: the user has already been there. */
+fun TripStop.toPlaceDraft() = PlaceDraft(
+    name = stop.name.orEmpty(),
+    latitude = position?.latitude?.rounded(),
+    longitude = position?.longitude?.rounded(),
+    status = PlaceStatus.VISITED,
+    fromStopId = id
+)
+
+/** Ten centimetres: a photo says more digits than it knows. */
+private fun Double.rounded() = round(this * 1e6) / 1e6
 
 fun PlaceItem.toDraft() = PlaceDraft(
     id = place.id,
