@@ -15,8 +15,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Tripbook: your places with their photos, notes and collections, and your trips day by day with their map. They can be
   written without a connection, and a trip can be kept on the device to use it without one. The map comes from
   OpenFreeMap.
-- Cospend, on Android: the projects with their expenses, who paid and for whom, the balances and the bin. Expenses can be
-  written without a connection, and if somebody else changed the same amount it asks.
 
 ### Changed
 - Deck: what is done in a board is saved on the device before anything else, and goes up later. Before, with a server that

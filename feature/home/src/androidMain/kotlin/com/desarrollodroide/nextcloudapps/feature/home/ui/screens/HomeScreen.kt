@@ -72,6 +72,9 @@ private data class HomeTile(
     val app: NextcloudApp,
 )
 
+/** What cannot be opened from here until it does all it has to. */
+private val NOT_YET = setOf(NextcloudApp.COSPEND)
+
 private val HOME_TILES = listOf(
     HomeTile(
         label = UiR.string.common_deck,
@@ -137,7 +140,7 @@ private val HOME_TILES = listOf(
         pressShape = ExpressiveShape.Clover,
         app = NextcloudApp.COSPEND,
     ),
-)
+).filter { it.app !in NOT_YET }
 
 /**
  * The suite launcher. Material 3 Expressive design.
