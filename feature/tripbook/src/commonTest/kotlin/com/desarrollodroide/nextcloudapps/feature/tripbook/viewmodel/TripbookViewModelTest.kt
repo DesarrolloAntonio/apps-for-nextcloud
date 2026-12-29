@@ -22,6 +22,7 @@ import com.desarrollodroide.nextcloudapps.model.tripbook.PhotoSuggestion
 import com.desarrollodroide.nextcloudapps.model.tripbook.PlaceAutofill
 import com.desarrollodroide.nextcloudapps.model.tripbook.PlaceCollection
 import com.desarrollodroide.nextcloudapps.model.tripbook.PlaceDraft
+import com.desarrollodroide.nextcloudapps.model.tripbook.PlaceFilter
 import com.desarrollodroide.nextcloudapps.model.tripbook.PlaceItem
 import com.desarrollodroide.nextcloudapps.model.tripbook.PlaceLibrary
 import com.desarrollodroide.nextcloudapps.model.tripbook.PlacePhoto
@@ -254,15 +255,47 @@ class TripbookViewModelTest {
     }
 
     @Test
-    fun `a collection does not open with what was being looked for among all the places`() = runTest(dispatcher) {
-        repository.library.value = library(place("A"), place("B", collections = listOf("c")), collections = listOf("c"))
+    fun `a collection opens whole and the filters of all the places are still there when coming back`() = runTest(dispatcher) {
+        repository.library.value = library(
+            place("Best", rating = 5), place("Bare"), place("In", collections = listOf("c")), collections = listOf("c")
+        )
         val viewModel = viewModel()
-        viewModel.setQuery("A")
+        viewModel.setFilter(PlaceFilter(query = "b", minRating = 4))
         viewModel.setCollection("c")
-        assertEquals(listOf("B"), viewModel.uiState.value.places.map { it.id })
-        viewModel.setQuery("B")
+        assertEquals(listOf("In"), viewModel.uiState.value.places.map { it.id })
+        assertEquals(0, viewModel.uiState.value.filter.hiddenCount)
         viewModel.setCollection(null)
-        assertEquals(2, viewModel.uiState.value.places.size)
+        assertEquals(listOf("Best"), viewModel.uiState.value.places.map { it.id })
+        assertEquals("b" to 4, viewModel.uiState.value.filter.let { it.query to it.minRating })
+    }
+
+    @Test
+    fun `what is filtered in a collection stays in it`() = runTest(dispatcher) {
+        repository.library.value = library(
+            place("A"), place("B", collections = listOf("c", "d")), place("C", rating = 5, collections = listOf("c")),
+            collections = listOf("c", "d")
+        )
+        val viewModel = viewModel()
+        viewModel.setCollection("c")
+        viewModel.setFilter(viewModel.uiState.value.filter.copy(minRating = 5))
+        assertEquals(listOf("C"), viewModel.uiState.value.places.map { it.id })
+        // On a tablet one goes straight from one to another.
+        viewModel.setCollection("d")
+        assertEquals(listOf("B"), viewModel.uiState.value.places.map { it.id })
+        viewModel.setCollection(null)
+        assertEquals(3, viewModel.uiState.value.places.size)
+    }
+
+    @Test
+    fun `the order is the same inside a collection and out of it`() = runTest(dispatcher) {
+        val viewModel = viewModel()
+        repository.library.value = library(place("A", collections = listOf("c")), collections = listOf("c"))
+        viewModel.setSort(PlaceSort.NAME)
+        viewModel.setCollection("c")
+        assertEquals(PlaceSort.NAME, viewModel.uiState.value.filter.sort)
+        viewModel.setAscending(false)
+        viewModel.setCollection(null)
+        assertEquals(PlaceSort.NAME to false, viewModel.uiState.value.filter.let { it.sort to it.isAscending })
     }
 
     @Test

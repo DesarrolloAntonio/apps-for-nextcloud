@@ -212,14 +212,11 @@ class TripbookViewModel(
     // ==================== Places ====================
 
     private fun TripbookUiState.filtered(): TripbookUiState {
-        // One that was chosen and has been deleted since would leave the list empty for no reason in sight.
-        val known = library.collections.map { it.id }.toSet()
-        val current = if (filter.collectionId == null || filter.collectionId in known || !library.isLoaded) filter
-            else filter.copy(collectionId = null)
+        // One that was open and has been deleted since would leave the list empty for no reason in sight.
+        if (library.isLoaded && filter.collectionId != null && openCollection == null) return inCollection(null).filtered()
         val query = tripQuery.trim().lowercase()
         return copy(
-            filter = current,
-            places = library.places.matching(current),
+            places = library.places.matching(filter),
             trips = allTrips.map { it.toItem() }.filter { trip ->
                 trip.passes(tripFilter) && (query.isEmpty() || query in trip.trip.name.lowercase())
             }
@@ -230,12 +227,27 @@ class TripbookViewModel(
 
     fun setQuery(query: String) = setFilter(_uiState.value.filter.copy(query = query))
 
-    fun setStatus(status: PlaceStatus?) =
-        setFilter(_uiState.value.filter.copy(status = status, collectionId = null))
+    /** It is of all the places: a collection that is open closes. */
+    fun setStatus(status: PlaceStatus?) = _uiState.update { state ->
+        state.inCollection(null).let { it.copy(filter = it.filter.copy(status = status)) }.filtered()
+    }
 
-    /** Opens a collection, or with null closes it. What was being looked for was among other places. */
-    fun setCollection(collectionId: String?) =
-        setFilter(_uiState.value.filter.copy(collectionId = collectionId, status = null, query = ""))
+    /** Opens a collection, or with null closes it. */
+    fun setCollection(collectionId: String?) = _uiState.update { it.inCollection(collectionId).filtered() }
+
+    /**
+     * A collection opens whole, with filters of its own, and the ones of all the places are as they were left when it
+     * closes. Only the order goes from one to the other.
+     */
+    private fun TripbookUiState.inCollection(collectionId: String?): TripbookUiState {
+        if (collectionId == filter.collectionId) return this
+        val outside = if (filter.collectionId == null) filter else filterOutside ?: PlaceFilter()
+        val next = if (collectionId == null) outside else PlaceFilter(collectionId = collectionId)
+        return copy(
+            filter = next.copy(sort = filter.sort, isAscending = filter.isAscending),
+            filterOutside = outside.takeIf { collectionId != null }
+        )
+    }
 
     /** Each order starts the way it is usually wanted, whatever way the one before was. */
     fun setSort(sort: PlaceSort) = setOrder(sort, sort.startsAscending)

@@ -134,6 +134,25 @@ class TripbookPlacesE2ETest : TripbookE2EBase() {
     }
 
     @Test
+    fun aCollectionOpensWithoutTheFiltersOfThePlacesAndTheyAreThereAfterIt() {
+        val lakes = TripbookFixture.createCollection("QA_Lakes")
+        TripbookFixture.createPlace(PlaceDraft(name = "QA_Inside", collectionIds = listOf(lakes)))
+        TripbookFixture.createPlace(PlaceDraft(name = "QA_Tagged", tags = listOf("qa alone")))
+        openTripbook()
+        findText("QA_Inside")
+        find("tb_filters").click()
+        find("tb_filter_tag_qaalone").click()
+        device.pressBack()
+        assertTrue("the filter does nothing", isGone(By.text("QA_Inside")))
+        find("tb_tab_collections").click()
+        find("tb_collection_$lakes").click()
+        findText("QA_Inside")
+        find("tb_tab_places").click()
+        findText("QA_Tagged")
+        assertTrue("the filter is lost", isGone(By.text("QA_Inside")))
+    }
+
+    @Test
     fun theCoverOfTheNextAdventuresOpensItsPlaceAndTheListIsLeftAsItWas() {
         TripbookFixture.createPlace(PlaceDraft(name = "QA_Visited", status = PlaceStatus.VISITED))
         repeat(2) { TripbookFixture.addPhoto(TripbookFixture.createPlace(PlaceDraft(name = "QA_Next $it")), 0, "") }

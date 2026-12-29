@@ -32,6 +32,8 @@ data class TripbookUiState(
     /** The places whose covers take turns above the others. They do not change with [filter]. */
     val nextAdventures: List<PlaceItem> = emptyList(),
     val filter: PlaceFilter = PlaceFilter(),
+    /** The one of all the places while a collection is open, which has its own. Null while there is none. */
+    val filterOutside: PlaceFilter? = null,
     /** With a photo each, or one under the other with only their names. */
     val areCollectionsInGrid: Boolean = false,
     val allTrips: List<TripDetails> = emptyList(),
