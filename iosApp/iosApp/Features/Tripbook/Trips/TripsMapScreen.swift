@@ -40,6 +40,7 @@ struct TripsMapScreen: View {
             .padding(.bottom, 8)
         }
         .onGeometryChange(for: EdgeInsets.self) { $0.safeAreaInsets } action: { insets = $0 }
+        .onChange(of: insets.top) { map.keepShown(in: padding) }
         .navigationTitle("Trips")
         .navigationBarTitleDisplayMode(.inline)
         .navigationDestination(item: $openTripId) { TripScreen(tripId: $0, model: model) }

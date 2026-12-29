@@ -51,6 +51,7 @@ struct PlacesMapView: View {
             .padding(.bottom, 8)
         }
         .onGeometryChange(for: EdgeInsets.self) { $0.safeAreaInsets } action: { insets = $0 }
+        .onChange(of: insets.top) { map.keepShown(in: padding) }
         .navigationTitle(model.state.openCollection?.collection.name ?? String(localized: "Map"))
         .navigationBarTitleDisplayMode(.inline)
         .searchable(text: $model.query, prompt: "Search places")

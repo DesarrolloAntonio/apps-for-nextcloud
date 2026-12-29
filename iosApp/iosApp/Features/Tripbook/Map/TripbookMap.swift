@@ -31,6 +31,8 @@ final class TripbookMapState {
 
     @ObservationIgnored fileprivate var waiting: (move: Move, isAnimated: Bool)?
     @ObservationIgnored fileprivate weak var map: MLNMapView?
+    /// What it was put to show, until a finger moves it.
+    @ObservationIgnored fileprivate var shown: (points: [GeoPoint], maxZoom: Double)?
 
     /// Shows all of `points`, leaving `padding` around them. It waits for the map to have a size.
     func fit(
@@ -40,11 +42,20 @@ final class TripbookMapState {
         isAnimated: Bool = false
     ) {
         guard !points.isEmpty else { return }
+        shown = (points, maxZoom)
         waiting = (.fit(points, padding, maxZoom: maxZoom), isAnimated)
         applyMove()
     }
 
+    /// The same as before between the bars, which are not known until the map is on screen: what is under them can be
+    /// neither seen nor touched.
+    func keepShown(in padding: MapPadding) {
+        guard let shown else { return }
+        fit(shown.points, padding: padding, maxZoom: shown.maxZoom)
+    }
+
     func moveTo(_ camera: MapCamera, isAnimated: Bool = true) {
+        shown = nil
         waiting = (.to(camera), isAnimated)
         applyMove()
     }
@@ -246,6 +257,12 @@ private struct MapSurface: UIViewRepresentable {
         @objc func tapped(_ gesture: UITapGestureRecognizer) {
             guard let map = state.map else { return }
             onTap?(GeoPoint(map.convert(gesture.location(in: map), toCoordinateFrom: map)))
+        }
+
+        func mapView(
+            _ mapView: MLNMapView, regionWillChangeWith reason: MLNCameraChangeReason, animated: Bool
+        ) {
+            if !reason.contains(.programmatic) { state.shown = nil }
         }
 
         func mapViewRegionIsChanging(_ mapView: MLNMapView) {
