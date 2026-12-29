@@ -57,10 +57,10 @@ class TripbookTripsE2ETest : TripbookE2EBase() {
             StopDraft(tripId = trip, date = "2026-07-10", name = "By the lake", latitude = 46.3640, longitude = 14.0940)
         )
         openTrip(trip)
-        findText("Is this QA_Bled?")
-        findText("Yes, I was here").click()
+        findText("Is this stop your place “QA_Bled”?")
+        findText("Yes, it is").click()
         findText("QA_Bled")
-        assertTrue(isGone(By.text("Yes, I was here")))
+        assertTrue(isGone(By.text("Yes, it is")))
         waitFor("the server has the answer") { stopField(stop, "match") == "confirmed" }
     }
 

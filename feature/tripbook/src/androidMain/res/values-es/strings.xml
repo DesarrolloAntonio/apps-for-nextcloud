@@ -103,7 +103,7 @@
     <string name="tripbook_in_a_line">en línea recta</string>
     <string name="tripbook_in_your_places">En tus lugares</string>
     <string name="tripbook_is_gone_hint">Puede que se haya borrado en otro dispositivo.</string>
-    <string name="tripbook_is_this_place">¿Es %1$s?</string>
+    <string name="tripbook_is_this_place">¿Esta parada es tu lugar «%1$s»?</string>
     <string name="tripbook_join_with_previous">Unir con la parada anterior</string>
     <string name="tripbook_kilometres">%1$s km</string>
     <string name="tripbook_link">Enlace</string>
@@ -221,10 +221,11 @@
     <string name="tripbook_visited">Visitado</string>
     <string name="tripbook_visited_count">Visitados %1$d</string>
     <string name="tripbook_what_is_seen">Qué se ve</string>
+    <string name="tripbook_will_be_visited">Si lo es, quedará marcado como visitado.</string>
     <string name="tripbook_with_photos_count">Con fotos %1$d</string>
     <string name="tripbook_working">En ello…</string>
     <string name="tripbook_working_it_out">Calculándolo…</string>
-    <string name="tripbook_yes_i_was_here">Sí, estuve aquí</string>
+    <string name="tripbook_yes_it_is">Sí, lo es</string>
     <string name="tripbook_your_next_adventures">Tus próximas aventuras</string>
     <string name="tripbook_your_rating">Tu valoración</string>
     <plurals name="tripbook_at_least_stars">

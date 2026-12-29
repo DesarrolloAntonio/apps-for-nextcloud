@@ -76,6 +76,7 @@ import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenuI
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppMenuAccent
 import com.desarrollodroide.nextcloudapps.feature.ui.components.TaskListMarkdown
 import com.desarrollodroide.nextcloudapps.feature.ui.components.colors
+import com.desarrollodroide.nextcloudapps.model.tripbook.Place
 import com.desarrollodroide.nextcloudapps.model.tripbook.TripDay
 import com.desarrollodroide.nextcloudapps.model.tripbook.TripLeg
 import com.desarrollodroide.nextcloudapps.model.tripbook.TripPhoto
@@ -224,7 +225,7 @@ fun StopItem(
                     }
                     menu()
                 }
-                stop.suggestedPlace?.let { Suggestion(it.name, onAnswer) }
+                stop.suggestedPlace?.let { Suggestion(it, onAnswer) }
                 if (stop.photos.isNotEmpty()) PhotoRow(stop.photos, images, stop.title(), onPhotoClick)
                 stop.stop.note?.takeIf { it.isNotBlank() }?.let { TaskListMarkdown(it, Modifier.fillMaxWidth()) }
             }
@@ -274,16 +275,24 @@ private fun StopDetails(stop: TripStop, onOpenPlace: (String) -> Unit) {
 /** A place of the user is near: the app does not decide on its own that they were there. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Suggestion(placeName: String, onAnswer: (Boolean) -> Unit) {
+private fun Suggestion(place: Place, onAnswer: (Boolean) -> Unit) {
     Column(
         Modifier
             .fillMaxWidth()
             .background(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(16.dp))
-            .padding(horizontal = 14.dp, vertical = 8.dp)
+            .padding(horizontal = 14.dp, vertical = 10.dp)
     ) {
-        Text(stringResource(R.string.tripbook_is_this_place, placeName), style = MaterialTheme.typography.bodyMedium)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilledTonalButton(onClick = { onAnswer(true) }) { Text(stringResource(R.string.tripbook_yes_i_was_here)) }
+        Text(stringResource(R.string.tripbook_is_this_place, place.name), style = MaterialTheme.typography.bodyMedium)
+        // What a yes does cannot be seen from here.
+        if (!place.isVisited) {
+            Text(
+                stringResource(R.string.tripbook_will_be_visited),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
+            FilledTonalButton(onClick = { onAnswer(true) }) { Text(stringResource(R.string.tripbook_yes_it_is)) }
             TextButton(onClick = { onAnswer(false) }) { Text(stringResource(R.string.tripbook_no)) }
         }
     }

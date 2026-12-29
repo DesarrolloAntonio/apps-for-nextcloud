@@ -1207,6 +1207,16 @@
         }
       }
     },
+    "If it is, it will be marked as visited." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si lo es, quedará marcado como visitado."
+          }
+        }
+      }
+    },
     "Immich isn't connected. You can connect it in the settings of Tripbook, in the web." : {
       "localizations" : {
         "es" : {
@@ -1237,12 +1247,12 @@
         }
       }
     },
-    "Is this %@?" : {
+    "Is this stop your place “%@”?" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "¿Es %@?"
+            "value" : "¿Esta parada es tu lugar «%@»?"
           }
         }
       }
@@ -2601,12 +2611,12 @@
         }
       }
     },
-    "Yes, I was here" : {
+    "Yes, it is" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sí, estuve aquí"
+            "value" : "Sí, lo es"
           }
         }
       }

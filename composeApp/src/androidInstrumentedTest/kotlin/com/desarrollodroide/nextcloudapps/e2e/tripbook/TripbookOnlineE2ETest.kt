@@ -215,9 +215,9 @@ class TripbookOnlineE2ETest : TripbookE2EBase() {
         TripbookFixture.importPhotos(trip)
         val stop = TripbookFixture.trip(trip).stops.single().id
         openTrip(trip)
-        findText("Is this QA_Castle?")
+        findText("Is this stop your place “QA_Castle”?")
         device.findObject(By.text("No")).click()
-        assertTrue(isGone(By.text("Is this QA_Castle?")))
+        assertTrue(isGone(By.text("Is this stop your place “QA_Castle”?")))
         waitFor("the server has the answer") {
             TripbookFixture.onServer(stop, "stops")?.get("match")?.jsonPrimitive?.contentOrNull == "rejected"
         }

@@ -277,6 +277,30 @@ final class TripbookUITest: BaseUITest {
         }
     }
 
+    func testAStopNearAPlaceAsksWhetherItIsThatPlace() throws {
+        try server.add("place", ["name": name("Bled"), "latitude": 46.3636, "longitude": 14.0938])
+        let trip = try server.add("trip", ["name": name("Slovenia"), "startDate": "2026-07-10", "endDate": "2026-07-11"])
+        let stops: [(String, String, Double, Double)] = [
+            ("2026-07-10", "By the lake", 46.3640, 14.0940), ("2026-07-10", "Radovljica", 46.3444, 14.1744),
+            ("2026-07-11", "Bohinj", 46.2833, 13.8860), ("2026-07-11", "Kobarid", 46.2476, 13.5790)
+        ]
+        let ids = try stops.map { date, name, latitude, longitude in
+            try server.add("stop", ["tripId": trip, "date": date, "name": name, "latitude": latitude, "longitude": longitude])
+        }
+        launchAppAuthenticated()
+        openTripbook()
+        openTrips()
+        find("tb_trip_\(trip)", timeout: serverTimeout).tap()
+        find("tb_day_1").tap()
+        XCTAssert(isShown("Is this stop your place “\(name("Bled"))”?"))
+        XCTAssert(isShown("If it is, it will be marked as visited."))
+        app.buttons["Yes, it is"].firstMatch.tap()
+        waitForServer("the server has the answer") {
+            try self.server.row("stops", id: ids[0])?["match"] as? String == "confirmed"
+        }
+        XCTAssertEqual(try server.row("places", named: name("Bled"))?["status"] as? String, "visited")
+    }
+
     func testALinkOpensTheTripUntilItIsTakenAway() throws {
         let trip = try server.add("trip", ["name": name("Shared"), "startDate": "2026-07-10", "endDate": "2026-07-11"])
         launchAppAuthenticated()

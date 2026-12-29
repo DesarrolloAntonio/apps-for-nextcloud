@@ -169,7 +169,7 @@ struct StopCard<Entries: View>: View {
                     .accessibilityLabel(String(localized: "Options for \(stop.title)"))
                     .accessibilityIdentifier("tb_stop_menu_\(stop.number)")
             }
-            if let suggested = stop.suggestedPlace { suggestion(suggested.name) }
+            if let suggested = stop.suggestedPlace { suggestion(suggested) }
             if !stop.photos.isEmpty { PhotoRow(photos: stop.photos, images: images, name: stop.title, onTap: onPhoto) }
             if let note = stop.stop.note, !note.isBlank {
                 TaskListMarkdownText(content: note)
@@ -219,14 +219,22 @@ struct StopCard<Entries: View>: View {
     }
 
     /// A place of the user is near: the app does not decide on its own that they were there.
-    private func suggestion(_ name: String) -> some View {
+    private func suggestion(_ place: Place) -> some View {
         let s = MistScheme.current(colorScheme)
         return VStack(alignment: .leading, spacing: 8) {
-            Text("Is this \(name)?")
-                .font(.subheadline)
-                .foregroundStyle(s.label)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Is this stop your place “\(place.name)”?")
+                    .font(.subheadline)
+                    .foregroundStyle(s.label)
+                // What a yes does cannot be seen from here.
+                if !place.isVisited {
+                    Text("If it is, it will be marked as visited.")
+                        .font(.footnote)
+                        .foregroundStyle(s.secondary)
+                }
+            }
             HStack(spacing: 8) {
-                Button("Yes, I was here") { onAnswer(true) }
+                Button("Yes, it is") { onAnswer(true) }
                     .buttonStyle(.borderedProminent)
                 Button("No") { onAnswer(false) }
                     .buttonStyle(.bordered)
