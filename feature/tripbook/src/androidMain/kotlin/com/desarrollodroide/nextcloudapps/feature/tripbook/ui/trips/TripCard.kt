@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -74,26 +75,29 @@ fun TripCard(item: TripItem, images: ImageAccess?, onClick: () -> Unit, modifier
         if (cover != null) {
             TripPhotoImage(cover, images, contentDescription = null, Modifier.fillMaxSize(), sizePx = LARGE_PX)
             Box(Modifier.fillMaxSize().background(PHOTO_SCRIM))
-        } else {
-            RouteSketch(item.points, rose, Modifier.fillMaxWidth().height(140.dp))
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(16.dp)) {
             if (item.isPlanned) CardBadge(Icons.Filled.Event, stringResource(R.string.tripbook_trip_planned))
             if (item.isShared) CardBadge(Icons.Filled.Link, stringResource(R.string.tripbook_trip_shared))
         }
-        Column(Modifier.align(Alignment.BottomStart).padding(horizontal = 20.dp, vertical = 16.dp)) {
-            Text(
-                item.trip.name,
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-                color = ink,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
-            dateRangeText(item.firstDate, item.lastDate)?.let {
-                Text(it, style = MaterialTheme.typography.bodyMedium, color = ink)
+        Column(Modifier.fillMaxSize()) {
+            // The room that the text leaves: with a name of two lines, the pins would be on it.
+            val above = Modifier.fillMaxWidth().weight(1f)
+            if (cover == null) RouteSketch(item.points, rose, above) else Spacer(above)
+            Column(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 16.dp)) {
+                Text(
+                    item.trip.name,
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = ink,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                dateRangeText(item.firstDate, item.lastDate)?.let {
+                    Text(it, style = MaterialTheme.typography.bodyMedium, color = ink)
+                }
+                Text(item.summary(), style = MaterialTheme.typography.bodyMedium, color = ink)
             }
-            Text(item.summary(), style = MaterialTheme.typography.bodyMedium, color = ink)
         }
     }
 }

@@ -36,11 +36,18 @@ fun buildTrip(
     matchRadiusM: Int,
     route: TripRoute? = null,
     isShared: Boolean = false,
+    /** `YYYY-MM-DD`. Where the user has not been yet, nothing is asked. */
+    today: String? = null,
 ): TripDetails {
     val visible = photos.filter { !it.hidden }.sortedWith(IN_ORDER_TAKEN)
     val placesById = places.associateBy { it.id }
     val shown = shownStops(stops, photos, visible, placesById).mapIndexed { index, stop ->
-        stop.copy(number = index + 1, suggestedPlace = suggestedPlace(stop, places, matchRadiusM))
+        // Without a day it has the one the trip starts.
+        val isToCome = today != null && (stop.day ?: trip.startDate).orEmpty() > today
+        stop.copy(
+            number = index + 1,
+            suggestedPlace = if (isToCome) null else suggestedPlace(stop, places, matchRadiusM)
+        )
     }
     val days = buildDays(trip, shown, visible)
     val currentRoute = route?.takeIf { it.isOf(shown) }

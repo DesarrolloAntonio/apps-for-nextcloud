@@ -125,6 +125,20 @@ class TripBuilderTest {
         assertNull(build(listOf(stop), places = listOf(far)).stops.single().suggestedPlace)
     }
 
+    @Test
+    fun `nobody is asked whether they were somewhere before the day comes`() {
+        val place = Place(id = "p", latitude = 47.5622, longitude = 13.6493)
+        val stop = Stop("a", "t", latitude = 47.5622, longitude = 13.6493)
+        fun suggested(date: String?, start: String? = null) =
+            buildTrip(trip.copy(startDate = start), listOf(stop.copy(date = date)), emptyList(), listOf(place), 300, today = "2026-07-10")
+                .stops.single().suggestedPlace?.id
+        assertNull(suggested("2026-07-11"))
+        assertEquals("p", suggested("2026-07-10"))
+        assertEquals("p", suggested("2026-07-09"))
+        assertNull(suggested(date = null, start = "2026-07-11"), "it has no day but the trip has not started")
+        assertEquals("p", suggested(date = null))
+    }
+
     private val two = listOf(
         Stop("a", "t", latitude = 47.5576, longitude = 10.7498, date = "2026-07-10"),
         Stop("b", "t", latitude = 47.7995, longitude = 13.0434, date = "2026-07-11")

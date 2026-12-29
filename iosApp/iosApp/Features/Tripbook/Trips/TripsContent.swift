@@ -97,28 +97,24 @@ struct TripCard: View {
                     MistScheme.photoScrim
                 } else {
                     rose.bg
-                    RouteSketch(points: item.points, colors: rose)
-                        .frame(height: 112)
                 }
                 HStack(spacing: 8) {
                     if item.isPlanned { MistPhotoBadge(text: String(localized: "Planned"), systemImage: "calendar") }
                     if item.isShared { MistPhotoBadge(text: TripbookText.shared, systemImage: "link") }
                 }
                 .padding(14)
-                VStack(alignment: .leading, spacing: 0) {
-                    Text(item.trip.name)
-                        .font(.title3.bold())
-                        .lineLimit(2)
-                    if let dates = TripDate.rangeText(item.firstDate, item.lastDate) {
-                        Text(dates).font(.subheadline)
+                VStack(spacing: 0) {
+                    // The room that the text leaves: with a name of two lines, the pins would be on it.
+                    Group {
+                        if item.cover == nil { RouteSketch(points: item.points, colors: rose) } else { Color.clear }
                     }
-                    Text(item.summary).font(.subheadline)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    text
+                        .foregroundStyle(item.cover == nil ? rose.fg : .white)
+                        .padding(.horizontal, 20)
+                        .padding(.bottom, 14)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                .multilineTextAlignment(.leading)
-                .foregroundStyle(item.cover == nil ? rose.fg : .white)
-                .padding(.horizontal, 20)
-                .padding(.bottom, 14)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
             }
             .frame(height: height)
             .clipShape(shape)
@@ -127,6 +123,21 @@ struct TripCard: View {
         .buttonStyle(ScaleButtonStyle())
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("tb_trip_\(item.id)")
+    }
+
+    private var text: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(item.trip.name)
+                .font(.title3.bold())
+                .lineLimit(2)
+            if let dates = TripDate.rangeText(item.firstDate, item.lastDate) {
+                Text(dates).font(.subheadline)
+            }
+            Text(item.summary).font(.subheadline)
+        }
+        .multilineTextAlignment(.leading)
+        // Its own height always: the drawing takes what is left.
+        .fixedSize(horizontal: false, vertical: true)
     }
 }
 

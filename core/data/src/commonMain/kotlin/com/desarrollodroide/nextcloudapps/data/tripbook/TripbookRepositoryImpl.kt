@@ -44,6 +44,8 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.todayIn
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -51,6 +53,8 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.decodeFromJsonElement
+import kotlin.time.Clock
+import kotlin.time.ExperimentalTime
 
 internal class TripbookRepositoryImpl(
     private val store: TripbookStore,
@@ -61,6 +65,7 @@ internal class TripbookRepositoryImpl(
     private val maps: OfflineMaps? = null,
     private val stopDownloads: suspend () -> Unit = {},
     private val edits: TripbookEdits = TripbookEdits(store),
+    private val today: () -> String = ::deviceToday,
 ) : TripbookRepository {
 
     // ==================== What is shown ====================
@@ -142,7 +147,8 @@ internal class TripbookRepositoryImpl(
                     places = places,
                     matchRadiusM = radius,
                     route = routeOf[trip.id],
-                    isShared = trip.id in shared
+                    isShared = trip.id in shared,
+                    today = today()
                 )
             }.sortedWith(
                 compareByDescending<TripDetails, String?>(nullsLast()) { it.firstDate }.thenByDescending { it.trip.createdAt }
@@ -481,3 +487,6 @@ private inline fun <reified T> decode(fields: JsonElement): T? = try {
     logger.w(e) { "A ${T::class.simpleName} could not be read" }
     null
 }
+
+@OptIn(ExperimentalTime::class)
+private fun deviceToday(): String = Clock.System.todayIn(TimeZone.currentSystemDefault()).toString()
