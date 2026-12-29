@@ -121,20 +121,10 @@ fun PlaceFiltersSheet(
                     }
                 }
             }
-            if (state.library.tags.isNotEmpty()) {
+            val tags = remember(state.library) { state.library.tags }
+            if (tags.isNotEmpty()) {
                 Section(stringResource(UiR.string.common_tags)) {
-                    Chips {
-                        state.library.tags.forEach { tag ->
-                            val isOn = tag in filter.tags
-                            AppChip(
-                                text = tag,
-                                selected = isOn,
-                                onClick = {
-                                    onFilterChange(filter.copy(tags = if (isOn) filter.tags - tag else filter.tags + tag))
-                                }
-                            )
-                        }
-                    }
+                    TagFilters(tags, filter.tags, onChange = { onFilterChange(filter.copy(tags = it)) })
                 }
             }
         }
@@ -188,8 +178,9 @@ private fun Section(title: String, content: @Composable ColumnScope.() -> Unit) 
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Chips(content: @Composable () -> Unit) =
+internal fun Chips(content: @Composable () -> Unit) =
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { content() }
+
 private val DRIVE_STEPS = listOf(30, 60, 90, 120, 180, 240, 360, 480)
 private const val SECONDS = 60
 private const val MAX_STARS = 5

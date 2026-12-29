@@ -64,7 +64,7 @@ class PlaceFormViewModel(
                         original = opened ?: form.original,
                         categories = library.categories,
                         collections = library.collections,
-                        knownTags = library.tags
+                        knownTags = library.tags.map { it.name }
                     )
                 }
             }

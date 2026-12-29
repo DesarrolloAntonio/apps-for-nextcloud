@@ -54,6 +54,14 @@ class PlaceFilteringTest {
     }
 
     @Test
+    fun `a tag finds the places that have it written in another way`() {
+        val places = listOf(
+            item("A", tags = listOf("Pueblo bonito")), item("B", tags = listOf("pueblo-bonito")), item("C", tags = listOf("pueblo"))
+        )
+        assertEquals(listOf("A", "B"), places.names(PlaceFilter(tags = setOf("pueblobonito"))))
+    }
+
+    @Test
     fun `an unrated place never passes a minimum rating and goes last`() {
         val places = listOf(item("None"), item("Three", rating = 3), item("Five", rating = 5))
         assertEquals(listOf("Five", "Three", "None"), places.names(PlaceFilter(sort = PlaceSort.RATING)))

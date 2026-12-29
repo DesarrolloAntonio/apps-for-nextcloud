@@ -667,6 +667,16 @@
         }
       }
     },
+    "Choose the address" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elige la dirección"
+          }
+        }
+      }
+    },
     "Choose on the map" : {
       "localizations" : {
         "es" : {
@@ -1853,6 +1863,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Buscar viajes"
+          }
+        }
+      }
+    },
+    "See all (%lld)" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ver todas (%lld)"
           }
         }
       }
@@ -7493,6 +7513,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Buscar notas"
+          }
+        }
+      }
+    },
+    "Search tags" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buscar etiquetas"
           }
         }
       }

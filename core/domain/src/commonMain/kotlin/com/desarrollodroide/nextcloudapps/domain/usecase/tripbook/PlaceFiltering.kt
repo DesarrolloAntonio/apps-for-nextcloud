@@ -4,17 +4,17 @@ import com.desarrollodroide.nextcloudapps.model.tripbook.PlaceFilter
 import com.desarrollodroide.nextcloudapps.model.tripbook.PlaceItem
 import com.desarrollodroide.nextcloudapps.model.tripbook.PlaceSort
 import com.desarrollodroide.nextcloudapps.model.tripbook.foldForSearch
+import com.desarrollodroide.nextcloudapps.model.tripbook.tagKey
 
 /** The places that pass [filter], in its order. */
 fun List<PlaceItem>.matching(filter: PlaceFilter): List<PlaceItem> {
     val query = filter.query.trim().foldForSearch()
-    val tags = filter.tags.map { it.lowercase() }.toSet()
     return filter { item ->
         val place = item.place
         (filter.status == null || place.status == filter.status) &&
             (filter.categories.isEmpty() || item.category.key in filter.categories) &&
             (filter.collectionId == null || filter.collectionId in item.collectionIds) &&
-            (tags.isEmpty() || place.tags.any { it.lowercase() in tags }) &&
+            (filter.tags.isEmpty() || place.tags.any { it.tagKey() in filter.tags }) &&
             // One without a rating, or without a known drive time, never passes them.
             (filter.minRating?.let { min -> (place.rating ?: 0) >= min } ?: true) &&
             (filter.maxDriveMinutes?.let { max -> item.driveSeconds()?.let { it <= max * SECONDS } ?: false } ?: true) &&

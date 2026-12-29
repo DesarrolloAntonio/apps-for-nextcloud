@@ -24,6 +24,7 @@
     <string name="tripbook_category_place">Place</string>
     <string name="tripbook_category_route">Route</string>
     <string name="tripbook_category_tour">Tour</string>
+    <string name="tripbook_choose_address">Choose the address</string>
     <string name="tripbook_choose_collections">Choose collections</string>
     <string name="tripbook_choose_dates">Choose the dates</string>
     <string name="tripbook_choose_from_places">Choose one of your places</string>
@@ -172,8 +173,10 @@
     <string name="tripbook_rename_collection">Rename collection</string>
     <string name="tripbook_search_collections">Search collections</string>
     <string name="tripbook_search_places">Search places</string>
+    <string name="tripbook_search_tags">Search tags</string>
     <string name="tripbook_search_trips">Search trips</string>
     <string name="tripbook_search_your_address">Search for your address</string>
+    <string name="tripbook_see_all_tags">See all (%1$d)</string>
     <string name="tripbook_see_in_app_store">See Tripbook in the app store</string>
     <string name="tripbook_see_on_map">See on the map</string>
     <string name="tripbook_server_too_old">Update Tripbook on your server</string>

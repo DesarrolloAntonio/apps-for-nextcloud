@@ -2,7 +2,6 @@ package com.desarrollodroide.nextcloudapps.feature.tripbook.ui.places
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,16 +19,17 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.AutoFixHigh
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Place
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
@@ -53,6 +53,8 @@ import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.models.PlaceFormUi
 import com.desarrollodroide.nextcloudapps.feature.ui.components.ExpressiveAccent
 import com.desarrollodroide.nextcloudapps.feature.ui.components.colors
 import com.desarrollodroide.nextcloudapps.feature.ui.components.exposeTestTags
+import com.desarrollodroide.nextcloudapps.feature.ui.theme.AppTheme
+import com.desarrollodroide.nextcloudapps.feature.ui.theme.ThemePreviews
 import com.desarrollodroide.nextcloudapps.model.tripbook.FoundLocation
 import com.desarrollodroide.nextcloudapps.model.tripbook.PhotoSuggestion
 import com.desarrollodroide.nextcloudapps.tripbook.R
@@ -175,27 +177,22 @@ internal fun Suggestions(form: PlaceFormUiState, onToggle: (PhotoSuggestion) -> 
     }
 }
 
-/** What was found for an address, to choose one. */
+/** What was found for an address, to choose one. Each one looks like what it is, a button, also when it is the only one. */
 @Composable
 internal fun LocationsDialog(locations: List<FoundLocation>, onChoose: (FoundLocation) -> Unit, onDismiss: () -> Unit) {
     AlertDialog(
         modifier = Modifier.exposeTestTags(),
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.tripbook_find_address)) },
+        title = {
+            Text(stringResource(if (locations.isEmpty()) R.string.tripbook_find_address else R.string.tripbook_choose_address))
+        },
         text = {
             if (locations.isEmpty()) {
                 Text(stringResource(R.string.tripbook_no_address))
             } else {
-                LazyColumn {
+                LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     itemsIndexed(locations) { index, location ->
-                        ListItem(
-                            headlineContent = { Text(location.label) },
-                            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(12.dp))
-                                .clickable(role = Role.Button) { onChoose(location) }
-                                .testTag("tb_location_$index")
-                        )
+                        LocationOption(location, Modifier.testTag("tb_location_$index")) { onChoose(location) }
                     }
                 }
             }
@@ -203,4 +200,43 @@ internal fun LocationsDialog(locations: List<FoundLocation>, onChoose: (FoundLoc
         confirmButton = {},
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(UiR.string.common_cancel)) } }
     )
+}
+
+@Composable
+private fun LocationOption(location: FoundLocation, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.secondaryContainer,
+        modifier = modifier.fillMaxWidth()
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)
+        ) {
+            Icon(Icons.Filled.Place, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+            Column(Modifier.weight(1f)) {
+                Text(location.title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+                if (location.area.isNotEmpty()) {
+                    Text(
+                        location.area,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+            Icon(
+                Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+@ThemePreviews
+@Composable
+private fun LocationsDialogPreview() = AppTheme {
+    LocationsDialog(listOf(FoundLocation(label = "Getreidegasse, Altstadt, Salzburg, 5020, Austria")), {}, {})
 }

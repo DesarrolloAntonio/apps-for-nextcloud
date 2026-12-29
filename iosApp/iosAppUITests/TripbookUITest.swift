@@ -374,6 +374,33 @@ final class TripbookUITest: BaseUITest {
         XCTAssertGreaterThan(find("tb_place_\(inside)").frame.minY, top, "The rest is not in view")
     }
 
+    func testATagWrittenInTwoWaysIsOneAndTheOnesLessUsedAreUnderSeeAll() throws {
+        let rare = (10..<25).map { "ios qa rare \($0)" }
+        let hyphen = try server.add("place", ["name": name("Hyphen"), "tags": ["ios-qa-pretty-town"] + rare])
+        let space = try server.add("place", ["name": name("Space"), "tags": ["iOS QA pretty town", "ios qa rare 24"]])
+        let other = try server.add("place", ["name": name("Other")])
+        launchAppAuthenticated()
+        openTripbook()
+        find("tb_place_\(other)", timeout: serverTimeout)
+        find("tb_filters").tap()
+        find("tb_filter_tag_iosqaprettytown").tap()
+        XCTAssertFalse(element("tb_filter_tag_iosqarare23").exists, "One that is hardly used is in the filters")
+        keep(app.screenshot(), as: "tags_filters")
+        find("tb_all_tags").tap()
+        find("tb_tag_iosqaprettytown")
+        keep(app.screenshot(), as: "tags_all")
+        app.searchFields.firstMatch.tap()
+        app.typeText("RARE-23")
+        find("tb_tag_iosqarare23").tap()
+        app.navigationBars["Tags"].buttons.firstMatch.tap()
+        // Chosen, so it is at hand now.
+        find("tb_filter_tag_iosqarare23").tap()
+        find("tb_show_places").tap()
+        find("tb_place_\(hyphen)")
+        find("tb_place_\(space)")
+        XCTAssertFalse(element("tb_place_\(other)").exists, "One without the tag is there")
+    }
+
     func testAPlaceDeletedElsewhereWhileItsFormIsOpenIsTold() throws {
         let id = try server.add("place", ["name": name("Form")])
         launchAppAuthenticated()

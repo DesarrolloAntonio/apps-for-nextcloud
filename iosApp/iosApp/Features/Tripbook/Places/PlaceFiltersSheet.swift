@@ -34,7 +34,7 @@ struct PlaceFiltersSheet: View {
                     if state.library.settings.home != nil || filter.maxDriveMinutes != nil { driveTime }
                     section("Category") { categories }
                     section("Rating") { ratings }
-                    if !state.library.tags.isEmpty { section("Tags") { tags } }
+                    if !state.library.tags.isEmpty { tags }
                 }
                 .padding(.top, 8)
                 .padding(.bottom, 24)
@@ -115,10 +115,11 @@ struct PlaceFiltersSheet: View {
     }
 
     private var tags: some View {
-        ForEach(state.library.tags, id: \.self) { tag in
-            FilterChip(text: tag, isSelected: filter.tags.contains(tag), systemImage: "tag", size: .regular) {
-                set(filter.with(tags: filter.tags.toggling(tag)))
-            }
+        VStack(alignment: .leading, spacing: 0) {
+            MistGroupLabel(String(localized: "Tags"))
+            TagFilters(tags: state.library.tags, chosen: filter.tags) { set(filter.with(tags: $0)) }
+                .padding(.horizontal, MistScheme.pad)
+                .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 }

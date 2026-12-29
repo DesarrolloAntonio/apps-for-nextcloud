@@ -10,7 +10,13 @@ import kotlinx.serialization.Serializable
 
 /** A result of looking for an address. */
 @Serializable
-data class FoundLocation(val lat: Double = 0.0, val lon: Double = 0.0, val label: String = "")
+data class FoundLocation(val lat: Double = 0.0, val lon: Double = 0.0, val label: String = "") {
+    /** The street, or whatever [label] starts with. */
+    val title: String get() = label.substringBefore(", ")
+
+    /** The rest of [label]: what tells two streets with the same name apart. */
+    val area: String get() = label.substringAfter(", ", missingDelimiterValue = "")
+}
 
 @Serializable
 enum class AutofillStatus {

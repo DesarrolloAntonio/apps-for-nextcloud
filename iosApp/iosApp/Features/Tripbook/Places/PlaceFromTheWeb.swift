@@ -116,14 +116,15 @@ struct SuggestedPhotos: View {
 /// What was found for an address, to choose one.
 struct LocationsSheet: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.colorScheme) private var colorScheme
     let locations: [FoundLocation]
     let onChoose: (FoundLocation) -> Void
 
     var body: some View {
         NavigationStack {
             List(Array(locations.enumerated()), id: \.offset) { index, location in
-                Button(location.label) { onChoose(location) }
-                    .foregroundStyle(.primary)
+                Button { onChoose(location) } label: { option(location) }
+                    .buttonStyle(.plain)
                     .accessibilityIdentifier("tb_location_\(index)")
             }
             .mistList()
@@ -136,11 +137,37 @@ struct LocationsSheet: View {
                     )
                 }
             }
-            .navigationTitle("Look for the address")
+            .navigationTitle(locations.isEmpty ? "Look for the address" : "Choose the address")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { SheetCloseItem { dismiss() } }
         }
         .presentationDetents([.medium, .large])
+    }
+
+    /// It looks like what it is, a button, also when it is the only one.
+    private func option(_ location: FoundLocation) -> some View {
+        let s = MistScheme.current(colorScheme)
+        return HStack(spacing: 12) {
+            Image(systemName: "mappin.circle.fill")
+                .font(.title2)
+                .foregroundStyle(.tint)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(location.title)
+                    .fontWeight(.semibold)
+                    .foregroundStyle(s.label)
+                if !location.area.isEmpty {
+                    Text(location.area)
+                        .font(.subheadline)
+                        .foregroundStyle(s.secondary)
+                }
+            }
+            Spacer(minLength: 0)
+            Image(systemName: "chevron.right")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(s.secondary)
+        }
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
     }
 }
 

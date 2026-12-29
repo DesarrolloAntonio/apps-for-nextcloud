@@ -40,10 +40,7 @@ data class PlaceLibrary(
     val visitedCount: Int get() = places.count { it.place.isVisited }
 
     /** Every tag once, the most used first. */
-    val tags: List<String>
-        get() = places.flatMap { it.place.tags }.groupBy { it.lowercase() }.values
-            .sortedWith(compareByDescending<List<String>> { it.size }.thenBy { it.first().lowercase() })
-            .map { it.first() }
+    val tags: List<PlaceTag> get() = places.tagsByUse()
 }
 
 enum class PlaceSort { NAME, UPDATED, RATING, DRIVE_TIME }
@@ -54,6 +51,7 @@ data class PlaceFilter(
     /** Keys of categories; none is all. */
     val categories: Set<String> = emptySet(),
     val collectionId: String? = null,
+    /** Keys of [PlaceTag]: a place passes with one of them, however it is written there. */
     val tags: Set<String> = emptySet(),
     val minRating: Int? = null,
     val maxDriveMinutes: Int? = null,

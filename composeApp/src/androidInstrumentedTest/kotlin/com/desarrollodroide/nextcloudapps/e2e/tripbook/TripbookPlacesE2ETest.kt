@@ -79,6 +79,29 @@ class TripbookPlacesE2ETest : TripbookE2EBase() {
     }
 
     @Test
+    fun aTagWrittenInTwoWaysIsOneAndTheOnesLessUsedAreUnderSeeAll() {
+        val rare = (10..24).map { "qa rare $it" }
+        TripbookFixture.createPlace(PlaceDraft(name = "QA_Hyphen", tags = listOf("qa-pretty-town") + rare))
+        TripbookFixture.createPlace(PlaceDraft(name = "QA_Space", tags = listOf("QA pretty town", "qa rare 24")))
+        TripbookFixture.createPlace(PlaceDraft(name = "QA_Other"))
+        openTripbook()
+        findText("QA_Other")
+        find("tb_filters").click()
+        find("tb_filter_tag_qaprettytown").click()
+        assertNull("one that is hardly used is in the filters", device.findObject(By.res("tb_filter_tag_qarare23")))
+        find("tb_all_tags").click()
+        find("tb_tag_search").text = "RARE-23"
+        find("tb_tag_qarare23").click()
+        find("tb_tags_done").click()
+        // Chosen, so it is at hand now.
+        find("tb_filter_tag_qarare23").click()
+        device.pressBack()
+        findText("QA_Hyphen")
+        findText("QA_Space")
+        assertTrue("one without the tag is there", isGone(By.text("QA_Other")))
+    }
+
+    @Test
     fun theCoverOfTheNextAdventuresOpensItsPlaceAndTheListIsLeftAsItWas() {
         TripbookFixture.createPlace(PlaceDraft(name = "QA_Visited", status = PlaceStatus.VISITED))
         repeat(2) { TripbookFixture.addPhoto(TripbookFixture.createPlace(PlaceDraft(name = "QA_Next $it")), 0, "") }
