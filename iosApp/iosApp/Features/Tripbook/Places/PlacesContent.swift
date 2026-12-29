@@ -42,10 +42,11 @@ struct PlacesContent: View {
         if let open = state.openCollection {
             CollectionHeader(item: open, model: model, sheet: $sheet, onSeeOnMap: onSeeOnMap)
         }
-        if !state.filter.isActive, let next = state.places.first(where: { !$0.place.isVisited && $0.cover != nil }) {
-            NextAdventuresCard(item: next, plannedCount: Int(state.library.plannedCount), images: state.images) {
-                model.viewModel.setStatus(status: .planned)
-            }
+        if !state.filter.isActive && !state.nextAdventures.isEmpty {
+            NextAdventuresCard(
+                places: state.nextAdventures, plannedCount: Int(state.library.plannedCount), images: state.images,
+                onOpen: onOpen
+            )
             .padding(.horizontal, MistScheme.pad)
         }
         if state.places.isEmpty {

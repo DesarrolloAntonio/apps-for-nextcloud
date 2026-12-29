@@ -23,6 +23,7 @@ import com.desarrollodroide.nextcloudapps.model.tripbook.PlaceCollection
 import com.desarrollodroide.nextcloudapps.model.tripbook.PlaceDraft
 import com.desarrollodroide.nextcloudapps.model.tripbook.PlaceItem
 import com.desarrollodroide.nextcloudapps.model.tripbook.PlaceLibrary
+import com.desarrollodroide.nextcloudapps.model.tripbook.PlacePhoto
 import com.desarrollodroide.nextcloudapps.model.tripbook.PlaceStatus
 import com.desarrollodroide.nextcloudapps.model.tripbook.Stop
 import com.desarrollodroide.nextcloudapps.model.tripbook.Trip
@@ -82,6 +83,8 @@ class TripbookViewModelTest {
         Place(id = id, name = id, status = if (visited) PlaceStatus.VISITED else PlaceStatus.PLANNED, rating = rating),
         collectionIds = collections
     )
+
+    private fun PlaceItem.withPhoto() = copy(photos = listOf(PlacePhoto(id = "photo-$id", placeId = id, fileId = 1)))
 
     private fun library(vararg places: PlaceItem, collections: List<String> = emptyList()) = PlaceLibrary(
         places = places.toList(), collections = collections.map { CollectionItem(PlaceCollection(it, it), 1) }, isLoaded = true
@@ -184,6 +187,20 @@ class TripbookViewModelTest {
         assertEquals(2, sync.syncs)
         viewModel.onScreenOpened()
         assertEquals(2, sync.syncs)
+    }
+
+    // ==================== Next adventures ====================
+
+    @Test
+    fun `the next adventures stay the same when a place changes and when the list is filtered`() = runTest(dispatcher) {
+        val places = List(20) { place("p$it").withPhoto() }
+        repository.library.value = library(*places.toTypedArray())
+        val viewModel = viewModel()
+        val shown = viewModel.uiState.value.nextAdventures.map { it.id }
+        assertEquals(5, shown.size)
+        repository.library.value = library(*(places + place("new").withPhoto()).toTypedArray())
+        viewModel.setQuery("new")
+        assertEquals(shown, viewModel.uiState.value.nextAdventures.map { it.id })
     }
 
     // ==================== Filters ====================

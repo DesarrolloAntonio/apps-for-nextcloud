@@ -29,6 +29,8 @@ data class TripbookUiState(
     val library: PlaceLibrary = PlaceLibrary(),
     /** The ones that pass [filter], in its order. */
     val places: List<PlaceItem> = emptyList(),
+    /** The places whose covers take turns above the others. They do not change with [filter]. */
+    val nextAdventures: List<PlaceItem> = emptyList(),
     val filter: PlaceFilter = PlaceFilter(),
     val allTrips: List<TripDetails> = emptyList(),
     /** The ones that pass [tripFilter] and [tripQuery]. */

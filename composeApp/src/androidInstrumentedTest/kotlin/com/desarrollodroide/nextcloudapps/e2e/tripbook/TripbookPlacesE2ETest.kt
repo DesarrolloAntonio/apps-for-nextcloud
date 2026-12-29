@@ -64,6 +64,18 @@ class TripbookPlacesE2ETest : TripbookE2EBase() {
     }
 
     @Test
+    fun theCoverOfTheNextAdventuresOpensItsPlaceAndTheListIsLeftAsItWas() {
+        TripbookFixture.createPlace(PlaceDraft(name = "QA_Visited", status = PlaceStatus.VISITED))
+        repeat(2) { TripbookFixture.addPhoto(TripbookFixture.createPlace(PlaceDraft(name = "QA_Next $it")), 0, "") }
+        openTripbook()
+        find("tb_next_adventures").click()
+        find("tb_place_detail")
+        device.pressBack()
+        find("tb_next_adventures")
+        assertNotNull("the list has been filtered", waitFresh(By.text("QA_Visited"), TIMEOUT))
+    }
+
+    @Test
     fun whatIsNewOnTheServerIsThereWhenComingBackToTheApp() {
         val id = TripbookFixture.createPlace(PlaceDraft(name = "QA_Before"))
         openPlace(id)

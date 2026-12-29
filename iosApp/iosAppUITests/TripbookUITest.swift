@@ -157,6 +157,28 @@ final class TripbookUITest: BaseUITest {
         }
     }
 
+    func testTheCoverOfTheNextAdventuresOpensItsPlaceAndTheListIsLeftAsItWas() throws {
+        let visited = try server.add("place", ["name": name("Visited"), "status": "visited"])
+        for (position, place) in ["First", "Second"].enumerated() {
+            try server.addPhoto(place: try server.add("place", ["name": name(place)]), position: position)
+        }
+        launchAppAuthenticated()
+        openTripbook()
+        let card = find("tb_next_adventures", timeout: serverTimeout)
+        Thread.sleep(forTimeInterval: 4)
+        keep(app.screenshot(), as: "adventures_1")
+        Thread.sleep(forTimeInterval: 5)
+        keep(app.screenshot(), as: "adventures_2")
+        card.swipeRight()
+        keep(app.screenshot(), as: "adventures_swiped")
+        card.tap()
+        find("tb_place_edit")
+        keep(app.screenshot(), as: "adventures_place")
+        app.navigationBars.buttons.firstMatch.tap()
+        find("tb_next_adventures")
+        find("tb_place_\(visited)")
+    }
+
     func testWhatIsNewOnTheServerIsThereWhenComingBackToTheApp() throws {
         launchAppAuthenticated()
         openTripbook()

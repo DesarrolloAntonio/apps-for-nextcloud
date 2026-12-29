@@ -58,6 +58,7 @@ internal object PreviewData {
             isLoaded = true
         ),
         places = listOf(visited, planned),
+        nextAdventures = listOf(planned),
         allTrips = listOf(trip),
         trips = listOf(trip.toItem()),
         pendingCount = 2

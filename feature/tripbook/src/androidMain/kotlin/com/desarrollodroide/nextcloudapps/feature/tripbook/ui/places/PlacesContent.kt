@@ -211,14 +211,13 @@ private fun LazyGridScope.header(state: TripbookUiState, actions: PlacesActions)
             AttentionBanner(state.attention.size, actions.onAttentionClick)
         }
     }
-    val next = state.places.firstOrNull { !it.place.isVisited && it.cover != null }
-    if (!state.filter.isActive && next != null) {
+    if (!state.filter.isActive && state.nextAdventures.isNotEmpty()) {
         wide("next") {
             NextAdventuresCard(
-                item = next,
+                places = state.nextAdventures,
                 plannedCount = state.library.plannedCount,
                 images = state.images,
-                onClick = { actions.onStatusChange(PlaceStatus.PLANNED) }
+                onPlaceClick = actions.onPlaceClick
             )
         }
     }

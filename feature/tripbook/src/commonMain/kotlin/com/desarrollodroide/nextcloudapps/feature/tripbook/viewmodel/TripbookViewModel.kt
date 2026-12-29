@@ -10,6 +10,7 @@ import com.desarrollodroide.nextcloudapps.domain.usecase.tripbook.ManageTripsUse
 import com.desarrollodroide.nextcloudapps.domain.usecase.tripbook.SyncTripbookUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.tripbook.TripbookOnlineUseCase
 import com.desarrollodroide.nextcloudapps.domain.usecase.tripbook.matching
+import com.desarrollodroide.nextcloudapps.domain.usecase.tripbook.nextAdventures
 import com.desarrollodroide.nextcloudapps.domain.usecase.tripbook.toItem
 import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.models.ImageAccess
 import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.models.PickedImage
@@ -107,7 +108,11 @@ class TripbookViewModel(
         viewModelScope.launch {
             managePlaces.observeLibrary(account).collect { library ->
                 _uiState.update {
-                    it.copy(library = library, isLoading = it.isLoading && library.places.isEmpty()).filtered()
+                    it.copy(
+                        library = library,
+                        isLoading = it.isLoading && library.places.isEmpty(),
+                        nextAdventures = library.places.nextAdventures(shown = it.nextAdventures.map { place -> place.id })
+                    ).filtered()
                 }
                 libraryRead.complete(Unit)
             }

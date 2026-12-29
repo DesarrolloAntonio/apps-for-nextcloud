@@ -1,13 +1,11 @@
 package com.desarrollodroide.nextcloudapps.feature.tripbook.ui.places
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -40,11 +38,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.common.CategoryMarkOver
-import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.common.LARGE_PX
 import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.common.PlaceImage
 import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.common.PreviewData
 import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.common.durationText
-import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.common.growingWithText
 import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.common.name
 import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.common.style
 import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.models.ImageAccess
@@ -184,54 +180,6 @@ private fun VisitedBadge(modifier: Modifier = Modifier) {
             style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.SemiBold
         )
-    }
-}
-
-/** What is still to be visited, with the photo of one of the places. */
-@Composable
-fun NextAdventuresCard(
-    item: PlaceItem,
-    plannedCount: Int,
-    images: ImageAccess?,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(168.dp.growingWithText())
-            .clip(RoundedCornerShape(28.dp))
-            .clickable(onClick = onClick)
-    ) {
-        PlaceImage(item.cover, images, item.category.style, Modifier.fillMaxSize(), sizePx = LARGE_PX, glyphSize = 64.dp)
-        Box(Modifier.fillMaxSize().background(PHOTO_SCRIM))
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.Bottom,
-            modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp)
-        ) {
-            Column(Modifier.weight(1f)) {
-                Text(
-                    stringResource(R.string.tripbook_your_next_adventures),
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = Color.White
-                )
-                Text(
-                    pluralStringResource(R.plurals.tripbook_places_to_visit, plannedCount, plannedCount),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = Color.White
-                )
-            }
-            Text(
-                item.place.name,
-                style = MaterialTheme.typography.bodySmall,
-                color = Color.White,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(0.5f, fill = false)
-            )
-        }
     }
 }
 
