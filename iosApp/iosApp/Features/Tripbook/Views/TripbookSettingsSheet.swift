@@ -47,6 +47,8 @@ struct TripbookSettingsSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { SheetCloseItem { dismiss() } }
         }
+        // A smaller one goes down on an iPad when the keyboard hides, and the button that was being touched is lost.
+        .presentationSizing(.page)
         .sheet(isPresented: $isChoosingPoint) {
             LocationPicker(
                 initial: home.map { GeoPoint(latitude: $0.lat, longitude: $0.lon) },
