@@ -1,10 +1,6 @@
 package com.desarrollodroide.nextcloudapps.e2e.tasks
 
 import androidx.test.uiautomator.By
-import androidx.test.uiautomator.UiObject2
-import androidx.test.uiautomator.Until
-import com.desarrollodroide.nextcloudapps.e2e.deck.AuthHelper
-import com.desarrollodroide.nextcloudapps.e2e.deck.BaseE2ETest
 import com.desarrollodroide.nextcloudapps.e2e.deck.NetworkHelper
 import com.desarrollodroide.nextcloudapps.e2e.tasks.TasksFixture.addElsewhere
 import com.desarrollodroide.nextcloudapps.e2e.tasks.TasksFixture.createList
@@ -13,85 +9,13 @@ import com.desarrollodroide.nextcloudapps.e2e.tasks.TasksFixture.onServer
 import com.desarrollodroide.nextcloudapps.model.HttpException
 import com.desarrollodroide.nextcloudapps.model.tasks.NewTaskList
 import kotlinx.coroutines.runBlocking
-import org.junit.AfterClass
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Test
 
-/**
- * Tasks against a real server. Each test makes its own lists, and looks at three things: the screen, the database of
- * the device and the server, which is asked without going through the app.
- */
-class TasksE2ETest : BaseE2ETest() {
-
-    override fun setUp() {
-        super.setUp()
-        AuthHelper.injectAuthenticatedSession()
-        TasksFixture.startTest()
-        TasksFixture.forgetEverythingHere()
-    }
-
-    override fun tearDown() {
-        super.tearDown()
-        runCatching { TasksFixture.forgetEverythingHere() }
-    }
-
-    private fun find(tag: String): UiObject2 =
-        waitFresh(By.res(tag), TIMEOUT) ?: run {
-            takeScreenshot("tasks_not_found")
-            throw AssertionError("There is no $tag on screen")
-        }
-
-    private fun findText(text: String): UiObject2 =
-        waitFresh(By.textContains(text), TIMEOUT) ?: throw AssertionError("It does not say $text")
-
-    private fun waitFor(what: String, condition: () -> Boolean) {
-        val limit = System.currentTimeMillis() + TIMEOUT
-        while (!runCatching(condition).getOrDefault(false)) {
-            if (System.currentTimeMillis() > limit) throw AssertionError("It did not happen: $what")
-            waitFor(500)
-        }
-    }
-
-    private fun openList(name: String) {
-        launchApp()
-        val tile = findScrolling(By.res("home_tile_tasks")) ?: throw AssertionError("There is no tile of Tasks")
-        tile.click()
-        find("tasks_tab_lists").click()
-        waitFor("$name is on the device") { TasksFixture.list(name) != null }
-        val tag = "tasks_list_${TasksFixture.list(name)!!.id}"
-        val list = findScrolling(By.res(tag)) ?: throw AssertionError("There is no $name on screen")
-        list.click()
-        waitFor(1_000)
-    }
-
-    private fun openTask(title: String) {
-        waitFor("$title is on the device") { TasksFixture.task(title) != null }
-        find("task_${TasksFixture.task(title)!!.id}").click()
-        find("task_detail")
-        waitFor(800)
-    }
-
-    private fun rename(title: String, newTitle: String) {
-        openTask(title)
-        find("task_title").click()
-        find("task_title").text = newTitle
-        // It has no lines: with the key for a new one it is finished.
-        device.pressEnter()
-        waitFor("it is called $newTitle") { TasksFixture.task(newTitle) != null }
-        hideKeyboardIfShown()
-        device.pressBack()
-        // The first one may have been for the keyboard.
-        if (device.wait(Until.gone(By.res("task_detail")), 5_000) != true) device.pressBack()
-    }
-
-    private fun openProblems() {
-        // The tab with the lists does not say that there are any.
-        waitFresh(By.res("tasks_tab_today"), 2_000)?.click()
-        find("tasks_problems").click()
-    }
-
-    private fun assertNothingWaits() = waitFor("everything goes up") { TasksFixture.pending() == 0 }
+/** What is done with the tasks. See [TasksScreenTest]. */
+class TasksE2ETest : TasksScreenTest() {
 
     @Test
     fun whatIsDoneWithoutAConnectionGoesUpByItself() {
@@ -194,20 +118,6 @@ class TasksE2ETest : BaseE2ETest() {
         assertEquals(listOf("QA twice"), TasksFixture.lists().filterKeys { "${list.id}/" in it }.values.toList())
     }
 
-    /** Holds the row of a task and touches one of the things of its menu. */
-    private fun chooseFor(title: String, action: String) {
-        waitFor("$title is on the device") { TasksFixture.task(title) != null }
-        find("task_${TasksFixture.task(title)!!.id}").longClick()
-        find(action).click()
-        waitFor(600)
-    }
-
-    private fun scrollTo(tag: String): UiObject2 =
-        findScrolling(By.res(tag)) ?: throw AssertionError("There is no $tag on screen")
-
-    private fun lineOnServer(list: String, title: String, line: String) =
-        waitFor("the server has $line") { fileOf(list, title)!!.lines().any { it.startsWith(line) } }
-
     /** One by one, as somebody who has just found them would do, and each one is looked for in the file of the task. */
     @Test
     fun everythingATaskHasIsChangedFromItsScreen() {
@@ -250,6 +160,172 @@ class TasksE2ETest : BaseE2ETest() {
         find("task_access_confidential").click()
         lineOnServer(list, "Paint", "CLASS:CONFIDENTIAL")
         assertNothingWaits()
+    }
+
+    /** The same things, now to leave the task without them. */
+    @Test
+    fun whatATaskHasIsTakenAwayFromItsScreen() {
+        val list = createList("QA less")
+        addElsewhere(
+            list, "Paint", "DTSTART;VALUE=DATE:20270104", "DUE;VALUE=DATE:20270105", "RRULE:FREQ=WEEKLY",
+            "LOCATION:Calle Mayor 1", "URL:https://example.com", "CATEGORIES:home", "PRIORITY:1", "X-OTHER-APP:keep me",
+            "BEGIN:VALARM", "ACTION:DISPLAY", "DESCRIPTION:x", "TRIGGER;RELATED=END:-PT15H", "END:VALARM"
+        )
+        openList("QA less")
+        openTask("Paint")
+
+        edit("Repeats", alone = true)
+        find("tasks_repeat_stop").click()
+        goneFromServer(list, "Paint", "RRULE")
+        edit("Reminders", alone = true)
+        findAny(By.descStartsWith("Remove ")).click()
+        find("tasks_reminders_save").click()
+        goneFromServer(list, "Paint", "VALARM")
+        for ((name, line) in listOf("Location" to "LOCATION", "Link" to "URL")) {
+            edit(name, alone = false)
+            find("tasks_line").text = ""
+            find("tasks_line_save").click()
+            goneFromServer(list, "Paint", line)
+        }
+        edit("Due", alone = true)
+        findText("Remove date").click()
+        find("tasks_save_dates").click()
+        goneFromServer(list, "Paint", "DUE")
+
+        assertEquals("what is of another app stays", true, "X-OTHER-APP:keep me" in fileOf(list, "Paint")!!)
+        assertNothingWaits()
+    }
+
+    /** @param alone whether touching it anywhere changes it, because it does not open anything else. */
+    private fun edit(name: String, alone: Boolean) {
+        val selector = if (alone) By.text(name) else By.desc("Edit $name")
+        (findScrolling(selector) ?: throw AssertionError("The task does not say $name")).click()
+        waitFor(500)
+    }
+
+    private fun goneFromServer(list: String, title: String, line: String) =
+        waitFor("the server has no $line") {
+            fileOf(list, title)!!.lines().none { it.startsWith(line) || it == "BEGIN:$line" }
+        }
+
+    @Test
+    fun theProgressAndTheStatusGoTogether() {
+        val list = createList("QA progress")
+        addElsewhere(list, "Paint")
+        openList("QA progress")
+        openTask("Paint")
+
+        scrollTo("task_add_progress").click()
+        // In the middle of it.
+        find("tasks_progress_slider").click()
+        find("tasks_progress_save").click()
+        lineOnServer(list, "Paint", "PERCENT-COMPLETE:")
+        lineOnServer(list, "Paint", "STATUS:IN-PROCESS")
+
+        edit("Status", alone = true)
+        find("task_status_cancelled").click()
+        lineOnServer(list, "Paint", "STATUS:CANCELLED")
+        find("task_done").click()
+        lineOnServer(list, "Paint", "STATUS:COMPLETED")
+        lineOnServer(list, "Paint", "PERCENT-COMPLETE:100")
+        find("task_done").click()
+        waitFor("it is to be done again") { "STATUS:COMPLETED" !in fileOf(list, "Paint")!! }
+        assertNothingWaits()
+    }
+
+    @Test
+    fun theTagsAreWrittenAndTheListIsFilteredByThem() {
+        val list = createList("QA tags")
+        addElsewhere(list, "Paint")
+        addElsewhere(list, "Sand", "CATEGORIES:workshop")
+        openList("QA tags")
+        openTask("Paint")
+        scrollTo("task_add_tags").click()
+        find("tasks_new_tag").text = "home"
+        find("tasks_save_tags").click()
+        lineOnServer(list, "Paint", "CATEGORIES:home")
+        hideKeyboardIfShown()
+        device.pressBack()
+
+        find("tasks_filter").click()
+        find("tasks_filter_home").click()
+        find("tasks_filter_close").click()
+        findText("Paint")
+        assertNull("only the ones with the tag are seen", waitFresh(By.text("Sand"), 2_000))
+        find("tasks_filter").click()
+        findText("Clear filter").click()
+        find("tasks_filter_close").click()
+        findText("Sand")
+    }
+
+    @Test
+    fun aTaskGoesToAnotherListWithItsSubtasksFromItsMenu() {
+        val from = createList("QA here")
+        val to = createList("QA there")
+        addElsewhere(from, "Move house")
+        openList("QA here")
+        chooseFor("Move house", "task_menu_subtask")
+        find("tasks_new_task_title").text = "Find boxes"
+        find("tasks_add").click()
+        lineOnServer(from, "Find boxes", "RELATED-TO:")
+
+        chooseFor("Move house", "task_move")
+        findText("QA there").click()
+        waitFor("both go to the other list") {
+            onServer(from).isEmpty() && onServer(to).keys == setOf("Move house", "Find boxes")
+        }
+        assertNothingWaits()
+    }
+
+    @Test
+    fun theDoneSubtasksAreHiddenAndTheOneThatRepeatsGoesOn() {
+        val list = createList("QA again")
+        addElsewhere(list, "Water the plants", "DUE;VALUE=DATE:20270105", "RRULE:FREQ=WEEKLY")
+        addElsewhere(list, "Move house")
+        openList("QA again")
+        chooseFor("Move house", "task_menu_subtask")
+        find("tasks_new_task_title").text = "Find boxes"
+        find("tasks_add").click()
+        lineOnServer(list, "Find boxes", "RELATED-TO:")
+
+        find("task_mark_${TasksFixture.task("Find boxes")!!.id}").click()
+        lineOnServer(list, "Find boxes", "STATUS:COMPLETED")
+        chooseFor("Move house", "task_hide_closed")
+        lineOnServer(list, "Move house", "X-OC-HIDECOMPLETEDSUBTASKS:1")
+
+        find("task_mark_${TasksFixture.task("Water the plants")!!.id}").click()
+        lineOnServer(list, "Water the plants", "DUE;VALUE=DATE:20270112")
+        assertEquals("it is still to be done", false, onServer(list)["Water the plants"])
+        assertNothingWaits()
+    }
+
+    /** All that is new in a task is done without a connection as well as the rest. */
+    @Test
+    fun whatIsDoneFromTheMenusWaitsForTheConnection() {
+        val list = createList("QA waits")
+        listOf("Paint", "Sand", "Clean").forEach { addElsewhere(list, it) }
+        openList("QA waits")
+        findText("Paint")
+        NetworkHelper.goOffline()
+
+        find("task_star_${TasksFixture.task("Paint")!!.id}").click()
+        chooseFor("Paint", "task_pin")
+        chooseFor("Sand", "task_put_inside")
+        find("tasks_parent_${TasksFixture.task("Paint")!!.id}").click()
+        chooseFor("Clean", "task_duplicate")
+        openTask("Sand")
+        scrollTo("task_add_location").click()
+        find("tasks_line").text = "Garage"
+        find("tasks_line_save").click()
+        waitFor("everything is on the device") { TasksFixture.task("Sand")?.location == "Garage" }
+        assertEquals("the two and the copy wait", 3, TasksFixture.pending())
+
+        NetworkHelper.goOnline()
+        lineOnServer(list, "Sand", "LOCATION:Garage")
+        lineOnServer(list, "Sand", "RELATED-TO:")
+        waitFor("the copy goes up once") { onServer(list).keys.count { it.startsWith("Clean") } == 2 }
+        assertNothingWaits()
+        assertEquals("nothing twice", 2, onServer(list).keys.count { it.startsWith("Clean") })
     }
 
     @Test
@@ -366,22 +442,8 @@ class TasksE2ETest : BaseE2ETest() {
         sortBy("smart")
     }
 
-    /** From another one: the one there is already would only be turned around. */
-    private fun sortBy(order: String) {
-        find("tasks_sort").click()
-        find("tasks_sort_$order").click()
-        waitFor(600)
-    }
-
     companion object {
-        /** Only a test that fails waits for all of it, and a busy computer makes the emulator very slow. */
-        private const val TIMEOUT = 60_000L
-
         /** When the fixture says that its tasks were created, as their place: in seconds since 2001. */
         private const val CREATED = 788_947_200L
-
-        @AfterClass
-        @JvmStatic
-        fun deleteTheLists() = TasksFixture.clean()
     }
 }

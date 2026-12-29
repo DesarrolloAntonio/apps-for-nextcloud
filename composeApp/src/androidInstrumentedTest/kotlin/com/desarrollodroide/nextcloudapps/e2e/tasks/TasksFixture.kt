@@ -2,12 +2,14 @@ package com.desarrollodroide.nextcloudapps.e2e.tasks
 
 import android.util.Base64
 import com.desarrollodroide.nextcloudapps.domain.repository.nextcloud.AuthRepository
+import com.desarrollodroide.nextcloudapps.domain.repository.tasks.TasksPreferencesRepository
 import com.desarrollodroide.nextcloudapps.domain.repository.tasks.TasksRepository
 import com.desarrollodroide.nextcloudapps.domain.sync.TasksSyncManagerContract
 import com.desarrollodroide.nextcloudapps.e2e.deck.E2ETestConfig
 import com.desarrollodroide.nextcloudapps.model.NextcloudAccount
 import com.desarrollodroide.nextcloudapps.model.tasks.Task
 import com.desarrollodroide.nextcloudapps.model.tasks.TaskList
+import com.desarrollodroide.nextcloudapps.model.tasks.TaskSync
 import com.desarrollodroide.nextcloudapps.network.api.tasks.TaskListsApi
 import com.desarrollodroide.nextcloudapps.network.api.tasks.TasksApi
 import kotlinx.coroutines.flow.first
@@ -45,6 +47,11 @@ object TasksFixture {
 
     fun forgetEverythingHere() = runBlocking { sync.forget() }
 
+    fun forgetPreferences() = koin.get<TasksPreferencesRepository>().run {
+        defaultListId = null
+        views = emptyMap()
+    }
+
     fun pending(): Int = withAccount { sync.observePendingSyncCount(it).first() }
 
     fun list(name: String): TaskList? =
@@ -59,11 +66,20 @@ object TasksFixture {
 
     // ==================== What the server has ====================
 
+    /** Whose server it is for what is asked to it without the app. */
+    private var account = E2ETestConfig.accountA
+
+    /** What [block] asks to the server is asked by [other]. */
+    fun <T> by(other: E2ETestConfig.Account, block: () -> T): T {
+        val before = account
+        account = other
+        return try { block() } finally { account = before }
+    }
+
     private val client = OkHttpClient.Builder().callTimeout(20, TimeUnit.SECONDS).build()
 
     /** The text of the answer, or null if it does not go well. */
     private fun ask(method: String, path: String, body: String? = null, vararg headers: Pair<String, String>): String? {
-        val account = E2ETestConfig.accountA
         val basic = Base64.encodeToString("${account.username}:${account.appPassword}".toByteArray(), Base64.NO_WRAP)
         val type = if (method == "PUT") "text/calendar; charset=utf-8" else "application/xml; charset=utf-8"
         val request = Request.Builder().url(E2ETestConfig.serverUrl.trimEnd('/') + path)
@@ -86,9 +102,12 @@ object TasksFixture {
     private fun must(method: String, path: String, body: String? = null, vararg headers: Pair<String, String>): String =
         checkNotNull(ask(method, path, body, *headers)) { "The server did not take $method $path" }
 
-    private val userId: String by lazy {
-        checkNotNull(Regex("<id>([^<]+)</id>").find(must("GET", "/ocs/v2.php/cloud/user"))).groupValues[1]
-    }
+    private val userIds = mutableMapOf<E2ETestConfig.Account, String>()
+
+    private val userId: String
+        get() = userIds.getOrPut(account) {
+            checkNotNull(Regex("<id>([^<]+)</id>").find(must("GET", "/ocs/v2.php/cloud/user"))).groupValues[1]
+        }
 
     private val home: String get() = "/remote.php/dav/calendars/$userId/"
 
@@ -130,14 +149,38 @@ object TasksFixture {
         return path
     }
 
-    fun addElsewhere(list: String, title: String) {
+    /** @param more other lines of the task, as they go in its file. */
+    fun addElsewhere(list: String, title: String, vararg more: String) {
         val uid = UUID.randomUUID().toString()
         val lines = listOf(
             "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//QA//Another device//EN", "BEGIN:VTODO", "UID:$uid",
             "DTSTAMP:20260101T080000Z", "CREATED:20260101T080000Z", "LAST-MODIFIED:20260101T080000Z",
-            "SUMMARY:$title", "END:VTODO", "END:VCALENDAR", ""
+            "SUMMARY:$title", *more, "END:VTODO", "END:VCALENDAR", ""
         )
         must("PUT", "$list$uid.ics", lines.joinToString("\r\n"), "If-None-Match" to "*")
+    }
+
+    /** [list] of [account] is seen by [other] too, only to read it. */
+    fun shareElsewhere(list: String, other: E2ETestConfig.Account) {
+        val who = "principal:principals/users/" + by(other) { userId }
+        must(
+            "POST", list,
+            """<o:share xmlns:d="DAV:" xmlns:o="http://owncloud.org/ns">
+                <o:set><d:href>$who</d:href></o:set></o:share>"""
+        )
+    }
+
+    /** The titles of what is in the bin of the server, whatever list they were in. */
+    fun deletedTasks(): List<String> = files("${home}trashbin/objects/").values.map { it.title }
+
+    /** The names of the lists, in the order that the server keeps. */
+    fun listsInOrder(): List<String> {
+        val body = """<d:propfind xmlns:d="DAV:" xmlns:a="http://apple.com/ns/ical/"><d:prop><d:displayname/>
+            <d:resourcetype/><a:calendar-order/></d:prop></d:propfind>"""
+        return responses(must("PROPFIND", home, body, "Depth" to "1"))
+            .filter { "deleted-calendar" !in it && path(it).trimEnd('/').substringAfterLast('/').startsWith(PREFIX) }
+            .sortedBy { Regex("calendar-order>(\\d+)<").find(it)?.groupValues?.get(1)?.toInt() ?: 0 }
+            .map { Regex("<d:displayname>([^<]*)</d:displayname>").find(it)!!.groupValues[1] }
     }
 
     /** The file the server has of the task. Null if it does not have it. */

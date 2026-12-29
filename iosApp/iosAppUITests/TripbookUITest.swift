@@ -1,7 +1,7 @@
 import XCTest
 
-/// Tripbook on an iPhone against a real server, with and without a connection. What is on screen comes from the
-/// database of the device, so each test also asks the server, on its own, what it has.
+/// Tripbook against a real server, on an iPhone and on an iPad, with and without a connection. What is on screen comes
+/// from the database of the device, so each test also asks the server, on its own, what it has.
 ///
 /// Everything is made by each test, starts with `TripbookServer.prefix` and is deleted at the end.
 final class TripbookUITest: BaseUITest {
@@ -61,10 +61,42 @@ final class TripbookUITest: BaseUITest {
         XCTFail("It did not happen: \(what)", line: line)
     }
 
+    /// There, where everything is stays in view beside the rest, and what is new is in a menu.
+    private var isPad: Bool { UIDevice.current.userInterfaceIdiom == .pad }
+
     private func openTripbook() {
         find("home_tile_tripbook").tap()
-        find("tb_new_place", timeout: longTimeout)
+        waitForTheList()
     }
+
+    /// With nothing on top of it.
+    private func waitForTheList(line: UInt = #line) {
+        find(isPad ? "tb_add" : "tb_new_place", line: line)
+    }
+
+    private func startNew(_ what: String) {
+        if isPad { find("tb_add").tap() }
+        find("tb_new_\(what)").tap()
+    }
+
+    private func goBack() {
+        // The first one of an iPad leaves Tripbook.
+        let bars = app.navigationBars.buttons
+        (isPad ? bars["BackButton"].firstMatch : bars.firstMatch).tap()
+    }
+
+    /// Where an iPad has what an iPhone has in its tabs.
+    private func openSection(_ tab: String, _ row: String) {
+        guard isPad else {
+            find(tab).tap()
+            return
+        }
+        let place = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", row)).firstMatch
+        XCTAssert(place.waitForExistence(timeout: longTimeout), "There is no \(row) in the sidebar")
+        place.tap()
+    }
+
+    private func openCollections() { openSection("tb_tab_collections", "All collections") }
 
     /// A picture to look at: no test can tell a map from a grey square.
     private func keep(_ screenshot: XCUIScreenshot, as name: String) {
@@ -75,8 +107,8 @@ final class TripbookUITest: BaseUITest {
     }
 
     private func openTrips() {
-        find("tb_tab_trips").tap()
-        find("tb_new_trip")
+        openSection("tb_tab_trips", "All trips")
+        if !isPad { find("tb_new_trip") }
     }
 
     /// The sheet of the questions closes by itself with the last one.
@@ -84,7 +116,7 @@ final class TripbookUITest: BaseUITest {
         waitFor(mediumWait)
         let close = app.buttons["Close"].firstMatch
         if close.exists { close.tap() }
-        find("tb_new_place")
+        waitForTheList()
     }
 
     /// Another process, as after closing the app: nothing of the one before is left in memory.
@@ -98,7 +130,7 @@ final class TripbookUITest: BaseUITest {
     func testAPlaceMadeHereReachesTheServer() throws {
         launchAppAuthenticated()
         openTripbook()
-        find("tb_new_place").tap()
+        startNew("place")
         write(name("Place"), in: "tb_place_name")
         // Written and not confirmed: it is saved too.
         app.swipeUp()
@@ -114,7 +146,7 @@ final class TripbookUITest: BaseUITest {
     func testLeavingAFormWithSomethingWrittenAsks() throws {
         launchAppAuthenticated()
         openTripbook()
-        find("tb_new_place").tap()
+        startNew("place")
         write(name("Never"), in: "tb_place_name")
         app.buttons["Close"].firstMatch.tap()
         let discard = app.buttons["Discard"].firstMatch
@@ -124,7 +156,7 @@ final class TripbookUITest: BaseUITest {
         app.buttons["Close"].firstMatch.tap()
         XCTAssert(discard.waitForExistence(timeout: timeout))
         discard.tap()
-        find("tb_new_place")
+        waitForTheList()
         XCTAssertNil(try server.row("places", named: name("Never")))
     }
 
@@ -136,7 +168,7 @@ final class TripbookUITest: BaseUITest {
         find("tb_place_menu").tap()
         find("tb_place_delete").tap()
         find("tb_place_delete_confirm").tap()
-        find("tb_new_place")
+        waitForTheList()
         XCTAssertFalse(element("tb_place_\(id)").exists)
         waitForServer("the server deletes it") { try self.server.row("places", id: id) == nil }
     }
@@ -174,7 +206,7 @@ final class TripbookUITest: BaseUITest {
         card.tap()
         find("tb_place_edit")
         keep(app.screenshot(), as: "adventures_place")
-        app.navigationBars.buttons.firstMatch.tap()
+        goBack()
         find("tb_next_adventures")
         find("tb_place_\(visited)")
     }
@@ -193,6 +225,7 @@ final class TripbookUITest: BaseUITest {
     }
 
     func testACollectionOpensFromItsListAndGoesBackToIt() throws {
+        try XCTSkipIf(isPad, "It does not open on top of its list")
         let lakes = try server.add("collection", ["name": name("Ávila lakes")])
         let other = try server.add("collection", ["name": name("Other")])
         let inside = try server.add("place", ["name": name("Inside"), "latitude": 40.66, "longitude": -4.7])
@@ -201,7 +234,7 @@ final class TripbookUITest: BaseUITest {
         launchAppAuthenticated()
         openTripbook()
         find("tb_place_\(outside)", timeout: serverTimeout)
-        find("tb_tab_collections").tap()
+        openCollections()
         find("tb_collection_\(other)", timeout: serverTimeout)
         keep(app.screenshot(), as: "collections")
         find("tb_collections_view").tap()
@@ -223,9 +256,9 @@ final class TripbookUITest: BaseUITest {
         find("tb_map_all")
         Thread.sleep(forTimeInterval: 4)
         keep(app.screenshot(), as: "collection_map")
-        app.navigationBars.buttons.firstMatch.tap()
+        goBack()
         find("tb_place_\(inside)")
-        app.navigationBars.buttons.firstMatch.tap()
+        goBack()
         find("tb_collection_\(lakes)")
     }
 
@@ -254,6 +287,8 @@ final class TripbookUITest: BaseUITest {
         let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
         XCTAssert(safari.wait(for: .runningForeground, timeout: longTimeout), "The link does not open")
         app.activate()
+        // While it comes back it is not where it seems.
+        waitFor(mediumWait)
         box.tap()
         waitForServer("and then the second one") {
             try self.server.row("places", id: id)?["description"] as? String
@@ -310,8 +345,16 @@ final class TripbookUITest: BaseUITest {
         find("tb_settings").tap()
         let field = find("tb_match_radius")
         app.swipeUp()
-        field.tap()
-        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 5) + "450")
+        // At its end, or what is after the cursor would stay.
+        field.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.5)).tap()
+        if isPad {
+            for _ in 0..<5 { app.keys["delete"].firstMatch.tap() }
+            for key in ["4", "5", "0"] { app.keys[key].firstMatch.tap() }
+        } else {
+            field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 5) + "450")
+        }
+        // On an iPad the sheet goes down with the keyboard.
+        waitFor(mediumWait)
         find("tb_match_radius_save").tap()
         waitForServer("the server has the distance") { try self.server.settings()["matchRadiusM"] as? Int == 450 }
 
@@ -344,7 +387,7 @@ final class TripbookUITest: BaseUITest {
         pin.tap()
         find("tb_trips_map_card_\(trip)")
         keep(app.screenshot(), as: "trips_map")
-        app.navigationBars.buttons.firstMatch.tap()
+        goBack()
         find("tb_trips_view_summary").tap()
         find("tb_summary_totals")
         keep(app.screenshot(), as: "trips_summary")
@@ -436,7 +479,7 @@ final class TripbookUITest: BaseUITest {
         try server.delete("place", id: id)
         find("tb_star_4").tap()
         waitFor(longWait * 2)
-        app.navigationBars.buttons.firstMatch.tap()
+        goBack()
         find("tb_attention", timeout: serverTimeout).tap()
         // The ones of the runs that were cut are here too.
         while app.buttons["Discard my change"].firstMatch.waitForExistence(timeout: timeout) {
@@ -501,7 +544,7 @@ final class TripbookUITest: BaseUITest {
         try server.add("membership", ["placeId": inside, "collectionId": id])
         launchAppAuthenticated()
         openTripbook()
-        find("tb_tab_collections").tap()
+        openCollections()
         find("tb_collection_\(id)", timeout: serverTimeout).tap()
         let top = find("tb_place_\(inside)").frame.minY
         keep(app.screenshot(), as: "description_short")
@@ -529,10 +572,14 @@ final class TripbookUITest: BaseUITest {
         app.searchFields.firstMatch.tap()
         app.typeText("RARE-23")
         find("tb_tag_iosqarare23").tap()
-        // The first one closes the search, and the second one the sheet.
-        for _ in 0..<2 {
-            app.navigationBars.element(boundBy: app.navigationBars.count - 1).buttons.firstMatch.tap()
-            Thread.sleep(forTimeInterval: 1)
+        if isPad {
+            app.navigationBars["Tags"].buttons["Close"].firstMatch.tap()
+        } else {
+            // The first one closes the search, and the second one the sheet.
+            for _ in 0..<2 {
+                app.navigationBars.element(boundBy: app.navigationBars.count - 1).buttons.firstMatch.tap()
+                Thread.sleep(forTimeInterval: 1)
+            }
         }
         keep(app.screenshot(), as: "tags_chosen")
         // Chosen, so it is at hand now.
@@ -571,7 +618,7 @@ final class TripbookUITest: BaseUITest {
         app.launch()
         openTripbook()
         keep(app.screenshot(), as: "large_places")
-        find("tb_new_place").tap()
+        startNew("place")
         write(name("Big"), in: "tb_place_name")
         for part in 1...4 {
             keep(app.screenshot(), as: "large_place_form\(part)")
@@ -610,7 +657,7 @@ final class TripbookUITest: BaseUITest {
         find("tb_trip_menu").tap()
         find("tb_trip_delete").tap()
         find("tb_trip_delete_confirm").tap()
-        find("tb_new_trip")
+        XCTAssert(element("tb_trip_menu").waitForNonExistence(timeout: longTimeout), "The trip is still open")
         XCTAssertFalse(element("tb_trip_\(trip)").exists)
         XCTAssertNotNil(try server.row("trips", id: trip), "It is not offline")
         relaunch(offline: false)
@@ -647,13 +694,13 @@ final class TripbookUITest: BaseUITest {
         openTripbook()
         relaunch(offline: true)
         openTripbook()
-        find("tb_new_place").tap()
+        startNew("place")
         write(name("Offline"), in: "tb_place_name")
         find("tb_place_save").tap()
         XCTAssert(isShown(name("Offline")))
 
         openTrips()
-        find("tb_new_trip").tap()
+        startNew("trip")
         write(name("Trip"), in: "tb_trip_name")
         find("tb_trip_save").tap()
         XCTAssert(app.buttons["Add stop"].firstMatch.waitForExistence(timeout: longTimeout), "The trip did not open")

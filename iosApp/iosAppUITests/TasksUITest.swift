@@ -267,7 +267,7 @@ final class TasksUITest: BaseUITest {
 
         choose("task_duplicate", for: "qa outer")
         // With what it has inside.
-        for _ in 0..<30 where try server.tasks().filter({ $0.contains("SUMMARY:qa inner") }).count < 2 { waitFor(1) }
+        try waitUntil(30) { try server.tasks().filter { $0.contains("SUMMARY:qa inner") }.count > 1 }
         XCTAssertEqual(try server.tasks().filter { $0.contains("SUMMARY:qa inner") }.count, 2)
         XCTAssertEqual(try server.tasks().filter { $0.contains("SUMMARY:qa outer") }.count, 2)
     }
@@ -300,7 +300,7 @@ final class TasksUITest: BaseUITest {
         app.buttons["task_more"].tap()
         app.buttons["task_delete"].tap()
         // It does not go until it cannot be taken back.
-        for _ in 0..<40 where try server.tasks().contains(where: { $0.contains("UID:qa-bin") }) { waitFor(1) }
+        try waitUntil(40) { try !server.tasks().contains { $0.contains("UID:qa-bin") } }
 
         app.buttons["tasks_list_menu"].firstMatch.tap()
         tap("tasks_share_list")
@@ -317,7 +317,135 @@ final class TasksUITest: BaseUITest {
         try server.waitForTask(with: "UID:qa-bin")
     }
 
+    /// The same things, now to leave the task without them.
+    func testDetail_whatItHas_isTakenAwayFromIt() throws {
+        try server.put("qa-less", "qa less", lines: [
+            "DUE;VALUE=DATE:20270105", "RRULE:FREQ=WEEKLY", "LOCATION:Calle Mayor 1", "X-OTHER-APP:keep me",
+            "BEGIN:VALARM", "ACTION:DISPLAY", "DESCRIPTION:x", "TRIGGER;RELATED=END:-PT15H", "END:VALARM"
+        ])
+        launchAppAuthenticated()
+        openList()
+        openTask("qa less")
+
+        tap("task_repeat")
+        tap("tasks_repeat_stop")
+        try server.waitForTask("qa-less", without: "RRULE")
+        tap("task_reminders")
+        let remove = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Remove '")).firstMatch
+        XCTAssert(remove.waitForExistence(timeout: timeout), "The reminder cannot be removed")
+        remove.tap()
+        tap("tasks_reminders_save")
+        try server.waitForTask("qa-less", without: "BEGIN:VALARM")
+        tap("task_due")
+        tap("tasks_remove_date")
+        tap("tasks_save_dates")
+        try server.waitForTask("qa-less", without: "DUE")
+        try server.waitForTask(with: "UID:qa-less", "LOCATION:Calle Mayor 1", "X-OTHER-APP:keep me")
+    }
+
+    func testTags_areWritten_andTheListIsFilteredByThem() throws {
+        try server.put("qa-tagged", "qa tagged")
+        try server.put("qa-plain", "qa plain", lines: ["CATEGORIES:qaworkshop"])
+        launchAppAuthenticated()
+        openList()
+        openTask("qa tagged")
+        add("tags")
+        write("qahome", in: "tasks_new_tag")
+        tap("tasks_save_tags")
+        try server.waitForTask(with: "UID:qa-tagged", "CATEGORIES:qahome")
+        if app.navigationBars.buttons["BackButton"].exists { goBack() }
+
+        tap("tasks_filter")
+        tap("tasks_filter_qahome")
+        tap("tasks_close")
+        XCTAssert(row("qa tagged").waitForExistence(timeout: timeout))
+        XCTAssertFalse(row("qa plain").exists, "The ones without the tag are seen too")
+    }
+
+    /// What can be said of who sees it, and what the other one can really do each time.
+    func testSharing_toRead_thenToWrite_thenNotAtAll() throws {
+        try XCTSkipUnless(E2ETestConfig.hasSharingAccounts, "There is no other test account")
+        launchAppAuthenticated()
+        openList()
+        app.buttons["tasks_list_menu"].firstMatch.tap()
+        tap("tasks_share_list")
+        write(E2ETestConfig.accountB.username, in: "tasks_share_search")
+        tap("tasks_share_found_0")
+        waitUntil(20) { server.isShared() }
+        XCTAssert(server.isShared(), "The other one does not see it")
+        XCTAssertFalse(app.staticTexts["Nobody with that name"].waitForExistence(timeout: 2), "It still looks for them")
+        XCTAssertFalse(server.putAsTheOther("qa-theirs", "qa theirs"), "It was only to read")
+
+        let canEdit = app.switches["Can edit"].firstMatch
+        XCTAssert(canEdit.waitForExistence(timeout: timeout), "It cannot be let to edit")
+        canEdit.switches.firstMatch.exists ? canEdit.switches.firstMatch.tap() : canEdit.tap()
+        var isWritten = false
+        waitUntil(20) {
+            isWritten = server.putAsTheOther("qa-theirs", "qa theirs")
+            return isWritten
+        }
+        XCTAssert(isWritten, "The other one cannot write")
+
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Stop sharing with'")).firstMatch.tap()
+        waitUntil(20) { !server.isShared() }
+        XCTAssertFalse(server.isShared(), "The other one still sees it")
+        XCTAssert(waitForText("Only you see it"))
+    }
+
+    func testList_isEdited_andOneOfItsTasksGoesForGood() throws {
+        try server.put("qa-never", "qa never")
+        launchAppAuthenticated()
+        openList()
+        app.buttons["tasks_list_menu"].firstMatch.tap()
+        tap("tasks_edit_list")
+        write(" new", in: "tasks_list_name")
+        tap("tasks_create_list")
+        try waitUntil(20) { try server.nameOfList() != server.listName }
+        // It still begins with the same: the rest of the tests find it.
+        XCTAssertEqual(try server.nameOfList(), server.listName + " new")
+
+        choose("task_delete", for: "qa never")
+        try waitUntil(40) { try !server.tasks().contains { $0.contains("UID:qa-never") } }
+        if app.navigationBars.buttons["BackButton"].exists { goBack() }
+        let trash = app.buttons["tasks_trash"]
+        for _ in 0..<6 where !isOnScreen(trash) { app.swipeUp() }
+        trash.tap()
+        let delete = app.buttons["Delete qa never for good"].firstMatch
+        XCTAssert(delete.waitForExistence(timeout: longTimeout), "What was deleted is not in the bin")
+        delete.tap()
+        app.alerts.buttons["Delete"].firstMatch.tap()
+        XCTAssert(delete.waitForNonExistence(timeout: longTimeout), "It is still in the bin")
+    }
+
+    func testExport_asksWhereToKeepTheFile() throws {
+        try server.put("qa-file", "qa file")
+        launchAppAuthenticated()
+        openList()
+        choose("task_export", for: "qa file")
+        let save = app.buttons["Move"].exists ? app.buttons["Move"] : app.buttons["Save"]
+        XCTAssert(save.waitForExistence(timeout: longTimeout), "It does not ask where to keep it")
+        let name = NSPredicate(format: "value CONTAINS 'qa file' OR label CONTAINS 'qa file'")
+        XCTAssert(app.descendants(matching: .any).matching(name).firstMatch.exists, "It has another name")
+    }
+
     // MARK: - Steps
+
+    /// Looks each second, `times` at most: what it is about is checked afterwards.
+    private func waitUntil(_ times: Int, _ condition: () throws -> Bool) rethrows {
+        for _ in 0..<times {
+            if try condition() { return }
+            waitFor(1)
+        }
+    }
+
+    /// Goes down until it is in view: what is far below in a list is not made until it is near.
+    private func reach(_ element: XCUIElement, _ name: String) {
+        if !element.waitForExistence(timeout: 6) {
+            for _ in 0..<6 where !element.exists { app.swipeUp() }
+        }
+        XCTAssert(element.waitForExistence(timeout: longTimeout), "There is no '\(name)' on screen")
+        for _ in 0..<6 where !isOnScreen(element) { app.swipeUp() }
+    }
 
     private func openList() {
         let tile = app.buttons["home_tile_tasks"]
@@ -338,10 +466,8 @@ final class TasksUITest: BaseUITest {
     }
 
     private func openTask(_ title: String) {
-        let row = row(title)
-        XCTAssert(row.waitForExistence(timeout: longTimeout), "'\(title)' did not come from the server")
-        for _ in 0..<6 where !isOnScreen(row) { app.swipeUp() }
-        row.tap()
+        reach(row(title), title)
+        row(title).tap()
         XCTAssert(app.descendants(matching: .any)["task_title"].waitForExistence(timeout: timeout), "It did not open")
     }
 
@@ -356,8 +482,7 @@ final class TasksUITest: BaseUITest {
 
     private func tap(_ identifier: String) {
         let button = app.descendants(matching: .any)[identifier].firstMatch
-        XCTAssert(button.waitForExistence(timeout: timeout), "There is no \(identifier)")
-        for _ in 0..<4 where !isOnScreen(button) { app.swipeUp() }
+        reach(button, identifier)
         button.tap()
         waitFor(shortWait)
     }
@@ -370,9 +495,8 @@ final class TasksUITest: BaseUITest {
     }
 
     private func choose(_ action: String, for title: String) {
-        let row = row(title)
-        XCTAssert(row.waitForExistence(timeout: longTimeout), "'\(title)' is not there")
-        row.press(forDuration: 1.2)
+        reach(row(title), title)
+        row(title).press(forDuration: 1.2)
         tap(action)
     }
 
