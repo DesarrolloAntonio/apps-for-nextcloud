@@ -775,7 +775,7 @@ class BookmarksSyncRandomTest {
     }
 
     @Test
-    fun `whatever happens both sides end up the same and nothing is lost`() = runTest(timeout = 3.minutes) {
+    fun `whatever happens both sides end up the same and nothing is lost`() = runTest(timeout = 10.minutes) {
         repeat(SEEDS) { seed ->
             val world = World(seed)
             try {

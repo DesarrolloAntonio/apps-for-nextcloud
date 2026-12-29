@@ -50,8 +50,8 @@ class TripbookPlacesE2ETest : TripbookE2EBase() {
         openTripbook()
         find("tb_tab_collections").click()
         find("tb_collection_${ids.first()}")
-        // To the very end: one that is under the bar of the tabs cannot be tapped.
-        repeat(8) { find("tb_collections").scroll(Direction.DOWN, 0.6f) }
+        // To the very end: one that is under the bar of the tabs cannot be tapped. Nor does a drag start on that bar.
+        repeat(8) { find("tb_collections").apply { setGestureMarginPercentage(0.2f) }.scroll(Direction.DOWN, 0.6f) }
         find("tb_collection_${ids.last()}").click()
         findText("QA_Inside")
         assertNull("a place of no collection is in it", device.findObject(By.text("QA_Outside")))
@@ -73,7 +73,7 @@ class TripbookPlacesE2ETest : TripbookE2EBase() {
         assertNull("it arrived without coming back", waitFresh(By.text("QA_Meanwhile"), 4_000))
         device.pressHome()
         waitFor(3_000)
-        launchApp()
+        comeBackToTheApp()
         findText("QA_Meanwhile")
     }
 

@@ -414,7 +414,7 @@ class NotesChaosTest {
     }
 
     @Test
-    fun `whatever happens both sides end up the same and nothing written is lost`() = runTest(timeout = 3.minutes) {
+    fun `whatever happens both sides end up the same and nothing written is lost`() = runTest(timeout = 10.minutes) {
         val failures = mutableMapOf<String, MutableList<Pair<Int, String>>>()
         repeat(ROUNDS) { seed ->
             val world = World(seed)

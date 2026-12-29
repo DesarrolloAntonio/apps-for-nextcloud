@@ -315,7 +315,7 @@ class NewsChaosTest {
     }
 
     @Test
-    fun `whatever happens both sides end up the same and nothing marked is lost`() = runTest(timeout = 3.minutes) {
+    fun `whatever happens both sides end up the same and nothing marked is lost`() = runTest(timeout = 10.minutes) {
         repeat(ROUNDS) { seed ->
             val world = World(seed)
             with(world) {

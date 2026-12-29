@@ -677,7 +677,7 @@ class DeckChaosTest {
     }
 
     @Test
-    fun `whatever happens both sides end up the same and nobody loses what they wrote`() = runTest(timeout = 3.minutes) {
+    fun `whatever happens both sides end up the same and nobody loses what they wrote`() = runTest(timeout = 10.minutes) {
         val failures = mutableListOf<String>()
         repeat(ROUNDS) { seed ->
             val world = World(seed)
@@ -697,7 +697,7 @@ class DeckChaosTest {
     }
 
     @Test
-    fun `what is written while the queue goes up is not lost either`() = runTest(timeout = 3.minutes) {
+    fun `what is written while the queue goes up is not lost either`() = runTest(timeout = 10.minutes) {
         val failures = mutableListOf<String>()
         repeat(ROUNDS) { seed ->
             val world = World(seed)

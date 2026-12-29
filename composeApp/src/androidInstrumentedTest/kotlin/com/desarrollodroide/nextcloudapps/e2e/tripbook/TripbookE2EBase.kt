@@ -1,5 +1,6 @@
 package com.desarrollodroide.nextcloudapps.e2e.tripbook
 
+import android.app.ActivityManager
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.BySelector
@@ -52,6 +53,12 @@ abstract class TripbookE2EBase : BaseE2ETest() {
         find("tb_new_place")
         // Until the screen has finished coming in: the app does not open anything from one that is still on its way.
         waitFor(1_000)
+    }
+
+    /** The way it was left. Launching it again starts from the home screen. */
+    protected fun comeBackToTheApp() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        context.getSystemService(ActivityManager::class.java).appTasks.first().moveToFront()
     }
 
     protected fun openPlace(placeId: String) {
