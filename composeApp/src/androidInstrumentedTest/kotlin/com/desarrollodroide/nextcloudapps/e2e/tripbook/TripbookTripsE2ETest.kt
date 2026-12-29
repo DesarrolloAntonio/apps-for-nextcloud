@@ -50,6 +50,20 @@ class TripbookTripsE2ETest : TripbookE2EBase() {
     }
 
     @Test
+    fun aFingerAtTheEdgeOfTheButtonsDoesNotOpenTheMapBehind() {
+        openTrip(TripbookFixture.createTrip("QA_Edge", "2026-07-10", "2026-07-10"))
+        val menu = find("tb_trip_menu").visibleBounds
+        device.click(menu.centerX(), menu.bottom - 4)
+        find("tb_trip_edit")
+        device.pressBack()
+        assertTrue(isGone(By.res("tb_trip_edit")))
+        // Not on the button: it stays in the trip, without the map.
+        device.click(menu.right + 8, menu.centerY())
+        find("tb_trip_menu").click()
+        find("tb_trip_edit")
+    }
+
+    @Test
     fun aPlaceNearAStopIsSuggestedAndNotDecided() {
         TripbookFixture.createPlace(PlaceDraft(name = "QA_Bled", latitude = 46.3636, longitude = 14.0938))
         val trip = TripbookFixture.createTrip("QA_Alps", "2026-07-10", "2026-07-10")

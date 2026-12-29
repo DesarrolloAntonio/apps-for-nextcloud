@@ -11,6 +11,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 
@@ -41,7 +42,11 @@ fun TopBarButton(
                 containerColor = MaterialTheme.colorScheme.surfaceVariant,
                 contentColor = contentColor
             ),
-            modifier = buttonModifier.semantics { this.contentDescription = contentDescription }
+            modifier = buttonModifier
+                // All of its 48dp are the button's. Over something that can be tapped, like a map or a photo, what is
+                // beyond the circle would go to that.
+                .pointerInput(Unit) {}
+                .semantics { this.contentDescription = contentDescription }
         ) {
             Icon(imageVector = icon, contentDescription = null)
         }

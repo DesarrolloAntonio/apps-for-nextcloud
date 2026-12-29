@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -56,6 +57,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -464,15 +466,18 @@ private fun TripTopBar(
     chips: @Composable () -> Unit,
 ) {
     val background = MaterialTheme.colorScheme.background
-    Column(Modifier.fillMaxWidth().then(if (isBar) Modifier.background(background) else Modifier).statusBarsPadding()) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.fillMaxWidth().height(BAR_HEIGHT).padding(horizontal = 8.dp)
-        ) {
+    // What is under the bar cannot be seen, so it is not to be tapped either.
+    val bar = if (isBar) Modifier.background(background).pointerInput(Unit) {} else Modifier
+    // A finger that misses a button by little does not want the map that is behind.
+    val aroundButtons = Modifier.fillMaxHeight().pointerInput(Unit) {}.padding(horizontal = 8.dp)
+    Column(Modifier.fillMaxWidth().then(bar).statusBarsPadding()) {
+        Row(modifier = Modifier.fillMaxWidth().height(BAR_HEIGHT)) {
             if (onBackClick != null) {
-                TopBarButton(Icons.AutoMirrored.Filled.ArrowBack, stringResource(UiR.string.common_back), onBackClick)
+                Box(aroundButtons, contentAlignment = Alignment.Center) {
+                    TopBarButton(Icons.AutoMirrored.Filled.ArrowBack, stringResource(UiR.string.common_back), onBackClick)
+                }
             }
-            Box(Modifier.weight(1f).padding(horizontal = 8.dp)) {
+            Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.CenterStart) {
                 // On a tablet the title is right under the bar.
                 if (isBar && onBackClick != null) {
                     Text(
@@ -484,11 +489,13 @@ private fun TripTopBar(
                     )
                 }
             }
-            TopBarButton(
-                Icons.Filled.Share, stringResource(R.string.tripbook_share_trip), { overlays.sheet = TripSheet.SHARE },
-                Modifier.testTag("tb_trip_share")
-            )
-            TripMenu(trip, download, actions, overlays)
+            Row(aroundButtons, verticalAlignment = Alignment.CenterVertically) {
+                TopBarButton(
+                    Icons.Filled.Share, stringResource(R.string.tripbook_share_trip), { overlays.sheet = TripSheet.SHARE },
+                    Modifier.testTag("tb_trip_share")
+                )
+                TripMenu(trip, download, actions, overlays)
+            }
         }
         chips()
     }
