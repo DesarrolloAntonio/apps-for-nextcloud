@@ -2,9 +2,9 @@ package com.desarrollodroide.nextcloudapps.feature.ui.components
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -17,6 +17,7 @@ import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
@@ -25,14 +26,21 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
 
-/** A tab without its label, with the air around its icon. */
-private val TAB_WIDTH = 56.dp
+/** The air at each side of a tab. */
+private val TAB_MARGIN = 16.dp
+
+/** The same where there is little room: with the icon it is as wide as a finger needs, and no less. */
+private val NARROW_TAB_MARGIN = 12.dp
+
+private val TAB_ICON_WIDTH = 24.dp
+
+private val TAB_VERTICAL_MARGIN = 8.dp
 
 /** The button next to the bar, with the gap between both. */
 private val FAB_WIDTH = 64.dp
@@ -61,7 +69,8 @@ data class FloatingTab(
  * A floating bar of mutually exclusive tabs, for the bottom of a screen.
  *
  * Only the SELECTED tab shows its label, which expands horizontally: that way several tabs and the [actions] fit in the
- * width of a phone. If there is not enough room for it, it gets a little smaller, or only the icon is left.
+ * width of a phone. In a narrow one the tabs are closer to each other, then the labels get a little smaller, and at last
+ * there are only icons. It is the same for all of them: see [tabsLook].
  *
  * It uses the native [HorizontalFloatingToolbar], which brings its own pill container: a blurred bar behind it would
  * paint the background twice.
@@ -82,9 +91,9 @@ fun FloatingTabs(
 ) {
     BoxWithConstraints(modifier = modifier, contentAlignment = Alignment.Center) {
         val fabWidth = if (floatingActionButton == null) 0.dp else FAB_WIDTH
-        val labelRoom = maxWidth - AROUND_WIDTH - TAB_WIDTH * tabs.size - fabWidth
+        val look = tabsLook(tabs.map { it.label }, room = maxWidth - AROUND_WIDTH - fabWidth)
         val content: @Composable RowScope.() -> Unit = {
-            tabs.forEach { FloatingTabButton(it, labelRoom) }
+            tabs.forEach { FloatingTabButton(it, look) }
             actions()
         }
         if (floatingActionButton != null) {
@@ -101,7 +110,7 @@ fun FloatingTabs(
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun FloatingTabButton(tab: FloatingTab, labelRoom: Dp) {
+private fun FloatingTabButton(tab: FloatingTab, look: TabsLook) {
     ToggleButton(
         checked = tab.selected,
         onCheckedChange = { isChecked -> if (isChecked) tab.onClick() },
@@ -110,26 +119,23 @@ private fun FloatingTabButton(tab: FloatingTab, labelRoom: Dp) {
             shape = CircleShape,
             pressedShape = CircleShape,
             checkedShape = CircleShape
-        )
+        ),
+        contentPadding = PaddingValues(horizontal = look.margin, vertical = TAB_VERTICAL_MARGIN)
     ) {
         Icon(imageVector = tab.icon, contentDescription = tab.label)
-        val room = labelRoom - ButtonDefaults.IconSpacing
-        val style = styleToFit(tab.label, room)
         val shown by animateFloatAsState(
-            targetValue = if (tab.selected && style != null) 1f else 0f,
+            targetValue = if (tab.selected && look.label != null) 1f else 0f,
             animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec()
         )
         if (shown > 0f) {
             Text(
                 text = tab.label,
-                style = style ?: LocalTextStyle.current,
+                style = look.label ?: LocalTextStyle.current,
                 modifier = Modifier
                     .clipToBounds()
                     .widthShown { shown }
-                    .padding(start = ButtonDefaults.IconSpacing)
-                    .widthIn(max = room),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                    .padding(start = ButtonDefaults.IconSpacing),
+                maxLines = 1
             )
         }
     }
@@ -147,22 +153,42 @@ private fun Modifier.widthShown(fraction: () -> Float) = layout { measurable, co
     layout(width, placeable.height) { placeable.place(width - placeable.width, 0) }
 }
 
-/**
- * The style with which the label fits in [room]: with a big font, or in a narrow phone, the bar would not fit on the
- * screen. Null if it would have to be too small to be read: then the icon goes alone.
- */
+/** How the tabs of a bar are drawn: all of them the same, or one would show its name when it is touched and another not. */
+private class TabsLook(
+    /** The air at each side of the icon. */
+    val margin: Dp,
+    /** Null if the labels do not fit: then the icons go alone. */
+    val label: TextStyle?
+)
+
+/** The look with which the tabs and the longest of their [labels] fit in [room]. */
 @Composable
-private fun styleToFit(label: String, room: Dp): TextStyle? {
-    val style = LocalTextStyle.current
-    val width = rememberTextMeasurer().measure(label, style, maxLines = 1).size.width
+private fun tabsLook(labels: List<String>, room: Dp): TabsLook {
+    val style = MaterialTheme.typography.labelLarge
+    val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
-    val fit = with(density) { (room.toPx() - 1) / width }
-    if (fit >= 1) return style
-    if (fit < SMALLEST_FIT / density.fontScale) return null
-    fun TextUnit.fitted() = if (isSp) with(density) { (toPx() * fit).toSp() } else this
-    return style.copy(
-        fontSize = style.fontSize.fitted(),
-        letterSpacing = style.letterSpacing.fitted(),
-        lineHeight = style.lineHeight.fitted()
-    )
+    return remember(labels, room, style, measurer, density) {
+        with(density) {
+            val longest = labels.maxOf { measurer.measure(it, style, maxLines = 1).size.width }
+            // How much of the longest label fits: with 1 or more, all of it.
+            fun fit(margin: Dp): Float {
+                val tabs = (TAB_ICON_WIDTH + margin * 2) * labels.size
+                return ((room - tabs - ButtonDefaults.IconSpacing).toPx() - 1) / longest
+            }
+
+            val narrow = fit(NARROW_TAB_MARGIN)
+            when {
+                fit(TAB_MARGIN) >= 1 -> TabsLook(TAB_MARGIN, style)
+                narrow >= 1 -> TabsLook(NARROW_TAB_MARGIN, style)
+                // With a big font of the system it may get smaller: it is still as big as the normal one.
+                narrow >= SMALLEST_FIT / fontScale -> TabsLook(NARROW_TAB_MARGIN, style.scaled(narrow, this))
+                else -> TabsLook(NARROW_TAB_MARGIN, label = null)
+            }
+        }
+    }
+}
+
+private fun TextStyle.scaled(by: Float, density: Density): TextStyle {
+    fun TextUnit.scaled() = if (isSp) with(density) { (toPx() * by).toSp() } else this
+    return copy(fontSize = fontSize.scaled(), letterSpacing = letterSpacing.scaled(), lineHeight = lineHeight.scaled())
 }
