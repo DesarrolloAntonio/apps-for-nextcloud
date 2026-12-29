@@ -38,6 +38,8 @@ struct ShareTaskListSheet: View {
         .disabled(state.isBusy && state.sharees != nil)
         .onAppear { lists.viewModel.openSharing(listId: list.id) }
         .onChange(of: query) { lists.viewModel.findPeople(query: query) }
+        // Whoever was looked for sees it now, and there is nobody else with that name.
+        .onChange(of: state.sharees?.count) { if state.people.isEmpty { query = "" } }
         .onDisappear { lists.viewModel.clearError() }
     }
 

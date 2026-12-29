@@ -56,6 +56,8 @@ internal fun ShareListSheet(
 ) {
     var query by rememberSaveable { mutableStateOf("") }
     LaunchedEffect(list.id) { viewModel.openSharing(list.id) }
+    // Whoever was looked for sees it now, and there is nobody else with that name.
+    LaunchedEffect(state.sharees) { if (state.people.isEmpty()) query = "" }
     TasksSheet(onDismiss, title = list.name) {
         OutlinedTextField(
             value = query,
