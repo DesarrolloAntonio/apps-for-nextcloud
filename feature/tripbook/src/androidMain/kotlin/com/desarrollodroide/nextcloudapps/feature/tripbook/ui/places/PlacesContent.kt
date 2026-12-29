@@ -25,6 +25,7 @@ import androidx.compose.material.icons.filled.SearchOff
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -81,6 +82,7 @@ data class PlacesActions(
     val onStatusChange: (PlaceStatus?) -> Unit,
     val onSortChange: (PlaceSort) -> Unit,
     val onFiltersClick: () -> Unit,
+    val onSettingsClick: () -> Unit,
     val onClearFilter: () -> Unit,
     val onRefresh: () -> Unit,
     val onAttentionClick: () -> Unit,
@@ -116,9 +118,7 @@ fun PlacesContent(
             BackdropBlurTopBar(state = blur) {
                 AppPaneBar(
                     title = collection?.collection?.name ?: stringResource(R.string.tripbook_places),
-                    subtitle = collection?.let {
-                        it.collection.description?.takeIf(String::isNotBlank) ?: placeCountText(it.placeCount)
-                    },
+                    subtitle = collection?.let { placeCountText(it.placeCount) },
                     onBackClick = onBackClick,
                     actions = {
                         PendingButton(state, actions.onRefresh)
@@ -135,6 +135,13 @@ fun PlacesContent(
                                 onSeeOnMap = actions.onSeeOnMap,
                                 onEdit = { actions.onEditCollection(collection.collection) },
                                 onDelete = { actions.onDeleteCollection(collection.collection) }
+                            )
+                        } else {
+                            TopBarButton(
+                                icon = Icons.Outlined.Settings,
+                                contentDescription = stringResource(R.string.tripbook_settings),
+                                onClick = actions.onSettingsClick,
+                                modifier = Modifier.testTag("tb_settings")
                             )
                         }
                     }
@@ -210,6 +217,11 @@ private fun LazyGridScope.header(state: TripbookUiState, actions: PlacesActions)
         wide("attention") {
             AttentionBanner(state.attention.size, actions.onAttentionClick)
         }
+    }
+    val description = state.openCollection?.collection?.description?.trim().orEmpty()
+    // What is being looked for goes first.
+    if (description.isNotEmpty() && state.filter.query.isBlank()) {
+        wide("description") { CollectionDescription(description) }
     }
     if (!state.filter.isActive && state.nextAdventures.isNotEmpty()) {
         wide("next") {
@@ -356,7 +368,8 @@ fun AppChip(
 
 private val previewActions = PlacesActions(
     onPlaceClick = {}, onNewPlace = {}, onQueryChange = {}, onStatusChange = {}, onSeeOnMap = {},
-    onSortChange = {}, onFiltersClick = {}, onClearFilter = {}, onRefresh = {}, onAttentionClick = {},
+    onSortChange = {}, onFiltersClick = {}, onSettingsClick = {}, onClearFilter = {}, onRefresh = {},
+    onAttentionClick = {},
     onEditCollection = {}, onDeleteCollection = {}
 )
 

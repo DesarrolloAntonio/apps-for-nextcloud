@@ -4,9 +4,7 @@ import ComposeApp
 /// The filters change the list behind the sheet at once, so that the button can say how many places are left.
 struct PlaceFiltersSheet: View {
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.colorScheme) private var colorScheme
     @ObservedObject var model: TripbookViewModelWrapper
-    @State private var isChoosingHome = false
 
     private var state: TripbookUiState { model.state }
     private var filter: PlaceFilter { model.state.filter }
@@ -32,7 +30,8 @@ struct PlaceFiltersSheet: View {
                             .accessibilityIdentifier("tb_sort")
                         }
                     }
-                    driveTime
+                    // There are no drive times without a home. One that is still set has to be in view to take it away.
+                    if state.library.settings.home != nil || filter.maxDriveMinutes != nil { driveTime }
                     section("Category") { categories }
                     section("Rating") { ratings }
                     if !state.library.tags.isEmpty { section("Tags") { tags } }
@@ -63,13 +62,6 @@ struct PlaceFiltersSheet: View {
                 }
             }
         }
-        .sheet(isPresented: $isChoosingHome) {
-            LocationPicker(
-                initial: state.library.settings.home.map { GeoPoint(latitude: $0.lat, longitude: $0.lon) },
-                nearby: state.library.places.compactMap(\.place.point),
-                style: .home
-            ) { model.viewModel.setHome(home: HomePoint(lat: $0.latitude, lon: $0.longitude, label: nil)) }
-        }
         .tripbookMessages(model)
     }
 
@@ -87,33 +79,13 @@ struct PlaceFiltersSheet: View {
     // MARK: - Drive time
 
     private var driveTime: some View {
-        let home = state.library.settings.home
-        let s = MistScheme.current(colorScheme)
-        return VStack(spacing: 0) {
+        VStack(spacing: 0) {
             MistGroupLabel(String(localized: "Drive time from home"))
             MistGroup {
-                VStack(alignment: .leading, spacing: 10) {
-                    if home != nil {
-                        DriveTimeSlider(minutes: filter.maxDriveMinutes?.intValue) {
-                            set(filter.with(maxDriveMinutes: .some($0)))
-                        }
-                    } else {
-                        Text("Set your home to see how long it takes to get to each place.")
-                            .font(.subheadline)
-                            .foregroundStyle(s.secondary)
-                    }
-                    HStack(spacing: 20) {
-                        Button(home == nil ? "Set home" : "Change home") { isChoosingHome = true }
-                            .accessibilityIdentifier("tb_home")
-                        if home != nil {
-                            Button("Remove home") { model.viewModel.setHome(home: nil) }
-                        }
-                    }
-                    .font(.subheadline.weight(.semibold))
-                    .buttonStyle(.borderless)
+                DriveTimeSlider(minutes: filter.maxDriveMinutes?.intValue) {
+                    set(filter.with(maxDriveMinutes: .some($0)))
                 }
                 .padding(18)
-                .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
     }

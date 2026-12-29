@@ -21,6 +21,7 @@ enum TripbookSheet: Identifiable {
     case importPhotos(String)
     case share(String)
     case filters
+    case settings
     case attention
     case collection(PlaceCollection)
 
@@ -40,6 +41,7 @@ enum TripbookSheet: Identifiable {
         case .importPhotos(let id): return "import-\(id)"
         case .share(let id): return "share-\(id)"
         case .filters: return "filters"
+        case .settings: return "settings"
         case .attention: return "attention"
         case .collection(let collection): return "collection-\(collection.id)"
         }
@@ -124,6 +126,8 @@ private struct TripbookSheets: ViewModifier {
             ) { viewModel.saveCollection(collection: $0, before: $1) }
         case .filters:
             PlaceFiltersSheet(model: model)
+        case .settings:
+            TripbookSettingsSheet(model: model)
         case .attention:
             AttentionSheet(model: model)
         default:

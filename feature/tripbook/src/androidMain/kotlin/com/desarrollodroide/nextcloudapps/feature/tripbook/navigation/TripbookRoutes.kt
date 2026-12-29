@@ -10,6 +10,7 @@ object TripbookRoutes {
     const val PLACE_FORM = "tripbook_place_form?$PLACE_ID={$PLACE_ID}"
 
     const val TRIP = "tripbook_trip/{$TRIP_ID}"
+    const val SETTINGS = "tripbook_settings"
 
     fun trip(tripId: String) = "tripbook_trip/$tripId"
 

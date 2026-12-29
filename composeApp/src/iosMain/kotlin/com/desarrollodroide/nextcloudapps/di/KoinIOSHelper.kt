@@ -5,10 +5,12 @@ import com.desarrollodroide.nextcloudapps.domain.usecase.tripbook.cluster
 import com.desarrollodroide.nextcloudapps.domain.usecase.tripbook.lines
 import com.desarrollodroide.nextcloudapps.domain.usecase.tripbook.matching
 import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.models.PickedImage
+import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.models.AddressSearchUiState
 import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.models.PlaceFormUiState
 import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.models.TripImportUiState
 import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.models.TripShareUiState
 import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.models.TripbookUiState
+import com.desarrollodroide.nextcloudapps.feature.tripbook.viewmodel.AddressSearchViewModel
 import com.desarrollodroide.nextcloudapps.feature.tripbook.viewmodel.PlaceFormViewModel
 import com.desarrollodroide.nextcloudapps.feature.tripbook.viewmodel.TripImportViewModel
 import com.desarrollodroide.nextcloudapps.feature.tripbook.viewmodel.TripShareViewModel
@@ -113,6 +115,7 @@ class KoinIOSHelper : KoinComponent {
     private var notesViewModelRef: NotesViewModel? = null
     private var tripbookViewModelRef: TripbookViewModel? = null
     private var placeFormViewModelRef: PlaceFormViewModel? = null
+    private var addressSearchViewModelRef: AddressSearchViewModel? = null
     private var tripImportViewModelRef: TripImportViewModel? = null
     private var tripShareViewModelRef: TripShareViewModel? = null
     private var tasksViewModelRef: TasksViewModel? = null
@@ -127,6 +130,8 @@ class KoinIOSHelper : KoinComponent {
         get() = tripbookViewModelRef ?: get<TripbookViewModel>().also { tripbookViewModelRef = it }
     private val placeFormViewModel: PlaceFormViewModel
         get() = placeFormViewModelRef ?: get<PlaceFormViewModel>().also { placeFormViewModelRef = it }
+    private val addressSearchViewModel: AddressSearchViewModel
+        get() = addressSearchViewModelRef ?: get<AddressSearchViewModel>().also { addressSearchViewModelRef = it }
     private val tripImportViewModel: TripImportViewModel
         get() = tripImportViewModelRef ?: get<TripImportViewModel>().also { tripImportViewModelRef = it }
     private val tripShareViewModel: TripShareViewModel
@@ -147,7 +152,8 @@ class KoinIOSHelper : KoinComponent {
     fun resetFeatureViewModels() {
         val old = listOfNotNull(
             upcomingCardsViewModelRef, bookmarksViewModelRef, notesViewModelRef, tripbookViewModelRef,
-            placeFormViewModelRef, tripImportViewModelRef, tripShareViewModelRef, tasksViewModelRef
+            placeFormViewModelRef, addressSearchViewModelRef, tripImportViewModelRef, tripShareViewModelRef,
+            tasksViewModelRef
         )
         MainScope().launch {
             delay(30.seconds)
@@ -158,6 +164,7 @@ class KoinIOSHelper : KoinComponent {
         notesViewModelRef = null
         tripbookViewModelRef = null
         placeFormViewModelRef = null
+        addressSearchViewModelRef = null
         tripImportViewModelRef = null
         tripShareViewModelRef = null
         tasksViewModelRef = null
@@ -184,6 +191,8 @@ class KoinIOSHelper : KoinComponent {
     fun getTripbookViewModel(): TripbookViewModel = tripbookViewModel
 
     fun getPlaceFormViewModel(): PlaceFormViewModel = placeFormViewModel
+
+    fun getAddressSearchViewModel(): AddressSearchViewModel = addressSearchViewModel
 
     fun getTripImportViewModel(): TripImportViewModel = tripImportViewModel
 
@@ -388,6 +397,9 @@ class KoinIOSHelper : KoinComponent {
 
     fun observePlaceFormUiState(): FlowWrapper<PlaceFormUiState> = getPlaceFormViewModel().uiState.asWrapper()
 
+    fun observeAddressSearchUiState(): FlowWrapper<AddressSearchUiState> =
+        getAddressSearchViewModel().uiState.asWrapper()
+
     fun observeTripImportUiState(): FlowWrapper<TripImportUiState> = getTripImportViewModel().uiState.asWrapper()
 
     fun observeTripShareUiState(): FlowWrapper<TripShareUiState> = getTripShareViewModel().uiState.asWrapper()
@@ -399,6 +411,12 @@ class KoinIOSHelper : KoinComponent {
     fun startPlaceForm() {
         placeFormViewModelRef?.viewModelScope?.cancel()
         placeFormViewModelRef = null
+    }
+
+    /** The same for looking for an address: what was written the last time is not there. */
+    fun startAddressSearch() {
+        addressSearchViewModelRef?.viewModelScope?.cancel()
+        addressSearchViewModelRef = null
     }
 
     /** The same for bringing photos: what an import that was left alone ends with is not of the next one. */

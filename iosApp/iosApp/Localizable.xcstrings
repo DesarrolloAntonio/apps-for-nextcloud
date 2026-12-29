@@ -647,16 +647,6 @@
         }
       }
     },
-    "Change home" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cambiar la casa"
-          }
-        }
-      }
-    },
     "Check again" : {
       "localizations" : {
         "es" : {
@@ -967,6 +957,16 @@
         }
       }
     },
+    "Drive times are counted from here. It is saved on your server, so it is the same on the web." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los tiempos en coche se cuentan desde aquí. Se guarda en tu servidor, así que es la misma en la web."
+          }
+        }
+      }
+    },
     "Edit caption" : {
       "localizations" : {
         "es" : {
@@ -1217,6 +1217,16 @@
         }
       }
     },
+    "It is removed from the web too, and there are no drive times until you set it again." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "También se quita en la web, y no habrá tiempos en coche hasta que la vuelvas a poner."
+          }
+        }
+      }
+    },
     "It may have been deleted on another device." : {
       "localizations" : {
         "es" : {
@@ -1333,6 +1343,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Subir"
+          }
+        }
+      }
+    },
+    "My home" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mi casa"
           }
         }
       }
@@ -1767,6 +1787,16 @@
         }
       }
     },
+    "Remove your home?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Quitar tu casa?"
+          }
+        }
+      }
+    },
     "Rename collection" : {
       "localizations" : {
         "es" : {
@@ -1797,6 +1827,16 @@
         }
       }
     },
+    "Search for your address" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Busca tu dirección"
+          }
+        }
+      }
+    },
     "Search places" : {
       "localizations" : {
         "es" : {
@@ -1823,16 +1863,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ver Tripbook en la tienda de apps"
-          }
-        }
-      }
-    },
-    "Set home" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Poner mi casa"
           }
         }
       }
@@ -2216,6 +2246,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tripbook no está en tu servidor"
+          }
+        }
+      }
+    },
+    "Tripbook settings" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajustes de Tripbook"
           }
         }
       }
@@ -7703,6 +7743,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ver detalles"
+          }
+        }
+      }
+    },
+    "Show less" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ver menos"
+          }
+        }
+      }
+    },
+    "Show more" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ver más"
           }
         }
       }

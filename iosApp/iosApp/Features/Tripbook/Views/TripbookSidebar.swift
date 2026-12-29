@@ -121,6 +121,7 @@ struct TripbookSidebar: View {
         }
         ToolbarItemGroup(placement: .topBarTrailing) {
             PendingSyncButton(model: model)
+            SettingsButton(sheet: $sheet)
             Menu {
                 Button { sheet = .placeForm(nil) } label: {
                     SwiftUI.Label("New place", systemImage: "mappin.and.ellipse")

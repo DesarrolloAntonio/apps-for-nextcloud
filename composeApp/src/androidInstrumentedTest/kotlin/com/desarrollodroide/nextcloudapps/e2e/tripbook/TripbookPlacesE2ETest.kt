@@ -64,6 +64,21 @@ class TripbookPlacesE2ETest : TripbookE2EBase() {
     }
 
     @Test
+    fun theLongDescriptionOfACollectionIsReadWholeWithATap() {
+        val id = TripbookFixture.createCollection("QA_Asturias")
+        TripbookFixture.createPlace(PlaceDraft(name = "QA_Inside", collectionIds = listOf(id)))
+        val description = "A collection of places in the north. ".repeat(8) + "The end"
+        TripbookFixture.changeElsewhere("collection", id, mapOf("description" to description))
+        openTripbook()
+        find("tb_tab_collections").click()
+        find("tb_collection_$id").click()
+        val places = findText("QA_Inside").visibleBounds.top
+        assertTrue("the places start too far down", places < device.displayHeight * 2 / 3)
+        find("tb_collection_description").click()
+        waitFor("the rest is read") { findText("QA_Inside").visibleBounds.top > places }
+    }
+
+    @Test
     fun theCoverOfTheNextAdventuresOpensItsPlaceAndTheListIsLeftAsItWas() {
         TripbookFixture.createPlace(PlaceDraft(name = "QA_Visited", status = PlaceStatus.VISITED))
         repeat(2) { TripbookFixture.addPhoto(TripbookFixture.createPlace(PlaceDraft(name = "QA_Next $it")), 0, "") }

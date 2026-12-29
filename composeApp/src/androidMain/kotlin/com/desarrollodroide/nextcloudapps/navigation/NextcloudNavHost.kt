@@ -206,6 +206,10 @@ fun NextcloudNavHost(
             navController.navigateOnce(TripbookRoutes.trip(tripId))
         }
 
+        override fun openSettings() {
+            navController.navigateOnce(TripbookRoutes.SETTINGS)
+        }
+
         override fun graphEntry() = navController.getBackStackEntry(TripbookRoutes.GRAPH)
     }
 

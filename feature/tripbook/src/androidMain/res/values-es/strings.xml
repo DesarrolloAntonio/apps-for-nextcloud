@@ -24,7 +24,6 @@
     <string name="tripbook_category_place">Lugar</string>
     <string name="tripbook_category_route">Ruta</string>
     <string name="tripbook_category_tour">Visita</string>
-    <string name="tripbook_change_home">Cambiar la casa</string>
     <string name="tripbook_choose_collections">Elegir colecciones</string>
     <string name="tripbook_choose_dates">Elegir las fechas</string>
     <string name="tripbook_choose_from_places">Elegir uno de tus lugares</string>
@@ -92,6 +91,7 @@
     <string name="tripbook_hide_photo">Ocultar del viaje</string>
     <string name="tripbook_home">Casa</string>
     <string name="tripbook_home_hint">Pon tu casa para ver cuánto se tarda en llegar a cada lugar.</string>
+    <string name="tripbook_home_is_kept">Los tiempos en coche se cuentan desde aquí. Se guarda en tu servidor, así que es la misma en la web.</string>
     <string name="tripbook_hours">%1$d h</string>
     <string name="tripbook_hours_and_minutes">%1$d h %2$d min</string>
     <string name="tripbook_icon">Icono</string>
@@ -111,6 +111,7 @@
     <string name="tripbook_move_down">Bajar</string>
     <string name="tripbook_move_to_another_stop">Mover a otra parada</string>
     <string name="tripbook_move_up">Subir</string>
+    <string name="tripbook_my_home">Mi casa</string>
     <string name="tripbook_name">Nombre</string>
     <string name="tripbook_name_and_dates">Nombre y fechas</string>
     <string name="tripbook_new_category">Nueva categoría</string>
@@ -164,16 +165,19 @@
     <string name="tripbook_remove_download">Quitar de este dispositivo</string>
     <string name="tripbook_remove_from_map">Quitar del mapa</string>
     <string name="tripbook_remove_home">Quitar la casa</string>
+    <string name="tripbook_remove_home_question">¿Quitar tu casa?</string>
+    <string name="tripbook_remove_home_text">También se quita en la web, y no habrá tiempos en coche hasta que la vuelvas a poner.</string>
     <string name="tripbook_remove_place">Quitar el lugar</string>
     <string name="tripbook_rename_collection">Renombrar colección</string>
     <string name="tripbook_search_collections">Buscar colecciones</string>
     <string name="tripbook_search_places">Buscar lugares</string>
     <string name="tripbook_search_trips">Buscar viajes</string>
+    <string name="tripbook_search_your_address">Busca tu dirección</string>
     <string name="tripbook_see_in_app_store">Ver Tripbook en la tienda de apps</string>
     <string name="tripbook_see_on_map">Ver en el mapa</string>
     <string name="tripbook_server_too_old">Actualiza Tripbook en tu servidor</string>
     <string name="tripbook_server_too_old_text">La versión de tu servidor es demasiado antigua para esta app. Pide a tu administrador que la actualice.</string>
-    <string name="tripbook_set_home">Poner mi casa</string>
+    <string name="tripbook_settings">Ajustes de Tripbook</string>
     <string name="tripbook_share_hint">Quien tenga el enlace puede ver el viaje, sin necesidad de cuenta.</string>
     <string name="tripbook_share_home_hidden">Lo que esté a menos de 1 km de tu casa no se ve.</string>
     <string name="tripbook_share_home_unknown">No has dicho dónde está tu casa, así que lo que esté cerca también se verá.</string>
@@ -181,6 +185,8 @@
     <string name="tripbook_shared_count">Compartidos %1$d</string>
     <string name="tripbook_show_again">Foto oculta. Volver a mostrarla</string>
     <string name="tripbook_show_all_places">Ver todos los lugares</string>
+    <string name="tripbook_show_less">Ver menos</string>
+    <string name="tripbook_show_more">Ver más</string>
     <string name="tripbook_sort_drive_time">Tiempo en coche</string>
     <string name="tripbook_sort_name">Nombre</string>
     <string name="tripbook_starts">Empieza</string>

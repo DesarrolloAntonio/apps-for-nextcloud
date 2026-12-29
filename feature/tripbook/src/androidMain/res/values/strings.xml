@@ -24,7 +24,6 @@
     <string name="tripbook_category_place">Place</string>
     <string name="tripbook_category_route">Route</string>
     <string name="tripbook_category_tour">Tour</string>
-    <string name="tripbook_change_home">Change home</string>
     <string name="tripbook_choose_collections">Choose collections</string>
     <string name="tripbook_choose_dates">Choose the dates</string>
     <string name="tripbook_choose_from_places">Choose one of your places</string>
@@ -92,6 +91,7 @@
     <string name="tripbook_hide_photo">Hide from the trip</string>
     <string name="tripbook_home">Home</string>
     <string name="tripbook_home_hint">Set your home to see how long it takes to get to each place.</string>
+    <string name="tripbook_home_is_kept">Drive times are counted from here. It is saved on your server, so it is the same on the web.</string>
     <string name="tripbook_hours">%1$d h</string>
     <string name="tripbook_hours_and_minutes">%1$d h %2$d min</string>
     <string name="tripbook_icon">Icon</string>
@@ -112,6 +112,7 @@
     <string name="tripbook_move_down">Move down</string>
     <string name="tripbook_move_to_another_stop">Move to another stop</string>
     <string name="tripbook_move_up">Move up</string>
+    <string name="tripbook_my_home">My home</string>
     <string name="tripbook_name">Name</string>
     <string name="tripbook_name_and_dates">Name and dates</string>
     <string name="tripbook_new_category">New category</string>
@@ -165,16 +166,19 @@
     <string name="tripbook_remove_download">Remove from this device</string>
     <string name="tripbook_remove_from_map">Remove from the map</string>
     <string name="tripbook_remove_home">Remove home</string>
+    <string name="tripbook_remove_home_question">Remove your home?</string>
+    <string name="tripbook_remove_home_text">It is removed from the web too, and there are no drive times until you set it again.</string>
     <string name="tripbook_remove_place">Remove the place</string>
     <string name="tripbook_rename_collection">Rename collection</string>
     <string name="tripbook_search_collections">Search collections</string>
     <string name="tripbook_search_places">Search places</string>
     <string name="tripbook_search_trips">Search trips</string>
+    <string name="tripbook_search_your_address">Search for your address</string>
     <string name="tripbook_see_in_app_store">See Tripbook in the app store</string>
     <string name="tripbook_see_on_map">See on the map</string>
     <string name="tripbook_server_too_old">Update Tripbook on your server</string>
     <string name="tripbook_server_too_old_text">The version on your server is too old for this app. Ask your administrator to update it.</string>
-    <string name="tripbook_set_home">Set home</string>
+    <string name="tripbook_settings">Tripbook settings</string>
     <string name="tripbook_share_hint">Whoever has the link can see the trip, without an account.</string>
     <string name="tripbook_share_home_hidden">What is less than 1 km from your home is not seen.</string>
     <string name="tripbook_share_home_unknown">You have not said where your home is, so what is near it will be seen too.</string>
@@ -182,6 +186,8 @@
     <string name="tripbook_shared_count">Shared %1$d</string>
     <string name="tripbook_show_again">Hidden photo. Show it again</string>
     <string name="tripbook_show_all_places">Show all places</string>
+    <string name="tripbook_show_less">Show less</string>
+    <string name="tripbook_show_more">Show more</string>
     <string name="tripbook_sort_drive_time">Drive time</string>
     <string name="tripbook_sort_name">Name</string>
     <string name="tripbook_starts">Starts</string>

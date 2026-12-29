@@ -330,6 +330,50 @@ final class TripbookUITest: BaseUITest {
         keep(app.screenshot(), as: "place_drive")
     }
 
+    func testTheHomeIsLookedForByItsAddressAndRemovingItAsks() throws {
+        let before = try server.home()
+        try server.setHome(nil)
+        defer { try? server.setHome(before) }
+        launchAppAuthenticated()
+        openTripbook()
+        find("tb_filters").tap()
+        find("tb_show_places")
+        XCTAssertFalse(app.staticTexts["Drive time from home"].exists, "There are no drive times without a home")
+        app.swipeDown(velocity: .fast)
+        find("tb_settings").tap()
+        write("Salzburg, Austria\n", in: "tb_home_address")
+        find("tb_location_0", timeout: serverTimeout).tap()
+        waitForServer("it has the home that was looked for") {
+            (try self.server.home()?["label"] as? String)?.contains("Salzburg") == true
+        }
+        find("tb_remove_home", timeout: serverTimeout)
+        Thread.sleep(forTimeInterval: 3)
+        keep(app.screenshot(), as: "settings_home")
+        find("tb_remove_home").tap()
+        app.alerts.buttons["Cancel"].firstMatch.tap()
+        XCTAssertNotNil(try server.home(), "It went away without a yes")
+        find("tb_remove_home").tap()
+        app.alerts.buttons["Remove home"].firstMatch.tap()
+        waitForServer("there is no home") { try self.server.home() == nil }
+    }
+
+    func testTheLongDescriptionOfACollectionIsReadWholeWithATap() throws {
+        let text = String(repeating: "A collection of places in the north. ", count: 8) + "The end"
+        let id = try server.add("collection", ["name": name("Asturias"), "description": text])
+        let inside = try server.add("place", ["name": name("Inside")])
+        try server.add("membership", ["placeId": inside, "collectionId": id])
+        launchAppAuthenticated()
+        openTripbook()
+        find("tb_tab_collections").tap()
+        find("tb_collection_\(id)", timeout: serverTimeout).tap()
+        let top = find("tb_place_\(inside)").frame.minY
+        keep(app.screenshot(), as: "description_short")
+        find("tb_collection_description").tap()
+        Thread.sleep(forTimeInterval: 1)
+        keep(app.screenshot(), as: "description_whole")
+        XCTAssertGreaterThan(find("tb_place_\(inside)").frame.minY, top, "The rest is not in view")
+    }
+
     func testAPlaceDeletedElsewhereWhileItsFormIsOpenIsTold() throws {
         let id = try server.add("place", ["name": name("Form")])
         launchAppAuthenticated()

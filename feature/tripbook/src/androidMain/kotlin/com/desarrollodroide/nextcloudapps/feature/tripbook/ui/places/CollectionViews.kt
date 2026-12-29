@@ -1,6 +1,8 @@
 package com.desarrollodroide.nextcloudapps.feature.tripbook.ui.places
 
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -52,6 +54,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.common.CATEGORY_COLORS
 import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.common.CATEGORY_ICONS
@@ -66,6 +69,8 @@ import com.desarrollodroide.nextcloudapps.feature.ui.components.ConfirmDeleteDia
 import com.desarrollodroide.nextcloudapps.feature.ui.components.NameDialog
 import com.desarrollodroide.nextcloudapps.feature.ui.components.TopBarButton
 import com.desarrollodroide.nextcloudapps.feature.ui.components.exposeTestTags
+import com.desarrollodroide.nextcloudapps.feature.ui.theme.AppTheme
+import com.desarrollodroide.nextcloudapps.feature.ui.theme.ThemePreviews
 import com.desarrollodroide.nextcloudapps.model.tripbook.CollectionItem
 import com.desarrollodroide.nextcloudapps.model.tripbook.PlaceCategory
 import com.desarrollodroide.nextcloudapps.model.tripbook.PlaceCollection
@@ -73,6 +78,41 @@ import com.desarrollodroide.nextcloudapps.model.tripbook.TripbookLimits
 import com.desarrollodroide.nextcloudapps.model.tripbook.named
 import com.desarrollodroide.nextcloudapps.tripbook.R
 import com.desarrollodroide.nextcloudapps.ui.R as UiR
+
+/** The first lines of what a collection says of itself, and the rest with a tap: it is above the places, not instead. */
+@Composable
+internal fun CollectionDescription(text: String, modifier: Modifier = Modifier) {
+    var isWhole by rememberSaveable(text) { mutableStateOf(false) }
+    var isLong by rememberSaveable(text) { mutableStateOf(false) }
+    Column(
+        modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .clickable(enabled = isLong, role = Role.Button) { isWhole = !isWhole }
+            .animateContentSize()
+            .padding(horizontal = 6.dp, vertical = 4.dp)
+            .testTag("tb_collection_description")
+    ) {
+        Text(
+            text,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = if (isWhole) Int.MAX_VALUE else DESCRIPTION_LINES,
+            overflow = TextOverflow.Ellipsis,
+            onTextLayout = { if (!isWhole) isLong = it.hasVisualOverflow }
+        )
+        if (isLong) {
+            Text(
+                stringResource(if (isWhole) R.string.tripbook_show_less else R.string.tripbook_show_more),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(top = 4.dp)
+            )
+        }
+    }
+}
+
+private const val DESCRIPTION_LINES = 2
 
 /** What can be done with the collection that is open. */
 @Composable
@@ -291,4 +331,14 @@ private fun Choice(selected: Boolean, description: String, onClick: () -> Unit, 
             .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
             .semantics { contentDescription = description }
     ) { content() }
+}
+
+@ThemePreviews
+@Composable
+private fun CollectionDescriptionPreview() = AppTheme {
+    CollectionDescription(
+        "Lakes, villages and castles of the Alps to see in a week, with the ones that are open in winter and those " +
+            "that need a booking some months before.",
+        Modifier.padding(16.dp)
+    )
 }

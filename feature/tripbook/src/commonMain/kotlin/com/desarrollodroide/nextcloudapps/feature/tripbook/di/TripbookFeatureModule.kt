@@ -1,5 +1,6 @@
 package com.desarrollodroide.nextcloudapps.feature.tripbook.di
 
+import com.desarrollodroide.nextcloudapps.feature.tripbook.viewmodel.AddressSearchViewModel
 import com.desarrollodroide.nextcloudapps.feature.tripbook.viewmodel.PlaceFormViewModel
 import com.desarrollodroide.nextcloudapps.feature.tripbook.viewmodel.TripImportViewModel
 import com.desarrollodroide.nextcloudapps.feature.tripbook.viewmodel.TripShareViewModel
@@ -29,6 +30,8 @@ val tripbookFeatureModule = module {
     viewModel {
         TripImportViewModel(online = get(), manageTrips = get(), sessionUseCase = get(), notices = get())
     }
+
+    viewModel { AddressSearchViewModel(online = get()) }
 
     viewModel { TripShareViewModel(online = get(), sessionUseCase = get()) }
 }

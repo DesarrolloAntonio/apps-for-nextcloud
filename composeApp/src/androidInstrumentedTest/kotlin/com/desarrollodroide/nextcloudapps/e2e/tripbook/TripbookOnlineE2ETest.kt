@@ -110,11 +110,19 @@ class TripbookOnlineE2ETest : TripbookE2EBase() {
         try {
             TripbookFixture.setHome(null)
             openTripbook()
-            find("tb_filters").click()
-            find("tb_home").click()
+            find("tb_settings").click()
+            find("tb_home_on_map").click()
             find("tb_use_point").click()
             waitFor("the device knows the home", SERVER_TIMEOUT) { TripbookFixture.home() != null }
-            findText("Remove home").click()
+            find("tb_home_address").text = "Salzburg, Austria"
+            find("tb_home_search").click()
+            find("tb_location_0").click()
+            waitFor("it is the one that was looked for", SERVER_TIMEOUT) {
+                TripbookFixture.home()?.label.orEmpty().contains("Salzburg")
+            }
+            find("tb_remove_home").click()
+            assertNotNull("it went away without asking", TripbookFixture.home())
+            find("tb_remove_home_confirm").click()
             waitFor("it is taken away", SERVER_TIMEOUT) { TripbookFixture.home() == null }
         } finally {
             TripbookFixture.setHome(before)

@@ -28,6 +28,8 @@ import androidx.navigation.compose.navigation
 import androidx.navigation.navArgument
 import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.TripPane
 import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.TripbookScreen
+import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.TripbookSettingsActions
+import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.TripbookSettingsContent
 import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.TripbookSnackbar
 import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.common.keptWhile
 import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.map.point
@@ -35,6 +37,7 @@ import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.placeActions
 import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.places.PlaceDetailContent
 import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.places.PlaceFormActions
 import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.places.PlaceFormScreen
+import com.desarrollodroide.nextcloudapps.feature.tripbook.viewmodel.AddressSearchViewModel
 import com.desarrollodroide.nextcloudapps.feature.tripbook.viewmodel.PlaceFormViewModel
 import com.desarrollodroide.nextcloudapps.feature.tripbook.viewmodel.TripbookViewModel
 import com.desarrollodroide.nextcloudapps.feature.ui.components.GoneContent
@@ -50,6 +53,7 @@ interface TripbookNavigator {
     /** Null for a new one. */
     fun openPlaceForm(placeId: String?)
     fun openTrip(tripId: String)
+    fun openSettings()
 
     /** The entry of the whole graph: its screens share the ViewModel, and with it the filters and the data. */
     fun graphEntry(): NavBackStackEntry
@@ -63,7 +67,8 @@ fun NavGraphBuilder.tripbookNavGraph(navigator: TripbookNavigator) {
                 onBackClick = navigator::navigateUp,
                 onOpenPlace = navigator::openPlace,
                 onOpenPlaceForm = navigator::openPlaceForm,
-                onOpenTrip = navigator::openTrip
+                onOpenTrip = navigator::openTrip,
+                onOpenSettings = navigator::openSettings
             )
         }
 
@@ -95,6 +100,8 @@ fun NavGraphBuilder.tripbookNavGraph(navigator: TripbookNavigator) {
             val placeId = entry.savedStateHandle.get<String>(TripbookRoutes.PLACE_ID)
             PlaceFormRoute(placeId, sharedViewModel(navigator, entry), navigator)
         }
+
+        composable(TripbookRoutes.SETTINGS) { entry -> SettingsRoute(sharedViewModel(navigator, entry), navigator) }
     }
 }
 
@@ -202,6 +209,32 @@ private fun PlaceFormRoute(placeId: String?, viewModel: TripbookViewModel, navig
             onCloseLocations = formViewModel::closeLocations
         )
     )
+}
+
+@Composable
+private fun SettingsRoute(viewModel: TripbookViewModel, navigator: TripbookNavigator) {
+    val searchViewModel = koinViewModel<AddressSearchViewModel>()
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val search by searchViewModel.uiState.collectAsStateWithLifecycle()
+    Box(Modifier.fillMaxSize()) {
+        TripbookSettingsContent(
+            home = state.library.settings.home,
+            isSaving = state.isWorking,
+            search = search,
+            nearby = remember(state.library) { state.library.places.mapNotNull { it.place.point } },
+            actions = TripbookSettingsActions(
+                onQueryChange = searchViewModel::setQuery,
+                onSearch = searchViewModel::search,
+                onCloseFound = searchViewModel::closeFound,
+                onHomeChange = {
+                    searchViewModel.clear()
+                    viewModel.setHome(it)
+                },
+                onBackClick = navigator::navigateUp
+            )
+        )
+        TripbookSnackbar(viewModel, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
+    }
 }
 
 /** The place as it is written and as it was opened. */

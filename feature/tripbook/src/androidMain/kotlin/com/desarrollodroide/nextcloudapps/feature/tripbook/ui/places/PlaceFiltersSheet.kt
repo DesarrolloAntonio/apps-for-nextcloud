@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -26,9 +25,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -40,20 +37,13 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.common.CategoryStyle
 import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.common.durationText
 import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.common.name
 import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.common.style
-import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.map.LocationPicker
-import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.map.point
 import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.models.TripbookUiState
-import com.desarrollodroide.nextcloudapps.feature.ui.components.ExpressiveAccent
-import com.desarrollodroide.nextcloudapps.feature.ui.components.ExpressiveShape
 import com.desarrollodroide.nextcloudapps.feature.ui.components.exposeTestTags
 import com.desarrollodroide.nextcloudapps.model.tripbook.BuiltInCategory
 import com.desarrollodroide.nextcloudapps.model.tripbook.CategoryLook
-import com.desarrollodroide.nextcloudapps.model.tripbook.GeoPoint
-import com.desarrollodroide.nextcloudapps.model.tripbook.HomePoint
 import com.desarrollodroide.nextcloudapps.model.tripbook.PlaceFilter
 import com.desarrollodroide.nextcloudapps.tripbook.R
 import com.desarrollodroide.nextcloudapps.ui.R as UiR
@@ -66,25 +56,11 @@ fun PlaceFiltersSheet(
     state: TripbookUiState,
     onFilterChange: (PlaceFilter) -> Unit,
     onClear: () -> Unit,
-    onHomeChange: (HomePoint?) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val filter = state.filter
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
-    var isChoosingHome by rememberSaveable { mutableStateOf(false) }
-    if (isChoosingHome) {
-        LocationPicker(
-            initial = state.library.settings.home?.let { GeoPoint(it.lat, it.lon) },
-            nearby = state.library.places.mapNotNull { it.place.point },
-            style = HOME_STYLE,
-            onDismiss = { isChoosingHome = false },
-            onChoose = {
-                isChoosingHome = false
-                onHomeChange(HomePoint(it.latitude, it.longitude))
-            }
-        )
-    }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet) {
         Column(
             verticalArrangement = Arrangement.spacedBy(18.dp),
@@ -105,20 +81,10 @@ fun PlaceFiltersSheet(
                     Text(stringResource(R.string.tripbook_clear_all))
                 }
             }
-            Section(stringResource(R.string.tripbook_drive_time_from_home)) {
-                val home = state.library.settings.home
-                if (home != null) {
+            // There are no drive times without a home. One that is still set has to be in view to take it away.
+            if (state.library.settings.home != null || filter.maxDriveMinutes != null) {
+                Section(stringResource(R.string.tripbook_drive_time_from_home)) {
                     DriveTimeSlider(filter.maxDriveMinutes) { onFilterChange(filter.copy(maxDriveMinutes = it)) }
-                } else {
-                    Text(stringResource(R.string.tripbook_home_hint), style = MaterialTheme.typography.bodyMedium)
-                }
-                Row {
-                    TextButton(onClick = { isChoosingHome = true }, modifier = Modifier.testTag("tb_home")) {
-                        Text(stringResource(if (home == null) R.string.tripbook_set_home else R.string.tripbook_change_home))
-                    }
-                    if (home != null) {
-                        TextButton(onClick = { onHomeChange(null) }) { Text(stringResource(R.string.tripbook_remove_home)) }
-                    }
                 }
             }
             Section(stringResource(R.string.tripbook_category)) {
@@ -224,8 +190,6 @@ private fun Section(title: String, content: @Composable ColumnScope.() -> Unit) 
 @Composable
 private fun Chips(content: @Composable () -> Unit) =
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { content() }
-
-private val HOME_STYLE = CategoryStyle(Icons.Filled.Home, null, ExpressiveAccent.Gold, ExpressiveShape.Squircle)
 private val DRIVE_STEPS = listOf(30, 60, 90, 120, 180, 240, 360, 480)
 private const val SECONDS = 60
 private const val MAX_STARS = 5

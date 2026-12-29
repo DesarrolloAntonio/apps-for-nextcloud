@@ -147,11 +147,11 @@ object TripbookFixture {
     }
 
     /**
-     * Changes a place on the server as another device would: the app does not know until it syncs. With a counter of
+     * Changes something on the server as another device would: the app does not know until it syncs. With a counter of
      * its own, or the server would take these changes for changes of the app that it has already seen.
      */
     fun changeElsewhere(type: String, id: String, fields: Map<String, String>) {
-        val version = checkNotNull(onServer(id)?.get("version")).jsonPrimitive.long
+        val version = checkNotNull(onServer(id, "${type}s")?.get("version")).jsonPrimitive.long
         push(TripbookMutation(1, type, id, "upsert", version, JsonObject(fields.mapValues { JsonPrimitive(it.value) })))
     }
 

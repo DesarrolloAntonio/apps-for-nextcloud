@@ -155,7 +155,10 @@ struct TripbookPhoneView: View {
             Button { isMapOpen = true } label: { Image(systemName: "map") }
                 .accessibilityLabel("Map")
                 .accessibilityIdentifier("tb_tab_map")
-            if section == .places { FiltersButton(model: model, sheet: $sheet) }
+            if section == .places {
+                SettingsButton(sheet: $sheet)
+                FiltersButton(model: model, sheet: $sheet)
+            }
             switch section {
             case .places: add("New place", "tb_new_place", .placeForm(nil))
             case .collections: add("New collection", "tb_new_collection", .collection(CollectionSheet.new))
@@ -177,6 +180,16 @@ struct PendingSyncButton: View {
             }
             .accessibilityLabel("Sync pending changes")
         }
+    }
+}
+
+struct SettingsButton: View {
+    @Binding var sheet: TripbookSheet?
+
+    var body: some View {
+        Button { sheet = .settings } label: { Image(systemName: "gearshape") }
+            .accessibilityLabel("Tripbook settings")
+            .accessibilityIdentifier("tb_settings")
     }
 }
 

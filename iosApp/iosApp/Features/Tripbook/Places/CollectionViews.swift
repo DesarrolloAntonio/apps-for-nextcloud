@@ -12,25 +12,31 @@ struct CollectionHeader: View {
 
     var body: some View {
         let s = MistScheme.current(colorScheme)
-        HStack(spacing: 12) {
-            Text(subtitle)
-                .font(.subheadline)
-                .foregroundStyle(s.secondary)
-            Spacer(minLength: 0)
-            MistMoreMenu {
-                Button(action: onSeeOnMap) {
-                    SwiftUI.Label("See on the map", systemImage: "map")
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 12) {
+                Text("\(Int(item.placeCount)) places")
+                    .font(.subheadline)
+                    .foregroundStyle(s.secondary)
+                Spacer(minLength: 0)
+                MistMoreMenu {
+                    Button(action: onSeeOnMap) {
+                        SwiftUI.Label("See on the map", systemImage: "map")
+                    }
+                    .accessibilityIdentifier("tb_collection_map")
+                    Button { sheet = .collection(item.collection) } label: {
+                        SwiftUI.Label("Rename", systemImage: "pencil")
+                    }
+                    Button(role: .destructive) { deleted = item.collection } label: {
+                        SwiftUI.Label("Delete", systemImage: "trash")
+                    }
                 }
-                .accessibilityIdentifier("tb_collection_map")
-                Button { sheet = .collection(item.collection) } label: {
-                    SwiftUI.Label("Rename", systemImage: "pencil")
-                }
-                Button(role: .destructive) { deleted = item.collection } label: {
-                    SwiftUI.Label("Delete", systemImage: "trash")
-                }
+                .accessibilityLabel("More options")
+                .accessibilityIdentifier("tb_collection_menu")
             }
-            .accessibilityLabel("More options")
-            .accessibilityIdentifier("tb_collection_menu")
+            // What is being looked for goes first.
+            if let description, model.state.filter.query.isBlank {
+                CollectionDescription(text: description)
+            }
         }
         .padding(.horizontal, MistScheme.pad + 6)
         .alert(
@@ -48,9 +54,50 @@ struct CollectionHeader: View {
         }
     }
 
-    private var subtitle: String {
-        if let description = item.collection.description_, !description.isBlank { return description }
-        return String(localized: "\(Int(item.placeCount)) places")
+    private var description: String? {
+        item.collection.description_.flatMap { $0.isBlank ? nil : $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+    }
+}
+
+/// The first lines of what a collection says of itself, and the rest with a tap: it is above the places, not instead.
+private struct CollectionDescription: View {
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.appAccent) private var accent
+    let text: String
+    @State private var isWhole = false
+    @State private var shownHeight: CGFloat = 0
+    @State private var wholeHeight: CGFloat = 0
+
+    /// Half a point: the two are measured apart.
+    private var isLong: Bool { isWhole || wholeHeight > shownHeight + 0.5 }
+
+    var body: some View {
+        Button { withAnimation { isWhole.toggle() } } label: {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(text)
+                    .foregroundStyle(MistScheme.current(colorScheme).secondary)
+                    .lineLimit(isWhole ? nil : 2)
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { shownHeight = $0 }
+                    .background(alignment: .top) {
+                        Text(text)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .hidden()
+                            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { wholeHeight = $0 }
+                    }
+                if isLong {
+                    Text(isWhole ? "Show less" : "Show more")
+                        .fontWeight(.semibold)
+                        .foregroundStyle(MistScheme.current(colorScheme).inkPair(accent).bg)
+                }
+            }
+            .font(.subheadline)
+            .multilineTextAlignment(.leading)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(!isLong)
+        .accessibilityIdentifier("tb_collection_description")
     }
 }
 

@@ -85,6 +85,7 @@ fun TripbookScreen(
     /** Null for a new one. */
     onOpenPlaceForm: (String?) -> Unit,
     onOpenTrip: (String) -> Unit,
+    onOpenSettings: () -> Unit,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val window = currentWindowAdaptiveInfo(supportLargeAndXLargeWidth = true).windowSizeClass
@@ -129,6 +130,7 @@ fun TripbookScreen(
         onStatusChange = viewModel::setStatus,
         onSortChange = { viewModel.setFilter(state.filter.copy(sort = it)) },
         onFiltersClick = { areFiltersOpen = true },
+        onSettingsClick = onOpenSettings,
         onClearFilter = viewModel::clearFilter,
         onRefresh = viewModel::refresh,
         onAttentionClick = { isAttentionOpen = true },
@@ -357,7 +359,6 @@ fun TripbookScreen(
             state = state,
             onFilterChange = viewModel::setFilter,
             onClear = viewModel::clearFilter,
-            onHomeChange = viewModel::setHome,
             onDismiss = { areFiltersOpen = false }
         )
     }
