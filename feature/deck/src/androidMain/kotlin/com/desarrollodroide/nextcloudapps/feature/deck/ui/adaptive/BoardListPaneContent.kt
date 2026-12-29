@@ -123,7 +123,8 @@ fun BoardListPaneContent(
                 }
             },
             topPadding = room.calculateTopPadding(),
-            bottomPadding = if (isExpanded) 0.dp else 88.dp // room for the FAB
+            // On a phone, room for the FAB.
+            bottomPadding = room.calculateBottomPadding() + if (isExpanded) 0.dp else 88.dp
         )
     }
     BoardListDialogs(dialog, state, pendingItems, actions, onDismiss = { dialog = null })

@@ -56,7 +56,12 @@ import com.desarrollodroide.nextcloudapps.ui.R as UiR
 
 /** The upcoming cards in sections that fold, or what there is instead of them. */
 @Composable
-fun UpcomingCardsContent(state: UpcomingCardsUiState, actions: UpcomingCardsActions, topPadding: Dp) {
+fun UpcomingCardsContent(
+    state: UpcomingCardsUiState,
+    actions: UpcomingCardsActions,
+    topPadding: Dp,
+    bottomPadding: Dp
+) {
     val sections = state.sections
     when {
         state.isLoading -> Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -65,7 +70,12 @@ fun UpcomingCardsContent(state: UpcomingCardsUiState, actions: UpcomingCardsActi
         sections.isEmpty() -> EmptyUpcomingContent()
         else -> LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = topPadding + 16.dp, bottom = 16.dp)
+            contentPadding = PaddingValues(
+                start = 16.dp,
+                end = 16.dp,
+                top = topPadding + 16.dp,
+                bottom = bottomPadding + 16.dp
+            )
         ) {
             item(key = "summary") {
                 Summary(count = sections.sumOf { it.cards.size }, overdueCount = state.overdueCards.size)

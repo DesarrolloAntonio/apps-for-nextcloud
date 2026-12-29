@@ -73,7 +73,19 @@ fun NotesSidebarPaneContent(
             if (!isExpanded) AppCreateFab(stringResource(R.string.notes_new_note), onClick = actions.onNewNote)
         }
     ) { room ->
-        PullToRefresh(state.isRefreshing, actions.onRefresh, room) { NoteFilters(state, actions, room) }
+        PullToRefresh(state.isRefreshing, actions.onRefresh, room) {
+            NoteFilters(
+                state = state,
+                actions = actions,
+                contentPadding = PaddingValues(
+                    start = 16.dp,
+                    end = 16.dp,
+                    top = room.calculateTopPadding() + 16.dp,
+                    // On a phone, room for the FAB.
+                    bottom = room.calculateBottomPadding() + if (isExpanded) 48.dp else 88.dp
+                )
+            )
+        }
     }
 }
 
@@ -107,22 +119,16 @@ private fun NotesSidebarBar(
 }
 
 @Composable
-private fun NoteFilters(state: NotesUiState, actions: NotesSidebarActions, room: PaddingValues) {
+private fun NoteFilters(state: NotesUiState, actions: NotesSidebarActions, contentPadding: PaddingValues) {
     val counts = remember(state.allNotes) { countNotes(state.allNotes) }
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(
-            start = 16.dp,
-            end = 16.dp,
-            top = room.calculateTopPadding() + 16.dp,
-            bottom = 16.dp
-        ),
+        contentPadding = contentPadding,
         // Tight spacing so connected-group cards visually touch.
         verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
         quickFilters(state, counts, actions)
         categories(state, counts, actions)
-        item { Spacer(modifier = Modifier.height(32.dp)) }
     }
 }
 

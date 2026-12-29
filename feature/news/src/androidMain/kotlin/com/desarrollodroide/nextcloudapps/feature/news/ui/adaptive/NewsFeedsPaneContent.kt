@@ -112,7 +112,7 @@ fun NewsFeedsPaneContent(
             isExpanded = isExpanded,
             onOpenDialog = openDialog,
             // Below, room for the FAB, or it covers the last folder.
-            room = PaddingValues(top = room.calculateTopPadding(), bottom = 88.dp),
+            room = PaddingValues(top = room.calculateTopPadding(), bottom = room.calculateBottomPadding() + 88.dp),
             listState = listState
         )
     }

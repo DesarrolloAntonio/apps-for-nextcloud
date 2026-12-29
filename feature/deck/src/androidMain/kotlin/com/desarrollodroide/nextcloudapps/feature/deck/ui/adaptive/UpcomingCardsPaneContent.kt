@@ -52,7 +52,7 @@ fun UpcomingCardsPaneContent(
             room = room
         ) {
             Box {
-                UpcomingCardsContent(state, actions, topPadding = top)
+                UpcomingCardsContent(state, actions, top, bottomPadding = room.calculateBottomPadding())
                 // The boards are downloaded one at a time, and the list grows meanwhile.
                 if (state.isFetchingBoards && !state.isLoading) {
                     LinearProgressIndicator(

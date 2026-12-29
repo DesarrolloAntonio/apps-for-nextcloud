@@ -133,7 +133,8 @@ fun BookmarksSidebarPaneContent(
                     start = 16.dp,
                     end = 16.dp,
                     top = room.calculateTopPadding() + 16.dp,
-                    bottom = if (isExpanded) 16.dp else 88.dp // room for the FAB
+                    // On a phone, room for the FAB.
+                    bottom = room.calculateBottomPadding() + if (isExpanded) 16.dp else 88.dp
                 )
             )
         }

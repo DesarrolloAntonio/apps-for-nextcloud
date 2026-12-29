@@ -130,6 +130,7 @@ fun BookmarksListPaneContent(
 
     AppPane(
         bar = { BookmarksBar(state, actions, onBackClick, onEmptyTrash = { asksToEmptyTrash = true }) },
+        isUnderSystemBar = true,
         snackbar = rememberNotices(state.snackbarMessage, actions.onNoticeShown),
         floatingButton = {
             NewBookmarkButton(state, isInTheWay = !addButton.isVisible, onClick = actions.onNewBookmark)

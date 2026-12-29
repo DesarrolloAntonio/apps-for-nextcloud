@@ -102,6 +102,7 @@ fun NotesListPaneContent(
     AppPane(
         bar = { NotesListBar(state, actions, isExpanded, showCategoryChips, onBackClick) },
         modifier = modifier,
+        isUnderSystemBar = true,
         // On a phone every screen that shows notes has the FAB, also the list of a category: `startNewNote()` takes
         // `selectedCategory`, so the note is born inside the category you are looking at. On a tablet there is no FAB:
         // the "+" is in the bar.
@@ -270,7 +271,12 @@ private fun NotesItems(state: NotesUiState, actions: NotesListActions, room: Pad
     val firstId = state.notes.firstOrNull()?.id
     val spacing = Arrangement.spacedBy(12.dp)
     // Below, the FAB does not cover the last note.
-    val padding = PaddingValues(start = 16.dp, end = 16.dp, top = room.calculateTopPadding() + 16.dp, bottom = 80.dp)
+    val padding = PaddingValues(
+        start = 16.dp,
+        end = 16.dp,
+        top = room.calculateTopPadding() + 16.dp,
+        bottom = room.calculateBottomPadding() + 80.dp
+    )
 
     if (state.viewMode == NoteViewMode.GRID) {
         val gridState = rememberLazyGridState()

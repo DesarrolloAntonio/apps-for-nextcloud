@@ -34,7 +34,7 @@ import com.desarrollodroide.nextcloudapps.model.bookmarks.Bookmark
 /**
  * The cards of the folders and behind them the bookmarks, in a list or in a grid.
  *
- * @param room the one the bar takes.
+ * @param room the one the bars take, above and below.
  * @param onScroll says where the list is each time it moves.
  */
 @Composable
@@ -47,7 +47,12 @@ internal fun BookmarksItems(
     // Without a list there is nothing that has gone by, and nobody left to say it.
     DisposableEffect(Unit) { onDispose { onScroll(ListPosition.Top) } }
 
-    val padding = PaddingValues(start = 16.dp, end = 16.dp, top = room.calculateTopPadding() + 16.dp, bottom = 80.dp)
+    val padding = PaddingValues(
+        start = 16.dp,
+        end = 16.dp,
+        top = room.calculateTopPadding() + 16.dp,
+        bottom = room.calculateBottomPadding() + 80.dp // room for the FAB
+    )
     PullToRefresh(isRefreshing = state.isRefreshing, onRefresh = actions.onRefresh, room = room) {
         when (state.viewMode) {
             BookmarkViewMode.LIST -> BookmarksList(state, actions, padding, onScroll)
