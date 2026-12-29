@@ -39,6 +39,19 @@ class TripLinesTest {
     }
 
     @Test
+    fun `of one day there is only what is travelled between its stops`() {
+        val twoDays = stops + Stop("d", "t", name = "D", date = "2026-07-12", latitude = 47.0, longitude = 13.0)
+        val road = listOf(10.0, 11.0, 12.0, 12.5, 13.0).map { listOf(it, 47.0) }
+        val legs = listOf("a" to "b", "b" to "c", "c" to "d").map { (from, to) -> RouteLeg(from, to, "road", 90, 60) }
+        for (trip in listOf(trip(stops = twoDays), trip(TripRoute(270, listOf(RouteSegment("road", road)), legs), twoDays))) {
+            assertEquals(3, trip.lines().size)
+            val third = trip.lines(day = 3).single()
+            assertEquals(12.0 to 13.0, third.points.first().longitude to third.points.last().longitude)
+            assertTrue(trip.lines(day = 2).isEmpty(), "it has a single stop")
+        }
+    }
+
+    @Test
     fun `two stops in the same point have no line between them`() {
         val same = stops.take(2).map { it.copy(longitude = 10.0) } + stops.last()
         val road = listOf(10.0, 11.0, 12.0).map { listOf(it, 47.0) }

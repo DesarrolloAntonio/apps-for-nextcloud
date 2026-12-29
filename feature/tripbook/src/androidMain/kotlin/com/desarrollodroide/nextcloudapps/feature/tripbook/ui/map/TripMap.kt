@@ -52,7 +52,7 @@ import kotlin.math.floor
 fun TripMap(
     trip: TripDetails,
     images: ImageAccess?,
-    /** The day that is chosen, or null for all: the map goes to it. */
+    /** The day that is chosen, or null for all: the map goes to it, and shows nothing of the others. */
     day: Int?,
     padding: MapPadding,
     modifier: Modifier = Modifier,
@@ -69,12 +69,8 @@ fun TripMap(
     LaunchedEffect(focus) { state.fit(focus, padding, animate = state.camera != null) }
 
     val inks = ExpressiveAccent.entries.associateWith { it.pinColors() }
-    val faded = MaterialTheme.colorScheme.outline
-    val lines = remember(trip, day, inks, faded) {
-        trip.lines().map { line ->
-            val color = if (day == null || line.day == day) inks.getValue(dayAccent(line.day)).container else faded
-            MapLine(line.points, color, dashed = line.isEstimate)
-        }
+    val lines = remember(trip, day, inks) {
+        trip.lines(day).map { MapLine(it.points, inks.getValue(dayAccent(it.day)).container, dashed = it.isEstimate) }
     }
 
     val zoom by remember { derivedStateOf { floor((state.camera?.zoom ?: 0.0) * 2) / 2 } }

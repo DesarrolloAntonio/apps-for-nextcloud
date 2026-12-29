@@ -6,7 +6,7 @@ struct TripMap: View {
     @Environment(\.colorScheme) private var colorScheme
     let trip: TripDetails
     let images: ImageAccess?
-    /// The day that is chosen, or `nil` for all: the map goes to it.
+    /// The day that is chosen, or `nil` for all: the map goes to it, and shows nothing of the others.
     let day: Int?
     let padding: MapPadding
     var isInteractive = true
@@ -37,13 +37,9 @@ struct TripMap: View {
 
     private var lines: [MapLine] {
         let s = MistScheme.current(colorScheme)
-        return KoinIOSHelperKt.koinHelper.tripLines(trip: trip).map { line in
-            let isOn = day == nil || Int(line.day) == day
-            return MapLine(
-                points: line.points,
-                color: isOn ? s.inkPair(.ofDay(Int(line.day))).bg : s.mapFaded,
-                isDashed: line.isEstimate
-            )
+        let chosen = day.map { KotlinInt(int: Int32($0)) }
+        return KoinIOSHelperKt.koinHelper.tripLines(trip: trip, day: chosen).map { line in
+            MapLine(points: line.points, color: s.inkPair(.ofDay(Int(line.day))).bg, isDashed: line.isEstimate)
         }
     }
 }

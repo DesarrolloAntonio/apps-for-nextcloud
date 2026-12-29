@@ -2,6 +2,7 @@ package com.desarrollodroide.nextcloudapps.domain.usecase.tripbook
 
 import com.desarrollodroide.nextcloudapps.model.tripbook.GeoPoint
 import com.desarrollodroide.nextcloudapps.model.tripbook.TripDetails
+import com.desarrollodroide.nextcloudapps.model.tripbook.TripStop
 
 /** The way that leads to a stop, drawn with the colour of its day. */
 data class TripLine(
@@ -15,24 +16,29 @@ data class TripLine(
 /**
  * The way of the trip, cut at each stop. The server gives it in parts that are not the ones from stop to stop: it joins
  * the stops that are in the same point, and what goes along the same road.
+ *
+ * @param day only what is travelled between the stops of that day, or null for all of it. How one got to the first of
+ *   them is not there: it comes from a stop of another day, which is not on the map.
  */
-fun TripDetails.lines(): List<TripLine> {
+fun TripDetails.lines(day: Int? = null): List<TripLine> {
     val located = stops.filter { it.position != null }
     if (located.size < 2) return emptyList()
     val dayOf = days.flatMap { day -> day.stops.map { it.id to day.number } }.toMap()
     val way = route?.segments.orEmpty().flatMap { segment ->
         segment.coordinates.filter { it.size >= 2 }.map { (longitude, latitude) -> GeoPoint(latitude, longitude) }
     }
+    fun isShown(start: TripStop, end: TripStop) = day == null || dayOf[start.id] == day && dayOf[end.id] == day
     var from = 0
     return located.zipWithNext().mapIndexedNotNull { index, (start, end) ->
-        val day = dayOf[end.id] ?: 1
+        val endDay = dayOf[end.id] ?: 1
         val target = end.position!!
         val isEstimate = legs.getOrNull(index)?.isEstimate ?: true
-        if (way.size < 2) return@mapIndexedNotNull TripLine(listOf(start.position!!, target), day, isEstimate = true)
+        if (way.size < 2) return@mapIndexedNotNull TripLine(listOf(start.position!!, target), endDay, isEstimate = true)
+            .takeIf { isShown(start, end) }
         val to = if (index == located.size - 2) way.lastIndex
             else (from..way.lastIndex).minBy { metresBetween(way[it], target) }
         val part = way.subList(from, to + 1).toList()
         from = to
-        TripLine(part, day, isEstimate).takeIf { part.size > 1 }
+        TripLine(part, endDay, isEstimate).takeIf { part.size > 1 && isShown(start, end) }
     }
 }

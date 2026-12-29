@@ -444,7 +444,7 @@ class KoinIOSHelper : KoinComponent {
     }
 
     /** The parts of the way of a trip, each with the number of its day. */
-    fun tripLines(trip: TripDetails): List<TripLine> = trip.lines()
+    fun tripLines(trip: TripDetails, day: Int?): List<TripLine> = trip.lines(day)
 
     /** The stops that would be one on top of another at [zoom], in groups. */
     fun stopGroups(stops: List<TripStop>, zoom: Double, radius: Double): List<List<TripStop>> =

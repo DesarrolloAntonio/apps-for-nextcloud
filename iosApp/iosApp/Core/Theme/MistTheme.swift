@@ -181,9 +181,6 @@ extension MistScheme {
     /// What cards, badges and the edges of the pins are made of.
     var solidSurface: Color { isDark ? Color(hex: "221E30") : .white }
 
-    /// A line on the map that is not the one that is being looked at.
-    var mapFaded: Color { isDark ? Color(hex: "6B6480") : Color(hex: "9A93AD") }
-
     /// The ink of an accent as a fill, with what is written on it: the pins, the numbers of the stops.
     func inkPair(_ a: MistAccent) -> MistAccentPair {
         MistAccentPair(bg: accent(a).fg, fg: isDark ? canvas : .white)
