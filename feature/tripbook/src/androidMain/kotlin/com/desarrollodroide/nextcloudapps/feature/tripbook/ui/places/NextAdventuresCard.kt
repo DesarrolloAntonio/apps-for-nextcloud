@@ -27,6 +27,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -89,7 +90,7 @@ fun NextAdventuresCard(
             }
         }
         // It stays while the photos go by: what is written would cross over itself.
-        Box(Modifier.fillMaxSize().background(PHOTO_SCRIM))
+        Box(Modifier.fillMaxSize().background(TITLE_SCRIM))
         Row(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.Bottom,
@@ -163,6 +164,13 @@ private fun TakeTurns(pager: PagerState) {
 }
 
 private const val TURN_MS = 6_000L
+
+/** Darker than [PHOTO_SCRIM]: the title takes half of the card, and the photo can be of a white wall. */
+private val TITLE_SCRIM = Brush.verticalGradient(
+    0f to Color.Black.copy(alpha = 0.32f),
+    0.45f to Color.Black.copy(alpha = 0.58f),
+    1f to Color.Black.copy(alpha = 0.82f)
+)
 
 @ThemePreviews
 @Composable

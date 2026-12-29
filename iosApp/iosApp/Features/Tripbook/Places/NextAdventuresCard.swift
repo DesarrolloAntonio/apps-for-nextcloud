@@ -47,7 +47,7 @@ struct NextAdventuresCard: View {
         .onScrollPhaseChange { _, phase in isTouched = phase == .tracking || phase == .interacting }
         .accessibilityIdentifier("tb_next_adventures")
         // It stays while the photos go by: what is written would cross over itself.
-        .overlay { MistScheme.photoScrim.allowsHitTesting(false) }
+        .overlay { MistScheme.titleScrim.allowsHitTesting(false) }
         .overlay(alignment: .bottom) { title.allowsHitTesting(false) }
         .frame(height: height)
         .clipShape(RoundedRectangle(cornerRadius: MistScheme.cardRadius, style: .continuous))

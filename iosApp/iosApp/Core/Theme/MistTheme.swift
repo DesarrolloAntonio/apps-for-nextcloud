@@ -203,6 +203,16 @@ extension MistScheme {
         ],
         startPoint: .top, endPoint: .bottom
     )
+
+    /// Darker than `photoScrim`: for a title that takes half of a photo, which can be of a white wall.
+    static let titleScrim = LinearGradient(
+        stops: [
+            .init(color: Color(hex: "0C0A14").opacity(0.32), location: 0),
+            .init(color: Color(hex: "0C0A14").opacity(0.58), location: 0.45),
+            .init(color: Color(hex: "0C0A14").opacity(0.82), location: 1)
+        ],
+        startPoint: .top, endPoint: .bottom
+    )
     /// Behind a control or a text that goes on a photo.
     static let photoControl = Color(hex: "0C0A14").opacity(0.45)
     /// Around a photo that takes the whole screen.

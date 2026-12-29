@@ -626,7 +626,8 @@ private struct TripbookServer {
         let id = try add("photo", ["placeId": place, "position": position])
         let area = CGRect(x: 0, y: 0, width: 800, height: 600)
         let image = UIGraphicsImageRenderer(bounds: area).jpegData(withCompressionQuality: 0.8) {
-            (position == 0 ? UIColor.systemTeal : UIColor.systemOrange).setFill()
+            // The first one is white: what is written on a photo has to be read on any.
+            (position == 0 ? UIColor.white : UIColor.systemOrange).setFill()
             $0.fill(area)
         }
         _ = try call("PUT", "/photos/\(id)/content", content: image, kind: "image/jpeg")
