@@ -185,6 +185,7 @@
     <string name="tasks_pinned">Fijada</string>
     <string name="tasks_star_add">Marcar como importante: %1$s</string>
     <string name="tasks_star_remove">Quitar de importantes: %1$s</string>
+    <string name="tasks_add_to_task">Añadir a la tarea</string>
     <string name="tasks_add_subtask">Añadir una subtarea</string>
     <string name="tasks_duplicate">Duplicar</string>
     <string name="tasks_put_inside">Meter dentro de otra tarea</string>

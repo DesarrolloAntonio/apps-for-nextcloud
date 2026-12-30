@@ -817,6 +817,16 @@
         }
       }
     },
+    "Add to the task" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añadir a la tarea"
+          }
+        }
+      }
+    },
     "Add new photos" : {
       "localizations" : {
         "es" : {

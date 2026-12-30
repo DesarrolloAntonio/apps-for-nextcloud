@@ -27,10 +27,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.desarrollodroide.nextcloudapps.feature.ui.components.ExpressiveShape
 import com.desarrollodroide.nextcloudapps.feature.ui.components.asShape
+import com.desarrollodroide.nextcloudapps.tasks.R
 import com.desarrollodroide.nextcloudapps.ui.R as UiR
 
 /**
@@ -66,11 +69,16 @@ internal fun TaskAttributes(
                 color = MaterialTheme.colorScheme.surfaceContainerLow,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
-                    content = it
-                )
+                Column(Modifier.padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 6.dp)) {
+                    // Without it they look like tags of the task.
+                    Text(
+                        text = stringResource(R.string.tasks_add_to_task),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.semantics { heading() }
+                    )
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), content = it)
+                }
             }
         }
     }

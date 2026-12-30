@@ -301,44 +301,62 @@ struct TaskDetailView: View {
     /// Who sees it is for the owner of the list to say.
     private var isOwn: Bool { canChange && detail.list?.isShared == false }
 
+    private var lacksSomething: Bool {
+        let lacksDates = task.due == nil || task.start == nil || task.repeat == nil || task.reminders.isEmpty
+        let lacksPlace = task.location.isBlank || task.url.isBlank || task.tags.isEmpty || task.priority == 0
+        let lacksProgress = task.status == .needsAction || (task.percent == 0 && !task.isClosed)
+        return lacksDates || lacksPlace || lacksProgress || (task.access == .public_ && isOwn)
+    }
+
     /// What the task does not have, as buttons to put it.
     @ViewBuilder
     private var missing: some View {
-        if canChange {
-            FlowLayout {
-                if task.due == nil { add("Due date", "task_add_due") { sheet = .dates(task, startsWithStart: false) } }
-                if task.start == nil { add("Start date", "task_add_start") { sheet = .dates(task, startsWithStart: true) } }
-                if task.priority == 0 {
-                    priorityMenu { MistAddPill(String(localized: "Priority")) }
-                        .accessibilityIdentifier("task_add_priority")
-                }
-                if task.tags.isEmpty { add("Tags", "task_add_tags") { sheet = .tags(task) } }
-                if task.status == .needsAction {
-                    statusMenu { MistAddPill(String(localized: "Status")) }.accessibilityIdentifier("task_add_status")
-                }
-                if task.percent == 0 && !task.isClosed { add("Progress", "task_add_progress") { sheet = .progress(task) } }
-                // It is counted from one of its dates.
-                if task.repeat == nil && (task.due ?? task.start) != nil {
-                    add("Repeat", "task_add_repeat") { sheet = .repetition(task) }
-                }
-                if task.reminders.isEmpty { add("Reminder", "task_add_reminder") { sheet = .reminders(task) } }
-                if task.location.isBlank {
-                    Button { sheet = .location(task) } label: {
-                        MistAddPill(String(localized: "task.location", defaultValue: "Location"))
-                    }
-                    .accessibilityIdentifier("task_add_location")
-                }
-                if task.url.isBlank { add("Link", "task_add_url") { sheet = .url(task) } }
-                if task.access == .public_ && isOwn {
-                    accessMenu { MistAddPill(String(localized: "When the list is shared")) }
-                        .accessibilityIdentifier("task_add_access")
-                }
+        if canChange && lacksSomething {
+            // Without a title they look like tags of the task.
+            VStack(alignment: .leading, spacing: 10) {
+                Text("Add to the task")
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(MistScheme.current(colorScheme).secondary)
+                    .accessibilityAddTraits(.isHeader)
+                missingButtons
             }
-            .buttonStyle(.plain)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 14)
             .padding(.vertical, 13)
         }
+    }
+
+    private var missingButtons: some View {
+        FlowLayout {
+            if task.due == nil { add("Due date", "task_add_due") { sheet = .dates(task, startsWithStart: false) } }
+            if task.start == nil { add("Start date", "task_add_start") { sheet = .dates(task, startsWithStart: true) } }
+            if task.priority == 0 {
+                priorityMenu { MistAddPill(String(localized: "Priority")) }
+                    .accessibilityIdentifier("task_add_priority")
+            }
+            if task.tags.isEmpty { add("Tags", "task_add_tags") { sheet = .tags(task) } }
+            if task.status == .needsAction {
+                statusMenu { MistAddPill(String(localized: "Status")) }.accessibilityIdentifier("task_add_status")
+            }
+            if task.percent == 0 && !task.isClosed { add("Progress", "task_add_progress") { sheet = .progress(task) } }
+            // It is counted from one of its dates.
+            if task.repeat == nil && (task.due ?? task.start) != nil {
+                add("Repeat", "task_add_repeat") { sheet = .repetition(task) }
+            }
+            if task.reminders.isEmpty { add("Reminder", "task_add_reminder") { sheet = .reminders(task) } }
+            if task.location.isBlank {
+                Button { sheet = .location(task) } label: {
+                    MistAddPill(String(localized: "task.location", defaultValue: "Location"))
+                }
+                .accessibilityIdentifier("task_add_location")
+            }
+            if task.url.isBlank { add("Link", "task_add_url") { sheet = .url(task) } }
+            if task.access == .public_ && isOwn {
+                accessMenu { MistAddPill(String(localized: "When the list is shared")) }
+                    .accessibilityIdentifier("task_add_access")
+            }
+        }
+        .buttonStyle(.plain)
     }
 
     private func add(

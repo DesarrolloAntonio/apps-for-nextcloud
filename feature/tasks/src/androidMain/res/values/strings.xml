@@ -189,6 +189,7 @@
     <string name="tasks_pinned">Pinned</string>
     <string name="tasks_star_add">Mark as important: %1$s</string>
     <string name="tasks_star_remove">Not important: %1$s</string>
+    <string name="tasks_add_to_task">Add to the task</string>
     <string name="tasks_add_subtask">Add a subtask</string>
     <string name="tasks_duplicate">Duplicate</string>
     <string name="tasks_put_inside">Put inside another task</string>
