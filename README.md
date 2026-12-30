@@ -37,13 +37,19 @@ It talks to your own server, works offline and syncs when the connection comes b
       menu.
     </td>
   </tr>
+  <tr>
+    <td valign="top">
+      <img src="art/tasks.webp" alt="A list of tasks with its subtasks, dates and tags, on a phone and on a tablet">
+      <br><b>Tasks.</b> Your task lists and the shared ones, with subtasks, dates, priority, tags and the tasks that
+      repeat. The server needs no app for it: they are the same as in Nextcloud Tasks, Tasks.org or Thunderbird.
+    </td>
+    <td valign="top">
+      <img src="art/tripbook.webp" alt="A trip to Lisbon with its map, its days and its photos, and the places as a gallery">
+      <br><b>Tripbook.</b> Your places with their photos and collections, and your trips day by day on a map. A trip can
+      be kept on the device to use it without a connection.
+    </td>
+  </tr>
 </table>
-
-**Tasks.** Your task lists and the shared ones, with subtasks, dates, priority, tags and the tasks that repeat. The
-server needs no app for it: they are the same as in Nextcloud Tasks, Tasks.org or Thunderbird.
-
-**Tripbook.** Your places with their photos and collections, and your trips day by day on a map. A trip can be kept on the
-device to use it without a connection.
 
 You can create and edit cards, notes, tasks, bookmarks, places and trips without a connection; the changes
 upload when the network is back. Each module works on its own, so you only need the server apps you actually use.
@@ -52,7 +58,7 @@ upload when the network is back. Each module works on its own, so you only need 
 
 The list and what you opened, side by side.
 
-![News on a tablet and Deck on an open foldable](art/big-screens.webp)
+![Tripbook on a tablet and Deck on an open foldable](art/big-screens.webp)
 
 ### iPhone and iPad
 
