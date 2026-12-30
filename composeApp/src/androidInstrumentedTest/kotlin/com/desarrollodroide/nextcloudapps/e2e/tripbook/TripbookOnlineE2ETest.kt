@@ -201,7 +201,10 @@ class TripbookOnlineE2ETest : TripbookE2EBase() {
         TripbookFixture.importPhotos(trip)
         val photo = TripbookFixture.trip(trip).stops.single().photos.first().id
         openTrip(trip)
-        checkNotNull(waitFresh(By.descStartsWith("Photo of"), TIMEOUT)) { "There are no photos" }.click()
+        checkNotNull(waitFresh(By.descStartsWith("Photo of"), TIMEOUT)) { "There are no photos" }
+        // The one that loads first is the one there is first, and it may not be the first of the row.
+        waitFor("the two photos are there") { device.findObjects(By.descStartsWith("Photo of")).size == 2 }
+        device.findObjects(By.descStartsWith("Photo of")).minBy { it.visibleBounds.left }.click()
         find("tb_photo_menu").click()
         find("tb_photo_hide").click()
         waitFor("one is hidden here") { TripbookFixture.trip(trip).hiddenPhotos.isNotEmpty() }
