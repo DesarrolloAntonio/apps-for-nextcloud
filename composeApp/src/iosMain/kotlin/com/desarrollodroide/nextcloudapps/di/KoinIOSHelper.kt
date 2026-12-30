@@ -11,6 +11,7 @@ import com.desarrollodroide.nextcloudapps.domain.usecase.tripbook.TravelSummary
 import com.desarrollodroide.nextcloudapps.domain.usecase.tripbook.TravelYear
 import com.desarrollodroide.nextcloudapps.domain.usecase.tripbook.TripLine
 import com.desarrollodroide.nextcloudapps.domain.usecase.tripbook.TripRanking
+import com.desarrollodroide.nextcloudapps.domain.usecase.tripbook.areaOnMap
 import com.desarrollodroide.nextcloudapps.domain.usecase.tripbook.cluster
 import com.desarrollodroide.nextcloudapps.domain.usecase.tripbook.lines
 import com.desarrollodroide.nextcloudapps.domain.usecase.tripbook.matching
@@ -465,6 +466,9 @@ class KoinIOSHelper : KoinComponent {
 
     /** The parts of the way of a trip, each with the number of its day. */
     fun tripLines(trip: TripDetails, day: Int?): List<TripLine> = trip.lines(day)
+
+    /** The corners of what the map of a trip has to show. */
+    fun tripArea(trip: TripDetails, day: Int?): List<GeoPoint> = trip.areaOnMap(day)
 
     /** The trips whose starts would be one on top of another at [zoom], in groups. All of them have one. */
     fun tripGroups(trips: List<TripDetails>, zoom: Double, radius: Double): List<List<TripDetails>> =

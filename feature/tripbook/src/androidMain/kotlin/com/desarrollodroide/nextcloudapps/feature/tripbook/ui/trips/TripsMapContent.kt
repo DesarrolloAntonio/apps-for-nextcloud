@@ -43,6 +43,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
+import com.desarrollodroide.nextcloudapps.domain.usecase.tripbook.areaOnMap
 import com.desarrollodroide.nextcloudapps.domain.usecase.tripbook.cluster
 import com.desarrollodroide.nextcloudapps.domain.usecase.tripbook.lines
 import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.common.dateRangeText
@@ -68,7 +69,7 @@ fun TripsMapContent(
 ) {
     val state = rememberTripbookMapState()
     val shown = remember(trips) { trips.filter { trip -> trip.stops.any { it.position != null } } }
-    val points = remember(shown) { shown.flatMap { trip -> trip.stops.mapNotNull { it.position } } }
+    val points = remember(shown) { shown.flatMap { it.areaOnMap() } }
     // More than one where they start from the same place, which is usually home.
     var selectedIds by rememberSaveable { mutableStateOf(emptyList<String>()) }
     val selected = shown.filter { it.trip.id in selectedIds }
@@ -77,6 +78,7 @@ fun TripsMapContent(
         right = SIDE, bottom = covered.calculateBottomPadding().value + SIDE
     )
     LaunchedEffect(points) { state.fit(points, around, animate = state.camera != null) }
+    LaunchedEffect(around) { state.keepShown(around) }
 
     val inks = ExpressiveAccent.entries.associateWith { it.pinColors() }
     val lines = remember(shown, inks) {

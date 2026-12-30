@@ -33,6 +33,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.desarrollodroide.nextcloudapps.domain.usecase.tripbook.MapPadding
+import com.desarrollodroide.nextcloudapps.domain.usecase.tripbook.areaOnMap
 import com.desarrollodroide.nextcloudapps.domain.usecase.tripbook.cluster
 import com.desarrollodroide.nextcloudapps.domain.usecase.tripbook.lines
 import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.common.TripPhotoImage
@@ -65,8 +66,9 @@ fun TripMap(
     val located = remember(trip.stops) { trip.stops.filter { it.position != null } }
     val shown = remember(located, day) { located.filter { day == null || dayOf[it.id] == day } }
 
-    val focus = shown.ifEmpty { located }.mapNotNull { it.position }
-    LaunchedEffect(focus) { state.fit(focus, padding, animate = state.camera != null) }
+    val area = remember(trip, day) { trip.areaOnMap(day) }
+    LaunchedEffect(area) { state.fit(area, padding, animate = state.camera != null) }
+    LaunchedEffect(padding) { state.keepShown(padding) }
 
     val inks = ExpressiveAccent.entries.associateWith { it.pinColors() }
     val lines = remember(trip, day, inks) {
@@ -144,7 +146,7 @@ private fun StopPin(
     Box(
         contentAlignment = Alignment.TopCenter,
         modifier = modifier
-            .size(width = 56.dp, height = 58.dp)
+            .size(width = 56.dp, height = STOP_PIN_HEIGHT)
             .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
             .semantics(mergeDescendants = true) { contentDescription = spoken }
     ) {
@@ -183,5 +185,8 @@ private fun StopPin(
 }
 
 private const val PIN_RADIUS = 34.0
+
+/** All of it is over the place of the stop, if it has a photo. */
+internal val STOP_PIN_HEIGHT = 58.dp
 private const val NEAREST = 17.0
 private const val MAX_NUMBERS = 2

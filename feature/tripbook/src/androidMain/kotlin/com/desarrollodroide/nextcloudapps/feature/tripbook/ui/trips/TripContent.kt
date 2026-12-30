@@ -63,6 +63,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -85,6 +86,7 @@ import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.common.texts
 import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.common.title
 import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.map.MapCredit
 import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.map.MapStatusBar
+import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.map.STOP_PIN_HEIGHT
 import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.map.TripMap
 import com.desarrollodroide.nextcloudapps.feature.tripbook.ui.models.ImageAccess
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenu
@@ -690,8 +692,12 @@ private fun FullMap(trip: TripDetails, images: ImageAccess?, initialDay: Int?, o
     Dialog(onDismiss, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         MapStatusBar()
         Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).exposeTestTags()) {
-            TripMap(trip, images, day, MapPadding(56.0, 190.0, 56.0, 72.0), Modifier.fillMaxSize())
-            Column(Modifier.statusBarsPadding()) {
+            val density = LocalDensity.current
+            var barsHeight by remember { mutableStateOf(BAR_HEIGHT * 2) }
+            // The highest stop has its photo above it, and that has to be below the bars too.
+            val top = barsHeight + STOP_PIN_HEIGHT + 4.dp
+            TripMap(trip, images, day, MapPadding(56.0, top.value.toDouble(), 56.0, 72.0), Modifier.fillMaxSize())
+            Column(Modifier.onSizeChanged { barsHeight = with(density) { it.height.toDp() } }.statusBarsPadding()) {
                 TopBarButton(
                     Icons.AutoMirrored.Filled.ArrowBack, stringResource(UiR.string.common_back), onDismiss,
                     Modifier.padding(horizontal = 8.dp, vertical = 4.dp)

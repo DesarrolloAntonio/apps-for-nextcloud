@@ -46,7 +46,8 @@ struct TripsMapScreen: View {
         .navigationDestination(item: $openTripId) { TripScreen(tripId: $0, model: model) }
         .onChange(of: trips.map(\.trip.id), initial: true) {
             map.fit(
-                trips.flatMap { $0.stops.compactMap(\.position) }, padding: padding, isAnimated: map.camera != nil
+                trips.flatMap { KoinIOSHelperKt.koinHelper.tripArea(trip: $0, day: nil) }, padding: padding,
+                isAnimated: map.camera != nil
             )
         }
     }

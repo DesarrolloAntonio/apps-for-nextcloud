@@ -1,6 +1,7 @@
 package com.desarrollodroide.nextcloudapps.e2e.tripbook
 
 import androidx.test.uiautomator.By
+import androidx.test.uiautomator.BySelector
 import com.desarrollodroide.nextcloudapps.e2e.deck.NetworkHelper
 import com.desarrollodroide.nextcloudapps.model.tripbook.PlaceDraft
 import com.desarrollodroide.nextcloudapps.model.tripbook.StopDraft
@@ -67,6 +68,35 @@ class TripbookTripsE2ETest : TripbookE2EBase() {
         findText("days of travel")
         find("tb_ranked_$trip").click()
         find("tb_trip")
+    }
+
+    /** The one furthest to the north has photos, which are drawn above its place. */
+    @Test
+    fun whatTheMapsShowIsBelowTheirBars() {
+        val trip = TripbookFixture.createTrip("QA_North to south", "2026-07-11", "2026-07-12")
+        TripbookFixture.sync()
+        TripbookFixture.putPhotos(TripbookFixture.SHOTS.takeLast(2))
+        TripbookFixture.importPhotos(trip)
+        for (day in listOf("2026-07-11", "2026-07-12")) {
+            TripbookFixture.createStop(
+                StopDraft(tripId = trip, date = day, name = "South", latitude = 45.0, longitude = 13.05)
+            )
+        }
+        val north = TripbookFixture.trip(trip).stops.single { it.photos.isNotEmpty() }.number
+
+        fun assertBelow(bar: String, pin: BySelector) {
+            waitFor(MAP_MOVES)
+            val bottom = find(bar).visibleBounds.bottom
+            val top = checkNotNull(waitFresh(pin, TIMEOUT)) { "There is no $pin on the map" }.visibleBounds.top
+            assertTrue("$pin begins at $top, and the bar ends at $bottom", top >= bottom)
+        }
+        openTrip(trip)
+        find("tb_trip_map").click()
+        assertBelow("tb_day_all", By.descStartsWith("Stop $north,"))
+        device.pressBack()
+        device.pressBack()
+        find("tb_trips_view_map").click()
+        assertBelow("tb_trips_all", By.descContains("QA_North to south"))
     }
 
     @Test
@@ -140,5 +170,10 @@ class TripbookTripsE2ETest : TripbookE2EBase() {
         findText("No trips yet")
         waitFor("the server deletes it") { TripbookFixture.onServer(trip, "trips") == null }
         assertEquals(0, TripbookFixture.tripCount())
+    }
+
+    private companion object {
+        /** What it takes a map to have what it shows in its place. */
+        const val MAP_MOVES = 3_000L
     }
 }

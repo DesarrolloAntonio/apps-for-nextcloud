@@ -61,4 +61,21 @@ class TripLinesTest {
         assertEquals(3, lines.single().points.size)
         assertTrue(trip(stops = stops.take(1)).lines().isEmpty())
     }
+
+    @Test
+    fun `the map shows the whole way of the day and not only its stops`() {
+        val twoDays = stops + Stop("d", "t", name = "D", date = "2026-07-12", latitude = 47.0, longitude = 13.0)
+        // From the third stop to the last one the road goes around by the north.
+        val road = listOf(10.0 to 47.0, 11.0 to 47.0, 12.0 to 47.0, 12.5 to 48.5, 13.0 to 47.0)
+        val legs = listOf("a" to "b", "b" to "c", "c" to "d").map { (from, to) -> RouteLeg(from, to, "road", 90, 60) }
+        val route = TripRoute(270, listOf(RouteSegment("road", road.map { (x, y) -> listOf(x, y) })), legs)
+        val trip = trip(route, twoDays)
+
+        fun area(day: Int?) = trip.areaOnMap(day).map { it.latitude to it.longitude }
+        assertEquals(listOf(47.0 to 10.0, 48.5 to 13.0), area(null))
+        assertEquals(listOf(47.0 to 12.0, 48.5 to 13.0), area(3))
+        assertEquals(listOf(47.0 to 11.0, 47.0 to 11.0), area(2))
+        assertEquals(listOf(47.0 to 10.0, 47.0 to 13.0), area(9), "a day without stops shows the ones there are")
+        assertTrue(trip(stops = emptyList()).areaOnMap().isEmpty())
+    }
 }

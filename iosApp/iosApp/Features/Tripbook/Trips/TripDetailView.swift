@@ -431,24 +431,32 @@ private struct FullTripMap: View {
     let trip: TripDetails
     let images: ImageAccess?
     @State var day: Int?
+    /// Down to where the title and the days go, over the map.
+    @State private var titleHeight: CGFloat = 116
+    @State private var daysHeight: CGFloat = 0
+
+    /// The highest stop has its photo above it, and that has to be below the bars too.
+    private var padding: MapPadding {
+        MapPadding(left: 56, top: Double(titleHeight + daysHeight + StopPin.size.height + 4), right: 56, bottom: 72)
+    }
 
     var body: some View {
         NavigationStack {
-            TripMap(
-                trip: trip, images: images, day: day, padding: MapPadding(left: 56, top: 200, right: 56, bottom: 72)
-            )
-            .ignoresSafeArea()
-            .overlay(alignment: .top) {
-                if trip.days.count > 1 {
-                    DayChips(days: trip.days, selected: $day)
-                        .padding(.vertical, 6)
-                        .background { MistBarBackground().ignoresSafeArea(edges: .top) }
+            TripMap(trip: trip, images: images, day: day, padding: padding)
+                .ignoresSafeArea()
+                .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.top } action: { titleHeight = $0 }
+                .overlay(alignment: .top) {
+                    if trip.days.count > 1 {
+                        DayChips(days: trip.days, selected: $day)
+                            .padding(.vertical, 6)
+                            .background { MistBarBackground().ignoresSafeArea(edges: .top) }
+                            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { daysHeight = $0 }
+                    }
                 }
-            }
-            .overlay(alignment: .bottom) { MapCredit().padding(.bottom, 8) }
-            .navigationTitle(trip.trip.name)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { SheetCloseItem { dismiss() } }
+                .overlay(alignment: .bottom) { MapCredit().padding(.bottom, 8) }
+                .navigationTitle(trip.trip.name)
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar { SheetCloseItem { dismiss() } }
         }
     }
 }

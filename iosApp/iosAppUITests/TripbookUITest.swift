@@ -395,6 +395,25 @@ final class TripbookUITest: BaseUITest {
         find("tb_trip")
     }
 
+    /// A stop with photos has one above its place, so there has to be room for it under the days.
+    func testTheHighestStopOfTheMapHasRoomForItsPhotoBelowTheBars() throws {
+        let trip = try server.add("trip", ["name": name("South"), "startDate": "2026-07-10", "endDate": "2026-07-11"])
+        for (day, stop, latitude) in [("2026-07-10", "Northern", 47.8), ("2026-07-11", "Southern", 45.0)] {
+            try server.add("stop", ["tripId": trip, "date": day, "name": stop, "latitude": latitude, "longitude": 13.05])
+        }
+        launchAppAuthenticated()
+        openTripbook()
+        openTrips()
+        find("tb_trip_\(trip)", timeout: serverTimeout).tap()
+        find("tb_trip_map").tap()
+        waitFor(longWait)
+        keep(app.screenshot(), as: "trip_map_whole")
+        let days = find("tb_day_all").frame
+        let pin = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Northern'")).firstMatch
+        XCTAssert(pin.waitForExistence(timeout: longTimeout), "The stop is not on the map")
+        XCTAssertGreaterThanOrEqual(pin.frame.midY - 60, days.maxY, "Its photo would be under the days")
+    }
+
     func testWhatIsInTheMenuOfACardReachesTheServerWithoutOpeningThePlace() throws {
         let lakes = try server.add("collection", ["name": name("Lakes")])
         let place = try server.add("place", ["name": name("Bled"), "latitude": 46.3636, "longitude": 14.0938])

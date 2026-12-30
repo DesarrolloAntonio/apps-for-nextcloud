@@ -42,3 +42,19 @@ fun TripDetails.lines(day: Int? = null): List<TripLine> {
         TripLine(part, endDay, isEstimate).takeIf { part.size > 1 && isShown(start, end) }
     }
 }
+
+/**
+ * The corners of what a map of the trip has to show: the stops of [day], or all of them, and the whole way between them,
+ * which can go around further than any stop. None if the trip is nowhere.
+ */
+fun TripDetails.areaOnMap(day: Int? = null): List<GeoPoint> {
+    val located = stops.filter { it.position != null }
+    val ofDay = days.filter { day == null || it.number == day }.flatMap { it.stops }.map { it.id }.toSet()
+    val points = located.filter { it.id in ofDay }.ifEmpty { located }.mapNotNull { it.position } +
+        lines(day).flatMap { it.points }
+    if (points.isEmpty()) return emptyList()
+    return listOf(
+        GeoPoint(points.minOf { it.latitude }, points.minOf { it.longitude }),
+        GeoPoint(points.maxOf { it.latitude }, points.maxOf { it.longitude })
+    )
+}

@@ -79,6 +79,9 @@ class TripbookMapState internal constructor(initial: MapCamera? = null) {
 
     internal var move by mutableStateOf<MapMove?>(null)
 
+    /** What it was put to show, until a finger moves it. */
+    internal var shown: MapMove.Fit? = null
+
     /** Shows all of [points], leaving [padding] around them. It waits for the map to have a size. */
     fun fit(
         points: List<GeoPoint>,
@@ -86,10 +89,20 @@ class TripbookMapState internal constructor(initial: MapCamera? = null) {
         maxZoom: Double = CLOSE_ZOOM,
         animate: Boolean = false
     ) {
-        if (points.isNotEmpty()) move = MapMove.Fit(points, padding, maxZoom, animate)
+        if (points.isNotEmpty()) move = MapMove.Fit(points, padding, maxZoom, animate).also { shown = it }
+    }
+
+    /**
+     * The same as before with another [padding]: what the bars cover is not known until they are on screen, and what is
+     * under them can be neither seen nor touched.
+     */
+    fun keepShown(padding: MapPadding) {
+        val last = shown?.takeIf { it.padding != padding } ?: return
+        fit(last.points, padding, last.maxZoom)
     }
 
     fun moveTo(camera: MapCamera, animate: Boolean = true) {
+        shown = null
         move = MapMove.To(camera, animate)
     }
 
@@ -210,7 +223,8 @@ fun TripbookMap(
             // Asked to the map and not taken from what was asked for: it does not go past the edge of the world.
             state.camera = ready.cameraPosition.toCamera() ?: camera
         }
-        state.move = null
+        // Another one may have been asked for while this one waited for the map.
+        if (state.move === move) state.move = null
     }
 }
 
@@ -255,6 +269,9 @@ private fun MapSurface(
             ready.uiSettings.setRotateGesturesEnabled(false)
             ready.uiSettings.setTiltGesturesEnabled(false)
             ready.addOnCameraMoveListener { ready.cameraPosition.toCamera()?.let { state.camera = it } }
+            ready.addOnCameraMoveStartedListener { reason ->
+                if (reason == MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE) state.shown = null
+            }
             ready.addOnMapClickListener { point ->
                 currentOnClick?.invoke(GeoPoint(point.latitude, point.longitude))
                 currentOnClick != null

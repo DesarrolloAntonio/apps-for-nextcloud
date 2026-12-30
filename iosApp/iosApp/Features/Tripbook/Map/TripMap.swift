@@ -17,7 +17,6 @@ struct TripMap: View {
         let dayOf = trip.dayOfStop
         let located = trip.stops.filter { $0.position != nil }
         let shown = located.filter { day == nil || dayOf[$0.id] == day }
-        let focus = (shown.isEmpty ? located : shown).compactMap(\.position)
         TripbookMap(
             state: map,
             lines: lines,
@@ -29,15 +28,19 @@ struct TripMap: View {
                 map.fit(group.compactMap(\.position), padding: padding, maxZoom: 17, isAnimated: true)
             }
         }
-        .onChange(of: focus, initial: true) { _, focus in
-            map.fit(focus, padding: padding, isAnimated: map.camera != nil)
+        .onChange(of: area, initial: true) { _, area in
+            map.fit(area, padding: padding, isAnimated: map.camera != nil)
         }
+        .onChange(of: padding) { _, padding in map.keepShown(in: padding) }
         .accessibilityIdentifier("tb_trip_map")
     }
 
+    private var chosen: KotlinInt? { day.map { KotlinInt(int: Int32($0)) } }
+
+    private var area: [GeoPoint] { KoinIOSHelperKt.koinHelper.tripArea(trip: trip, day: chosen) }
+
     private var lines: [MapLine] {
         let s = MistScheme.current(colorScheme)
-        let chosen = day.map { KotlinInt(int: Int32($0)) }
         return KoinIOSHelperKt.koinHelper.tripLines(trip: trip, day: chosen).map { line in
             MapLine(points: line.points, color: s.inkPair(.ofDay(Int(line.day))).bg, isDashed: line.isEstimate)
         }
@@ -103,7 +106,7 @@ private struct StopPins: View {
 }
 
 /// The photo of the stop, with its number and a point that says where.
-private struct StopPin: View {
+struct StopPin: View {
     static let size = CGSize(width: 58, height: 60)
 
     @Environment(\.colorScheme) private var colorScheme

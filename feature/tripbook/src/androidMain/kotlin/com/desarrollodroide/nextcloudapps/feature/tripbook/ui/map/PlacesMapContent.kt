@@ -109,6 +109,7 @@ fun PlacesMapContent(
         bottom = insets.calculateBottomPadding().value + bottomPadding.value + SIDE
     )
     fun showAll(animate: Boolean) = mapState.fit(points, around, animate = animate)
+    LaunchedEffect(around) { mapState.keepShown(around) }
 
     // The first time there is something to show, and each time the filter leaves other places.
     LaunchedEffect(places.map { it.id }.toSet()) {
