@@ -28,12 +28,17 @@ enum class TasksView {
 /** When one of the views is among the rest. */
 enum class ViewVisibility { ALWAYS, WITH_TASKS, NEVER }
 
-enum class TasksSortBy {
+enum class TasksSortBy(
+    /** Whether it goes from less to more before turning it around. */
+    val startsAscending: Boolean = true
+) {
     /** As the web does by default: pinned, date, priority and name. */
     SMART,
     DUE,
     START,
-    PRIORITY,
+
+    /** The highest first. */
+    PRIORITY(startsAscending = false),
     CREATED,
     MODIFIED,
     COMPLETED,
@@ -166,6 +171,8 @@ data class TasksUiState(
     val createListError: UiText? = null
 ) {
     val list: TaskList? get() = lists.firstOrNull { it.id == listId }
+
+    val isSortAscending: Boolean get() = sortBy.startsAscending != isSortReversed
 
     /** The views to go to, in their order. */
     val views: List<TasksView>

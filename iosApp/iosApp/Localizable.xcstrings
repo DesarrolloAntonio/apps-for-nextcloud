@@ -3326,16 +3326,6 @@
         }
       }
     },
-    "Reversed" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Al revés"
-          }
-        }
-      }
-    },
     "Route" : {
       "localizations" : {
         "es" : {
@@ -10089,6 +10079,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ordenar"
+          }
+        }
+      }
+    },
+    "Sort and filter" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ordenar y filtrar"
           }
         }
       }

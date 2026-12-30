@@ -64,6 +64,8 @@
     <string name="common_settings">Settings</string>
     <string name="common_share">Share</string>
     <string name="common_sort">Sort</string>
+    <string name="common_ascending">Ascending</string>
+    <string name="common_descending">Descending</string>
     <string name="common_sync_pending_changes">Sync pending changes</string>
     <string name="common_tasks">Tasks</string>
     <string name="common_tags">Tags</string>

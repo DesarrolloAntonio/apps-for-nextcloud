@@ -41,6 +41,7 @@ import com.desarrollodroide.nextcloudapps.feature.tasks.ui.models.TasksSortBy
 import com.desarrollodroide.nextcloudapps.feature.tasks.ui.models.TasksUiState
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenu
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenuDivider
+import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenuItem
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppDropdownMenuSelectableItem
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppPane
 import com.desarrollodroide.nextcloudapps.feature.ui.components.AppPaneBar
@@ -113,6 +114,7 @@ internal fun SearchAndSort(
     onSearchClick: () -> Unit,
     state: TasksUiState,
     onSortBy: (TasksSortBy) -> Unit,
+    onAscendingChange: (Boolean) -> Unit,
     onFilterClick: () -> Unit
 ) {
     if (!isSearching) {
@@ -121,41 +123,47 @@ internal fun SearchAndSort(
             Modifier.testTag("tasks_search")
         )
     }
-    if (state.tags.isNotEmpty()) {
-        val isActive = state.tagFilter.isNotEmpty()
-        TopBarButton(
-            Icons.Outlined.FilterAlt, stringResource(R.string.tasks_filter_by_tags), onFilterClick,
-            Modifier.testTag("tasks_filter"),
-            count = state.tagFilter.size,
-            contentColor = MaterialTheme.colorScheme.run { if (isActive) primary else onSurfaceVariant }
-        )
-    }
+    // One button for both: the bar has to leave room for the name of the list.
     Box {
         var isOpen by remember { mutableStateOf(false) }
+        val hasTags = state.tags.isNotEmpty()
+        val isFiltered = state.tagFilter.isNotEmpty()
         TopBarButton(
-            Icons.AutoMirrored.Filled.Sort, stringResource(UiR.string.common_sort), { isOpen = true },
-            Modifier.testTag("tasks_sort")
+            Icons.AutoMirrored.Filled.Sort,
+            stringResource(if (hasTags) R.string.tasks_sort_and_filter else UiR.string.common_sort),
+            { isOpen = true },
+            Modifier.testTag("tasks_sort"),
+            count = state.tagFilter.size,
+            contentColor = MaterialTheme.colorScheme.run { if (isFiltered) primary else onSurfaceVariant }
         )
         AppDropdownMenu(expanded = isOpen, onDismissRequest = { isOpen = false }) {
+            if (hasTags) {
+                AppDropdownMenuItem(
+                    text = stringResource(R.string.tasks_filter_by_tags),
+                    icon = Icons.Outlined.FilterAlt,
+                    onClick = { isOpen = false; onFilterClick() },
+                    modifier = Modifier.testTag("tasks_filter"),
+                    badge = state.tagFilter.size.takeIf { isFiltered }?.toString()
+                )
+                AppDropdownMenuDivider()
+            }
             TasksSortBy.entries.forEach { option ->
-                val isChosen = option == state.sortBy
-                val name = sortName(option)
-                val reversed = stringResource(R.string.tasks_sort_reversed)
                 AppDropdownMenuSelectableItem(
-                    text = if (isChosen && state.isSortReversed) "$name · $reversed" else name,
-                    selected = isChosen,
-                    // The chosen one turns around, and stays open to see it.
-                    onClick = { onSortBy(option); if (!isChosen) isOpen = false },
+                    text = sortName(option),
+                    selected = option == state.sortBy,
+                    onClick = { isOpen = false; onSortBy(option) },
                     modifier = Modifier.testTag("tasks_sort_${option.name.lowercase()}")
                 )
             }
             AppDropdownMenuDivider()
-            Text(
-                text = stringResource(R.string.tasks_sort_again),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)
-            )
+            listOf(true, false).forEach { isAscending ->
+                AppDropdownMenuSelectableItem(
+                    text = stringResource(if (isAscending) UiR.string.common_ascending else UiR.string.common_descending),
+                    selected = isAscending == state.isSortAscending,
+                    onClick = { isOpen = false; onAscendingChange(isAscending) },
+                    modifier = Modifier.testTag(if (isAscending) "tasks_sort_ascending" else "tasks_sort_descending")
+                )
+            }
         }
     }
 }

@@ -13,7 +13,6 @@
     <string name="tripbook_any_time">Cualquier tiempo</string>
     <string name="tripbook_app_too_old">Actualiza la app</string>
     <string name="tripbook_app_too_old_text">Tu servidor tiene un Tripbook más nuevo de lo que entiende esta versión de la app.</string>
-    <string name="tripbook_ascending">Ascendente</string>
     <string name="tripbook_attention_deleted">Se borró en otro dispositivo mientras lo cambiabas aquí.</string>
     <string name="tripbook_attention_refused">El servidor no ha aceptado este cambio.</string>
     <string name="tripbook_attention_stuck">El servidor ha fallado varias veces con este cambio.</string>
@@ -68,7 +67,6 @@
     <string name="tripbook_delete_trip">Borrar viaje</string>
     <string name="tripbook_delete_trip_text">El viaje, sus paradas y sus notas se borrarán también de tu Nextcloud. Las fotos se quedan en tus archivos.</string>
     <string name="tripbook_deleted_while_writing">Se ha borrado en otro dispositivo. Copia lo que quieras conservar.</string>
-    <string name="tripbook_descending">Descendente</string>
     <string name="tripbook_disconnect">Desconectar</string>
     <string name="tripbook_distance_in_metres">Distancia en metros</string>
     <string name="tripbook_distance_limits">De 50 a 5000 metros</string>

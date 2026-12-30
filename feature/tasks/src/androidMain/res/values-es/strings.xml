@@ -166,8 +166,7 @@
     <string name="tasks_sort_completed">Fecha en que se hizo</string>
     <string name="tasks_sort_tags">Etiquetas</string>
     <string name="tasks_sort_manual">Manual</string>
-    <string name="tasks_sort_reversed">Al revés</string>
-    <string name="tasks_sort_again">Vuelve a tocarlo para darle la vuelta</string>
+    <string name="tasks_sort_and_filter">Ordenar y filtrar</string>
     <string name="tasks_filter_by_tags">Filtrar por etiquetas</string>
     <string name="tasks_filter_clear">Quitar el filtro</string>
     <string name="tasks_status">Estado</string>

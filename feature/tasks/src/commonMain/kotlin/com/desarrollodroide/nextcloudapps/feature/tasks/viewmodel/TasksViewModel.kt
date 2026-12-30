@@ -178,11 +178,16 @@ class TasksViewModel(
 
     fun search(query: String) = arrange { it.copy(searchQuery = query) }
 
-    /** Asking for the order there is already turns it around, as on the web. */
-    fun sortBy(sortBy: TasksSortBy) = arrange {
-        val isReversed = it.sortBy == sortBy && !it.isSortReversed
+    /** Another order begins as it is usual for it. */
+    fun sortBy(sortBy: TasksSortBy) =
+        arrange { it.sorted(sortBy, isReversed = it.sortBy == sortBy && it.isSortReversed) }
+
+    fun setSortAscending(isAscending: Boolean) =
+        arrange { it.sorted(it.sortBy, isReversed = isAscending != it.sortBy.startsAscending) }
+
+    private fun TasksUiState.sorted(sortBy: TasksSortBy, isReversed: Boolean): TasksUiState {
         preferences.saveOrder(sortBy.name, isReversed)
-        it.copy(sortBy = sortBy, isSortReversed = isReversed)
+        return copy(sortBy = sortBy, isSortReversed = isReversed)
     }
 
     /** @param tags none for not filtering. */

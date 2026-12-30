@@ -313,7 +313,7 @@ private fun SortButton(filter: PlaceFilter, actions: PlacesActions) {
             AppDropdownMenuDivider()
             listOf(true, false).forEach { isAscending ->
                 AppDropdownMenuSelectableItem(
-                    text = stringResource(if (isAscending) R.string.tripbook_ascending else R.string.tripbook_descending),
+                    text = stringResource(if (isAscending) UiR.string.common_ascending else UiR.string.common_descending),
                     selected = isAscending == filter.isAscending,
                     onClick = {
                         isOpen = false

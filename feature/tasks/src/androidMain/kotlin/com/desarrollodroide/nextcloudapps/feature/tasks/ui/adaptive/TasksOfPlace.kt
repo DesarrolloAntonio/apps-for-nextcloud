@@ -99,7 +99,7 @@ internal fun TasksOfPlace(
         actions = {
             SearchAndSort(
                 isSearching, onSearchClick = { isSearching = true }, state, viewModel::sortBy,
-                onFilterClick = { isFiltering = true }
+                viewModel::setSortAscending, onFilterClick = { isFiltering = true }
             )
             list?.let { ListMenuButton(it, doing, listsViewModel) }
         },

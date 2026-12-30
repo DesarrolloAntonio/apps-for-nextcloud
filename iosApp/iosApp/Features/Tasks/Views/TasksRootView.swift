@@ -76,36 +76,41 @@ private struct WithoutListsView: View {
     }
 }
 
-/// How the tasks are ordered.
+/// How the tasks are ordered, and with which tags. One button for both: the bar has to leave room for the name.
 struct TasksSortMenu: View {
     @ObservedObject var model: TasksModel
     @Binding var sheet: TasksSheet?
 
     var body: some View {
         let state = model.state
-        if !state.tags.isEmpty {
-            Button { sheet = .filter } label: {
-                Image(systemName: "line.3.horizontal.decrease" + (state.tagFilter.isEmpty ? "" : ".circle.fill"))
-            }
-            .accessibilityLabel("Filter by tags")
-            .accessibilityIdentifier("tasks_filter")
-        }
         Menu {
+            if !state.tags.isEmpty {
+                Section {
+                    Button { sheet = .filter } label: {
+                        SwiftUI.Label("Filter by tags", systemImage: "line.3.horizontal.decrease")
+                    }
+                    .accessibilityIdentifier("tasks_filter")
+                }
+            }
             Picker("Sort by", selection: Binding(
                 get: { state.sortBy },
                 set: { sortBy in withAnimation { model.perform { $0.sortBy(sortBy: sortBy) } } }
             )) {
                 ForEach(ComposeApp.TasksSortBy.entries, id: \.self) { Text($0.shownName).tag($0) }
             }
-            // Asking for the order there is already turns it around.
-            Toggle("Reversed", isOn: Binding(
-                get: { state.isSortReversed },
-                set: { _ in withAnimation { model.perform { $0.sortBy(sortBy: state.sortBy) } } }
-            ))
+            // A menu of its own: with all of them in this one, what comes next is out of sight.
+            .pickerStyle(.menu)
+            Picker("Order", selection: Binding(
+                get: { state.isSortAscending },
+                set: { isAscending in withAnimation { model.perform { $0.setSortAscending(isAscending: isAscending) } } }
+            )) {
+                Text("Ascending").tag(true)
+                Text("Descending").tag(false)
+            }
         } label: {
-            Image(systemName: "arrow.up.arrow.down")
+            Image(systemName: "arrow.up.arrow.down" + (state.tagFilter.isEmpty ? "" : ".circle.fill"))
         }
-        .accessibilityLabel("Sort by")
+        .accessibilityLabel(state.tags.isEmpty ? "Sort by" : "Sort and filter")
         .accessibilityIdentifier("tasks_sort")
     }
 }

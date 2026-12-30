@@ -170,8 +170,7 @@
     <string name="tasks_sort_completed">Completed</string>
     <string name="tasks_sort_tags">Tags</string>
     <string name="tasks_sort_manual">Manual</string>
-    <string name="tasks_sort_reversed">Reversed</string>
-    <string name="tasks_sort_again">Tap it again to turn the order around</string>
+    <string name="tasks_sort_and_filter">Sort and filter</string>
     <string name="tasks_filter_by_tags">Filter by tags</string>
     <string name="tasks_filter_clear">Clear filter</string>
     <string name="tasks_status">Status</string>

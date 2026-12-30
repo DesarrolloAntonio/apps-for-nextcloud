@@ -247,11 +247,13 @@ class TasksE2ETest : TasksScreenTest() {
         hideKeyboardIfShown()
         device.pressBack()
 
+        find("tasks_sort").click()
         find("tasks_filter").click()
         find("tasks_filter_home").click()
         find("tasks_filter_close").click()
         findText("Paint")
         assertNull("only the ones with the tag are seen", waitFresh(By.text("Sand"), 2_000))
+        find("tasks_sort").click()
         find("tasks_filter").click()
         findText("Clear filter").click()
         find("tasks_filter_close").click()

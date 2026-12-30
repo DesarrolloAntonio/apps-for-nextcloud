@@ -13,7 +13,6 @@
     <string name="tripbook_any_time">Any time</string>
     <string name="tripbook_app_too_old">Update the app</string>
     <string name="tripbook_app_too_old_text">Your server has a newer Tripbook than this version of the app understands.</string>
-    <string name="tripbook_ascending">Ascending</string>
     <string name="tripbook_attention_deleted">It was deleted on another device while you were changing it here.</string>
     <string name="tripbook_attention_refused">The server didn\'t accept this change.</string>
     <string name="tripbook_attention_stuck">The server has failed several times with this change.</string>
@@ -68,7 +67,6 @@
     <string name="tripbook_delete_trip">Delete trip</string>
     <string name="tripbook_delete_trip_text">The trip, its stops and its notes will be deleted from your Nextcloud too. The photos stay in your files.</string>
     <string name="tripbook_deleted_while_writing">This has been deleted on another device. Copy what you want to keep.</string>
-    <string name="tripbook_descending">Descending</string>
     <string name="tripbook_disconnect">Disconnect</string>
     <string name="tripbook_distance_in_metres">Distance in metres</string>
     <string name="tripbook_distance_limits">From 50 to 5000 metres</string>

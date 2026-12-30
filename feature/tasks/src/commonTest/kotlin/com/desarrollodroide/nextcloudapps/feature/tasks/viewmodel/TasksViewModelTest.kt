@@ -662,8 +662,8 @@ class TasksViewModelTest {
         advanceUntilIdle()
 
         viewModel.sortBy(TasksSortBy.TITLE)
-        assertFalse(viewModel.uiState.value.isSortReversed)
-        viewModel.sortBy(TasksSortBy.TITLE)
+        assertTrue(viewModel.uiState.value.isSortAscending)
+        viewModel.setSortAscending(false)
         viewModel.setDefaultList(2)
         viewModel.setViewVisibility(TasksView.WEEK, ViewVisibility.NEVER)
         viewModel.setViewVisibility(TasksView.COMPLETED, ViewVisibility.WITH_TASKS)
@@ -671,9 +671,31 @@ class TasksViewModelTest {
         val next = viewModel()
         advanceUntilIdle()
         val state = next.uiState.value
-        assertEquals(TasksSortBy.TITLE to true, state.sortBy to state.isSortReversed)
+        assertEquals(TasksSortBy.TITLE to false, state.sortBy to state.isSortAscending)
         assertEquals(2, next.newDraft().listId)
         assertEquals(listOf(TasksView.TODAY, TasksView.IMPORTANT, TasksView.ALL, TasksView.CURRENT), state.views)
+    }
+
+    @Test
+    fun `the way of the order is kept until another order is chosen`() = test {
+        repository.lists.value = listOf(TaskList(1, "Home"))
+        repository.tasks.value = listOf(Task(1, 1, "a", "a", priority = 1), Task(2, 1, "b", "b", priority = 9))
+        val viewModel = viewModel()
+        advanceUntilIdle()
+        viewModel.show(TasksView.ALL)
+
+        // The highest priority goes first, which is from more to less.
+        viewModel.sortBy(TasksSortBy.PRIORITY)
+        assertEquals(false to listOf("a", "b"), viewModel.uiState.value.isSortAscending to viewModel.titles())
+        viewModel.setSortAscending(true)
+        assertEquals(true to listOf("b", "a"), viewModel.uiState.value.isSortAscending to viewModel.titles())
+        viewModel.sortBy(TasksSortBy.PRIORITY)
+        assertEquals(listOf("b", "a"), viewModel.titles())
+
+        viewModel.sortBy(TasksSortBy.TITLE)
+        assertEquals(true to listOf("a", "b"), viewModel.uiState.value.isSortAscending to viewModel.titles())
+        viewModel.setSortAscending(false)
+        assertEquals(false to listOf("b", "a"), viewModel.uiState.value.isSortAscending to viewModel.titles())
     }
 
     @Test
@@ -749,7 +771,7 @@ class TasksViewModelTest {
 
         viewModel.sortBy(TasksSortBy.MANUAL)
         viewModel.putInPlace(3, listOf(1, 3, 2))
-        viewModel.sortBy(TasksSortBy.MANUAL)
+        viewModel.setSortAscending(false)
         viewModel.putInPlace(3, listOf(1, 3, 2))
         advanceUntilIdle()
 

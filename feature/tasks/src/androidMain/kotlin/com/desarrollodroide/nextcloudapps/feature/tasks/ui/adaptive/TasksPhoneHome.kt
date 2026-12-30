@@ -77,7 +77,7 @@ internal fun PhoneHome(
         actions = {
             SearchAndSort(
                 isSearching, onSearchClick = { isSearching = true }, state, viewModel::sortBy,
-                onFilterClick = { isFiltering = true }
+                viewModel::setSortAscending, onFilterClick = { isFiltering = true }
             )
         },
         belowTitle = { if (isSearching) SearchField(state.searchQuery, viewModel::search, closeSearch) },

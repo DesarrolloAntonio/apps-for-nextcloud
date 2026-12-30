@@ -64,6 +64,8 @@
     <string name="common_settings">Ajustes</string>
     <string name="common_share">Compartir</string>
     <string name="common_sort">Ordenar</string>
+    <string name="common_ascending">Ascendente</string>
+    <string name="common_descending">Descendente</string>
     <string name="common_sync_pending_changes">Sincronizar cambios pendientes</string>
     <string name="common_tasks">Tasks</string>
     <string name="common_tags">Etiquetas</string>

@@ -355,7 +355,11 @@ final class TasksUITest: BaseUITest {
         try server.waitForTask(with: "UID:qa-tagged", "CATEGORIES:qahome")
         if app.navigationBars.buttons["BackButton"].exists { goBack() }
 
-        tap("tasks_filter")
+        tap("tasks_sort")
+        let filter = app.buttons["Filter by tags"]
+        XCTAssert(filter.waitForExistence(timeout: timeout), "The tags are not in the menu of the order")
+        XCTAssert(app.buttons["Descending"].isHittable, "The whole menu is not in view")
+        filter.tap()
         tap("tasks_filter_qahome")
         tap("tasks_close")
         XCTAssert(row("qa tagged").waitForExistence(timeout: timeout))
