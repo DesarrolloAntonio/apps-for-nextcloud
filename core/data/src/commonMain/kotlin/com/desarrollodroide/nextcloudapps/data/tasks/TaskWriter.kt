@@ -80,9 +80,10 @@ internal val TaskFields.edits: TaskEdits
  *
  * @param base null for a task that is new.
  * @param now for the lines that tell when it was changed.
+ * @param created when a new one was written here, which can be long before it goes up.
  */
-internal fun writeTaskFile(base: String?, edits: TaskEdits, now: IcsDate): String {
-    val document = IcsDocument.parse(base ?: newFile(edits.uid, now))
+internal fun writeTaskFile(base: String?, edits: TaskEdits, now: IcsDate, created: IcsDate? = null): String {
+    val document = IcsDocument.parse(base ?: newFile(edits.uid, created ?: now))
     val before = (readTaskFile(document.toString()) as? TaskFile.Readable)?.fields?.edits
         ?: throw IcsFormatException("Not a task")
     return document.edit {
@@ -122,13 +123,13 @@ internal fun writeTaskFile(base: String?, edits: TaskEdits, now: IcsDate): Strin
     }.toString()
 }
 
-private fun newFile(uid: String, now: IcsDate) = listOf(
+private fun newFile(uid: String, created: IcsDate) = listOf(
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
     "PRODID:-//Desarrollo Droide//Apps for Nextcloud//EN",
     "BEGIN:VTODO",
     "UID:$uid",
-    "CREATED:${now.toIcs()}",
+    "CREATED:${created.toIcs()}",
     "END:VTODO",
     "END:VCALENDAR"
 ).joinToString("") { it + "\r\n" }

@@ -24,6 +24,7 @@ import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 /** What is written here gets to the server, whatever happens on the way, and nothing of it is lost without asking. */
@@ -31,6 +32,26 @@ import kotlin.test.assertTrue
 class TasksUploadTest : TasksUploadScenario() {
 
     // ==================== Creating ====================
+
+    @Test
+    fun `a new task has the same place before and after it goes up`() = runTest {
+        start()
+        server.put("home", "old", taskFile("old", "old", "CREATED:20200101T000000Z\r\n"))
+        syncAll()
+        repository.addTask(account, NewTask(listId("home"), "new")).getOrThrow()
+        val before = task("new")
+        for (id in listOf(before.id, task("old").id)) repository.duplicateTask(id).getOrThrow()
+        val written = tasks().associate { it.id to (it.order to it.createdAt) }
+
+        now += 3_600_000
+        assertTrue(sync.pushPending(account).isSuccess)
+        syncAll()
+
+        assertNotNull(before.createdAt)
+        assertEquals(before.createdAt, before.modifiedAt)
+        assertEquals(4, written.size)
+        assertEquals(written, tasks().associate { it.id to (it.order to it.createdAt) })
+    }
 
     @Test
     fun `a new task is there at once and goes up when it can`() = runTest {

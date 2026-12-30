@@ -5,6 +5,8 @@ import com.desarrollodroide.nextcloudapps.data.database.converters.TaskSyncStatu
 import com.desarrollodroide.nextcloudapps.data.database.dao.TasksDao
 import com.desarrollodroide.nextcloudapps.data.database.entities.TaskEntity
 import com.desarrollodroide.nextcloudapps.data.database.entities.TaskListEntity
+import com.desarrollodroide.nextcloudapps.data.database.mappers.created
+import com.desarrollodroide.nextcloudapps.data.database.mappers.createdNow
 import com.desarrollodroide.nextcloudapps.data.database.mappers.edits
 import com.desarrollodroide.nextcloudapps.data.database.mappers.fieldsOf
 import com.desarrollodroide.nextcloudapps.data.database.mappers.orderOf
@@ -110,7 +112,7 @@ class TasksRepositoryImpl(
                 tags = task.tags.cleaned(),
                 parentUid = parent?.uid
             )
-        ).settled()
+        ).createdNow(moment().at).settled()
         tasksDao.insertAndChange(row) { all ->
             all.firstOrNull { it.id == parent?.id }?.let { opened(listOf(it) + all.above(it)) }.orEmpty()
         }
@@ -376,7 +378,8 @@ class TasksRepositoryImpl(
             family.map { row ->
                 val parentUid = row.parentUid.let { uids[it] ?: it }
                 row.with(row.edits.copy(uid = uids.getValue(row.uid), parentUid = parentUid))
-                    .copy(id = 0, baseIcs = row.baseIcs?.let { createdAt(it, createdAt) }).toCreateAgain()
+                    .copy(id = 0, baseIcs = row.baseIcs?.let { createdAt(it, createdAt) })
+                    .createdNow(createdAt).toCreateAgain()
             }
         }.first()
     }
@@ -410,7 +413,7 @@ class TasksRepositoryImpl(
         val task = tasksDao.getTask(taskId) ?: throw NotPossibleException(UiMessage.TASK_NOT_ON_DEVICE)
         val base = task.baseIcs
         if (base != null && fieldsOf(base)?.edits?.saysTheSameAs(task.edits) == true) base else {
-            writeTaskFile(base, task.edits, moment().at)
+            writeTaskFile(base, task.edits, moment().at, task.created)
         }
     }
 

@@ -184,6 +184,12 @@ internal fun orderOf(createdAt: String?): Long {
 /** The first of January of 2001. */
 private const val ORDER_BEGINS = 978_307_200L
 
+/** When it was created, on the server or here. */
+internal val TaskEntity.created: IcsDate? get() = createdAt.toIcsDate()
+
+/** Written here for the first time [at] that moment. It is known before the server says it: tasks are ordered by it. */
+internal fun TaskEntity.createdNow(at: IcsDate) = copy(createdAt = at.toStored(), modifiedAt = at.toStored())
+
 private fun String?.toIcsDate() = this?.let(IcsDate::stored)
 
 private fun String?.inZone(device: TimeZone) = toIcsDate()?.inZone(device)

@@ -5,6 +5,7 @@ import com.desarrollodroide.nextcloudapps.data.database.converters.TaskSyncStatu
 import com.desarrollodroide.nextcloudapps.data.database.dao.TasksDao
 import com.desarrollodroide.nextcloudapps.data.database.entities.TaskEntity
 import com.desarrollodroide.nextcloudapps.data.database.entities.TaskListEntity
+import com.desarrollodroide.nextcloudapps.data.database.mappers.created
 import com.desarrollodroide.nextcloudapps.data.database.mappers.edits
 import com.desarrollodroide.nextcloudapps.data.tasks.IcsDate
 import com.desarrollodroide.nextcloudapps.data.tasks.IcsFormatException
@@ -137,7 +138,7 @@ internal class TasksUploader(
 
     private suspend fun write(task: TaskEntity, send: suspend (ics: String) -> Unit) {
         val ics = try {
-            writeTaskFile(task.baseIcs, task.edits, moment().at)
+            writeTaskFile(task.baseIcs, task.edits, moment().at, task.created)
         } catch (e: IcsFormatException) {
             logger.e(e) { "The file of the task ${task.id} cannot be written" }
             tasksDao.change(task.id) { it.copy(syncStatus = TaskSyncStatus.REFUSED) }
